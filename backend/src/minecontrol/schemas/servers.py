@@ -1,8 +1,12 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from minecontrol.db.models import (
+    MAX_SERVER_PORT,
+    MIN_MEMORY_MB,
+    MIN_SERVER_PORT,
     Difficulty,
     EventLevel,
     GameMode,
@@ -10,6 +14,23 @@ from minecontrol.db.models import (
     Server,
     ServerSoftware,
 )
+from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.lifecycle import ServerStatus, StatusView
+
+
+class ProcessResponse(BaseModel):
+    """The server's Java process, while it has one."""
+
+    pid: int
+    started_at: datetime
+    ready_at: datetime | None = Field(description="When it printed Done; null while starting")
+    stop_requested_at: datetime | None
+    can_force_stop: bool = Field(
+        description="A forced stop is allowed now (no graceful way, or it timed out)"
+    )
+    graceful_stop_available: bool = Field(
+        description="false for an orphan without the management protocol (before 1.21.9)"
+    )
 
 
 class ServerResponse(BaseModel):
@@ -32,12 +53,14 @@ class ServerResponse(BaseModel):
     eula_accepted_at: datetime | None = Field(
         description="null until the user explicitly accepts the Minecraft EULA"
     )
-    running: bool = Field(description="A run of this server is open")
+    running: bool = Field(description="The server has a process (any status but stopped)")
+    status: ServerStatus
+    process: ProcessResponse | None
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def build(cls, server: Server, *, running: bool) -> "ServerResponse":
+    def build(cls, server: Server, view: StatusView) -> "ServerResponse":
         return cls(
             id=server.id,
             name=server.name,
@@ -54,7 +77,20 @@ class ServerResponse(BaseModel):
             motd=server.motd,
             install_state=server.install_state,
             eula_accepted_at=server.eula_accepted_at,
-            running=running,
+            running=view.active,
+            status=view.status,
+            process=(
+                ProcessResponse(
+                    pid=view.process.pid,
+                    started_at=view.process.started_at,
+                    ready_at=view.process.ready_at,
+                    stop_requested_at=view.process.stop_requested_at,
+                    can_force_stop=view.process.can_force_stop,
+                    graceful_stop_available=view.process.graceful_stop_available,
+                )
+                if view.process
+                else None
+            ),
             created_at=server.created_at,
             updated_at=server.updated_at,
         )
@@ -63,7 +99,7 @@ class ServerResponse(BaseModel):
 class ServerListResponse(BaseModel):
     items: list[ServerResponse]
     total: int = Field(ge=0)
-    running: int = Field(ge=0, description="Servers with an open run")
+    running: int = Field(ge=0, description="Servers with a process")
 
 
 class EventResponse(BaseModel):
@@ -77,3 +113,56 @@ class EventResponse(BaseModel):
 
 class EventListResponse(BaseModel):
     items: list[EventResponse] = Field(description="Newest first")
+
+
+class ServerCreateRequest(BaseModel):
+    """A new server. Its Java version and Paper build come from the catalogue."""
+
+    name: str = Field(min_length=1, max_length=64, examples=["Survie entre amis"])
+    software: ServerSoftware
+    minecraft_version: str = Field(min_length=1, max_length=64, examples=["26.3"])
+    memory_min_mb: int = Field(default=1024, ge=MIN_MEMORY_MB)
+    memory_max_mb: int = Field(default=2048, ge=MIN_MEMORY_MB)
+    port: int = Field(default=25565, ge=MIN_SERVER_PORT, le=MAX_SERVER_PORT)
+    max_players: int = Field(default=20, ge=1, le=1000)
+    gamemode: GameMode = GameMode.SURVIVAL
+    difficulty: Difficulty = Difficulty.NORMAL
+    motd: str = Field(default="A Minecraft Server", max_length=150)
+    accept_eula: bool = Field(
+        default=False,
+        description="true only if the user explicitly accepted the Minecraft EULA "
+        "(https://aka.ms/MinecraftEULA); never set by default",
+    )
+
+
+class ServerInstallResponse(BaseModel):
+    """Progress of the installation of a server's files."""
+
+    server_id: str
+    phase: InstallPhase
+    downloaded_bytes: int
+    total_bytes: int
+    error_code: str | None
+    error_message: str | None
+    started_at: datetime
+
+
+class ServerUpdateRequest(BaseModel):
+    """Fields left out are unchanged. Version and software cannot be changed here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    memory_min_mb: int | None = Field(default=None, ge=MIN_MEMORY_MB)
+    memory_max_mb: int | None = Field(default=None, ge=MIN_MEMORY_MB)
+    port: int | None = Field(default=None, ge=MIN_SERVER_PORT, le=MAX_SERVER_PORT)
+    max_players: int | None = Field(default=None, ge=1, le=1000)
+    gamemode: GameMode | None = None
+    difficulty: Difficulty | None = None
+    motd: str | None = Field(default=None, max_length=150)
+
+
+class EulaRequest(BaseModel):
+    accept: Literal[True] = Field(
+        description="The user read and explicitly accepted https://aka.ms/MinecraftEULA"
+    )

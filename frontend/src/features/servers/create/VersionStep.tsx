@@ -1,0 +1,199 @@
+import { TriangleAlert } from "lucide-react";
+import { useId, useState } from "react";
+
+import { useCatalogVersion, type Catalog, type CatalogVersionDetail } from "@/api/queries";
+import { ErrorState } from "@/components/states/ErrorState";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { filterVersions, type ChannelFilter } from "@/features/catalog/filters";
+import { JavaStatus } from "@/features/servers/create/JavaStatus";
+import { javaFor, unavailableReason, type ServerForm, type Software } from "@/features/servers/create/form";
+import { cn } from "@/lib/utils";
+import { CHANNEL_LABELS, SOFTWARE_LABELS, VERSION_WARNINGS } from "@/lib/labels";
+
+const CHANNELS: readonly { value: ChannelFilter; label: string }[] = [
+  { value: "release", label: "Releases" },
+  { value: "snapshot", label: "Snapshots" },
+  { value: "all", label: "Toutes" },
+];
+
+const SOFTWARE_TEXT: Record<Software, string> = {
+  vanilla: "Le serveur officiel de Mojang, sans modification.",
+  paper: "Serveur optimisé, compatible avec les plugins Bukkit/Spigot.",
+};
+
+interface VersionStepProps {
+  catalog: Catalog;
+  form: ServerForm;
+  onChange: (changes: Partial<ServerForm>) => void;
+}
+
+/** Choice of the Minecraft version and the server software. */
+export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
+  const selectId = useId();
+  const [channel, setChannel] = useState<ChannelFilter>(() => {
+    const current = catalog.versions.find((version) => version.id === form.minecraftVersion);
+    return current?.channel === "snapshot" ? "snapshot" : "release";
+  });
+  const [historical, setHistorical] = useState(false);
+  const versions = filterVersions(catalog.versions, {
+    channel,
+    historical,
+    paperOnly: false,
+    search: "",
+  });
+  // Keep the chosen version listed even when the filters would hide it.
+  const chosen = catalog.versions.find((version) => version.id === form.minecraftVersion);
+  const options = chosen && !versions.includes(chosen) ? [chosen, ...versions] : versions;
+
+  return (
+    <div className="space-y-6">
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">Version de Minecraft</legend>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Type de version">
+          {CHANNELS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={channel === value}
+              onClick={() => {
+                setChannel(value);
+              }}
+              className={cn(
+                "rounded-md border px-3 py-1 text-sm transition-colors",
+                channel === value
+                  ? "border-primary bg-primary/15 text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+          <Label className="ml-2 font-normal text-muted-foreground">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={historical}
+              onChange={(event) => {
+                setHistorical(event.target.checked);
+              }}
+            />
+            Versions historiques (avant 1.8)
+          </Label>
+        </div>
+        <Label htmlFor={selectId} className="sr-only">
+          Version
+        </Label>
+        <NativeSelect
+          id={selectId}
+          value={form.minecraftVersion}
+          onChange={(event) => {
+            const version = catalog.versions.find((item) => item.id === event.target.value);
+            // Paper does not cover every version: fall back to Vanilla rather than fail later.
+            onChange({
+              minecraftVersion: event.target.value,
+              ...(version?.paper === true ? {} : { software: "vanilla" }),
+            });
+          }}
+          className="max-w-xs"
+        >
+          {options.map((version) => (
+            <option key={version.id} value={version.id}>
+              {version.id}
+              {version.id === catalog.latest_release ? " (dernière release)" : ""}
+              {version.channel === "snapshot" ? ` (${CHANNEL_LABELS.snapshot.toLowerCase()})` : ""}
+            </option>
+          ))}
+        </NativeSelect>
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">Logiciel serveur</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(["vanilla", "paper"] as const).map((software) => {
+            const disabled = software === "paper" && chosen?.paper !== true;
+            return (
+              <label
+                key={software}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                  form.software === software ? "border-primary bg-primary/10" : "hover:bg-accent/40",
+                  disabled && "cursor-not-allowed opacity-50",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="software"
+                  value={software}
+                  className="mt-1.5 accent-primary"
+                  checked={form.software === software}
+                  disabled={disabled}
+                  onChange={() => {
+                    onChange({ software });
+                  }}
+                />
+                <span className="space-y-1">
+                  <span className="block font-medium">{SOFTWARE_LABELS[software]}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {disabled ? "Indisponible pour cette version." : SOFTWARE_TEXT[software]}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <VersionCheck form={form} />
+    </div>
+  );
+}
+
+/** Warnings and Java of the chosen version, from the catalogue's detail. */
+function VersionCheck({ form }: { form: ServerForm }) {
+  const detail = useCatalogVersion(form.minecraftVersion);
+
+  if (detail.isPending) {
+    return (
+      <div className="space-y-2" aria-busy="true" aria-label="Chargement de la version">
+        <Skeleton className="h-5 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
+      </div>
+    );
+  }
+  if (!detail.data) {
+    return (
+      <ErrorState
+        title="Impossible de vérifier cette version"
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
+    );
+  }
+  return <VersionCheckBody detail={detail.data} software={form.software} />;
+}
+
+function VersionCheckBody({ detail, software }: { detail: CatalogVersionDetail; software: Software }) {
+  const reason = unavailableReason(detail, software);
+  const java = javaFor(detail, software);
+  return (
+    <div className="space-y-3">
+      {detail.warnings.map((warning) => (
+        <Alert key={warning}>
+          <TriangleAlert className="text-warning" />
+          <AlertTitle>{VERSION_WARNINGS[warning].title}</AlertTitle>
+          <AlertDescription>{VERSION_WARNINGS[warning].text}</AlertDescription>
+        </Alert>
+      ))}
+      {reason !== null ? (
+        <p role="alert" className="text-sm text-destructive">
+          {reason}
+        </p>
+      ) : (
+        java && <JavaStatus java={java} />
+      )}
+    </div>
+  );
+}

@@ -33,11 +33,22 @@ type EventList = components["schemas"]["EventListResponse"];
 export const SERVERS_REFRESH_MS = 5_000;
 export const EVENTS_REFRESH_MS = 10_000;
 
+export const SERVERS_BUSY_REFRESH_MS = 1_000;
+
+/** A server whose state changes by itself soon: starting, stopping or installing. */
+export function isChanging(server: ServerItem): boolean {
+  return (
+    server.status === "starting" || server.status === "stopping" || server.install_state === "installing"
+  );
+}
+
 export function useServers() {
   return useQuery({
     queryKey: ["servers"],
     queryFn: ({ signal }) => getJson<ServerList>("/api/v1/servers", signal),
-    refetchInterval: SERVERS_REFRESH_MS,
+    // follow transitions closely, idle servers at a calm pace
+    refetchInterval: (query) =>
+      query.state.data?.items.some(isChanging) ? SERVERS_BUSY_REFRESH_MS : SERVERS_REFRESH_MS,
   });
 }
 
@@ -100,7 +111,8 @@ const JAVA_KEY = ["java"] as const;
 export const INSTALL_REFRESH_MS = 1_000;
 const FINISHED_PHASES: ReadonlySet<InstallJob["phase"]> = new Set(["done", "failed", "cancelled"]);
 
-export function isFinished(job: InstallJob): boolean {
+/** True once an installation (Java or server files) has ended, well or not. */
+export function isFinished(job: Pick<InstallJob, "phase">): boolean {
   return FINISHED_PHASES.has(job.phase);
 }
 
@@ -162,6 +174,114 @@ export function useRemoveJavaRuntime() {
       const id = encodeURIComponent(runtimeId);
       return sendJson("DELETE", `/api/v1/java/runtimes/${id}?confirm=${id}`);
     },
+    onSuccess: changed,
+  });
+}
+
+export type ServerCreate = components["schemas"]["ServerCreateRequest"];
+export type ServerInstall = components["schemas"]["ServerInstallResponse"];
+
+const serverInstallKey = (serverId: string) => ["server-install", serverId] as const;
+
+/** Servers changed: refresh the lists and the events that show them. */
+function useServersChanged() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ["servers"] });
+    void queryClient.invalidateQueries({ queryKey: ["events"] });
+  };
+}
+
+/** Creates a server; the backend then installs its files in the background. */
+export function useCreateServer() {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (request: ServerCreate) => sendJson<ServerItem>("POST", "/api/v1/servers", request),
+    onSuccess: changed,
+  });
+}
+
+/** Polls the installation of a server's files until it ends. */
+export function useServerInstall(serverId: string) {
+  const changed = useServersChanged();
+  return useQuery({
+    queryKey: serverInstallKey(serverId),
+    queryFn: async ({ signal }) => {
+      const job = await getJson<ServerInstall>(`/api/v1/servers/${serverId}/install`, signal);
+      if (isFinished(job)) changed();
+      return job;
+    },
+    refetchInterval: (query) =>
+      query.state.data && isFinished(query.state.data) ? false : INSTALL_REFRESH_MS,
+  });
+}
+
+/** Installs a server's files again, after a failure. */
+export function useReinstallServer() {
+  const queryClient = useQueryClient();
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (serverId: string) =>
+      sendJson<ServerInstall>("POST", `/api/v1/servers/${serverId}/install`),
+    onSuccess: (job) => {
+      queryClient.setQueryData(serverInstallKey(job.server_id), job);
+      changed();
+    },
+  });
+}
+
+export type ServerAction = "start" | "stop" | "restart";
+
+/** Replaces one server in the cached list, then refreshes it from the backend. */
+function useServerUpdated() {
+  const queryClient = useQueryClient();
+  const changed = useServersChanged();
+  return (server: ServerItem) => {
+    queryClient.setQueryData<ServerList>(["servers"], (list) =>
+      list ? { ...list, items: list.items.map((item) => (item.id === server.id ? server : item)) } : list,
+    );
+    changed();
+  };
+}
+
+export function useServerAction() {
+  const updated = useServerUpdated();
+  return useMutation({
+    mutationFn: ({ serverId, action }: { serverId: string; action: ServerAction }) =>
+      sendJson<ServerItem>("POST", `/api/v1/servers/${serverId}/${action}`),
+    onSuccess: updated,
+  });
+}
+
+/** Kills the server's process: confirmed by repeating its name. */
+export function useForceStopServer() {
+  const updated = useServerUpdated();
+  return useMutation({
+    mutationFn: ({ serverId, confirm }: { serverId: string; confirm: string }) =>
+      sendJson<ServerItem>(
+        "POST",
+        `/api/v1/servers/${serverId}/force-stop?confirm=${encodeURIComponent(confirm)}`,
+      ),
+    onSuccess: updated,
+  });
+}
+
+/** Records the user's explicit acceptance of the Minecraft EULA. */
+export function useAcceptEula() {
+  const updated = useServerUpdated();
+  return useMutation({
+    mutationFn: (serverId: string) =>
+      sendJson<ServerItem>("POST", `/api/v1/servers/${serverId}/eula`, { accept: true }),
+    onSuccess: updated,
+  });
+}
+
+/** Deletes a stopped server and its folder: confirmed by repeating its name. */
+export function useDeleteServer() {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: ({ serverId, confirm }: { serverId: string; confirm: string }) =>
+      sendJson("DELETE", `/api/v1/servers/${serverId}?confirm=${encodeURIComponent(confirm)}`),
     onSuccess: changed,
   });
 }

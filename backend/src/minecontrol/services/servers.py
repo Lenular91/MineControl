@@ -3,9 +3,11 @@
 The database constraints are the last line of defence; this service checks the
 same rules first to return clear errors, plus the rules that need context
 (machine RAM, running state). It does not touch server files or processes:
-installation and lifecycle come in later phases.
+the installer and the process manager do.
 """
 
+import secrets
+import string
 from dataclasses import dataclass
 from typing import NoReturn
 
@@ -17,12 +19,15 @@ from minecontrol.db.models import (
     MAX_SERVER_PORT,
     MIN_MEMORY_MB,
     MIN_SERVER_PORT,
+    MSMP_SECRET_LENGTH,
     Difficulty,
     EventLevel,
     GameMode,
+    InstallState,
     Server,
     ServerRun,
     ServerSoftware,
+    StopReason,
 )
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
@@ -50,6 +55,8 @@ class NewServer:
     gamemode: GameMode
     difficulty: Difficulty
     motd: str = "A Minecraft Server"
+    # True only when the user explicitly accepted the Minecraft EULA.
+    accept_eula: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -145,9 +152,12 @@ class ServerService:
             gamemode=new.gamemode,
             difficulty=new.difficulty,
             motd=motd,
+            eula_accepted_at=utc_now() if new.accept_eula else None,
         )
         self.session.add(server)
         self.events.record(EventLevel.INFO, "server.created", f"Serveur « {name} » créé", server)
+        if new.accept_eula:
+            self._record_eula(server)
         self._commit()
         return server
 
@@ -196,23 +206,85 @@ class ServerService:
         server = self.get(server_id)
         if server.eula_accepted_at is None:
             server.eula_accepted_at = utc_now()
-            self.events.record(
-                EventLevel.INFO,
-                "server.eula_accepted",
-                f"EULA Minecraft acceptée pour « {server.name} »",
-                server,
-            )
+            self._record_eula(server)
             self._commit()
         return server
 
-    def delete(self, server_id: str, *, confirm_name: str) -> None:
-        """Destructive: the caller must repeat the server name to confirm."""
+    def set_install_state(
+        self, server_id: str, state: InstallState, *, build: int | None = None
+    ) -> Server:
+        """Installation progress, set by the installer; ``build`` updates Paper's build."""
+        server = self.get(server_id)
+        server.install_state = state
+        if build is not None:
+            server.software_build = build
+        self._commit()
+        return server
+
+    def ensure_msmp_secret(self, server_id: str) -> str:
+        """The server's management protocol secret, created on first use."""
+        server = self.get(server_id)
+        if server.msmp_secret is None:
+            alphabet = string.ascii_letters + string.digits
+            server.msmp_secret = "".join(
+                secrets.choice(alphabet) for _ in range(MSMP_SECRET_LENGTH)
+            )
+            self._commit()
+        return server.msmp_secret
+
+    def record_start(self, server_id: str, *, pid: int, process_created_at: float) -> ServerRun:
+        """Open a run for a process just started (at most one open run per server)."""
+        server = self.get(server_id)
+        if self.open_run(server.id) is not None:
+            raise ConflictError("server_running", "This server is already running.")
+        run = ServerRun(
+            server_id=server.id,
+            started_at=utc_now(),
+            pid=pid,
+            process_created_at=process_created_at,
+        )
+        self.session.add(run)
+        self.events.record(
+            EventLevel.INFO, "server.starting", f"Démarrage de « {server.name} »", server
+        )
+        self._commit()
+        return run
+
+    def record_stop(self, server_id: str, *, exit_code: int | None, reason: StopReason) -> None:
+        """Close the open run, if any, and record why the server stopped."""
+        server = self.get(server_id)
+        run = self.open_run(server.id)
+        if run is None:
+            return
+        run.stopped_at = max(utc_now(), run.started_at)
+        run.exit_code = exit_code
+        run.stop_reason = reason
+        level, kind, text = _STOP_EVENTS[reason]
+        suffix = f" (code {exit_code})" if reason is StopReason.CRASHED else ""
+        self.events.record(level, kind, text.format(name=server.name) + suffix, server)
+        self._commit()
+
+    def _record_eula(self, server: Server) -> None:
+        self.events.record(
+            EventLevel.INFO,
+            "server.eula_accepted",
+            f"EULA Minecraft acceptée pour « {server.name} »",
+            server,
+        )
+
+    def check_deletable(self, server_id: str, *, confirm_name: str) -> Server:
+        """Raise unless the confirmation matches and the server is stopped."""
         server = self.get(server_id)
         if confirm_name.strip().casefold() != server.name.casefold():
             raise RuleViolationError(
                 "confirmation_mismatch", "Type the server name to confirm the deletion."
             )
         self._ensure_stopped(server)
+        return server
+
+    def delete(self, server_id: str, *, confirm_name: str) -> None:
+        """Destructive: the caller must repeat the server name to confirm."""
+        server = self.check_deletable(server_id, confirm_name=confirm_name)
         name = server.name
         self.session.delete(server)
         self.events.record(EventLevel.WARNING, "server.deleted", f"Serveur « {name} » supprimé")
@@ -258,6 +330,32 @@ class ServerService:
         except IntegrityError as exc:
             self.session.rollback()
             _raise_integrity(exc)
+
+
+_STOP_EVENTS: dict[StopReason, tuple[EventLevel, str, str]] = {
+    StopReason.REQUESTED: (EventLevel.INFO, "server.stopped", "Serveur « {name} » arrêté"),
+    StopReason.BACKEND_SHUTDOWN: (
+        EventLevel.INFO,
+        "server.stopped",
+        "Serveur « {name} » arrêté avec MineControl",
+    ),
+    StopReason.CRASHED: (EventLevel.ERROR, "server.crashed", "Serveur « {name} » planté"),
+    StopReason.KILLED: (
+        EventLevel.WARNING,
+        "server.killed",
+        "Serveur « {name} » arrêté de force",
+    ),
+    StopReason.ORPHAN_STOPPED: (
+        EventLevel.WARNING,
+        "server.orphan_stopped",
+        "Serveur orphelin « {name} » arrêté",
+    ),
+    StopReason.LOST: (
+        EventLevel.WARNING,
+        "server.lost",
+        "Serveur « {name} » arrêté pendant que MineControl était fermé",
+    ),
+}
 
 
 def _pick[T](value: T | None, current: T) -> T:

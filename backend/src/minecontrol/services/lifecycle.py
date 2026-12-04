@@ -1,0 +1,143 @@
+"""A server's real state and the actions on it, whoever runs its process.
+
+A server's process is either managed by MineControl (``ProcessManager``) or an
+orphan left by a crash (``OrphanManager``). This module gives one view of both
+and sends each action to the right one:
+
+- start and restart: only for servers MineControl can drive (not orphans);
+- stop: ``stop`` on the console, or MSMP for an orphan;
+- forced stop: confirmed by repeating the server's name, and only when the
+  managers allow it (no graceful way, or a graceful stop timed out).
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+
+from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.orphans import OrphanManager
+from minecontrol.services.processes import ProcessManager
+from minecontrol.services.servers import ServerService
+
+
+class ServerStatus(StrEnum):
+    STOPPED = "stopped"
+    STARTING = "starting"
+    RUNNING = "running"
+    STOPPING = "stopping"
+    ORPHANED = "orphaned"  # still running after a MineControl crash
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessView:
+    pid: int
+    started_at: datetime
+    ready_at: datetime | None
+    stop_requested_at: datetime | None
+    can_force_stop: bool
+    graceful_stop_available: bool
+
+
+@dataclass(frozen=True, slots=True)
+class StatusView:
+    status: ServerStatus
+    process: ProcessView | None
+
+    @property
+    def active(self) -> bool:
+        return self.status is not ServerStatus.STOPPED
+
+
+STOPPED = StatusView(ServerStatus.STOPPED, None)
+
+
+class Lifecycle:
+    def __init__(
+        self, servers: ServerService, processes: ProcessManager, orphans: OrphanManager
+    ) -> None:
+        self.servers = servers
+        self.processes = processes
+        self.orphans = orphans
+
+    # ------------------------------------------------------------------ state
+
+    def status(self, server_id: str) -> StatusView:
+        orphan = self.orphans.info(server_id)
+        if orphan is not None:
+            return StatusView(
+                ServerStatus.ORPHANED,
+                ProcessView(
+                    pid=orphan.pid,
+                    started_at=orphan.started_at,
+                    ready_at=None,
+                    stop_requested_at=orphan.stop_requested_at,
+                    can_force_stop=orphan.can_force_stop,
+                    graceful_stop_available=orphan.graceful_stop_available,
+                ),
+            )
+        process = self.processes.info(server_id)
+        if process is not None:
+            return StatusView(
+                ServerStatus(process.state.value),
+                ProcessView(
+                    pid=process.pid,
+                    started_at=process.started_at,
+                    ready_at=process.ready_at,
+                    stop_requested_at=process.stop_requested_at,
+                    can_force_stop=process.can_force_stop,
+                    graceful_stop_available=True,
+                ),
+            )
+        if self.servers.open_run(server_id) is not None:
+            # A start or an exit being recorded right now: report it as starting
+            # rather than stopped, so nobody acts on a server that has a process.
+            return StatusView(ServerStatus.STARTING, None)
+        return STOPPED
+
+    def all_status(self) -> dict[str, StatusView]:
+        return {server.id: self.status(server.id) for server in self.servers.list()}
+
+    # ------------------------------------------------------------------ actions
+
+    def start(self, server_id: str) -> StatusView:
+        self.servers.get(server_id)
+        self._refuse_orphan(server_id)
+        self.processes.start(server_id)
+        return self.status(server_id)
+
+    def stop(self, server_id: str) -> StatusView:
+        self.servers.get(server_id)
+        if self.orphans.info(server_id) is not None:
+            self.orphans.stop(server_id)
+        else:
+            self.processes.stop(server_id)
+        return self.status(server_id)
+
+    def restart(self, server_id: str) -> StatusView:
+        self.servers.get(server_id)
+        self._refuse_orphan(server_id)
+        if self.processes.info(server_id) is None:
+            self.processes.start(server_id)
+        else:
+            self.processes.restart(server_id)
+        return self.status(server_id)
+
+    def force_stop(self, server_id: str, *, confirm_name: str) -> StatusView:
+        """Last resort, which may lose the last minutes of play: confirmed by the name."""
+        server = self.servers.get(server_id)
+        if confirm_name.strip().casefold() != server.name.casefold():
+            raise RuleViolationError(
+                "confirmation_mismatch", "Type the server name to confirm the forced stop."
+            )
+        if self.orphans.info(server_id) is not None:
+            self.orphans.force_stop(server_id)
+        else:
+            self.processes.force_stop(server_id)
+        return self.status(server_id)
+
+    def _refuse_orphan(self, server_id: str) -> None:
+        if self.orphans.info(server_id) is not None:
+            raise ConflictError(
+                "server_orphaned",
+                "This server is still running from before MineControl restarted: stop it first.",
+            )

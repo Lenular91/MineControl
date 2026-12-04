@@ -35,7 +35,16 @@
   - [x] 5. API `/java` : vue d'ensemble, installations, suppression confirmée
   - [x] 6. Page « Java » et Java utilisé dans le détail d'une version
   - [x] 7. Documentation et ADR 0013
-- [ ] Phase 7 : Création et lancement des serveurs ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md))
+- [x] **Phase 7 : Création et lancement des serveurs** (branche `phase-7/servers`) ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md), [ADR 0010](adr/0010-processus-java-sous-windows.md), [ADR 0014](adr/0014-creation-et-cycle-de-vie-des-serveurs.md))
+  - [x] 1. Téléchargement vérifié des jars (Mojang, Paper)
+  - [x] 2. API de création et installation en arrière-plan, `server.properties`, EULA explicite
+  - [x] 3. Modification, acceptation de l'EULA, suppression confirmée
+  - [x] 4. Gestionnaire de processus : démarrage isolé, arrêt propre, redémarrage, protection Log4Shell
+  - [x] 5. Orphelins détectés au démarrage, arrêt par MSMP ou forcé
+  - [x] 6. API du cycle de vie et état réel des serveurs
+  - [x] 7. Assistant de création (version, réglages, EULA, Java, installation)
+  - [x] 8. Gestion depuis l'interface : actions, états, avertissements, pare-feu expliqué
+  - [x] 9. Documentation et ADR 0014
 - [ ] Phase 8 : Console temps réel
 - [ ] Phase 9 : Monitoring
 - [ ] Phase 10 : Administration avancée

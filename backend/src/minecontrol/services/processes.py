@@ -1,0 +1,502 @@
+"""Running Minecraft servers as independent Java processes (ADR 0002, 0010).
+
+- **Start**: checks first (installed, EULA accepted, Java installed, memory,
+  port free), then ``subprocess.Popen`` with an argument list (never a shell),
+  isolated from the backend's console (``CREATE_NEW_PROCESS_GROUP |
+  CREATE_NO_WINDOW``) so a Ctrl+C or a reload never reaches Java. A run is
+  recorded with the PID and the process creation time.
+- **Output**: read by a thread, kept in memory (last lines); the server is
+  *running* once it prints ``Done (…)!``.
+- **Stop**: ``stop`` on its standard input, the graceful way. A forced stop is
+  only possible once a graceful stop has been waiting for ``stop_timeout``;
+  the API asks the user to confirm it.
+- **Exit**: a thread waits for the process, closes the run and records why it
+  ended (asked, crashed, forced, MineControl stopping).
+- **Shutdown of MineControl**: every server gets ``stop`` and is waited for.
+  A server that does not stop in time is left running, never killed: it is
+  found as an orphan at next startup.
+"""
+
+import contextlib
+import logging
+import os
+import re
+import socket
+import subprocess
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+
+import httpx2
+import psutil
+from sqlalchemy.orm import Session
+
+from minecontrol.core.paths import DataLayout
+from minecontrol.db.database import Database
+from minecontrol.db.models import EventLevel, InstallState, Server, StopReason
+from minecontrol.db.types import utc_now
+from minecontrol.services.catalog import VersionSummary
+from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
+from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.log4shell import ensure_config, mitigation_for
+from minecontrol.services.server_files import SERVER_JAR
+from minecontrol.services.server_properties import (
+    managed_properties,
+    update_properties,
+    write_eula,
+)
+from minecontrol.services.servers import ServerService
+
+logger = logging.getLogger(__name__)
+
+READY = re.compile(r"Done \([^)]*\)!")
+ISOLATED = (
+    subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+)
+UTF8_PROPERTIES = (
+    "-Dfile.encoding=UTF-8",
+    "-Dstdout.encoding=UTF-8",
+    "-Dstderr.encoding=UTF-8",
+    "-Dstdin.encoding=UTF-8",
+)
+STOP_TIMEOUT_SECONDS = 60.0
+OUTPUT_LINES = 2000
+READER_JOIN_SECONDS = 5.0
+
+
+class ProcessState(StrEnum):
+    STARTING = "starting"  # launched, not ready yet
+    RUNNING = "running"  # printed "Done (…)!"
+    STOPPING = "stopping"  # "stop" sent, waiting for the exit
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchSpec:
+    java: Path
+    directory: Path
+    memory_min_mb: int
+    memory_max_mb: int
+    jvm_args: tuple[str, ...]
+
+
+def java_command(spec: LaunchSpec) -> list[str]:
+    return [
+        str(spec.java),
+        f"-Xms{spec.memory_min_mb}M",
+        f"-Xmx{spec.memory_max_mb}M",
+        *UTF8_PROPERTIES,
+        *spec.jvm_args,
+        "-jar",
+        SERVER_JAR,
+        "nogui",
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessInfo:
+    server_id: str
+    state: ProcessState
+    pid: int
+    started_at: datetime
+    ready_at: datetime | None
+    stop_requested_at: datetime | None
+    can_force_stop: bool  # a graceful stop has been waiting for too long
+
+
+class _Managed:
+    """A running server process and what MineControl knows about it."""
+
+    def __init__(self, server_id: str, name: str, process: subprocess.Popen[bytes]) -> None:
+        self.server_id = server_id
+        self.name = name
+        self.process = process
+        self.state = ProcessState.STARTING
+        self.started_at = utc_now()
+        self.ready_at: datetime | None = None
+        self.stop_requested_at: datetime | None = None
+        self.stop_requested_monotonic: float | None = None
+        self.stop_reason: StopReason | None = None
+        self.restart = False
+        self.output: deque[str] = deque(maxlen=OUTPUT_LINES)
+        self.reader: threading.Thread | None = None
+        self.exited = threading.Event()
+
+
+def port_available(port: int) -> bool:
+    """True if a server could listen on ``port`` (all interfaces, like Minecraft)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if os.name == "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            probe.bind(("", port))
+        except OSError:
+            return False  # in use, or in a range Windows reserves
+    return True
+
+
+def free_loopback_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+        return port
+
+
+class ProcessManager:
+    def __init__(
+        self,
+        database: Database,
+        layout: DataLayout,
+        runtimes: RuntimeStore,
+        client: httpx2.Client,
+        version_info: Callable[[str], VersionSummary],
+        *,
+        system_memory_mb: int,
+        stop_timeout: float = STOP_TIMEOUT_SECONDS,
+        command: Callable[[LaunchSpec], Sequence[str]] = java_command,
+        available_memory_mb: Callable[[], int] = lambda: psutil.virtual_memory().available // 2**20,
+        port_check: Callable[[int], bool] = port_available,
+    ) -> None:
+        self.database = database
+        self.layout = layout
+        self.runtimes = runtimes
+        self.client = client
+        self.version_info = version_info
+        self.system_memory_mb = system_memory_mb
+        self.stop_timeout = stop_timeout
+        self.command = command
+        self.available_memory_mb = available_memory_mb
+        self.port_check = port_check
+        self._lock = threading.Lock()
+        self._starting: set[str] = set()
+        self._servers: dict[str, _Managed] = {}
+        self._closing = False
+
+    # ------------------------------------------------------------------ queries
+
+    def info(self, server_id: str) -> ProcessInfo | None:
+        with self._lock:
+            managed = self._servers.get(server_id)
+            return self._info(managed) if managed else None
+
+    def all_info(self) -> dict[str, ProcessInfo]:
+        with self._lock:
+            return {key: self._info(managed) for key, managed in self._servers.items()}
+
+    def output(self, server_id: str) -> list[str]:
+        with self._lock:
+            managed = self._servers.get(server_id)
+            return list(managed.output) if managed else []
+
+    # ------------------------------------------------------------------ actions
+
+    def start(self, server_id: str) -> ProcessInfo:
+        with self._lock:
+            if self._closing:
+                raise ConflictError("shutting_down", "MineControl is stopping.")
+            if server_id in self._servers or server_id in self._starting:
+                raise ConflictError("server_running", "This server is already running.")
+            self._starting.add(server_id)
+        try:
+            managed = self._launch(server_id)
+        finally:
+            with self._lock:
+                self._starting.discard(server_id)
+        with self._lock:
+            return self._info(managed)
+
+    def stop(self, server_id: str, *, restart: bool = False) -> ProcessInfo:
+        """Graceful stop: ``stop`` on the server's standard input."""
+        with self._lock:
+            managed = self._get(server_id)
+            managed.restart = managed.restart or restart
+            if managed.state is not ProcessState.STOPPING:
+                self._send_stop(managed, StopReason.REQUESTED)
+            return self._info(managed)
+
+    def restart(self, server_id: str) -> ProcessInfo:
+        """Stop gracefully, then start again once the process has exited."""
+        return self.stop(server_id, restart=True)
+
+    def force_stop(self, server_id: str) -> ProcessInfo:
+        """Last resort (confirmed by the user): only after a graceful stop timed out."""
+        with self._lock:
+            managed = self._get(server_id)
+            if not self._can_force(managed):
+                raise ConflictError(
+                    "graceful_stop_pending",
+                    "Ask for a normal stop first and wait for it to time out.",
+                )
+            managed.stop_reason = StopReason.KILLED
+            managed.restart = False
+            managed.process.kill()
+            return self._info(managed)
+
+    def shutdown(self, timeout: float | None = None) -> None:
+        """MineControl is stopping: stop every server and wait for them (ADR 0002)."""
+        with self._lock:
+            self._closing = True
+            servers = list(self._servers.values())
+            for managed in servers:
+                managed.restart = False
+                if managed.state is not ProcessState.STOPPING:
+                    self._send_stop(managed, StopReason.BACKEND_SHUTDOWN)
+                elif managed.stop_reason is StopReason.REQUESTED:
+                    managed.stop_reason = StopReason.BACKEND_SHUTDOWN
+        deadline = time.monotonic() + (self.stop_timeout if timeout is None else timeout)
+        for managed in servers:
+            if not managed.exited.wait(max(0.0, deadline - time.monotonic())):
+                logger.warning(
+                    "Server %s did not stop in time; left running (orphan at next startup)",
+                    managed.server_id,
+                )
+
+    # ------------------------------------------------------------------ launch
+
+    def _session_service(self, session: Session) -> ServerService:
+        return ServerService(session, system_memory_mb=self.system_memory_mb)
+
+    def _launch(self, server_id: str) -> _Managed:
+        with self.database.session() as session:
+            service = self._session_service(session)
+            server = service.get(server_id)
+            self._check_startable(service, server)
+            runtime = self._runtime(server)
+            directory = self.layout.server_dir(server.id)
+            secret = service.ensure_msmp_secret(server.id)
+            spec = self._prepare(server, directory, runtime, secret)
+            name = server.name
+
+        try:
+            process = subprocess.Popen(  # noqa: S603 - argument list, no shell
+                list(self.command(spec)),
+                cwd=directory,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                creationflags=ISOLATED,
+            )
+        except OSError as exc:
+            logger.warning("Could not launch server %s: %s", server_id, exc)
+            raise ConflictError("start_failed", "Java could not be launched.") from exc
+        try:
+            created = psutil.Process(process.pid).create_time()
+        except psutil.Error:
+            created = time.time()  # exited already: the waiter closes the run
+        managed = _Managed(server_id, name, process)
+        try:
+            with self.database.session() as session:
+                self._session_service(session).record_start(
+                    server_id, pid=process.pid, process_created_at=created
+                )
+        except Exception:
+            # Without a recorded run the process would be invisible: stop it now.
+            self._abandon(process)
+            raise
+        with self._lock:
+            self._servers[server_id] = managed
+        managed.reader = threading.Thread(
+            target=self._read, args=(managed,), name=f"server-out-{server_id[:8]}", daemon=True
+        )
+        managed.reader.start()
+        threading.Thread(
+            target=self._wait, args=(managed,), name=f"server-wait-{server_id[:8]}", daemon=True
+        ).start()
+        logger.info("Started server %s (pid %s)", server_id, process.pid)
+        return managed
+
+    def _check_startable(self, service: ServerService, server: Server) -> None:
+        if service.open_run(server.id) is not None:
+            raise ConflictError("server_running", "This server is already running.")
+        directory = self.layout.server_dir(server.id)
+        if (
+            server.install_state is not InstallState.INSTALLED
+            or not (directory / SERVER_JAR).is_file()
+        ):
+            raise RuleViolationError("server_not_installed", "Install the server first.")
+        if server.eula_accepted_at is None:
+            raise RuleViolationError(
+                "eula_not_accepted", "Accept the Minecraft EULA before starting the server."
+            )
+        if self.available_memory_mb() < server.memory_min_mb:
+            raise RuleViolationError(
+                "not_enough_memory", "Not enough free memory to start this server."
+            )
+        if not self.port_check(server.port):
+            raise ConflictError(
+                "port_unavailable", f"Port {server.port} is used or reserved by Windows."
+            )
+
+    def _runtime(self, server: Server) -> ManagedRuntime:
+        matching = [
+            runtime for runtime in self.runtimes.list() if runtime.major == server.java_major
+        ]
+        if not matching:
+            raise RuleViolationError(
+                "java_not_installed", f"Install Java {server.java_major} first."
+            )
+        return max(matching, key=lambda runtime: runtime.installed_at)
+
+    def _prepare(
+        self, server: Server, directory: Path, runtime: ManagedRuntime, secret: str
+    ) -> LaunchSpec:
+        """Bring the folder in line with the configuration, right before starting."""
+        jvm_args: tuple[str, ...] = ()
+        mitigation = mitigation_for(server.software, self.version_info(server.minecraft_version))
+        if mitigation is not None:
+            ensure_config(self.client, mitigation, directory)
+            jvm_args = mitigation.jvm_args
+        update_properties(
+            directory,
+            {
+                **managed_properties(server),
+                # Management protocol (1.21.9+; ignored by older versions):
+                # local only, random secret, no TLS since nothing leaves the machine.
+                "management-server-enabled": "true",
+                "management-server-host": "127.0.0.1",
+                "management-server-port": str(free_loopback_port()),
+                "management-server-secret": secret,
+                "management-server-tls-enabled": "false",
+            },
+        )
+        write_eula(directory)  # accepted: checked above
+        return LaunchSpec(
+            java=runtime.home / "bin" / "java.exe",
+            directory=directory,
+            memory_min_mb=server.memory_min_mb,
+            memory_max_mb=server.memory_max_mb,
+            jvm_args=jvm_args,
+        )
+
+    @staticmethod
+    def _abandon(process: subprocess.Popen[bytes]) -> None:
+        try:
+            process.kill()
+            process.wait(5)
+        except (OSError, subprocess.TimeoutExpired):
+            logger.exception("Could not stop an unrecorded server process %s", process.pid)
+
+    # ------------------------------------------------------------------ threads
+
+    def _read(self, managed: _Managed) -> None:
+        stdout = managed.process.stdout
+        if stdout is None:  # pragma: no cover - always piped
+            return
+        for raw in stdout:
+            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            with self._lock:
+                managed.output.append(line)
+                if managed.state is ProcessState.STARTING and READY.search(line):
+                    managed.state = ProcessState.RUNNING
+                    managed.ready_at = utc_now()
+                    ready = True
+                else:
+                    ready = False
+            if ready:
+                self._record_ready(managed)
+
+    def _record_ready(self, managed: _Managed) -> None:
+        try:
+            with self.database.session() as session:
+                service = self._session_service(session)
+                server = service.get(managed.server_id)
+                service.events.record(
+                    EventLevel.INFO, "server.ready", f"Serveur « {server.name} » prêt", server
+                )
+                session.commit()
+        except Exception:
+            logger.exception("Could not record that server %s is ready", managed.server_id)
+
+    def _wait(self, managed: _Managed) -> None:
+        exit_code = managed.process.wait()
+        if managed.reader is not None:
+            managed.reader.join(READER_JOIN_SECONDS)
+        for pipe in (managed.process.stdin, managed.process.stdout):
+            if pipe is not None:
+                with contextlib.suppress(OSError):  # already broken: nothing to release
+                    pipe.close()
+        with self._lock:
+            reason = managed.stop_reason
+            if reason is None:  # nobody asked: "stop" typed in its console, or a crash
+                reason = StopReason.REQUESTED if exit_code == 0 else StopReason.CRASHED
+        # Database first, memory second: once a server is gone from memory, its
+        # run is closed (nobody sees "stopped" with an open run).
+        try:
+            with self.database.session() as session:
+                self._session_service(session).record_stop(
+                    managed.server_id, exit_code=exit_code, reason=reason
+                )
+        except Exception:
+            logger.exception("Could not record the stop of server %s", managed.server_id)
+        with self._lock:
+            restart = managed.restart and reason is StopReason.REQUESTED and not self._closing
+            del self._servers[managed.server_id]
+        managed.exited.set()
+        logger.info("Server %s exited with %s (%s)", managed.server_id, exit_code, reason)
+        if restart:
+            try:
+                self.start(managed.server_id)
+            except Exception as exc:
+                logger.warning("Restart of server %s failed: %s", managed.server_id, exc)
+                self._record_restart_failure(managed.server_id, exc)
+
+    def _record_restart_failure(self, server_id: str, exc: Exception) -> None:
+        try:
+            with self.database.session() as session:
+                service = self._session_service(session)
+                server = service.get(server_id)
+                code = exc.code if isinstance(exc, ServiceError) else "start_failed"
+                service.events.record(
+                    EventLevel.ERROR,
+                    "server.restart_failed",
+                    f"Redémarrage de « {server.name} » impossible ({code})",
+                    server,
+                )
+                session.commit()
+        except Exception:
+            logger.exception("Could not record the failed restart of %s", server_id)
+
+    # ------------------------------------------------------------------ helpers
+
+    def _get(self, server_id: str) -> _Managed:
+        managed = self._servers.get(server_id)
+        if managed is None:
+            raise ConflictError("server_not_running", "This server is not running.")
+        return managed
+
+    def _send_stop(self, managed: _Managed, reason: StopReason) -> None:
+        """Called with the lock held."""
+        managed.state = ProcessState.STOPPING
+        managed.stop_reason = reason
+        managed.stop_requested_at = utc_now()
+        managed.stop_requested_monotonic = time.monotonic()
+        stdin = managed.process.stdin
+        try:
+            if stdin is None:  # pragma: no cover - always piped
+                raise OSError("no standard input")
+            stdin.write(b"stop\n")
+            stdin.flush()
+        except OSError:
+            logger.warning("Could not send stop to server %s", managed.server_id)
+
+    def _can_force(self, managed: _Managed) -> bool:
+        return (
+            managed.state is ProcessState.STOPPING
+            and managed.stop_requested_monotonic is not None
+            and time.monotonic() - managed.stop_requested_monotonic >= self.stop_timeout
+        )
+
+    def _info(self, managed: _Managed) -> ProcessInfo:
+        return ProcessInfo(
+            server_id=managed.server_id,
+            state=managed.state,
+            pid=managed.process.pid,
+            started_at=managed.started_at,
+            ready_at=managed.ready_at,
+            stop_requested_at=managed.stop_requested_at,
+            can_force_stop=self._can_force(managed),
+        )

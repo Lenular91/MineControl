@@ -1,0 +1,67 @@
+import { ExternalLink } from "lucide-react";
+
+import { Label } from "@/components/ui/label";
+import { EULA_URL, type ServerForm } from "@/features/servers/create/form";
+import { formatMegabytes } from "@/lib/format";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+
+interface ConfirmStepProps {
+  form: ServerForm;
+  onChange: (changes: Partial<ServerForm>) => void;
+}
+
+/** Summary, and the EULA: accepted only by the user's own explicit action. */
+export function ConfirmStep({ form, onChange }: ConfirmStepProps) {
+  const rows: [string, string][] = [
+    ["Nom", form.name.trim()],
+    ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
+    ["Mémoire", `${formatMegabytes(form.memoryMinMb)} – ${formatMegabytes(form.memoryMaxMb)}`],
+    ["Port", String(form.port)],
+    ["Joueurs maximum", String(form.maxPlayers)],
+    ["Mode", `${GAMEMODE_LABELS[form.gamemode]} · ${DIFFICULTY_LABELS[form.difficulty]}`],
+    ["Message d'accueil", form.motd || "—"],
+  ];
+  return (
+    <div className="space-y-6">
+      <dl className="grid gap-2 text-sm" aria-label="Récapitulatif">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="truncate text-right font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="space-y-2 rounded-lg border p-4">
+        <Label className="items-start leading-normal font-normal">
+          <input
+            type="checkbox"
+            className="mt-1 accent-primary"
+            checked={form.acceptEula}
+            onChange={(event) => {
+              onChange({ acceptEula: event.target.checked });
+            }}
+          />
+          <span>
+            J'ai lu et j'accepte le{" "}
+            <a
+              href={EULA_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+            >
+              contrat de licence utilisateur final de Minecraft (EULA)
+              <ExternalLink className="size-3" aria-hidden />
+            </a>
+            .
+          </span>
+        </Label>
+        <p className="text-xs text-muted-foreground">
+          {form.acceptEula
+            ? "Votre acceptation sera enregistrée dans le fichier eula.txt du serveur."
+            : "Sans votre acceptation, le serveur sera installé mais ne pourra pas démarrer. Vous pourrez l'accepter plus tard."}
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import psutil
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.catalog import MojangCatalog
@@ -14,8 +15,13 @@ from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
+from minecontrol.services.lifecycle import Lifecycle
+from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import RemoteJson
+from minecontrol.services.server_installs import ServerInstaller
+from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
 
@@ -84,3 +90,29 @@ def get_java_selector(
 def get_java_installer(request: Request) -> JavaInstaller:
     installer: JavaInstaller = request.app.state.java_installer
     return installer
+
+
+def get_server_installer(request: Request) -> ServerInstaller:
+    installer: ServerInstaller = request.app.state.server_installer
+    return installer
+
+
+def get_layout(request: Request) -> DataLayout:
+    layout: DataLayout = request.app.state.layout
+    return layout
+
+
+def get_server_management(
+    service: Annotated[ServerService, Depends(get_server_service)],
+    layout: Annotated[DataLayout, Depends(get_layout)],
+    installer: Annotated[ServerInstaller, Depends(get_server_installer)],
+) -> ServerManagement:
+    return ServerManagement(service, layout, installer)
+
+
+def get_lifecycle(
+    request: Request, service: Annotated[ServerService, Depends(get_server_service)]
+) -> Lifecycle:
+    processes: ProcessManager = request.app.state.processes
+    orphans: OrphanManager = request.app.state.orphans
+    return Lifecycle(service, processes, orphans)

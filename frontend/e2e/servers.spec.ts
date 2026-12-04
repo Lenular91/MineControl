@@ -19,6 +19,15 @@ const SERVER = {
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
+  status: "running",
+  process: {
+    pid: 4242,
+    started_at: "2026-12-04T18:05:00Z",
+    ready_at: "2026-12-04T18:05:09Z",
+    stop_requested_at: null,
+    can_force_stop: false,
+    graceful_stop_available: true,
+  },
   created_at: "2026-12-04T17:00:00Z",
   updated_at: "2026-12-04T17:00:00Z",
 };
@@ -28,6 +37,8 @@ const STOPPED = {
   name: "Créatif",
   port: 25566,
   running: false,
+  status: "stopped",
+  process: null,
   install_state: "pending",
 };
 

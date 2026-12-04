@@ -13,13 +13,11 @@ visible only once complete:
 Nothing downloaded is executed here.
 """
 
-import hashlib
 import json
 import logging
 import re
 import shutil
 import threading
-import time
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -33,6 +31,13 @@ import httpx2
 from minecontrol.core.paths import UnsafePathError, resolve_within, validate_component
 from minecontrol.db.types import utc_now
 from minecontrol.services.adoptium import JavaPackage
+from minecontrol.services.downloads import (
+    CHUNK_SIZE,
+    DownloadCancelledError,
+    ExpectedFile,
+    download_verified,
+    rename_with_retry,
+)
 from minecontrol.services.errors import (
     ConflictError,
     NotFoundError,
@@ -48,12 +53,8 @@ METADATA_FILE = "minecontrol-runtime.json"
 DOWNLOAD_HOSTS = frozenset(
     {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
 )
-MAX_REDIRECTS = 5
-CHUNK_SIZE = 1024 * 1024
 MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024  # a JRE is ~100-200 MB
 MAX_ARCHIVE_ENTRIES = 20_000
-RENAME_ATTEMPTS = 20
-RENAME_DELAY_SECONDS = 0.25  # up to 5 s
 DISK_MARGIN = 4  # free space needed: package size x DISK_MARGIN (zip + extracted)
 _ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,99}")
 
@@ -71,8 +72,7 @@ class InstallPhase(StrEnum):
 ProgressCallback = Callable[[InstallPhase, int, int], None]  # phase, done, total bytes
 
 
-class InstallCancelledError(Exception):
-    pass
+InstallCancelledError = DownloadCancelledError
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +150,7 @@ class RuntimeStore:
         runtime = self.get(runtime_id)
         trash = self.directory / f".trash-{uuid.uuid4().hex}"
         try:
-            _rename(runtime.home, trash)
+            rename_with_retry(runtime.home, trash)
         except PermissionError as exc:
             raise ConflictError(
                 "runtime_in_use", "This Java runtime is in use: stop the servers using it."
@@ -197,7 +197,15 @@ class RuntimeStore:
         archive = downloads / f"{uuid.uuid4().hex}.zip.part"
         staging = self.directory / f".staging-{uuid.uuid4().hex}"
         try:
-            _download(client, package, archive, report, stop)
+            download_verified(
+                client,
+                ExpectedFile(package.url, package.size, "sha256", package.sha256),
+                archive,
+                DOWNLOAD_HOSTS,
+                progress=lambda done, total: report(InstallPhase.DOWNLOADING, done, total),
+                cancel=stop,
+            )
+            report(InstallPhase.VERIFYING, package.size, package.size)
             report(InstallPhase.EXTRACTING, package.size, package.size)
             home = _extract(archive, staging, stop)
             info = read_java_home(home)
@@ -221,7 +229,7 @@ class RuntimeStore:
                 ),
                 encoding="utf-8",
             )
-            _rename(home, target)
+            rename_with_retry(home, target)
         finally:
             archive.unlink(missing_ok=True)
             shutil.rmtree(staging, ignore_errors=True)
@@ -234,74 +242,6 @@ class RuntimeStore:
 
 
 # ---------------------------------------------------------------------- helpers
-
-
-def _rename(source: Path, target: Path) -> None:
-    """Rename, retrying briefly: antivirus scans lock freshly written files on Windows."""
-    for attempt in range(RENAME_ATTEMPTS):
-        try:
-            source.rename(target)
-            return
-        except PermissionError:
-            if attempt == RENAME_ATTEMPTS - 1:
-                raise
-            time.sleep(RENAME_DELAY_SECONDS)
-
-
-def _check_download_url(url: httpx2.URL) -> None:
-    if url.scheme != "https" or url.host not in DOWNLOAD_HOSTS:
-        raise UnavailableError("package_invalid", "Download redirected to an untrusted host.")
-
-
-def _download(
-    client: httpx2.Client,
-    package: JavaPackage,
-    destination: Path,
-    report: ProgressCallback,
-    cancel: threading.Event,
-) -> None:
-    url = httpx2.URL(package.url)
-    digest = hashlib.sha256()
-    received = 0
-    try:
-        for _ in range(MAX_REDIRECTS + 1):
-            _check_download_url(url)
-            request = client.build_request(
-                "GET", url, headers={"Accept": "application/octet-stream"}
-            )
-            response = client.send(request, stream=True, follow_redirects=False)
-            try:
-                if response.is_redirect:
-                    url = url.join(response.headers["Location"])
-                    continue
-                response.raise_for_status()
-                report(InstallPhase.DOWNLOADING, 0, package.size)
-                with destination.open("wb") as file:
-                    for chunk in response.iter_bytes(CHUNK_SIZE):
-                        if cancel.is_set():
-                            raise InstallCancelledError
-                        received += len(chunk)
-                        if received > package.size:
-                            raise UnavailableError(
-                                "package_invalid", "The download is larger than announced."
-                            )
-                        digest.update(chunk)
-                        file.write(chunk)
-                        report(InstallPhase.DOWNLOADING, received, package.size)
-                break
-            finally:
-                response.close()
-        else:
-            raise UnavailableError("source_unreachable", "Too many redirects.")
-    except httpx2.HTTPError as exc:
-        logger.warning("Java download failed: %s", exc)
-        raise UnavailableError("source_unreachable", "The download failed.") from exc
-
-    report(InstallPhase.VERIFYING, received, package.size)
-    if received != package.size or digest.hexdigest() != package.sha256:
-        raise UnavailableError(
-            "checksum_mismatch", "The downloaded file does not match its SHA-256 checksum."
-        )
 
 
 def _extract(archive: Path, staging: Path, cancel: threading.Event) -> Path:

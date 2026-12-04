@@ -49,12 +49,20 @@ npm run test:e2e
 - `test:e2e` construit l'interface puis lance le vrai backend sur le port 8790,
   avec un dossier de données jetable dans `node_modules\.tmp\e2e-data`.
   La première fois, installez le navigateur : `npx playwright install chromium`.
-  Cette base reste vide de serveurs tant qu'aucune API de création n'existe :
-  les états « avec données » sont testés en interceptant les réponses
+  Cette base reste vide de serveurs : les états « avec données » (serveurs,
+  créations, démarrages, orphelins…) sont testés en interceptant les réponses
   (`page.route`), uniquement dans les tests. Le catalogue et Java le sont
-  aussi : aucun test (pytest ou Playwright) n'utilise Internet ni n'installe
-  de vrai Java ; côté backend, Mojang, Paper, Adoptium et GitHub sont simulés
-  avec `httpx2.MockTransport`, et la détection reçoit un faux environnement.
+  aussi : aucun test (pytest ou Playwright) n'utilise Internet, n'installe
+  de vrai Java ni ne lance de vrai Minecraft. Côté backend :
+  - Mojang, Paper, Adoptium et GitHub sont simulés avec `httpx2.MockTransport` ;
+  - la détection de Java reçoit un faux environnement ;
+  - les serveurs sont joués par `tests/fake_minecraft.py`, un faux serveur
+    Python lancé à la place de Java. Il affiche `Done (…)!`, obéit à `stop`
+    et, selon `fake-mode.txt`, peut planter, ignorer `stop` ou être lent.
+- **Essais manuels avec un vrai serveur** : utilisez un `MINECONTROL_DATA_DIR`
+  jetable et ajoutez `server-ip=127.0.0.1` dans son `server.properties`, pour
+  que Java n'écoute pas sur le réseau (pas de fenêtre du pare-feu). Accepter
+  l'EULA reste une décision personnelle : elle n'est jamais automatisée.
 - **CI** (`.github/workflows/ci.yml`, sur `windows-latest`) : trois jobs.
   **backend** et **frontend** passent les vérifications ci-dessus, et
   **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
@@ -136,6 +144,12 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Installation de Java en échec : « Espace disque insuffisant » | il faut environ 4 fois la taille du paquet sur le disque du dossier de données |
 | Suppression de Java refusée (« en cours d'utilisation ») | un processus utilise ce Java : l'arrêter, puis réessayer |
 | Dossiers `.staging-*`, `.trash-*` ou `.downloads` dans `runtimes\` | restes d'une installation interrompue : supprimés au démarrage suivant |
+| Création refusée : « Paper n'a pas de build stable » | cette version n'a que des builds expérimentaux : choisir Vanilla ou une autre version |
+| Démarrage refusé (« EULA », « Java », « mémoire », « port ») | le message dit quoi faire : accepter l'EULA sur la carte, installer le Java depuis la page Java, libérer de la mémoire, changer de port ou arrêter le programme qui l'occupe |
+| Un serveur reste « Arrêt… » | il sauvegarde le monde ; après 60 s, « Forcer l'arrêt » est proposé (confirmation par le nom) |
+| Serveur « Orphelin » au démarrage de MineControl | il tournait encore après un arrêt inattendu : l'arrêter depuis sa carte (normalement par MSMP en 1.21.9+, sinon arrêt forcé) |
+| Fenêtre « Alerte de sécurité Windows » pour Java | refuser pour jouer seul sur ce PC, autoriser les réseaux privés pour le réseau local ; voir « Jouer depuis un autre appareil » sur la page Serveurs |
+| Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |
 | Mise à jour de la base en échec | rien n'est appliqué ; une copie se trouve dans `database\pre-migration\` |
 | 403 `origin_not_allowed` en développement | Vite n'est pas sur le port attendu : vérifier `MINECONTROL_DEV_FRONTEND_PORT` |

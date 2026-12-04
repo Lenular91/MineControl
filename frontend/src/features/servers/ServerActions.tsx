@@ -1,0 +1,245 @@
+import { ExternalLink, FileCheck, OctagonX, Play, RefreshCw, RotateCcw, Square, Trash2, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+
+import {
+  useAcceptEula,
+  useDeleteServer,
+  useForceStopServer,
+  useReinstallServer,
+  useServerAction,
+  type ServerItem,
+} from "@/api/queries";
+import { ErrorState } from "@/components/states/ErrorState";
+import { Button } from "@/components/ui/button";
+import { ConfirmByName } from "@/features/servers/ConfirmByName";
+import { EULA_URL } from "@/features/servers/create/form";
+
+type Panel = "force" | "delete" | "eula" | null;
+
+function EulaPanel({ server, onClose }: { server: ServerItem; onClose: () => void }) {
+  const accept = useAcceptEula();
+  const [checked, setChecked] = useState(false);
+  return (
+    <form
+      role="group"
+      aria-label="Accepter l'EULA"
+      className="space-y-3 rounded-md border p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (checked) accept.mutate(server.id, { onSuccess: onClose });
+      }}
+    >
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 accent-primary"
+          checked={checked}
+          onChange={(event) => {
+            setChecked(event.target.checked);
+          }}
+        />
+        <span>
+          J'ai lu et j'accepte le{" "}
+          <a
+            href={EULA_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+          >
+            contrat de licence utilisateur final de Minecraft (EULA)
+            <ExternalLink className="size-3" aria-hidden />
+          </a>
+          .
+        </span>
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" disabled={accept.isPending} onClick={onClose}>
+          Annuler
+        </Button>
+        <Button type="submit" size="sm" disabled={!checked || accept.isPending}>
+          Enregistrer l'acceptation
+        </Button>
+      </div>
+      {accept.isError && <ErrorState title="Acceptation impossible" error={accept.error} />}
+    </form>
+  );
+}
+
+/** What can be done with a server now, from its real state. */
+export function ServerActions({ server }: { server: ServerItem }) {
+  const [panel, setPanel] = useState<Panel>(null);
+  const action = useServerAction();
+  const force = useForceStopServer();
+  const remove = useDeleteServer();
+  const reinstall = useReinstallServer();
+  const busy = action.isPending || force.isPending || remove.isPending || reinstall.isPending;
+  const process = server.process;
+  const installed = server.install_state === "installed";
+  const eulaMissing = server.eula_accepted_at === null;
+
+  const run = (name: "start" | "stop" | "restart") => {
+    force.reset();
+    action.mutate({ serverId: server.id, action: name });
+  };
+  const close = () => {
+    setPanel(null);
+    force.reset();
+    remove.reset();
+  };
+
+  const buttons: React.ReactNode[] = [];
+  switch (server.status) {
+    case "stopped":
+      if (installed) {
+        buttons.push(
+          <Button key="start" size="sm" disabled={busy || eulaMissing} onClick={() => { run("start"); }}>
+            <Play />
+            Démarrer
+          </Button>,
+        );
+      } else if (server.install_state !== "installing") {
+        buttons.push(
+          <Button key="install" size="sm" variant="secondary" disabled={busy} onClick={() => { reinstall.mutate(server.id); }}>
+            <RotateCcw />
+            Réinstaller
+          </Button>,
+        );
+      }
+      if (eulaMissing) {
+        buttons.push(
+          <Button key="eula" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("eula"); }}>
+            <FileCheck />
+            Accepter l'EULA
+          </Button>,
+        );
+      }
+      if (server.install_state !== "installing") {
+        buttons.push(
+          <Button
+            key="delete"
+            size="sm"
+            variant="ghost"
+            className="ml-auto text-muted-foreground hover:text-destructive"
+            disabled={busy}
+            onClick={() => { setPanel("delete"); }}
+          >
+            <Trash2 />
+            Supprimer
+          </Button>,
+        );
+      }
+      break;
+    case "running":
+      buttons.push(
+        <Button key="stop" size="sm" variant="secondary" disabled={busy} onClick={() => { run("stop"); }}>
+          <Square />
+          Arrêter
+        </Button>,
+        <Button key="restart" size="sm" variant="outline" disabled={busy} onClick={() => { run("restart"); }}>
+          <RefreshCw />
+          Redémarrer
+        </Button>,
+      );
+      break;
+    case "starting":
+      if (process) {
+        buttons.push(
+          <Button key="stop" size="sm" variant="secondary" disabled={busy} onClick={() => { run("stop"); }}>
+            <Square />
+            Arrêter
+          </Button>,
+        );
+      }
+      break;
+    case "orphaned":
+      if (process?.graceful_stop_available && process.stop_requested_at === null) {
+        buttons.push(
+          <Button key="stop" size="sm" variant="secondary" disabled={busy} onClick={() => { run("stop"); }}>
+            <Square />
+            Arrêter
+          </Button>,
+        );
+      }
+      break;
+    case "stopping":
+      break;
+  }
+  if (process?.can_force_stop && server.status !== "stopped") {
+    buttons.push(
+      <Button key="force" size="sm" variant="destructive" disabled={busy} onClick={() => { setPanel("force"); }}>
+        <OctagonX />
+        Forcer l'arrêt
+      </Button>,
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {server.status === "orphaned" && (
+        <p className="flex items-start gap-2 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Ce serveur tourne encore depuis un arrêt inattendu de MineControl.{" "}
+            {process?.stop_requested_at
+              ? "Arrêt demandé : il sauvegarde le monde avant de s'arrêter."
+              : process?.graceful_stop_available
+              ? "Arrêtez-le avant de le redémarrer."
+              : "Sa version ne permet pas de l'arrêter normalement : seul un arrêt forcé est possible."}
+          </span>
+        </p>
+      )}
+      {server.status === "stopping" && !process?.can_force_stop && (
+        <p className="text-sm text-muted-foreground">
+          Arrêt en cours : le serveur sauvegarde le monde. L'arrêt forcé sera proposé s'il ne s'arrête pas.
+        </p>
+      )}
+      {server.status === "stopped" && installed && eulaMissing && panel !== "eula" && (
+        <p className="text-sm text-muted-foreground">Acceptez l'EULA de Minecraft pour pouvoir démarrer ce serveur.</p>
+      )}
+
+      {buttons.length > 0 && panel === null && <div className="flex flex-wrap gap-2">{buttons}</div>}
+
+      {panel === "eula" && <EulaPanel server={server} onClose={close} />}
+      {panel === "force" && (
+        <ConfirmByName
+          title="Confirmer l'arrêt forcé"
+          name={server.name}
+          confirmLabel="Forcer l'arrêt"
+          pending={force.isPending}
+          onCancel={close}
+          onConfirm={(typed) => {
+            force.mutate({ serverId: server.id, confirm: typed }, { onSuccess: close });
+          }}
+        >
+          <p className="font-medium">Forcer l'arrêt de « {server.name} » ?</p>
+          <p className="text-muted-foreground">
+            Le processus est tué sans laisser le serveur sauvegarder : la progression depuis la dernière sauvegarde
+            automatique peut être perdue.
+          </p>
+        </ConfirmByName>
+      )}
+      {panel === "delete" && (
+        <ConfirmByName
+          title="Confirmer la suppression"
+          name={server.name}
+          confirmLabel="Supprimer définitivement"
+          pending={remove.isPending}
+          onCancel={close}
+          onConfirm={(typed) => {
+            remove.mutate({ serverId: server.id, confirm: typed });
+          }}
+        >
+          <p className="font-medium">Supprimer « {server.name} » ?</p>
+          <p className="text-muted-foreground">
+            Le serveur et tout son dossier sont supprimés, <strong>monde compris</strong>. C'est irréversible.
+          </p>
+        </ConfirmByName>
+      )}
+
+      {action.isError && <ErrorState title="Action impossible" error={action.error} />}
+      {force.isError && <ErrorState title="Arrêt forcé impossible" error={force.error} />}
+      {remove.isError && <ErrorState title="Suppression impossible" error={remove.error} />}
+      {reinstall.isError && <ErrorState title="Réinstallation impossible" error={reinstall.error} />}
+    </div>
+  );
+}
