@@ -15,7 +15,10 @@ from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
+from minecontrol.services.lifecycle import Lifecycle
+from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
@@ -105,3 +108,11 @@ def get_server_management(
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerManagement:
     return ServerManagement(service, layout, installer)
+
+
+def get_lifecycle(
+    request: Request, service: Annotated[ServerService, Depends(get_server_service)]
+) -> Lifecycle:
+    processes: ProcessManager = request.app.state.processes
+    orphans: OrphanManager = request.app.state.orphans
+    return Lifecycle(service, processes, orphans)

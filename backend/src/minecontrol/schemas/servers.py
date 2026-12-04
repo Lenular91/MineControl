@@ -15,6 +15,22 @@ from minecontrol.db.models import (
     ServerSoftware,
 )
 from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.lifecycle import ServerStatus, StatusView
+
+
+class ProcessResponse(BaseModel):
+    """The server's Java process, while it has one."""
+
+    pid: int
+    started_at: datetime
+    ready_at: datetime | None = Field(description="When it printed Done; null while starting")
+    stop_requested_at: datetime | None
+    can_force_stop: bool = Field(
+        description="A forced stop is allowed now (no graceful way, or it timed out)"
+    )
+    graceful_stop_available: bool = Field(
+        description="false for an orphan without the management protocol (before 1.21.9)"
+    )
 
 
 class ServerResponse(BaseModel):
@@ -37,12 +53,14 @@ class ServerResponse(BaseModel):
     eula_accepted_at: datetime | None = Field(
         description="null until the user explicitly accepts the Minecraft EULA"
     )
-    running: bool = Field(description="A run of this server is open")
+    running: bool = Field(description="The server has a process (any status but stopped)")
+    status: ServerStatus
+    process: ProcessResponse | None
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def build(cls, server: Server, *, running: bool) -> "ServerResponse":
+    def build(cls, server: Server, view: StatusView) -> "ServerResponse":
         return cls(
             id=server.id,
             name=server.name,
@@ -59,7 +77,20 @@ class ServerResponse(BaseModel):
             motd=server.motd,
             install_state=server.install_state,
             eula_accepted_at=server.eula_accepted_at,
-            running=running,
+            running=view.active,
+            status=view.status,
+            process=(
+                ProcessResponse(
+                    pid=view.process.pid,
+                    started_at=view.process.started_at,
+                    ready_at=view.process.ready_at,
+                    stop_requested_at=view.process.stop_requested_at,
+                    can_force_stop=view.process.can_force_stop,
+                    graceful_stop_available=view.process.graceful_stop_available,
+                )
+                if view.process
+                else None
+            ),
             created_at=server.created_at,
             updated_at=server.updated_at,
         )
@@ -68,7 +99,7 @@ class ServerResponse(BaseModel):
 class ServerListResponse(BaseModel):
     items: list[ServerResponse]
     total: int = Field(ge=0)
-    running: int = Field(ge=0, description="Servers with an open run")
+    running: int = Field(ge=0, description="Servers with a process")
 
 
 class EventResponse(BaseModel):
