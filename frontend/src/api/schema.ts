@@ -126,10 +126,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/java": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installed, available and detected Java runtimes */
+        get: operations["java_overview_api_v1_java_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/java/installs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install the latest Temurin JRE of an LTS version (background) */
+        post: operations["start_install_api_v1_java_installs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/java/installs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installation progress */
+        get: operations["get_install_api_v1_java_installs__job_id__get"];
+        put?: never;
+        post?: never;
+        /** Cancel an installation */
+        delete: operations["cancel_install_api_v1_java_installs__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/java/runtimes/{runtime_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a MineControl Java runtime */
+        delete: operations["remove_runtime_api_v1_java_runtimes__runtime_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AvailableJava
+         * @description Latest Temurin JRE published for an LTS version.
+         */
+        AvailableJava: {
+            /** Major */
+            major: number;
+            /**
+             * Version
+             * @description null: not published for this machine, or Adoptium unreachable
+             */
+            version: string | null;
+            /** Size */
+            size: number | null;
+            /**
+             * Installed
+             * @description A MineControl runtime of this major version is installed
+             */
+            installed: boolean;
+        };
         /** CatalogResponse */
         CatalogResponse: {
             /**
@@ -229,6 +318,32 @@ export interface components {
              */
             revision: string | null;
         };
+        /**
+         * DetectedJavaResponse
+         * @description A Java found on the machine: shown for information, never used.
+         */
+        DetectedJavaResponse: {
+            /** Path */
+            path: string;
+            /**
+             * Version
+             * @example 1.8.0_513
+             */
+            version: string;
+            /** Major */
+            major: number;
+            /** Vendor */
+            vendor: string | null;
+            /** Architecture */
+            architecture: string | null;
+            /** Sources */
+            sources: components["schemas"]["DetectionSource"][];
+        };
+        /**
+         * DetectionSource
+         * @enum {string}
+         */
+        DetectionSource: "java_home" | "path" | "registry" | "program_files";
         /**
          * Difficulty
          * @enum {string}
@@ -354,11 +469,69 @@ export interface components {
             uptime_seconds: number;
             database: components["schemas"]["DatabaseHealth"];
         };
+        /** InstallJobResponse */
+        InstallJobResponse: {
+            /** Id */
+            id: string;
+            /** Major */
+            major: number;
+            phase: components["schemas"]["InstallPhase"];
+            /** Downloaded Bytes */
+            downloaded_bytes: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Runtime Id */
+            runtime_id: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * InstallPhase
+         * @enum {string}
+         */
+        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "done" | "failed" | "cancelled";
+        /** InstallRequest */
+        InstallRequest: {
+            /**
+             * Major
+             * @example 21
+             */
+            major: number;
+        };
         /**
          * InstallState
          * @enum {string}
          */
         InstallState: "pending" | "installing" | "installed" | "failed";
+        /** JavaOverview */
+        JavaOverview: {
+            /** Runtimes */
+            runtimes: components["schemas"]["ManagedRuntimeResponse"][];
+            /**
+             * Available
+             * @description Temurin LTS versions MineControl can install
+             */
+            available: components["schemas"]["AvailableJava"][];
+            /**
+             * Adoptium Available
+             * @description false: Adoptium unreachable and nothing cached
+             */
+            adoptium_available: boolean;
+            /** Detected */
+            detected: components["schemas"]["DetectedJavaResponse"][];
+            /**
+             * Installs
+             * @description Recent installations, newest first
+             */
+            installs: components["schemas"]["InstallJobResponse"][];
+        };
         /**
          * JavaRequirement
          * @description The Java a server of this version would run on (MineControl's own runtimes only).
@@ -380,6 +553,33 @@ export interface components {
              * @description Installed runtime to use; null: not installed
              */
             runtime_id: string | null;
+        };
+        /**
+         * ManagedRuntimeResponse
+         * @description A Java runtime installed by MineControl (the only ones servers use).
+         */
+        ManagedRuntimeResponse: {
+            /**
+             * Id
+             * @example temurin-jdk-21.0.13.1_2-x64
+             */
+            id: string;
+            /** Major */
+            major: number;
+            /**
+             * Version
+             * @example 21.0.13.1+2-LTS
+             */
+            version: string;
+            /** Architecture */
+            architecture: string;
+            /** Path */
+            path: string;
+            /**
+             * Installed At
+             * Format: date-time
+             */
+            installed_at: string;
         };
         /** MemoryInfo */
         MemoryInfo: {
@@ -1008,6 +1208,324 @@ export interface operations {
             };
             /** @description Mojang unreachable, nothing cached */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    java_overview_api_v1_java_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JavaOverview"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_install_api_v1_java_installs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJobResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description java_not_lts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_install_api_v1_java_installs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJobResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_install_api_v1_java_installs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJobResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_runtime_api_v1_java_runtimes__runtime_id__delete: {
+        parameters: {
+            query: {
+                /** @description Repeat the runtime id to confirm */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                runtime_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description runtime_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description runtime_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

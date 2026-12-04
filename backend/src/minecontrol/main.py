@@ -17,7 +17,11 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
-from minecontrol.services.java_runtimes import RuntimeStore
+from minecontrol.db.models import EventLevel
+from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.events import EventService
+from minecontrol.services.java_installs import JavaInstaller
+from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.system_info import SystemInfoService
 
@@ -44,9 +48,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.remote = RemoteJson(http_client, JsonCache(layout.cache_dir))
     app.state.runtimes = RuntimeStore(layout.runtimes_dir)
     await run_in_threadpool(app.state.runtimes.cleanup)  # interrupted installs
+
+    def java_installed(runtime: ManagedRuntime) -> None:
+        with database.session() as session:
+            EventService(session).record(
+                EventLevel.INFO,
+                "java.installed",
+                f"Java {runtime.major} installé ({runtime.version})",
+            )
+            session.commit()
+
+    app.state.java_installer = JavaInstaller(
+        app.state.runtimes,
+        http_client,
+        lambda major: AdoptiumCatalog(app.state.remote).latest_jre(major),
+        on_installed=java_installed,
+    )
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.java_installer.shutdown)  # cancels downloads
         http_client.close()
         database.dispose()
 

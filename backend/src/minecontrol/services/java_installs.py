@@ -21,6 +21,7 @@ from minecontrol.services.errors import NotFoundError, ServiceError
 from minecontrol.services.java_runtimes import (
     InstallCancelledError,
     InstallPhase,
+    ManagedRuntime,
     RuntimeStore,
 )
 
@@ -55,11 +56,13 @@ class JavaInstaller:
         client: httpx2.Client,
         resolve: Callable[[int], JavaPackage],
         *,
+        on_installed: Callable[[ManagedRuntime], None] | None = None,
         max_workers: int = MAX_PARALLEL_INSTALLS,
     ) -> None:
         self.store = store
         self.client = client
         self.resolve = resolve
+        self.on_installed = on_installed
         self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="java-install")
         self._lock = threading.Lock()
         self._jobs: OrderedDict[str, InstallJob] = OrderedDict()
@@ -149,6 +152,11 @@ class JavaInstaller:
             )
         else:
             self._update(job_id, phase=InstallPhase.DONE, runtime_id=runtime.id)
+            if self.on_installed is not None:
+                try:
+                    self.on_installed(runtime)
+                except Exception:
+                    logger.exception("on_installed callback failed for %s", runtime.id)
 
     def _forget_old_jobs(self) -> None:
         finished = [job_id for job_id, job in self._jobs.items() if job.finished]

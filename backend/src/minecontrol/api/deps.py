@@ -11,6 +11,7 @@ from minecontrol.db.database import Database
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.events import EventService
+from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.paper import PaperCatalog
@@ -78,3 +79,8 @@ def get_java_selector(
     adoptium: Annotated[AdoptiumCatalog, Depends(get_adoptium)],
 ) -> JavaSelector:
     return JavaSelector(store, adoptium)
+
+
+def get_java_installer(request: Request) -> JavaInstaller:
+    installer: JavaInstaller = request.app.state.java_installer
+    return installer
