@@ -117,6 +117,14 @@ class ServerInstaller:
             job = self._jobs.get(server_id)
         return job is not None and not job.finished
 
+    def forget(self, server_id: str) -> None:
+        """The server was deleted: drop its finished installation."""
+        with self._lock:
+            job = self._jobs.get(server_id)
+            if job is not None and job.finished:
+                del self._jobs[server_id]
+                self._cancel.pop(server_id, None)
+
     def recover(self) -> None:
         """At startup: installs cut by a stop of MineControl are marked as failed."""
         with self.database.session() as session:

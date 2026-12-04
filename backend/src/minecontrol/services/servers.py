@@ -225,14 +225,19 @@ class ServerService:
             server,
         )
 
-    def delete(self, server_id: str, *, confirm_name: str) -> None:
-        """Destructive: the caller must repeat the server name to confirm."""
+    def check_deletable(self, server_id: str, *, confirm_name: str) -> Server:
+        """Raise unless the confirmation matches and the server is stopped."""
         server = self.get(server_id)
         if confirm_name.strip().casefold() != server.name.casefold():
             raise RuleViolationError(
                 "confirmation_mismatch", "Type the server name to confirm the deletion."
             )
         self._ensure_stopped(server)
+        return server
+
+    def delete(self, server_id: str, *, confirm_name: str) -> None:
+        """Destructive: the caller must repeat the server name to confirm."""
+        server = self.check_deletable(server_id, confirm_name=confirm_name)
         name = server.name
         self.session.delete(server)
         self.events.record(EventLevel.WARNING, "server.deleted", f"Serveur « {name} » supprimé")

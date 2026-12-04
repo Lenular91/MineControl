@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from minecontrol.db.models import (
     MAX_SERVER_PORT,
@@ -113,3 +114,24 @@ class ServerInstallResponse(BaseModel):
     error_code: str | None
     error_message: str | None
     started_at: datetime
+
+
+class ServerUpdateRequest(BaseModel):
+    """Fields left out are unchanged. Version and software cannot be changed here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    memory_min_mb: int | None = Field(default=None, ge=MIN_MEMORY_MB)
+    memory_max_mb: int | None = Field(default=None, ge=MIN_MEMORY_MB)
+    port: int | None = Field(default=None, ge=MIN_SERVER_PORT, le=MAX_SERVER_PORT)
+    max_players: int | None = Field(default=None, ge=1, le=1000)
+    gamemode: GameMode | None = None
+    difficulty: Difficulty | None = None
+    motd: str | None = Field(default=None, max_length=150)
+
+
+class EulaRequest(BaseModel):
+    accept: Literal[True] = Field(
+        description="The user read and explicitly accepted https://aka.ms/MinecraftEULA"
+    )

@@ -28,6 +28,7 @@ from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
+from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -77,6 +78,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         system_memory_mb=psutil.virtual_memory().total // 2**20,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
+    await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     try:
         yield
     finally:

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from minecontrol.api.deps import (
     get_event_service,
@@ -8,16 +8,19 @@ from minecontrol.api.deps import (
     get_mojang_catalog,
     get_paper_catalog,
     get_server_installer,
+    get_server_management,
     get_server_service,
 )
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
+    EulaRequest,
     EventListResponse,
     EventResponse,
     ServerCreateRequest,
     ServerInstallResponse,
     ServerListResponse,
     ServerResponse,
+    ServerUpdateRequest,
 )
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
@@ -26,7 +29,8 @@ from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller, ServerInstallJob
-from minecontrol.services.servers import NewServer, ServerService
+from minecontrol.services.server_management import ServerManagement
+from minecontrol.services.servers import NewServer, ServerChanges, ServerService
 
 router = APIRouter()
 
@@ -150,6 +154,66 @@ def reinstall_server(
     if service.open_run(server.id) is not None:
         raise ConflictError("server_running", "Stop the server first.")
     return _install(installer.start(server.id))
+
+
+@router.patch(
+    "/servers/{server_id}",
+    tags=["servers"],
+    summary="Change a stopped server's settings",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "server_running, install_running, name_taken, port_taken",
+        },
+        422: {"model": ErrorResponse, "description": "invalid_*, memory_exceeds_system"},
+    },
+)
+def update_server(
+    server_id: ServerId,
+    request: ServerUpdateRequest,
+    management: Annotated[ServerManagement, Depends(get_server_management)],
+) -> ServerResponse:
+    server = management.update(server_id, ServerChanges(**request.model_dump(exclude_unset=True)))
+    return ServerResponse.build(server, running=False)
+
+
+@router.post(
+    "/servers/{server_id}/eula",
+    tags=["servers"],
+    summary="Record the user's explicit acceptance of the Minecraft EULA",
+    responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
+)
+def accept_server_eula(
+    server_id: ServerId,
+    request: EulaRequest,
+    management: Annotated[ServerManagement, Depends(get_server_management)],
+) -> ServerResponse:
+    server = management.accept_eula(server_id)
+    return ServerResponse.build(server, running=management.servers.open_run(server.id) is not None)
+
+
+@router.delete(
+    "/servers/{server_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["servers"],
+    summary="Delete a stopped server and its folder (world included)",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "server_running, install_running, server_files_in_use",
+        },
+        422: {"model": ErrorResponse, "description": "confirmation_mismatch"},
+    },
+)
+def delete_server(
+    server_id: ServerId,
+    confirm: Annotated[str, Query(description="Repeat the server name to confirm", max_length=64)],
+    management: Annotated[ServerManagement, Depends(get_server_management)],
+) -> Response:
+    management.delete(server_id, confirm_name=confirm)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/events", tags=["events"], summary="Recent events, newest first")
