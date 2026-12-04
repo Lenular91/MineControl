@@ -20,6 +20,7 @@ from minecontrol.services.errors import (
     NotFoundError,
     RuleViolationError,
     ServiceError,
+    UnavailableError,
 )
 
 
@@ -37,6 +38,7 @@ _SERVICE_STATUS: dict[type[ServiceError], int] = {
     NotFoundError: 404,
     ConflictError: 409,
     RuleViolationError: 422,
+    UnavailableError: 503,
 }
 
 

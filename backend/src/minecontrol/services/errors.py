@@ -2,7 +2,8 @@
 
 Each error carries a stable ``code`` for the frontend (``name_taken``,
 ``server_running``...) and a human message. The API layer maps the category
-to a status code: not found → 404, conflict → 409, rule violation → 422.
+to a status code: not found → 404, conflict → 409, rule violation → 422,
+unavailable source → 503.
 """
 
 
@@ -23,3 +24,7 @@ class ConflictError(ServiceError):
 
 class RuleViolationError(ServiceError):
     """The request breaks a business rule."""
+
+
+class UnavailableError(ServiceError):
+    """An external source (Mojang, Paper) cannot be reached and nothing is cached."""
