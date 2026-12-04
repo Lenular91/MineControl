@@ -1,0 +1,179 @@
+import { useId } from "react";
+
+import { Input, NativeSelect } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  MAX_MOTD,
+  MAX_NAME,
+  MAX_PLAYERS,
+  MAX_PORT,
+  MEMORY_STEP_MB,
+  MIN_MEMORY_MB,
+  MIN_PORT,
+  type Difficulty,
+  type GameMode,
+  type ServerForm,
+  type SettingsErrors,
+  type SettingsField,
+} from "@/features/servers/create/form";
+import { formatMegabytes } from "@/lib/format";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS } from "@/lib/labels";
+
+interface FieldProps {
+  label: string;
+  hint?: string | undefined;
+  error?: string | undefined;
+  className?: string;
+  children: (props: { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined }) => React.ReactNode;
+}
+
+/** A labelled field whose hint, or error once shown, is announced with it. */
+function Field({ label, hint, error, className, children }: FieldProps) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  const note = error ?? hint;
+  return (
+    <div className={className}>
+      <Label htmlFor={id} className="mb-2">
+        {label}
+      </Label>
+      {children({ id, "aria-invalid": error !== undefined, "aria-describedby": note ? noteId : undefined })}
+      {note && (
+        <p id={noteId} className={error ? "mt-1.5 text-xs text-destructive" : "mt-1.5 text-xs text-muted-foreground"}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface SettingsStepProps {
+  form: ServerForm;
+  errors: SettingsErrors;
+  /** Errors are shown once the user tried to go on, or left the field. */
+  shown: ReadonlySet<SettingsField>;
+  systemMemoryMb: number;
+  onChange: (changes: Partial<ServerForm>) => void;
+  onBlur: (field: SettingsField) => void;
+}
+
+export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, onBlur }: SettingsStepProps) {
+  const error = (field: SettingsField) => (shown.has(field) ? errors[field] : undefined);
+  const number = (field: "memoryMinMb" | "memoryMaxMb" | "port" | "maxPlayers") => ({
+    type: "number",
+    inputMode: "numeric" as const,
+    value: Number.isNaN(form[field]) ? "" : String(form[field]),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      onChange({ [field]: event.target.value === "" ? Number.NaN : Number(event.target.value) });
+    },
+    onBlur: () => {
+      onBlur(field);
+    },
+  });
+
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field label="Nom du serveur" error={error("name")} className="sm:col-span-2">
+        {(props) => (
+          <Input
+            {...props}
+            value={form.name}
+            maxLength={MAX_NAME}
+            autoComplete="off"
+            placeholder="Ex. : Survie entre amis"
+            onChange={(event) => {
+              onChange({ name: event.target.value });
+            }}
+            onBlur={() => {
+              onBlur("name");
+            }}
+          />
+        )}
+      </Field>
+
+      <Field
+        label="Mémoire minimale (Mo)"
+        error={error("memoryMinMb")}
+        hint={Number.isNaN(form.memoryMinMb) ? undefined : formatMegabytes(form.memoryMinMb)}
+      >
+        {(props) => <Input {...props} {...number("memoryMinMb")} min={MIN_MEMORY_MB} step={MEMORY_STEP_MB} />}
+      </Field>
+      <Field
+        label="Mémoire maximale (Mo)"
+        error={error("memoryMaxMb")}
+        hint={`Mémoire de la machine : ${formatMegabytes(systemMemoryMb)}`}
+      >
+        {(props) => (
+          <Input {...props} {...number("memoryMaxMb")} min={MIN_MEMORY_MB} max={systemMemoryMb} step={MEMORY_STEP_MB} />
+        )}
+      </Field>
+
+      <Field
+        label="Port"
+        error={error("port")}
+        hint="25565 est le port par défaut de Minecraft. Chaque serveur doit avoir le sien."
+      >
+        {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
+      </Field>
+      <Field label="Joueurs maximum" error={error("maxPlayers")}>
+        {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
+      </Field>
+
+      <Field label="Mode de jeu">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.gamemode}
+            onChange={(event) => {
+              onChange({ gamemode: event.target.value as GameMode });
+            }}
+          >
+            {Object.entries(GAMEMODE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+      <Field label="Difficulté">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.difficulty}
+            onChange={(event) => {
+              onChange({ difficulty: event.target.value as Difficulty });
+            }}
+          >
+            {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+      <Field
+        label="Message d'accueil (MOTD)"
+        error={error("motd")}
+        hint="Affiché dans la liste des serveurs du jeu."
+        className="sm:col-span-2"
+      >
+        {(props) => (
+          <Input
+            {...props}
+            value={form.motd}
+            maxLength={MAX_MOTD}
+            onChange={(event) => {
+              onChange({ motd: event.target.value });
+            }}
+            onBlur={() => {
+              onBlur("motd");
+            }}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}

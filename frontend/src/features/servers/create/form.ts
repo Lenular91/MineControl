@@ -1,0 +1,154 @@
+import type { CatalogVersionDetail, JavaRequirement, ServerCreate, ServerItem } from "@/api/queries";
+import type { components } from "@/api/schema";
+
+type Schemas = components["schemas"];
+export type Software = Schemas["ServerSoftware"];
+export type GameMode = Schemas["GameMode"];
+export type Difficulty = Schemas["Difficulty"];
+
+// Same limits as the backend (db/models.py, schemas/servers.py).
+export const MIN_MEMORY_MB = 512;
+export const MIN_PORT = 1024;
+export const MAX_PORT = 65535;
+export const DEFAULT_PORT = 25565;
+export const MAX_PLAYERS = 1000;
+export const MAX_NAME = 64;
+export const MAX_MOTD = 150;
+export const MEMORY_STEP_MB = 512;
+export const EULA_URL = "https://aka.ms/MinecraftEULA";
+
+export interface ServerForm {
+  minecraftVersion: string;
+  software: Software;
+  name: string;
+  memoryMinMb: number;
+  memoryMaxMb: number;
+  port: number;
+  maxPlayers: number;
+  gamemode: GameMode;
+  difficulty: Difficulty;
+  motd: string;
+  acceptEula: boolean;
+}
+
+export type SettingsField =
+  | "name"
+  | "memoryMinMb"
+  | "memoryMaxMb"
+  | "port"
+  | "maxPlayers"
+  | "motd";
+export type SettingsErrors = Partial<Record<SettingsField, string>>;
+
+/** What the settings are checked against: the machine and the other servers. */
+export interface Context {
+  systemMemoryMb: number;
+  servers: readonly ServerItem[];
+}
+
+/** The first port from 25565 that no other server uses. */
+export function freePort(servers: readonly ServerItem[]): number {
+  const taken = new Set(servers.map((server) => server.port));
+  let port = DEFAULT_PORT;
+  while (taken.has(port) && port < MAX_PORT) port += 1;
+  return port;
+}
+
+export function initialForm(version: string, context: Context): ServerForm {
+  // 1–2 Go by default, less on a very small machine.
+  const max = Math.max(MIN_MEMORY_MB, Math.min(2048, floorToStep(context.systemMemoryMb / 2)));
+  return {
+    minecraftVersion: version,
+    software: "vanilla",
+    name: "",
+    memoryMinMb: Math.min(1024, max),
+    memoryMaxMb: max,
+    port: freePort(context.servers),
+    maxPlayers: 20,
+    gamemode: "survival",
+    difficulty: "normal",
+    motd: "Un serveur Minecraft",
+    acceptEula: false, // never accepted on the user's behalf
+  };
+}
+
+function floorToStep(megabytes: number): number {
+  return Math.floor(megabytes / MEMORY_STEP_MB) * MEMORY_STEP_MB;
+}
+
+function between(value: number, low: number, high: number): boolean {
+  return Number.isInteger(value) && value >= low && value <= high;
+}
+
+export function validateSettings(form: ServerForm, context: Context): SettingsErrors {
+  const errors: SettingsErrors = {};
+  const name = form.name.trim();
+  if (name === "") errors.name = "Donnez un nom au serveur.";
+  else if (name.length > MAX_NAME) errors.name = `${String(MAX_NAME)} caractères maximum.`;
+  else if (
+    context.servers.some(
+      (server) => server.name.toLocaleLowerCase("fr-FR") === name.toLocaleLowerCase("fr-FR"),
+    )
+  ) {
+    errors.name = "Un autre serveur porte déjà ce nom.";
+  }
+
+  if (!between(form.memoryMinMb, MIN_MEMORY_MB, context.systemMemoryMb)) {
+    errors.memoryMinMb = `Entre ${String(MIN_MEMORY_MB)} et ${String(context.systemMemoryMb)} Mo.`;
+  }
+  if (!between(form.memoryMaxMb, MIN_MEMORY_MB, context.systemMemoryMb)) {
+    errors.memoryMaxMb = `Entre ${String(MIN_MEMORY_MB)} et ${String(context.systemMemoryMb)} Mo (mémoire de la machine).`;
+  } else if (!errors.memoryMinMb && form.memoryMaxMb < form.memoryMinMb) {
+    errors.memoryMaxMb = "Le maximum doit être au moins égal au minimum.";
+  }
+
+  if (!between(form.port, MIN_PORT, MAX_PORT)) {
+    errors.port = `Entre ${String(MIN_PORT)} et ${String(MAX_PORT)}.`;
+  } else if (context.servers.some((server) => server.port === form.port)) {
+    errors.port = "Un autre serveur utilise déjà ce port.";
+  }
+
+  if (!between(form.maxPlayers, 1, MAX_PLAYERS)) {
+    errors.maxPlayers = `Entre 1 et ${String(MAX_PLAYERS)}.`;
+  }
+  if (form.motd.length > MAX_MOTD) errors.motd = `${String(MAX_MOTD)} caractères maximum.`;
+  return errors;
+}
+
+/** The Java the chosen software would run on; null when it is not available. */
+export function javaFor(detail: CatalogVersionDetail, software: Software): JavaRequirement | null {
+  return software === "paper" ? detail.paper_java : detail.java;
+}
+
+/** Why this software cannot be installed for this version; null when it can. */
+export function unavailableReason(detail: CatalogVersionDetail, software: Software): string | null {
+  if (software === "vanilla") {
+    return detail.vanilla.available ? null : "Mojang ne publie pas de serveur pour cette version.";
+  }
+  switch (detail.paper.availability) {
+    case "available":
+      return null;
+    case "experimental_only":
+      return "Paper n'a que des builds expérimentaux pour cette version : choisissez Vanilla.";
+    case "unavailable":
+      return "Paper ne couvre pas cette version : choisissez Vanilla.";
+    case "unknown":
+      return "Paper est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
+  }
+}
+
+export function toRequest(form: ServerForm): ServerCreate {
+  return {
+    name: form.name.trim(),
+    software: form.software,
+    minecraft_version: form.minecraftVersion,
+    memory_min_mb: form.memoryMinMb,
+    memory_max_mb: form.memoryMaxMb,
+    port: form.port,
+    max_players: form.maxPlayers,
+    gamemode: form.gamemode,
+    difficulty: form.difficulty,
+    motd: form.motd,
+    accept_eula: form.acceptEula,
+  };
+}

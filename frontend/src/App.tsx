@@ -7,6 +7,7 @@ import { VersionsPage } from "@/features/catalog/VersionsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { JavaPage } from "@/features/java/JavaPage";
 import { ServersPage } from "@/features/servers/ServersPage";
+import { CreateServerPage } from "@/features/servers/create/CreateServerPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 const queryClient = new QueryClient({
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: "servers", element: <ServersPage /> },
+      { path: "servers/new", element: <CreateServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },
       { path: "*", element: <NotFoundPage /> },
