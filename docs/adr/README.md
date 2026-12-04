@@ -1,0 +1,18 @@
+# Décisions d'architecture (ADR)
+
+Chaque fichier consigne une décision : son contexte, la décision elle-même et
+ses conséquences. Une décision n'est pas réécrite : si elle change, on ajoute
+un nouvel ADR qui remplace l'ancien.
+
+| N° | Décision | Statut |
+|---|---|---|
+| [0001](0001-format-des-adr.md) | Consigner les décisions en ADR | Acceptée |
+| [0002](0002-cycle-de-vie-des-serveurs.md) | Les serveurs s'arrêtent avec MineControl ; orphelins détectés au démarrage | Acceptée, à implémenter |
+| [0003](0003-dossier-de-donnees.md) | Données dans `%LOCALAPPDATA%\MineControl`, configurable | Acceptée |
+| [0004](0004-outillage-et-dependances.md) | uv, versions verrouillées, TypeScript 6.0 | Acceptée |
+| [0005](0005-protection-api-locale.md) | Protection de l'API locale par `Host` et `Origin` | Acceptée |
+| [0006](0006-sqlite-et-migrations.md) | SQLite synchrone, migrations au démarrage avec copie | Acceptée |
+| [0007](0007-origine-unique-en-production.md) | Le backend sert l'interface compilée | Acceptée |
+| [0008](0008-java-adoptium.md) | Java Temurin (Adoptium), détection et installation automatiques | Acceptée, à implémenter |
+| [0009](0009-catalogue-des-versions.md) | Catalogue : toutes les versions ayant un serveur, avec leur statut | Acceptée, à implémenter |
+| [0010](0010-processus-java-sous-windows.md) | Gestion des processus Java sous Windows | Proposée (à valider par un prototype) |

@@ -1,12 +1,23 @@
 # MineControl – Roadmap
 
-- [ ] Phase 1 : Initialisation du projet
-- [ ] Phase 2 : Design system et interface
-- [ ] Phase 3 : Dashboard
-- [ ] Phase 4 : Base de données
-- [ ] Phase 5 : Catalogue Minecraft
-- [ ] Phase 6 : Gestion Java
-- [ ] Phase 7 : Création et lancement des serveurs
+- [x] **Phase 1 : Initialisation du projet** (branche `phase-1/init`)
+  - [x] 0. Hygiène du dépôt (`.gitignore`, `.gitattributes`, `.editorconfig`)
+  - [x] 1. Squelette du backend (FastAPI, uv, ruff, mypy, pytest)
+  - [x] 2. Configuration, dossier de données, chemins sûrs
+  - [x] 3. API `health` / `system`, protection Host et Origin, format d'erreur unique
+  - [x] 4. SQLite, migrations Alembic au démarrage avec copie préalable
+  - [x] 5. Squelette du frontend (Vite, React, TypeScript strict, Tailwind, shadcn)
+  - [x] 6. Interface et tableau de bord (données réelles, tous les états)
+  - [x] 7. Scripts de lancement (`start.cmd`, `scripts\dev.cmd`), interface servie par le backend
+  - [x] 8. Tests Playwright et CI GitHub Actions sur Windows
+  - [x] 9. Documentation (architecture, développement, ADR)
+- [ ] **Prototype jetable : processus Java sous Windows** ([ADR 0010](adr/0010-processus-java-sous-windows.md))
+- [ ] Phase 2 : Design system et interface (base posée en phase 1)
+- [ ] Phase 3 : Dashboard (ressources machine faites ; serveurs à venir)
+- [ ] Phase 4 : Base de données (modèles métier)
+- [ ] Phase 5 : Catalogue Minecraft ([ADR 0009](adr/0009-catalogue-des-versions.md))
+- [ ] Phase 6 : Gestion Java ([ADR 0008](adr/0008-java-adoptium.md))
+- [ ] Phase 7 : Création et lancement des serveurs ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md))
 - [ ] Phase 8 : Console temps réel
 - [ ] Phase 9 : Monitoring
 - [ ] Phase 10 : Administration avancée
