@@ -5,8 +5,8 @@ alphas and betas have none). Each version is a release or a snapshot
 (pre-releases, release candidates and April Fools versions included), and may
 be flagged:
 
-- historical: released before 1.8, the oldest line any maintained server
-  implementation (Paper) has supported;
+- historical: released before 1.8 (2014). These versions only get legacy or
+  unsupported server builds and outdated network protocols;
 - Log4Shell: released from the 1.7 development cycle up to 1.18.1 (exclusive),
   which ship a vulnerable Log4j and need the documented mitigations.
 
