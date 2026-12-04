@@ -29,12 +29,12 @@
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.62 0.2 293);
 
-  /* Charts (Recharts) */
-  --chart-1: oklch(0.62 0.2 293);
-  --chart-2: oklch(0.72 0.14 200);
-  --chart-3: oklch(0.72 0.17 150);
-  --chart-4: oklch(0.8 0.15 80);
-  --chart-5: oklch(0.66 0.2 350);
+  /* Categorical chart series, in this fixed order. Validated against the card
+     surface (dataviz validate_palette.js, dark): lightness band, CVD separation,
+     contrast. Add a series only after re-running the validator. Status colors
+     (success/warning/destructive) are never used as series colors. */
+  --chart-1: oklch(0.62 0.2 293); /* violet */
+  --chart-2: oklch(0.68 0.13 200); /* teal */
 
   --sidebar: oklch(0.13 0.004 285);
   --sidebar-foreground: oklch(0.9 0.005 285);
@@ -77,9 +77,6 @@
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

@@ -1,17 +1,36 @@
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 
-// Placeholder until the application shell and dashboard (Phase 1, step 6).
+import { AppShell } from "@/components/layout/AppShell";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { ServersPage } from "@/features/servers/ServersPage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1, // local backend: fail fast, polling retries on its own
+      refetchOnWindowFocus: true,
+    },
+  },
+});
+
+const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: "servers", element: <ServersPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+]);
+
 export default function App() {
   return (
-    <main className="grid min-h-svh place-items-center p-6">
-      <Card className="w-full max-w-md shadow-glow">
-        <CardHeader>
-          <CardTitle className="text-2xl">
-            Mine<span className="text-primary">Control</span>
-          </CardTitle>
-          <CardDescription>Interface en cours de construction.</CardDescription>
-        </CardHeader>
-      </Card>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }
