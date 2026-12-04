@@ -1,0 +1,77 @@
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+from minecontrol.services.catalog import Channel
+from minecontrol.services.paper import PaperSupport
+
+
+class SourceStatus(BaseModel):
+    """Freshness of one external source."""
+
+    available: bool = Field(
+        description="false: the source could not be reached and nothing is cached"
+    )
+    fetched_at: datetime | None
+    stale: bool = Field(description="The source was unreachable: data from the last cached copy")
+
+
+class CatalogVersion(BaseModel):
+    id: str = Field(examples=["26.3"])
+    channel: Channel
+    released_at: datetime
+    historical: bool = Field(description="Released before 1.8")
+    log4shell: bool = Field(description="Ships a Log4j vulnerable to Log4Shell")
+    paper: bool | None = Field(description="Paper available; null when Paper could not be reached")
+
+
+class CatalogResponse(BaseModel):
+    versions: list[CatalogVersion] = Field(description="Newest first")
+    total: int = Field(ge=0, description="Versions with a server, before filtering")
+    latest_release: str | None
+    latest_snapshot: str | None
+    mojang: SourceStatus
+    paper: SourceStatus
+
+
+class VanillaServer(BaseModel):
+    available: bool = Field(description="Mojang publishes a server for this version")
+    sha1: str | None
+    size: int | None
+
+
+class PaperBuildInfo(BaseModel):
+    number: int
+    published_at: datetime
+    sha256: str
+    size: int
+
+
+class PaperAvailability(StrEnum):
+    AVAILABLE = "available"  # a stable build exists
+    EXPERIMENTAL_ONLY = "experimental_only"  # alpha / beta builds only: not installable
+    UNAVAILABLE = "unavailable"  # Paper does not cover this version
+    UNKNOWN = "unknown"  # Paper could not be reached
+
+
+class PaperServer(BaseModel):
+    availability: PaperAvailability
+    support: PaperSupport | None
+    java_minimum: int | None
+    build: PaperBuildInfo | None = Field(description="Latest stable build")
+    experimental_builds: int = Field(ge=0)
+
+
+class VersionWarning(StrEnum):
+    LOG4SHELL = "log4shell"
+    HISTORICAL = "historical"
+    SNAPSHOT = "snapshot"
+
+
+class CatalogVersionDetail(BaseModel):
+    version: CatalogVersion
+    java_major: int = Field(description="Java version required by Mojang's server", examples=[25])
+    vanilla: VanillaServer
+    paper: PaperServer
+    warnings: list[VersionWarning]

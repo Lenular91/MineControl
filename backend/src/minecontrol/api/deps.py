@@ -8,7 +8,9 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from minecontrol.db.database import Database
+from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.events import EventService
+from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
@@ -49,3 +51,11 @@ def get_event_service(session: SessionDep) -> EventService:
 def get_remote(request: Request) -> RemoteJson:
     remote: RemoteJson = request.app.state.remote
     return remote
+
+
+def get_mojang_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> MojangCatalog:
+    return MojangCatalog(remote)
+
+
+def get_paper_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PaperCatalog:
+    return PaperCatalog(remote)
