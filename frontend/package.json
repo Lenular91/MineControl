@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b",
-    "api:types": "uv run --project ../backend python -m minecontrol.openapi node_modules/.tmp/openapi.json && openapi-typescript node_modules/.tmp/openapi.json -o src/api/schema.ts"
+    "api:types": "uv run --project ../backend python -m minecontrol.openapi node_modules/.tmp/openapi.json && openapi-typescript node_modules/.tmp/openapi.json -o src/api/schema.ts",
+    "build:app": "vite build"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

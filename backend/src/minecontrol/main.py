@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from minecontrol import __version__
 from minecontrol.api import v1
 from minecontrol.api.errors import install_error_handlers
+from minecontrol.api.frontend import install_frontend
 from minecontrol.api.security import LocalOnlyMiddleware, allowed_origins
 from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
@@ -56,4 +57,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     install_error_handlers(app)
     app.include_router(v1.router)
+    install_frontend(app, settings.frontend_dir)  # catch-all: keep last
     return app

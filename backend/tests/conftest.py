@@ -20,6 +20,9 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Pat
             monkeypatch.delenv(name)
     local_app_data = tmp_path / "LocalAppData"
     monkeypatch.setenv("LOCALAPPDATA", str(local_app_data))
+    # Do not serve the repository's real frontend build (its catch-all route
+    # would shadow routes that tests add after create_app()).
+    monkeypatch.setenv("MINECONTROL_FRONTEND_DIR", str(tmp_path / "no-frontend-build"))
     return local_app_data
 
 
