@@ -1,6 +1,8 @@
 # 0002 – Les serveurs s'arrêtent avec MineControl
 
-- **Statut** : acceptée, à implémenter (phase 7) — 2026-12-04
+- **Statut** : acceptée, implémentée (phase 7) — 2026-12-04
+- **Précisée par** : [ADR 0014](0014-creation-et-cycle-de-vie-des-serveurs.md)
+  (arrêt forcé confirmé, orphelins, fermeture de MineControl)
 
 ## Contexte
 

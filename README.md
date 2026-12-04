@@ -29,8 +29,12 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1, 4, 5 et 6 terminées : fondations, tableau de bord des ressources de
-la machine, base de données des serveurs, journal des événements (en lecture),
-catalogue des versions Minecraft (Vanilla et Paper) et gestion de Java
-(installation de Temurin depuis Adoptium, vérifiée, en un clic).
-La création et le lancement des serveurs arrivent dans les phases suivantes.
+Phases 1, 4, 5, 6 et 7 terminées : fondations, tableau de bord des ressources
+de la machine, journal des événements, catalogue des versions Minecraft
+(Vanilla et Paper), gestion de Java (Temurin depuis Adoptium, vérifié, en un
+clic) et **création et lancement des serveurs** : assistant de création,
+téléchargement vérifié, EULA acceptée explicitement, démarrage, arrêt propre,
+redémarrage, arrêt forcé confirmé, reprise des serveurs orphelins.
+
+Fermer MineControl arrête proprement les serveurs en marche. La console en
+temps réel et le monitoring par serveur arrivent dans les phases suivantes.
