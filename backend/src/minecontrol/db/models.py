@@ -1,0 +1,197 @@
+"""ORM models: what MineControl remembers between restarts.
+
+Runtime state (is a process running right now, its CPU, its console) lives in
+memory; the database keeps configuration, run history and the event journal.
+Every rule that can be enforced by SQLite is a constraint here; business rules
+that need context (machine RAM, Windows excluded ports, catalog) live in the
+services.
+"""
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import (
+    CheckConstraint,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from minecontrol.db.base import Base
+from minecontrol.db.types import UTCDateTime, utc_now
+
+MIN_SERVER_PORT = 1024  # below: privileged / well-known ports
+MAX_SERVER_PORT = 65535
+MIN_MEMORY_MB = 512
+MSMP_SECRET_LENGTH = 40  # required by Minecraft: exactly 40 alphanumerics
+
+
+class ServerSoftware(StrEnum):
+    VANILLA = "vanilla"
+    PAPER = "paper"
+
+
+class GameMode(StrEnum):
+    SURVIVAL = "survival"
+    CREATIVE = "creative"
+    ADVENTURE = "adventure"
+    SPECTATOR = "spectator"
+
+
+class Difficulty(StrEnum):
+    PEACEFUL = "peaceful"
+    EASY = "easy"
+    NORMAL = "normal"
+    HARD = "hard"
+
+
+class InstallState(StrEnum):
+    PENDING = "pending"  # configured, files not installed yet
+    INSTALLING = "installing"
+    INSTALLED = "installed"
+    FAILED = "failed"
+
+
+class StopReason(StrEnum):
+    REQUESTED = "requested"  # user asked (stop command)
+    BACKEND_SHUTDOWN = "backend_shutdown"  # MineControl stopped it while exiting
+    CRASHED = "crashed"  # exited on its own with an error
+    KILLED = "killed"  # forced after the graceful stop failed (confirmed by the user)
+    ORPHAN_STOPPED = "orphan_stopped"  # found running after a MineControl crash, then stopped
+    LOST = "lost"  # MineControl crashed and the process was gone at next startup
+
+
+class EventLevel(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+def _enum[E: StrEnum](enum: type[E], name: str) -> Enum:
+    """Stored as text (its value) with a CHECK constraint listing allowed values."""
+    return Enum(
+        enum,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=max(len(member.value) for member in enum),
+        values_callable=lambda members: [member.value for member in members],
+        validate_strings=True,
+    )
+
+
+def _new_id() -> str:
+    return uuid.uuid4().hex
+
+
+class Server(Base):
+    """A configured Minecraft server. Its folder is ``servers/<id>``."""
+
+    __tablename__ = "servers"
+    __table_args__ = (
+        CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),
+        CheckConstraint("length(minecraft_version) > 0", name="version_not_blank"),
+        CheckConstraint(f"port BETWEEN {MIN_SERVER_PORT} AND {MAX_SERVER_PORT}", name="port_range"),
+        CheckConstraint(f"memory_min_mb >= {MIN_MEMORY_MB}", name="memory_min"),
+        CheckConstraint("memory_max_mb >= memory_min_mb", name="memory_order"),
+        CheckConstraint("max_players BETWEEN 1 AND 1000", name="max_players_range"),
+        CheckConstraint("java_major >= 8", name="java_major_min"),
+        CheckConstraint("software_build IS NULL OR software_build > 0", name="build_positive"),
+        CheckConstraint(
+            f"msmp_secret IS NULL OR length(msmp_secret) = {MSMP_SECRET_LENGTH}",
+            name="msmp_secret_length",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
+    # NOCASE: "Survie" and "SURVIE" are the same name (ASCII letters).
+    name: Mapped[str] = mapped_column(String(64, collation="NOCASE"), unique=True)
+    software: Mapped[ServerSoftware] = mapped_column(_enum(ServerSoftware, "software"))
+    minecraft_version: Mapped[str] = mapped_column(String(64))
+    software_build: Mapped[int | None] = mapped_column(Integer)  # Paper build number
+    java_major: Mapped[int] = mapped_column(Integer)
+    memory_min_mb: Mapped[int] = mapped_column(Integer)
+    memory_max_mb: Mapped[int] = mapped_column(Integer)
+    port: Mapped[int] = mapped_column(Integer, unique=True)
+    max_players: Mapped[int] = mapped_column(Integer)
+    gamemode: Mapped[GameMode] = mapped_column(_enum(GameMode, "gamemode"))
+    difficulty: Mapped[Difficulty] = mapped_column(_enum(Difficulty, "difficulty"))
+    motd: Mapped[str] = mapped_column(String(150), default="A Minecraft Server")
+    # Set only when the user explicitly accepts the Minecraft EULA.
+    eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    install_state: Mapped[InstallState] = mapped_column(
+        _enum(InstallState, "install_state"), default=InstallState.PENDING
+    )
+    # Management protocol (Minecraft 1.21.9+), bound to 127.0.0.1 only.
+    msmp_secret: Mapped[str | None] = mapped_column(String(MSMP_SECRET_LENGTH))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+    runs: Mapped[list["ServerRun"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    events: Mapped[list["Event"]] = relationship(back_populates="server", passive_deletes=True)
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        # Python-side defaults visible before the first flush.
+        now = utc_now()
+        self.created_at = kwargs.get("created_at", now)  # type: ignore[assignment]
+        self.updated_at = kwargs.get("updated_at", self.created_at)  # type: ignore[assignment]
+
+
+class ServerRun(Base):
+    """One execution of a server process.
+
+    An open run (``stopped_at`` NULL) at startup means MineControl crashed while
+    the server was running: the process is an orphan candidate, identified by
+    ``pid`` + ``process_created_at`` (ADR 0002, 0010).
+    """
+
+    __tablename__ = "server_runs"
+    __table_args__ = (
+        CheckConstraint("stopped_at IS NULL OR stopped_at >= started_at", name="stop_after_start"),
+        CheckConstraint("pid > 0", name="pid_positive"),
+        # At most one open run per server.
+        Index(
+            "uq_server_runs_open", "server_id", unique=True, sqlite_where=text("stopped_at IS NULL")
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    stopped_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    pid: Mapped[int] = mapped_column(Integer)
+    process_created_at: Mapped[float] = mapped_column(Float)  # psutil create_time()
+    exit_code: Mapped[int | None] = mapped_column(Integer)
+    stop_reason: Mapped[StopReason | None] = mapped_column(_enum(StopReason, "stop_reason"))
+
+    server: Mapped[Server] = relationship(back_populates="runs")
+
+
+class Event(Base):
+    """Journal entry shown as "recent events"; kept when its server is deleted."""
+
+    __tablename__ = "events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True)
+    server_id: Mapped[str | None] = mapped_column(
+        ForeignKey("servers.id", ondelete="SET NULL"), index=True
+    )
+    level: Mapped[EventLevel] = mapped_column(_enum(EventLevel, "level"))
+    kind: Mapped[str] = mapped_column(String(64))  # e.g. "server.created"
+    message: Mapped[str] = mapped_column(String(500))
+
+    server: Mapped[Server | None] = relationship(back_populates="events")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]

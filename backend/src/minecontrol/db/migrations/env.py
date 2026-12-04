@@ -13,6 +13,7 @@ from sqlalchemy import Connection
 
 from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
+from minecontrol.db import models  # noqa: F401 - registers the tables on Base.metadata
 from minecontrol.db.base import Base
 from minecontrol.db.engine import build_engine
 
