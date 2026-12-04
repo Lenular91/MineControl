@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 # PaperMC requires an identifying User-Agent with a contact URL.
 USER_AGENT = f"MineControl/{__version__} (https://github.com/Lenular91/MineControl)"
-TRUSTED_HOSTS = frozenset({"piston-meta.mojang.com", "launchermeta.mojang.com", "fill.papermc.io"})
+TRUSTED_HOSTS = frozenset(
+    {"piston-meta.mojang.com", "launchermeta.mojang.com", "fill.papermc.io", "api.adoptium.net"}
+)
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 _KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
 
