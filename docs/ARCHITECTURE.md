@@ -54,12 +54,18 @@ start.cmd                    lancement utilisateur
   `{"error": {"code": "not_found", "message": "…", "details": []}}`.
   `code` est stable (utilisé par le frontend), `message` est lisible. Les
   exceptions inattendues renvoient un 500 générique sans détail interne.
+- **Erreurs métier** : les services lèvent `ServiceError` (`services/errors.py`)
+  sans connaître HTTP ; l'API traduit `NotFoundError` en 404, `ConflictError`
+  en 409 et `RuleViolationError` en 422.
 - **Routes actuelles** :
 
 | Route | Rôle |
 |---|---|
 | `GET /api/v1/health` | état du backend, version, durée de fonctionnement, état et révision de la base ; `status` vaut `degraded` si un composant échoue |
 | `GET /api/v1/system` | OS, CPU, mémoire, disque du dossier de données (mesures psutil) |
+| `GET /api/v1/servers` | serveurs configurés, leur nombre et combien tournent |
+| `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
+| `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /docs`, `/openapi.json` | documentation de l'API |
 | `GET /*` | interface compilée (si `frontend/dist` existe) |
 
@@ -69,8 +75,18 @@ SQLite via SQLAlchemy 2.1 en mode synchrone (pool de threads), migrations
 Alembic appliquées au démarrage avec copie préalable
 ([ADR 0006](adr/0006-sqlite-et-migrations.md)). Réglages de chaque connexion :
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
-les créations et modifications de tables). La révision `0001` est vide : les
-tables arriveront avec leurs fonctionnalités.
+les créations et modifications de tables).
+
+Tables (révision `0002`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+
+| Table | Contenu |
+|---|---|
+| `servers` | configuration d'un serveur ; nom unique sans casse, port unique |
+| `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
+| `events` | journal des événements ; conservé quand le serveur est supprimé |
+
+Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
+doublent les règles vérifiées par `ServerService` et `EventService`.
 
 ## Données utilisateur
 
@@ -102,7 +118,8 @@ pointent hors du dossier autorisé.
 ## Frontend
 
 - **Données** : TanStack Query, avec un rafraîchissement régulier (`/system`
-  toutes les 3 s, `/health` toutes les 10 s). Les types viennent du schéma
+  toutes les 3 s, `/servers` toutes les 5 s, `/health` et `/events` toutes
+  les 10 s). Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne

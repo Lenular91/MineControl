@@ -13,8 +13,13 @@
   - [x] 9. Documentation (architecture, développement, ADR)
 - [x] **Prototype jetable : processus Java sous Windows** (branche `spike/java-process`) ([ADR 0010](adr/0010-processus-java-sous-windows.md))
 - [ ] Phase 2 : Design system et interface (base posée en phase 1)
-- [ ] Phase 3 : Dashboard (ressources machine faites ; serveurs à venir)
-- [ ] Phase 4 : Base de données (modèles métier)
+- [ ] Phase 3 : Dashboard (ressources machine, nombre de serveurs et événements récents faits ; monitoring par serveur à venir)
+- [x] **Phase 4 : Base de données** (branche `phase-4/database`) ([ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md))
+  - [x] 1. Modèles `servers`, `server_runs`, `events` et migration `0002`
+  - [x] 2. Services serveurs et événements, règles métier, erreurs claires
+  - [x] 3. API en lecture : `/servers`, `/servers/{id}`, `/events`
+  - [x] 4. Interface : page Serveurs, nombre de serveurs et événements récents
+  - [x] 5. Documentation et ADR 0011
 - [ ] Phase 5 : Catalogue Minecraft ([ADR 0009](adr/0009-catalogue-des-versions.md))
 - [ ] Phase 6 : Gestion Java ([ADR 0008](adr/0008-java-adoptium.md))
 - [ ] Phase 7 : Création et lancement des serveurs ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md))

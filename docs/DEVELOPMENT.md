@@ -49,6 +49,9 @@ npm run test:e2e
 - `test:e2e` construit l'interface puis lance le vrai backend sur le port 8790,
   avec un dossier de données jetable dans `node_modules\.tmp\e2e-data`.
   La première fois, installez le navigateur : `npx playwright install chromium`.
+  Cette base reste vide de serveurs tant qu'aucune API de création n'existe :
+  les états « avec données » sont testés en interceptant les réponses
+  (`page.route`), uniquement dans les tests.
 - **CI** (`.github/workflows/ci.yml`, sur `windows-latest`) : trois jobs.
   **backend** et **frontend** passent les vérifications ci-dessus, et
   **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
@@ -62,7 +65,12 @@ npm run test:e2e
    `services/` et la route dans `api/v1/`, avec ses tests.
 2. Régénérer les types du frontend : `cd frontend && npm run api:types`, puis
    commiter `src/api/schema.ts` (la CI vérifie qu'il est à jour).
-3. Pour une erreur métier, lever `ApiError(status, "code_stable", "message")`.
+3. Pour une erreur métier, lever dans le service une `ServiceError`
+   (`NotFoundError`, `ConflictError` ou `RuleViolationError`) avec un code
+   stable : l'API la traduit en 404, 409 ou 422. `ApiError` reste réservé aux
+   erreurs propres à la couche HTTP.
+4. Dans les tests, les fixtures `engine` et `session` (`tests/conftest.py`)
+   donnent une base migrée jetable.
 
 ### Modifier le schéma de la base
 
@@ -78,6 +86,8 @@ npm run test:e2e
    (recréation de la table).
 4. L'application l'applique toute seule au démarrage suivant, après une copie
    de la base.
+5. `test_migration_matches_models` échoue si la migration ne correspond plus
+   aux modèles ; les contraintes `CHECK` se testent à part.
 
 ### Ajouter un composant shadcn
 
@@ -106,7 +116,7 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
   commande shell construite par concaténation.
 - **TypeScript** : mode strict (y compris `noUncheckedIndexedAccess` et
   `exactOptionalPropertyTypes`), typescript-eslint strict, petits composants.
-  L'interface est en français.
+  L'interface est en français. Le projet n'utilise pas Prettier.
 - **Git** : une branche par phase (`phase-N/<sujet>`), un commit par étape au
   format Conventional Commits (`feat(backend): …`). Pas de fusion dans `main`
   sans revue.
@@ -117,6 +127,7 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 |---|---|
 | `Invalid MineControl configuration` au démarrage | variable `MINECONTROL_*` invalide : le message nomme la variable |
 | Le démarrage échoue sur `newer version of MineControl` | la base vient d'une version plus récente : mettre à jour MineControl ou utiliser un autre `MINECONTROL_DATA_DIR` |
+| `test:e2e` : « Process from config.webServer was not able to start » | `uv` absent du `PATH` du terminal : ouvrir un nouveau terminal ou ajouter uv au `PATH` |
 | Mise à jour de la base en échec | rien n'est appliqué ; une copie se trouve dans `database\pre-migration\` |
 | 403 `origin_not_allowed` en développement | Vite n'est pas sur le port attendu : vérifier `MINECONTROL_DEV_FRONTEND_PORT` |
 | Port déjà utilisé ou interdit | `netsh int ipv4 show excludedportrange protocol=tcp`, puis choisir un autre `MINECONTROL_PORT` |
