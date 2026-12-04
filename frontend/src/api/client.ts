@@ -48,8 +48,15 @@ export async function getJson<T>(path: `/api/${string}`, signal?: AbortSignal): 
   return body as T;
 }
 
+/** French messages for backend error codes whose message is meant for developers. */
+const MESSAGES: Readonly<Record<string, string>> = {
+  source_unreachable: "Mojang ou Paper est injoignable et aucune copie n'est en cache. Vérifiez la connexion.",
+  source_invalid: "Mojang ou Paper a envoyé une réponse inattendue.",
+  version_not_found: "Cette version de Minecraft n'existe pas ou n'a pas de serveur.",
+};
+
 /** User-facing message for any error thrown by a query. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError) return MESSAGES[error.code] ?? error.message;
   return "Une erreur inattendue est survenue.";
 }
