@@ -4,8 +4,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from minecontrol.core.config import Settings
+from minecontrol.db.engine import build_engine
+from minecontrol.db.migrate import migrate_database
 from minecontrol.main import create_app
 
 # Requests must carry a loopback Host header: the API rejects any other host.
@@ -35,3 +39,19 @@ def settings(tmp_path: Path) -> Settings:
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings), base_url=BASE_URL) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    """A database migrated to the latest revision, like the app uses it."""
+    database_file = tmp_path / "minecontrol.db"
+    migrate_database(database_file, tmp_path / "backups")
+    engine = build_engine(database_file)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    with Session(engine, expire_on_commit=False) as session:
+        yield session

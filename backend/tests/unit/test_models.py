@@ -1,6 +1,4 @@
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -10,8 +8,6 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from minecontrol.db.base import Base
-from minecontrol.db.engine import build_engine
-from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import (
     Difficulty,
     Event,
@@ -23,21 +19,6 @@ from minecontrol.db.models import (
     ServerSoftware,
     StopReason,
 )
-
-
-@pytest.fixture
-def engine(tmp_path: Path) -> Iterator[Engine]:
-    database_file = tmp_path / "minecontrol.db"
-    migrate_database(database_file, tmp_path / "backups")
-    engine = build_engine(database_file)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def session(engine: Engine) -> Iterator[Session]:
-    with Session(engine) as session:
-        yield session
 
 
 def _server(**overrides: object) -> Server:
