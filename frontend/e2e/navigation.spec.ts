@@ -36,7 +36,7 @@ test("mobile layout has no horizontal overflow", async ({ page }) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("link", { name: "Serveurs" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Serveurs", exact: true })).toBeVisible();
 });
 
 test("the API rejects requests from a foreign web page", async ({ request }) => {

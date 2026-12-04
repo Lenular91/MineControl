@@ -36,3 +36,12 @@ export function formatDuration(totalSeconds: number): string {
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
+
+export function formatDateTime(date: Date): string {
+  return date.toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" });
+}
+
+/** 4096 → "4,0 Go"; 512 → "512 Mo". */
+export function formatMegabytes(megabytes: number): string {
+  return formatBytes(megabytes * 1024 * 1024);
+}

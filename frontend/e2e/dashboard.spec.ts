@@ -61,7 +61,11 @@ test("unreachable backend is reported", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("status").filter({ hasText: "Backend injoignable" })).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText("Le backend MineControl est injoignable.");
+  const alerts = page.getByRole("alert");
+  await expect(alerts.filter({ hasText: "ressources système" })).toContainText(
+    "Le backend MineControl est injoignable.",
+  );
+  await expect(alerts.filter({ hasText: "événements" })).toBeVisible();
 });
 
 test("degraded backend is flagged", async ({ page }) => {
