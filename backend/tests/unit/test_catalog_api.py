@@ -4,6 +4,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_catalog import Mojang
+from test_java_selection import install_fake_runtime
 from test_paper import Paper, _build
 
 from minecontrol.services.paper import API_URL
@@ -28,6 +29,10 @@ class Sources:
         self.paper.documents[f"{API_URL}/versions/1.18/builds"] = [_build(5, "BETA")]
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.host == "api.adoptium.net":
+            return httpx2.Response(
+                200, json={"available_lts_releases": [8, 11, 17, 21, 25], "most_recent_lts": 25}
+            )
         if request.url.host == "fill.papermc.io":
             return self.paper(request)
         return self.mojang(request)
@@ -200,3 +205,27 @@ def test_paper_listed_without_any_build(client: TestClient, sources: Sources) ->
     body = client.get("/api/v1/catalog/versions/1.18").json()
 
     assert body["paper"]["availability"] == "unavailable"
+
+
+# --------------------------------------------------------------------------- Java
+
+
+def test_java_requirement_not_installed(client: TestClient, sources: Sources) -> None:
+    body = client.get("/api/v1/catalog/versions/26.3").json()
+
+    assert body["java"] == {"required": 25, "recommended": 25, "runtime_id": None}
+    assert body["paper_java"] == {"required": 25, "recommended": 25, "runtime_id": None}
+
+
+def test_java_requirement_with_an_installed_runtime(client: TestClient, sources: Sources) -> None:
+    runtimes = client.app.state.runtimes.directory  # type: ignore[attr-defined]
+    install_fake_runtime(runtimes, "temurin-jdk8u514-b01-x64", 8)
+
+    body = client.get("/api/v1/catalog/versions/1.2.5").json()
+
+    assert body["java"] == {
+        "required": 8,
+        "recommended": 8,
+        "runtime_id": "temurin-jdk8u514-b01-x64",
+    }
+    assert body["paper_java"] is None  # Paper does not provide 1.2.5

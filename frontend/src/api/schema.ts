@@ -189,6 +189,10 @@ export interface components {
             java_major: number;
             vanilla: components["schemas"]["VanillaServer"];
             paper: components["schemas"]["PaperServer"];
+            /** @description For a Vanilla server */
+            java: components["schemas"]["JavaRequirement"];
+            /** @description For a Paper server, when Paper is available */
+            paper_java: components["schemas"]["JavaRequirement"] | null;
             /** Warnings */
             warnings: components["schemas"]["VersionWarning"][];
         };
@@ -355,6 +359,28 @@ export interface components {
          * @enum {string}
          */
         InstallState: "pending" | "installing" | "installed" | "failed";
+        /**
+         * JavaRequirement
+         * @description The Java a server of this version would run on (MineControl's own runtimes only).
+         */
+        JavaRequirement: {
+            /**
+             * Required
+             * @description Minimum Java major version
+             * @example 21
+             */
+            required: number;
+            /**
+             * Recommended
+             * @description Temurin LTS MineControl uses; null if none is recent enough
+             */
+            recommended: number | null;
+            /**
+             * Runtime Id
+             * @description Installed runtime to use; null: not installed
+             */
+            runtime_id: string | null;
+        };
         /** MemoryInfo */
         MemoryInfo: {
             /** Total Bytes */
