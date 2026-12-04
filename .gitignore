@@ -1,0 +1,119 @@
+# =============================================================================
+# MineControl - .gitignore
+# Rule: user data, servers, worlds, binaries and secrets never enter the repo.
+# Directory patterns that could match source folders (servers/, data/, logs/...)
+# are anchored to the repository root with a leading slash.
+# =============================================================================
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+/backend/build/
+/backend/dist/
+# uv.lock and .python-version ARE committed (reproducible environment).
+
+# --- Node / frontend ---------------------------------------------------------
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+.eslintcache
+coverage/
+# package-lock.json IS committed.
+
+# --- Playwright --------------------------------------------------------------
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# --- Environment & secrets ---------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+
+# --- MineControl user data (must live outside the repo) ----------------------
+MineControlData/
+/data/
+/servers/
+/backups/
+/runtimes/
+/cache/
+/logs/
+
+# --- Databases (incl. SQLite WAL / journal files) -----------------------------
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# --- Minecraft servers, worlds and binaries ----------------------------------
+*.jar
+*.mca
+*.mcr
+*.mcc
+*.nbt
+*.dat
+*.dat_old
+session.lock
+world/
+world_nether/
+world_the_end/
+crash-reports/
+eula.txt
+server.properties
+ops.json
+whitelist.json
+banned-players.json
+banned-ips.json
+usercache.json
+# Test fixtures may contain such files on purpose:
+!**/tests/fixtures/**
+
+# --- Java runtimes, archives and backups -------------------------------------
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.gz
+*.bak
+
+# --- Logs --------------------------------------------------------------------
+*.log
+*.log.*
+
+# --- IDE / tools -------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+.claude/settings.local.json
+
+# --- OS ----------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store

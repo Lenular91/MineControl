@@ -1,0 +1,32 @@
+# Normalize line endings: LF in the repository and in the working tree,
+# regardless of core.autocrlf, so Windows and CI produce identical files.
+* text=auto eol=lf
+
+# Windows scripts need CRLF to run reliably.
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Binary files: never diff or convert.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.jar   binary
+*.zip   binary
+*.gz    binary
+*.7z    binary
+*.db    binary
+*.sqlite binary
+*.dat   binary
+*.mca   binary
+*.nbt   binary
+
+# Lock files: no merge noise in diffs.
+package-lock.json -diff linguist-generated
+uv.lock           -diff linguist-generated
