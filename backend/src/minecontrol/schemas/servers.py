@@ -3,6 +3,9 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from minecontrol.db.models import (
+    MAX_SERVER_PORT,
+    MIN_MEMORY_MB,
+    MIN_SERVER_PORT,
     Difficulty,
     EventLevel,
     GameMode,
@@ -10,6 +13,7 @@ from minecontrol.db.models import (
     Server,
     ServerSoftware,
 )
+from minecontrol.services.java_runtimes import InstallPhase
 
 
 class ServerResponse(BaseModel):
@@ -77,3 +81,35 @@ class EventResponse(BaseModel):
 
 class EventListResponse(BaseModel):
     items: list[EventResponse] = Field(description="Newest first")
+
+
+class ServerCreateRequest(BaseModel):
+    """A new server. Its Java version and Paper build come from the catalogue."""
+
+    name: str = Field(min_length=1, max_length=64, examples=["Survie entre amis"])
+    software: ServerSoftware
+    minecraft_version: str = Field(min_length=1, max_length=64, examples=["26.3"])
+    memory_min_mb: int = Field(default=1024, ge=MIN_MEMORY_MB)
+    memory_max_mb: int = Field(default=2048, ge=MIN_MEMORY_MB)
+    port: int = Field(default=25565, ge=MIN_SERVER_PORT, le=MAX_SERVER_PORT)
+    max_players: int = Field(default=20, ge=1, le=1000)
+    gamemode: GameMode = GameMode.SURVIVAL
+    difficulty: Difficulty = Difficulty.NORMAL
+    motd: str = Field(default="A Minecraft Server", max_length=150)
+    accept_eula: bool = Field(
+        default=False,
+        description="true only if the user explicitly accepted the Minecraft EULA "
+        "(https://aka.ms/MinecraftEULA); never set by default",
+    )
+
+
+class ServerInstallResponse(BaseModel):
+    """Progress of the installation of a server's files."""
+
+    server_id: str
+    phase: InstallPhase
+    downloaded_bytes: int
+    total_bytes: int
+    error_code: str | None
+    error_message: str | None
+    started_at: datetime

@@ -1,0 +1,59 @@
+"""Creating a server: check what it needs, then record it.
+
+Before anything is written, the version must exist with a server, the chosen
+software must publish a jar for it (Paper: a stable build), and a Java LTS
+must be recent enough. The server then runs on that LTS (ADR 0013); the Java
+runtime itself is installed separately, from the Java page.
+"""
+
+from dataclasses import replace
+
+from minecontrol.db.models import Server, ServerSoftware
+from minecontrol.services.catalog import MojangCatalog
+from minecontrol.services.errors import RuleViolationError
+from minecontrol.services.java_selection import JavaSelector, required_major
+from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.server_files import ServerJarResolver
+from minecontrol.services.servers import NewServer, ServerService
+
+
+class ServerCreation:
+    def __init__(
+        self,
+        servers: ServerService,
+        mojang: MojangCatalog,
+        paper: PaperCatalog,
+        java: JavaSelector,
+    ) -> None:
+        self.servers = servers
+        self.mojang = mojang
+        self.paper = paper
+        self.java = java
+
+    def create(self, new: NewServer) -> Server:
+        """Validate against the catalogue, pick the Java LTS, then record the server.
+
+        ``new.java_major`` and ``new.software_build`` are ignored: they come
+        from the catalogue, never from the caller.
+        """
+        version = new.minecraft_version.strip()
+        jar = ServerJarResolver(self.mojang, self.paper).resolve(new.software, version)
+        mojang_java = self.mojang.version(version).java_major
+        paper_minimum = (
+            self.paper.version(version).java_minimum
+            if new.software is ServerSoftware.PAPER
+            else None
+        )
+        choice = self.java.choose(required_major(mojang_java, paper_minimum))
+        if choice.recommended is None:
+            raise RuleViolationError(
+                "java_not_available", "No Java LTS release is recent enough for this version."
+            )
+        return self.servers.create(
+            replace(
+                new,
+                minecraft_version=version,
+                java_major=choice.recommended,
+                software_build=jar.build,
+            )
+        )

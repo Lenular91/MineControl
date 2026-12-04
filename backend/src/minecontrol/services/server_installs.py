@@ -1,0 +1,224 @@
+"""Background installation of a server's files, polled by the interface.
+
+An installation downloads the verified jar into ``servers/<id>/``, writes the
+keys MineControl manages in ``server.properties`` and, only if the user
+accepted it, ``eula.txt``. The server's ``install_state`` in the database
+follows it (installing, then installed or failed), so the state survives a
+restart; the progress itself lives in memory (single backend worker).
+"""
+
+import logging
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from datetime import datetime
+from pathlib import Path
+
+import httpx2
+from sqlalchemy.orm import Session
+
+from minecontrol.core.paths import DataLayout
+from minecontrol.db.database import Database
+from minecontrol.db.models import EventLevel, InstallState
+from minecontrol.db.types import utc_now
+from minecontrol.services.downloads import DownloadCancelledError
+from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
+from minecontrol.services.events import EventService
+from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.server_files import ServerJarResolver, install_server_jar
+from minecontrol.services.server_properties import (
+    managed_properties,
+    update_properties,
+    write_eula,
+)
+from minecontrol.services.servers import ServerService
+
+logger = logging.getLogger(__name__)
+
+MAX_PARALLEL_INSTALLS = 2
+FINISHED = frozenset({InstallPhase.DONE, InstallPhase.FAILED, InstallPhase.CANCELLED})
+
+
+@dataclass(frozen=True, slots=True)
+class ServerInstallJob:
+    server_id: str
+    phase: InstallPhase
+    downloaded_bytes: int
+    total_bytes: int
+    error_code: str | None
+    error_message: str | None
+    started_at: datetime
+
+    @property
+    def finished(self) -> bool:
+        return self.phase in FINISHED
+
+
+class ServerInstaller:
+    def __init__(
+        self,
+        database: Database,
+        layout: DataLayout,
+        client: httpx2.Client,
+        resolver: Callable[[], ServerJarResolver],
+        *,
+        system_memory_mb: int,
+        max_workers: int = MAX_PARALLEL_INSTALLS,
+    ) -> None:
+        self.database = database
+        self.layout = layout
+        self.client = client
+        self.resolver = resolver
+        self.system_memory_mb = system_memory_mb
+        self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="server-install")
+        self._lock = threading.Lock()
+        self._jobs: dict[str, ServerInstallJob] = {}
+        self._cancel: dict[str, threading.Event] = {}
+
+    # ------------------------------------------------------------------ public
+
+    def start(self, server_id: str) -> ServerInstallJob:
+        """Install (or reinstall) the server's files in the background."""
+        with self._lock:
+            current = self._jobs.get(server_id)
+            if current is not None and not current.finished:
+                raise ConflictError("install_running", "This server is already being installed.")
+            job = ServerInstallJob(
+                server_id=server_id,
+                phase=InstallPhase.QUEUED,
+                downloaded_bytes=0,
+                total_bytes=0,
+                error_code=None,
+                error_message=None,
+                started_at=utc_now(),
+            )
+            self._jobs[server_id] = job
+            self._cancel[server_id] = threading.Event()
+        try:
+            with self.database.session() as session:
+                self._servers(session).set_install_state(server_id, InstallState.INSTALLING)
+        except Exception:
+            with self._lock:
+                del self._jobs[server_id]
+            raise
+        self._executor.submit(self._run, server_id)
+        return job
+
+    def get(self, server_id: str) -> ServerInstallJob:
+        with self._lock:
+            job = self._jobs.get(server_id)
+        if job is None:
+            raise NotFoundError("install_not_found", "No installation for this server.")
+        return job
+
+    def is_installing(self, server_id: str) -> bool:
+        with self._lock:
+            job = self._jobs.get(server_id)
+        return job is not None and not job.finished
+
+    def recover(self) -> None:
+        """At startup: installs cut by a stop of MineControl are marked as failed."""
+        with self.database.session() as session:
+            service = self._servers(session)
+            for server in service.list():
+                if server.install_state is InstallState.INSTALLING:
+                    service.set_install_state(server.id, InstallState.FAILED)
+                    EventService(session).record(
+                        EventLevel.WARNING,
+                        "server.install_interrupted",
+                        f"Installation de « {server.name} » interrompue",
+                        server,
+                    )
+                    session.commit()
+                directory = self._directory(server.id)
+                for leftover in directory.glob(".*.part") if directory.is_dir() else ():
+                    leftover.unlink(missing_ok=True)
+
+    def shutdown(self) -> None:
+        with self._lock:
+            for event in self._cancel.values():
+                event.set()
+        self._executor.shutdown(wait=True, cancel_futures=True)
+
+    # ------------------------------------------------------------------ worker
+
+    def _servers(self, session: Session) -> ServerService:
+        return ServerService(session, system_memory_mb=self.system_memory_mb)
+
+    def _directory(self, server_id: str) -> Path:
+        return self.layout.server_dir(server_id)
+
+    def _update(self, server_id: str, **changes: object) -> None:
+        with self._lock:
+            self._jobs[server_id] = replace(self._jobs[server_id], **changes)  # type: ignore[arg-type]
+
+    def _run(self, server_id: str) -> None:
+        cancel = self._cancel[server_id]
+
+        def progress(done: int, total: int) -> None:
+            phase = InstallPhase.VERIFYING if total and done >= total else InstallPhase.DOWNLOADING
+            self._update(server_id, phase=phase, downloaded_bytes=done, total_bytes=total)
+
+        try:
+            if cancel.is_set():
+                raise DownloadCancelledError
+            with self.database.session() as session:
+                server = self._servers(session).get(server_id)
+                software, version = server.software, server.minecraft_version
+            jar = self.resolver().resolve(software, version)
+            self._update(server_id, total_bytes=jar.file.size)
+            directory = self._directory(server_id)
+            install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
+            with self.database.session() as session:
+                service = self._servers(session)
+                server = service.get(server_id)
+                update_properties(directory, managed_properties(server))
+                if server.eula_accepted_at is not None:
+                    write_eula(directory)
+                service.set_install_state(server_id, InstallState.INSTALLED, build=jar.build)
+                EventService(session).record(
+                    EventLevel.INFO,
+                    "server.installed",
+                    f"Serveur « {server.name} » installé ({software.value.capitalize()} {version})",
+                    server,
+                )
+                session.commit()
+        except DownloadCancelledError:
+            self._finish(server_id, InstallPhase.CANCELLED, None, None)
+        except ServiceError as exc:
+            logger.warning("Installation of server %s failed: %s", server_id, exc.code)
+            self._finish(server_id, InstallPhase.FAILED, exc.code, exc.message)
+        except Exception:
+            logger.exception("Installation of server %s failed", server_id)
+            self._finish(
+                server_id,
+                InstallPhase.FAILED,
+                "install_failed",
+                "The installation failed unexpectedly.",
+            )
+        else:
+            self._update(server_id, phase=InstallPhase.DONE)
+
+    def _finish(
+        self, server_id: str, phase: InstallPhase, code: str | None, message: str | None
+    ) -> None:
+        """Failed or cancelled: the job says why, the database says FAILED."""
+        try:
+            with self.database.session() as session:
+                service = self._servers(session)
+                server = service.get(server_id)
+                service.set_install_state(server_id, InstallState.FAILED)
+                if phase is InstallPhase.FAILED:
+                    EventService(session).record(
+                        EventLevel.ERROR,
+                        "server.install_failed",
+                        f"Échec de l'installation de « {server.name} » ({code})",
+                        server,
+                    )
+                    session.commit()
+        except NotFoundError:
+            pass  # the server was deleted meanwhile
+        except Exception:
+            logger.exception("Could not record the failed installation of %s", server_id)
+        self._update(server_id, phase=phase, error_code=code, error_message=message)

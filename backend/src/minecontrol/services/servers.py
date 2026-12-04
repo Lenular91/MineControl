@@ -3,7 +3,7 @@
 The database constraints are the last line of defence; this service checks the
 same rules first to return clear errors, plus the rules that need context
 (machine RAM, running state). It does not touch server files or processes:
-installation and lifecycle come in later phases.
+the installer and the process manager do.
 """
 
 from dataclasses import dataclass
@@ -20,6 +20,7 @@ from minecontrol.db.models import (
     Difficulty,
     EventLevel,
     GameMode,
+    InstallState,
     Server,
     ServerRun,
     ServerSoftware,
@@ -50,6 +51,8 @@ class NewServer:
     gamemode: GameMode
     difficulty: Difficulty
     motd: str = "A Minecraft Server"
+    # True only when the user explicitly accepted the Minecraft EULA.
+    accept_eula: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -145,9 +148,12 @@ class ServerService:
             gamemode=new.gamemode,
             difficulty=new.difficulty,
             motd=motd,
+            eula_accepted_at=utc_now() if new.accept_eula else None,
         )
         self.session.add(server)
         self.events.record(EventLevel.INFO, "server.created", f"Serveur « {name} » créé", server)
+        if new.accept_eula:
+            self._record_eula(server)
         self._commit()
         return server
 
@@ -196,14 +202,28 @@ class ServerService:
         server = self.get(server_id)
         if server.eula_accepted_at is None:
             server.eula_accepted_at = utc_now()
-            self.events.record(
-                EventLevel.INFO,
-                "server.eula_accepted",
-                f"EULA Minecraft acceptée pour « {server.name} »",
-                server,
-            )
+            self._record_eula(server)
             self._commit()
         return server
+
+    def set_install_state(
+        self, server_id: str, state: InstallState, *, build: int | None = None
+    ) -> Server:
+        """Installation progress, set by the installer; ``build`` updates Paper's build."""
+        server = self.get(server_id)
+        server.install_state = state
+        if build is not None:
+            server.software_build = build
+        self._commit()
+        return server
+
+    def _record_eula(self, server: Server) -> None:
+        self.events.record(
+            EventLevel.INFO,
+            "server.eula_accepted",
+            f"EULA Minecraft acceptée pour « {server.name} »",
+            server,
+        )
 
     def delete(self, server_id: str, *, confirm_name: str) -> None:
         """Destructive: the caller must repeat the server name to confirm."""

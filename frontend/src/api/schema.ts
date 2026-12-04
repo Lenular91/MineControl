@@ -51,7 +51,8 @@ export interface paths {
         /** Configured servers */
         get: operations["list_servers_api_v1_servers_get"];
         put?: never;
-        post?: never;
+        /** Create a server and install its files (background) */
+        post: operations["create_server_api_v1_servers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -69,6 +70,24 @@ export interface paths {
         get: operations["get_server_api_v1_servers__server_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installation progress of a server */
+        get: operations["get_server_install_api_v1_servers__server_id__install_get"];
+        put?: never;
+        /** Install the server's files again (after a failure, or to repair them) */
+        post: operations["reinstall_server_api_v1_servers__server_id__install_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -650,6 +669,80 @@ export interface components {
          * @enum {string}
          */
         PaperSupport: "supported" | "unsupported";
+        /**
+         * ServerCreateRequest
+         * @description A new server. Its Java version and Paper build come from the catalogue.
+         */
+        ServerCreateRequest: {
+            /**
+             * Name
+             * @example Survie entre amis
+             */
+            name: string;
+            software: components["schemas"]["ServerSoftware"];
+            /**
+             * Minecraft Version
+             * @example 26.3
+             */
+            minecraft_version: string;
+            /**
+             * Memory Min Mb
+             * @default 1024
+             */
+            memory_min_mb: number;
+            /**
+             * Memory Max Mb
+             * @default 2048
+             */
+            memory_max_mb: number;
+            /**
+             * Port
+             * @default 25565
+             */
+            port: number;
+            /**
+             * Max Players
+             * @default 20
+             */
+            max_players: number;
+            /** @default survival */
+            gamemode: components["schemas"]["GameMode"];
+            /** @default normal */
+            difficulty: components["schemas"]["Difficulty"];
+            /**
+             * Motd
+             * @default A Minecraft Server
+             */
+            motd: string;
+            /**
+             * Accept Eula
+             * @description true only if the user explicitly accepted the Minecraft EULA (https://aka.ms/MinecraftEULA); never set by default
+             * @default false
+             */
+            accept_eula: boolean;
+        };
+        /**
+         * ServerInstallResponse
+         * @description Progress of the installation of a server's files.
+         */
+        ServerInstallResponse: {
+            /** Server Id */
+            server_id: string;
+            phase: components["schemas"]["InstallPhase"];
+            /** Downloaded Bytes */
+            downloaded_bytes: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /** ServerListResponse */
         ServerListResponse: {
             /** Items */
@@ -939,6 +1032,93 @@ export interface operations {
             };
         };
     };
+    create_server_api_v1_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description version_not_found, server_jar_not_available, paper_version_not_found, paper_build_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description name_taken, port_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_*, memory_exceeds_system, java_not_available */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_server_api_v1_servers__server_id__get: {
         parameters: {
             query?: never;
@@ -980,6 +1160,151 @@ export interface operations {
             };
             /** @description server_not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_server_install_api_v1_servers__server_id__install_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reinstall_server_api_v1_servers__server_id__install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, install_running */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

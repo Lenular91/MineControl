@@ -16,6 +16,7 @@ from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.remote import RemoteJson
+from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
 
@@ -83,4 +84,9 @@ def get_java_selector(
 
 def get_java_installer(request: Request) -> JavaInstaller:
     installer: JavaInstaller = request.app.state.java_installer
+    return installer
+
+
+def get_server_installer(request: Request) -> ServerInstaller:
+    installer: ServerInstaller = request.app.state.server_installer
     return installer

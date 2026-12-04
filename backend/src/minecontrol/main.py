@@ -4,6 +4,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import psutil
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 
@@ -19,10 +20,14 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from minecontrol.services.server_files import ServerJarResolver
+from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -64,10 +69,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         lambda major: AdoptiumCatalog(app.state.remote).latest_jre(major),
         on_installed=java_installed,
     )
+    app.state.server_installer = ServerInstaller(
+        database,
+        layout,
+        http_client,
+        lambda: ServerJarResolver(MojangCatalog(app.state.remote), PaperCatalog(app.state.remote)),
+        system_memory_mb=psutil.virtual_memory().total // 2**20,
+    )
+    await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     try:
         yield
     finally:
-        await run_in_threadpool(app.state.java_installer.shutdown)  # cancels downloads
+        await run_in_threadpool(app.state.server_installer.shutdown)  # cancels downloads
+        await run_in_threadpool(app.state.java_installer.shutdown)
         http_client.close()
         database.dispose()
 
