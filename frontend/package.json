@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "api:types": "uv run --project ../backend python -m minecontrol.openapi node_modules/.tmp/openapi.json && openapi-typescript node_modules/.tmp/openapi.json -o src/api/schema.ts",
-    "build:app": "vite build"
+    "build:app": "vite build",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
