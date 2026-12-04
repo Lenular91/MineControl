@@ -60,7 +60,8 @@ class Setup:
         )
         self.cdn = Cdn()
         installer: ServerInstaller = app.state.server_installer
-        installer.client = build_http_client(transport=httpx2.MockTransport(self.cdn))
+        self.cdn_client = build_http_client(transport=httpx2.MockTransport(self.cdn))
+        installer.client = self.cdn_client
         self.database: Database = app.state.database
         self.servers_dir: Path = app.state.layout.servers_dir
 

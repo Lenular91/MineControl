@@ -25,6 +25,7 @@ from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
@@ -37,9 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application startup and shutdown.
 
     Startup prepares the data directory and upgrades the database schema
-    (refusing to start if that fails). Shutdown closes the database; it is
-    also where every running Minecraft server will be stopped gracefully
-    (``stop`` command) before the backend exits.
+    (refusing to start if that fails). Shutdown stops every running Minecraft
+    server gracefully (``stop`` command, ADR 0002), then closes the database.
     """
     layout: DataLayout = app.state.layout
     layout.ensure()
@@ -79,9 +79,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
+    app.state.processes = ProcessManager(
+        database,
+        layout,
+        app.state.runtimes,
+        http_client,
+        lambda version_id: MojangCatalog(app.state.remote).version(version_id).version,
+        system_memory_mb=psutil.virtual_memory().total // 2**20,
+    )
     try:
         yield
     finally:
+        # Servers first: "stop" to each, waiting for them to save (ADR 0002).
+        await run_in_threadpool(app.state.processes.shutdown)
         await run_in_threadpool(app.state.server_installer.shutdown)  # cancels downloads
         await run_in_threadpool(app.state.java_installer.shutdown)
         http_client.close()
