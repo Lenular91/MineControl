@@ -82,3 +82,11 @@ export const DETECTION_SOURCE_LABELS: Record<Schemas["DetectionSource"], string>
   registry: "Registre Windows",
   program_files: "Dossier d'installation",
 };
+
+export const SERVER_STATUS_LABELS: Record<Schemas["ServerStatus"], string> = {
+  stopped: "Arrêté",
+  starting: "Démarrage…",
+  running: "En cours d'exécution",
+  stopping: "Arrêt…",
+  orphaned: "Orphelin",
+};

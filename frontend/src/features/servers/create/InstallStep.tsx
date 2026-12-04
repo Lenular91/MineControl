@@ -19,7 +19,8 @@ import { javaFor } from "@/features/servers/create/form";
 import { formatBytes } from "@/lib/format";
 import { INSTALL_PHASE_LABELS } from "@/lib/labels";
 
-function Progressing({ job }: { job: ServerInstall }) {
+/** Download progress of a server's files. */
+export function Progressing({ job }: { job: ServerInstall }) {
   const percent = job.total_bytes > 0 ? Math.round((job.downloaded_bytes / job.total_bytes) * 100) : 0;
   return (
     <div className="space-y-2">

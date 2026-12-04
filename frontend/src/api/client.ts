@@ -104,6 +104,18 @@ const MESSAGES: Readonly<Record<string, string>> = {
   install_running: "Une installation de ce serveur est déjà en cours.",
   server_running: "Arrêtez d'abord le serveur.",
   server_not_found: "Ce serveur n'existe plus.",
+  server_not_running: "Ce serveur n'est pas en marche.",
+  server_not_installed: "Les fichiers du serveur ne sont pas installés : réinstallez-le.",
+  server_orphaned: "Ce serveur tourne encore depuis un arrêt inattendu de MineControl : arrêtez-le d'abord.",
+  eula_not_accepted: "Acceptez d'abord l'EULA de Minecraft pour ce serveur.",
+  java_not_installed: "Le Java de ce serveur n'est pas installé : installez-le depuis la page Java.",
+  not_enough_memory: "Pas assez de mémoire libre sur la machine pour démarrer ce serveur.",
+  port_unavailable: "Le port de ce serveur est déjà utilisé par un autre programme.",
+  start_failed: "Java n'a pas pu être lancé.",
+  shutting_down: "MineControl est en train de s'arrêter.",
+  graceful_stop_pending: "Demandez d'abord un arrêt normal, et attendez qu'il échoue.",
+  graceful_stop_unavailable: "Ce serveur ne peut pas être arrêté normalement : utilisez l'arrêt forcé.",
+  msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
 };
 
 /** French message for a backend error code, or the backend's own message. */
