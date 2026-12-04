@@ -1,3 +1,4 @@
+import hashlib
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -213,3 +214,18 @@ def test_corrupt_cache_entries_are_ignored(
     stored = json.loads((cache_dir / "manifest.json").read_text(encoding="utf-8"))
     assert stored["data"] == {"version": 1}
     assert list(cache_dir.glob(".tmp-*")) == []
+
+
+def test_sha1_is_verified(tmp_path: Path, clock: FakeClock) -> None:
+    body = b'{"id": "26.3"}'
+    remote = _remote(tmp_path, lambda _: httpx2.Response(200, content=body), clock)
+
+    good = remote.get(
+        "good", URL, max_age=None, sha1=hashlib.sha1(body, usedforsecurity=False).hexdigest()
+    )
+    assert good.data == {"id": "26.3"}
+
+    with pytest.raises(UnavailableError) as error:
+        remote.get("bad", URL, max_age=None, sha1="0" * 40)
+    assert error.value.code == "source_invalid"
+    assert not (tmp_path / "cache" / "bad.json").exists()

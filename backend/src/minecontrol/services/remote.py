@@ -6,6 +6,7 @@ last cached copy is served and flagged as stale, so MineControl keeps working
 offline. Server files are not downloaded here (installation, phase 7).
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -103,11 +104,18 @@ class RemoteJson:
         self.clock = clock
 
     def get(
-        self, key: str, url: str, *, max_age: timedelta | None, force: bool = False
+        self,
+        key: str,
+        url: str,
+        *,
+        max_age: timedelta | None,
+        force: bool = False,
+        sha1: str | None = None,
     ) -> CachedJson:
         """Cached copy if younger than ``max_age`` (``None``: never expires,
         for immutable documents), otherwise a fresh download. ``force`` skips
-        the cache unless the source cannot be reached."""
+        the cache unless the source cannot be reached. ``sha1``, when the
+        source publishes it, is checked against the downloaded bytes."""
         cached = self.cache.read(key)
         now = self.clock()
         if cached is not None and not force:
@@ -116,7 +124,7 @@ class RemoteJson:
                 return CachedJson(data, fetched_at, stale=False)
 
         try:
-            data = self._download(url)
+            data = self._download(url, sha1)
         except UnavailableError:
             if cached is None:
                 raise
@@ -126,7 +134,7 @@ class RemoteJson:
         self.cache.write(key, data, now)
         return CachedJson(data, now, stale=False)
 
-    def _download(self, url: str) -> Any:
+    def _download(self, url: str, sha1: str | None) -> Any:
         check_trusted_url(url)
         try:
             with self.client.stream("GET", url) as response:
@@ -138,6 +146,13 @@ class RemoteJson:
                     body += chunk
                     if len(body) > MAX_RESPONSE_BYTES:
                         raise UnavailableError("source_invalid", "Response too large.")
+            # SHA-1 is what Mojang publishes: it detects corruption; HTTPS to a
+            # trusted host provides authenticity.
+            if (
+                sha1 is not None
+                and hashlib.sha1(body, usedforsecurity=False).hexdigest() != sha1.lower()
+            ):
+                raise ValueError("SHA-1 mismatch")
             return json.loads(body)
         except httpx2.HTTPError as exc:
             logger.warning("Download failed: %s (%s)", url, exc)
