@@ -1,0 +1,51 @@
+"""Application settings, read from ``MINECONTROL_*`` environment variables.
+
+| Variable                | Default                       |
+|-------------------------|-------------------------------|
+| MINECONTROL_DATA_DIR    | %LOCALAPPDATA%\\MineControl   |
+| MINECONTROL_PORT        | 8000                          |
+
+The bind address is deliberately not configurable: the administration API
+only ever listens on 127.0.0.1.
+"""
+
+import os
+from pathlib import Path, PureWindowsPath
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+APP_DIR_NAME = "MineControl"
+DEFAULT_PORT = 8000
+
+
+def default_data_dir() -> Path:
+    """``%LOCALAPPDATA%\\MineControl``: per-user, not roamed, outside OneDrive."""
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    return base / APP_DIR_NAME
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="MINECONTROL_",
+        extra="ignore",
+        frozen=True,
+        validate_default=True,
+    )
+
+    data_dir: Path = Field(default_factory=default_data_dir)
+    port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
+
+    @field_validator("data_dir")
+    @classmethod
+    def _validate_data_dir(cls, value: Path) -> Path:
+        raw = str(value)
+        if raw.startswith(("\\\\", "//")):
+            # SQLite and Windows file locking are unreliable on network shares;
+            # this also rejects device paths such as \\?\ and \\.\
+            raise ValueError("network (UNC) and device paths are not supported")
+        expanded = value.expanduser()
+        if not expanded.is_absolute() or not PureWindowsPath(expanded).drive:
+            raise ValueError(r"must be an absolute path with a drive, e.g. D:\MineControlData")
+        return expanded.resolve()
