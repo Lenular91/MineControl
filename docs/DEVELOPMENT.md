@@ -51,9 +51,10 @@ npm run test:e2e
   La première fois, installez le navigateur : `npx playwright install chromium`.
   Cette base reste vide de serveurs tant qu'aucune API de création n'existe :
   les états « avec données » sont testés en interceptant les réponses
-  (`page.route`), uniquement dans les tests. Le catalogue l'est aussi : aucun
-  test (pytest ou Playwright) n'utilise Internet ; côté backend, les sources
-  sont simulées avec `httpx2.MockTransport`.
+  (`page.route`), uniquement dans les tests. Le catalogue et Java le sont
+  aussi : aucun test (pytest ou Playwright) n'utilise Internet ni n'installe
+  de vrai Java ; côté backend, Mojang, Paper, Adoptium et GitHub sont simulés
+  avec `httpx2.MockTransport`, et la détection reçoit un faux environnement.
 - **CI** (`.github/workflows/ci.yml`, sur `windows-latest`) : trois jobs.
   **backend** et **frontend** passent les vérifications ci-dessus, et
   **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
@@ -130,7 +131,11 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | `Invalid MineControl configuration` au démarrage | variable `MINECONTROL_*` invalide : le message nomme la variable |
 | Le démarrage échoue sur `newer version of MineControl` | la base vient d'une version plus récente : mettre à jour MineControl ou utiliser un autre `MINECONTROL_DATA_DIR` |
 | `test:e2e` : « Process from config.webServer was not able to start » | `uv` absent du `PATH` du terminal : ouvrir un nouveau terminal ou ajouter uv au `PATH` |
-| Page Versions : « Mojang ou Paper est injoignable » | pas d'accès Internet au premier lancement ; ensuite, la dernière copie de `cache\` est utilisée |
+| « La source distante (Mojang, Paper ou Adoptium) est injoignable » | pas d'accès Internet au premier lancement ; ensuite, la dernière copie de `cache\` est utilisée |
+| Installation de Java en échec : « empreinte SHA-256 incorrecte » | téléchargement corrompu (proxy, antivirus) : relancer l'installation |
+| Installation de Java en échec : « Espace disque insuffisant » | il faut environ 4 fois la taille du paquet sur le disque du dossier de données |
+| Suppression de Java refusée (« en cours d'utilisation ») | un processus utilise ce Java : l'arrêter, puis réessayer |
+| Dossiers `.staging-*`, `.trash-*` ou `.downloads` dans `runtimes\` | restes d'une installation interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |
 | Mise à jour de la base en échec | rien n'est appliqué ; une copie se trouve dans `database\pre-migration\` |
 | 403 `origin_not_allowed` en développement | Vite n'est pas sur le port attendu : vérifier `MINECONTROL_DEV_FRONTEND_PORT` |

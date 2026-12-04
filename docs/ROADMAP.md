@@ -27,7 +27,14 @@
   - [x] 4. API `/catalog/versions` et `/catalog/versions/{id}`
   - [x] 5. Page « Versions » : filtres, détail, avertissements, hors ligne
   - [x] 6. Documentation et ADR 0012
-- [ ] Phase 6 : Gestion Java ([ADR 0008](adr/0008-java-adoptium.md))
+- [x] **Phase 6 : Gestion Java** (branche `phase-6/java`) ([ADR 0008](adr/0008-java-adoptium.md), [ADR 0013](adr/0013-environnements-java-geres.md))
+  - [x] 1. Détection des Java installés (sans les exécuter)
+  - [x] 2. Client Adoptium : JRE Temurin LTS et leur sha256
+  - [x] 3. Installation vérifiée et atomique dans `runtimes/`, en arrière-plan
+  - [x] 4. Choix de la LTS pour chaque version de Minecraft
+  - [x] 5. API `/java` : vue d'ensemble, installations, suppression confirmée
+  - [x] 6. Page « Java » et Java utilisé dans le détail d'une version
+  - [x] 7. Documentation et ADR 0013
 - [ ] Phase 7 : Création et lancement des serveurs ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md))
 - [ ] Phase 8 : Console temps réel
 - [ ] Phase 9 : Monitoring

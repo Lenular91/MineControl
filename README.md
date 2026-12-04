@@ -29,7 +29,8 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1, 4 et 5 terminées : fondations, tableau de bord des ressources de la
-machine, base de données des serveurs, journal des événements (en lecture) et
-catalogue des versions Minecraft (Vanilla et Paper).
+Phases 1, 4, 5 et 6 terminées : fondations, tableau de bord des ressources de
+la machine, base de données des serveurs, journal des événements (en lecture),
+catalogue des versions Minecraft (Vanilla et Paper) et gestion de Java
+(installation de Temurin depuis Adoptium, vérifiée, en un clic).
 La création et le lancement des serveurs arrivent dans les phases suivantes.
