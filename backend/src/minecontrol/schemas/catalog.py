@@ -63,6 +63,16 @@ class PaperServer(BaseModel):
     experimental_builds: int = Field(ge=0)
 
 
+class JavaRequirement(BaseModel):
+    """The Java a server of this version would run on (MineControl's own runtimes only)."""
+
+    required: int = Field(description="Minimum Java major version", examples=[21])
+    recommended: int | None = Field(
+        description="Temurin LTS MineControl uses; null if none is recent enough"
+    )
+    runtime_id: str | None = Field(description="Installed runtime to use; null: not installed")
+
+
 class VersionWarning(StrEnum):
     LOG4SHELL = "log4shell"
     HISTORICAL = "historical"
@@ -74,4 +84,8 @@ class CatalogVersionDetail(BaseModel):
     java_major: int = Field(description="Java version required by Mojang's server", examples=[25])
     vanilla: VanillaServer
     paper: PaperServer
+    java: JavaRequirement = Field(description="For a Vanilla server")
+    paper_java: JavaRequirement | None = Field(
+        description="For a Paper server, when Paper is available"
+    )
     warnings: list[VersionWarning]

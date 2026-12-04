@@ -8,8 +8,12 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from minecontrol.db.database import Database
+from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.events import EventService
+from minecontrol.services.java_installs import JavaInstaller
+from minecontrol.services.java_runtimes import RuntimeStore
+from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
@@ -59,3 +63,24 @@ def get_mojang_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> Mo
 
 def get_paper_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PaperCatalog:
     return PaperCatalog(remote)
+
+
+def get_runtime_store(request: Request) -> RuntimeStore:
+    store: RuntimeStore = request.app.state.runtimes
+    return store
+
+
+def get_adoptium(remote: Annotated[RemoteJson, Depends(get_remote)]) -> AdoptiumCatalog:
+    return AdoptiumCatalog(remote)
+
+
+def get_java_selector(
+    store: Annotated[RuntimeStore, Depends(get_runtime_store)],
+    adoptium: Annotated[AdoptiumCatalog, Depends(get_adoptium)],
+) -> JavaSelector:
+    return JavaSelector(store, adoptium)
+
+
+def get_java_installer(request: Request) -> JavaInstaller:
+    installer: JavaInstaller = request.app.state.java_installer
+    return installer

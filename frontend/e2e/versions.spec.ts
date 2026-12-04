@@ -41,6 +41,8 @@ const DETAIL = {
     build: { number: 2025, published_at: "2020-01-01T00:00:00Z", sha256: "b".repeat(64), size: 20_000_000 },
     experimental_builds: 0,
   },
+  java: { required: 8, recommended: 8, runtime_id: null },
+  paper_java: { required: 8, recommended: 8, runtime_id: "temurin-jdk8u514-b01-x64" },
   warnings: ["log4shell", "historical"],
 };
 
@@ -91,6 +93,8 @@ test("shows a version's detail with its warnings", async ({ page }) => {
   await expect(detail).toContainText("Vulnérable à Log4Shell");
   await expect(detail).toContainText("Version historique");
   await expect(detail).toContainText("Java requis8");
+  await expect(detail).toContainText("VanillaJava 8 : à installer");
+  await expect(detail).toContainText("PaperJava 8 : installé");
   await expect(detail).toContainText("n° 2025");
   await expect(detail).toContainText("Plus supportée par Paper");
 
@@ -124,7 +128,7 @@ test("unreachable sources without cache show an error in French", async ({ page 
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Impossible de charger le catalogue");
-  await expect(alert).toContainText("Mojang ou Paper est injoignable");
+  await expect(alert).toContainText("(Mojang, Paper ou Adoptium) est injoignable");
 });
 
 test("refresh asks the backend to download the catalogue again", async ({ page }) => {

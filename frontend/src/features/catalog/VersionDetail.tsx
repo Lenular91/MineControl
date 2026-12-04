@@ -1,7 +1,8 @@
 import { TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Link } from "react-router";
 
-import { useCatalogVersion, type CatalogVersionDetail } from "@/api/queries";
+import { useCatalogVersion, type CatalogVersionDetail, type JavaRequirement } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,35 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** "Java 21 : installé" or "à installer", with a link to the Java page. */
+function JavaRow({ label, java }: { label: string; java: JavaRequirement }) {
+  let status: React.ReactNode;
+  if (java.recommended === null) {
+    status = <span className="text-destructive">aucun Java LTS compatible</span>;
+  } else if (java.runtime_id !== null) {
+    status = (
+      <>
+        Java {java.recommended} : <span className="text-success">installé</span>
+      </>
+    );
+  } else {
+    status = (
+      <>
+        Java {java.recommended} :{" "}
+        <Link to="/java" className="text-primary underline-offset-4 hover:underline">
+          à installer
+        </Link>
+      </>
+    );
+  }
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{status}</dd>
+    </div>
+  );
+}
+
 function DetailBody({ detail }: { detail: CatalogVersionDetail }) {
   const { version, vanilla, paper } = detail;
   const paperRows: [string, string][] = [["Disponibilité", PAPER_AVAILABILITY_LABELS[paper.availability]]];
@@ -63,9 +93,15 @@ function DetailBody({ detail }: { detail: CatalogVersionDetail }) {
           rows={[
             ["Type", CHANNEL_LABELS[version.channel]],
             ["Sortie", formatDate(new Date(version.released_at))],
-            ["Java requis", String(detail.java_major)],
+            ["Java requis", String(detail.java.required)],
           ]}
         />
+      </Section>
+      <Section title="Java utilisé">
+        <dl className="grid gap-2 text-sm">
+          <JavaRow label="Vanilla" java={detail.java} />
+          {detail.paper_java && <JavaRow label="Paper" java={detail.paper_java} />}
+        </dl>
       </Section>
       <Section title="Serveur Vanilla (Mojang)">
         <Rows

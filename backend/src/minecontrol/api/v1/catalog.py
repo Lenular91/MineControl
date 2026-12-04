@@ -10,11 +10,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from minecontrol.api.deps import get_mojang_catalog, get_paper_catalog
+from minecontrol.api.deps import get_java_selector, get_mojang_catalog, get_paper_catalog
 from minecontrol.schemas.catalog import (
     CatalogResponse,
     CatalogVersion,
     CatalogVersionDetail,
+    JavaRequirement,
     PaperAvailability,
     PaperBuildInfo,
     PaperServer,
@@ -25,6 +26,7 @@ from minecontrol.schemas.catalog import (
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.services.catalog import Channel, MojangCatalog, VersionSummary
 from minecontrol.services.errors import NotFoundError, UnavailableError
+from minecontrol.services.java_selection import JavaSelector, required_major
 from minecontrol.services.paper import PaperCatalog, PaperVersions
 
 logger = logging.getLogger(__name__)
@@ -109,6 +111,7 @@ def get_version(
     version_id: VersionId,
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    java: Annotated[JavaSelector, Depends(get_java_selector)],
 ) -> CatalogVersionDetail:
     detail = mojang.version(version_id)
     paper_versions = _paper_versions(paper, refresh=False)
@@ -124,6 +127,17 @@ def get_version(
         if applies
     ]
     server = detail.server
+    paper_server = _paper_server(paper, paper_versions, version_id)
+    installed = java.store.list()
+
+    def requirement(required: int) -> JavaRequirement:
+        choice = java.choose(required, installed)
+        return JavaRequirement(
+            required=choice.required,
+            recommended=choice.recommended,
+            runtime_id=choice.runtime.id if choice.runtime else None,
+        )
+
     return CatalogVersionDetail(
         version=_version(summary, paper_versions),
         java_major=detail.java_major,
@@ -132,7 +146,13 @@ def get_version(
             sha1=server.sha1 if server else None,
             size=server.size if server else None,
         ),
-        paper=_paper_server(paper, paper_versions, version_id),
+        paper=paper_server,
+        java=requirement(detail.java_major),
+        paper_java=(
+            requirement(required_major(detail.java_major, paper_server.java_minimum))
+            if paper_server.availability is PaperAvailability.AVAILABLE
+            else None
+        ),
         warnings=warnings,
     )
 

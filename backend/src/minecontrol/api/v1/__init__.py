@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from minecontrol.api.v1 import catalog, health, servers, system
+from minecontrol.api.v1 import catalog, health, java, servers, system
 from minecontrol.schemas.errors import ErrorResponse
 
 router = APIRouter(
@@ -17,3 +17,4 @@ router.include_router(health.router)
 router.include_router(system.router)
 router.include_router(servers.router)
 router.include_router(catalog.router)
+router.include_router(java.router)

@@ -1,4 +1,4 @@
-import { Boxes, LayoutDashboard, Server, type LucideIcon } from "lucide-react";
+import { Boxes, Coffee, LayoutDashboard, Server, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
 import { BackendStatus } from "@/components/layout/BackendStatus";
@@ -14,6 +14,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { to: "/servers", label: "Serveurs", icon: Server },
   { to: "/versions", label: "Versions", icon: Boxes },
+  { to: "/java", label: "Java", icon: Coffee },
 ];
 
 function Logo() {

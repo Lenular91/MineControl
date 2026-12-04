@@ -6,7 +6,7 @@ backend (FastAPI) sert l'API, les WebSockets et l'interface compilée sur
 pilotés par ce backend.
 
 ```text
-Navigateur ──HTTP/WS──▶ LocalOnlyMiddleware ─▶ Routes /api/v1 ─▶ Services ─▶ psutil, SQLite, Mojang/Paper (HTTPS),
+Navigateur ──HTTP/WS──▶ LocalOnlyMiddleware ─▶ Routes /api/v1 ─▶ Services ─▶ psutil, SQLite, Mojang/Paper/Adoptium (HTTPS),
  (React)                (Host + Origin)        (FastAPI)          (métier)    processus Java (à venir)
                                             └▶ Interface compilée (frontend/dist)
 ```
@@ -68,7 +68,11 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
-| `GET /api/v1/catalog/versions/{id}` | Java requis, serveurs Vanilla et Paper (dernier build stable), avertissements |
+| `GET /api/v1/catalog/versions/{id}` | Java requis et Java utilisé (installé ou non), serveurs Vanilla et Paper (dernier build stable), avertissements |
+| `GET /api/v1/java` | Java installés par MineControl, LTS installables, Java détectés sur la machine, installations récentes |
+| `POST /api/v1/java/installs` | installe en arrière-plan le JRE Temurin d'une LTS (202 ; 422 `java_not_lts`) |
+| `GET`, `DELETE /api/v1/java/installs/{id}` | progression d'une installation ; annulation |
+| `DELETE /api/v1/java/runtimes/{id}?confirm={id}` | supprime un Java géré (204 ; 422 `confirmation_mismatch`, 409 `runtime_in_use`) |
 | `GET /docs`, `/openapi.json` | documentation de l'API |
 | `GET /*` | interface compilée (si `frontend/dist` existe) |
 
@@ -106,6 +110,22 @@ catalogue sont synchrones (pool de threads) car elles peuvent attendre le
 réseau. Si Paper échoue, le catalogue Mojang reste servi avec une
 disponibilité Paper « inconnue ».
 
+## Java
+
+([ADR 0008](adr/0008-java-adoptium.md), [ADR 0013](adr/0013-environnements-java-geres.md))
+
+| Module | Rôle |
+|---|---|
+| `services/java_detection.py` | Java déjà installés (`JAVA_HOME`, `PATH`, registre, dossiers d'installation), lus dans leur fichier `release` sans les exécuter ; pour information |
+| `services/adoptium.py` | API Adoptium : LTS disponibles, dernier JRE Temurin Windows `.zip` et son sha256 |
+| `services/java_runtimes.py` | `RuntimeStore` : Java gérés dans `runtimes/<id>/` (+ `minecontrol-runtime.json`) ; installation vérifiée et atomique, suppression, nettoyage au démarrage |
+| `services/java_installs.py` | `JavaInstaller` : installations en arrière-plan (2 au plus), progression en mémoire, annulation |
+| `services/java_selection.py` | `JavaSelector` : plus petite LTS ≥ Java requis, et le Java installé correspondant |
+
+Seuls les Java de `runtimes/` serviront aux serveurs. L'installateur est créé
+au démarrage ; à l'arrêt, les installations en cours sont annulées avant la
+fermeture du client HTTP.
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -115,8 +135,9 @@ Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
 MineControl/
   database/minecontrol.db     (+ pre-migration/ : 5 dernières copies)
   servers/<id>/               un dossier par serveur, nommé par son identifiant
-  cache/                      catalogue Mojang et Paper (JSON, régénérable)
-  backups/  runtimes/  logs/
+  cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
+  runtimes/<id>/              Java Temurin installés par MineControl
+  backups/  logs/
 ```
 
 Tout chemin construit à partir d'une donnée externe passe par
@@ -131,8 +152,13 @@ pointent hors du dossier autorisé.
   - en-tête `Host` hors adresses locales → 400 (contre le DNS rebinding) ;
   - `Origin` différente de MineControl ou de Vite → 403 (contre les requêtes
     d'autres sites, WebSockets compris).
-- Requêtes sortantes : HTTPS seulement, vers Mojang et Paper (liste fermée,
-  redirections comprises), réponses limitées à 16 Mo et validées par Pydantic.
+- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper et Adoptium (liste
+  fermée, redirections comprises), réponses limitées à 16 Mo et validées par
+  Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec
+  vérification de la taille et du sha256 ; leur extraction est protégée contre
+  la traversée de chemin et les archives démesurées.
+- Rien de ce qui est téléchargé ou détecté n'est exécuté par MineControl à
+  l'installation.
 - Validation Pydantic de toutes les entrées ; aucune commande système reçue du
   frontend ; processus lancés sans shell.
 
@@ -140,7 +166,8 @@ pointent hors du dossier autorisé.
 
 - **Données** : TanStack Query, avec un rafraîchissement régulier (`/system`
   toutes les 3 s, `/servers` toutes les 5 s, `/health` et `/events` toutes
-  les 10 s ; le catalogue est chargé une fois puis filtré dans le navigateur). Les types viennent du schéma
+  les 10 s ; le catalogue est chargé une fois puis filtré dans le navigateur ;
+  une installation de Java en cours est suivie chaque seconde). Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne

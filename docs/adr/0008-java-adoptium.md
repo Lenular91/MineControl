@@ -1,6 +1,8 @@
 # 0008 – Java Temurin (Adoptium)
 
-- **Statut** : acceptée, à implémenter (phase 6) — 2026-12-04
+- **Statut** : acceptée, implémentée (phase 6) — 2026-12-04
+- **Précisée par** : [ADR 0013](0013-environnements-java-geres.md) (Java gérés
+  uniquement, choix de la LTS, installation sûre)
 
 ## Décision
 
