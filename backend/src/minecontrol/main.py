@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 
 from minecontrol import __version__
 from minecontrol.api import v1
@@ -12,6 +13,9 @@ from minecontrol.api.errors import install_error_handlers
 from minecontrol.api.security import LocalOnlyMiddleware, allowed_origins
 from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
+from minecontrol.db.database import Database
+from minecontrol.db.engine import build_engine
+from minecontrol.db.migrate import migrate_database
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -19,15 +23,24 @@ from minecontrol.services.system_info import SystemInfoService
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application startup and shutdown.
 
-    Startup prepares the data directory. Shutdown is where every running
-    Minecraft server will be stopped gracefully (``stop`` command) before the
-    backend exits.
+    Startup prepares the data directory and upgrades the database schema
+    (refusing to start if that fails). Shutdown closes the database; it is
+    also where every running Minecraft server will be stopped gracefully
+    (``stop`` command) before the backend exits.
     """
     layout: DataLayout = app.state.layout
     layout.ensure()
+    revision = await run_in_threadpool(
+        migrate_database, layout.database_file, layout.database_dir / "pre-migration"
+    )
+    database = Database(build_engine(layout.database_file), expected_revision=revision)
+    app.state.database = database
     app.state.started_at = time.monotonic()
     app.state.system_info = SystemInfoService(layout.root)
-    yield
+    try:
+        yield
+    finally:
+        database.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
