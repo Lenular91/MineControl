@@ -65,3 +65,20 @@ export const VERSION_WARNINGS: Record<Schemas["VersionWarning"], { title: string
     text: "Les snapshots peuvent être instables et corrompre un monde : faites des sauvegardes.",
   },
 };
+
+export const INSTALL_PHASE_LABELS: Record<Schemas["InstallPhase"], string> = {
+  queued: "En attente",
+  downloading: "Téléchargement",
+  verifying: "Vérification",
+  extracting: "Extraction",
+  done: "Installé",
+  failed: "Échec",
+  cancelled: "Annulé",
+};
+
+export const DETECTION_SOURCE_LABELS: Record<Schemas["DetectionSource"], string> = {
+  java_home: "JAVA_HOME",
+  path: "PATH",
+  registry: "Registre Windows",
+  program_files: "Dossier d'installation",
+};
