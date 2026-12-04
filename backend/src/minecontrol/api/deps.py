@@ -3,10 +3,13 @@
 from collections.abc import Iterator
 from typing import Annotated
 
+import psutil
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from minecontrol.db.database import Database
+from minecontrol.services.events import EventService
+from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -29,3 +32,14 @@ def get_session(database: Annotated[Database, Depends(get_database)]) -> Iterato
     """One session per request; services decide when to commit."""
     with database.session() as session:
         yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_server_service(session: SessionDep) -> ServerService:
+    return ServerService(session, system_memory_mb=psutil.virtual_memory().total // 2**20)
+
+
+def get_event_service(session: SessionDep) -> EventService:
+    return EventService(session)
