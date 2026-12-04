@@ -1,7 +1,7 @@
 # 0010 – Processus Java sous Windows
 
-- **Statut** : proposée, à valider par un prototype jetable avant la phase 7 —
-  2026-12-04
+- **Statut** : acceptée — 2026-12-04 (validée par le
+  [prototype](https://github.com/Lenular91/MineControl/blob/spike/java-process/spikes/java-process/README.md) de la branche `spike/java-process`)
 
 ## Contexte
 
@@ -11,23 +11,35 @@ Sur Windows :
 - la boucle d'événements utilisée avec `--reload` ne permet pas
   `asyncio.create_subprocess_exec`.
 
-## Décision proposée
+Mesures du prototype (Minecraft 26.3, Java 25) :
+- sans isolation, un Ctrl+C tue Java instantanément, sans sauvegarde ;
+- un serveur survit au plantage du backend ;
+- MSMP permet d'arrêter proprement un serveur orphelin.
 
-- Lancer Java avec `subprocess.Popen`, en liste d'arguments sans shell, avec
-  `CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW` et
-  `-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8`.
-- Lire la sortie dans des threads dédiés, puis la relayer vers asyncio et les
-  WebSockets.
-- Arrêter le serveur en envoyant `stop` sur son entrée standard, avec un délai
-  d'attente. L'arrêt forcé n'est utilisé qu'en dernier recours, après
-  confirmation.
-- Enregistrer le PID et l'heure de création pour détecter les orphelins
+## Décision
+
+- **Lancement** : `subprocess.Popen` avec une liste d'arguments, sans shell,
+  avec `CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW` (obligatoire) et
+  `-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8
+  -Dstdin.encoding=UTF-8`.
+- **Sortie** : lue dans des threads dédiés, puis relayée vers asyncio et les
+  WebSockets ; disponibilité détectée par la ligne `Done (…)!`.
+- **Arrêt normal** : envoyer `stop` sur l'entrée standard, avec un délai
+  d'attente. L'arrêt forcé n'arrive qu'en dernier recours, après confirmation.
+- **Contrôle complémentaire** (Minecraft 1.21.9 et plus) : MSMP, sur
+  127.0.0.1, avec un secret aléatoire par serveur et TLS désactivé (tout reste
+  local). C'est le seul moyen d'arrêter proprement un orphelin.
+- **Identité d'un processus** : PID, heure de création et ligne de commande
+  contenant le jar, enregistrés pour détecter les orphelins
   ([ADR 0002](0002-cycle-de-vie-des-serveurs.md)).
-- Étudier le protocole de gestion de serveur Minecraft (JSON-RPC sur WebSocket,
-  depuis 1.21.9) comme canal complémentaire.
+- **Fichiers** : MineControl interdit lui-même les opérations destructrices sur
+  un serveur en marche, car `session.lock` peut être supprimé sans erreur. Il
+  traite `WinError 5` et `WinError 32` comme « fichier occupé ».
+- **Sauvegardes à chaud** : `save-off`, `save-all flush`, copie, `save-on`.
 
 ## Conséquences
 
-Le prototype doit valider : l'arrêt propre, l'insensibilité au rechargement de
-uvicorn, l'encodage, la détection d'orphelins et le comportement quand un
-fichier est verrouillé.
+- En développement, chaque rechargement de uvicorn arrête puis relance les
+  serveurs. C'est acceptable et ça évite les orphelins.
+- Avant Minecraft 1.21.9 (pas de MSMP), il faudra une autre solution pour
+  arrêter proprement un orphelin, sans doute RCON local. À étudier en phase 7.

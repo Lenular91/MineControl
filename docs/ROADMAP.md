@@ -11,7 +11,7 @@
   - [x] 7. Scripts de lancement (`start.cmd`, `scripts\dev.cmd`), interface servie par le backend
   - [x] 8. Tests Playwright et CI GitHub Actions sur Windows
   - [x] 9. Documentation (architecture, développement, ADR)
-- [ ] **Prototype jetable : processus Java sous Windows** ([ADR 0010](adr/0010-processus-java-sous-windows.md))
+- [x] **Prototype jetable : processus Java sous Windows** (branche `spike/java-process`) ([ADR 0010](adr/0010-processus-java-sous-windows.md))
 - [ ] Phase 2 : Design system et interface (base posée en phase 1)
 - [ ] Phase 3 : Dashboard (ressources machine faites ; serveurs à venir)
 - [ ] Phase 4 : Base de données (modèles métier)

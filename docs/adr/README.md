@@ -15,4 +15,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0007](0007-origine-unique-en-production.md) | Le backend sert l'interface compilée | Acceptée |
 | [0008](0008-java-adoptium.md) | Java Temurin (Adoptium), détection et installation automatiques | Acceptée, à implémenter |
 | [0009](0009-catalogue-des-versions.md) | Catalogue : toutes les versions ayant un serveur, avec leur statut | Acceptée, à implémenter |
-| [0010](0010-processus-java-sous-windows.md) | Gestion des processus Java sous Windows | Proposée (à valider par un prototype) |
+| [0010](0010-processus-java-sous-windows.md) | Processus Java sous Windows (isolation, stop, MSMP, orphelins) | Acceptée (prototype) |
