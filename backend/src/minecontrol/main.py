@@ -17,6 +17,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
+from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -38,9 +39,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.database = database
     app.state.started_at = time.monotonic()
     app.state.system_info = SystemInfoService(layout.root)
+    http_client = build_http_client()
+    app.state.remote = RemoteJson(http_client, JsonCache(layout.cache_dir))
     try:
         yield
     finally:
+        http_client.close()
         database.dispose()
 
 

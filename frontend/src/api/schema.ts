@@ -92,10 +92,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Minecraft versions that have a server */
+        get: operations["list_versions_api_v1_catalog_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One version: Java, Vanilla and Paper servers, warnings */
+        get: operations["get_version_api_v1_catalog_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CatalogResponse */
+        CatalogResponse: {
+            /**
+             * Versions
+             * @description Newest first
+             */
+            versions: components["schemas"]["CatalogVersion"][];
+            /**
+             * Total
+             * @description Versions with a server, before filtering
+             */
+            total: number;
+            /** Latest Release */
+            latest_release: string | null;
+            /** Latest Snapshot */
+            latest_snapshot: string | null;
+            mojang: components["schemas"]["SourceStatus"];
+            paper: components["schemas"]["SourceStatus"];
+        };
+        /** CatalogVersion */
+        CatalogVersion: {
+            /**
+             * Id
+             * @example 26.3
+             */
+            id: string;
+            channel: components["schemas"]["Channel"];
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            /**
+             * Historical
+             * @description Released before 1.8
+             */
+            historical: boolean;
+            /**
+             * Log4Shell
+             * @description Ships a Log4j vulnerable to Log4Shell
+             */
+            log4shell: boolean;
+            /**
+             * Paper
+             * @description Paper available; null when Paper could not be reached
+             */
+            paper: boolean | null;
+        };
+        /** CatalogVersionDetail */
+        CatalogVersionDetail: {
+            version: components["schemas"]["CatalogVersion"];
+            /**
+             * Java Major
+             * @description Java version required by Mojang's server
+             * @example 25
+             */
+            java_major: number;
+            vanilla: components["schemas"]["VanillaServer"];
+            paper: components["schemas"]["PaperServer"];
+            /** Warnings */
+            warnings: components["schemas"]["VersionWarning"][];
+        };
+        /**
+         * Channel
+         * @enum {string}
+         */
+        Channel: "release" | "snapshot";
         /** CpuInfo */
         CpuInfo: {
             /** Logical Cores */
@@ -288,6 +389,41 @@ export interface components {
              */
             machine: string;
         };
+        /**
+         * PaperAvailability
+         * @enum {string}
+         */
+        PaperAvailability: "available" | "experimental_only" | "unavailable" | "unknown";
+        /** PaperBuildInfo */
+        PaperBuildInfo: {
+            /** Number */
+            number: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+        };
+        /** PaperServer */
+        PaperServer: {
+            availability: components["schemas"]["PaperAvailability"];
+            support: components["schemas"]["PaperSupport"] | null;
+            /** Java Minimum */
+            java_minimum: number | null;
+            /** @description Latest stable build */
+            build: components["schemas"]["PaperBuildInfo"] | null;
+            /** Experimental Builds */
+            experimental_builds: number;
+        };
+        /**
+         * PaperSupport
+         * @enum {string}
+         */
+        PaperSupport: "supported" | "unsupported";
         /** ServerListResponse */
         ServerListResponse: {
             /** Items */
@@ -364,6 +500,24 @@ export interface components {
          * @enum {string}
          */
         ServerSoftware: "vanilla" | "paper";
+        /**
+         * SourceStatus
+         * @description Freshness of one external source.
+         */
+        SourceStatus: {
+            /**
+             * Available
+             * @description false: the source could not be reached and nothing is cached
+             */
+            available: boolean;
+            /** Fetched At */
+            fetched_at: string | null;
+            /**
+             * Stale
+             * @description The source was unreachable: data from the last cached copy
+             */
+            stale: boolean;
+        };
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -392,6 +546,23 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VanillaServer */
+        VanillaServer: {
+            /**
+             * Available
+             * @description Mojang publishes a server for this version
+             */
+            available: boolean;
+            /** Sha1 */
+            sha1: string | null;
+            /** Size */
+            size: number | null;
+        };
+        /**
+         * VersionWarning
+         * @enum {string}
+         */
+        VersionWarning: "log4shell" | "historical" | "snapshot";
     };
     responses: never;
     parameters: never;
@@ -660,6 +831,157 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_catalog_versions_get: {
+        parameters: {
+            query?: {
+                channel?: components["schemas"]["Channel"] | null;
+                /** @description Include versions older than 1.8 */
+                historical?: boolean;
+                /** @description Only versions Paper provides */
+                paper_only?: boolean;
+                search?: string | null;
+                /** @description Ignore the cache (falls back to it offline) */
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Mojang unreachable, nothing cached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_catalog_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Minecraft version id */
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogVersionDetail"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Mojang unreachable, nothing cached */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

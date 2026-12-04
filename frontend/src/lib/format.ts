@@ -45,3 +45,7 @@ export function formatDateTime(date: Date): string {
 export function formatMegabytes(megabytes: number): string {
   return formatBytes(megabytes * 1024 * 1024);
 }
+
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString(LOCALE, { dateStyle: "short" });
+}

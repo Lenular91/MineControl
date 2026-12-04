@@ -1,6 +1,6 @@
 # 0009 – Catalogue des versions
 
-- **Statut** : acceptée, à implémenter (phase 5) — 2026-12-04
+- **Statut** : acceptée, implémentée en phase 5 ([ADR 0012](0012-sources-et-cache-du-catalogue.md)) — 2026-12-04
 
 ## Décision
 

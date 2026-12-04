@@ -33,3 +33,35 @@ export const EVENT_LEVEL_LABELS: Record<Schemas["EventLevel"], string> = {
   warning: "Avertissement",
   error: "Erreur",
 };
+
+export const CHANNEL_LABELS: Record<Schemas["Channel"], string> = {
+  release: "Release",
+  snapshot: "Snapshot",
+};
+
+export const PAPER_AVAILABILITY_LABELS: Record<Schemas["PaperAvailability"], string> = {
+  available: "Disponible",
+  experimental_only: "Builds expérimentaux uniquement",
+  unavailable: "Indisponible pour cette version",
+  unknown: "Inconnue (Paper injoignable)",
+};
+
+export const PAPER_SUPPORT_LABELS: Record<Schemas["PaperSupport"], string> = {
+  supported: "Supportée par Paper",
+  unsupported: "Plus supportée par Paper",
+};
+
+export const VERSION_WARNINGS: Record<Schemas["VersionWarning"], { title: string; text: string }> = {
+  log4shell: {
+    title: "Vulnérable à Log4Shell",
+    text: "Cette version embarque une bibliothèque Log4j vulnérable : elle exige les protections recommandées par Mojang. Préférez une version récente.",
+  },
+  historical: {
+    title: "Version historique",
+    text: "Version antérieure à la 1.8 : plus maintenue, protocole réseau ancien.",
+  },
+  snapshot: {
+    title: "Version de développement",
+    text: "Les snapshots peuvent être instables et corrompre un monde : faites des sauvegardes.",
+  },
+};

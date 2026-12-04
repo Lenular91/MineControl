@@ -1,0 +1,184 @@
+"""Minecraft version catalogue: Mojang versions and Paper availability.
+
+Routes are synchronous (thread pool): they may wait on Mojang or Paper.
+Paper failing never hides the Mojang catalogue: its availability is reported
+as unknown instead.
+"""
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query
+
+from minecontrol.api.deps import get_mojang_catalog, get_paper_catalog
+from minecontrol.schemas.catalog import (
+    CatalogResponse,
+    CatalogVersion,
+    CatalogVersionDetail,
+    PaperAvailability,
+    PaperBuildInfo,
+    PaperServer,
+    SourceStatus,
+    VanillaServer,
+    VersionWarning,
+)
+from minecontrol.schemas.errors import ErrorResponse
+from minecontrol.services.catalog import Channel, MojangCatalog, VersionSummary
+from minecontrol.services.errors import NotFoundError, UnavailableError
+from minecontrol.services.paper import PaperCatalog, PaperVersions
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/catalog",
+    tags=["catalog"],
+    responses={503: {"model": ErrorResponse, "description": "Mojang unreachable, nothing cached"}},
+)
+
+VersionId = Annotated[
+    str,
+    Path(pattern=r"^[0-9A-Za-z][0-9A-Za-z .\-_]{0,63}$", description="Minecraft version id"),
+]
+
+
+def _paper_versions(paper: PaperCatalog, *, refresh: bool) -> PaperVersions | None:
+    try:
+        return paper.versions(refresh=refresh)
+    except UnavailableError:
+        logger.warning("Paper catalogue unavailable", exc_info=True)
+        return None
+
+
+def _paper_status(versions: PaperVersions | None) -> SourceStatus:
+    if versions is None:
+        return SourceStatus(available=False, fetched_at=None, stale=False)
+    return SourceStatus(available=True, fetched_at=versions.fetched_at, stale=versions.stale)
+
+
+def _version(summary: VersionSummary, paper: PaperVersions | None) -> CatalogVersion:
+    return CatalogVersion(
+        id=summary.id,
+        channel=summary.channel,
+        released_at=summary.released_at,
+        historical=summary.historical,
+        log4shell=summary.log4shell,
+        paper=None if paper is None else summary.id in paper.ids,
+    )
+
+
+@router.get("/versions", summary="Minecraft versions that have a server")
+def list_versions(
+    mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
+    paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    channel: Channel | None = None,
+    historical: Annotated[bool, Query(description="Include versions older than 1.8")] = True,
+    paper_only: Annotated[bool, Query(description="Only versions Paper provides")] = False,
+    search: Annotated[str | None, Query(max_length=64)] = None,
+    refresh: Annotated[
+        bool, Query(description="Ignore the cache (falls back to it offline)")
+    ] = False,
+) -> CatalogResponse:
+    catalog = mojang.catalog(refresh=refresh)
+    paper_versions = _paper_versions(paper, refresh=refresh)
+    needle = search.strip().casefold() if search else ""
+
+    versions = [
+        _version(summary, paper_versions)
+        for summary in catalog.versions
+        if (channel is None or summary.channel is channel)
+        and (historical or not summary.historical)
+        and (not paper_only or (paper_versions is not None and summary.id in paper_versions.ids))
+        and needle in summary.id.casefold()
+    ]
+    return CatalogResponse(
+        versions=versions,
+        total=len(catalog.versions),
+        latest_release=catalog.latest_release,
+        latest_snapshot=catalog.latest_snapshot,
+        mojang=SourceStatus(available=True, fetched_at=catalog.fetched_at, stale=catalog.stale),
+        paper=_paper_status(paper_versions),
+    )
+
+
+@router.get(
+    "/versions/{version_id}",
+    summary="One version: Java, Vanilla and Paper servers, warnings",
+    responses={404: {"model": ErrorResponse, "description": "version_not_found"}},
+)
+def get_version(
+    version_id: VersionId,
+    mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
+    paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+) -> CatalogVersionDetail:
+    detail = mojang.version(version_id)
+    paper_versions = _paper_versions(paper, refresh=False)
+    summary = detail.version
+
+    warnings = [
+        warning
+        for warning, applies in (
+            (VersionWarning.LOG4SHELL, summary.log4shell),
+            (VersionWarning.HISTORICAL, summary.historical),
+            (VersionWarning.SNAPSHOT, summary.channel is Channel.SNAPSHOT),
+        )
+        if applies
+    ]
+    server = detail.server
+    return CatalogVersionDetail(
+        version=_version(summary, paper_versions),
+        java_major=detail.java_major,
+        vanilla=VanillaServer(
+            available=server is not None,
+            sha1=server.sha1 if server else None,
+            size=server.size if server else None,
+        ),
+        paper=_paper_server(paper, paper_versions, version_id),
+        warnings=warnings,
+    )
+
+
+def _paper_server(
+    paper: PaperCatalog, versions: PaperVersions | None, version_id: str
+) -> PaperServer:
+    unknown = PaperServer(
+        availability=PaperAvailability.UNKNOWN,
+        support=None,
+        java_minimum=None,
+        build=None,
+        experimental_builds=0,
+    )
+    if versions is None:
+        return unknown
+    if version_id not in versions.ids:
+        return unknown.model_copy(update={"availability": PaperAvailability.UNAVAILABLE})
+    try:
+        version = paper.version(version_id)
+    except NotFoundError:
+        return unknown.model_copy(update={"availability": PaperAvailability.UNAVAILABLE})
+    except UnavailableError:
+        logger.warning("Paper version %s unavailable", version_id, exc_info=True)
+        return unknown
+
+    build = version.stable_build
+    return PaperServer(
+        availability=(
+            PaperAvailability.AVAILABLE
+            if build
+            else PaperAvailability.EXPERIMENTAL_ONLY
+            if version.experimental_builds
+            else PaperAvailability.UNAVAILABLE
+        ),
+        support=version.support,
+        java_minimum=version.java_minimum,
+        build=(
+            PaperBuildInfo(
+                number=build.number,
+                published_at=build.published_at,
+                sha256=build.sha256,
+                size=build.size,
+            )
+            if build
+            else None
+        ),
+        experimental_builds=version.experimental_builds,
+    )

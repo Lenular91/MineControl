@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { AppShell } from "@/components/layout/AppShell";
+import { VersionsPage } from "@/features/catalog/VersionsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ServersPage } from "@/features/servers/ServersPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: "servers", element: <ServersPage /> },
+      { path: "versions", element: <VersionsPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
