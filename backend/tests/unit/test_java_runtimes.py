@@ -383,7 +383,7 @@ def test_unknown_job(store: RuntimeStore) -> None:
 def test_rename_retries_while_an_antivirus_holds_the_files(
     store: RuntimeStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("minecontrol.services.java_runtimes.RENAME_DELAY_SECONDS", 0)
+    monkeypatch.setattr("minecontrol.services.downloads.RENAME_DELAY_SECONDS", 0)
     original = Path.rename
     failures = iter([True, True, False])
 
@@ -403,7 +403,7 @@ def test_runtime_in_use_cannot_be_removed(
 ) -> None:
     body = _jre()
     runtime = store.install(_package(body), _client(GitHub(body)))
-    monkeypatch.setattr("minecontrol.services.java_runtimes.RENAME_DELAY_SECONDS", 0)
+    monkeypatch.setattr("minecontrol.services.downloads.RENAME_DELAY_SECONDS", 0)
 
     def locked(self: Path, target: Path) -> Path:
         raise PermissionError(5, "Access is denied")
