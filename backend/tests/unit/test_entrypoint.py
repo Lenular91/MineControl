@@ -1,3 +1,4 @@
+import os
 from typing import Any
 
 import pytest
@@ -80,3 +81,15 @@ def test_main_starts_uvicorn_with_computed_options(monkeypatch: pytest.MonkeyPat
     assert len(calls) == 1
     assert calls[0]["host"] == "127.0.0.1"
     assert calls[0]["port"] == 8200
+
+
+def test_main_exposes_effective_port_to_the_app_factory(monkeypatch: pytest.MonkeyPatch) -> None:
+    # uvicorn builds the app itself (factory, possibly in a reload subprocess): the
+    # port chosen on the command line must reach Settings for the Origin allowlist.
+    monkeypatch.setenv("MINECONTROL_PORT", "8000")  # restored after the test
+    monkeypatch.setattr(uvicorn, "run", lambda **_: None)
+
+    entrypoint.main(["--port", "8200"])
+
+    assert os.environ["MINECONTROL_PORT"] == "8200"
+    assert Settings().port == 8200
