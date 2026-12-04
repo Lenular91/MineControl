@@ -36,6 +36,7 @@ DIFFICULTY_IDS: Mapping[Difficulty, int] = {
     Difficulty.HARD: 3,
 }
 _SPECIAL = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\f": "\\f"}
+_UNESCAPED = {"n": "\n", "r": "\r", "t": "\t", "f": "\f"}
 
 
 def managed_properties(server: Server) -> dict[str, str]:
@@ -87,6 +88,42 @@ def _read_lines(path: Path) -> list[str]:
     except UnicodeDecodeError:
         text = raw.decode("latin-1")  # written by older versions
     return text.splitlines()
+
+
+def _unescape(value: str) -> str:
+    result: list[str] = []
+    index = 0
+    while index < len(value):
+        character = value[index]
+        if character == "\\" and index + 1 < len(value):
+            following = value[index + 1]
+            if following == "u" and index + 6 <= len(value):
+                try:
+                    result.append(chr(int(value[index + 2 : index + 6], 16)))
+                    index += 6
+                    continue
+                except ValueError:
+                    pass
+            result.append(_UNESCAPED.get(following, following))
+            index += 2
+            continue
+        result.append(character)
+        index += 1
+    return "".join(result)
+
+
+def read_properties(path: Path) -> dict[str, str]:
+    """Key/value pairs of a properties file (last one wins); empty if missing."""
+    values: dict[str, str] = {}
+    for line in _read_lines(path):
+        key = _key(line)
+        if key is None:
+            continue
+        rest = line.lstrip()[len(key) :].lstrip(" \t")
+        if rest[:1] in ("=", ":"):
+            rest = rest[1:].lstrip(" \t")
+        values[key] = _unescape(rest)
+    return values
 
 
 def _write_atomically(path: Path, text: str) -> None:

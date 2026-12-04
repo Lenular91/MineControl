@@ -107,3 +107,20 @@ def test_eula_file(tmp_path: Path) -> None:
     lines = (tmp_path / EULA_FILE).read_text(encoding="ascii").splitlines()
     assert lines[-1] == "eula=true"
     assert "https://aka.ms/MinecraftEULA" in lines[0]
+
+
+def test_read_properties_round_trip(tmp_path: Path) -> None:
+    from minecontrol.services.server_properties import read_properties
+
+    (tmp_path / PROPERTIES_FILE).write_text(
+        "#comment\nlevel-name = Monde\nmotd:Caf\\u00E9 \\= ok\nempty=\n", encoding="ascii"
+    )
+    update_properties(tmp_path, {"server-port": "25570"})
+
+    assert read_properties(tmp_path / PROPERTIES_FILE) == {
+        "level-name": "Monde",
+        "motd": "Café = ok",
+        "empty": "",
+        "server-port": "25570",
+    }
+    assert read_properties(tmp_path / "missing.properties") == {}

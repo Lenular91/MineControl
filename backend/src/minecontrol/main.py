@@ -24,6 +24,7 @@ from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
@@ -79,6 +80,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
+    # Runs left open by a crash: orphans still running, or lost (ADR 0002).
+    app.state.orphans = OrphanManager(
+        database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
+    )
+    await run_in_threadpool(app.state.orphans.scan)
     app.state.processes = ProcessManager(
         database,
         layout,
@@ -92,6 +98,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
         await run_in_threadpool(app.state.processes.shutdown)
+        app.state.orphans.shutdown()  # left as they are, found again next time
         await run_in_threadpool(app.state.server_installer.shutdown)  # cancels downloads
         await run_in_threadpool(app.state.java_installer.shutdown)
         http_client.close()
