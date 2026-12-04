@@ -27,12 +27,25 @@ def test_port_can_be_overridden_by_environment(monkeypatch: pytest.MonkeyPatch) 
     assert Settings().port == 8123
 
 
+@pytest.mark.parametrize("variable", ["MINECONTROL_PORT", "MINECONTROL_DEV_FRONTEND_PORT"])
 @pytest.mark.parametrize("port", ["0", "65536", "http"])
-def test_invalid_port_is_rejected(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
-    monkeypatch.setenv("MINECONTROL_PORT", port)
+def test_invalid_port_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, variable: str, port: str
+) -> None:
+    monkeypatch.setenv(variable, port)
 
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_dev_frontend_port_defaults_to_vite_and_can_be_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().dev_frontend_port == 5173
+
+    monkeypatch.setenv("MINECONTROL_DEV_FRONTEND_PORT", "3000")
+
+    assert Settings().dev_frontend_port == 3000
 
 
 @pytest.mark.parametrize(

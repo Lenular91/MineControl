@@ -1,12 +1,14 @@
 """Application settings, read from ``MINECONTROL_*`` environment variables.
 
-| Variable                | Default                       |
-|-------------------------|-------------------------------|
-| MINECONTROL_DATA_DIR    | %LOCALAPPDATA%\\MineControl   |
-| MINECONTROL_PORT        | 8000                          |
+| Variable                      | Default                      |
+|-------------------------------|------------------------------|
+| MINECONTROL_DATA_DIR          | %LOCALAPPDATA%\\MineControl  |
+| MINECONTROL_PORT              | 8000                         |
+| MINECONTROL_DEV_FRONTEND_PORT | 5173 (Vite dev server)       |
+| MINECONTROL_FRONTEND_DIR      | <repository>\\frontend\\dist |
 
 The bind address is deliberately not configurable: the administration API
-only ever listens on 127.0.0.1.
+only ever listens on 127.0.0.1. Both ports feed the browser Origin allowlist.
 """
 
 import os
@@ -17,6 +19,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 APP_DIR_NAME = "MineControl"
 DEFAULT_PORT = 8000
+DEFAULT_DEV_FRONTEND_PORT = 5173
+# backend/src/minecontrol/core/config.py → repository root
+REPOSITORY_DIR = Path(__file__).resolve().parents[4]
 
 
 def default_data_dir() -> Path:
@@ -36,6 +41,9 @@ class Settings(BaseSettings):
 
     data_dir: Path = Field(default_factory=default_data_dir)
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
+    dev_frontend_port: int = Field(default=DEFAULT_DEV_FRONTEND_PORT, ge=1, le=65535)
+    # Built frontend served by the backend; ignored when it does not exist.
+    frontend_dir: Path = Field(default=REPOSITORY_DIR / "frontend" / "dist")
 
     @field_validator("data_dir")
     @classmethod

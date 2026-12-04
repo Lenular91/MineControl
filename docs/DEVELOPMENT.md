@@ -1,0 +1,122 @@
+# MineControl – Développement
+
+## Prérequis (Windows 11)
+
+| Outil | Version | Installation |
+|---|---|---|
+| uv | ≥ 0.13 | `winget install astral-sh.uv` (installe aussi Python 3.12 pour le projet) |
+| Node.js | ≥ 24.11 | `winget install OpenJS.NodeJS.LTS` |
+| Git | récent | `winget install Git.Git` |
+
+Les scripts sont en `.cmd` : ils ne dépendent pas de la politique d'exécution
+PowerShell. Si `npm` est bloqué dans PowerShell (`npm.ps1`), utilisez `npm.cmd`
+ou l'invite de commandes.
+
+## Lancer
+
+| Commande | Usage |
+|---|---|
+| `start.cmd` | utilisation normale : construit l'interface, lance le backend, ouvre le navigateur sur http://127.0.0.1:8000 |
+| `scripts\dev.cmd` | développement : backend avec rechargement automatique (fenêtre séparée) et Vite sur http://127.0.0.1:5173 |
+
+`dev.cmd` utilise `%LOCALAPPDATA%\MineControl-dev` pour ne pas toucher aux
+données réelles.
+
+### Configuration (variables d'environnement)
+
+| Variable | Défaut |
+|---|---|
+| `MINECONTROL_DATA_DIR` | `%LOCALAPPDATA%\MineControl` (chemin absolu avec lecteur, pas de partage réseau) |
+| `MINECONTROL_PORT` | `8000` (`--port` en ligne de commande est prioritaire) |
+| `MINECONTROL_DEV_FRONTEND_PORT` | `5173` (doit correspondre au port de Vite) |
+| `MINECONTROL_FRONTEND_DIR` | `frontend\dist` du dépôt |
+| `MINECONTROL_NO_BROWSER` | défini : `start.cmd` n'ouvre pas le navigateur |
+
+## Vérifications
+
+Ce sont celles de la CI, à lancer avant chaque commit :
+
+```bat
+cd backend
+uv run ruff check & uv run ruff format --check & uv run mypy & uv run pytest
+
+cd ..\frontend
+npm run typecheck & npm run lint & npm run build
+npm run test:e2e
+```
+
+- `pytest` traite tout avertissement comme une erreur.
+- `test:e2e` construit l'interface puis lance le vrai backend sur le port 8790,
+  avec un dossier de données jetable dans `node_modules\.tmp\e2e-data`.
+  La première fois, installez le navigateur : `npx playwright install chromium`.
+- **CI** (`.github/workflows/ci.yml`, sur `windows-latest`) : trois jobs.
+  **backend** et **frontend** passent les vérifications ci-dessus, et
+  **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
+  les tests Playwright ; son rapport est conservé en artefact.
+
+## Tâches courantes
+
+### Modifier l'API
+
+1. Écrire le schéma dans `backend/src/minecontrol/schemas/`, la logique dans
+   `services/` et la route dans `api/v1/`, avec ses tests.
+2. Régénérer les types du frontend : `cd frontend && npm run api:types`, puis
+   commiter `src/api/schema.ts` (la CI vérifie qu'il est à jour).
+3. Pour une erreur métier, lever `ApiError(status, "code_stable", "message")`.
+
+### Modifier le schéma de la base
+
+1. Ajouter ou modifier les modèles (hériter de `minecontrol.db.base.Base`).
+2. Générer la migration sur un dossier jetable :
+   ```bat
+   cd backend
+   set MINECONTROL_DATA_DIR=%TEMP%\mc-migration
+   uv run alembic upgrade head
+   uv run alembic revision --autogenerate -m "add servers table"
+   ```
+3. Relire la migration générée : SQLite modifie les tables en mode « batch »
+   (recréation de la table).
+4. L'application l'applique toute seule au démarrage suivant, après une copie
+   de la base.
+
+### Ajouter un composant shadcn
+
+```bat
+cd frontend
+npx shadcn@4.24.1 add <composant> -y
+```
+
+La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
+`cn` et l'installe. Après chaque ajout :
+- remplacer `from "cn"` par `from "@/lib/utils"` dans `src/components/ui/` ;
+- lancer `npm uninstall cn`.
+
+### Ajouter une dépendance
+
+- Backend : `uv add "paquet>=x.y.z,<x.(y+1)"` (bornes strictes), puis commiter
+  `uv.lock`.
+- Frontend : `npm install paquet@x.y.z` (versions exactes grâce à `.npmrc`),
+  puis commiter `package-lock.json`.
+- TypeScript reste en 6.0.x, car typescript-eslint ne supporte pas TS 7
+  ([ADR 0004](adr/0004-outillage-et-dependances.md)).
+
+## Conventions
+
+- **Python** : annotations partout (mypy strict), ruff, `pathlib`, aucune
+  commande shell construite par concaténation.
+- **TypeScript** : mode strict (y compris `noUncheckedIndexedAccess` et
+  `exactOptionalPropertyTypes`), typescript-eslint strict, petits composants.
+  L'interface est en français.
+- **Git** : une branche par phase (`phase-N/<sujet>`), un commit par étape au
+  format Conventional Commits (`feat(backend): …`). Pas de fusion dans `main`
+  sans revue.
+
+## Dépannage
+
+| Symptôme | Cause / solution |
+|---|---|
+| `Invalid MineControl configuration` au démarrage | variable `MINECONTROL_*` invalide : le message nomme la variable |
+| Le démarrage échoue sur `newer version of MineControl` | la base vient d'une version plus récente : mettre à jour MineControl ou utiliser un autre `MINECONTROL_DATA_DIR` |
+| Mise à jour de la base en échec | rien n'est appliqué ; une copie se trouve dans `database\pre-migration\` |
+| 403 `origin_not_allowed` en développement | Vite n'est pas sur le port attendu : vérifier `MINECONTROL_DEV_FRONTEND_PORT` |
+| Port déjà utilisé ou interdit | `netsh int ipv4 show excludedportrange protocol=tcp`, puis choisir un autre `MINECONTROL_PORT` |

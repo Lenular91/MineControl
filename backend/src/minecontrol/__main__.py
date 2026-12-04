@@ -7,6 +7,7 @@ The server always binds to 127.0.0.1 with a single worker:
 """
 
 import argparse
+import os
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -75,7 +76,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"  - MINECONTROL_{_env_name(error['loc'])}: {error['msg']}" for error in exc.errors()
         )
         raise SystemExit(f"Invalid MineControl configuration:\n{details}") from None
-    uvicorn.run(**uvicorn_options(args, settings))
+    options = uvicorn_options(args, settings)
+    # uvicorn builds the app itself through the factory (in a subprocess with
+    # --reload): the environment is how the effective port reaches Settings,
+    # which needs it for the Origin allowlist.
+    os.environ["MINECONTROL_PORT"] = str(options["port"])
+    uvicorn.run(**options)
 
 
 if __name__ == "__main__":

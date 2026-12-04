@@ -1,0 +1,17 @@
+"""Version 1 of the REST API, mounted under ``/api/v1``."""
+
+from fastapi import APIRouter
+
+from minecontrol.api.v1 import health, system
+from minecontrol.schemas.errors import ErrorResponse
+
+router = APIRouter(
+    prefix="/api/v1",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid Host header"},
+        403: {"model": ErrorResponse, "description": "Origin not allowed"},
+        500: {"model": ErrorResponse, "description": "Unexpected error"},
+    },
+)
+router.include_router(health.router)
+router.include_router(system.router)
