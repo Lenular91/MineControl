@@ -12,9 +12,11 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
+from pydantic import ValidationError
+
+from minecontrol.core.config import Settings
 
 HOST = "127.0.0.1"
-DEFAULT_PORT = 8000
 APP_FACTORY = "minecontrol.main:create_app"
 PACKAGE_DIR = Path(__file__).resolve().parent
 
@@ -35,7 +37,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         description="Start the MineControl backend on http://127.0.0.1.",
     )
     parser.add_argument(
-        "--port", type=_port, default=DEFAULT_PORT, help=f"HTTP port (default: {DEFAULT_PORT})"
+        "--port",
+        type=_port,
+        default=None,
+        help="HTTP port (default: MINECONTROL_PORT, otherwise 8000)",
     )
     parser.add_argument(
         "--reload", action="store_true", help="development only: restart on source changes"
@@ -43,12 +48,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def uvicorn_options(args: argparse.Namespace) -> dict[str, Any]:
+def uvicorn_options(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
     options: dict[str, Any] = {
         "app": APP_FACTORY,
         "factory": True,
         "host": HOST,
-        "port": args.port,
+        "port": args.port if args.port is not None else settings.port,
         "workers": 1,
         "reload": args.reload,
     }
@@ -57,8 +62,20 @@ def uvicorn_options(args: argparse.Namespace) -> dict[str, Any]:
     return options
 
 
+def _env_name(location: tuple[int | str, ...]) -> str:
+    return "_".join(str(part) for part in location).upper()
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    uvicorn.run(**uvicorn_options(parse_args(argv)))
+    args = parse_args(argv)
+    try:
+        settings = Settings()
+    except ValidationError as exc:
+        details = "\n".join(
+            f"  - MINECONTROL_{_env_name(error['loc'])}: {error['msg']}" for error in exc.errors()
+        )
+        raise SystemExit(f"Invalid MineControl configuration:\n{details}") from None
+    uvicorn.run(**uvicorn_options(args, settings))
 
 
 if __name__ == "__main__":

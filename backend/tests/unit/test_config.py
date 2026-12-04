@@ -1,0 +1,58 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from minecontrol.core.config import DEFAULT_PORT, Settings
+
+
+def test_default_data_dir_is_minecontrol_under_localappdata(isolated_environment: Path) -> None:
+    settings = Settings()
+
+    assert settings.data_dir == (isolated_environment / "MineControl").resolve()
+    assert settings.port == DEFAULT_PORT
+
+
+def test_data_dir_can_be_overridden_by_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MINECONTROL_DATA_DIR", str(tmp_path / "Custom Data"))
+
+    assert Settings().data_dir == (tmp_path / "Custom Data").resolve()
+
+
+def test_port_can_be_overridden_by_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MINECONTROL_PORT", "8123")
+
+    assert Settings().port == 8123
+
+
+@pytest.mark.parametrize("port", ["0", "65536", "http"])
+def test_invalid_port_is_rejected(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
+    monkeypatch.setenv("MINECONTROL_PORT", port)
+
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+@pytest.mark.parametrize(
+    "data_dir",
+    [
+        "relative\\folder",
+        "MineControlData",
+        "C:relative",  # drive-relative: depends on the current directory of drive C
+        "\\\\server\\share\\MineControl",  # UNC: SQLite and file locks are unsafe on shares
+        "//server/share/MineControl",
+        "\\\\?\\C:\\MineControl",
+    ],
+)
+def test_unsafe_data_dir_is_rejected(data_dir: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(data_dir=Path(data_dir))
+
+
+def test_settings_are_immutable() -> None:
+    settings = Settings()
+
+    with pytest.raises(ValidationError):
+        settings.port = 9000
