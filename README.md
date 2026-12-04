@@ -29,6 +29,7 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 et 4 terminées : fondations, tableau de bord des ressources de la
-machine, base de données des serveurs et journal des événements (en lecture).
+Phases 1, 4 et 5 terminées : fondations, tableau de bord des ressources de la
+machine, base de données des serveurs, journal des événements (en lecture) et
+catalogue des versions Minecraft (Vanilla et Paper).
 La création et le lancement des serveurs arrivent dans les phases suivantes.

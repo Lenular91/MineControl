@@ -20,7 +20,13 @@
   - [x] 3. API en lecture : `/servers`, `/servers/{id}`, `/events`
   - [x] 4. Interface : page Serveurs, nombre de serveurs et événements récents
   - [x] 5. Documentation et ADR 0011
-- [ ] Phase 5 : Catalogue Minecraft ([ADR 0009](adr/0009-catalogue-des-versions.md))
+- [x] **Phase 5 : Catalogue Minecraft** (branche `phase-5/catalog`) ([ADR 0009](adr/0009-catalogue-des-versions.md), [ADR 0012](adr/0012-sources-et-cache-du-catalogue.md))
+  - [x] 1. Client HTTP (hôtes officiels, HTTPS) et cache disque, mode hors ligne
+  - [x] 2. Catalogue Mojang : versions avec serveur, Java, Log4Shell, historiques
+  - [x] 3. Disponibilité Paper : support, dernier build stable, sha256
+  - [x] 4. API `/catalog/versions` et `/catalog/versions/{id}`
+  - [x] 5. Page « Versions » : filtres, détail, avertissements, hors ligne
+  - [x] 6. Documentation et ADR 0012
 - [ ] Phase 6 : Gestion Java ([ADR 0008](adr/0008-java-adoptium.md))
 - [ ] Phase 7 : Création et lancement des serveurs ([ADR 0002](adr/0002-cycle-de-vie-des-serveurs.md))
 - [ ] Phase 8 : Console temps réel

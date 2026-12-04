@@ -6,7 +6,7 @@ backend (FastAPI) sert l'API, les WebSockets et l'interface compilée sur
 pilotés par ce backend.
 
 ```text
-Navigateur ──HTTP/WS──▶ LocalOnlyMiddleware ─▶ Routes /api/v1 ─▶ Services ─▶ psutil, SQLite,
+Navigateur ──HTTP/WS──▶ LocalOnlyMiddleware ─▶ Routes /api/v1 ─▶ Services ─▶ psutil, SQLite, Mojang/Paper (HTTPS),
  (React)                (Host + Origin)        (FastAPI)          (métier)    processus Java (à venir)
                                             └▶ Interface compilée (frontend/dist)
 ```
@@ -56,7 +56,8 @@ start.cmd                    lancement utilisateur
   exceptions inattendues renvoient un 500 générique sans détail interne.
 - **Erreurs métier** : les services lèvent `ServiceError` (`services/errors.py`)
   sans connaître HTTP ; l'API traduit `NotFoundError` en 404, `ConflictError`
-  en 409 et `RuleViolationError` en 422.
+  en 409, `RuleViolationError` en 422 et `UnavailableError` (source externe
+  injoignable sans cache) en 503.
 - **Routes actuelles** :
 
 | Route | Rôle |
@@ -66,6 +67,8 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers` | serveurs configurés, leur nombre et combien tournent |
 | `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
+| `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
+| `GET /api/v1/catalog/versions/{id}` | Java requis, serveurs Vanilla et Paper (dernier build stable), avertissements |
 | `GET /docs`, `/openapi.json` | documentation de l'API |
 | `GET /*` | interface compilée (si `frontend/dist` existe) |
 
@@ -88,6 +91,21 @@ Tables (révision `0002`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
 doublent les règles vérifiées par `ServerService` et `EventService`.
 
+## Catalogue des versions
+
+([ADR 0009](adr/0009-catalogue-des-versions.md), [ADR 0012](adr/0012-sources-et-cache-du-catalogue.md))
+
+| Module | Rôle |
+|---|---|
+| `services/remote.py` | téléchargement JSON : HTTPS vers les hôtes officiels, `User-Agent` identifié, limite de taille, sha1, cache disque, repli hors ligne |
+| `services/catalog.py` | manifeste Mojang : versions avec serveur, release ou snapshot, historique, Log4Shell, Java requis |
+| `services/paper.py` | Paper (Fill v3) : versions couvertes, support, dernier build stable et son sha256 |
+
+Le client HTTP est créé au démarrage et fermé à l'arrêt. Les routes du
+catalogue sont synchrones (pool de threads) car elles peuvent attendre le
+réseau. Si Paper échoue, le catalogue Mojang reste servi avec une
+disponibilité Paper « inconnue ».
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -97,7 +115,8 @@ Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
 MineControl/
   database/minecontrol.db     (+ pre-migration/ : 5 dernières copies)
   servers/<id>/               un dossier par serveur, nommé par son identifiant
-  backups/  runtimes/  cache/  logs/
+  cache/                      catalogue Mojang et Paper (JSON, régénérable)
+  backups/  runtimes/  logs/
 ```
 
 Tout chemin construit à partir d'une donnée externe passe par
@@ -112,6 +131,8 @@ pointent hors du dossier autorisé.
   - en-tête `Host` hors adresses locales → 400 (contre le DNS rebinding) ;
   - `Origin` différente de MineControl ou de Vite → 403 (contre les requêtes
     d'autres sites, WebSockets compris).
+- Requêtes sortantes : HTTPS seulement, vers Mojang et Paper (liste fermée,
+  redirections comprises), réponses limitées à 16 Mo et validées par Pydantic.
 - Validation Pydantic de toutes les entrées ; aucune commande système reçue du
   frontend ; processus lancés sans shell.
 
@@ -119,7 +140,7 @@ pointent hors du dossier autorisé.
 
 - **Données** : TanStack Query, avec un rafraîchissement régulier (`/system`
   toutes les 3 s, `/servers` toutes les 5 s, `/health` et `/events` toutes
-  les 10 s). Les types viennent du schéma
+  les 10 s ; le catalogue est chargé une fois puis filtré dans le navigateur). Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne
