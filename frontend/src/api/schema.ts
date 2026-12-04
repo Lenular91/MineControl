@@ -41,6 +41,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configured servers */
+        get: operations["list_servers_api_v1_servers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One server */
+        get: operations["get_server_api_v1_servers__server_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent events, newest first */
+        get: operations["list_events_api_v1_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -73,6 +124,11 @@ export interface components {
              */
             revision: string | null;
         };
+        /**
+         * Difficulty
+         * @enum {string}
+         */
+        Difficulty: "peaceful" | "easy" | "normal" | "hard";
         /** DiskInfo */
         DiskInfo: {
             /**
@@ -127,6 +183,52 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * EventLevel
+         * @enum {string}
+         */
+        EventLevel: "info" | "warning" | "error";
+        /** EventListResponse */
+        EventListResponse: {
+            /**
+             * Items
+             * @description Newest first
+             */
+            items: components["schemas"]["EventResponse"][];
+        };
+        /** EventResponse */
+        EventResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            level: components["schemas"]["EventLevel"];
+            /**
+             * Kind
+             * @example server.created
+             */
+            kind: string;
+            /** Message */
+            message: string;
+            /**
+             * Server Id
+             * @description null for app events or deleted servers
+             */
+            server_id: string | null;
+        };
+        /**
+         * GameMode
+         * @enum {string}
+         */
+        GameMode: "survival" | "creative" | "adventure" | "spectator";
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -147,6 +249,11 @@ export interface components {
             uptime_seconds: number;
             database: components["schemas"]["DatabaseHealth"];
         };
+        /**
+         * InstallState
+         * @enum {string}
+         */
+        InstallState: "pending" | "installing" | "installed" | "failed";
         /** MemoryInfo */
         MemoryInfo: {
             /** Total Bytes */
@@ -181,6 +288,82 @@ export interface components {
              */
             machine: string;
         };
+        /** ServerListResponse */
+        ServerListResponse: {
+            /** Items */
+            items: components["schemas"]["ServerResponse"][];
+            /** Total */
+            total: number;
+            /**
+             * Running
+             * @description Servers with an open run
+             */
+            running: number;
+        };
+        /**
+         * ServerResponse
+         * @description A configured server. Secrets (MSMP) are never exposed.
+         */
+        ServerResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            software: components["schemas"]["ServerSoftware"];
+            /**
+             * Minecraft Version
+             * @example 26.3
+             */
+            minecraft_version: string;
+            /**
+             * Software Build
+             * @description Paper build number
+             */
+            software_build: number | null;
+            /**
+             * Java Major
+             * @example 25
+             */
+            java_major: number;
+            /** Memory Min Mb */
+            memory_min_mb: number;
+            /** Memory Max Mb */
+            memory_max_mb: number;
+            /** Port */
+            port: number;
+            /** Max Players */
+            max_players: number;
+            gamemode: components["schemas"]["GameMode"];
+            difficulty: components["schemas"]["Difficulty"];
+            /** Motd */
+            motd: string;
+            install_state: components["schemas"]["InstallState"];
+            /**
+             * Eula Accepted At
+             * @description null until the user explicitly accepts the Minecraft EULA
+             */
+            eula_accepted_at: string | null;
+            /**
+             * Running
+             * @description A run of this server is open
+             */
+            running: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ServerSoftware
+         * @enum {string}
+         */
+        ServerSoftware: "vanilla" | "paper";
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -195,6 +378,19 @@ export interface components {
              * Format: date-time
              */
             collected_at: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -286,6 +482,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_servers_api_v1_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerListResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_server_api_v1_servers__server_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_events_api_v1_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                server_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventListResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Unexpected error */

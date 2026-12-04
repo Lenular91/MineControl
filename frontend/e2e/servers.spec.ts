@@ -1,0 +1,176 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// La base de test est vide et aucune API de création n'existe encore :
+// les états « avec données » sont fournis par interception réseau.
+const SERVER = {
+  id: "a".repeat(32),
+  name: "Survie entre amis",
+  software: "paper",
+  minecraft_version: "26.3",
+  software_build: 42,
+  java_major: 25,
+  memory_min_mb: 1024,
+  memory_max_mb: 4096,
+  port: 25565,
+  max_players: 10,
+  gamemode: "survival",
+  difficulty: "hard",
+  motd: "Bienvenue",
+  install_state: "installed",
+  eula_accepted_at: "2026-12-04T18:00:00Z",
+  running: true,
+  created_at: "2026-12-04T17:00:00Z",
+  updated_at: "2026-12-04T17:00:00Z",
+};
+const STOPPED = {
+  ...SERVER,
+  id: "b".repeat(32),
+  name: "Créatif",
+  port: 25566,
+  running: false,
+  install_state: "pending",
+};
+
+const ERROR_BODY = JSON.stringify({
+  error: {
+    code: "internal_error",
+    message: "An unexpected error occurred.",
+    details: [],
+  },
+});
+
+async function mockServers(page: Page) {
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [SERVER, STOPPED], total: 2, running: 1 } }),
+  );
+}
+
+test("servers page shows the empty state from the real API", async ({
+  page,
+  request,
+}) => {
+  const body = (await (await request.get("/api/v1/servers")).json()) as {
+    total: number;
+  };
+  test.skip(body.total > 0, "la base e2e contient déjà des serveurs");
+
+  await page.goto("/servers");
+
+  await expect(
+    page.getByRole("heading", { name: "Aucun serveur" }),
+  ).toBeVisible();
+});
+
+test("servers page lists servers with their state", async ({ page }) => {
+  await mockServers(page);
+  await page.goto("/servers");
+
+  const running = page.getByRole("article", {
+    name: "Serveur Survie entre amis",
+  });
+  await expect(running).toContainText("En cours d'exécution");
+  await expect(running).toContainText("Paper 26.3 (build 42)");
+  await expect(running).toContainText("1,0 Go – 4,0 Go");
+  await expect(running).toContainText("Survie · Difficile");
+  await expect(
+    page.getByRole("article", { name: "Serveur Créatif" }),
+  ).toContainText("Non installé");
+});
+
+test("servers page reports errors and retries", async ({ page }) => {
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: ERROR_BODY,
+    }),
+  );
+  await page.goto("/servers");
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Impossible de charger les serveurs");
+
+  await page.unroute("**/api/v1/servers");
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Serveurs", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("dashboard shows the server count and recent events", async ({ page }) => {
+  await mockServers(page);
+  await page.route("**/api/v1/events?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 2,
+            created_at: "2026-12-04T18:05:00Z",
+            level: "warning",
+            kind: "server.deleted",
+            message: "Serveur « Test » supprimé",
+            server_id: null,
+          },
+          {
+            id: 1,
+            created_at: "2026-12-04T18:00:00Z",
+            level: "info",
+            kind: "server.created",
+            message: "Serveur « Survie entre amis » créé",
+            server_id: SERVER.id,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+
+  await expect(page.getByText("1 en cours d'exécution sur 2")).toBeVisible();
+  const events = page.getByRole("listitem");
+  await expect(events).toHaveCount(2);
+  await expect(events.first()).toContainText("Serveur « Test » supprimé");
+  await expect(events.first().getByLabel("Avertissement")).toBeVisible();
+
+  await page.getByRole("link", { name: "Voir les serveurs" }).click();
+  await expect(page).toHaveURL(/\/servers$/);
+});
+
+test("dashboard shows empty servers and events from the real API", async ({
+  page,
+  request,
+}) => {
+  const servers = (await (await request.get("/api/v1/servers")).json()) as {
+    total: number;
+  };
+  const events = (await (await request.get("/api/v1/events")).json()) as {
+    items: unknown[];
+  };
+  test.skip(
+    servers.total > 0 || events.items.length > 0,
+    "la base e2e n'est pas vide",
+  );
+
+  await page.goto("/");
+
+  await expect(page.getByText("Aucun serveur configuré")).toBeVisible();
+  await expect(page.getByText("Aucun événement pour le moment.")).toBeVisible();
+});
+
+test("dashboard reports an events error without hiding the rest", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/events?*", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: ERROR_BODY,
+    }),
+  );
+  await page.goto("/");
+
+  await expect(page.getByRole("alert")).toContainText(
+    "Impossible de charger les événements",
+  );
+  await expect(page.getByText("Processeur")).toBeVisible();
+});

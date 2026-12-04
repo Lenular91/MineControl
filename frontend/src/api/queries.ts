@@ -24,3 +24,28 @@ export function useSystem() {
     refetchInterval: SYSTEM_REFRESH_MS,
   });
 }
+
+export type ServerList = components["schemas"]["ServerListResponse"];
+export type ServerItem = components["schemas"]["ServerResponse"];
+export type EventItem = components["schemas"]["EventResponse"];
+type EventList = components["schemas"]["EventListResponse"];
+
+export const SERVERS_REFRESH_MS = 5_000;
+export const EVENTS_REFRESH_MS = 10_000;
+
+export function useServers() {
+  return useQuery({
+    queryKey: ["servers"],
+    queryFn: ({ signal }) => getJson<ServerList>("/api/v1/servers", signal),
+    refetchInterval: SERVERS_REFRESH_MS,
+  });
+}
+
+export function useEvents(limit: number) {
+  return useQuery({
+    queryKey: ["events", limit],
+    queryFn: ({ signal }) =>
+      getJson<EventList>(`/api/v1/events?limit=${String(limit)}`, signal),
+    refetchInterval: EVENTS_REFRESH_MS,
+  });
+}

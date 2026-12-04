@@ -15,7 +15,7 @@ test("dashboard shows the real machine resources", async ({ page, request }) => 
   await expect(page.getByText(`${String(system.cpu.logical_cores)} cœurs logiques`)).toBeVisible();
   await expect(page.getByText(system.os.version, { exact: true })).toBeVisible();
   await expect(page.getByText("Opérationnel")).toBeVisible();
-  await expect(page.getByText(/base révision 0001/)).toBeVisible();
+  await expect(page.getByText(/base révision \d{4}/)).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Backend connecté" })).toBeVisible();
   if (system.data_disk) {
     await expect(page.getByText(system.data_disk.path, { exact: false })).toBeVisible();
@@ -61,7 +61,11 @@ test("unreachable backend is reported", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("status").filter({ hasText: "Backend injoignable" })).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText("Le backend MineControl est injoignable.");
+  const alerts = page.getByRole("alert");
+  await expect(alerts.filter({ hasText: "ressources système" })).toContainText(
+    "Le backend MineControl est injoignable.",
+  );
+  await expect(alerts.filter({ hasText: "événements" })).toBeVisible();
 });
 
 test("degraded backend is flagged", async ({ page }) => {

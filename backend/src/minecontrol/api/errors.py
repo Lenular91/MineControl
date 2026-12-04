@@ -15,6 +15,12 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from minecontrol.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
+from minecontrol.services.errors import (
+    ConflictError,
+    NotFoundError,
+    RuleViolationError,
+    ServiceError,
+)
 
 
 class ApiError(Exception):
@@ -25,6 +31,13 @@ class ApiError(Exception):
         self.status_code = status_code
         self.code = code
         self.message = message
+
+
+_SERVICE_STATUS: dict[type[ServiceError], int] = {
+    NotFoundError: 404,
+    ConflictError: 409,
+    RuleViolationError: 422,
+}
 
 
 def status_code_name(status_code: int) -> str:
@@ -71,6 +84,13 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.status_code, exc.code, exc.message)
+
+    @app.exception_handler(ServiceError)
+    async def service_error(_: Request, exc: ServiceError) -> JSONResponse:
+        status_code = next(
+            (code for kind, code in _SERVICE_STATUS.items() if isinstance(exc, kind)), 400
+        )
+        return error_response(status_code, exc.code, exc.message)
 
     @app.exception_handler(Exception)
     async def unexpected_error(_: Request, __: Exception) -> JSONResponse:

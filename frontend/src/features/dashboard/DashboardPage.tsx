@@ -9,7 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ResourceCard, ResourceCardSkeleton } from "@/features/dashboard/ResourceCard";
+import { ServersCard } from "@/features/dashboard/ServersCard";
 import { useUsageHistory } from "@/features/dashboard/useUsageHistory";
+import { RecentEvents } from "@/features/events/RecentEvents";
 import { formatBytes, formatDuration, formatPercent, formatTime } from "@/lib/format";
 
 // Recharts is the largest dependency: load it with the chart only.
@@ -128,7 +130,7 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Tableau de bord</h1>
-          <p className="text-sm text-muted-foreground">Ressources de la machine qui héberge vos serveurs.</p>
+          <p className="text-sm text-muted-foreground">Vos serveurs et les ressources de la machine qui les héberge.</p>
         </div>
         {system.data && (
           <p className="text-xs text-muted-foreground" aria-live="polite">
@@ -176,6 +178,13 @@ export function DashboardPage() {
       )}
 
       {system.isPending && <Skeleton className="h-72 w-full" aria-hidden />}
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <ServersCard />
+        <div className="min-w-0 xl:col-span-2">
+          <RecentEvents />
+        </div>
+      </div>
     </div>
   );
 }
