@@ -3,12 +3,25 @@ import { Link } from "react-router";
 
 import { isFinished, useServerInstall, type ServerItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Progressing } from "@/features/servers/create/InstallStep";
 import { ServerActions } from "@/features/servers/ServerActions";
+import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
+import { cn } from "@/lib/utils";
 import { formatMegabytes, formatTime } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import {
+  DIFFICULTY_LABELS,
+  GAMEMODE_LABELS,
+  JVM_PROFILE_LABELS,
+  SOFTWARE_LABELS,
+} from "@/lib/labels";
 
 function InstallInProgress({ serverId }: { serverId: string }) {
   const install = useServerInstall(serverId);
@@ -17,7 +30,13 @@ function InstallInProgress({ serverId }: { serverId: string }) {
 }
 
 /** ``linked``: shows the way to the server's page (not on that page itself). */
-export function ServerCard({ server, linked = true }: { server: ServerItem; linked?: boolean }) {
+export function ServerCard({
+  server,
+  linked = true,
+}: {
+  server: ServerItem;
+  linked?: boolean;
+}) {
   const rows: [string, string][] = [
     [
       "Logiciel",
@@ -26,10 +45,19 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
       }`,
     ],
     ["Port", String(server.port)],
-    ["Mémoire", `${formatMegabytes(server.memory_min_mb)} – ${formatMegabytes(server.memory_max_mb)}`],
+    [
+      "Mémoire",
+      `${formatMegabytes(server.memory_min_mb)} – ${formatMegabytes(server.memory_max_mb)}`,
+    ],
     ["Joueurs max", String(server.max_players)],
-    ["Mode", `${GAMEMODE_LABELS[server.gamemode]} · ${DIFFICULTY_LABELS[server.difficulty]}`],
-    ["Java", `${String(server.java_major)} · options ${JVM_PROFILE_LABELS[server.jvm_profile].toLowerCase()}`],
+    [
+      "Mode",
+      `${GAMEMODE_LABELS[server.gamemode]} · ${DIFFICULTY_LABELS[server.difficulty]}`,
+    ],
+    [
+      "Java",
+      `${String(server.java_major)} · options ${JVM_PROFILE_LABELS[server.jvm_profile].toLowerCase()}`,
+    ],
   ];
   const process = server.process;
   if (process) {
@@ -43,17 +71,30 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
   }
 
   return (
-    <Card aria-label={`Serveur ${server.name}`} role="article" className="gap-4">
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <CardTitle className="min-w-0 truncate" title={server.name}>
-          {linked ? (
-            <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
-              {server.name}
-            </Link>
-          ) : (
-            server.name
-          )}
-        </CardTitle>
+    <Card
+      aria-label={`Serveur ${server.name}`}
+      role="article"
+      className={cn(
+        "gap-4 transition-shadow",
+        server.status === "running" && "border-primary/40 shadow-glow",
+      )}
+    >
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <ServerBlock server={server} />
+          <CardTitle className="min-w-0 truncate" title={server.name}>
+            {linked ? (
+              <Link
+                to={`/servers/${server.id}`}
+                className="hover:text-primary hover:underline underline-offset-4"
+              >
+                {server.name}
+              </Link>
+            ) : (
+              server.name
+            )}
+          </CardTitle>
+        </div>
         <ServerStatusBadge server={server} />
       </CardHeader>
       <CardContent className="flex-1 space-y-4">
@@ -61,11 +102,15 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-4">
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="truncate text-right font-medium tabular-nums">{value}</dd>
+              <dd className="truncate text-right font-medium tabular-nums">
+                {value}
+              </dd>
             </div>
           ))}
         </dl>
-        {server.install_state === "installing" && <InstallInProgress serverId={server.id} />}
+        {server.install_state === "installing" && (
+          <InstallInProgress serverId={server.id} />
+        )}
         {linked && server.install_state === "installed" && (
           <Button asChild variant="outline" size="sm" className="w-full">
             <Link to={`/servers/${server.id}`}>

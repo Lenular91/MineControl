@@ -26,6 +26,12 @@
   --success: oklch(0.72 0.17 150);
   --warning: oklch(0.8 0.15 80);
   --console: oklch(0.11 0.004 285); /* terminal output, darker than cards */
+
+  /* Server blocks, one per software: identity only, never a status or a chart
+     series, always beside the software's name. */
+  --block-vanilla: oklch(0.62 0.11 128); /* grass */
+  --block-paper: oklch(0.72 0.09 240); /* paper plane blue */
+  --block-brand: oklch(0.62 0.2 293); /* MineControl violet */
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.62 0.2 293);
@@ -98,5 +104,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* One faint violet light from the top: the only background decoration. */
+    background-image: radial-gradient(70rem 24rem at 60% -8rem, oklch(0.62 0.2 293 / 7%), transparent);
+    background-attachment: fixed;
   }
 }

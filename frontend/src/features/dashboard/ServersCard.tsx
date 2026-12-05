@@ -9,11 +9,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { serverTotals, type ServerTotals } from "@/features/dashboard/serverTotals";
+import {
+  serverTotals,
+  type ServerTotals,
+} from "@/features/dashboard/serverTotals";
+import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatBytes, formatPercent } from "@/lib/format";
 
-function Figure({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note?: ReactNode }) {
+function Figure({
+  icon: Icon,
+  label,
+  value,
+  note,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  note?: ReactNode;
+}) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -39,16 +53,36 @@ function Figures({ totals }: { totals: ServerTotals }) {
     playersNote = `Inconnu pour ${String(totals.playersUnknown)} serveur${totals.playersUnknown > 1 ? "s" : ""}.`;
   } else if (totals.playersEstimated) {
     playersNote = (
-      <Badge variant="outline" title="Compté d'après les messages de connexion de la console">
+      <Badge
+        variant="outline"
+        title="Compté d'après les messages de connexion de la console"
+      >
         estimé
       </Badge>
     );
   }
   return (
     <dl className="grid grid-cols-3 gap-4">
-      <Figure icon={Users} label="Joueurs" value={idle ? "—" : String(totals.players)} note={playersNote} />
-      <Figure icon={Cpu} label="Processeur" value={idle ? "—" : formatPercent(Math.round(totals.cpuPercent * 10) / 10)} note={measureNote} />
-      <Figure icon={MemoryStick} label="Mémoire" value={idle ? "—" : formatBytes(totals.memoryBytes)} note={measureNote} />
+      <Figure
+        icon={Users}
+        label="Joueurs"
+        value={idle ? "—" : String(totals.players)}
+        note={playersNote}
+      />
+      <Figure
+        icon={Cpu}
+        label="Processeur"
+        value={
+          idle ? "—" : formatPercent(Math.round(totals.cpuPercent * 10) / 10)
+        }
+        note={measureNote}
+      />
+      <Figure
+        icon={MemoryStick}
+        label="Mémoire"
+        value={idle ? "—" : formatBytes(totals.memoryBytes)}
+        note={measureNote}
+      />
     </dl>
   );
 }
@@ -70,8 +104,12 @@ function Instances({ servers }: { servers: ServerItem[] }) {
   return (
     <ul className="divide-y" aria-label="État des serveurs">
       {servers.map((server) => (
-        <li key={server.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-          <div className="min-w-0">
+        <li
+          key={server.id}
+          className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+        >
+          <ServerBlock server={server} className="size-6" />
+          <div className="min-w-0 flex-1">
             <Link
               to={`/servers/${server.id}`}
               className="block truncate text-sm font-medium hover:text-primary hover:underline underline-offset-4"
@@ -80,7 +118,8 @@ function Instances({ servers }: { servers: ServerItem[] }) {
               {server.name}
             </Link>
             <p className="truncate text-xs text-muted-foreground tabular-nums">
-              {usage(server) ?? `${server.minecraft_version} · port ${String(server.port)}`}
+              {usage(server) ??
+                `${server.minecraft_version} · port ${String(server.port)}`}
             </p>
           </div>
           <ServerStatusBadge server={server} />
@@ -104,7 +143,11 @@ export function ServersCard() {
     );
   } else if (!servers.data) {
     content = (
-      <ErrorState title="Impossible de charger les serveurs" error={servers.error} onRetry={() => void servers.refetch()} />
+      <ErrorState
+        title="Impossible de charger les serveurs"
+        error={servers.error}
+        onRetry={() => void servers.refetch()}
+      />
     );
   } else if (servers.data.total === 0) {
     content = (
@@ -138,7 +181,10 @@ export function ServersCard() {
           <Server className="size-4 text-primary" aria-hidden />
           Serveurs
         </CardTitle>
-        <Link to="/servers" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/servers"
+          className="text-sm text-primary underline-offset-4 hover:underline"
+        >
           Voir les serveurs
         </Link>
       </CardHeader>
