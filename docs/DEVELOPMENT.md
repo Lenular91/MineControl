@@ -58,7 +58,8 @@ npm run test:e2e
   - la détection de Java reçoit un faux environnement ;
   - les serveurs sont joués par `tests/fake_minecraft.py`, un faux serveur
     Python lancé à la place de Java. Il affiche `Done (…)!`, obéit à `stop`,
-    répond `Received: <ligne>` aux autres commandes et, selon
+    répond `Received: <ligne>` aux autres commandes (sauf `fake-join <nom>` et
+    `fake-leave <nom>`, qui simulent l'arrivée et le départ d'un joueur) et, selon
     `fake-mode.txt`, peut planter, ignorer `stop` ou être lent.
   - côté Playwright, la WebSocket de la console est simulée avec
     `page.routeWebSocket`.
@@ -154,6 +155,10 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Fenêtre « Alerte de sécurité Windows » pour Java | refuser pour jouer seul sur ce PC, autoriser les réseaux privés pour le réseau local ; voir « Jouer depuis un autre appareil » sur la page Serveurs |
 | La console reste sur « Reconnexion… » | le backend est arrêté ou redémarre : elle reprend seule là où elle s'était arrêtée |
 | La console montre « Dernière exécution, lue dans logs/latest.log » | le serveur n'a pas tourné depuis le lancement de MineControl : c'est la fin de son dernier journal |
+| Joueurs marqués « estimé » | serveur avant 1.21.9 (pas de MSMP) : nombre compté d'après la console, exact seulement si MineControl a lancé le serveur avant l'arrivée des joueurs |
+| Mémoire du serveur au-dessus du « Maximum de Java » | normal : le maximum ne compte que le tas ; le processus Java utilise aussi de la mémoire hors du tas |
+| « RPC Connection … Management connection opened » dans la console | la connexion MSMP de MineControl, ouverte une fois par exécution pour compter les joueurs |
+| TPS « Non disponible » | pas encore mesuré par MineControl ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |

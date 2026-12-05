@@ -5,7 +5,8 @@
 - **Précisée par** : [ADR 0014](0014-creation-et-cycle-de-vie-des-serveurs.md)
   (orphelins sans MSMP : arrêt forcé confirmé, pas de RCON) et
   [ADR 0015](0015-console-temps-reel.md) (console en temps réel : sortie,
-  commandes et historique)
+  commandes et historique) et [ADR 0016](0016-monitoring-des-serveurs.md)
+  (mesures des processus, joueurs par MSMP)
 
 ## Contexte
 

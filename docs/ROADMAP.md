@@ -13,7 +13,7 @@
   - [x] 9. Documentation (architecture, développement, ADR)
 - [x] **Prototype jetable : processus Java sous Windows** (branche `spike/java-process`) ([ADR 0010](adr/0010-processus-java-sous-windows.md))
 - [ ] Phase 2 : Design system et interface (base posée en phase 1)
-- [ ] Phase 3 : Dashboard (ressources machine, nombre de serveurs et événements récents faits ; monitoring par serveur à venir)
+- [x] **Phase 3 : Dashboard** (ressources de la machine et événements en phases 1 et 4 ; totaux et état des serveurs en phase 9)
 - [x] **Phase 4 : Base de données** (branche `phase-4/database`) ([ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md))
   - [x] 1. Modèles `servers`, `server_runs`, `events` et migration `0002`
   - [x] 2. Services serveurs et événements, règles métier, erreurs claires
@@ -52,5 +52,11 @@
   - [x] 4. Page serveur avec la console : couleurs, recherche, défilement en pause
   - [x] 5. Saisie des commandes et historique ↑/↓
   - [x] 6. Documentation et ADR 0015
-- [ ] Phase 9 : Monitoring
+- [x] **Phase 9 : Monitoring** (branche `phase-9/monitoring`) ([ADR 0016](adr/0016-monitoring-des-serveurs.md))
+  - [x] 1. Mesure du CPU et de la mémoire des serveurs en marche, dernière heure en mémoire
+  - [x] 2. Joueurs connectés : MSMP (une connexion gardée ouverte), sinon estimés par la console
+  - [x] 3. API `/servers/{id}/metrics` et dernière mesure dans chaque réponse serveur
+  - [x] 4. Page serveur : tuiles et graphiques de la dernière heure
+  - [x] 5. Tableau de bord : totaux des serveurs et état de chacun
+  - [x] 6. Documentation et ADR 0016
 - [ ] Phase 10 : Administration avancée
