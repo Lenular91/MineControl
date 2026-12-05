@@ -342,6 +342,19 @@ export function useServerMetrics(serverId: string) {
   });
 }
 
+export type TpsMeasure = components["schemas"]["TpsResponse"];
+
+/** Asks a running server for its ticks per second (a console command), then shows it. */
+export function useMeasureTps(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendJson<TpsMeasure>("POST", `/api/v1/servers/${serverId}/metrics/tps`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["server-metrics", serverId] });
+    },
+  });
+}
+
 export type ServerPlayers = components["schemas"]["ServerPlayersResponse"];
 export type PlayerActionRequest = components["schemas"]["PlayerActionRequest"];
 export type PlayerActionResult = components["schemas"]["PlayerActionResult"];

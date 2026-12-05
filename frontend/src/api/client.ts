@@ -117,6 +117,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   graceful_stop_unavailable: "Ce serveur ne peut pas être arrêté normalement : utilisez l'arrêt forcé.",
   invalid_command: "Une commande tient sur une ligne, sans caractères de contrôle, et fait au plus 1000 caractères.",
   server_stopping: "Le serveur est en train de s'arrêter.",
+  tps_unsupported: "Cette version de Minecraft ne sait pas donner son TPS : la commande /tick est arrivée avec la 1.20.3.",
+  tps_no_answer: "Le serveur n'a pas répondu à temps : regardez sa console.",
   invalid_player_name: "Un nom de joueur compte 1 à 16 lettres, chiffres ou tirets bas (_).",
   invalid_ip_address: "Saisissez une adresse IPv4, par exemple 203.0.113.7.",
   invalid_reason: "La raison tient sur une ligne et fait au plus 200 caractères.",

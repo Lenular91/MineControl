@@ -233,6 +233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/metrics/tps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure a running server's ticks per second, with a console command */
+        post: operations["measure_tps_api_v1_servers__server_id__metrics_tps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/diagnostics": {
         parameters: {
             query?: never;
@@ -2126,11 +2143,8 @@ export interface components {
             max_players: number;
             /** @description null: stopped, or unknown */
             players: components["schemas"]["PlayersResponse"] | null;
-            /**
-             * Tps
-             * @description Ticks per second: not measured yet, always null
-             */
-            tps?: number | null;
+            /** @description The last measure asked during this run; null: none */
+            tps?: components["schemas"]["TpsResponse"] | null;
             /**
              * Samples
              * @description Oldest first, at most one hour
@@ -2364,6 +2378,44 @@ export interface components {
          * @enum {string}
          */
         TextEncoding: "utf-8" | "utf-8-sig" | "latin-1";
+        /**
+         * TickState
+         * @enum {string}
+         */
+        TickState: "normal" | "lagging" | "frozen" | "sprinting";
+        /**
+         * TpsResponse
+         * @description A measure asked by the user (ADR 0021): the server's answer to a command.
+         */
+        TpsResponse: {
+            /**
+             * Tps
+             * @description Ticks per second, at most the target
+             */
+            tps: number;
+            /**
+             * Target
+             * @description Ticks per second the server aims at (20 by default)
+             */
+            target: number;
+            /**
+             * Mspt
+             * @description Average milliseconds per tick (Vanilla only)
+             */
+            mspt: number | null;
+            /** @description Tick state (Vanilla only) */
+            state: components["schemas"]["TickState"] | null;
+            /**
+             * Command
+             * @description What was sent: tps (Paper) or tick query (Vanilla)
+             */
+            command: string;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3676,6 +3728,92 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    measure_tps_api_v1_servers__server_id__metrics_tps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TpsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, server_stopping, console_unavailable (orphan) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description tps_unsupported (Vanilla before 1.20.3) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description tps_no_answer, source_unreachable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

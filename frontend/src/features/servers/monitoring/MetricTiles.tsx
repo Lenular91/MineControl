@@ -1,8 +1,9 @@
-import { Cpu, Gauge, MemoryStick, Timer, Users } from "lucide-react";
+import { Cpu, MemoryStick, Timer, Users } from "lucide-react";
 
 import type { ServerMetrics } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { ResourceCard } from "@/features/dashboard/ResourceCard";
+import { TpsTile } from "@/features/servers/monitoring/TpsTile";
 import { formatBytes, formatDuration, formatPercent } from "@/lib/format";
 
 const NOT_RUNNING = "—";
@@ -69,12 +70,7 @@ export function MetricTiles({ metrics }: { metrics: ServerMetrics }) {
         value={metrics.uptime_seconds != null ? formatDuration(metrics.uptime_seconds) : NOT_RUNNING}
         detail={metrics.uptime_seconds != null ? "Depuis le lancement de Java." : "Serveur arrêté."}
       />
-      <ResourceCard
-        title="TPS"
-        icon={Gauge}
-        value={<span className="text-base text-muted-foreground">Non disponible</span>}
-        detail="Pas encore mesuré par MineControl."
-      />
+      <TpsTile metrics={metrics} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.metrics import MetricSample
 from minecontrol.services.players import Players, PlayerSource
+from minecontrol.services.tps import TickState, TpsReading
 
 
 class MetricSampleResponse(BaseModel):
@@ -35,6 +36,28 @@ class PlayersResponse(BaseModel):
         return cls(source=players.source, online=len(players.names), names=list(players.names))
 
 
+class TpsResponse(BaseModel):
+    """A measure asked by the user (ADR 0021): the server's answer to a command."""
+
+    tps: float = Field(description="Ticks per second, at most the target")
+    target: float = Field(description="Ticks per second the server aims at (20 by default)")
+    mspt: float | None = Field(description="Average milliseconds per tick (Vanilla only)")
+    state: TickState | None = Field(description="Tick state (Vanilla only)")
+    command: str = Field(description="What was sent: tps (Paper) or tick query (Vanilla)")
+    measured_at: datetime
+
+    @classmethod
+    def build(cls, reading: TpsReading) -> "TpsResponse":
+        return cls(
+            tps=reading.tps,
+            target=reading.target,
+            mspt=reading.mspt,
+            state=reading.state,
+            command=reading.command,
+            measured_at=reading.measured_at,
+        )
+
+
 class ServerMetricsResponse(BaseModel):
     """What a server uses, measured every ``interval_seconds`` (ADR 0016)."""
 
@@ -48,7 +71,7 @@ class ServerMetricsResponse(BaseModel):
     memory_max_bytes: int = Field(description="The server's maximum heap (-Xmx)")
     max_players: int
     players: PlayersResponse | None = Field(description="null: stopped, or unknown")
-    tps: float | None = Field(
-        default=None, description="Ticks per second: not measured yet, always null"
+    tps: TpsResponse | None = Field(
+        default=None, description="The last measure asked during this run; null: none"
     )
     samples: list[MetricSampleResponse] = Field(description="Oldest first, at most one hour")
