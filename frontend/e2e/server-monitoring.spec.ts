@@ -104,7 +104,7 @@ function tiles(page: Page) {
 
 test("shows what a running server uses, with the last hour", async ({ page }) => {
   await mockBackend(page, RUNNING);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page)).toContainText("8 %"); // last CPU sample
   await expect(tiles(page)).toContainText("1,2 Go");
@@ -124,7 +124,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
 
 test("players counted from the console are marked as estimated", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, players: { source: "console", online: 0, names: [] } });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page)).toContainText("0 / 20");
   await expect(tiles(page).getByText("estimé")).toBeVisible();
@@ -137,7 +137,7 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
     { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page).getByText("Serveur arrêté.").first()).toBeVisible();
   await expect(tiles(page)).not.toContainText("1,2 Go");
@@ -146,14 +146,14 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
 
 test("a server never measured invites to start it", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null, samples: [] });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(page.getByRole("heading", { name: "Aucune mesure" })).toBeVisible();
 });
 
 test("an error while loading the measures can be retried", async ({ page }) => {
   await mockBackend(page, "error");
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();

@@ -181,7 +181,7 @@ async function mockBackend(page: Page, tree: Tree, server: Record<string, unknow
 
 async function open(page: Page, tree = fresh(), server: Record<string, unknown> = SERVER) {
   const calls = await mockBackend(page, tree, server);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=fichiers`);
   const files = page.getByRole("list", { name: "Fichiers" });
   await expect(files).toBeVisible();
   return { calls, files };

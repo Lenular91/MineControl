@@ -118,7 +118,7 @@ function section(page: Page) {
 
 test("known keys are grouped by category, in French, with their key", async ({ page }) => {
   await mockBackend(page, { generated: true, items: generated() });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
 
   const form = section(page);
   const categories = form.getByRole("group", { name: "Catégories" });
@@ -138,7 +138,7 @@ test("known keys are grouped by category, in French, with their key", async ({ p
 test("changed values are checked, then only they are saved", async ({ page }) => {
   const state = { generated: true, items: generated() };
   const calls = await mockBackend(page, state);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
   const save = form.getByRole("button", { name: "Enregistrer" });
   await expect(save).toBeDisabled();
@@ -160,7 +160,7 @@ test("changed values are checked, then only they are saved", async ({ page }) =>
 
 test("a risky value shows a warning, and a secret is never shown", async ({ page }) => {
   const calls = await mockBackend(page, { generated: true, items: generated() });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
 
   await form.getByRole("button", { name: "Joueurs" }).click();
@@ -183,7 +183,7 @@ test("a risky value shows a warning, and a secret is never shown", async ({ page
 
 test("other keys can be changed, removed and added", async ({ page }) => {
   const calls = await mockBackend(page, { generated: true, items: generated() });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
   await form.getByRole("button", { name: "Autres" }).click();
 
@@ -210,7 +210,7 @@ test("other keys can be changed, removed and added", async ({ page }) => {
 
 test("a running server saves for its next start", async ({ page }) => {
   await mockBackend(page, { generated: true, items: generated() }, RUNNING);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
 
   await expect(form.getByText("les changements seront pris en compte à son prochain démarrage")).toBeVisible();
@@ -221,7 +221,7 @@ test("a running server saves for its next start", async ({ page }) => {
 
 test("a starting server cannot be changed", async ({ page }) => {
   await mockBackend(page, { generated: true, items: generated() }, { ...RUNNING, status: "starting" });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
 
   await expect(form.getByText("Le serveur démarre et réécrit ses réglages")).toBeVisible();
@@ -234,7 +234,7 @@ test("before the first start, only other keys can be added", async ({ page }) =>
     generated: false,
     items: [item("server-port", "25565", { lock: "managed" }), item("motd", "Salut", { lock: "managed" })],
   });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
 
   await expect(form.getByText("Démarrez le serveur une fois")).toBeVisible();
@@ -252,7 +252,7 @@ test("a refused save is explained in French and keeps the changes", async ({ pag
       ? route.fulfill({ status: 409, json: { error: { code: "backup_running", message: "x", details: [] } } })
       : route.fallback(),
   );
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=reglages`);
   const form = section(page);
 
   await form.getByLabel("Combats entre joueurs").uncheck();
