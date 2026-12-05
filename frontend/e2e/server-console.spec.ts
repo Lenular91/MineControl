@@ -83,6 +83,7 @@ function output(page: Page) {
 test("shows the live output, coloured by level, as plain text", async ({ page }) => {
   const mocked = await mockBackend(page, (ws) => {
     snapshot(ws, [
+      "WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release",
       "[10:00:00 INFO]: Starting minecraft server version 26.3",
       "[10:00:05 WARN]: Can't keep up! Is the server overloaded?",
       "[10:00:06 ERROR]: Could not pass event",
@@ -96,12 +97,12 @@ test("shows the live output, coloured by level, as plain text", async ({ page })
   await expect(page).toHaveURL(new RegExp(`/servers/${ID}$`));
   await expect(page.getByRole("heading", { name: "Créative" })).toBeVisible();
   await expect(page.getByText("En direct")).toBeVisible();
-  await expect(output(page).locator("[data-level=warn]")).toHaveText(/Can't keep up/);
+  await expect(output(page).locator("[data-level=warn]")).toHaveText([/^WARNING: sun.misc/, /Can't keep up/]);
   await expect(output(page).locator("[data-level=error]")).toHaveCount(2); // with its stack trace
   await expect(output(page)).toContainText("<Alex> <img src=x onerror=alert(1)>");
   await expect(output(page).locator("img")).toHaveCount(0);
 
-  send(socket(mocked), { type: "lines", run: 1, live: true, after: 7, lines: lines(6, ["> say hi", "[10:01:00 INFO]: [Server] hi"]) });
+  send(socket(mocked), { type: "lines", run: 1, live: true, after: 8, lines: lines(7, ["> say hi", "[10:01:00 INFO]: [Server] hi"]) });
   await expect(output(page).locator("[data-level=command]")).toHaveText("> say hi");
   await expect(output(page)).toContainText("[Server] hi");
 });

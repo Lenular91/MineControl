@@ -52,6 +52,8 @@ const LEVEL = /[/ [](WARN(?:ING)?|ERROR|SEVERE|FATAL)\]/;
 /** A line's level; a line not starting with "[" (a stack trace) continues the previous one. */
 export function lineLevel(text: string, previous: LineLevel = "info"): LineLevel {
   if (text.startsWith("> ")) return "command"; // echo of a command sent from MineControl
+  if (text.startsWith("WARNING: ")) return "warn"; // printed by Java itself
+  if (text.startsWith("ERROR: ")) return "error";
   const end = text.indexOf("]:");
   const match = end > 0 ? LEVEL.exec(text.slice(0, end + 1)) : null;
   if (match) return match[1]?.startsWith("WARN") ? "warn" : "error";
