@@ -267,6 +267,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's server.properties, key by key */
+        get: operations["read_properties_api_v1_servers__server_id__properties_get"];
+        /** Change keys of server.properties; they apply at the server's next start */
+        put: operations["update_properties_api_v1_servers__server_id__properties_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The entries of a folder of the server */
+        get: operations["list_files_api_v1_servers__server_id__files_get"];
+        put?: never;
+        post?: never;
+        /** Delete a file, or a folder with its content; confirmed by repeating its name */
+        delete: operations["delete_entry_api_v1_servers__server_id__files_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A text file of the server, up to 1 MiB */
+        get: operations["read_file_api_v1_servers__server_id__files_content_get"];
+        /** Save a text file, over the version read, or create it */
+        put: operations["write_file_api_v1_servers__server_id__files_content_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Any file of the server, as an attachment */
+        get: operations["download_file_api_v1_servers__server_id__files_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a folder; answers with its parent folder */
+        post: operations["create_folder_api_v1_servers__server_id__files_folders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename a file or folder in its folder; answers with that folder */
+        post: operations["rename_entry_api_v1_servers__server_id__files_rename_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/files/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a file (the raw request body) into a folder; answers with that folder */
+        post: operations["upload_file_api_v1_servers__server_id__files_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups": {
         parameters: {
             query?: never;
@@ -793,6 +915,26 @@ export interface components {
          * @enum {string}
          */
         Difficulty: "peaceful" | "easy" | "normal" | "hard";
+        /** DirectoryResponse */
+        DirectoryResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Path
+             * @description "" for the server folder itself
+             */
+            path: string;
+            /**
+             * Entries
+             * @description Folders first, then files, by name
+             */
+            entries: components["schemas"]["FileEntryResponse"][];
+            /**
+             * Truncated
+             * @description The folder holds more entries than listed
+             */
+            truncated: boolean;
+        };
         /** DiskInfo */
         DiskInfo: {
             /**
@@ -809,6 +951,11 @@ export interface components {
             /** Usage Percent */
             usage_percent: number;
         };
+        /**
+         * EntryKind
+         * @enum {string}
+         */
+        EntryKind: "directory" | "file" | "link";
         /** ErrorBody */
         ErrorBody: {
             /**
@@ -891,6 +1038,83 @@ export interface components {
              * @description null for app events or deleted servers
              */
             server_id: string | null;
+        };
+        /** FileContentResponse */
+        FileContentResponse: {
+            /** Server Id */
+            server_id: string;
+            /** Path */
+            path: string;
+            /**
+             * Content
+             * @description Line endings as
+             */
+            content: string;
+            /**
+             * Size
+             * @description Bytes on disk
+             */
+            size: number;
+            /**
+             * Modified
+             * Format: date-time
+             */
+            modified: string;
+            encoding: components["schemas"]["TextEncoding"];
+            /**
+             * Crlf
+             * @description The file uses Windows line endings
+             */
+            crlf: boolean;
+            /**
+             * Version
+             * @description Changes whenever the file changes
+             */
+            version: string;
+        };
+        /** FileEntryResponse */
+        FileEntryResponse: {
+            /** Name */
+            name: string;
+            /**
+             * Path
+             * @description Relative to the server folder, / separated
+             */
+            path: string;
+            /** @description link: a link or junction, never followed */
+            kind: components["schemas"]["EntryKind"];
+            /**
+             * Size
+             * @description Bytes; null for folders and links
+             */
+            size: number | null;
+            /** Modified */
+            modified: string | null;
+            /**
+             * Text
+             * @description Shown and edited as text (by its extension)
+             */
+            text: boolean;
+        };
+        /** FileWriteRequest */
+        FileWriteRequest: {
+            /** Path */
+            path: string;
+            /**
+             * Content
+             * @description Line endings as \n
+             */
+            content: string;
+            /**
+             * Base Version
+             * @description The version that was read; null to create a new file
+             */
+            base_version: string | null;
+        };
+        /** FolderCreateRequest */
+        FolderCreateRequest: {
+            /** Path */
+            path: string;
         };
         /**
          * GameMode
@@ -1253,6 +1477,56 @@ export interface components {
             metrics: components["schemas"]["ProcessMetricsResponse"] | null;
         };
         /**
+         * PropertyCategory
+         * @enum {string}
+         */
+        PropertyCategory: "game" | "world" | "players" | "network" | "advanced";
+        /**
+         * PropertyKind
+         * @enum {string}
+         */
+        PropertyKind: "boolean" | "integer" | "text" | "secret";
+        /**
+         * PropertyLock
+         * @enum {string}
+         */
+        PropertyLock: "managed" | "unsupported_key";
+        /** PropertyResponse */
+        PropertyResponse: {
+            /** Key */
+            key: string;
+            /**
+             * Value
+             * @description null for a secret (rcon.password)
+             */
+            value: string | null;
+            /**
+             * Has Value
+             * @description The value is not empty (the only hint for a secret)
+             */
+            has_value: boolean;
+            /** @description text for keys MineControl does not know */
+            kind: components["schemas"]["PropertyKind"];
+            /** @description null for keys MineControl does not know */
+            category: components["schemas"]["PropertyCategory"] | null;
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
+            /** @description managed: set by MineControl from the server's configuration; unsupported_key: a key name MineControl does not write; null: editable */
+            lock: components["schemas"]["PropertyLock"] | null;
+        };
+        /** RenameRequest */
+        RenameRequest: {
+            /** Path */
+            path: string;
+            /**
+             * New Name
+             * @description A name, not a path
+             */
+            new_name: string;
+        };
+        /**
          * ServerCreateRequest
          * @description A new server. Its Java version and Paper build come from the catalogue.
          */
@@ -1408,6 +1682,47 @@ export interface components {
              */
             unreadable: string[];
         };
+        /** ServerPropertiesRequest */
+        ServerPropertiesRequest: {
+            /**
+             * Changes
+             * @description Keys to set (added if missing); values as written in the file
+             * @example {
+             *       "pvp": "false",
+             *       "view-distance": "12"
+             *     }
+             */
+            changes?: {
+                [key: string]: string;
+            };
+            /**
+             * Remove
+             * @description Keys to delete
+             */
+            remove?: string[];
+        };
+        /** ServerPropertiesResponse */
+        ServerPropertiesResponse: {
+            /** Server Id */
+            server_id: string;
+            /** @description Changes apply at the next start unless stopped */
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Exists
+             * @description server.properties exists
+             */
+            exists: boolean;
+            /**
+             * Generated
+             * @description Minecraft has written its own keys: false until the first start
+             */
+            generated: boolean;
+            /**
+             * Items
+             * @description In file order
+             */
+            items: components["schemas"]["PropertyResponse"][];
+        };
         /**
          * ServerResponse
          * @description A configured server. Secrets (MSMP) are never exposed.
@@ -1532,6 +1847,11 @@ export interface components {
              */
             collected_at: string;
         };
+        /**
+         * TextEncoding
+         * @enum {string}
+         */
+        TextEncoding: "utf-8" | "utf-8-sig" | "latin-1";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2978,6 +3298,811 @@ export interface operations {
                 };
             };
             /** @description invalid_player_name, invalid_ip_address, invalid_reason, invalid_player_action */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_properties_api_v1_servers__server_id__properties_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPropertiesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description properties_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_properties_api_v1_servers__server_id__properties_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerPropertiesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPropertiesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_starting, install_running, backup_running, server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_property_key, invalid_property_value, protected_property, too_many_property_changes, server_not_installed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_files_api_v1_servers__server_id__files_get: {
+        parameters: {
+            query?: {
+                /** @description Relative to the server folder, / separated; "" for the folder itself */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, not_a_directory */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_entry_api_v1_servers__server_id__files_delete: {
+        parameters: {
+            query: {
+                /** @description Relative to the server folder, / separated; "" for the folder itself */
+                path: string;
+                /** @description The entry's name */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, world_in_use, server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, protected_file, confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_servers__server_id__files_content_get: {
+        parameters: {
+            query: {
+                /** @description Relative to the server folder, / separated; "" for the folder itself */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, not_a_file, file_too_large, file_not_text */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    write_file_api_v1_servers__server_id__files_content_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, world_in_use, server_files_in_use, file_changed, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, protected_file, not_a_file, file_too_large, file_not_text, file_not_encodable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_file_api_v1_servers__server_id__files_download_get: {
+        parameters: {
+            query: {
+                /** @description Relative to the server folder, / separated; "" for the folder itself */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, not_a_file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_folder_api_v1_servers__server_id__files_folders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, world_in_use, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, protected_file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rename_entry_api_v1_servers__server_id__files_rename_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, world_in_use, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, protected_file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_file_api_v1_servers__server_id__files_upload_post: {
+        parameters: {
+            query: {
+                /** @description The file's name */
+                name: string;
+                /** @description Relative to the server folder, / separated; "" for the folder itself */
+                folder?: string;
+                /** @description Replace a file of the same name */
+                overwrite?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, file_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, world_in_use, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_path, link_not_followed, server_not_installed, protected_file, not_a_file, file_too_large, insufficient_disk_space */
             422: {
                 headers: {
                     [name: string]: unknown;

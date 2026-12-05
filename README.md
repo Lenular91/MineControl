@@ -29,7 +29,7 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1, 3 à 11 terminées : fondations, tableau de bord des ressources
+Phases 1, 3 à 12 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
 (Vanilla et Paper), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
@@ -42,6 +42,8 @@ dernière heure en graphiques, et leurs totaux sur le tableau de bord, et
 **gestion des joueurs** : whitelist, opérateurs, bannissements de joueurs et
 d'adresses IP, expulsion, sur un serveur en marche, et **sauvegardes** :
 manuelles ou automatiques, serveur arrêté ou en marche, téléchargement et
-restauration vérifiée.
+restauration vérifiée, et **configuration et fichiers** : réglages de
+`server.properties` vérifiés, gestionnaire de fichiers du serveur (édition des
+fichiers texte, envoi, renommage, suppression confirmée).
 
 Fermer MineControl arrête proprement les serveurs en marche.

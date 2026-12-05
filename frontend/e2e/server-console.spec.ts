@@ -77,6 +77,9 @@ async function mockBackend(
   await page.route(`**/api/v1/servers/${ID}/backups`, (route) =>
     route.fulfill({ json: { items: [], total_bytes: 0, job: null, schedule: { interval_hours: null, keep: 7 } } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/properties`, (route) =>
+    route.fulfill({ json: { server_id: ID, status: "stopped", exists: true, generated: false, items: [] } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
     route.fulfill({
       json: {
@@ -92,6 +95,9 @@ async function mockBackend(
         samples: [],
       },
     }),
+  );
+  await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
+    route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => {
     const request = route.request();
@@ -286,7 +292,7 @@ test("sends a command, then recalls the previous ones with the arrows", async ({
   await field.press("ArrowDown");
   await expect(field).toHaveValue("en cours"); // back to what was being typed
 
-  await page.getByRole("button", { name: "Envoyer" }).click();
+  await page.getByRole("button", { name: "Envoyer", exact: true }).click();
   expect(mocked.sent).toEqual(["/say Bonjour", "en cours"]);
 });
 
@@ -316,5 +322,5 @@ test("no command can be typed while the server is stopped", async ({ page }) => 
 
   await expect(commandField(page)).toBeDisabled();
   await expect(page.getByText("Démarrez le serveur pour lui envoyer des commandes.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Envoyer", exact: true })).toBeDisabled();
 });
