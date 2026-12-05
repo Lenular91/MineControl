@@ -251,7 +251,7 @@ class PluginManager:
 
     def set_enabled(self, server_id: str, file_name: str, *, enabled: bool) -> PluginsView:
         """Rename ``x.jar`` to ``x.jar.disabled`` or back; applies at the next start."""
-        self._require_paper(server_id)
+        self.require_paper(server_id)
         _check_file_name(file_name)
         if file_name.casefold().endswith(JAR_SUFFIX) == enabled:
             return self.view(server_id)  # already so
@@ -279,7 +279,7 @@ class PluginManager:
 
     def delete(self, server_id: str, file_name: str, *, confirm: str) -> PluginsView:
         """Destructive: the caller repeats the file name. The plugin's settings folder stays."""
-        self._require_paper(server_id)
+        self.require_paper(server_id)
         _check_file_name(file_name)
         with self.files.guard(server_id, f"{PLUGINS_DIR}/{file_name}") as (server, server_dir):
             path = self._existing(server_dir, file_name)
@@ -296,7 +296,7 @@ class PluginManager:
             self._record(server, "plugins.deleted", f"{file_name} supprimé")
         return self.view(server_id)
 
-    def _require_paper(self, server_id: str) -> Server:
+    def require_paper(self, server_id: str) -> Server:
         server = self.servers.get(server_id)
         if server.software is not ServerSoftware.PAPER:
             raise RuleViolationError(

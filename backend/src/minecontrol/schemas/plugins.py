@@ -3,6 +3,14 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.plugin_catalog import (
+    PAGE_SIZE,
+    CatalogProject,
+    CatalogVersion,
+    PluginSource,
+    SourceResult,
+    VersionChannel,
+)
 from minecontrol.services.plugins import PluginInfo, PluginProblem, PluginsView
 
 
@@ -69,3 +77,118 @@ class ServerPluginsResponse(BaseModel):
 class PluginStateRequest(BaseModel):
     file_name: str = Field(min_length=1, max_length=255)
     enabled: bool
+
+
+# ------------------------------------------------------------------ catalogue
+
+
+class CatalogProjectResponse(BaseModel):
+    source: PluginSource
+    project_id: str = Field(description="Modrinth id, or Hangar slug")
+    name: str
+    description: str
+    author: str
+    downloads: int
+    icon_url: str | None
+    page_url: str
+    updated: datetime | None
+
+    @classmethod
+    def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
+        return cls(
+            source=project.source,
+            project_id=project.project_id,
+            name=project.name,
+            description=project.description,
+            author=project.author,
+            downloads=project.downloads,
+            icon_url=project.icon_url,
+            page_url=project.page_url,
+            updated=project.updated,
+        )
+
+
+class CatalogSourceResponse(BaseModel):
+    source: PluginSource
+    total: int
+    error_code: str | None = Field(description="This source could not be searched")
+    items: list[CatalogProjectResponse]
+
+
+class PluginSearchResponse(BaseModel):
+    minecraft_version: str = Field(description="The server's; results are filtered by it")
+    offset: int
+    page_size: int
+    sources: list[CatalogSourceResponse]
+
+    @classmethod
+    def build(
+        cls, minecraft_version: str, offset: int, results: list[SourceResult]
+    ) -> "PluginSearchResponse":
+        return cls(
+            minecraft_version=minecraft_version,
+            offset=offset,
+            page_size=PAGE_SIZE,
+            sources=[
+                CatalogSourceResponse(
+                    source=result.source,
+                    total=result.total,
+                    error_code=result.error_code,
+                    items=[CatalogProjectResponse.build(project) for project in result.projects],
+                )
+                for result in results
+            ],
+        )
+
+
+class CatalogFileResponse(BaseModel):
+    name: str
+    size: int
+    algorithm: str = Field(description="sha512 (Modrinth) or sha256 (Hangar)")
+    digest: str
+
+
+class CatalogDependencyResponse(BaseModel):
+    name: str
+    project_id: str | None
+
+
+class CatalogVersionResponse(BaseModel):
+    version_id: str
+    name: str
+    channel: VersionChannel
+    published: datetime
+    file: CatalogFileResponse | None = Field(
+        description="None: hosted elsewhere, cannot be verified nor installed"
+    )
+    external_url: str | None
+    dependencies: list[CatalogDependencyResponse] = Field(description="Required ones only")
+
+    @classmethod
+    def build(cls, version: CatalogVersion) -> "CatalogVersionResponse":
+        file = version.file
+        return cls(
+            version_id=version.version_id,
+            name=version.name,
+            channel=version.channel,
+            published=version.published,
+            file=(
+                CatalogFileResponse(
+                    name=file.name, size=file.size, algorithm=file.algorithm, digest=file.digest
+                )
+                if file is not None
+                else None
+            ),
+            external_url=version.external_url,
+            dependencies=[
+                CatalogDependencyResponse(name=item.name, project_id=item.project_id)
+                for item in version.dependencies
+            ],
+        )
+
+
+class PluginVersionsResponse(BaseModel):
+    source: PluginSource
+    project_id: str
+    minecraft_version: str
+    items: list[CatalogVersionResponse] = Field(description="Newest first")

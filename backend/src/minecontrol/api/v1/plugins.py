@@ -2,15 +2,27 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
-from minecontrol.api.deps import get_server_service
+from minecontrol.api.deps import get_remote, get_server_service
 from minecontrol.api.v1.files import get_file_manager
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.schemas.errors import ErrorResponse
-from minecontrol.schemas.plugins import PluginStateRequest, ServerPluginsResponse
+from minecontrol.schemas.plugins import (
+    CatalogVersionResponse,
+    PluginSearchResponse,
+    PluginStateRequest,
+    PluginVersionsResponse,
+    ServerPluginsResponse,
+)
 from minecontrol.services.file_manager import FileManager
+from minecontrol.services.plugin_catalog import (
+    MAX_QUERY_LENGTH,
+    PluginCatalog,
+    PluginSource,
+)
 from minecontrol.services.plugins import PluginManager, PluginsView
+from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
 
 router = APIRouter(tags=["plugins"])
@@ -23,7 +35,12 @@ def get_plugin_manager(
     return PluginManager(service, files)
 
 
+def get_plugin_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PluginCatalog:
+    return PluginCatalog(remote)
+
+
 ManagerDep = Annotated[PluginManager, Depends(get_plugin_manager)]
+CatalogDep = Annotated[PluginCatalog, Depends(get_plugin_catalog)]
 
 _CHANGE_ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorResponse, "description": "server_not_found, plugin_not_found"},
@@ -86,3 +103,56 @@ def delete_plugin(
     confirm: Annotated[str, Query(max_length=255, description="The same name, to confirm")],
 ) -> ServerPluginsResponse:
     return _response(manager, server_id, manager.delete(server_id, file, confirm=confirm))
+
+
+_NOT_PAPER: dict[int | str, dict[str, Any]] = {
+    422: {"model": ErrorResponse, "description": "plugins_not_supported"},
+}
+
+
+@router.get(
+    "/servers/{server_id}/plugins/catalog",
+    summary="Search Modrinth and Hangar for plugins for this Paper server's version",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        **_NOT_PAPER,
+    },
+)
+def search_plugins(
+    server_id: ServerId,
+    manager: ManagerDep,
+    catalog: CatalogDep,
+    query: Annotated[str, Query(max_length=MAX_QUERY_LENGTH)] = "",
+    source: Annotated[list[PluginSource] | None, Query(description="Both when omitted")] = None,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+) -> PluginSearchResponse:
+    server = manager.require_paper(server_id)
+    sources = list(dict.fromkeys(source)) if source else list(PluginSource)
+    results = catalog.search(query, server.minecraft_version, sources=sources, offset=offset)
+    return PluginSearchResponse.build(server.minecraft_version, offset, results)
+
+
+@router.get(
+    "/servers/{server_id}/plugins/catalog/{source}/{project_id}/versions",
+    summary="Versions of a catalogue plugin for this Paper server's version, newest first",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found, plugin_project_not_found"},
+        **_NOT_PAPER,
+        503: {"model": ErrorResponse, "description": "source_unreachable, source_invalid"},
+    },
+)
+def plugin_versions(
+    server_id: ServerId,
+    source: PluginSource,
+    project_id: Annotated[str, Path(min_length=1, max_length=64)],
+    manager: ManagerDep,
+    catalog: CatalogDep,
+) -> PluginVersionsResponse:
+    server = manager.require_paper(server_id)
+    versions = catalog.versions(source, project_id, server.minecraft_version)
+    return PluginVersionsResponse(
+        source=source,
+        project_id=project_id,
+        minecraft_version=server.minecraft_version,
+        items=[CatalogVersionResponse.build(version) for version in versions],
+    )
