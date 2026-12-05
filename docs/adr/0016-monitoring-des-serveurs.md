@@ -35,6 +35,9 @@ serveurs. La phase 9 devait trancher :
   d'une mesure.
 - Un processus terminé entre deux mesures, ou inaccessible, est ignoré sans
   erreur.
+- Un processus créé plus de 2 s après le lancement du serveur est ignoré :
+  le processus du serveur s'est terminé et Windows a donné son numéro (PID) à
+  un autre programme.
 
 ### Historique en mémoire
 

@@ -31,6 +31,11 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_INTERVAL = 5.0  # seconds
 HISTORY_SAMPLES = 720  # one hour at SAMPLE_INTERVAL
+# A server's process is created just before its run is recorded. One created
+# later is another program that took the PID of a process that has exited
+# (Windows reuses PIDs quickly): it is not measured. The margin covers clock
+# rounding.
+REUSED_PID_MARGIN = 2.0  # seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,8 +144,11 @@ class MetricsSampler:
                 return watched
         try:
             process = psutil.Process(target.pid)
+            created = process.create_time()
         except psutil.Error:
             return None  # exited in between
+        if created > target.started_at.timestamp() + REUSED_PID_MARGIN:
+            return None  # the server's process exited, its PID was reused
         watched = _Watched(target, process, self.max_samples)
         with self._lock:
             self._watched[target.server_id] = watched

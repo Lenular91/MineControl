@@ -2,15 +2,17 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import World, until
 from test_server_create_api import Setup
 
+from minecontrol.db.types import utc_now
 from minecontrol.main import running_processes
 from minecontrol.services.metrics import MetricsSampler, Target
 
@@ -36,8 +38,9 @@ class Targets:
     def __call__(self) -> list[Target]:
         return list(self.items)
 
-    def set(self, server_id: str, pid: int) -> None:
-        self.items = [Target(server_id, pid, NOW)]
+    def set(self, server_id: str, pid: int, started_at: datetime | None = None) -> None:
+        # Recorded once the process exists, as ProcessManager does.
+        self.items = [Target(server_id, pid, started_at or utc_now())]
 
 
 def _sampler(targets: Targets, **options: Any) -> MetricsSampler:
@@ -93,15 +96,20 @@ def test_a_stopped_server_keeps_its_last_history(child: subprocess.Popen[bytes])
 
 
 def test_vanished_processes_and_failing_targets_are_skipped(
-    child: subprocess.Popen[bytes],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    child.kill()
-    child.wait(5)
+    # A killed child is not used: Windows may give its PID to another program
+    # at once, which is the next test's case.
+    def vanished(pid: int) -> psutil.Process:
+        raise psutil.NoSuchProcess(pid)
+
     targets = Targets()
-    targets.set(SERVER, child.pid)
+    targets.set(SERVER, os.getpid())
+    monkeypatch.setattr(psutil, "Process", vanished)
     sampler = _sampler(targets)
     sampler.sample()
     assert sampler.history(SERVER) == []
+    monkeypatch.undo()  # the rest of the test needs the real psutil
 
     def broken() -> list[Target]:
         raise RuntimeError("boom")
@@ -109,6 +117,21 @@ def test_vanished_processes_and_failing_targets_are_skipped(
     failing = MetricsSampler(broken)
     failing.sample()  # logged, not raised
     assert failing.history(SERVER) == []
+
+
+def test_a_reused_pid_is_not_measured() -> None:
+    # This process was created after the server's run began: the server's own
+    # process has exited and another program took its PID.
+    created = datetime.fromtimestamp(psutil.Process().create_time(), UTC)
+    targets = Targets()
+    targets.set(SERVER, os.getpid(), started_at=created - timedelta(minutes=5))
+    sampler = _sampler(targets)
+    sampler.sample()
+    assert sampler.history(SERVER) == []
+
+    targets.set(SERVER, os.getpid(), started_at=created)  # its own run: measured
+    sampler.sample()
+    assert len(sampler.history(SERVER)) == 1
 
 
 def test_the_thread_samples_until_shut_down(child: subprocess.Popen[bytes]) -> None:
