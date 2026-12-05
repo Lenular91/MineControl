@@ -59,8 +59,10 @@ npm run test:e2e
   - les serveurs sont joués par `tests/fake_minecraft.py`, un faux serveur
     Python lancé à la place de Java. Il affiche `Done (…)!`, obéit à `stop`,
     répond `Received: <ligne>` aux autres commandes (sauf `fake-join <nom>` et
-    `fake-leave <nom>`, qui simulent l'arrivée et le départ d'un joueur) et, selon
-    `fake-mode.txt`, peut planter, ignorer `stop` ou être lent.
+    `fake-leave <nom>`, qui simulent l'arrivée et le départ d'un joueur),
+    répond à `tps` et `tick query` comme Paper et Vanilla et, selon
+    `fake-mode.txt`, peut planter, ignorer `stop`, être lent ou ne pas
+    répondre au TPS (`no-tps`).
   - côté Playwright, la WebSocket de la console est simulée avec
     `page.routeWebSocket`.
 - **Essais manuels avec un vrai serveur** : utilisez un `MINECONTROL_DATA_DIR`
@@ -180,6 +182,10 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Plugin installé ou mis à jour sans effet | il n'est chargé qu'au prochain démarrage du serveur ; vérifier aussi les dépendances signalées en orange |
 | Mise à jour d'un plugin refusée : fichier utilisé | le serveur en marche a chargé le jar : l'arrêter, mettre à jour, redémarrer |
 | « Ce plugin a été ajouté à la main » | MineControl ne met à jour que les plugins qu'il a installés : le supprimer puis l'installer depuis le catalogue |
+| Un serveur ne démarre plus après le passage en options Java « Optimisées » | une option n'est pas acceptée par ce Java : voir la fin de la console, repasser en « Standard » dans Réglages > Configuration (serveur arrêté) et le signaler ([ADR 0021](adr/0021-diagnostic-et-performances.md)) |
+| TPS : « Le serveur n'a pas répondu à temps » | réponse à `tps` ou `tick query` absente en 3 s (serveur très chargé, plugin qui change la commande) : voir la console, réessayer |
+| TPS : « Cette version de Minecraft ne sait pas donner son TPS » | Vanilla avant 1.20.3 : la commande `/tick` n'existe pas encore |
+| Le diagnostic ne trouve aucune cause | seules les causes connues sont reconnues ; la fin de la console et le rapport de `crash-reports/` donnent le détail |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |
