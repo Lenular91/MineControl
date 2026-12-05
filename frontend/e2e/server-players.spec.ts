@@ -95,6 +95,9 @@ async function mockBackend(
     route.fulfill({ json: { server_id: ID, status: "stopped", exists: true, generated: false, items: [] } }),
   );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) => route.fulfill({ json: METRICS }));
+  await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
+    route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));

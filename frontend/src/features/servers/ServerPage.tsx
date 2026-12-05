@@ -12,6 +12,7 @@ import { ServerCard } from "@/features/servers/ServerCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
+import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { SOFTWARE_LABELS } from "@/lib/labels";
@@ -85,6 +86,7 @@ export function ServerPage() {
       <ServerPlayers key={`players-${server.id}`} server={server} />
       <ServerBackups key={`backups-${server.id}`} server={server} />
       <ServerSettings key={`settings-${server.id}`} server={server} />
+      <ServerFiles key={`files-${server.id}`} server={server} />
       <ServerMetricCharts serverId={server.id} />
     </div>
   );

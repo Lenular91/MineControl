@@ -144,6 +144,19 @@ const MESSAGES: Readonly<Record<string, string>> = {
   too_many_property_changes: "Trop de changements à la fois (200 au plus).",
   properties_unreadable: "Le fichier server.properties ne peut pas être lu pour l'instant : réessayez.",
   server_starting: "Le serveur démarre et réécrit ses réglages : attendez qu'il soit prêt.",
+  invalid_path: "Ce chemin n'est pas valide sous Windows ou sort du dossier du serveur.",
+  link_not_followed: "Ce chemin passe par un lien : MineControl ne le suit pas.",
+  file_not_found: "Ce fichier ou dossier n'existe plus.",
+  not_a_directory: "C'est un fichier, pas un dossier.",
+  not_a_file: "C'est un dossier, pas un fichier.",
+  file_too_large: "Fichier trop gros : 1 Mo au plus pour l'éditeur, 4 Go pour un envoi. Téléchargez-le plutôt.",
+  file_not_text: "Ce fichier n'est pas un fichier texte : téléchargez-le plutôt.",
+  file_not_encodable:
+    "Ce fichier est enregistré en Latin-1 : certains caractères (accents rares, emoji) ne peuvent pas y être écrits.",
+  file_changed: "Le fichier a changé depuis son ouverture : rechargez-le avant d'enregistrer.",
+  file_exists: "Un fichier ou dossier porte déjà ce nom.",
+  protected_file: "server.jar, eula.txt et server.properties sont gérés par MineControl : ils ne se modifient pas ici.",
+  world_in_use: "Le serveur est en marche et écrit ses mondes : arrêtez-le d'abord.",
   console_unavailable:
     "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
@@ -158,4 +171,37 @@ export function codeMessage(code: string, fallback: string): string {
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return codeMessage(error.code, error.message);
   return "Une erreur inattendue est survenue.";
+}
+
+/** Sends a file as the raw request body, reporting progress (fetch cannot). */
+export function uploadFile(
+  path: ApiPath,
+  file: Blob,
+  onProgress: (sent: number, total: number) => void,
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (event) => {
+      onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+    };
+    xhr.onerror = () => {
+      reject(new ApiError(0, "network_error", UNREACHABLE));
+    };
+    xhr.onload = () => {
+      let body: unknown;
+      try {
+        body = JSON.parse(xhr.responseText) as unknown;
+      } catch {
+        body = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+      else if (isErrorResponse(body)) reject(new ApiError(xhr.status, body.error.code, body.error.message));
+      else if (GATEWAY_ERRORS.has(xhr.status)) reject(new ApiError(xhr.status, "network_error", UNREACHABLE));
+      else reject(new ApiError(xhr.status, "http_error", `Erreur HTTP ${String(xhr.status)}`));
+    };
+    xhr.send(file);
+  });
 }

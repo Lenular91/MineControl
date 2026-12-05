@@ -89,6 +89,9 @@ async function mockBackend(page: Page, metrics: unknown, server: Record<string, 
       ? route.fulfill({ status: 503, json: { error: { code: "shutting_down", message: "x", details: [] } } })
       : route.fulfill({ json: metrics }),
   );
+  await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
+    route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
