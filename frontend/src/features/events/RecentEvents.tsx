@@ -73,7 +73,7 @@ function EventsBody() {
     );
   }
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-3" aria-label="Événements récents">
       {events.data.items.map((event) => (
         <EventRow key={event.id} event={event} />
       ))}

@@ -138,7 +138,7 @@ test("dashboard shows the server count and recent events", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByText("1 en cours d'exécution sur 2")).toBeVisible();
-  const events = page.getByRole("listitem");
+  const events = page.getByRole("list", { name: "Événements récents" }).getByRole("listitem");
   await expect(events).toHaveCount(2);
   await expect(events.first()).toContainText("Serveur « Test » supprimé");
   await expect(events.first().getByLabel("Avertissement")).toBeVisible();
@@ -184,4 +184,50 @@ test("dashboard reports an events error without hiding the rest", async ({
     "Impossible de charger les événements",
   );
   await expect(page.getByText("Processeur")).toBeVisible();
+});
+
+test("dashboard adds up what the running servers use", async ({ page }) => {
+  const GIB = 2 ** 30;
+  const metrics = (cpu: number, memory: number, players: number, source: string) => ({
+    sampled_at: "2026-12-05T10:00:00Z",
+    cpu_percent: cpu,
+    memory_bytes: memory,
+    players_online: players,
+    players_source: source,
+  });
+  const exact = { ...SERVER, process: { ...SERVER.process, metrics: metrics(6.5, 1.5 * GIB, 3, "msmp") } };
+  const estimated = {
+    ...SERVER,
+    id: "c".repeat(32),
+    name: "Ancienne version",
+    process: { ...SERVER.process, pid: 5151, metrics: metrics(2, GIB, 1, "console") },
+  };
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [exact, estimated, STOPPED], total: 3, running: 2 } }),
+  );
+  await page.goto("/");
+
+  const figures = page.getByRole("term");
+  await expect(figures.filter({ hasText: "Joueurs" })).toBeVisible();
+  const card = page.getByRole("list", { name: "État des serveurs" }).locator("..");
+  await expect(card).toContainText("2 en cours d'exécution sur 3");
+  await expect(card).toContainText("4"); // 3 + 1 players
+  await expect(card.getByText("estimé")).toBeVisible();
+  await expect(card).toContainText("8,5 %");
+  await expect(card).toContainText("2,5 Go");
+
+  const rows = page.getByRole("list", { name: "État des serveurs" }).getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("6,5 % · 1,5 Go · 3 joueurs");
+  await expect(rows.nth(2)).toContainText("26.3 · port 25566");
+  await rows.nth(1).getByRole("link", { name: "Ancienne version" }).click();
+  await expect(page).toHaveURL(new RegExp(`/servers/${"c".repeat(32)}$`));
+});
+
+test("dashboard does not guess what an unmeasured server uses", async ({ page }) => {
+  await mockServers(page); // the running server has no measure yet
+  await page.goto("/");
+
+  await expect(page.getByText("1 pas encore mesuré").first()).toBeVisible();
+  await expect(page.getByText("Inconnu pour 1 serveur.")).toBeVisible();
 });
