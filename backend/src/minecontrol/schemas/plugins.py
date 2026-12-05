@@ -11,6 +11,7 @@ from minecontrol.services.plugin_catalog import (
     SourceResult,
     VersionChannel,
 )
+from minecontrol.services.plugin_installer import UpdateCheck
 from minecontrol.services.plugins import PluginInfo, PluginOrigin, PluginProblem, PluginsView
 
 
@@ -227,3 +228,51 @@ class PluginInstallResponse(ServerPluginsResponse):
     missing_dependencies: list[CatalogDependencyResponse] = Field(
         description="Required by this version and not on the server: install them too"
     )
+
+
+class PluginUpdateResponse(BaseModel):
+    file_name: str = Field(description="As it is now in plugins/")
+    source: PluginSource
+    project_id: str
+    project_name: str
+    current_version_id: str
+    current_version_name: str
+    latest: CatalogVersionResponse | None = Field(
+        description="Newer, no less stable than the installed version; None: up to date"
+    )
+    error_code: str | None = Field(description="This plugin could not be checked")
+
+
+class PluginUpdatesResponse(BaseModel):
+    server_id: str
+    minecraft_version: str
+    items: list[PluginUpdateResponse] = Field(description="Plugins installed by MineControl")
+
+    @classmethod
+    def build(
+        cls, server_id: str, minecraft_version: str, checks: list[UpdateCheck]
+    ) -> "PluginUpdatesResponse":
+        return cls(
+            server_id=server_id,
+            minecraft_version=minecraft_version,
+            items=[
+                PluginUpdateResponse(
+                    file_name=check.file_name,
+                    source=check.installed.source,
+                    project_id=check.installed.project_id,
+                    project_name=check.installed.project_name,
+                    current_version_id=check.installed.version_id,
+                    current_version_name=check.installed.version_name,
+                    latest=(
+                        None if check.latest is None else CatalogVersionResponse.build(check.latest)
+                    ),
+                    error_code=check.error_code,
+                )
+                for check in checks
+            ],
+        )
+
+
+class PluginUpdateRequest(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255, description="The jar in plugins/")
+    version_id: str = Field(min_length=1, max_length=100, description="The version to install")

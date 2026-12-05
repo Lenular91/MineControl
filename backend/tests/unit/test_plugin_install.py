@@ -232,3 +232,179 @@ def test_vanilla_cannot_install(client: TestClient, setup: Setup, catalogue: Cat
     response = _install(client, vanilla)
 
     assert (response.status_code, _code(response)) == (422, "plugins_not_supported")
+
+
+# --------------------------------------------------------------------------- updates
+
+V2_URL = "https://cdn.modrinth.com/data/LuckPrms/versions/v2/LuckPerms-5.6.0.jar"
+
+
+def _publish_v2(
+    catalogue: Catalogue,
+    data: bytes,
+    *,
+    channel: str = "release",
+    digest: str | None = None,
+) -> None:
+    """A newer LuckPerms, listed before the installed one."""
+    catalogue.files[V2_URL] = data
+    newer = _modrinth_version(
+        id="v2bbbbbb",
+        version_number="5.6.0",
+        version_type=channel,
+        date_published="2026-11-20T10:00:00Z",
+        dependencies=[],
+    )
+    newer["files"][0].update(
+        url=V2_URL,
+        filename="LuckPerms-5.6.0.jar",
+        size=len(data),
+        hashes={"sha512": digest or hashlib.sha512(data).hexdigest()},
+    )
+    catalogue.documents["/v2/project/LuckPrms/version"] = [
+        newer,
+        *catalogue.documents["/v2/project/LuckPrms/version"],
+    ]
+
+
+def _updates(client: TestClient, server_id: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = client.get(f"/api/v1/servers/{server_id}/plugins/updates").json()[
+        "items"
+    ]
+    return items
+
+
+def _update(client: TestClient, server_id: str, file_name: str = "LuckPerms-5.5.0.jar") -> Any:
+    return client.post(
+        f"/api/v1/servers/{server_id}/plugins/update",
+        json={"file_name": file_name, "version_id": "v2bbbbbb"},
+    )
+
+
+def test_updates_are_only_proposed(client: TestClient, paper: str, catalogue: Catalogue) -> None:
+    _install(client, paper)
+
+    (current,) = _updates(client, paper)
+    assert (current["current_version_name"], current["latest"]) == ("5.5.0", None)
+
+    _publish_v2(catalogue, _plugin_bytes("LuckPerms"))
+    (proposed,) = _updates(client, paper)
+
+    assert proposed["latest"]["version_id"] == "v2bbbbbb"
+    assert proposed["latest"]["file"]["algorithm"] == "sha512"
+    assert _rows(client)[0].version_name == "5.5.0"  # nothing changed
+
+
+def test_a_beta_is_not_proposed_for_a_release(
+    client: TestClient, paper: str, catalogue: Catalogue
+) -> None:
+    _install(client, paper)
+    _publish_v2(catalogue, _plugin_bytes("LuckPerms"), channel="beta")
+
+    assert _updates(client, paper)[0]["latest"] is None
+
+
+def test_a_failed_check_is_reported(client: TestClient, paper: str, catalogue: Catalogue) -> None:
+    _install(client, paper)
+    catalogue.down.add("api.modrinth.com")
+
+    (item,) = _updates(client, paper)
+
+    assert (item["latest"], item["error_code"]) == (None, "source_unreachable")
+
+
+def test_update_replaces_the_jar(
+    client: TestClient, setup: Setup, paper: str, catalogue: Catalogue
+) -> None:
+    _install(client, paper)
+    folder = _plugins(setup, paper)
+    (folder / "LuckPerms").mkdir()
+    (folder / "LuckPerms" / "config.yml").write_text("kept: true\n")
+    _publish_v2(catalogue, _plugin_bytes("LuckPerms"))
+
+    response = _update(client, paper)
+
+    assert response.status_code == 200
+    assert response.json()["installed"] == "LuckPerms-5.6.0.jar"
+    assert (folder / "LuckPerms-5.6.0.jar").is_file()
+    assert not (folder / "LuckPerms-5.5.0.jar").exists()
+    assert (folder / "LuckPerms" / "config.yml").is_file()
+    (row,) = _rows(client)
+    assert (row.file_name, row.version_name) == ("LuckPerms-5.6.0.jar", "5.6.0")
+    assert _events(client)[0] == "plugins.updated"
+    assert _uploads(client) == []
+    assert _updates(client, paper)[0]["latest"] is None
+
+
+def test_a_disabled_plugin_stays_disabled(
+    client: TestClient, setup: Setup, paper: str, catalogue: Catalogue
+) -> None:
+    _install(client, paper)
+    client.put(
+        f"/api/v1/servers/{paper}/plugins/state",
+        json={"file_name": "LuckPerms-5.5.0.jar", "enabled": False},
+    )
+    _publish_v2(catalogue, _plugin_bytes("LuckPerms"))
+
+    response = _update(client, paper, "LuckPerms-5.5.0.jar.disabled")
+
+    assert response.json()["installed"] == "LuckPerms-5.6.0.jar.disabled"
+    assert (_plugins(setup, paper) / "LuckPerms-5.6.0.jar.disabled").is_file()
+
+
+def test_update_keeps_the_old_jar_when_it_cannot_be_replaced(
+    client: TestClient, setup: Setup, paper: str, catalogue: Catalogue
+) -> None:
+    _install(client, paper)
+    old = _plugins(setup, paper) / "LuckPerms-5.5.0.jar"
+    _publish_v2(catalogue, _plugin_bytes("LuckPerms"))
+
+    with old.open("rb"):  # loaded by the running server
+        locked = _update(client, paper)
+
+    assert (locked.status_code, _code(locked)) == (409, "server_files_in_use")
+    assert old.is_file()
+    assert not (_plugins(setup, paper) / "LuckPerms-5.6.0.jar").exists()
+    assert _rows(client)[0].version_name == "5.5.0"
+    assert _uploads(client) == []
+
+
+@pytest.mark.parametrize(
+    ("data", "digest", "status", "code"),
+    [
+        (_plugin_bytes("LuckPerms"), "00" * 64, 503, "checksum_mismatch"),
+        (_plugin_bytes("SomethingElse"), None, 409, "plugin_mismatch"),
+    ],
+)
+def test_a_bad_update_changes_nothing(
+    client: TestClient,
+    setup: Setup,
+    paper: str,
+    catalogue: Catalogue,
+    data: bytes,
+    digest: str | None,
+    status: int,
+    code: str,
+) -> None:
+    _install(client, paper)
+    _publish_v2(catalogue, data, digest=digest)
+
+    response = _update(client, paper)
+
+    assert (response.status_code, _code(response)) == (status, code)
+    assert (_plugins(setup, paper) / "LuckPerms-5.5.0.jar").is_file()
+    assert not (_plugins(setup, paper) / "LuckPerms-5.6.0.jar").exists()
+
+
+def test_update_refusals(client: TestClient, setup: Setup, paper: str) -> None:
+    _install(client, paper)
+    _jar(_plugins(setup, paper) / "Vault.jar", {"plugin.yml": "name: Vault\nversion: 1\n"})
+
+    same = client.post(
+        f"/api/v1/servers/{paper}/plugins/update",
+        json={"file_name": "LuckPerms-5.5.0.jar", "version_id": "v1aaaaaa"},
+    )
+    by_hand = _update(client, paper, "Vault.jar")
+
+    assert (same.status_code, _code(same)) == (409, "plugin_up_to_date")
+    assert (by_hand.status_code, _code(by_hand)) == (422, "plugin_not_from_catalogue")

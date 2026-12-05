@@ -252,7 +252,7 @@ def list_plugins(server_dir: Path) -> list[PluginInfo]:
     return _with_checks(plugins)
 
 
-def _check_file_name(file_name: str) -> str:
+def check_file_name(file_name: str) -> str:
     try:
         validate_component(file_name)
     except UnsafePathError as exc:
@@ -291,7 +291,7 @@ class PluginManager:
     def set_enabled(self, server_id: str, file_name: str, *, enabled: bool) -> PluginsView:
         """Rename ``x.jar`` to ``x.jar.disabled`` or back; applies at the next start."""
         self.require_paper(server_id)
-        _check_file_name(file_name)
+        check_file_name(file_name)
         if file_name.casefold().endswith(JAR_SUFFIX) == enabled:
             return self.view(server_id)  # already so
         target_name = (
@@ -302,14 +302,14 @@ class PluginManager:
             server,
             server_dir,
         ):
-            source = self._existing(server_dir, file_name)
+            source = self.existing(server_dir, file_name)
             target = source.with_name(target_name)
             if target.exists():
                 raise ConflictError("file_exists", f"{target_name} already exists.")
             try:
                 rename_with_retry(source, target)
             except PermissionError as exc:
-                raise _in_use(file_name) from exc
+                raise in_use(file_name) from exc
             state = "activé" if enabled else "désactivé"
             self.record(
                 server, f"plugins.{'enabled' if enabled else 'disabled'}", f"{file_name} {state}"
@@ -319,9 +319,9 @@ class PluginManager:
     def delete(self, server_id: str, file_name: str, *, confirm: str) -> PluginsView:
         """Destructive: the caller repeats the file name. The plugin's settings folder stays."""
         self.require_paper(server_id)
-        _check_file_name(file_name)
+        check_file_name(file_name)
         with self.files.guard(server_id, f"{PLUGINS_DIR}/{file_name}") as (server, server_dir):
-            path = self._existing(server_dir, file_name)
+            path = self.existing(server_dir, file_name)
             if confirm != file_name:
                 raise RuleViolationError(
                     "confirmation_mismatch", "Repeat the plugin's file name to delete it."
@@ -329,7 +329,7 @@ class PluginManager:
             try:
                 path.unlink()
             except PermissionError as exc:
-                raise _in_use(file_name) from exc
+                raise in_use(file_name) from exc
             except FileNotFoundError:
                 pass
             for row in self.installed(server_id):
@@ -347,7 +347,7 @@ class PluginManager:
         return server
 
     @staticmethod
-    def _existing(server_dir: Path, file_name: str) -> Path:
+    def existing(server_dir: Path, file_name: str) -> Path:
         directory = server_dir / PLUGINS_DIR
         path = directory / file_name
         if is_link(directory) or is_link(path):
@@ -365,7 +365,7 @@ class PluginManager:
         self.servers.session.commit()
 
 
-def _in_use(file_name: str) -> ConflictError:
+def in_use(file_name: str) -> ConflictError:
     return ConflictError(
         "server_files_in_use",
         f"{file_name} is in use, probably by the running server: stop it first.",

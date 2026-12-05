@@ -1,4 +1,4 @@
-"""Plugins of a Paper server: list, enable, disable and delete them (ADR 0020)."""
+"""Plugins of a Paper server: list, enable, disable, delete, search, install, update (ADR 0020)."""
 
 from typing import Annotated, Any
 
@@ -16,12 +16,14 @@ from minecontrol.schemas.plugins import (
     PluginInstallResponse,
     PluginSearchResponse,
     PluginStateRequest,
+    PluginUpdateRequest,
+    PluginUpdatesResponse,
     PluginVersionsResponse,
     ServerPluginsResponse,
 )
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.plugin_catalog import MAX_QUERY_LENGTH, PluginCatalog
-from minecontrol.services.plugin_installer import PluginInstaller
+from minecontrol.services.plugin_installer import InstallResult, PluginInstaller
 from minecontrol.services.plugins import PluginManager, PluginsView
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
@@ -163,6 +165,9 @@ def get_plugin_installer(manager: ManagerDep, catalog: CatalogDep) -> PluginInst
     return PluginInstaller(manager, catalog, catalog.remote.client)
 
 
+InstallerDep = Annotated[PluginInstaller, Depends(get_plugin_installer)]
+
+
 @router.post(
     "/servers/{server_id}/plugins/install",
     summary="Download a catalogue version, verify its checksum and put it in plugins/",
@@ -188,11 +193,61 @@ def get_plugin_installer(manager: ManagerDep, catalog: CatalogDep) -> PluginInst
     },
 )
 def install_plugin(
-    server_id: ServerId,
-    request: PluginInstallRequest,
-    installer: Annotated[PluginInstaller, Depends(get_plugin_installer)],
+    server_id: ServerId, request: PluginInstallRequest, installer: InstallerDep
 ) -> PluginInstallResponse:
     result = installer.install(server_id, request.source, request.project_id, request.version_id)
+    return _installed(installer, server_id, result)
+
+
+@router.get(
+    "/servers/{server_id}/plugins/updates",
+    summary="Check the plugins MineControl installed for newer versions; nothing is changed",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        **_NOT_PAPER,
+    },
+)
+def check_plugin_updates(server_id: ServerId, installer: InstallerDep) -> PluginUpdatesResponse:
+    checks = installer.check_updates(server_id)
+    server = installer.manager.servers.get(server_id)
+    return PluginUpdatesResponse.build(server_id, server.minecraft_version, checks)
+
+
+@router.post(
+    "/servers/{server_id}/plugins/update",
+    summary="Replace a plugin MineControl installed by another verified version",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, plugin_not_found, plugin_project_not_found, "
+            "plugin_version_not_found",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "install_running, backup_running, server_files_in_use, file_exists, "
+            "plugin_up_to_date, plugin_mismatch",
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": "plugins_not_supported, plugin_not_from_catalogue, "
+            "plugin_not_installable, plugin_too_large, not_a_plugin, invalid_path",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "source_unreachable, source_invalid, checksum_mismatch, package_invalid",
+        },
+    },
+)
+def update_plugin(
+    server_id: ServerId, request: PluginUpdateRequest, installer: InstallerDep
+) -> PluginInstallResponse:
+    result = installer.update(server_id, request.file_name, request.version_id)
+    return _installed(installer, server_id, result)
+
+
+def _installed(
+    installer: PluginInstaller, server_id: str, result: InstallResult
+) -> PluginInstallResponse:
     listing = _response(installer.manager, server_id, result.view)
     return PluginInstallResponse(
         **listing.model_dump(),

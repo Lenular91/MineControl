@@ -475,6 +475,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/plugins/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check the plugins MineControl installed for newer versions; nothing is changed */
+        get: operations["check_plugin_updates_api_v1_servers__server_id__plugins_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/plugins/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a plugin MineControl installed by another verified version */
+        post: operations["update_plugin_api_v1_servers__server_id__plugins_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups": {
         parameters: {
             query?: never;
@@ -1719,6 +1753,55 @@ export interface components {
             file_name: string;
             /** Enabled */
             enabled: boolean;
+        };
+        /** PluginUpdateRequest */
+        PluginUpdateRequest: {
+            /**
+             * File Name
+             * @description The jar in plugins/
+             */
+            file_name: string;
+            /**
+             * Version Id
+             * @description The version to install
+             */
+            version_id: string;
+        };
+        /** PluginUpdateResponse */
+        PluginUpdateResponse: {
+            /**
+             * File Name
+             * @description As it is now in plugins/
+             */
+            file_name: string;
+            source: components["schemas"]["PluginSource"];
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Current Version Id */
+            current_version_id: string;
+            /** Current Version Name */
+            current_version_name: string;
+            /** @description Newer, no less stable than the installed version; None: up to date */
+            latest: components["schemas"]["CatalogVersionResponse"] | null;
+            /**
+             * Error Code
+             * @description This plugin could not be checked
+             */
+            error_code: string | null;
+        };
+        /** PluginUpdatesResponse */
+        PluginUpdatesResponse: {
+            /** Server Id */
+            server_id: string;
+            /** Minecraft Version */
+            minecraft_version: string;
+            /**
+             * Items
+             * @description Plugins installed by MineControl
+             */
+            items: components["schemas"]["PluginUpdateResponse"][];
         };
         /** PluginVersionsResponse */
         PluginVersionsResponse: {
@@ -4906,6 +4989,164 @@ export interface operations {
                 };
             };
             /** @description plugins_not_supported, plugin_not_installable, plugin_too_large, not_a_plugin, server_not_installed, insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch, package_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_plugin_updates_api_v1_servers__server_id__plugins_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginUpdatesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description plugins_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_plugin_api_v1_servers__server_id__plugins_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, plugin_not_found, plugin_project_not_found, plugin_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists, plugin_up_to_date, plugin_mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description plugins_not_supported, plugin_not_from_catalogue, plugin_not_installable, plugin_too_large, not_a_plugin, invalid_path */
             422: {
                 headers: {
                     [name: string]: unknown;
