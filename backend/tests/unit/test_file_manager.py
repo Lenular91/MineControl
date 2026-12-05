@@ -36,7 +36,8 @@ def server(client: TestClient, setup: Setup) -> dict[str, Any]:
 
 
 def _dir(setup: Setup, server: dict[str, Any]) -> Path:
-    return setup.servers_dir / server["id"]
+    server_id: str = server["id"]
+    return setup.servers_dir / server_id
 
 
 def _base(server: dict[str, Any]) -> str:
