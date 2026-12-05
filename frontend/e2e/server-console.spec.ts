@@ -45,13 +45,39 @@ function lines(from: number, texts: string[]): Line[] {
 interface Console {
   sockets: WebSocketRoute[];
   urls: URL[];
+  history: string[];
+  sent: string[];
+  error: { status: number; code: string } | null;
 }
 
-async function mockBackend(page: Page, onConnect: (ws: WebSocketRoute, url: URL) => void): Promise<Console> {
-  const console: Console = { sockets: [], urls: [] };
+async function mockBackend(
+  page: Page,
+  onConnect: (ws: WebSocketRoute, url: URL) => void,
+  server: Record<string, unknown> = SERVER,
+): Promise<Console> {
+  const console: Console = { sockets: [], urls: [], history: [], sent: [], error: null };
   await page.route("**/api/v1/servers", (route) =>
-    route.fulfill({ json: { items: [SERVER], total: 1, running: 1 } }),
+    route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => {
+    const request = route.request();
+    const item = (command: string, id: number) => ({ id, command, sent_at: "2026-12-05T10:00:00Z" });
+    if (request.method() === "GET") {
+      return route.fulfill({ json: { items: console.history.map(item) } });
+    }
+    const { command } = request.postDataJSON() as { command: string };
+    console.sent.push(command);
+    if (console.error) {
+      return route.fulfill({
+        status: console.error.status,
+        json: { error: { code: console.error.code, message: "error", details: [] } },
+      });
+    }
+    console.history.push(command);
+    return route.fulfill({
+      json: { command: item(command, console.history.length), stopping: false, server },
+    });
+  });
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     const url = new URL(ws.url());
     console.sockets.push(ws);
@@ -191,4 +217,70 @@ test("an empty console and an unknown server", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Serveur introuvable" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Serveurs" }).click();
   await expect(page).toHaveURL(/\/servers$/);
+});
+
+// --------------------------------------------------------------------------- commands
+
+function commandField(page: Page) {
+  return page.getByRole("textbox", { name: "Commande" });
+}
+
+test("sends a command, then recalls the previous ones with the arrows", async ({ page }) => {
+  const mocked = await mockBackend(page, (ws) => {
+    snapshot(ws, ["[10:00:09 INFO]: Done (9.1s)!"]);
+  });
+  mocked.history.push("time set day", "list", "list");
+  await page.goto(`/servers/${ID}`);
+  const field = commandField(page);
+
+  await field.fill("/say Bonjour");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  expect(mocked.sent).toEqual(["/say Bonjour"]);
+
+  await field.fill("en cours");
+  await field.press("ArrowUp");
+  await expect(field).toHaveValue("/say Bonjour");
+  await field.press("ArrowUp");
+  await expect(field).toHaveValue("list"); // repeats in a row are recalled once
+  await field.press("ArrowUp");
+  await expect(field).toHaveValue("time set day");
+  await field.press("ArrowUp");
+  await expect(field).toHaveValue("time set day"); // the oldest
+  await field.press("ArrowDown");
+  await field.press("ArrowDown");
+  await field.press("ArrowDown");
+  await expect(field).toHaveValue("en cours"); // back to what was being typed
+
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  expect(mocked.sent).toEqual(["/say Bonjour", "en cours"]);
+});
+
+test("a refused command is explained in French and kept in the field", async ({ page }) => {
+  const mocked = await mockBackend(page, (ws) => {
+    snapshot(ws, ["[10:00:09 INFO]: Done (9.1s)!"]);
+  });
+  mocked.error = { status: 409, code: "server_stopping" };
+  await page.goto(`/servers/${ID}`);
+
+  await commandField(page).fill("say trop tard");
+  await commandField(page).press("Enter");
+
+  await expect(page.getByRole("alert")).toHaveText("Le serveur est en train de s'arrêter.");
+  await expect(commandField(page)).toHaveValue("say trop tard");
+});
+
+test("no command can be typed while the server is stopped", async ({ page }) => {
+  await mockBackend(
+    page,
+    (ws) => {
+      send(ws, { type: "snapshot", run: 0, live: false, source: "none", after: 0, lines: [] });
+    },
+    { ...SERVER, status: "stopped", running: false, process: null },
+  );
+  await page.goto(`/servers/${ID}`);
+
+  await expect(commandField(page)).toBeDisabled();
+  await expect(page.getByText("Démarrez le serveur pour lui envoyer des commandes.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Envoyer" })).toBeDisabled();
 });

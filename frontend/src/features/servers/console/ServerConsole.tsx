@@ -1,9 +1,11 @@
 import { ArrowDown, FileText, LoaderCircle, Search, TerminalSquare, WifiOff } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import type { ServerItem } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CommandInput } from "@/features/servers/console/CommandInput";
 import type { LineLevel, ShownLine } from "@/features/servers/console/consoleState";
 import { useServerConsole, type Connection } from "@/features/servers/console/useServerConsole";
 import { cn } from "@/lib/utils";
@@ -77,8 +79,8 @@ function SourceNote({ source, live, empty }: { source: string; live: boolean; em
 }
 
 /** The live output of a server: follows new lines unless the user scrolled up. */
-export function ServerConsole({ serverId }: { serverId: string }) {
-  const { console, connection } = useServerConsole(serverId);
+export function ServerConsole({ server }: { server: ServerItem }) {
+  const { console, connection } = useServerConsole(server.id);
   const [search, setSearch] = useState("");
   const [follow, setFollow] = useState(true);
   const [pausedAt, setPausedAt] = useState(0); // last line key seen when the user scrolled up
@@ -189,6 +191,13 @@ export function ServerConsole({ serverId }: { serverId: string }) {
           </Button>
         )}
       </div>
+      <CommandInput
+        server={server}
+        onSent={() => {
+          setSearch(""); // show the answer
+          setFollow(true);
+        }}
+      />
     </section>
   );
 }

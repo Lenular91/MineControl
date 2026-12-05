@@ -74,7 +74,7 @@ export function ServerPage() {
         </p>
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ServerConsole key={server.id} serverId={server.id} />
+        <ServerConsole key={server.id} server={server} />
         <ServerCard server={server} linked={false} />
       </div>
     </div>
