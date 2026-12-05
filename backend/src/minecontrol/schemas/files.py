@@ -3,6 +3,8 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from minecontrol.services.file_browser import (
+    MAX_PATH_LENGTH,
+    MAX_TEXT_BYTES,
     DirectoryListing,
     EntryKind,
     FileEntry,
@@ -69,3 +71,21 @@ class FileContentResponse(BaseModel):
             crlf=text.crlf,
             version=text.version,
         )
+
+
+class FileWriteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=MAX_PATH_LENGTH)
+    content: str = Field(max_length=MAX_TEXT_BYTES, description="Line endings as \\n")
+    base_version: str | None = Field(
+        max_length=64,
+        description="The version that was read; null to create a new file",
+    )
+
+
+class FolderCreateRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=MAX_PATH_LENGTH)
+
+
+class RenameRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=MAX_PATH_LENGTH)
+    new_name: str = Field(min_length=1, max_length=255, description="A name, not a path")

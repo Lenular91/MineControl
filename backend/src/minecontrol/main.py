@@ -25,6 +25,7 @@ from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
+from minecontrol.services.file_manager import FileManager
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.lifecycle import Lifecycle
@@ -87,6 +88,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
+    await run_in_threadpool(FileManager.cleanup, layout)  # uploads cut short
     app.state.backups = BackupManager(database, layout)
     await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
     # Runs left open by a crash: orphans still running, or lost (ADR 0002).
