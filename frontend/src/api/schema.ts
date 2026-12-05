@@ -1511,6 +1511,11 @@ export interface components {
              */
             runtime_id: string | null;
         };
+        /**
+         * JvmProfile
+         * @enum {string}
+         */
+        JvmProfile: "standard" | "optimized";
         /** LastRunResponse */
         LastRunResponse: {
             /**
@@ -2074,6 +2079,11 @@ export interface components {
              */
             motd: string;
             /**
+             * @description Java options: optimized (G1 tuned for Minecraft) or standard (memory only)
+             * @default optimized
+             */
+            jvm_profile: components["schemas"]["JvmProfile"];
+            /**
              * Accept Eula
              * @description true only if the user explicitly accepted the Minecraft EULA (https://aka.ms/MinecraftEULA); never set by default
              * @default false
@@ -2276,6 +2286,8 @@ export interface components {
             difficulty: components["schemas"]["Difficulty"];
             /** Motd */
             motd: string;
+            /** @description Java options the server starts with */
+            jvm_profile: components["schemas"]["JvmProfile"];
             install_state: components["schemas"]["InstallState"];
             /**
              * Eula Accepted At
@@ -2329,6 +2341,7 @@ export interface components {
             difficulty?: components["schemas"]["Difficulty"] | null;
             /** Motd */
             motd?: string | null;
+            jvm_profile?: components["schemas"]["JvmProfile"] | null;
         };
         /**
          * Severity

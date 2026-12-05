@@ -118,6 +118,7 @@ def create_server(
             gamemode=request.gamemode,
             difficulty=request.difficulty,
             motd=request.motd,
+            jvm_profile=request.jvm_profile,
             accept_eula=request.accept_eula,
         )
     )

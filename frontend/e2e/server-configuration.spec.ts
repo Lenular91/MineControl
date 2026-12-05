@@ -19,6 +19,7 @@ const SERVER: Record<string, unknown> = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: false,
@@ -143,4 +144,20 @@ test("a refusal from the backend is explained", async ({ page }) => {
   await configuration.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(configuration.getByRole("alert")).toHaveText("Un autre serveur utilise déjà ce port.");
+});
+
+test("the Java options can be set back to standard", async ({ page }) => {
+  const mocks = await open(page);
+  const configuration = form(page);
+
+  const options = configuration.getByLabel("Options Java");
+  await expect(options).toHaveValue("optimized");
+  await expect(configuration.getByText("Ramasse-miettes G1 réglé pour Minecraft")).toBeVisible();
+  await options.selectOption("standard");
+  await expect(configuration.getByText("Seulement la mémoire : Java choisit le reste.")).toBeVisible();
+  await configuration.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(configuration.getByRole("status")).toContainText("Configuration enregistrée");
+  expect(mocks.patches).toEqual([{ jvm_profile: "standard" }]);
+  await expect(page.getByText("25 · options standard")).toBeVisible();
 });

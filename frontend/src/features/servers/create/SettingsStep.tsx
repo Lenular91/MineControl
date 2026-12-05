@@ -12,12 +12,13 @@ import {
   MIN_PORT,
   type Difficulty,
   type GameMode,
+  type JvmProfile,
   type ServerForm,
   type SettingsErrors,
   type SettingsField,
 } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS } from "@/lib/labels";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_HINTS, JVM_PROFILE_LABELS } from "@/lib/labels";
 
 interface FieldProps {
   label: string;
@@ -146,6 +147,24 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
             }}
           >
             {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+      <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.jvmProfile}
+            onChange={(event) => {
+              onChange({ jvmProfile: event.target.value as JvmProfile });
+            }}
+          >
+            {Object.entries(JVM_PROFILE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>

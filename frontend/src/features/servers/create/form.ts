@@ -5,6 +5,7 @@ type Schemas = components["schemas"];
 export type Software = Schemas["ServerSoftware"];
 export type GameMode = Schemas["GameMode"];
 export type Difficulty = Schemas["Difficulty"];
+export type JvmProfile = Schemas["JvmProfile"];
 
 // Same limits as the backend (db/models.py, schemas/servers.py).
 export const MIN_MEMORY_MB = 512;
@@ -28,6 +29,7 @@ export interface ServerForm {
   gamemode: GameMode;
   difficulty: Difficulty;
   motd: string;
+  jvmProfile: JvmProfile;
   acceptEula: boolean;
 }
 
@@ -68,6 +70,7 @@ export function initialForm(version: string, context: Context): ServerForm {
     gamemode: "survival",
     difficulty: "normal",
     motd: "Un serveur Minecraft",
+    jvmProfile: "optimized",
     acceptEula: false, // never accepted on the user's behalf
   };
 }
@@ -149,6 +152,7 @@ export function toRequest(form: ServerForm): ServerCreate {
     gamemode: form.gamemode,
     difficulty: form.difficulty,
     motd: form.motd,
+    jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
   };
 }
@@ -166,6 +170,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     gamemode: server.gamemode,
     difficulty: server.difficulty,
     motd: server.motd,
+    jvmProfile: server.jvm_profile,
     acceptEula: server.eula_accepted_at !== null,
   };
 }
@@ -181,6 +186,7 @@ export function toUpdate(form: ServerForm, server: ServerItem): ServerUpdate {
     gamemode: form.gamemode,
     difficulty: form.difficulty,
     motd: form.motd,
+    jvm_profile: form.jvmProfile,
   };
   const current: Record<string, unknown> = { ...server };
   return Object.fromEntries(Object.entries(next).filter(([key, value]) => current[key] !== value));

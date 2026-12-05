@@ -144,7 +144,7 @@ export function ServerConfiguration({ server }: { server: ServerItem }) {
           <Wrench className="size-4 text-primary" aria-hidden />
           Configuration
         </CardTitle>
-        <CardDescription>Nom, mémoire, port, joueurs, mode de jeu et message d'accueil du serveur.</CardDescription>
+        <CardDescription>Nom, mémoire, port, joueurs, mode de jeu, options Java et message d'accueil du serveur.</CardDescription>
       </CardHeader>
       <CardContent>{content}</CardContent>
     </Card>

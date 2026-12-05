@@ -14,6 +14,16 @@ export const GAMEMODE_LABELS: Record<Schemas["GameMode"], string> = {
   spectator: "Spectateur",
 };
 
+export const JVM_PROFILE_LABELS: Record<Schemas["JvmProfile"], string> = {
+  optimized: "Optimisées",
+  standard: "Standard",
+};
+
+export const JVM_PROFILE_HINTS: Record<Schemas["JvmProfile"], string> = {
+  optimized: "Ramasse-miettes G1 réglé pour Minecraft : moins de saccades dues à la mémoire.",
+  standard: "Seulement la mémoire : Java choisit le reste.",
+};
+
 export const DIFFICULTY_LABELS: Record<Schemas["Difficulty"], string> = {
   peaceful: "Paisible",
   easy: "Facile",

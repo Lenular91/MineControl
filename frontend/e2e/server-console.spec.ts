@@ -17,6 +17,7 @@ const SERVER = {
   gamemode: "creative",
   difficulty: "peaceful",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
