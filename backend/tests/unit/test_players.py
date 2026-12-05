@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -7,13 +8,14 @@ from typing import Any, cast
 import psutil
 import pytest
 from test_orphans import SECRET, FakeMsmp
+from websockets.sync.server import ServerConnection
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.types import utc_now
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import UnavailableError
 from minecontrol.services.metrics import MetricsSampler, Target
-from minecontrol.services.msmp import MsmpEndpoint, msmp_players
+from minecontrol.services.msmp import MsmpEndpoint, MsmpSession, msmp_players
 from minecontrol.services.players import ConsolePlayers, PlayerProbe, Players, PlayerSource
 from minecontrol.services.server_properties import update_properties
 
@@ -22,16 +24,29 @@ VANILLA = "[12:00:00] [Server thread/INFO]: {}"
 PAPER = "[12:00:00 INFO]: {}"
 
 
-def _answer(result: Any) -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": 1, "result": result}
+class PlayersMsmp(FakeMsmp):
+    """Answers ``minecraft:players`` with ``result``, counting connections."""
+
+    def __init__(self, result: Any) -> None:
+        self.result = result
+        self.connections = 0
+        super().__init__()
+
+    def handle(self, connection: ServerConnection) -> None:
+        self.connections += 1
+        for raw in connection:
+            message = json.loads(raw)
+            self.methods.append(message["method"])
+            connection.send(json.dumps({"jsonrpc": "2.0", "method": "notification:players/joined"}))
+            connection.send(
+                json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": self.result})
+            )
 
 
 @pytest.fixture
-def msmp_with_players() -> Iterator[FakeMsmp]:
-    server = FakeMsmp(
-        answer=_answer(
-            [{"id": "853c80ef-3c37-49fd-aa49-938b674adae6", "name": "Alex"}, {"name": "Steve"}]
-        )
+def msmp_with_players() -> Iterator[PlayersMsmp]:
+    server = PlayersMsmp(
+        [{"id": "853c80ef-3c37-49fd-aa49-938b674adae6", "name": "Alex"}, {"name": "Steve"}]
     )
     yield server
     server.close()
@@ -40,20 +55,42 @@ def msmp_with_players() -> Iterator[FakeMsmp]:
 # --------------------------------------------------------------------------- MSMP
 
 
-def test_msmp_players_lists_the_names(msmp_with_players: FakeMsmp) -> None:
-    names = msmp_players(MsmpEndpoint(msmp_with_players.port, SECRET))
+def test_one_connection_serves_every_call(msmp_with_players: PlayersMsmp) -> None:
+    session = MsmpSession(MsmpEndpoint(msmp_with_players.port, SECRET))
+    try:
+        for _ in range(3):
+            assert msmp_players(session) == ["Alex", "Steve"]
+    finally:
+        session.close()
 
-    assert names == ["Alex", "Steve"]
-    assert msmp_with_players.methods == ["minecraft:players"]
+    assert msmp_with_players.methods == ["minecraft:players"] * 3
+    assert msmp_with_players.connections == 1  # Minecraft logs each new connection
+
+
+def test_a_lost_connection_is_opened_again(msmp_with_players: PlayersMsmp) -> None:
+    session = MsmpSession(MsmpEndpoint(msmp_with_players.port, SECRET), timeout=1)
+    try:
+        msmp_players(session)
+        assert session._websocket is not None
+        session._websocket.close()  # e.g. the server restarted its management server
+        with pytest.raises(UnavailableError):
+            msmp_players(session)
+        assert msmp_players(session) == ["Alex", "Steve"]
+    finally:
+        session.close()
+
+    assert msmp_with_players.connections == 2
 
 
 @pytest.mark.parametrize("result", [None, {"players": []}, "Alex"])
 def test_msmp_players_rejects_unexpected_answers(result: Any) -> None:
-    server = FakeMsmp(answer=_answer(result))
+    server = PlayersMsmp(result)
+    session = MsmpSession(MsmpEndpoint(server.port, SECRET))
     try:
         with pytest.raises(UnavailableError):
-            msmp_players(MsmpEndpoint(server.port, SECRET))
+            msmp_players(session)
     finally:
+        session.close()
         server.close()
 
 
@@ -131,20 +168,24 @@ def _enable_msmp(layout: DataLayout, port: int) -> None:
 
 
 def test_msmp_is_used_when_the_process_listens(
-    layout: DataLayout, msmp_with_players: FakeMsmp
+    layout: DataLayout, msmp_with_players: PlayersMsmp
 ) -> None:
     _enable_msmp(layout, msmp_with_players.port)
     console = ConsolePlayers()
     console.begin(SERVER)
     this_process = psutil.Process()  # FakeMsmp listens in this process
 
-    players = PlayerProbe(layout, console).players(SERVER, this_process)
+    probe = PlayerProbe(layout, console)
 
-    assert players == Players(PlayerSource.MSMP, ("Alex", "Steve"))
+    for _ in range(2):
+        players = probe.players(SERVER, this_process)
+        assert players == Players(PlayerSource.MSMP, ("Alex", "Steve"))
+    probe.close()
+    assert msmp_with_players.connections == 1
 
 
 def test_the_secret_is_not_sent_to_another_program(
-    layout: DataLayout, msmp_with_players: FakeMsmp
+    layout: DataLayout, msmp_with_players: PlayersMsmp
 ) -> None:
     _enable_msmp(layout, msmp_with_players.port)
     other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
@@ -164,10 +205,7 @@ def test_the_console_estimate_when_msmp_fails(layout: DataLayout) -> None:
     console.begin(SERVER)
     console.line(SERVER, PAPER.format("Alex joined the game"))
 
-    def failing(endpoint: MsmpEndpoint) -> list[str]:
-        raise UnavailableError("msmp_unreachable", "no")
-
-    probe = PlayerProbe(layout, console, query=failing)
+    probe = PlayerProbe(layout, console)  # nobody listens on port 1
     # Its listening ports cannot be read: MSMP is tried, and fails.
     players = probe.players(SERVER, cast(psutil.Process, _NotListing()))
 

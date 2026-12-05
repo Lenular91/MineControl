@@ -1,7 +1,8 @@
 """Who is connected to a server (ADR 0016).
 
 - **MSMP** (Minecraft 1.21.9+): the exact list, asked with
-  ``minecraft:players``, only if the server's own process listens on its
+  ``minecraft:players`` on one connection kept open per server (Minecraft
+  logs each new connection), only if the server's own process listens on its
   management port.
 - **Console** (older versions, or MSMP not answering yet): an estimate from
   the ``<name> joined the game`` / ``<name> left the game`` lines of the
@@ -21,7 +22,7 @@ import psutil
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.services.errors import UnavailableError
-from minecontrol.services.msmp import MsmpEndpoint, listening_endpoint, msmp_players
+from minecontrol.services.msmp import MsmpEndpoint, MsmpSession, listening_endpoint, msmp_players
 
 # Only the server's own line: "[12:00:00] [Server thread/INFO]: Alex joined the game"
 # (vanilla) or "[12:00:00 INFO]: Alex joined the game" (Paper). A chat message
@@ -84,18 +85,36 @@ class PlayerProbe:
         layout: DataLayout,
         console: ConsolePlayers,
         *,
-        query: Callable[[MsmpEndpoint], list[str]] = msmp_players,
+        session: Callable[[MsmpEndpoint], MsmpSession] = MsmpSession,
     ) -> None:
         self.layout = layout
         self.console = console
-        self.query = query
+        self.session = session
+        self._sessions: dict[str, MsmpSession] = {}  # one open connection per server
 
     def players(self, server_id: str, process: psutil.Process) -> Players | None:
         endpoint = listening_endpoint(process, self.layout.server_dir(server_id))
         if endpoint is not None:
             try:
-                return Players(PlayerSource.MSMP, tuple(self.query(endpoint)))
+                return Players(
+                    PlayerSource.MSMP, tuple(msmp_players(self._session(server_id, endpoint)))
+                )
             except UnavailableError:
                 pass  # starting, or busy: fall back to the console
         names = self.console.names(server_id)
         return Players(PlayerSource.CONSOLE, tuple(names)) if names is not None else None
+
+    def close(self) -> None:
+        """MineControl is stopping: close every connection."""
+        for session in self._sessions.values():
+            session.close()
+        self._sessions.clear()
+
+    def _session(self, server_id: str, endpoint: MsmpEndpoint) -> MsmpSession:
+        """The open connection to this server; a new run (new port or secret) gets a new one."""
+        session = self._sessions.get(server_id)
+        if session is None or session.endpoint != endpoint:
+            if session is not None:
+                session.close()
+            session = self._sessions[server_id] = self.session(endpoint)
+        return session

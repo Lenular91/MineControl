@@ -99,14 +99,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         console=app.state.console,
     )
-    app.state.metrics = MetricsSampler(
-        lambda: running_processes(app), players=PlayerProbe(layout, console_players).players
-    )
+    player_probe = PlayerProbe(layout, console_players)
+    app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
     try:
         yield
     finally:
         await run_in_threadpool(app.state.metrics.shutdown)
+        player_probe.close()
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
         await run_in_threadpool(app.state.processes.shutdown)
         app.state.orphans.shutdown()  # left as they are, found again next time
