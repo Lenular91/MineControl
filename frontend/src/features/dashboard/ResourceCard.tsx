@@ -10,7 +10,7 @@ interface ResourceCardProps {
   icon: LucideIcon;
   value: ReactNode;
   /** 0–100; omit for cards without a gauge. */
-  percent?: number;
+  percent?: number | undefined;
   detail?: ReactNode;
 }
 

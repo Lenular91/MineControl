@@ -1,0 +1,136 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The backend is mocked: no Java process is started, no measure is invented
+// by the interface itself.
+const ID = "d".repeat(32);
+const GIB = 2 ** 30;
+
+const SERVER = {
+  id: ID,
+  name: "Survie",
+  software: "vanilla",
+  minecraft_version: "26.3",
+  software_build: null,
+  java_major: 25,
+  memory_min_mb: 1024,
+  memory_max_mb: 2048,
+  port: 25565,
+  max_players: 20,
+  gamemode: "survival",
+  difficulty: "normal",
+  motd: "Salut",
+  install_state: "installed",
+  eula_accepted_at: "2026-12-04T18:00:00Z",
+  running: true,
+  status: "running",
+  process: {
+    pid: 4242,
+    started_at: "2026-12-05T10:00:00Z",
+    ready_at: "2026-12-05T10:00:09Z",
+    stop_requested_at: null,
+    can_force_stop: false,
+    graceful_stop_available: true,
+    metrics: null,
+  },
+  created_at: "2026-12-04T17:00:00Z",
+  updated_at: "2026-12-04T17:00:00Z",
+};
+
+function samples(count: number) {
+  const start = Date.parse("2026-12-05T10:00:00Z");
+  return Array.from({ length: count }, (_, index) => ({
+    at: new Date(start + index * 5000).toISOString(),
+    cpu_percent: index === 0 ? null : 5 + (index % 4),
+    memory_bytes: 1.2 * GIB + index * 1024 * 1024,
+    players: index < 10 ? 1 : 2,
+  }));
+}
+
+const RUNNING = {
+  server_id: ID,
+  status: "running",
+  live: true,
+  interval_seconds: 5,
+  uptime_seconds: 3725,
+  memory_max_bytes: 2 * GIB,
+  max_players: 20,
+  players: { source: "msmp", online: 2, names: ["Alex", "Steve"] },
+  tps: null,
+  samples: samples(20),
+};
+
+async function mockBackend(page: Page, metrics: unknown, server: Record<string, unknown> = SERVER) {
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
+  );
+  await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
+    metrics === "error"
+      ? route.fulfill({ status: 503, json: { error: { code: "shutting_down", message: "x", details: [] } } })
+      : route.fulfill({ json: metrics }),
+  );
+  await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
+  await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
+    ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
+  });
+}
+
+function tiles(page: Page) {
+  return page.getByRole("group", { name: "Mesures du serveur" });
+}
+
+test("shows what a running server uses, with the last hour", async ({ page }) => {
+  await mockBackend(page, RUNNING);
+  await page.goto(`/servers/${ID}`);
+
+  await expect(tiles(page)).toContainText("8 %"); // last CPU sample
+  await expect(tiles(page)).toContainText("1,2 Go");
+  await expect(tiles(page)).toContainText("Maximum de Java (tas) : 2,0 Go");
+  await expect(tiles(page)).toContainText("2 / 20");
+  await expect(tiles(page)).toContainText("Alex, Steve");
+  await expect(tiles(page).getByText("estimé")).toHaveCount(0); // MSMP: exact
+  await expect(tiles(page)).toContainText("1 h 02 min");
+  await expect(tiles(page)).toContainText("Non disponible"); // TPS
+
+  const history = page.getByRole("region", { name: "Historique des mesures" });
+  await expect(history.getByRole("img", { name: /^Processeur sur 20 mesures/ })).toBeVisible();
+  await expect(history.getByRole("img", { name: /^Mémoire sur 20 mesures/ })).toBeVisible();
+  await expect(history.getByRole("img", { name: /^Joueurs sur 20 mesures, dernière valeur 2$/ })).toBeVisible();
+  await expect(history).toContainText("Max. Java");
+});
+
+test("players counted from the console are marked as estimated", async ({ page }) => {
+  await mockBackend(page, { ...RUNNING, players: { source: "console", online: 0, names: [] } });
+  await page.goto(`/servers/${ID}`);
+
+  await expect(tiles(page)).toContainText("0 / 20");
+  await expect(tiles(page).getByText("estimé")).toBeVisible();
+  await expect(tiles(page)).toContainText("Personne n'est connecté.");
+});
+
+test("a stopped server shows no current figure, only its last run", async ({ page }) => {
+  await mockBackend(
+    page,
+    { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
+    { ...SERVER, status: "stopped", running: false, process: null },
+  );
+  await page.goto(`/servers/${ID}`);
+
+  await expect(tiles(page).getByText("Serveur arrêté.").first()).toBeVisible();
+  await expect(tiles(page)).not.toContainText("1,2 Go");
+  await expect(page.getByText("Dernière exécution du serveur")).toBeVisible();
+});
+
+test("a server never measured invites to start it", async ({ page }) => {
+  await mockBackend(page, { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null, samples: [] });
+  await page.goto(`/servers/${ID}`);
+
+  await expect(page.getByRole("heading", { name: "Aucune mesure" })).toBeVisible();
+});
+
+test("an error while loading the measures can be retried", async ({ page }) => {
+  await mockBackend(page, "error");
+  await page.goto(`/servers/${ID}`);
+
+  await expect(page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+});
