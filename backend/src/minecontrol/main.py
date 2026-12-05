@@ -20,6 +20,7 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
@@ -83,6 +84,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
+    app.state.backups = BackupManager(database, layout)
+    await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
     # Runs left open by a crash: orphans still running, or lost (ADR 0002).
     app.state.orphans = OrphanManager(
         database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
@@ -105,6 +108,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
         player_probe.close()
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).

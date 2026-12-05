@@ -13,11 +13,13 @@ and sends each action to the right one:
   by MineControl (player actions, ADR 0017) also need a running server.
 """
 
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
 from minecontrol.db.models import ConsoleCommand
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.console_commands import ConsoleHistory, is_stop, normalize
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.metrics import MetricSample, MetricsSampler
@@ -79,11 +81,13 @@ class Lifecycle:
         processes: ProcessManager,
         orphans: OrphanManager,
         metrics: MetricsSampler | None = None,
+        backups: BackupManager | None = None,
     ) -> None:
         self.servers = servers
         self.processes = processes
         self.orphans = orphans
         self.metrics = metrics
+        self.backups = backups
 
     # ------------------------------------------------------------------ state
 
@@ -138,7 +142,8 @@ class Lifecycle:
     def start(self, server_id: str) -> StatusView:
         self.servers.get(server_id)
         self._refuse_orphan(server_id)
-        self.processes.start(server_id)
+        with self._no_backup(server_id):
+            self.processes.start(server_id)
         return self.status(server_id)
 
     def stop(self, server_id: str) -> StatusView:
@@ -153,7 +158,8 @@ class Lifecycle:
         self.servers.get(server_id)
         self._refuse_orphan(server_id)
         if self.processes.info(server_id) is None:
-            self.processes.start(server_id)
+            with self._no_backup(server_id):
+                self.processes.start(server_id)
         else:
             self.processes.restart(server_id)
         return self.status(server_id)
@@ -195,6 +201,10 @@ class Lifecycle:
         if status is not ServerStatus.RUNNING:
             raise ConflictError("server_not_running", "This server is not running yet.")
         self.processes.send_command(server_id, command)
+
+    def _no_backup(self, server_id: str) -> AbstractContextManager[None]:
+        """A server is never started while its folder is being backed up."""
+        return nullcontext() if self.backups is None else self.backups.exclusive(server_id)
 
     def _refuse_no_console(self, server_id: str) -> None:
         if self.orphans.info(server_id) is not None:
