@@ -1,4 +1,4 @@
-"""Players of a server: online, whitelist, operators and bans (ADR 0017)."""
+"""Players of a server: online, whitelist, operators and bans, and changes to them (ADR 0017)."""
 
 from typing import Annotated
 
@@ -10,13 +10,13 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.metrics import PlayersResponse
 from minecontrol.schemas.players import (
-    BanResponse,
-    ListedPlayerResponse,
-    OperatorResponse,
+    PlayerActionRequest,
+    PlayerActionResult,
     ServerPlayersResponse,
 )
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
-from minecontrol.services.player_lists import read_player_lists
+from minecontrol.services.player_actions import PlayerActions
+from minecontrol.services.player_lists import PlayerLists, read_player_lists
 from minecontrol.services.servers import ServerService
 
 router = APIRouter(tags=["players"])
@@ -34,18 +34,48 @@ def server_players(
     layout: Annotated[DataLayout, Depends(get_layout)],
 ) -> ServerPlayersResponse:
     service.get(server_id)
+    return _players(server_id, lifecycle, read_player_lists(layout.server_dir(server_id)))
+
+
+@router.post(
+    "/servers/{server_id}/players/actions",
+    summary="Change a running server's whitelist, operators or bans, or kick a player",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "server_not_running, server_stopping, console_unavailable (orphan)",
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": "invalid_player_name, invalid_ip_address, invalid_reason, "
+            "invalid_player_action",
+        },
+    },
+)
+def player_action(
+    server_id: ServerId,
+    request: PlayerActionRequest,
+    lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
+    layout: Annotated[DataLayout, Depends(get_layout)],
+) -> PlayerActionResult:
+    outcome = PlayerActions(lifecycle, layout).apply(
+        server_id, request.action, request.target, request.reason
+    )
+    return PlayerActionResult(
+        command=outcome.command,
+        applied=outcome.applied,
+        players=_players(server_id, lifecycle, outcome.lists),
+    )
+
+
+def _players(server_id: str, lifecycle: Lifecycle, lists: PlayerLists) -> ServerPlayersResponse:
     view = lifecycle.status(server_id)
     process = view.process
     online = process.metrics.players if process and process.metrics else None
-    lists = read_player_lists(layout.server_dir(server_id))
-    return ServerPlayersResponse(
-        server_id=server_id,
-        running=view.status is ServerStatus.RUNNING,
-        online=PlayersResponse.build(online) if online else None,
-        whitelist_enabled=lists.whitelist_enabled,
-        whitelist=[ListedPlayerResponse.build(player) for player in lists.whitelist],
-        operators=[OperatorResponse.build(operator) for operator in lists.operators],
-        banned_players=[BanResponse.build(ban) for ban in lists.banned_players],
-        banned_ips=[BanResponse.build(ban) for ban in lists.banned_ips],
-        unreadable=lists.unreadable,
+    return ServerPlayersResponse.build(
+        server_id,
+        view.status is ServerStatus.RUNNING,
+        PlayersResponse.build(online) if online else None,
+        lists,
     )
