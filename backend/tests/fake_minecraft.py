@@ -3,15 +3,20 @@
 Writes its arguments to ``launch.txt``, prints the ready line, then obeys
 ``stop`` on its standard input and answers ``Received: <line>`` to any other
 line, except ``fake-join <name>`` / ``fake-leave <name>``, which print the
-lines a player joining or leaving the game would. ``fake-mode.txt`` in its folder picks a
+lines a player joining or leaving the game would. The player commands
+(``whitelist``, ``op``, ``deop``, ``ban``, ``pardon``, ``ban-ip``,
+``pardon-ip``, ``kick``) update the JSON lists as Minecraft does; a name
+starting with ``Nobody`` is an unknown player. ``fake-mode.txt`` in its folder picks a
 misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``,
 ``slow`` (never ready).
 """
 
 import io
+import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 for stream in (sys.stdout, sys.stdin):  # Java gets -Dstdout.encoding=UTF-8
     assert isinstance(stream, io.TextIOWrapper)
@@ -29,6 +34,64 @@ if mode == "crash":
     print("[Server thread/ERROR]: Encountered an unexpected exception", flush=True)
     sys.exit(1)
 
+LISTS = {
+    "whitelist": ("whitelist.json", "name"),
+    "op": ("ops.json", "name"),
+    "ban": ("banned-players.json", "name"),
+    "ban-ip": ("banned-ips.json", "ip"),
+}
+
+
+def update_list(kind: str, target: str, add: bool, reason: str) -> None:
+    name, key = LISTS[kind]
+    path = folder / name
+    entries: list[dict[str, Any]] = (
+        json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    )
+    entries = [entry for entry in entries if entry[key].casefold() != target.casefold()]
+    if add:
+        entry: dict[str, Any] = {key: target}
+        if kind == "op":
+            entry["level"] = 4
+        if kind in ("ban", "ban-ip"):
+            entry |= {"source": "Server", "expires": "forever", "reason": reason or "Banned."}
+        entries.append(entry)
+    path.write_text(json.dumps(entries), encoding="utf-8")
+
+
+def player_command(line: str) -> bool:
+    words = line.split(" ", 2)
+    command, rest = words[0], words[1:]
+    target = rest[0] if rest else ""
+    reason = rest[1] if len(rest) > 1 else ""
+    if command == "whitelist" and target in ("on", "off"):
+        properties = folder / "server.properties"
+        text = properties.read_text(encoding="utf-8") if properties.exists() else ""
+        lines = [entry for entry in text.splitlines() if not entry.startswith("white-list=")]
+        enabled = "true" if target == "on" else "false"
+        text = "".join(f"{entry}\n" for entry in [*lines, f"white-list={enabled}"])
+        properties.write_text(text, encoding="utf-8")
+        return True
+    if command == "whitelist" and target in ("add", "remove"):
+        command, target, add = "whitelist", reason, target == "add"
+    elif command in ("op", "ban", "ban-ip"):
+        add = True
+    elif command in ("deop", "pardon", "pardon-ip"):
+        command, add = {"deop": "op", "pardon": "ban", "pardon-ip": "ban-ip"}[command], False
+    elif command == "kick":
+        print(f"[Server thread/INFO]: Kicked {target}: {reason or 'Kicked by an operator'}")
+        print(f"[Server thread/INFO]: {target} left the game", flush=True)
+        return True
+    else:
+        return False
+    if target.startswith("Nobody"):
+        print("[Server thread/INFO]: That player does not exist", flush=True)
+        return True
+    update_list(command, target, add, reason if command != "whitelist" else "")
+    print(f"[Server thread/INFO]: Done: {line}", flush=True)
+    return True
+
+
 for line in sys.stdin:
     if line.strip() == "stop" and mode != "ignore-stop":
         print("[Server thread/INFO]: Stopping the server", flush=True)
@@ -38,6 +101,8 @@ for line in sys.stdin:
     if command in ("fake-join", "fake-leave"):
         event = "joined" if command == "fake-join" else "left"
         print(f"[Server thread/INFO]: {name} {event} the game", flush=True)
+        continue
+    if player_command(line.strip()):
         continue
     print(f"[Server thread/INFO]: Received: {line.rstrip()}", flush=True)
 while True:  # standard input closed, or stop ignored: wait to be killed

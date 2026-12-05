@@ -330,3 +330,34 @@ export function useServerMetrics(serverId: string) {
     refetchInterval: METRICS_REFRESH_MS,
   });
 }
+
+export type ServerPlayers = components["schemas"]["ServerPlayersResponse"];
+export type PlayerActionRequest = components["schemas"]["PlayerActionRequest"];
+export type PlayerActionResult = components["schemas"]["PlayerActionResult"];
+export type PlayerActionName = PlayerActionRequest["action"];
+
+function serverPlayersKey(serverId: string) {
+  return ["server-players", serverId];
+}
+
+/** Who is online, and the whitelist, operators and bans Minecraft keeps. */
+export function useServerPlayers(serverId: string) {
+  return useQuery({
+    queryKey: serverPlayersKey(serverId),
+    queryFn: ({ signal }) => getJson<ServerPlayers>(`/api/v1/servers/${serverId}/players`, signal),
+    refetchInterval: METRICS_REFRESH_MS, // players are counted at the pace of the metrics
+  });
+}
+
+/** Sends a player action; the answer carries the lists as Minecraft saved them. */
+export function usePlayerAction(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: PlayerActionRequest) =>
+      sendJson<PlayerActionResult>("POST", `/api/v1/servers/${serverId}/players/actions`, request),
+    onSuccess: (result) => {
+      queryClient.setQueryData(serverPlayersKey(serverId), result.players);
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}

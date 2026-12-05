@@ -117,6 +117,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   graceful_stop_unavailable: "Ce serveur ne peut pas être arrêté normalement : utilisez l'arrêt forcé.",
   invalid_command: "Une commande tient sur une ligne, sans caractères de contrôle, et fait au plus 1000 caractères.",
   server_stopping: "Le serveur est en train de s'arrêter.",
+  invalid_player_name: "Un nom de joueur compte 1 à 16 lettres, chiffres ou tirets bas (_).",
+  invalid_ip_address: "Saisissez une adresse IPv4, par exemple 203.0.113.7.",
+  invalid_reason: "La raison tient sur une ligne et fait au plus 200 caractères.",
+  invalid_player_action: "Cette action ne prend pas ce paramètre.",
   console_unavailable:
     "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",

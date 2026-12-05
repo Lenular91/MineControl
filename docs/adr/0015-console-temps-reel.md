@@ -4,7 +4,8 @@
 - **Précise** : [ADR 0010](0010-processus-java-sous-windows.md) (sortie et
   entrée standard des processus Java)
 - **Précisée par** : [ADR 0016](0016-monitoring-des-serveurs.md) (joueurs
-  estimés d'après la console)
+  estimés d'après la console) et [ADR 0017](0017-gestion-des-joueurs.md)
+  (commandes construites par MineControl)
 
 ## Contexte
 

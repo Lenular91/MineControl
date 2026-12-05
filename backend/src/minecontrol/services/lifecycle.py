@@ -9,7 +9,8 @@ and sends each action to the right one:
 - forced stop: confirmed by repeating the server's name, and only when the
   managers allow it (no graceful way, or a graceful stop timed out);
 - console commands: only for servers MineControl started (an orphan's
-  standard input is gone); ``stop`` becomes a graceful stop.
+  standard input is gone); ``stop`` becomes a graceful stop. Commands built
+  by MineControl (player actions, ADR 0017) also need a running server.
 """
 
 from dataclasses import dataclass
@@ -174,11 +175,7 @@ class Lifecycle:
         """Validated, sent to the server's console, then kept in its history."""
         self.servers.get(server_id)
         text = normalize(command)
-        if self.orphans.info(server_id) is not None:
-            raise ConflictError(
-                "console_unavailable",
-                "This server outlived a MineControl crash: its console is no longer connected.",
-            )
+        self._refuse_no_console(server_id)
         stopping = is_stop(text)
         if stopping:
             self.processes.stop(server_id)
@@ -186,6 +183,25 @@ class Lifecycle:
             self.processes.send_command(server_id, text)
         entry = ConsoleHistory(self.servers.session).record(server_id, text)
         return CommandOutcome(entry, stopping, self.status(server_id))
+
+    def send_internal(self, server_id: str, command: str) -> None:
+        """A command built by MineControl itself (already safe), for a server
+        that is up: echoed in the console, but kept out of the user's history."""
+        self.servers.get(server_id)
+        self._refuse_no_console(server_id)
+        status = self.status(server_id).status
+        if status is ServerStatus.STOPPING:
+            raise ConflictError("server_stopping", "This server is stopping.")
+        if status is not ServerStatus.RUNNING:
+            raise ConflictError("server_not_running", "This server is not running yet.")
+        self.processes.send_command(server_id, command)
+
+    def _refuse_no_console(self, server_id: str) -> None:
+        if self.orphans.info(server_id) is not None:
+            raise ConflictError(
+                "console_unavailable",
+                "This server outlived a MineControl crash: its console is no longer connected.",
+            )
 
     def _refuse_orphan(self, server_id: str) -> None:
         if self.orphans.info(server_id) is not None:

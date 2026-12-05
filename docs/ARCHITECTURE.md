@@ -80,6 +80,8 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/console/commands` | écrit une commande sur la console d'un serveur en marche ; `stop` l'arrête proprement (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_command`) |
 | `GET /api/v1/servers/{id}/console/commands` | historique des commandes, de la plus ancienne à la plus récente (200 au plus) |
 | `GET /api/v1/servers/{id}/metrics` | CPU, mémoire, joueurs (nombre, noms, exact ou estimé), durée de fonctionnement, maximum de Java, TPS (toujours vide) et dernière heure de mesures |
+| `GET /api/v1/servers/{id}/players` | joueurs connectés, état de la whitelist, whitelist, opérateurs, joueurs et adresses IP bannis, fichiers illisibles |
+| `POST /api/v1/servers/{id}/players/actions` | `{action, target, reason}` : whitelist, opérateurs, bannissements, expulsion, sur un serveur en marche ; `applied` dit si le changement apparaît dans les fichiers (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_player_name`, `invalid_ip_address`, `invalid_reason`, `invalid_player_action`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
@@ -161,6 +163,8 @@ fermeture du client HTTP.
 | `services/msmp.py` | client MSMP : adresse et secret lus dans `server.properties`, vérification que le processus du serveur écoute bien sur le port, connexion gardée ouverte (`MsmpSession`), arrêt, liste des joueurs |
 | `services/metrics.py` | `MetricsSampler` : CPU et mémoire de chaque processus en marche toutes les 5 s, dernière heure en mémoire ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) |
 | `services/players.py` | joueurs connectés : MSMP (1.21.9+), sinon estimés d'après les lignes « joined/left the game » de la console |
+| `services/player_lists.py` | whitelist, opérateurs et bannissements lus dans les fichiers de Minecraft (JSON, ou `.txt` avant 1.7.6), sans jamais les écrire ([ADR 0017](adr/0017-gestion-des-joueurs.md)) |
+| `services/player_actions.py` | `PlayerActions` : commande console construite à partir de parties vérifiées, puis relecture des listes pendant 3 s |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -177,6 +181,11 @@ par l'API REST, jamais par la WebSocket.
 Le monitoring ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) mesure les
 processus en marche toutes les 5 s et garde la dernière heure en mémoire. Rien
 n'est envoyé à la console pour compter les joueurs ; le TPS n'est pas mesuré.
+
+La gestion des joueurs ([ADR 0017](adr/0017-gestion-des-joueurs.md)) lit les
+listes dans les fichiers de Minecraft et ne les écrit jamais : chaque
+modification est une commande console envoyée à un serveur en marche, puis
+les fichiers sont relus pour savoir si elle a été appliquée.
 
 ## Données utilisateur
 
@@ -228,6 +237,10 @@ pointent hors du dossier autorisé.
 - Les commandes de la console vont sur l'entrée standard du serveur
   Minecraft, sur une seule ligne, sans caractère de contrôle. La sortie des
   serveurs est affichée comme du texte, jamais comme du HTML.
+- Les actions sur les joueurs ne reprennent jamais le texte saisi tel quel :
+  nom (1 à 16 lettres, chiffres ou `_`), adresse IPv4 et raison sur une ligne
+  sont vérifiés avant de construire la commande. Bannir et expulser sont
+  confirmés dans l'interface.
 
 ## Frontend
 

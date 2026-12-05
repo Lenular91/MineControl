@@ -59,6 +59,21 @@ async function mockBackend(
   await page.route("**/api/v1/servers", (route) =>
     route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/players`, (route) =>
+    route.fulfill({
+      json: {
+        server_id: ID,
+        running: false,
+        online: null,
+        whitelist_enabled: false,
+        whitelist: [],
+        operators: [],
+        banned_players: [],
+        banned_ips: [],
+        unreadable: [],
+      },
+    }),
+  );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
     route.fulfill({
       json: {

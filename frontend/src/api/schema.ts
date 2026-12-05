@@ -233,6 +233,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Online players, whitelist, operators and bans of a server */
+        get: operations["server_players_api_v1_servers__server_id__players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/players/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change a running server's whitelist, operators or bans, or kick a player */
+        post: operations["player_action_api_v1_servers__server_id__players_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/versions": {
         parameters: {
             query?: never;
@@ -359,6 +393,30 @@ export interface components {
              * @description A MineControl runtime of this major version is installed
              */
             installed: boolean;
+        };
+        /** BanResponse */
+        BanResponse: {
+            /**
+             * Target
+             * @description Player name, or IP address
+             */
+            target: string;
+            /** Uuid */
+            uuid: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @description Who banned: a player, or Server/Console
+             */
+            source: string | null;
+            /** Created */
+            created: string | null;
+            /**
+             * Expires
+             * @description null: forever
+             */
+            expires: string | null;
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -744,6 +802,16 @@ export interface components {
              */
             runtime_id: string | null;
         };
+        /** ListedPlayerResponse */
+        ListedPlayerResponse: {
+            /** Name */
+            name: string;
+            /**
+             * Uuid
+             * @description null in the text files of versions before 1.7.6
+             */
+            uuid: string | null;
+        };
         /**
          * ManagedRuntimeResponse
          * @description A Java runtime installed by MineControl (the only ones servers use).
@@ -825,6 +893,18 @@ export interface components {
              */
             machine: string;
         };
+        /** OperatorResponse */
+        OperatorResponse: {
+            /** Name */
+            name: string;
+            /** Uuid */
+            uuid: string | null;
+            /**
+             * Level
+             * @description Permission level, 1 to 4; null if unknown
+             */
+            level: number | null;
+        };
         /**
          * PaperAvailability
          * @enum {string}
@@ -860,6 +940,39 @@ export interface components {
          * @enum {string}
          */
         PaperSupport: "supported" | "unsupported";
+        /**
+         * PlayerAction
+         * @enum {string}
+         */
+        PlayerAction: "whitelist_add" | "whitelist_remove" | "whitelist_on" | "whitelist_off" | "op" | "deop" | "ban" | "pardon" | "ban_ip" | "pardon_ip" | "kick";
+        /** PlayerActionRequest */
+        PlayerActionRequest: {
+            action: components["schemas"]["PlayerAction"];
+            /**
+             * Target
+             * @description Player name, or IPv4 address for ban_ip and pardon_ip; none for whitelist_on and whitelist_off
+             */
+            target?: string | null;
+            /**
+             * Reason
+             * @description ban, ban_ip and kick only; one line, 200 characters
+             */
+            reason?: string | null;
+        };
+        /** PlayerActionResult */
+        PlayerActionResult: {
+            /**
+             * Command
+             * @description The console command sent
+             */
+            command: string;
+            /**
+             * Applied
+             * @description Seen in Minecraft's files; false: sent, but not seen (yet). Always false for kick, which leaves no file.
+             */
+            applied: boolean;
+            players: components["schemas"]["ServerPlayersResponse"];
+        };
         /**
          * PlayerSource
          * @enum {string}
@@ -1059,6 +1172,36 @@ export interface components {
              * @description Oldest first, at most one hour
              */
             samples: components["schemas"]["MetricSampleResponse"][];
+        };
+        /**
+         * ServerPlayersResponse
+         * @description A server's players: who is online, and the lists kept by Minecraft (ADR 0017).
+         */
+        ServerPlayersResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Running
+             * @description Changes are only possible while the server runs
+             */
+            running: boolean;
+            /** @description null: stopped, or unknown */
+            online: components["schemas"]["PlayersResponse"] | null;
+            /** Whitelist Enabled */
+            whitelist_enabled: boolean;
+            /** Whitelist */
+            whitelist: components["schemas"]["ListedPlayerResponse"][];
+            /** Operators */
+            operators: components["schemas"]["OperatorResponse"][];
+            /** Banned Players */
+            banned_players: components["schemas"]["BanResponse"][];
+            /** Banned Ips */
+            banned_ips: components["schemas"]["BanResponse"][];
+            /**
+             * Unreadable
+             * @description List files that exist but could not be read
+             */
+            unreadable: string[];
         };
         /**
          * ServerResponse
@@ -2487,6 +2630,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_players_api_v1_servers__server_id__players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPlayersResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    player_action_api_v1_servers__server_id__players_actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerActionResult"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, server_stopping, console_unavailable (orphan) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_player_name, invalid_ip_address, invalid_reason, invalid_player_action */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

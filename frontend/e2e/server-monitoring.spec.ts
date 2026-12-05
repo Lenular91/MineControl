@@ -63,6 +63,21 @@ async function mockBackend(page: Page, metrics: unknown, server: Record<string, 
   await page.route("**/api/v1/servers", (route) =>
     route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/players`, (route) =>
+    route.fulfill({
+      json: {
+        server_id: ID,
+        running: false,
+        online: null,
+        whitelist_enabled: false,
+        whitelist: [],
+        operators: [],
+        banned_players: [],
+        banned_ips: [],
+        unreadable: [],
+      },
+    }),
+  );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
     metrics === "error"
       ? route.fulfill({ status: 503, json: { error: { code: "shutting_down", message: "x", details: [] } } })
