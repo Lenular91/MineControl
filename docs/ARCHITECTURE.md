@@ -77,6 +77,9 @@ start.cmd                    lancement utilisateur
 | `DELETE /api/v1/servers/{id}?confirm={nom}` | supprime un serveur arrêté et son dossier, monde compris (204 ; 422 `confirmation_mismatch`) |
 | `POST /api/v1/servers/{id}/start`, `/stop`, `/restart` | démarre, arrête proprement (`stop`, ou MSMP pour un orphelin), redémarre |
 | `POST /api/v1/servers/{id}/force-stop?confirm={nom}` | tue le processus, seulement si le backend le permet (`process.can_force_stop`) |
+| `POST /api/v1/servers/{id}/console/commands` | écrit une commande sur la console d'un serveur en marche ; `stop` l'arrête proprement (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_command`) |
+| `GET /api/v1/servers/{id}/console/commands` | historique des commandes, de la plus ancienne à la plus récente (200 au plus) |
+| `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
 | `GET /api/v1/catalog/versions/{id}` | Java requis et Java utilisé (installé ou non), serveurs Vanilla et Paper (dernier build stable), avertissements |
@@ -150,14 +153,22 @@ fermeture du client HTTP.
 | `services/server_properties.py` | `server.properties` (clés de MineControl seulement, ASCII) et `eula.txt` |
 | `services/server_management.py` | modification, acceptation de l'EULA, suppression confirmée |
 | `services/log4shell.py` | protections Log4Shell de Mojang pour les versions Vanilla vulnérables |
-| `services/processes.py` | `ProcessManager` : lancement isolé, sortie (2 000 dernières lignes), `Done (…)!`, arrêt, redémarrage, arrêt forcé, fermeture |
+| `services/processes.py` | `ProcessManager` : lancement isolé, lecture de la sortie, `Done (…)!`, commandes sur l'entrée standard, arrêt, redémarrage, arrêt forcé, fermeture |
+| `services/console.py` | `ConsoleHub` : 2 000 dernières lignes nettoyées et numérotées par serveur, réveil des lecteurs ; `ConsoleReader` : sortie en mémoire, sinon fin de `logs/latest.log` |
+| `services/console_commands.py` | validation d'une commande (une ligne, 1 000 caractères) et historique (200 par serveur) |
 | `services/orphans.py` | `OrphanManager` : orphelins trouvés au démarrage (PID + heure de création + `server.jar` + dossier), arrêt par MSMP ou forcé |
-| `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action vers le bon gestionnaire |
+| `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
+| `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul
 worker). Chaque exécution est inscrite dans `server_runs`, avec sa raison de
 fin : demandée, plantage, forcée, fermeture de MineControl, orphelin arrêté
 ou perdue. Les événements `server.*` alimentent le journal.
+
+La console ([ADR 0015](adr/0015-console-temps-reel.md)) ne garde la sortie
+qu'en mémoire : pour un serveur qui n'a pas tourné depuis le lancement de
+MineControl, elle montre la fin de `logs/latest.log`. Les commandes passent
+par l'API REST, jamais par la WebSocket.
 
 ## Données utilisateur
 
@@ -205,6 +216,9 @@ pointent hors du dossier autorisé.
   nom du serveur.
 - Validation Pydantic de toutes les entrées ; aucune commande système reçue du
   frontend ; processus lancés sans shell.
+- Les commandes de la console vont sur l'entrée standard du serveur
+  Minecraft, sur une seule ligne, sans caractère de contrôle. La sortie des
+  serveurs est affichée comme du texte, jamais comme du HTML.
 
 ## Frontend
 
@@ -216,7 +230,10 @@ pointent hors du dossier autorisé.
 - **Serveurs** : assistant de création en trois étapes (`/servers/new` :
   version, réglages, confirmation avec l'EULA), puis suivi de l'installation.
   Chaque carte de `/servers` montre l'état réel et les seules actions possibles
-  à ce moment. Les types viennent du schéma
+  à ce moment. La page d'un serveur (`/servers/{id}`) montre sa console en
+  direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une
+  recherche, un défilement qui se met en pause quand on remonte, et la saisie
+  des commandes avec l'historique ↑/↓. Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne

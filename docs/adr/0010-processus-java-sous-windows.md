@@ -3,7 +3,9 @@
 - **Statut** : acceptée, implémentée (phase 7) — 2026-12-04 (validée par le
   [prototype](https://github.com/Lenular91/MineControl/blob/spike/java-process/spikes/java-process/README.md) de la branche `spike/java-process`)
 - **Précisée par** : [ADR 0014](0014-creation-et-cycle-de-vie-des-serveurs.md)
-  (orphelins sans MSMP : arrêt forcé confirmé, pas de RCON)
+  (orphelins sans MSMP : arrêt forcé confirmé, pas de RCON) et
+  [ADR 0015](0015-console-temps-reel.md) (console en temps réel : sortie,
+  commandes et historique)
 
 ## Contexte
 

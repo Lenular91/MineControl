@@ -20,3 +20,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0012](0012-sources-et-cache-du-catalogue.md) | Sources officielles, cache et règles de classement du catalogue | Acceptée |
 | [0013](0013-environnements-java-geres.md) | Java gérés uniquement, plus petite LTS suffisante, installation vérifiée | Acceptée |
 | [0014](0014-creation-et-cycle-de-vie-des-serveurs.md) | Création, EULA explicite, démarrage, arrêt forcé confirmé, orphelins, pare-feu expliqué | Acceptée, implémentée |
+| [0015](0015-console-temps-reel.md) | Console : WebSocket en lecture seule avec reprise, `latest.log`, commandes REST, `stop` géré, historique SQLite | Acceptée, implémentée |
