@@ -15,9 +15,12 @@ from minecontrol.schemas.backups import (
     BackupJobResponse,
     BackupListResponse,
     BackupResponse,
+    BackupScheduleRequest,
+    BackupScheduleResponse,
 )
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.services.backup_live import ConsoleSaver
+from minecontrol.services.backup_schedule import ScheduleService
 from minecontrol.services.backups import BackupManager, BackupService
 from minecontrol.services.errors import NotFoundError
 from minecontrol.services.lifecycle import Lifecycle
@@ -46,7 +49,23 @@ def list_backups(
         items=[BackupResponse.build(backup) for backup in items],
         total_bytes=sum(backup.size_bytes for backup in items),
         job=BackupJobResponse.build(job) if job else None,
+        schedule=BackupScheduleResponse.build(ScheduleService(session).get(server_id)),
     )
+
+
+@router.put(
+    "/servers/{server_id}/backups/schedule",
+    summary="Automatic backups of a server: interval and how many to keep",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        422: {"model": ErrorResponse, "description": "invalid_backup_interval"},
+    },
+)
+def set_schedule(
+    server_id: ServerId, request: BackupScheduleRequest, session: SessionDep
+) -> BackupScheduleResponse:
+    schedule = ScheduleService(session).set(server_id, request.interval_hours, request.keep)
+    return BackupScheduleResponse.build(schedule)
 
 
 @router.post(

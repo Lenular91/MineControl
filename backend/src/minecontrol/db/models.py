@@ -32,6 +32,8 @@ MIN_MEMORY_MB = 512
 MSMP_SECRET_LENGTH = 40  # required by Minecraft: exactly 40 alphanumerics
 MAX_COMMAND_LENGTH = 1000  # one console command, as typed by the user
 MAX_BACKUP_LABEL_LENGTH = 100
+BACKUP_INTERVALS_HOURS = (1, 6, 12, 24)
+MAX_BACKUPS_KEPT = 50
 
 
 class ServerSoftware(StrEnum):
@@ -151,6 +153,9 @@ class Server(Base):
     backups: Mapped[list["Backup"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
+    backup_schedule: Mapped["BackupSchedule | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
@@ -267,3 +272,29 @@ class Backup(Base):
         super().__init__(**kwargs)
         self.id = kwargs.get("id", _new_id())  # type: ignore[assignment]
         self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]
+
+
+class BackupSchedule(Base):
+    """Automatic backups of a server; no row: none."""
+
+    __tablename__ = "backup_schedules"
+    __table_args__ = (
+        CheckConstraint(
+            f"interval_hours IN ({', '.join(map(str, BACKUP_INTERVALS_HOURS))})",
+            name="interval_allowed",
+        ),
+        CheckConstraint(f"keep BETWEEN 1 AND {MAX_BACKUPS_KEPT}", name="keep_range"),
+    )
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    interval_hours: Mapped[int] = mapped_column(Integer)
+    keep: Mapped[int] = mapped_column(Integer)  # automatic backups kept, newest first
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="backup_schedule")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.updated_at = kwargs.get("updated_at", utc_now())  # type: ignore[assignment]

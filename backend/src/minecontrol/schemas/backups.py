@@ -2,7 +2,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from minecontrol.db.models import MAX_BACKUP_LABEL_LENGTH, Backup, BackupKind
+from minecontrol.db.models import (
+    MAX_BACKUP_LABEL_LENGTH,
+    MAX_BACKUPS_KEPT,
+    Backup,
+    BackupKind,
+    BackupSchedule,
+)
+from minecontrol.services.backup_schedule import DEFAULT_KEEP
 from minecontrol.services.backups import BackupJob, BackupOperation, BackupPhase
 
 
@@ -68,10 +75,27 @@ class BackupJobResponse(BaseModel):
         )
 
 
+class BackupScheduleResponse(BaseModel):
+    interval_hours: int | None = Field(description="1, 6, 12 or 24; null: no automatic backups")
+    keep: int = Field(description="Automatic backups kept, the newest")
+
+    @classmethod
+    def build(cls, schedule: BackupSchedule | None) -> "BackupScheduleResponse":
+        if schedule is None:
+            return cls(interval_hours=None, keep=DEFAULT_KEEP)
+        return cls(interval_hours=schedule.interval_hours, keep=schedule.keep)
+
+
+class BackupScheduleRequest(BaseModel):
+    interval_hours: int | None
+    keep: int = Field(default=DEFAULT_KEEP, ge=1, le=MAX_BACKUPS_KEPT)
+
+
 class BackupListResponse(BaseModel):
     items: list[BackupResponse] = Field(description="Newest first")
     total_bytes: int
     job: BackupJobResponse | None = Field(description="The last backup started since launch")
+    schedule: BackupScheduleResponse
 
 
 class BackupCreateRequest(BaseModel):

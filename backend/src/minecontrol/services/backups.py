@@ -106,6 +106,7 @@ class _Request:
     label: str | None
     saver: ConsoleSaver | None  # the server runs: its saves are paused
     pid: int | None  # ... and this is its process
+    keep: int | None = None  # automatic: how many automatic backups to keep
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,8 +151,12 @@ class BackupManager:
         *,
         status: Callable[[], ServerStatus],
         saver: ConsoleSaver,
+        keep: int | None = None,
     ) -> BackupJob:
-        """Back up a server, stopped or up and ready (its saves are then paused)."""
+        """Back up a server, stopped or up and ready (its saves are then paused).
+
+        ``keep``: once done, only the newest ``keep`` automatic backups stay.
+        """
         with self._lock:
             self._ensure_idle(server.id)
             if server.install_state is not InstallState.INSTALLED:
@@ -172,6 +177,7 @@ class BackupManager:
             label,
             saver if running else None,
             pid,
+            keep,
         )
         self._executor.submit(self._run, request)
         return job
@@ -345,6 +351,8 @@ class BackupManager:
                 finally:
                     request.saver.resume(server_id)
             self._update(server_id, phase=BackupPhase.DONE, backup_id=backup.id)
+            if request.keep is not None:
+                self._prune(server_id, request.keep)
         except BackupCancelledError:
             self._finish(request, BackupPhase.CANCELLED, None, None)
         except ServiceError as exc:
@@ -398,6 +406,35 @@ class BackupManager:
             )
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+
+    def _prune(self, server_id: str, keep: int) -> None:
+        """Only the newest ``keep`` automatic backups stay; the others never go."""
+        with self.database.session() as session:
+            automatic = [
+                backup
+                for backup in BackupService(session).list(server_id)
+                if backup.kind is BackupKind.AUTOMATIC
+            ]
+            removed = 0
+            for backup in automatic[keep:]:
+                try:
+                    self.archive(backup).unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not delete the old backup %s", backup.id)
+                    continue  # in use: tried again after the next backup
+                session.delete(backup)
+                removed += 1
+            if removed:
+                server = session.get(Server, server_id)
+                plural = "s" if removed > 1 else ""
+                EventService(session).record(
+                    EventLevel.INFO,
+                    "backup.pruned",
+                    f"{removed} ancienne{plural} sauvegarde{plural} automatique{plural} "
+                    f"de « {server.name if server else server_id} » supprimée{plural}",
+                    server,
+                )
+            session.commit()
 
     def _record(self, server_id: str, level: EventLevel, kind: str, message: str) -> None:
         with self.database.session() as session:

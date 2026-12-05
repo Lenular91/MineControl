@@ -285,6 +285,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Automatic backups of a server: interval and how many to keep */
+        put: operations["set_schedule_api_v1_servers__server_id__backups_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups/{backup_id}/download": {
         parameters: {
             query?: never;
@@ -516,6 +533,7 @@ export interface components {
             total_bytes: number;
             /** @description The last backup started since launch */
             job: components["schemas"]["BackupJobResponse"] | null;
+            schedule: components["schemas"]["BackupScheduleResponse"];
         };
         /**
          * BackupOperation
@@ -557,6 +575,29 @@ export interface components {
              * @description Taken while the server ran
              */
             running: boolean;
+        };
+        /** BackupScheduleRequest */
+        BackupScheduleRequest: {
+            /** Interval Hours */
+            interval_hours: number | null;
+            /**
+             * Keep
+             * @default 7
+             */
+            keep: number;
+        };
+        /** BackupScheduleResponse */
+        BackupScheduleResponse: {
+            /**
+             * Interval Hours
+             * @description 1, 6, 12 or 24; null: no automatic backups
+             */
+            interval_hours: number | null;
+            /**
+             * Keep
+             * @description Automatic backups kept, the newest
+             */
+            keep: number;
         };
         /** BanResponse */
         BanResponse: {
@@ -3092,6 +3133,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_schedule_api_v1_servers__server_id__backups_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupScheduleResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_backup_interval */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

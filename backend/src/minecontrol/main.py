@@ -20,12 +20,14 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.backup_schedule import BackupScheduler
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
@@ -35,6 +37,7 @@ from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
+from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
 
 
@@ -105,9 +108,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     player_probe = PlayerProbe(layout, console_players)
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
+    memory_mb = psutil.virtual_memory().total // 2**20
+    app.state.backup_scheduler = BackupScheduler(
+        database,
+        app.state.backups,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+    )
+    app.state.backup_scheduler.start()
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.backup_scheduler.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
         player_probe.close()
