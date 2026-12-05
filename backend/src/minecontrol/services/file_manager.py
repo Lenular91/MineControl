@@ -185,7 +185,7 @@ class FileManager:
         self, server_id: str, relative: str, content: str, base_version: str | None
     ) -> TextFile:
         """Save a text file; ``base_version`` None creates it (it must not exist yet)."""
-        with self._change(server_id, relative) as (server, server_dir):
+        with self.guard(server_id, relative) as (server, server_dir):
             path = locate(server_dir, relative)
             if base_version is None:
                 if path.exists():
@@ -208,7 +208,7 @@ class FileManager:
     # ------------------------------------------------------------------ folders and entries
 
     def create_folder(self, server_id: str, relative: str) -> DirectoryListing:
-        with self._change(server_id, relative) as (server, server_dir):
+        with self.guard(server_id, relative) as (server, server_dir):
             path = locate(server_dir, relative)
             if not path.parent.is_dir():
                 raise NotFoundError("file_not_found", "The parent folder does not exist.")
@@ -223,7 +223,7 @@ class FileManager:
         """Rename an entry in its folder (a change of case alone works too)."""
         _check_name(new_name)
         target_relative = _child(_parent(relative), new_name)
-        with self._change(server_id, relative, also=target_relative) as (server, server_dir):
+        with self.guard(server_id, relative, also=target_relative) as (server, server_dir):
             source = self._existing(server_dir, relative)
             target = locate(server_dir, target_relative)
             if target.exists() and new_name.casefold() != source.name.casefold():
@@ -237,7 +237,7 @@ class FileManager:
 
     def delete(self, server_id: str, relative: str, *, confirm: str) -> DirectoryListing:
         """Destructive: the caller repeats the entry's name. A folder goes with its content."""
-        with self._change(server_id, relative) as (server, server_dir):
+        with self.guard(server_id, relative) as (server, server_dir):
             path = self._existing(server_dir, relative)
             if confirm != path.name:
                 raise RuleViolationError(
@@ -265,7 +265,7 @@ class FileManager:
         relative = _child(folder, name)
         if size is not None and size > MAX_UPLOAD_BYTES:
             raise too_large()
-        with self._change(server_id, relative) as (_server, server_dir):
+        with self.guard(server_id, relative) as (_server, server_dir):
             self._check_target(server_dir, folder, relative, overwrite=overwrite)
         uploads = self.layout.cache_dir / UPLOADS_DIR
         uploads.mkdir(parents=True, exist_ok=True)
@@ -279,7 +279,7 @@ class FileManager:
         """Move the received file into place; checked again, since time has passed."""
         relative = _child(upload.folder, upload.name)
         try:
-            with self._change(upload.server_id, relative) as (server, server_dir):
+            with self.guard(upload.server_id, relative) as (server, server_dir):
                 target = self._check_target(
                     server_dir, upload.folder, relative, overwrite=upload.overwrite
                 )
@@ -302,9 +302,11 @@ class FileManager:
     # ------------------------------------------------------------------ checks
 
     @contextmanager
-    def _change(
+    def guard(
         self, server_id: str, relative: str, *, also: str | None = None
     ) -> Iterator[tuple[Server, Path]]:
+        """Every check before a change (installed, not installing, protected files,
+        worlds of a running server), then the backups' lock for the block."""
         server = self.servers.get(server_id)
         parts = split_path(relative)
         if not parts:
