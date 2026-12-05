@@ -322,6 +322,10 @@ export function useSendCommand(serverId: string) {
       sendJson<ConsoleCommandResult>("POST", `/api/v1/servers/${serverId}/console/commands`, { command }),
     onSuccess: (result) => {
       updated(result.server);
+      // Recallable at once with ↑, before the history is fetched again.
+      queryClient.setQueryData<ConsoleHistory>(consoleHistoryKey(serverId), (history) =>
+        history ? { ...history, items: [...history.items, result.command] } : history,
+      );
       void queryClient.invalidateQueries({ queryKey: consoleHistoryKey(serverId) });
     },
   });
