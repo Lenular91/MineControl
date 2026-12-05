@@ -162,6 +162,12 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Action sur un joueur « envoyée » mais pas « enregistrée » | le serveur ne l'a pas appliquée dans les 3 s : joueur inconnu, version qui n'enregistre pas la whitelist, serveur occupé ; la console du serveur dit pourquoi ([ADR 0017](adr/0017-gestion-des-joueurs.md)) |
 | Listes des joueurs non modifiables | le serveur est arrêté : c'est lui qui vérifie et enregistre les changements ; le démarrer |
 | « Fichiers illisibles : ops.json » (ou un autre) | fichier abîmé ou de plus de 5 Mio : le corriger ou le supprimer, serveur arrêté ; les autres listes restent affichées |
+| Sauvegarde en échec : « Le serveur n'a pas confirmé l'enregistrement » | le serveur n'a pas écrit « Saved the game » en 120 s (très gros monde, serveur bloqué, plugin qui change les messages) : voir sa console ; `save-on` a été renvoyé ([ADR 0018](adr/0018-sauvegardes.md)) |
+| Sauvegarde refusée ou en échec : « Pas assez d'espace libre » | il faut au moins la taille du dossier du serveur, plus 100 Mo, sur le disque du dossier de données |
+| Démarrage refusé : « Une sauvegarde … est déjà en cours » | attendre la fin de la sauvegarde ou de la restauration (progression dans la section Sauvegardes) |
+| Restauration refusée : « archive abîmée ou modifiée » | le `.zip` ne correspond plus à son sha256 : utiliser une autre sauvegarde |
+| Pas de sauvegarde automatique | elles n'ont lieu que si le serveur a tourné depuis la dernière sauvegarde, et pendant que MineControl est ouvert |
+| Dossiers `.restore-*` dans `servers\` | restes d'une restauration interrompue : supprimés au démarrage suivant |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |

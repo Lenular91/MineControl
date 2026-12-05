@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
@@ -109,6 +110,11 @@ def get_metrics(request: Request) -> MetricsSampler:
     return metrics
 
 
+def get_backups(request: Request) -> BackupManager:
+    backups: BackupManager = request.app.state.backups
+    return backups
+
+
 def get_layout(request: Request) -> DataLayout:
     layout: DataLayout = request.app.state.layout
     return layout
@@ -120,8 +126,9 @@ def get_server_management(
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
     console: Annotated[ConsoleHub, Depends(get_console)],
     metrics: Annotated[MetricsSampler, Depends(get_metrics)],
+    backups: Annotated[BackupManager, Depends(get_backups)],
 ) -> ServerManagement:
-    return ServerManagement(service, layout, installer, console, metrics)
+    return ServerManagement(service, layout, installer, console, metrics, backups)
 
 
 def get_lifecycle(
@@ -129,4 +136,4 @@ def get_lifecycle(
 ) -> Lifecycle:
     processes: ProcessManager = request.app.state.processes
     orphans: OrphanManager = request.app.state.orphans
-    return Lifecycle(service, processes, orphans, get_metrics(request))
+    return Lifecycle(service, processes, orphans, get_metrics(request), get_backups(request))

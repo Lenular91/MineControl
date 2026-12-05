@@ -64,6 +64,12 @@
   - [x] 2. Actions sur un serveur en marche par commandes console vérifiées, puis relecture des fichiers
   - [x] 3. Page serveur : section Joueurs, bannissement et expulsion confirmés
   - [x] 4. Documentation et ADR 0017
-- [ ] Phase 11 : Sauvegardes (manuelles, automatiques, restauration des mondes)
+- [x] **Phase 11 : Sauvegardes** (branche `phase-11/backups`) ([ADR 0018](adr/0018-sauvegardes.md))
+  - [x] 1. Sauvegarde `.zip` d'un serveur arrêté, table `backups`, liste, téléchargement, suppression confirmée
+  - [x] 2. Serveur en marche : `save-off`, `save-all flush`, confirmation du serveur, `save-on`
+  - [x] 3. Restauration vérifiée et réversible, sauvegarde du dossier actuel d'abord
+  - [x] 4. Sauvegardes automatiques : intervalle, rétention, table `backup_schedules`
+  - [x] 5. Page serveur : section Sauvegardes
+  - [x] 6. Documentation et ADR 0018
 - [ ] Phase 12 : Configuration et fichiers (`server.properties`, gestionnaire de fichiers)
 - [ ] Phase 13 : Plugins (Paper)

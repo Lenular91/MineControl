@@ -1,0 +1,176 @@
+"""Writing a server folder into a .zip archive (ADR 0018).
+
+What is saved: the whole server folder (worlds, ``server.properties``,
+player lists, plugins and their settings), except what MineControl or the
+server recreate: ``server.jar``, ``logs/``, the caches of the bundled jars
+(``cache/``, ``libraries/``, ``versions/``) and ``session.lock`` files.
+
+Links and junctions are never followed: a backup only holds files that are
+really inside the server folder. The archive is written next to its final
+name and renamed once complete, so a backup is either whole or absent.
+"""
+
+import hashlib
+import json
+import os
+import shutil
+import threading
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from minecontrol.services.downloads import rename_with_retry
+from minecontrol.services.errors import ConflictError, RuleViolationError
+
+MANIFEST = "minecontrol-backup.json"
+FORMAT = 1
+PARTIAL_SUFFIX = ".partial"
+EXCLUDED_TOP = frozenset({"server.jar", "logs", "cache", "libraries", "versions", MANIFEST})
+EXCLUDED_ANYWHERE = frozenset({"session.lock"})
+# Already compressed: deflating them again costs time for nothing.
+STORED_SUFFIXES = frozenset({".mca", ".mcc", ".dat", ".dat_old", ".gz", ".zip", ".jar", ".png"})
+CHUNK = 1024 * 1024
+FREE_SPACE_MARGIN = 100 * 1024 * 1024
+_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+
+
+class BackupCancelledError(Exception):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class SourceFile:
+    path: Path
+    name: str  # inside the archive, "/" separated
+    size: int
+    mtime: float
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveResult:
+    size_bytes: int
+    file_count: int
+    sha256: str
+
+
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def source_files(directory: Path) -> list[SourceFile]:
+    """The files to save, sorted by name; links and junctions are skipped."""
+    files: list[SourceFile] = []
+    for root, dirs, names in os.walk(directory, followlinks=False):
+        here = Path(root)
+        top = here == directory
+        dirs[:] = sorted(
+            name
+            for name in dirs
+            if not _is_link(here / name) and not (top and name.casefold() in EXCLUDED_TOP)
+        )
+        for name in sorted(names):
+            path = here / name
+            if name.casefold() in EXCLUDED_ANYWHERE or (top and name.casefold() in EXCLUDED_TOP):
+                continue
+            if _is_link(path) or name.endswith(PARTIAL_SUFFIX):
+                continue
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue  # gone since the listing
+            files.append(
+                SourceFile(
+                    path, path.relative_to(directory).as_posix(), stat.st_size, stat.st_mtime
+                )
+            )
+    return sorted(files, key=lambda file: file.name)
+
+
+def check_free_space(target_dir: Path, needed: int) -> None:
+    free = shutil.disk_usage(target_dir).free
+    if free < needed + FREE_SPACE_MARGIN:
+        raise RuleViolationError(
+            "insufficient_disk_space",
+            "Not enough free disk space for this backup.",
+        )
+
+
+def write_archive(
+    files: list[SourceFile],
+    target: Path,
+    manifest: dict[str, Any],
+    *,
+    cancel: threading.Event,
+    progress: Callable[[int], None],
+) -> ArchiveResult:
+    """Write ``target`` (via ``target.partial``), reporting the bytes read so far."""
+    partial = target.with_name(target.name + PARTIAL_SUFFIX)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    done = 0
+    try:
+        with zipfile.ZipFile(partial, "w", allowZip64=True) as archive:
+            archive.writestr(
+                MANIFEST,
+                json.dumps({"format": FORMAT, **manifest}, indent=2, ensure_ascii=False),
+                compress_type=zipfile.ZIP_DEFLATED,
+            )
+            for file in files:
+                done += _add(archive, file, cancel, progress, offset=done)
+                progress(done)
+        rename_with_retry(partial, target)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    return ArchiveResult(target.stat().st_size, len(files), file_sha256(target))
+
+
+def _add(
+    archive: zipfile.ZipFile,
+    file: SourceFile,
+    cancel: threading.Event,
+    progress: Callable[[int], None],
+    *,
+    offset: int,
+) -> int:
+    """Copy one file into the archive; ``progress`` gets ``offset`` + bytes read."""
+    info = zipfile.ZipInfo(file.name, date_time=_date_time(file.mtime))
+    stored = Path(file.name).suffix.casefold() in STORED_SUFFIXES
+    info.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
+    read = 0
+    try:
+        with file.path.open("rb") as source, archive.open(info, "w", force_zip64=True) as sink:
+            while chunk := source.read(CHUNK):
+                if cancel.is_set():
+                    raise BackupCancelledError
+                sink.write(chunk)
+                read += len(chunk)
+                progress(offset + read)
+    except FileNotFoundError as exc:
+        raise ConflictError(
+            "server_files_changed", f"{file.name} disappeared during the backup."
+        ) from exc
+    except PermissionError as exc:
+        raise ConflictError(
+            "server_files_in_use",
+            f"{file.name} is in use by another program: close it and retry.",
+        ) from exc
+    except OSError as exc:  # disk full, device error
+        raise ConflictError("backup_write_failed", f"Could not write the backup: {exc}") from exc
+    return read
+
+
+def _date_time(mtime: float) -> tuple[int, int, int, int, int, int]:
+    moment = datetime.fromtimestamp(mtime)
+    stamp = (moment.year, moment.month, moment.day, moment.hour, moment.minute, moment.second)
+    return max(stamp, _ZIP_EPOCH)
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()

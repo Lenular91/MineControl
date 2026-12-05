@@ -31,6 +31,9 @@ MAX_SERVER_PORT = 65535
 MIN_MEMORY_MB = 512
 MSMP_SECRET_LENGTH = 40  # required by Minecraft: exactly 40 alphanumerics
 MAX_COMMAND_LENGTH = 1000  # one console command, as typed by the user
+MAX_BACKUP_LABEL_LENGTH = 100
+BACKUP_INTERVALS_HOURS = (1, 6, 12, 24)
+MAX_BACKUPS_KEPT = 50
 
 
 class ServerSoftware(StrEnum):
@@ -66,6 +69,12 @@ class StopReason(StrEnum):
     KILLED = "killed"  # forced after the graceful stop failed (confirmed by the user)
     ORPHAN_STOPPED = "orphan_stopped"  # found running after a MineControl crash, then stopped
     LOST = "lost"  # MineControl crashed and the process was gone at next startup
+
+
+class BackupKind(StrEnum):
+    MANUAL = "manual"  # asked by the user: never deleted automatically
+    AUTOMATIC = "automatic"  # by the schedule, pruned by its retention
+    PRE_RESTORE = "pre_restore"  # the server as it was before a restore
 
 
 class EventLevel(StrEnum):
@@ -139,6 +148,12 @@ class Server(Base):
     )
     events: Mapped[list["Event"]] = relationship(back_populates="server", passive_deletes=True)
     commands: Mapped[list["ConsoleCommand"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    backups: Mapped[list["Backup"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    backup_schedule: Mapped["BackupSchedule | None"] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -221,3 +236,65 @@ class ConsoleCommand(Base):
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
         self.sent_at = kwargs.get("sent_at", utc_now())  # type: ignore[assignment]
+
+
+class Backup(Base):
+    """A finished backup of a server's folder: ``backups/<server id>/<id>.zip``.
+
+    The row is only added once the archive is complete; an archive without a
+    row is an interrupted backup.
+    """
+
+    __tablename__ = "backups"
+    __table_args__ = (
+        CheckConstraint("size_bytes >= 0", name="size_positive"),
+        CheckConstraint("file_count >= 0", name="file_count_positive"),
+        CheckConstraint(
+            f"label IS NULL OR length(label) BETWEEN 1 AND {MAX_BACKUP_LABEL_LENGTH}",
+            name="label_length",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+    kind: Mapped[BackupKind] = mapped_column(_enum(BackupKind, "kind"))
+    label: Mapped[str | None] = mapped_column(String(MAX_BACKUP_LABEL_LENGTH))
+    minecraft_version: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    file_count: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    running: Mapped[bool] = mapped_column(default=False)  # taken while the server ran
+
+    server: Mapped[Server] = relationship(back_populates="backups")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.id = kwargs.get("id", _new_id())  # type: ignore[assignment]
+        self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]
+
+
+class BackupSchedule(Base):
+    """Automatic backups of a server; no row: none."""
+
+    __tablename__ = "backup_schedules"
+    __table_args__ = (
+        CheckConstraint(
+            f"interval_hours IN ({', '.join(map(str, BACKUP_INTERVALS_HOURS))})",
+            name="interval_allowed",
+        ),
+        CheckConstraint(f"keep BETWEEN 1 AND {MAX_BACKUPS_KEPT}", name="keep_range"),
+    )
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    interval_hours: Mapped[int] = mapped_column(Integer)
+    keep: Mapped[int] = mapped_column(Integer)  # automatic backups kept, newest first
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="backup_schedule")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.updated_at = kwargs.get("updated_at", utc_now())  # type: ignore[assignment]

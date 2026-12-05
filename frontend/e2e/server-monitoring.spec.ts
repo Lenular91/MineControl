@@ -78,6 +78,9 @@ async function mockBackend(page: Page, metrics: unknown, server: Record<string, 
       },
     }),
   );
+  await page.route(`**/api/v1/servers/${ID}/backups`, (route) =>
+    route.fulfill({ json: { items: [], total_bytes: 0, job: null, schedule: { interval_hours: null, keep: 7 } } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
     metrics === "error"
       ? route.fulfill({ status: 503, json: { error: { code: "shutting_down", message: "x", details: [] } } })

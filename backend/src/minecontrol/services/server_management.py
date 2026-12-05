@@ -15,10 +15,12 @@ Nothing happens while the server is being installed.
 import logging
 import shutil
 import uuid
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import InstallState, Server
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError
@@ -44,18 +46,21 @@ class ServerManagement:
         installer: ServerInstaller,
         console: ConsoleHub | None = None,
         metrics: MetricsSampler | None = None,
+        backups: BackupManager | None = None,
     ) -> None:
         self.servers = servers
         self.layout = layout
         self.installer = installer
         self.console = console
         self.metrics = metrics
+        self.backups = backups
 
     def update(self, server_id: str, changes: ServerChanges) -> Server:
         self._ensure_not_installing(server_id)
-        server = self.servers.update(server_id, changes)
-        if self._installed(server):
-            update_properties(self.layout.server_dir(server.id), managed_properties(server))
+        with self._no_backup(server_id):
+            server = self.servers.update(server_id, changes)
+            if self._installed(server):
+                update_properties(self.layout.server_dir(server.id), managed_properties(server))
         return server
 
     def accept_eula(self, server_id: str) -> Server:
@@ -66,8 +71,15 @@ class ServerManagement:
         return server
 
     def delete(self, server_id: str, *, confirm_name: str) -> None:
-        """Destructive: the caller must repeat the server name to confirm."""
+        """Destructive: the caller must repeat the server name to confirm.
+
+        Its backups are deleted with it.
+        """
         self._ensure_not_installing(server_id)
+        with self._no_backup(server_id):
+            self._delete(server_id, confirm_name)
+
+    def _delete(self, server_id: str, confirm_name: str) -> None:
         self.servers.check_deletable(server_id, confirm_name=confirm_name)
         directory = self.layout.server_dir(server_id)
         trash = self.layout.servers_dir / f"{TRASH_PREFIX}{uuid.uuid4().hex}"
@@ -92,6 +104,8 @@ class ServerManagement:
             self.console.forget(server_id)  # its output, and its readers are told
         if self.metrics is not None:
             self.metrics.forget(server_id)
+        if self.backups is not None:
+            self.backups.forget(server_id)
         if moved:
             shutil.rmtree(trash, ignore_errors=True)
 
@@ -103,6 +117,9 @@ class ServerManagement:
         for child in servers_dir.iterdir():
             if child.name.startswith(TRASH_PREFIX):
                 shutil.rmtree(child, ignore_errors=True)
+
+    def _no_backup(self, server_id: str) -> AbstractContextManager[None]:
+        return nullcontext() if self.backups is None else self.backups.exclusive(server_id)
 
     def _ensure_not_installing(self, server_id: str) -> None:
         if self.installer.is_installing(server_id):

@@ -82,6 +82,12 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/metrics` | CPU, mémoire, joueurs (nombre, noms, exact ou estimé), durée de fonctionnement, maximum de Java, TPS (toujours vide) et dernière heure de mesures |
 | `GET /api/v1/servers/{id}/players` | joueurs connectés, état de la whitelist, whitelist, opérateurs, joueurs et adresses IP bannis, fichiers illisibles |
 | `POST /api/v1/servers/{id}/players/actions` | `{action, target, reason}` : whitelist, opérateurs, bannissements, expulsion, sur un serveur en marche ; `applied` dit si le changement apparaît dans les fichiers (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_player_name`, `invalid_ip_address`, `invalid_reason`, `invalid_player_action`) |
+| `GET /api/v1/servers/{id}/backups` | sauvegardes (de la plus récente à la plus ancienne), taille totale, opération en cours ou dernière opération, réglage automatique |
+| `POST /api/v1/servers/{id}/backups` | `{label}` : sauvegarde en arrière-plan (202) ; serveur en marche : `save-off` et `save-all flush` d'abord (409 `backup_running`, `server_not_installed`, `server_not_running`, `server_stopping`, `console_unavailable`) |
+| `GET /api/v1/servers/{id}/backups/{backup}/download` | l'archive `.zip` |
+| `POST /api/v1/servers/{id}/backups/{backup}/restore?confirm={nom}` | restauration d'un serveur arrêté, après une sauvegarde du dossier actuel (202 ; 409 `server_running`, `backup_version_mismatch` ; 422 `confirmation_mismatch`) |
+| `DELETE /api/v1/servers/{id}/backups/{backup}?confirm={id}` | supprime une sauvegarde et son archive (204) |
+| `PUT /api/v1/servers/{id}/backups/schedule` | `{interval_hours, keep}` : sauvegardes automatiques (1, 6, 12 ou 24 h ; 1 à 50 gardées ; `null` les désactive) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
@@ -101,13 +107,16 @@ Alembic appliquées au démarrage avec copie préalable
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
 les créations et modifications de tables).
 
-Tables (révision `0002`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+Tables (révision `0005`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
 
 | Table | Contenu |
 |---|---|
 | `servers` | configuration d'un serveur ; nom unique sans casse, port unique |
 | `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
 | `events` | journal des événements ; conservé quand le serveur est supprimé |
+| `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
+| `backups` | sauvegardes terminées : type, libellé, version, taille, nombre de fichiers, sha256 ([ADR 0018](adr/0018-sauvegardes.md)) |
+| `backup_schedules` | sauvegardes automatiques d'un serveur : intervalle et nombre gardé ; pas de ligne = désactivées |
 
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
 doublent les règles vérifiées par `ServerService` et `EventService`.
@@ -165,6 +174,11 @@ fermeture du client HTTP.
 | `services/players.py` | joueurs connectés : MSMP (1.21.9+), sinon estimés d'après les lignes « joined/left the game » de la console |
 | `services/player_lists.py` | whitelist, opérateurs et bannissements lus dans les fichiers de Minecraft (JSON, ou `.txt` avant 1.7.6), sans jamais les écrire ([ADR 0017](adr/0017-gestion-des-joueurs.md)) |
 | `services/player_actions.py` | `PlayerActions` : commande console construite à partir de parties vérifiées, puis relecture des listes pendant 3 s |
+| `services/backup_archive.py` | fichiers à sauvegarder (sans `server.jar`, journaux, caches ni liens) et écriture du `.zip` via `.partial` ([ADR 0018](adr/0018-sauvegardes.md)) |
+| `services/backup_live.py` | `ConsoleSaver` : `save-off`, `save-all flush` et attente de la confirmation du serveur, puis `save-on` |
+| `services/backup_restore.py` | vérification de l'archive (sha256, noms), extraction à côté, échange des dossiers réversible |
+| `services/backups.py` | `BackupManager` : une opération à la fois par serveur, en arrière-plan, progression en mémoire, verrou partagé avec le démarrage ; restauration ; rétention |
+| `services/backup_schedule.py` | réglage des sauvegardes automatiques et `BackupScheduler` (chaque minute) |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -187,6 +201,11 @@ listes dans les fichiers de Minecraft et ne les écrit jamais : chaque
 modification est une commande console envoyée à un serveur en marche, puis
 les fichiers sont relus pour savoir si elle a été appliquée.
 
+Les sauvegardes ([ADR 0018](adr/0018-sauvegardes.md)) sont des `.zip` du
+dossier du serveur dans `backups/<id>/`. Un serveur en marche enregistre
+d'abord ses mondes et cesse de les écrire pendant la copie. Une restauration
+sauvegarde d'abord le dossier actuel, puis l'échange par renommages.
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -200,7 +219,8 @@ MineControl/
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
   runtimes/<id>/              Java Temurin installés par MineControl
-  backups/  logs/
+  backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
+  logs/
 ```
 
 Tout chemin construit à partir d'une donnée externe passe par
@@ -230,8 +250,11 @@ pointent hors du dossier autorisé.
   processus du serveur qui écoute sur le port. RCON n'est jamais activé.
 - MineControl ne modifie jamais le pare-feu : il l'explique et donne les
   commandes ([ADR 0014](adr/0014-creation-et-cycle-de-vie-des-serveurs.md)).
-- Actions destructrices (suppression, arrêt forcé) confirmées en répétant le
-  nom du serveur.
+- Actions destructrices (suppression, arrêt forcé, restauration) confirmées en
+  répétant le nom du serveur ; suppression d'une sauvegarde confirmée.
+- Restauration : sha256 de l'archive et chaque nom de fichier vérifiés avant
+  d'écrire quoi que ce soit ; les sauvegardes ne suivent ni liens ni
+  jonctions ; l'EULA n'est jamais acceptée par une restauration.
 - Validation Pydantic de toutes les entrées ; aucune commande système reçue du
   frontend ; processus lancés sans shell.
 - Les commandes de la console vont sur l'entrée standard du serveur

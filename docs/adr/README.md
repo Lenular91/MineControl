@@ -23,3 +23,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0015](0015-console-temps-reel.md) | Console : WebSocket en lecture seule avec reprise, `latest.log`, commandes REST, `stop` géré, historique SQLite | Acceptée, implémentée |
 | [0016](0016-monitoring-des-serveurs.md) | Monitoring : mesures toutes les 5 s en mémoire (1 h), joueurs par MSMP sinon estimés par la console, pas de TPS | Acceptée, implémentée |
 | [0017](0017-gestion-des-joueurs.md) | Joueurs : listes lues dans les fichiers de Minecraft, modifiées par commandes console vérifiées sur un serveur en marche, puis relues | Acceptée, implémentée |
+| [0018](0018-sauvegardes.md) | Sauvegardes : `.zip` du dossier sans le jar, serveur en marche par `save-off`/`save-all flush`, automatiques avec rétention, restauration vérifiée et réversible | Acceptée, implémentée |
