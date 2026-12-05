@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
@@ -11,6 +11,7 @@ import {
   type ServerProperties,
 } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
+import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +26,6 @@ import {
   draftError,
   type Draft,
 } from "@/features/servers/settings/settingsDraft";
-import { cn } from "@/lib/utils";
 
 type Tab = PropertyCategory | "other" | "managed";
 
@@ -34,21 +34,6 @@ const TAB_LABELS: Record<"other" | "managed", string> = { other: "Autres", manag
 function tabOf(item: PropertyItem): Tab {
   if (item.lock === "managed") return "managed";
   return item.category ?? "other";
-}
-
-function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warning" }) {
-  return (
-    <p
-      className={cn(
-        "flex items-start gap-2 rounded-md border p-3 text-sm",
-        tone === "warning" ? "border-amber-500/40 bg-amber-500/10" : "text-muted-foreground",
-      )}
-      role="status"
-    >
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </p>
-  );
 }
 
 function ManagedList({ items }: { items: PropertyItem[] }) {

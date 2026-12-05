@@ -118,7 +118,7 @@ test("shows why an installation failed", async ({ page }) => {
   await page.goto("/java");
 
   await expect(page.getByRole("region", { name: "Java 17" }).getByRole("alert")).toContainText(
-    "empreinte SHA-256 incorrecte",
+    "ne correspond pas à l'empreinte publiée",
   );
 });
 

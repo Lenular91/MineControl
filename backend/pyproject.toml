@@ -9,6 +9,7 @@ dependencies = [
     "httpx2>=2.18.0,<3",  # catalogue downloads (also used by starlette.testclient)
     "psutil>=7.2.2,<7.3",
     "pydantic-settings>=2.16.4,<2.17",
+    "pyyaml>=6.0.4,<6.1",  # plugin.yml of Paper plugins (safe_load only)
     "sqlalchemy>=2.1.9,<2.2",
     "uvicorn[standard]>=0.55.0,<0.56",
     "websockets>=17.4,<17.5",
@@ -23,6 +24,7 @@ dev = [
     "pytest>=9.2.0,<10",
     "ruff>=0.17.6,<0.18",
     "types-psutil>=7.2.2,<7.3",
+    "types-pyyaml>=6.0,<7",
 ]
 
 [build-system]

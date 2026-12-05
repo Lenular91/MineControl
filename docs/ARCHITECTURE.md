@@ -96,6 +96,14 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/files/folders`, `/files/rename` | crée un dossier ; renomme dans le même dossier (409 `file_exists`) |
 | `DELETE /api/v1/servers/{id}/files?path=&confirm={nom}` | supprime un fichier ou un dossier (422 `confirmation_mismatch`) |
 | `POST /api/v1/servers/{id}/files/upload?folder=&name=&overwrite=` | envoi (corps brut, 4 Gio au plus), via `cache/uploads` |
+| `GET /api/v1/servers/{id}/plugins` | plugins d'un serveur Paper : descripteur, état, dépendances manquantes, doublons, origine ([ADR 0020](adr/0020-plugins-paper.md)) |
+| `PUT /api/v1/servers/{id}/plugins/state` | `{file_name, enabled}` : renomme en `.jar` ou `.jar.disabled` (409 `file_exists`, `server_files_in_use` ; 422 `plugins_not_supported`, `not_a_plugin`) |
+| `DELETE /api/v1/servers/{id}/plugins?file=&confirm={nom}` | supprime un jar, pas son dossier de réglages (422 `confirmation_mismatch`) |
+| `GET /api/v1/servers/{id}/plugins/catalog?query=&source=&offset=` | recherche Modrinth et Hangar pour la version du serveur ; une erreur par source |
+| `GET /api/v1/servers/{id}/plugins/catalog/{source}/{projet}/versions` | versions compatibles, de la plus récente à la plus ancienne (404 `plugin_project_not_found`) |
+| `POST /api/v1/servers/{id}/plugins/install` | `{source, project_id, version_id}` : téléchargement vérifié par l'empreinte publiée (409 `plugin_already_installed`, `plugin_already_present` ; 422 `plugin_not_installable` ; 503 `checksum_mismatch`) |
+| `GET /api/v1/servers/{id}/plugins/updates` | versions plus récentes des plugins installés par MineControl, sans rien changer |
+| `POST /api/v1/servers/{id}/plugins/update` | `{file_name, version_id}` : remplace le jar, garde son état (409 `plugin_up_to_date`, `plugin_mismatch` ; 422 `plugin_not_from_catalogue`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
@@ -115,7 +123,7 @@ Alembic appliquées au démarrage avec copie préalable
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
 les créations et modifications de tables).
 
-Tables (révision `0005`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+Tables (révision `0006`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
 
 | Table | Contenu |
 |---|---|
@@ -125,6 +133,7 @@ Tables (révision `0005`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 | `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
 | `backups` | sauvegardes terminées : type, libellé, version, taille, nombre de fichiers, sha256 ([ADR 0018](adr/0018-sauvegardes.md)) |
 | `backup_schedules` | sauvegardes automatiques d'un serveur : intervalle et nombre gardé ; pas de ligne = désactivées |
+| `installed_plugins` | plugins installés depuis Modrinth ou Hangar : projet, version, fichier, taille, empreinte ([ADR 0020](adr/0020-plugins-paper.md)) |
 
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
 doublent les règles vérifiées par `ServerService` et `EventService`.
@@ -166,7 +175,7 @@ fermeture du client HTTP.
 
 | Module | Rôle |
 |---|---|
-| `services/downloads.py` | téléchargement vérifié commun (hôtes autorisés, taille, sha1/sha256, annulation) et renommage avec reprise |
+| `services/downloads.py` | téléchargement vérifié commun (hôtes autorisés, taille, sha1/sha256/sha512, annulation) et renommage avec reprise |
 | `services/server_files.py` | jar à installer (Mojang ou dernier build stable de Paper) et son installation atomique dans le dossier du serveur |
 | `services/server_creation.py` | vérifie une création auprès du catalogue et choisit la LTS Java |
 | `services/server_installs.py` | `ServerInstaller` : installations en arrière-plan (2 au plus), progression en mémoire |
@@ -190,6 +199,9 @@ fermeture du client HTTP.
 | `services/property_editor.py` | `PropertyEditor` : clés connues de `server.properties` (type, limites, catégorie), validation, clés gérées verrouillées ([ADR 0019](adr/0019-configuration-et-fichiers.md)) |
 | `services/file_browser.py` | chemins vérifiés (`locate` : noms, liens, confinement), liste d'un dossier, lecture d'un fichier texte avec son encodage |
 | `services/file_manager.py` | `FileManager` : écriture sur la version lue, envoi, dossiers, renommage, suppression sans suivre les liens ; fichiers protégés, mondes en lecture seule serveur en marche |
+| `services/plugins.py` | `PluginManager` : jars de `plugins/`, descripteur lu en YAML `BaseLoader`, activation par renommage, suppression confirmée ([ADR 0020](adr/0020-plugins-paper.md)) |
+| `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar, versions compatibles, adresses de téléchargement vérifiées ; rien en cache |
+| `services/plugin_installer.py` | `PluginInstaller` : installation et mise à jour vérifiées par l'empreinte publiée, vérification des mises à jour, table `installed_plugins` |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -223,6 +235,12 @@ changements sont pris en compte au prochain démarrage, sauf pour les mondes,
 en lecture seule tant que le serveur n'est pas arrêté. Chaque écriture prend
 le verrou des sauvegardes.
 
+Les plugins ([ADR 0020](adr/0020-plugins-paper.md)) ne concernent que Paper.
+Ils viennent de Modrinth ou de Hangar, sont téléchargés dans `cache/uploads`
+puis vérifiés par l'empreinte publiée avant d'entrer dans `plugins/`. Les
+mises à jour sont seulement proposées : l'utilisateur choisit de les
+appliquer.
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -235,7 +253,7 @@ MineControl/
                               server.jar, server.properties, eula.txt (si acceptée),
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
-  cache/uploads/              fichiers en cours d'envoi (vidé au démarrage)
+  cache/uploads/              envois et plugins en cours de téléchargement (vidé au démarrage)
   runtimes/<id>/              Java Temurin installés par MineControl
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
   logs/
@@ -253,13 +271,19 @@ pointent hors du dossier autorisé.
   - en-tête `Host` hors adresses locales → 400 (contre le DNS rebinding) ;
   - `Origin` différente de MineControl ou de Vite → 403 (contre les requêtes
     d'autres sites, WebSockets compris).
-- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper et Adoptium (liste
+- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Adoptium, Modrinth et Hangar (liste
   fermée, redirections comprises), réponses limitées à 16 Mo et validées par
   Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec
   vérification de la taille et du sha256 ; leur extraction est protégée contre
   la traversée de chemin et les archives démesurées. Les jars des serveurs ne
   viennent que de `piston-data.mojang.com`, `launcher.mojang.com` et
   `fill-data.papermc.io`, vérifiés par sha1 ou sha256.
+- Plugins : recherche sur `api.modrinth.com` et `hangar.papermc.io` ; fichiers
+  seulement depuis `cdn.modrinth.com` et `hangarcdn.papermc.io`, vérifiés par
+  le sha512 ou le sha256 publié. Une version sans empreinte (hébergée
+  ailleurs) n'est jamais installée. Le descripteur d'un jar est lu sans rien
+  exécuter (YAML `BaseLoader`, 256 Kio au plus). L'interface ne charge aucune
+  image depuis ces sites.
 - Rien de ce qui est téléchargé ou détecté n'est exécuté par MineControl à
   l'installation. Les serveurs ne sont lancés qu'à la demande de
   l'utilisateur, avec un Java géré, et seulement après qu'il a accepté l'EULA.
@@ -309,7 +333,8 @@ pointent hors du dossier autorisé.
   recherche, un défilement qui se met en pause quand on remonte, et la saisie
   des commandes avec l'historique ↑/↓. Elle montre aussi ses mesures : tuiles
   (processeur, mémoire, joueurs, durée, TPS) et graphiques de la dernière
-  heure, un par mesure. Le tableau de bord additionne ce qu'utilisent les
+  heure, un par mesure. Ses sections Joueurs, Sauvegardes, Réglages,
+  Plugins (serveurs Paper) et Fichiers suivent. Le tableau de bord additionne ce qu'utilisent les
   serveurs en marche et donne l'état de chacun ; un serveur pas encore mesuré
   est signalé, jamais compté pour zéro. Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.

@@ -19,6 +19,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -34,6 +35,7 @@ MAX_COMMAND_LENGTH = 1000  # one console command, as typed by the user
 MAX_BACKUP_LABEL_LENGTH = 100
 BACKUP_INTERVALS_HOURS = (1, 6, 12, 24)
 MAX_BACKUPS_KEPT = 50
+PLUGIN_DIGEST_ALGORITHMS = ("sha256", "sha512")
 
 
 class ServerSoftware(StrEnum):
@@ -75,6 +77,11 @@ class BackupKind(StrEnum):
     MANUAL = "manual"  # asked by the user: never deleted automatically
     AUTOMATIC = "automatic"  # by the schedule, pruned by its retention
     PRE_RESTORE = "pre_restore"  # the server as it was before a restore
+
+
+class PluginSource(StrEnum):
+    MODRINTH = "modrinth"
+    HANGAR = "hangar"
 
 
 class EventLevel(StrEnum):
@@ -154,6 +161,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     backup_schedule: Mapped["BackupSchedule | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    installed_plugins: Mapped[list["InstalledPlugin"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -298,3 +308,45 @@ class BackupSchedule(Base):
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
         self.updated_at = kwargs.get("updated_at", utc_now())  # type: ignore[assignment]
+
+
+class InstalledPlugin(Base):
+    """A plugin MineControl downloaded from a catalogue and verified (ADR 0020).
+
+    Its jar is ``plugins/<file_name>``, or ``<file_name>.disabled``; a jar
+    added by hand has no row. The digest is the one the source published, and
+    the jar matched it when it was installed.
+    """
+
+    __tablename__ = "installed_plugins"
+    __table_args__ = (
+        # Column order gives distinct constraint names (uq_<table>_<first column>).
+        UniqueConstraint("project_id", "source", "server_id"),
+        UniqueConstraint("file_name", "server_id"),
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+        CheckConstraint(
+            f"algorithm IN ({', '.join(repr(name) for name in PLUGIN_DIGEST_ALGORITHMS)})",
+            name="algorithm_known",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    source: Mapped[PluginSource] = mapped_column(_enum(PluginSource, "source"))
+    project_id: Mapped[str] = mapped_column(String(64))  # Modrinth id, or Hangar slug
+    project_name: Mapped[str] = mapped_column(String(200))
+    version_id: Mapped[str] = mapped_column(String(100))
+    version_name: Mapped[str] = mapped_column(String(100))
+    # NOCASE: Windows file names ignore case.
+    file_name: Mapped[str] = mapped_column(String(255, collation="NOCASE"))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    algorithm: Mapped[str] = mapped_column(String(10))
+    digest: Mapped[str] = mapped_column(String(128))
+    installed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="installed_plugins")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.id = kwargs.get("id", _new_id())  # type: ignore[assignment]
+        self.installed_at = kwargs.get("installed_at", utc_now())  # type: ignore[assignment]

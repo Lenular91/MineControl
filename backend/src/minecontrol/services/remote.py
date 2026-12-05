@@ -23,14 +23,21 @@ import httpx2
 from minecontrol import __version__
 from minecontrol.core.paths import resolve_within
 from minecontrol.db.types import utc_now
-from minecontrol.services.errors import UnavailableError
+from minecontrol.services.errors import ServiceError, UnavailableError
 
 logger = logging.getLogger(__name__)
 
 # PaperMC requires an identifying User-Agent with a contact URL.
 USER_AGENT = f"MineControl/{__version__} (https://github.com/Lenular91/MineControl)"
 TRUSTED_HOSTS = frozenset(
-    {"piston-meta.mojang.com", "launchermeta.mojang.com", "fill.papermc.io", "api.adoptium.net"}
+    {
+        "piston-meta.mojang.com",
+        "launchermeta.mojang.com",
+        "fill.papermc.io",
+        "api.adoptium.net",
+        "api.modrinth.com",  # plugin catalogue (ADR 0020)
+        "hangar.papermc.io",  # plugin catalogue (ADR 0020)
+    }
 )
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 _KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
@@ -136,10 +143,16 @@ class RemoteJson:
         self.cache.write(key, data, now)
         return CachedJson(data, now, stale=False)
 
-    def _download(self, url: str, sha1: str | None) -> Any:
+    def fetch(self, url: str, *, missing: ServiceError) -> Any:
+        """A fresh download, never cached (search results); ``missing`` is raised on 404."""
+        return self._download(url, None, missing=missing)
+
+    def _download(self, url: str, sha1: str | None, *, missing: ServiceError | None = None) -> Any:
         check_trusted_url(url)
         try:
             with self.client.stream("GET", url) as response:
+                if missing is not None and response.status_code == 404:
+                    raise missing
                 response.raise_for_status()
                 # Redirects must stay on trusted HTTPS hosts too.
                 check_trusted_url(str(response.url))

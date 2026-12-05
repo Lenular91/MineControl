@@ -294,7 +294,7 @@ test("a failed installation can be retried", async ({ page }) => {
   await next(page).click();
   await page.getByRole("button", { name: "Créer le serveur" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("empreinte SHA-256 incorrecte");
+  await expect(page.getByRole("alert")).toContainText("ne correspond pas à l'empreinte publiée");
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByText("Le serveur « Test » est installé.")).toBeVisible();
 });

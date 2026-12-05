@@ -1,0 +1,474 @@
+"""The plugin catalogue: Modrinth and Hangar, for Paper (ADR 0020).
+
+- Modrinth (``api.modrinth.com/v2``): projects of type ``plugin`` for the
+  ``paper``, ``spigot`` or ``bukkit`` loaders (Paper runs all three), for the
+  server's Minecraft version. Files on ``cdn.modrinth.com``, with a sha512.
+- Hangar (``hangar.papermc.io/api/v1``), PaperMC's own repository: projects
+  and versions for the ``PAPER`` platform and the server's version. Files on
+  ``hangarcdn.papermc.io``, with a sha256. A version only hosted elsewhere
+  (``externalUrl``) cannot be checked: it is listed, never installed.
+- Nothing is cached: searches differ every time and are made on demand. Each
+  source answers on its own: one being down does not hide the other.
+"""
+
+import json
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
+from urllib.parse import quote, urlencode
+
+import httpx2
+from pydantic import BaseModel, ValidationError
+
+from minecontrol.db.models import PluginSource
+from minecontrol.services.errors import NotFoundError, ServiceError, UnavailableError
+from minecontrol.services.remote import RemoteJson
+
+MODRINTH_API = "https://api.modrinth.com/v2"
+HANGAR_API = "https://hangar.papermc.io/api/v1"
+DOWNLOAD_HOSTS = frozenset({"cdn.modrinth.com", "hangarcdn.papermc.io"})
+MODRINTH_LOADERS = ("paper", "spigot", "bukkit")
+PAGE_SIZE = 20  # Hangar allows at most 25 per page
+MAX_QUERY_LENGTH = 100
+PROJECT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+_DIGESTS = {"sha512": re.compile(r"[0-9a-f]{128}"), "sha256": re.compile(r"[0-9a-f]{64}")}
+
+logger = logging.getLogger(__name__)
+
+
+class VersionChannel(StrEnum):
+    RELEASE = "release"
+    BETA = "beta"
+    ALPHA = "alpha"  # alpha, snapshot, or any other pre-release channel
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogProject:
+    source: PluginSource
+    project_id: str  # Modrinth id, or Hangar slug
+    name: str
+    description: str
+    author: str
+    downloads: int
+    icon_url: str | None
+    page_url: str
+    updated: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class SourceResult:
+    source: PluginSource
+    projects: list[CatalogProject] = field(default_factory=list)
+    total: int = 0
+    error_code: str | None = None  # this source could not be searched
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogDependency:
+    name: str
+    project_id: str | None  # in the same source, when known
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogFile:
+    name: str
+    url: str
+    size: int
+    algorithm: Literal["sha256", "sha512"]  # Hangar, Modrinth
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogVersion:
+    source: PluginSource
+    project_id: str
+    version_id: str  # Modrinth version id, or Hangar version name
+    name: str
+    channel: VersionChannel
+    published: datetime
+    file: CatalogFile | None  # None: hosted elsewhere, cannot be verified
+    external_url: str | None
+    dependencies: list[CatalogDependency]  # required ones only
+
+
+def page_url(source: PluginSource, project_id: str, owner: str | None = None) -> str:
+    if source is PluginSource.MODRINTH:
+        return f"https://modrinth.com/plugin/{quote(project_id)}"
+    return f"https://hangar.papermc.io/{quote(owner or '')}/{quote(project_id)}"
+
+
+def check_project_id(project_id: str) -> str:
+    if not PROJECT_ID.fullmatch(project_id):
+        raise NotFoundError("plugin_project_not_found", f"No plugin {project_id[:64]!r}.")
+    return project_id
+
+
+def _file(
+    name: str, url: str, size: int, algorithm: Literal["sha256", "sha512"], digest: str
+) -> CatalogFile | None:
+    """A file MineControl can download and verify; None if its digest is unusable."""
+    digest = digest.lower()
+    if size <= 0 or not _DIGESTS[algorithm].fullmatch(digest):
+        return None
+    return CatalogFile(name, _download_url(url), size, algorithm, digest)
+
+
+def _download_url(url: str) -> str:
+    parsed = httpx2.URL(url)
+    if parsed.scheme != "https" or parsed.host not in DOWNLOAD_HOSTS:
+        raise UnavailableError("source_invalid", f"Untrusted download URL: {url[:200]}")
+    return url
+
+
+# ------------------------------------------------------------------ raw documents
+
+
+class _ModrinthHit(BaseModel):
+    project_id: str
+    slug: str | None = None
+    title: str
+    description: str = ""
+    author: str = ""
+    downloads: int = 0
+    icon_url: str | None = None
+    date_modified: datetime | None = None
+
+
+class _ModrinthSearch(BaseModel):
+    hits: list[_ModrinthHit]
+    total_hits: int
+
+
+class _ModrinthHashes(BaseModel):
+    sha512: str
+
+
+class _ModrinthFile(BaseModel):
+    url: str
+    filename: str
+    primary: bool = False
+    size: int
+    hashes: _ModrinthHashes
+
+
+class _ModrinthDependency(BaseModel):
+    project_id: str | None = None
+    file_name: str | None = None
+    dependency_type: str
+
+
+class _ModrinthVersion(BaseModel):
+    id: str
+    project_id: str
+    name: str
+    version_number: str
+    version_type: str
+    status: str = "listed"
+    date_published: datetime
+    files: list[_ModrinthFile]
+    dependencies: list[_ModrinthDependency] = []
+
+
+class _ModrinthProject(BaseModel):
+    id: str
+    title: str
+
+
+class _HangarNamespace(BaseModel):
+    owner: str
+    slug: str
+
+
+class _HangarStats(BaseModel):
+    downloads: int = 0
+
+
+class _HangarProject(BaseModel):
+    name: str
+    namespace: _HangarNamespace
+    description: str = ""
+    stats: _HangarStats = _HangarStats()
+    avatarUrl: str | None = None  # noqa: N815 - Hangar's field name
+    lastUpdated: datetime | None = None  # noqa: N815
+
+
+class _HangarPagination(BaseModel):
+    count: int
+
+
+class _HangarSearch(BaseModel):
+    pagination: _HangarPagination
+    result: list[_HangarProject]
+
+
+class _HangarFileInfo(BaseModel):
+    name: str
+    sizeBytes: int  # noqa: N815
+    sha256Hash: str  # noqa: N815
+
+
+class _HangarDownload(BaseModel):
+    fileInfo: _HangarFileInfo | None = None  # noqa: N815
+    externalUrl: str | None = None  # noqa: N815
+    downloadUrl: str | None = None  # noqa: N815
+
+
+class _HangarDependency(BaseModel):
+    name: str
+    required: bool = True
+    projectId: int | None = None  # noqa: N815
+    externalUrl: str | None = None  # noqa: N815
+
+
+class _HangarChannel(BaseModel):
+    name: str
+
+
+class _HangarVersion(BaseModel):
+    name: str
+    createdAt: datetime  # noqa: N815
+    channel: _HangarChannel
+    downloads: dict[str, _HangarDownload] = {}
+    pluginDependencies: dict[str, list[_HangarDependency]] = {}  # noqa: N815
+
+
+class _HangarVersions(BaseModel):
+    result: list[_HangarVersion]
+
+
+def _parse[M: BaseModel](model: type[M], data: Any, source: PluginSource) -> M:
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        raise UnavailableError(
+            "source_invalid", f"{source.value} sent an unexpected response."
+        ) from exc
+
+
+# ------------------------------------------------------------------ catalogue
+
+
+def _channel(name: str) -> VersionChannel:
+    lowered = name.casefold()
+    if lowered == "release":
+        return VersionChannel.RELEASE
+    if lowered == "beta":
+        return VersionChannel.BETA
+    return VersionChannel.ALPHA
+
+
+class PluginCatalog:
+    def __init__(self, remote: RemoteJson) -> None:
+        self.remote = remote
+
+    def _get(self, url: str, project_id: str | None = None) -> Any:
+        missing = NotFoundError(
+            "plugin_project_not_found", f"No plugin {project_id or ''!r} in this source."
+        )
+        return self.remote.fetch(url, missing=missing)
+
+    # -------------------------------------------------------------- search
+
+    def search(
+        self, query: str, minecraft_version: str, *, sources: list[PluginSource], offset: int = 0
+    ) -> list[SourceResult]:
+        """One result per source; a source that fails reports its error code."""
+        query = query.strip()[:MAX_QUERY_LENGTH]
+        results: list[SourceResult] = []
+        for source in sources:
+            search = (
+                self._search_modrinth if source is PluginSource.MODRINTH else self._search_hangar
+            )
+            try:
+                results.append(search(query, minecraft_version, offset))
+            except ServiceError as exc:
+                logger.warning("Plugin search on %s failed: %s", source.value, exc.code)
+                results.append(SourceResult(source, error_code=exc.code))
+        return results
+
+    def _search_modrinth(self, query: str, version: str, offset: int) -> SourceResult:
+        facets = [
+            ["project_type:plugin"],
+            [f"categories:{loader}" for loader in MODRINTH_LOADERS],
+            [f"versions:{version}"],
+        ]
+        params = {
+            "query": query,
+            "facets": json.dumps(facets),
+            "index": "relevance" if query else "downloads",
+            "limit": str(PAGE_SIZE),
+            "offset": str(offset),
+        }
+        data = _parse(
+            _ModrinthSearch,
+            self._get(f"{MODRINTH_API}/search?{urlencode(params)}"),
+            PluginSource.MODRINTH,
+        )
+        projects = [
+            CatalogProject(
+                source=PluginSource.MODRINTH,
+                project_id=hit.project_id,
+                name=hit.title,
+                description=hit.description,
+                author=hit.author,
+                downloads=hit.downloads,
+                icon_url=hit.icon_url,
+                page_url=page_url(PluginSource.MODRINTH, hit.slug or hit.project_id),
+                updated=hit.date_modified,
+            )
+            for hit in data.hits
+            if PROJECT_ID.fullmatch(hit.project_id)
+        ]
+        return SourceResult(PluginSource.MODRINTH, projects, data.total_hits)
+
+    def _search_hangar(self, query: str, version: str, offset: int) -> SourceResult:
+        params = {
+            "platform": "PAPER",
+            "version": version,
+            "limit": str(PAGE_SIZE),
+            "offset": str(offset),
+        }
+        if query:
+            params["query"] = query
+        else:
+            params["sort"] = "downloads"
+        data = _parse(
+            _HangarSearch,
+            self._get(f"{HANGAR_API}/projects?{urlencode(params)}"),
+            PluginSource.HANGAR,
+        )
+        projects = [
+            CatalogProject(
+                source=PluginSource.HANGAR,
+                project_id=project.namespace.slug,
+                name=project.name,
+                description=project.description,
+                author=project.namespace.owner,
+                downloads=project.stats.downloads,
+                icon_url=project.avatarUrl,
+                page_url=page_url(
+                    PluginSource.HANGAR, project.namespace.slug, project.namespace.owner
+                ),
+                updated=project.lastUpdated,
+            )
+            for project in data.result
+            if PROJECT_ID.fullmatch(project.namespace.slug)
+        ]
+        return SourceResult(PluginSource.HANGAR, projects, data.pagination.count)
+
+    # -------------------------------------------------------------- versions
+
+    def versions(
+        self, source: PluginSource, project_id: str, minecraft_version: str
+    ) -> list[CatalogVersion]:
+        """Versions for Paper and this Minecraft version, newest first."""
+        check_project_id(project_id)
+        if source is PluginSource.MODRINTH:
+            return self._modrinth_versions(project_id, minecraft_version)
+        return self._hangar_versions(project_id, minecraft_version)
+
+    def _modrinth_versions(self, project_id: str, version: str) -> list[CatalogVersion]:
+        params = {
+            "loaders": json.dumps(list(MODRINTH_LOADERS)),
+            "game_versions": json.dumps([version]),
+            "include_changelog": "false",
+        }
+        raw = self._get(
+            f"{MODRINTH_API}/project/{quote(project_id)}/version?{urlencode(params)}", project_id
+        )
+        if not isinstance(raw, list):
+            raise UnavailableError("source_invalid", "modrinth sent an unexpected response.")
+        parsed = [_parse(_ModrinthVersion, item, PluginSource.MODRINTH) for item in raw]
+        listed = [item for item in parsed if item.status == "listed"]
+        required = {
+            dependency.project_id
+            for item in listed
+            for dependency in item.dependencies
+            if dependency.dependency_type == "required" and dependency.project_id
+        }
+        names = self._modrinth_names(required)
+        versions = [self._modrinth_version(item, names) for item in listed]
+        return sorted(versions, key=lambda item: item.published, reverse=True)
+
+    def _modrinth_names(self, project_ids: set[str]) -> dict[str, str]:
+        ids = sorted(project_id for project_id in project_ids if PROJECT_ID.fullmatch(project_id))
+        if not ids:
+            return {}
+        raw = self._get(f"{MODRINTH_API}/projects?{urlencode({'ids': json.dumps(ids)})}")
+        if not isinstance(raw, list):
+            return {}
+        projects = [_parse(_ModrinthProject, item, PluginSource.MODRINTH) for item in raw]
+        return {project.id: project.title for project in projects}
+
+    @staticmethod
+    def _modrinth_version(item: _ModrinthVersion, names: dict[str, str]) -> CatalogVersion:
+        jars = [file for file in item.files if file.filename.casefold().endswith(".jar")]
+        chosen = next((file for file in jars if file.primary), jars[0] if jars else None)
+        file = (
+            _file(chosen.filename, chosen.url, chosen.size, "sha512", chosen.hashes.sha512)
+            if chosen is not None
+            else None
+        )
+        dependencies = [
+            CatalogDependency(
+                name=names.get(dependency.project_id or "", dependency.file_name or "?"),
+                project_id=dependency.project_id,
+            )
+            for dependency in item.dependencies
+            if dependency.dependency_type == "required"
+        ]
+        return CatalogVersion(
+            source=PluginSource.MODRINTH,
+            project_id=item.project_id,
+            version_id=item.id,
+            name=item.version_number,
+            channel=_channel(item.version_type),
+            published=item.date_published,
+            file=file,
+            external_url=None,
+            dependencies=dependencies,
+        )
+
+    def _hangar_versions(self, project_id: str, version: str) -> list[CatalogVersion]:
+        params = {"platform": "PAPER", "platformVersion": version, "limit": "25", "offset": "0"}
+        data = _parse(
+            _HangarVersions,
+            self._get(
+                f"{HANGAR_API}/projects/{quote(project_id)}/versions?{urlencode(params)}",
+                project_id,
+            ),
+            PluginSource.HANGAR,
+        )
+        versions: list[CatalogVersion] = []
+        for item in data.result:
+            download = item.downloads.get("PAPER")
+            if download is None:
+                continue
+            file = None
+            if download.downloadUrl and download.fileInfo is not None:
+                info = download.fileInfo
+                file = _file(
+                    info.name, download.downloadUrl, info.sizeBytes, "sha256", info.sha256Hash
+                )
+            dependencies = [
+                CatalogDependency(name=dependency.name, project_id=None)
+                for dependency in item.pluginDependencies.get("PAPER", [])
+                if dependency.required
+            ]
+            versions.append(
+                CatalogVersion(
+                    source=PluginSource.HANGAR,
+                    project_id=project_id,
+                    version_id=item.name,
+                    name=item.name,
+                    channel=_channel(item.channel.name),
+                    published=item.createdAt,
+                    file=file,
+                    external_url=download.externalUrl if file is None else None,
+                    dependencies=dependencies,
+                )
+            )
+        return sorted(versions, key=lambda item: item.published, reverse=True)

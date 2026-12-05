@@ -1,11 +1,12 @@
 """Verified file downloads from a closed list of hosts.
 
-Shared by Java runtimes (GitHub) and server jars (Mojang, Paper):
+Shared by Java runtimes (GitHub), server jars (Mojang, Paper) and plugins
+(Modrinth, Hangar):
 
 - HTTPS only, to the hosts the caller trusts; redirects are followed by hand
   and each hop is checked, so a redirect can never leave that list;
 - the size is bounded by the size the source announced;
-- the checksum (SHA-1 or SHA-256, as published) is computed while streaming;
+- the checksum (SHA-1, SHA-256 or SHA-512, as published) is computed while streaming;
 - the download can be cancelled between chunks.
 
 Nothing downloaded is executed here.
@@ -31,7 +32,7 @@ CHUNK_SIZE = 1024 * 1024
 RENAME_ATTEMPTS = 20
 RENAME_DELAY_SECONDS = 0.25  # up to 5 s
 
-HashAlgorithm = Literal["sha1", "sha256"]
+HashAlgorithm = Literal["sha1", "sha256", "sha512"]
 DownloadProgress = Callable[[int, int], None]  # received, total bytes
 
 

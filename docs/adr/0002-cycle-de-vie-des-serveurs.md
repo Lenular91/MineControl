@@ -13,6 +13,7 @@ lui, ce qui impose de se reconnecter à leur console.
 ## Décision
 
 Option A.
+
 - **Arrêt normal de MineControl :** le backend envoie `stop` à chaque serveur
   actif et attend qu'il se termine avant de quitter. Le crochet prévu est la
   phase d'arrêt du `lifespan`.

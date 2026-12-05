@@ -11,6 +11,7 @@ import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
+import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
@@ -86,6 +87,7 @@ export function ServerPage() {
       <ServerPlayers key={`players-${server.id}`} server={server} />
       <ServerBackups key={`backups-${server.id}`} server={server} />
       <ServerSettings key={`settings-${server.id}`} server={server} />
+      <ServerPlugins key={`plugins-${server.id}`} server={server} />
       <ServerFiles key={`files-${server.id}`} server={server} />
       <ServerMetricCharts serverId={server.id} />
     </div>

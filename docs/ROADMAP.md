@@ -78,4 +78,11 @@
   - [x] 4. Écriture : édition sur la version lue, envoi, dossiers, renommage, suppression confirmée
   - [x] 5. Page serveur : section Fichiers
   - [x] 6. Documentation et ADR 0019
-- [ ] Phase 13 : Plugins (Paper)
+- [x] **Phase 13 : Plugins (Paper)** (branche `phase-13/plugins`) ([ADR 0020](adr/0020-plugins-paper.md))
+  - [x] 1. Liste des plugins (`plugin.yml`, `paper-plugin.yml`), activation, désactivation, suppression confirmée
+  - [x] 2. Catalogue : recherche dans Modrinth et Hangar, versions compatibles
+  - [x] 3. Installation vérifiée par l'empreinte publiée, table `installed_plugins`, dépendances signalées
+  - [x] 4. Mises à jour vérifiées et proposées, jamais automatiques
+  - [x] 5. Page serveur : section Plugins
+  - [x] 6. Documentation et ADR 0020
+- [ ] Plus tard : mods et modpacks (Fabric, NeoForge, Forge), une fois le Vanilla optimisé et propre
