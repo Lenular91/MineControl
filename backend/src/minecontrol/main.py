@@ -21,6 +21,7 @@ from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.catalog import MojangCatalog
+from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
     )
     await run_in_threadpool(app.state.orphans.scan)
+    app.state.console = ConsoleHub()
     app.state.processes = ProcessManager(
         database,
         layout,
@@ -92,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         http_client,
         lambda version_id: MojangCatalog(app.state.remote).version(version_id).version,
         system_memory_mb=psutil.virtual_memory().total // 2**20,
+        console=app.state.console,
     )
     try:
         yield
