@@ -201,6 +201,17 @@ export function useCreateServer() {
   });
 }
 
+export type ServerUpdate = components["schemas"]["ServerUpdateRequest"];
+
+/** Changes a stopped server's configuration; fields left out stay as they are. */
+export function useUpdateServer(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (request: ServerUpdate) => sendJson<ServerItem>("PATCH", `/api/v1/servers/${serverId}`, request),
+    onSuccess: changed,
+  });
+}
+
 /** Polls the installation of a server's files until it ends. */
 export function useServerInstall(serverId: string) {
   const changed = useServersChanged();

@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { OtherProperties } from "@/features/servers/settings/OtherProperties";
 import { PropertyField } from "@/features/servers/settings/PropertyField";
+import { ServerConfiguration } from "@/features/servers/settings/ServerConfiguration";
 import { CATEGORIES, CATEGORY_LABELS } from "@/features/servers/settings/propertyLabels";
 import {
   EMPTY_DRAFT,
@@ -41,7 +42,7 @@ function ManagedList({ items }: { items: PropertyItem[] }) {
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         MineControl écrit ces réglages à chaque démarrage : modifiez le port, les joueurs, le mode de jeu, la difficulté
-        et le message dans la configuration du serveur.
+        et le message dans « Configuration », plus haut.
       </p>
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         {items.map((item) => (
@@ -220,8 +221,18 @@ function SettingsForm({ server, properties }: SettingsFormProps) {
   );
 }
 
-/** The server's server.properties as a form; changes apply at its next start. */
+/** The server's configuration, then its server.properties; changes apply at its next start. */
 export function ServerSettings({ server }: { server: ServerItem }) {
+  return (
+    <div className="min-w-0 space-y-4">
+      <ServerConfiguration server={server} />
+      <PropertiesCard server={server} />
+    </div>
+  );
+}
+
+/** The server's server.properties as a form. */
+function PropertiesCard({ server }: { server: ServerItem }) {
   const properties = useServerProperties(server.id);
   let content: ReactNode;
   if (server.install_state !== "installed") {

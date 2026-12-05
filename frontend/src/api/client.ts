@@ -46,7 +46,7 @@ export async function getJson<T>(path: ApiPath, signal?: AbortSignal): Promise<T
 
 /** POST or DELETE on the backend; resolves to undefined for 204 No Content. */
 export async function sendJson<T = undefined>(
-  method: "POST" | "PUT" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: ApiPath,
   payload?: unknown,
 ): Promise<T> {
