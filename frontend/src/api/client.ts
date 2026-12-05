@@ -46,7 +46,7 @@ export async function getJson<T>(path: ApiPath, signal?: AbortSignal): Promise<T
 
 /** POST or DELETE on the backend; resolves to undefined for 204 No Content. */
 export async function sendJson<T = undefined>(
-  method: "POST" | "DELETE",
+  method: "POST" | "PUT" | "DELETE",
   path: ApiPath,
   payload?: unknown,
 ): Promise<T> {
@@ -121,6 +121,22 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_ip_address: "Saisissez une adresse IPv4, par exemple 203.0.113.7.",
   invalid_reason: "La raison tient sur une ligne et fait au plus 200 caractères.",
   invalid_player_action: "Cette action ne prend pas ce paramètre.",
+  backup_running: "Une sauvegarde ou une restauration de ce serveur est déjà en cours.",
+  backup_not_found: "Cette sauvegarde n'existe plus.",
+  backup_file_missing: "L'archive de cette sauvegarde est introuvable.",
+  backup_in_use: "L'archive est utilisée par un autre programme : réessayez plus tard.",
+  backup_corrupted: "L'archive est abîmée ou a été modifiée : elle ne peut pas être restaurée.",
+  backup_version_mismatch: "Cette sauvegarde vient d'une autre version de Minecraft.",
+  backup_write_failed: "L'archive n'a pas pu être écrite sur le disque.",
+  backup_failed: "La sauvegarde a échoué.",
+  restore_failed: "La restauration a échoué.",
+  restore_write_failed: "Les fichiers restaurés n'ont pas pu être écrits.",
+  insufficient_disk_space: "Pas assez d'espace libre sur le disque.",
+  server_files_changed: "Un fichier du serveur a disparu pendant la sauvegarde : réessayez.",
+  save_not_confirmed: "Le serveur n'a pas confirmé l'enregistrement de ses mondes : voir sa console.",
+  server_stopped: "Le serveur s'est arrêté pendant la sauvegarde : réessayez.",
+  invalid_backup_interval: "Choisissez un intervalle de 1, 6, 12 ou 24 heures.",
+  invalid_backup_keep: "Gardez entre 1 et 50 sauvegardes.",
   console_unavailable:
     "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
