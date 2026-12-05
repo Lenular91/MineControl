@@ -1,4 +1,8 @@
+import { TerminalSquare } from "lucide-react";
+import { Link } from "react-router";
+
 import { isFinished, useServerInstall, type ServerItem } from "@/api/queries";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progressing } from "@/features/servers/create/InstallStep";
 import { ServerActions } from "@/features/servers/ServerActions";
@@ -12,7 +16,8 @@ function InstallInProgress({ serverId }: { serverId: string }) {
   return <Progressing job={install.data} />;
 }
 
-export function ServerCard({ server }: { server: ServerItem }) {
+/** ``linked``: shows the way to the server's page (not on that page itself). */
+export function ServerCard({ server, linked = true }: { server: ServerItem; linked?: boolean }) {
   const rows: [string, string][] = [
     [
       "Logiciel",
@@ -41,7 +46,13 @@ export function ServerCard({ server }: { server: ServerItem }) {
     <Card aria-label={`Serveur ${server.name}`} role="article" className="gap-4">
       <CardHeader className="flex flex-row items-start justify-between gap-2">
         <CardTitle className="min-w-0 truncate" title={server.name}>
-          {server.name}
+          {linked ? (
+            <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
+              {server.name}
+            </Link>
+          ) : (
+            server.name
+          )}
         </CardTitle>
         <ServerStatusBadge server={server} />
       </CardHeader>
@@ -55,6 +66,14 @@ export function ServerCard({ server }: { server: ServerItem }) {
           ))}
         </dl>
         {server.install_state === "installing" && <InstallInProgress serverId={server.id} />}
+        {linked && server.install_state === "installed" && (
+          <Button asChild variant="outline" size="sm" className="w-full">
+            <Link to={`/servers/${server.id}`}>
+              <TerminalSquare />
+              Console
+            </Link>
+          </Button>
+        )}
       </CardContent>
       <CardFooter className="border-t pt-4 [.border-t]:pt-4">
         <div className="w-full">
