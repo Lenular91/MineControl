@@ -315,3 +315,18 @@ export function useSendCommand(serverId: string) {
     },
   });
 }
+
+export type ServerMetrics = components["schemas"]["ServerMetricsResponse"];
+export type MetricSample = components["schemas"]["MetricSampleResponse"];
+
+/** The backend measures every 5 s: follow at the same pace. */
+export const METRICS_REFRESH_MS = 5_000;
+
+/** CPU, memory and players of one server, with the last hour. */
+export function useServerMetrics(serverId: string) {
+  return useQuery({
+    queryKey: ["server-metrics", serverId],
+    queryFn: ({ signal }) => getJson<ServerMetrics>(`/api/v1/servers/${serverId}/metrics`, signal),
+    refetchInterval: METRICS_REFRESH_MS,
+  });
+}

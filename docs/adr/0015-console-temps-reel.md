@@ -3,6 +3,8 @@
 - **Statut** : acceptée, implémentée (phase 8) — 2026-12-05
 - **Précise** : [ADR 0010](0010-processus-java-sous-windows.md) (sortie et
   entrée standard des processus Java)
+- **Précisée par** : [ADR 0016](0016-monitoring-des-serveurs.md) (joueurs
+  estimés d'après la console)
 
 ## Contexte
 

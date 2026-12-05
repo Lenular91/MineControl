@@ -59,6 +59,22 @@ async function mockBackend(
   await page.route("**/api/v1/servers", (route) =>
     route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
+    route.fulfill({
+      json: {
+        server_id: ID,
+        status: server.status,
+        live: false,
+        interval_seconds: 5,
+        uptime_seconds: null,
+        memory_max_bytes: 2048 * 2 ** 20,
+        max_players: 10,
+        players: null,
+        tps: null,
+        samples: [],
+      },
+    }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => {
     const request = route.request();
     const item = (command: string, id: number) => ({ id, command, sent_at: "2026-12-05T10:00:00Z" });
@@ -201,7 +217,7 @@ test("a stopped server shows its last log file, a new one invites to start it", 
     });
   });
   await page.goto(`/servers/${ID}`);
-  await expect(page.getByText("Serveur arrêté")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Console" }).getByText("Serveur arrêté")).toBeVisible();
   await expect(page.getByText("Dernière exécution, lue dans")).toBeVisible();
   await expect(output(page)).toContainText("Stopping server");
 });

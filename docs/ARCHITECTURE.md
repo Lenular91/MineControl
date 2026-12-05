@@ -68,7 +68,7 @@ start.cmd                    lancement utilisateur
 |---|---|
 | `GET /api/v1/health` | état du backend, version, durée de fonctionnement, état et révision de la base ; `status` vaut `degraded` si un composant échoue |
 | `GET /api/v1/system` | OS, CPU, mémoire, disque du dossier de données (mesures psutil) |
-| `GET /api/v1/servers` | serveurs configurés avec leur état réel (`status`, `process`), leur nombre et combien tournent |
+| `GET /api/v1/servers` | serveurs configurés avec leur état réel (`status`, `process` avec sa dernière mesure), leur nombre et combien tournent |
 | `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
 | `POST /api/v1/servers` | crée un serveur (201) puis installe ses fichiers en arrière-plan ; `accept_eula` n'est jamais vrai par défaut |
 | `GET`, `POST /api/v1/servers/{id}/install` | progression de l'installation ; nouvelle installation après un échec (202) |
@@ -79,6 +79,7 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/force-stop?confirm={nom}` | tue le processus, seulement si le backend le permet (`process.can_force_stop`) |
 | `POST /api/v1/servers/{id}/console/commands` | écrit une commande sur la console d'un serveur en marche ; `stop` l'arrête proprement (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_command`) |
 | `GET /api/v1/servers/{id}/console/commands` | historique des commandes, de la plus ancienne à la plus récente (200 au plus) |
+| `GET /api/v1/servers/{id}/metrics` | CPU, mémoire, joueurs (nombre, noms, exact ou estimé), durée de fonctionnement, maximum de Java, TPS (toujours vide) et dernière heure de mesures |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
@@ -157,6 +158,9 @@ fermeture du client HTTP.
 | `services/console.py` | `ConsoleHub` : 2 000 dernières lignes nettoyées et numérotées par serveur, réveil des lecteurs ; `ConsoleReader` : sortie en mémoire, sinon fin de `logs/latest.log` |
 | `services/console_commands.py` | validation d'une commande (une ligne, 1 000 caractères) et historique (200 par serveur) |
 | `services/orphans.py` | `OrphanManager` : orphelins trouvés au démarrage (PID + heure de création + `server.jar` + dossier), arrêt par MSMP ou forcé |
+| `services/msmp.py` | client MSMP : adresse et secret lus dans `server.properties`, vérification que le processus du serveur écoute bien sur le port, connexion gardée ouverte (`MsmpSession`), arrêt, liste des joueurs |
+| `services/metrics.py` | `MetricsSampler` : CPU et mémoire de chaque processus en marche toutes les 5 s, dernière heure en mémoire ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) |
+| `services/players.py` | joueurs connectés : MSMP (1.21.9+), sinon estimés d'après les lignes « joined/left the game » de la console |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -169,6 +173,10 @@ La console ([ADR 0015](adr/0015-console-temps-reel.md)) ne garde la sortie
 qu'en mémoire : pour un serveur qui n'a pas tourné depuis le lancement de
 MineControl, elle montre la fin de `logs/latest.log`. Les commandes passent
 par l'API REST, jamais par la WebSocket.
+
+Le monitoring ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) mesure les
+processus en marche toutes les 5 s et garde la dernière heure en mémoire. Rien
+n'est envoyé à la console pour compter les joueurs ; le TPS n'est pas mesuré.
 
 ## Données utilisateur
 
@@ -209,7 +217,8 @@ pointent hors du dossier autorisé.
   l'installation. Les serveurs ne sont lancés qu'à la demande de
   l'utilisateur, avec un Java géré, et seulement après qu'il a accepté l'EULA.
 - MSMP (gestion des serveurs 1.21.9+) n'écoute que sur 127.0.0.1, avec un
-  secret aléatoire par serveur. RCON n'est jamais activé.
+  secret aléatoire par serveur. Ce secret n'est envoyé que si c'est bien le
+  processus du serveur qui écoute sur le port. RCON n'est jamais activé.
 - MineControl ne modifie jamais le pare-feu : il l'explique et donne les
   commandes ([ADR 0014](adr/0014-creation-et-cycle-de-vie-des-serveurs.md)).
 - Actions destructrices (suppression, arrêt forcé) confirmées en répétant le
@@ -226,14 +235,19 @@ pointent hors du dossier autorisé.
   toutes les 3 s, `/servers` toutes les 5 s, `/health` et `/events` toutes
   les 10 s ; le catalogue est chargé une fois puis filtré dans le navigateur ;
   une installation (Java ou serveur) en cours est suivie chaque seconde, et
-  `/servers` aussi tant qu'un serveur démarre, s'arrête ou s'installe).
+  `/servers` aussi tant qu'un serveur démarre, s'arrête ou s'installe ; les
+  mesures d'un serveur, toutes les 5 s comme le backend).
 - **Serveurs** : assistant de création en trois étapes (`/servers/new` :
   version, réglages, confirmation avec l'EULA), puis suivi de l'installation.
   Chaque carte de `/servers` montre l'état réel et les seules actions possibles
   à ce moment. La page d'un serveur (`/servers/{id}`) montre sa console en
   direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une
   recherche, un défilement qui se met en pause quand on remonte, et la saisie
-  des commandes avec l'historique ↑/↓. Les types viennent du schéma
+  des commandes avec l'historique ↑/↓. Elle montre aussi ses mesures : tuiles
+  (processeur, mémoire, joueurs, durée, TPS) et graphiques de la dernière
+  heure, un par mesure. Le tableau de bord additionne ce qu'utilisent les
+  serveurs en marche et donne l'état de chacun ; un serveur pas encore mesuré
+  est signalé, jamais compté pour zéro. Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne

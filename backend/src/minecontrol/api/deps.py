@@ -17,6 +17,7 @@ from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
+from minecontrol.services.metrics import MetricsSampler
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.processes import ProcessManager
@@ -103,6 +104,11 @@ def get_console(request: Request) -> ConsoleHub:
     return console
 
 
+def get_metrics(request: Request) -> MetricsSampler:
+    metrics: MetricsSampler = request.app.state.metrics
+    return metrics
+
+
 def get_layout(request: Request) -> DataLayout:
     layout: DataLayout = request.app.state.layout
     return layout
@@ -113,8 +119,9 @@ def get_server_management(
     layout: Annotated[DataLayout, Depends(get_layout)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
     console: Annotated[ConsoleHub, Depends(get_console)],
+    metrics: Annotated[MetricsSampler, Depends(get_metrics)],
 ) -> ServerManagement:
-    return ServerManagement(service, layout, installer, console)
+    return ServerManagement(service, layout, installer, console, metrics)
 
 
 def get_lifecycle(
@@ -122,4 +129,4 @@ def get_lifecycle(
 ) -> Lifecycle:
     processes: ProcessManager = request.app.state.processes
     orphans: OrphanManager = request.app.state.orphans
-    return Lifecycle(service, processes, orphans)
+    return Lifecycle(service, processes, orphans, get_metrics(request))

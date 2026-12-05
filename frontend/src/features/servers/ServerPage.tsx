@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
+import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { SOFTWARE_LABELS } from "@/lib/labels";
 
@@ -73,10 +74,12 @@ export function ServerPage() {
           {SOFTWARE_LABELS[server.software]} {server.minecraft_version} · port {server.port}
         </p>
       </div>
+      <ServerMetricTiles serverId={server.id} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <ServerConsole key={server.id} server={server} />
         <ServerCard server={server} linked={false} />
       </div>
+      <ServerMetricCharts serverId={server.id} />
     </div>
   );
 }

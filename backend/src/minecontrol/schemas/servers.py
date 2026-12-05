@@ -15,7 +15,32 @@ from minecontrol.db.models import (
     ServerSoftware,
 )
 from minecontrol.services.java_runtimes import InstallPhase
-from minecontrol.services.lifecycle import ServerStatus, StatusView
+from minecontrol.services.lifecycle import LiveMetrics, ServerStatus, StatusView
+from minecontrol.services.players import PlayerSource
+
+
+class ProcessMetricsResponse(BaseModel):
+    """The last measure of this process (every 5 s; ADR 0016)."""
+
+    sampled_at: datetime
+    cpu_percent: float | None = Field(
+        description="Share of the whole machine (100 = every core); null on the first measure"
+    )
+    memory_bytes: int = Field(description="Resident memory of the Java process")
+    players_online: int | None = Field(description="null: unknown (orphan without MSMP)")
+    players_source: PlayerSource | None = Field(
+        description="msmp: exact; console: estimated from the console"
+    )
+
+    @classmethod
+    def build(cls, live: LiveMetrics) -> "ProcessMetricsResponse":
+        return cls(
+            sampled_at=live.sample.at,
+            cpu_percent=live.sample.cpu_percent,
+            memory_bytes=live.sample.memory_bytes,
+            players_online=len(live.players.names) if live.players else None,
+            players_source=live.players.source if live.players else None,
+        )
 
 
 class ProcessResponse(BaseModel):
@@ -30,6 +55,9 @@ class ProcessResponse(BaseModel):
     )
     graceful_stop_available: bool = Field(
         description="false for an orphan without the management protocol (before 1.21.9)"
+    )
+    metrics: ProcessMetricsResponse | None = Field(
+        description="null until the process has been measured once"
     )
 
 
@@ -87,6 +115,11 @@ class ServerResponse(BaseModel):
                     stop_requested_at=view.process.stop_requested_at,
                     can_force_stop=view.process.can_force_stop,
                     graceful_stop_available=view.process.graceful_stop_available,
+                    metrics=(
+                        ProcessMetricsResponse.build(view.process.metrics)
+                        if view.process.metrics
+                        else None
+                    ),
                 )
                 if view.process
                 else None

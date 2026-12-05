@@ -25,9 +25,11 @@ import os
 import re
 import threading
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Protocol
 
 from minecontrol.core.paths import DataLayout
 
@@ -95,6 +97,14 @@ class Subscription:
         self._event.set()
 
 
+class ConsoleListener(Protocol):
+    """Told about every run and line, from the thread reading the server."""
+
+    def begin(self, server_id: str) -> None: ...
+    def line(self, server_id: str, text: str) -> None: ...
+    def end(self, server_id: str) -> None: ...
+
+
 class _Console:
     def __init__(self, max_lines: int) -> None:
         self.run = 0
@@ -103,8 +113,11 @@ class _Console:
 
 
 class ConsoleHub:
-    def __init__(self, max_lines: int = MAX_LINES) -> None:
+    def __init__(
+        self, max_lines: int = MAX_LINES, listeners: Sequence[ConsoleListener] = ()
+    ) -> None:
         self.max_lines = max_lines
+        self.listeners = tuple(listeners)
         self._lock = threading.Lock()
         self._consoles: dict[str, _Console] = {}
         self._subscribers: dict[str, set[Subscription]] = {}
@@ -120,6 +133,8 @@ class ConsoleHub:
             console.lines.clear()
             console.live = True
             self._notify(server_id)
+        for listener in self.listeners:
+            listener.begin(server_id)
 
     def append(self, server_id: str, raw: str) -> ConsoleLine:
         with self._lock:
@@ -127,7 +142,9 @@ class ConsoleHub:
             self._next_seq += 1
             self._console(server_id).lines.append(line)
             self._notify(server_id)
-            return line
+        for listener in self.listeners:
+            listener.line(server_id, line.text)
+        return line
 
     def end(self, server_id: str) -> None:
         """The process exited; its output stays readable until the next run."""
@@ -136,6 +153,8 @@ class ConsoleHub:
             if console is not None:
                 console.live = False
                 self._notify(server_id)
+        for listener in self.listeners:
+            listener.end(server_id)
 
     def forget(self, server_id: str) -> None:
         """The server was deleted."""

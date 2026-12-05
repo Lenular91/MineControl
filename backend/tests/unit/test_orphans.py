@@ -17,7 +17,8 @@ from websockets.sync.server import ServerConnection, serve
 from minecontrol.db.models import ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
-from minecontrol.services.orphans import MsmpEndpoint, OrphanManager, msmp_endpoint, msmp_stop
+from minecontrol.services.msmp import MsmpEndpoint, msmp_endpoint, msmp_stop
+from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.server_properties import update_properties
 
 SECRET = "s" * 40
@@ -103,7 +104,7 @@ def _run(orphans: Orphans, server_id: str) -> ServerRun:
 def _with_msmp(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pretend the process listens on its management port (1.21.9+)."""
     monkeypatch.setattr(
-        "minecontrol.services.orphans._listening",
+        "minecontrol.services.orphans.listening_endpoint",
         lambda process, directory: MsmpEndpoint(25599, SECRET),
     )
 

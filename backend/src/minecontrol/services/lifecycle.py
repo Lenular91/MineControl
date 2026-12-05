@@ -19,7 +19,9 @@ from enum import StrEnum
 from minecontrol.db.models import ConsoleCommand
 from minecontrol.services.console_commands import ConsoleHistory, is_stop, normalize
 from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.metrics import MetricSample, MetricsSampler
 from minecontrol.services.orphans import OrphanManager
+from minecontrol.services.players import Players
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.servers import ServerService
 
@@ -33,6 +35,12 @@ class ServerStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class LiveMetrics:
+    sample: MetricSample
+    players: Players | None
+
+
+@dataclass(frozen=True, slots=True)
 class ProcessView:
     pid: int
     started_at: datetime
@@ -40,6 +48,7 @@ class ProcessView:
     stop_requested_at: datetime | None
     can_force_stop: bool
     graceful_stop_available: bool
+    metrics: LiveMetrics | None = None  # the last sample of this very process
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,11 +73,16 @@ class CommandOutcome:
 
 class Lifecycle:
     def __init__(
-        self, servers: ServerService, processes: ProcessManager, orphans: OrphanManager
+        self,
+        servers: ServerService,
+        processes: ProcessManager,
+        orphans: OrphanManager,
+        metrics: MetricsSampler | None = None,
     ) -> None:
         self.servers = servers
         self.processes = processes
         self.orphans = orphans
+        self.metrics = metrics
 
     # ------------------------------------------------------------------ state
 
@@ -84,6 +98,7 @@ class Lifecycle:
                     stop_requested_at=orphan.stop_requested_at,
                     can_force_stop=orphan.can_force_stop,
                     graceful_stop_available=orphan.graceful_stop_available,
+                    metrics=self._live(server_id, orphan.pid),
                 ),
             )
         process = self.processes.info(server_id)
@@ -97,6 +112,7 @@ class Lifecycle:
                     stop_requested_at=process.stop_requested_at,
                     can_force_stop=process.can_force_stop,
                     graceful_stop_available=True,
+                    metrics=self._live(server_id, process.pid),
                 ),
             )
         if self.servers.open_run(server_id) is not None:
@@ -104,6 +120,14 @@ class Lifecycle:
             # rather than stopped, so nobody acts on a server that has a process.
             return StatusView(ServerStatus.STARTING, None)
         return STOPPED
+
+    def _live(self, server_id: str, pid: int) -> LiveMetrics | None:
+        if self.metrics is None:
+            return None
+        sample = self.metrics.latest(server_id, pid=pid)
+        if sample is None:
+            return None
+        return LiveMetrics(sample, self.metrics.players(server_id, pid=pid))
 
     def all_status(self) -> dict[str, StatusView]:
         return {server.id: self.status(server.id) for server in self.servers.list()}

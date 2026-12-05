@@ -22,6 +22,7 @@ from minecontrol.db.models import InstallState, Server
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError
+from minecontrol.services.metrics import MetricsSampler
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_properties import (
     managed_properties,
@@ -42,11 +43,13 @@ class ServerManagement:
         layout: DataLayout,
         installer: ServerInstaller,
         console: ConsoleHub | None = None,
+        metrics: MetricsSampler | None = None,
     ) -> None:
         self.servers = servers
         self.layout = layout
         self.installer = installer
         self.console = console
+        self.metrics = metrics
 
     def update(self, server_id: str, changes: ServerChanges) -> Server:
         self._ensure_not_installing(server_id)
@@ -87,6 +90,8 @@ class ServerManagement:
         self.installer.forget(server_id)
         if self.console is not None:
             self.console.forget(server_id)  # its output, and its readers are told
+        if self.metrics is not None:
+            self.metrics.forget(server_id)
         if moved:
             shutil.rmtree(trash, ignore_errors=True)
 
