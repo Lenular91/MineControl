@@ -159,6 +159,9 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Mémoire du serveur au-dessus du « Maximum de Java » | normal : le maximum ne compte que le tas ; le processus Java utilise aussi de la mémoire hors du tas |
 | « RPC Connection … Management connection opened » dans la console | la connexion MSMP de MineControl, ouverte une fois par exécution pour compter les joueurs |
 | TPS « Non disponible » | pas encore mesuré par MineControl ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) |
+| Action sur un joueur « envoyée » mais pas « enregistrée » | le serveur ne l'a pas appliquée dans les 3 s : joueur inconnu, version qui n'enregistre pas la whitelist, serveur occupé ; la console du serveur dit pourquoi ([ADR 0017](adr/0017-gestion-des-joueurs.md)) |
+| Listes des joueurs non modifiables | le serveur est arrêté : c'est lui qui vérifie et enregistre les changements ; le démarrer |
+| « Fichiers illisibles : ops.json » (ou un autre) | fichier abîmé ou de plus de 5 Mio : le corriger ou le supprimer, serveur arrêté ; les autres listes restent affichées |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |

@@ -59,4 +59,11 @@
   - [x] 4. Page serveur : tuiles et graphiques de la dernière heure
   - [x] 5. Tableau de bord : totaux des serveurs et état de chacun
   - [x] 6. Documentation et ADR 0016
-- [ ] Phase 10 : Administration avancée
+- [x] **Phase 10 : Joueurs** (branche `phase-10/players`) ([ADR 0017](adr/0017-gestion-des-joueurs.md))
+  - [x] 1. Lecture de la whitelist, des opérateurs et des bannissements (JSON ou `.txt`), API `/servers/{id}/players`
+  - [x] 2. Actions sur un serveur en marche par commandes console vérifiées, puis relecture des fichiers
+  - [x] 3. Page serveur : section Joueurs, bannissement et expulsion confirmés
+  - [x] 4. Documentation et ADR 0017
+- [ ] Phase 11 : Sauvegardes (manuelles, automatiques, restauration des mondes)
+- [ ] Phase 12 : Configuration et fichiers (`server.properties`, gestionnaire de fichiers)
+- [ ] Phase 13 : Plugins (Paper)
