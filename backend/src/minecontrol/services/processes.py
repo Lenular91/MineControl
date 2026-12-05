@@ -236,6 +236,26 @@ class ProcessManager:
             managed.process.kill()
             return self._info(managed)
 
+    def send_command(self, server_id: str, command: str) -> None:
+        """One console line (already validated) on the server's standard input.
+
+        It is echoed in the console as ``> command``, since Minecraft does not
+        repeat what it reads.
+        """
+        with self._lock:
+            managed = self._get(server_id)
+            if managed.state is ProcessState.STOPPING:
+                raise ConflictError("server_stopping", "This server is stopping.")
+            stdin = managed.process.stdin
+            try:
+                if stdin is None:  # pragma: no cover - always piped
+                    raise OSError("no standard input")
+                stdin.write(command.encode("utf-8") + b"\n")
+                stdin.flush()
+            except OSError as exc:
+                raise ConflictError("server_not_running", "This server is not running.") from exc
+        self.console.append(server_id, f"> {command}")
+
     def shutdown(self, timeout: float | None = None) -> None:
         """MineControl is stopping: stop every server and wait for them (ADR 0002)."""
         with self._lock:

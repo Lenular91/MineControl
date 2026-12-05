@@ -1,7 +1,8 @@
 """Stands in for a Minecraft server in tests: never a real Java process.
 
 Writes its arguments to ``launch.txt``, prints the ready line, then obeys
-``stop`` on its standard input. ``fake-mode.txt`` in its folder picks a
+``stop`` on its standard input and answers ``Received: <line>`` to any other
+line. ``fake-mode.txt`` in its folder picks a
 misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``,
 ``slow`` (never ready).
 """
@@ -32,5 +33,6 @@ for line in sys.stdin:
         print("[Server thread/INFO]: Stopping the server", flush=True)
         time.sleep(0.05)
         sys.exit(0)
+    print(f"[Server thread/INFO]: Received: {line.rstrip()}", flush=True)
 while True:  # standard input closed, or stop ignored: wait to be killed
     time.sleep(0.1)
