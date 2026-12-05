@@ -6,6 +6,7 @@ from minecontrol.api.v1 import (
     backups,
     catalog,
     console,
+    files,
     health,
     java,
     metrics,
@@ -31,6 +32,7 @@ router.include_router(console.router)
 router.include_router(metrics.router)
 router.include_router(players.router)
 router.include_router(properties.router)
+router.include_router(files.router)
 router.include_router(backups.router)
 router.include_router(catalog.router)
 router.include_router(java.router)
