@@ -28,6 +28,7 @@ from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.players import ConsolePlayers, PlayerProbe
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_files import ServerJarResolver
@@ -87,7 +88,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
     )
     await run_in_threadpool(app.state.orphans.scan)
-    app.state.console = ConsoleHub()
+    console_players = ConsolePlayers()  # estimate for versions without MSMP
+    app.state.console = ConsoleHub(listeners=[console_players])
     app.state.processes = ProcessManager(
         database,
         layout,
@@ -97,7 +99,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         console=app.state.console,
     )
-    app.state.metrics = MetricsSampler(lambda: running_processes(app))
+    app.state.metrics = MetricsSampler(
+        lambda: running_processes(app), players=PlayerProbe(layout, console_players).players
+    )
     app.state.metrics.start()
     try:
         yield

@@ -5,7 +5,9 @@ MineControl or orphaned) is measured with psutil:
 
 - **CPU**: share of the whole machine (100 % = every core busy), so that it
   compares with the dashboard's CPU;
-- **memory**: resident memory of the Java process (working set on Windows).
+- **memory**: resident memory of the Java process (working set on Windows);
+- **players**: connected players, from ``PlayerProbe`` (MSMP, else the
+  console).
 
 Samples are kept in memory only: the last ``HISTORY_SAMPLES`` per server
 (one hour). A new run of a server starts a new history; the history of a
@@ -23,6 +25,7 @@ from datetime import datetime
 import psutil
 
 from minecontrol.db.types import utc_now
+from minecontrol.services.players import Players
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +47,7 @@ class MetricSample:
     at: datetime
     cpu_percent: float | None  # None: first measure of a process (no interval yet)
     memory_bytes: int
+    players: int | None  # None: unknown (an orphan without MSMP)
 
 
 class _Watched:
@@ -52,6 +56,7 @@ class _Watched:
         self.started_at = target.started_at
         self.process = process
         self.samples: deque[MetricSample] = deque(maxlen=max_samples)
+        self.players: Players | None = None  # who, at the last sample
 
 
 class MetricsSampler:
@@ -61,12 +66,14 @@ class MetricsSampler:
         self,
         targets: Callable[[], list[Target]],
         *,
+        players: Callable[[str, psutil.Process], Players | None] | None = None,
         interval: float = SAMPLE_INTERVAL,
         max_samples: int = HISTORY_SAMPLES,
         cpu_count: int | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self.targets = targets
+        self.probe = players
         self.interval = interval
         self.max_samples = max_samples
         self.cpu_count = cpu_count or psutil.cpu_count() or 1
@@ -102,9 +109,27 @@ class MetricsSampler:
             if watched is None:
                 continue
             measured = self._measure(watched)
-            if measured is not None:
-                with self._lock:
-                    watched.samples.append(measured)
+            if measured is None:
+                continue
+            players = self._players(target.server_id, watched)
+            sample = MetricSample(
+                measured.at,
+                measured.cpu_percent,
+                measured.memory_bytes,
+                len(players.names) if players else None,
+            )
+            with self._lock:
+                watched.samples.append(sample)
+                watched.players = players
+
+    def _players(self, server_id: str, watched: _Watched) -> Players | None:
+        if self.probe is None:
+            return None
+        try:
+            return self.probe(server_id, watched.process)
+        except Exception:
+            logger.exception("Could not count the players of %s", server_id)
+            return None
 
     def _watch(self, target: Target) -> _Watched | None:
         """The process being followed for this run; a new run starts a new history."""
@@ -133,6 +158,7 @@ class MetricsSampler:
             at=self.clock(),
             cpu_percent=None if first else round(cpu / self.cpu_count, 1),
             memory_bytes=memory,
+            players=None,
         )
 
     def _loop(self) -> None:
@@ -154,6 +180,14 @@ class MetricsSampler:
             if watched is None or not watched.samples or (pid is not None and watched.pid != pid):
                 return None
             return watched.samples[-1]
+
+    def players(self, server_id: str, pid: int | None = None) -> Players | None:
+        """Who was connected at the last sample (same rule as ``latest``)."""
+        with self._lock:
+            watched = self._watched.get(server_id)
+            if watched is None or (pid is not None and watched.pid != pid):
+                return None
+            return watched.players
 
     def forget(self, server_id: str) -> None:
         """The server was deleted."""

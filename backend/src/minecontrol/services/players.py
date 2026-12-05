@@ -1,0 +1,101 @@
+"""Who is connected to a server (ADR 0016).
+
+- **MSMP** (Minecraft 1.21.9+): the exact list, asked with
+  ``minecraft:players``, only if the server's own process listens on its
+  management port.
+- **Console** (older versions, or MSMP not answering yet): an estimate from
+  the ``<name> joined the game`` / ``<name> left the game`` lines of the
+  current run. It is only as good as the output MineControl saw: a run it did
+  not start (an orphan) has no estimate.
+
+Nothing is ever sent to the server's console to count players.
+"""
+
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
+
+import psutil
+
+from minecontrol.core.paths import DataLayout
+from minecontrol.services.errors import UnavailableError
+from minecontrol.services.msmp import MsmpEndpoint, listening_endpoint, msmp_players
+
+# Only the server's own line: "[12:00:00] [Server thread/INFO]: Alex joined the game"
+# (vanilla) or "[12:00:00 INFO]: Alex joined the game" (Paper). A chat message
+# ("<Bob> Alex joined the game") does not match.
+_PLAYER_EVENT = re.compile(
+    r"^(?:\[[^\]]*\] ?){1,2}: (?P<name>[A-Za-z0-9_]{1,16}) (?P<event>joined|left) the game$"
+)
+
+
+class PlayerSource(StrEnum):
+    MSMP = "msmp"  # exact
+    CONSOLE = "console"  # estimated from the console
+
+
+@dataclass(frozen=True, slots=True)
+class Players:
+    source: PlayerSource
+    names: tuple[str, ...]
+
+
+class ConsolePlayers:
+    """Follows the console of runs started by MineControl (a ``ConsoleHub`` listener)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._players: dict[str, list[str]] = {}
+
+    def begin(self, server_id: str) -> None:
+        with self._lock:
+            self._players[server_id] = []
+
+    def line(self, server_id: str, text: str) -> None:
+        match = _PLAYER_EVENT.match(text)
+        if match is None:
+            return
+        name = match["name"]
+        with self._lock:
+            players = self._players.get(server_id)
+            if players is None:
+                return
+            if name in players:
+                players.remove(name)
+            if match["event"] == "joined":
+                players.append(name)
+
+    def end(self, server_id: str) -> None:
+        with self._lock:
+            self._players.pop(server_id, None)
+
+    def names(self, server_id: str) -> list[str] | None:
+        """None: MineControl does not follow this server's console."""
+        with self._lock:
+            players = self._players.get(server_id)
+            return list(players) if players is not None else None
+
+
+class PlayerProbe:
+    def __init__(
+        self,
+        layout: DataLayout,
+        console: ConsolePlayers,
+        *,
+        query: Callable[[MsmpEndpoint], list[str]] = msmp_players,
+    ) -> None:
+        self.layout = layout
+        self.console = console
+        self.query = query
+
+    def players(self, server_id: str, process: psutil.Process) -> Players | None:
+        endpoint = listening_endpoint(process, self.layout.server_dir(server_id))
+        if endpoint is not None:
+            try:
+                return Players(PlayerSource.MSMP, tuple(self.query(endpoint)))
+            except UnavailableError:
+                pass  # starting, or busy: fall back to the console
+        names = self.console.names(server_id)
+        return Players(PlayerSource.CONSOLE, tuple(names)) if names is not None else None

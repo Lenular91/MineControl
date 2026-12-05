@@ -17,7 +17,6 @@ An orphan's standard input is gone, so ``stop`` cannot be sent. Two ways out:
 """
 
 import contextlib
-import json
 import logging
 import threading
 import time
@@ -28,90 +27,21 @@ from pathlib import Path
 
 import psutil
 from sqlalchemy import select
-from websockets.exceptions import WebSocketException
-from websockets.sync.client import connect
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
+from minecontrol.services.msmp import MsmpEndpoint, listening_endpoint, msmp_stop
 from minecontrol.services.server_files import SERVER_JAR
-from minecontrol.services.server_properties import PROPERTIES_FILE, read_properties
 from minecontrol.services.servers import ServerService
 
 logger = logging.getLogger(__name__)
 
 STOP_TIMEOUT_SECONDS = 60.0
-MSMP_TIMEOUT_SECONDS = 5.0
 CREATE_TIME_TOLERANCE = 0.01  # seconds: the value is stored as a float
 WATCH_INTERVAL = 1.0
-
-
-@dataclass(frozen=True, slots=True)
-class MsmpEndpoint:
-    port: int
-    secret: str
-
-
-def msmp_endpoint(directory: Path) -> MsmpEndpoint | None:
-    """The management server the process was started with, if enabled."""
-    values = read_properties(directory / PROPERTIES_FILE)
-    if values.get("management-server-enabled") != "true":
-        return None
-    if values.get("management-server-host") != "127.0.0.1":
-        return None
-    port, secret = (
-        values.get("management-server-port", ""),
-        values.get("management-server-secret", ""),
-    )
-    if not port.isdigit() or not 0 < int(port) < 65536 or not secret:
-        return None
-    return MsmpEndpoint(int(port), secret)
-
-
-def msmp_stop(endpoint: MsmpEndpoint) -> None:
-    """Ask the server to stop (``minecraft:server/stop``, JSON-RPC over WebSocket)."""
-    request = {"jsonrpc": "2.0", "id": 1, "method": "minecraft:server/stop"}
-    try:
-        with connect(
-            f"ws://127.0.0.1:{endpoint.port}",
-            additional_headers={"Authorization": f"Bearer {endpoint.secret}"},
-            open_timeout=MSMP_TIMEOUT_SECONDS,
-            close_timeout=MSMP_TIMEOUT_SECONDS,
-        ) as websocket:
-            websocket.send(json.dumps(request))
-            deadline = time.monotonic() + MSMP_TIMEOUT_SECONDS
-            while True:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError
-                message = json.loads(websocket.recv(timeout=remaining))
-                if isinstance(message, dict) and message.get("id") == 1:
-                    break
-    except (OSError, TimeoutError, WebSocketException, ValueError) as exc:
-        logger.warning("MSMP stop on port %s failed: %s", endpoint.port, exc)
-        raise UnavailableError(
-            "msmp_unreachable", "The server's management protocol did not answer."
-        ) from exc
-    if "error" in message:
-        raise UnavailableError("msmp_unreachable", "The server refused to stop.")
-
-
-def _listening(process: psutil.Process, directory: Path) -> MsmpEndpoint | None:
-    """MSMP only if the process really listens on its port (1.21.9+ does)."""
-    endpoint = msmp_endpoint(directory)
-    if endpoint is None:
-        return None
-    try:
-        connections = process.net_connections(kind="tcp")
-    except psutil.Error:
-        return endpoint  # cannot tell: let the call decide
-    listening = any(
-        connection.status == psutil.CONN_LISTEN and connection.laddr.port == endpoint.port
-        for connection in connections
-    )
-    return endpoint if listening else None
 
 
 def identify(run: ServerRun, directory: Path) -> psutil.Process | None:
@@ -192,7 +122,7 @@ class OrphanManager:
                 if process is None:
                     service.record_stop(server.id, exit_code=None, reason=StopReason.LOST)
                     continue
-                orphan = _Orphan(server.id, run, process, _listening(process, directory))
+                orphan = _Orphan(server.id, run, process, listening_endpoint(process, directory))
                 with self._lock:
                     self._orphans[server.id] = orphan
                 service.events.record(
