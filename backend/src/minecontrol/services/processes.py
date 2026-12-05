@@ -5,8 +5,9 @@
   isolated from the backend's console (``CREATE_NEW_PROCESS_GROUP |
   CREATE_NO_WINDOW``) so a Ctrl+C or a reload never reaches Java. A run is
   recorded with the PID and the process creation time.
-- **Output**: read by a thread, kept in memory (last lines); the server is
-  *running* once it prints ``Done (…)!``.
+- **Output**: read by a thread and handed to the ``ConsoleHub`` (cleaned,
+  numbered, last lines kept, live readers woken up); the server is *running*
+  once it prints ``Done (…)!``.
 - **Stop**: ``stop`` on its standard input, the graceful way. A forced stop is
   only possible once a graceful stop has been waiting for ``stop_timeout``;
   the API asks the user to confirm it.
@@ -25,7 +26,6 @@ import socket
 import subprocess
 import threading
 import time
-from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -41,6 +41,7 @@ from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, InstallState, Server, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.catalog import VersionSummary
+from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.log4shell import ensure_config, mitigation_for
@@ -65,7 +66,6 @@ UTF8_PROPERTIES = (
     "-Dstdin.encoding=UTF-8",
 )
 STOP_TIMEOUT_SECONDS = 60.0
-OUTPUT_LINES = 2000
 READER_JOIN_SECONDS = 5.0
 
 
@@ -122,7 +122,6 @@ class _Managed:
         self.stop_requested_monotonic: float | None = None
         self.stop_reason: StopReason | None = None
         self.restart = False
-        self.output: deque[str] = deque(maxlen=OUTPUT_LINES)
         self.reader: threading.Thread | None = None
         self.exited = threading.Event()
 
@@ -160,6 +159,7 @@ class ProcessManager:
         command: Callable[[LaunchSpec], Sequence[str]] = java_command,
         available_memory_mb: Callable[[], int] = lambda: psutil.virtual_memory().available // 2**20,
         port_check: Callable[[int], bool] = port_available,
+        console: ConsoleHub | None = None,
     ) -> None:
         self.database = database
         self.layout = layout
@@ -171,6 +171,7 @@ class ProcessManager:
         self.command = command
         self.available_memory_mb = available_memory_mb
         self.port_check = port_check
+        self.console = console if console is not None else ConsoleHub()
         self._lock = threading.Lock()
         self._starting: set[str] = set()
         self._servers: dict[str, _Managed] = {}
@@ -188,9 +189,8 @@ class ProcessManager:
             return {key: self._info(managed) for key, managed in self._servers.items()}
 
     def output(self, server_id: str) -> list[str]:
-        with self._lock:
-            managed = self._servers.get(server_id)
-            return list(managed.output) if managed else []
+        """The last lines of the server's current (or last) run."""
+        return self.console.lines(server_id)
 
     # ------------------------------------------------------------------ actions
 
@@ -235,6 +235,26 @@ class ProcessManager:
             managed.restart = False
             managed.process.kill()
             return self._info(managed)
+
+    def send_command(self, server_id: str, command: str) -> None:
+        """One console line (already validated) on the server's standard input.
+
+        It is echoed in the console as ``> command``, since Minecraft does not
+        repeat what it reads.
+        """
+        with self._lock:
+            managed = self._get(server_id)
+            if managed.state is ProcessState.STOPPING:
+                raise ConflictError("server_stopping", "This server is stopping.")
+            stdin = managed.process.stdin
+            try:
+                if stdin is None:  # pragma: no cover - always piped
+                    raise OSError("no standard input")
+                stdin.write(command.encode("utf-8") + b"\n")
+                stdin.flush()
+            except OSError as exc:
+                raise ConflictError("server_not_running", "This server is not running.") from exc
+        self.console.append(server_id, f"> {command}")
 
     def shutdown(self, timeout: float | None = None) -> None:
         """MineControl is stopping: stop every server and wait for them (ADR 0002)."""
@@ -299,6 +319,7 @@ class ProcessManager:
             raise
         with self._lock:
             self._servers[server_id] = managed
+        self.console.begin(server_id)
         managed.reader = threading.Thread(
             target=self._read, args=(managed,), name=f"server-out-{server_id[:8]}", daemon=True
         )
@@ -387,9 +408,10 @@ class ProcessManager:
         if stdout is None:  # pragma: no cover - always piped
             return
         for raw in stdout:
-            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            line = self.console.append(
+                managed.server_id, raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            ).text
             with self._lock:
-                managed.output.append(line)
                 if managed.state is ProcessState.STARTING and READY.search(line):
                     managed.state = ProcessState.RUNNING
                     managed.ready_at = utc_now()
@@ -415,6 +437,7 @@ class ProcessManager:
         exit_code = managed.process.wait()
         if managed.reader is not None:
             managed.reader.join(READER_JOIN_SECONDS)
+        self.console.end(managed.server_id)
         for pipe in (managed.process.stdin, managed.process.stdout):
             if pipe is not None:
                 with contextlib.suppress(OSError):  # already broken: nothing to release

@@ -7,13 +7,17 @@ and sends each action to the right one:
 - start and restart: only for servers MineControl can drive (not orphans);
 - stop: ``stop`` on the console, or MSMP for an orphan;
 - forced stop: confirmed by repeating the server's name, and only when the
-  managers allow it (no graceful way, or a graceful stop timed out).
+  managers allow it (no graceful way, or a graceful stop timed out);
+- console commands: only for servers MineControl started (an orphan's
+  standard input is gone); ``stop`` becomes a graceful stop.
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from minecontrol.db.models import ConsoleCommand
+from minecontrol.services.console_commands import ConsoleHistory, is_stop, normalize
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.processes import ProcessManager
@@ -49,6 +53,13 @@ class StatusView:
 
 
 STOPPED = StatusView(ServerStatus.STOPPED, None)
+
+
+@dataclass(frozen=True, slots=True)
+class CommandOutcome:
+    command: ConsoleCommand
+    stopping: bool  # "stop" typed: handled as a graceful stop
+    view: StatusView
 
 
 class Lifecycle:
@@ -134,6 +145,23 @@ class Lifecycle:
         else:
             self.processes.force_stop(server_id)
         return self.status(server_id)
+
+    def send_command(self, server_id: str, command: str) -> CommandOutcome:
+        """Validated, sent to the server's console, then kept in its history."""
+        self.servers.get(server_id)
+        text = normalize(command)
+        if self.orphans.info(server_id) is not None:
+            raise ConflictError(
+                "console_unavailable",
+                "This server outlived a MineControl crash: its console is no longer connected.",
+            )
+        stopping = is_stop(text)
+        if stopping:
+            self.processes.stop(server_id)
+        else:
+            self.processes.send_command(server_id, text)
+        entry = ConsoleHistory(self.servers.session).record(server_id, text)
+        return CommandOutcome(entry, stopping, self.status(server_id))
 
     def _refuse_orphan(self, server_id: str) -> None:
         if self.orphans.info(server_id) is not None:

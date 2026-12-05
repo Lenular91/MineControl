@@ -115,6 +115,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   shutting_down: "MineControl est en train de s'arrêter.",
   graceful_stop_pending: "Demandez d'abord un arrêt normal, et attendez qu'il échoue.",
   graceful_stop_unavailable: "Ce serveur ne peut pas être arrêté normalement : utilisez l'arrêt forcé.",
+  invalid_command: "Une commande tient sur une ligne, sans caractères de contrôle, et fait au plus 1000 caractères.",
+  server_stopping: "Le serveur est en train de s'arrêter.",
+  console_unavailable:
+    "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
 };
 

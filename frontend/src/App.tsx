@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { VersionsPage } from "@/features/catalog/VersionsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { JavaPage } from "@/features/java/JavaPage";
+import { ServerPage } from "@/features/servers/ServerPage";
 import { ServersPage } from "@/features/servers/ServersPage";
 import { CreateServerPage } from "@/features/servers/create/CreateServerPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: "servers", element: <ServersPage /> },
       { path: "servers/new", element: <CreateServerPage /> },
+      { path: "servers/:serverId", element: <ServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },
       { path: "*", element: <NotFoundPage /> },

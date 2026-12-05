@@ -298,3 +298,27 @@ def test_port_available_detects_a_listening_port() -> None:
         listener.listen()
         port = listener.getsockname()[1]
         assert not port_available(port)
+
+
+# --------------------------------------------------------------------------- console
+
+
+def test_the_process_manager_feeds_the_console(world: World) -> None:
+    server_id = world.server()
+    console = world.manager.console
+
+    world.manager.start(server_id)
+    until(lambda: any("Done" in text for text in console.lines(server_id)))
+    first = console.read(server_id)
+    assert first.live and first.run == 1
+    assert any("Préparation du monde é ✓" in line.text for line in first.lines)
+
+    world.manager.stop(server_id)
+    until(lambda: world.manager.info(server_id) is None)
+    stopped = console.read(server_id, run=1, after=first.lines[-1].seq)
+    assert not stopped.live and not stopped.reset  # output kept after the exit
+
+    world.manager.start(server_id)
+    until(lambda: console.read(server_id).run == 2)
+    world.manager.stop(server_id)
+    until(lambda: world.manager.info(server_id) is None)

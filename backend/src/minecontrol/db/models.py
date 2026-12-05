@@ -30,6 +30,7 @@ MIN_SERVER_PORT = 1024  # below: privileged / well-known ports
 MAX_SERVER_PORT = 65535
 MIN_MEMORY_MB = 512
 MSMP_SECRET_LENGTH = 40  # required by Minecraft: exactly 40 alphanumerics
+MAX_COMMAND_LENGTH = 1000  # one console command, as typed by the user
 
 
 class ServerSoftware(StrEnum):
@@ -137,6 +138,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     events: Mapped[list["Event"]] = relationship(back_populates="server", passive_deletes=True)
+    commands: Mapped[list["ConsoleCommand"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
@@ -195,3 +199,25 @@ class Event(Base):
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
         self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]
+
+
+class ConsoleCommand(Base):
+    """A command the user sent to a server's console (history, newest last)."""
+
+    __tablename__ = "console_commands"
+    __table_args__ = (
+        CheckConstraint(
+            f"length(command) BETWEEN 1 AND {MAX_COMMAND_LENGTH}", name="command_length"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    sent_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+    command: Mapped[str] = mapped_column(String(MAX_COMMAND_LENGTH))
+
+    server: Mapped[Server] = relationship(back_populates="commands")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.sent_at = kwargs.get("sent_at", utc_now())  # type: ignore[assignment]

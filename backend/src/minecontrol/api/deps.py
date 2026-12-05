@@ -11,6 +11,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.catalog import MojangCatalog
+from minecontrol.services.console import ConsoleHub
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
@@ -97,6 +98,11 @@ def get_server_installer(request: Request) -> ServerInstaller:
     return installer
 
 
+def get_console(request: Request) -> ConsoleHub:
+    console: ConsoleHub = request.app.state.console
+    return console
+
+
 def get_layout(request: Request) -> DataLayout:
     layout: DataLayout = request.app.state.layout
     return layout
@@ -106,8 +112,9 @@ def get_server_management(
     service: Annotated[ServerService, Depends(get_server_service)],
     layout: Annotated[DataLayout, Depends(get_layout)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
+    console: Annotated[ConsoleHub, Depends(get_console)],
 ) -> ServerManagement:
-    return ServerManagement(service, layout, installer)
+    return ServerManagement(service, layout, installer, console)
 
 
 def get_lifecycle(

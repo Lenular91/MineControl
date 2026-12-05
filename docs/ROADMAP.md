@@ -45,6 +45,12 @@
   - [x] 7. Assistant de création (version, réglages, EULA, Java, installation)
   - [x] 8. Gestion depuis l'interface : actions, états, avertissements, pare-feu expliqué
   - [x] 9. Documentation et ADR 0014
-- [ ] Phase 8 : Console temps réel
+- [x] **Phase 8 : Console temps réel** (branche `phase-8/console`) ([ADR 0015](adr/0015-console-temps-reel.md))
+  - [x] 1. Sortie des serveurs numérotée, en mémoire, avec lecteurs en direct
+  - [x] 2. Envoi de commandes et historique (SQLite), `stop` géré par MineControl
+  - [x] 3. WebSocket de la console : instantané, nouvelles lignes, reprise, `latest.log`
+  - [x] 4. Page serveur avec la console : couleurs, recherche, défilement en pause
+  - [x] 5. Saisie des commandes et historique ↑/↓
+  - [x] 6. Documentation et ADR 0015
 - [ ] Phase 9 : Monitoring
 - [ ] Phase 10 : Administration avancée

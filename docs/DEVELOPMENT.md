@@ -57,8 +57,11 @@ npm run test:e2e
   - Mojang, Paper, Adoptium et GitHub sont simulés avec `httpx2.MockTransport` ;
   - la détection de Java reçoit un faux environnement ;
   - les serveurs sont joués par `tests/fake_minecraft.py`, un faux serveur
-    Python lancé à la place de Java. Il affiche `Done (…)!`, obéit à `stop`
-    et, selon `fake-mode.txt`, peut planter, ignorer `stop` ou être lent.
+    Python lancé à la place de Java. Il affiche `Done (…)!`, obéit à `stop`,
+    répond `Received: <ligne>` aux autres commandes et, selon
+    `fake-mode.txt`, peut planter, ignorer `stop` ou être lent.
+  - côté Playwright, la WebSocket de la console est simulée avec
+    `page.routeWebSocket`.
 - **Essais manuels avec un vrai serveur** : utilisez un `MINECONTROL_DATA_DIR`
   jetable et ajoutez `server-ip=127.0.0.1` dans son `server.properties`, pour
   que Java n'écoute pas sur le réseau (pas de fenêtre du pare-feu). Accepter
@@ -149,6 +152,9 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Un serveur reste « Arrêt… » | il sauvegarde le monde ; après 60 s, « Forcer l'arrêt » est proposé (confirmation par le nom) |
 | Serveur « Orphelin » au démarrage de MineControl | il tournait encore après un arrêt inattendu : l'arrêter depuis sa carte (normalement par MSMP en 1.21.9+, sinon arrêt forcé) |
 | Fenêtre « Alerte de sécurité Windows » pour Java | refuser pour jouer seul sur ce PC, autoriser les réseaux privés pour le réseau local ; voir « Jouer depuis un autre appareil » sur la page Serveurs |
+| La console reste sur « Reconnexion… » | le backend est arrêté ou redémarre : elle reprend seule là où elle s'était arrêtée |
+| La console montre « Dernière exécution, lue dans logs/latest.log » | le serveur n'a pas tourné depuis le lancement de MineControl : c'est la fin de son dernier journal |
+| Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |
 | Mise à jour de la base en échec | rien n'est appliqué ; une copie se trouve dans `database\pre-migration\` |
