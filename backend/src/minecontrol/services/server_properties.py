@@ -12,7 +12,7 @@ accept them and rewrite them as names).
 
 import os
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from minecontrol.db.models import Difficulty, GameMode, Server
@@ -37,6 +37,16 @@ DIFFICULTY_IDS: Mapping[Difficulty, int] = {
 }
 _SPECIAL = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\f": "\\f"}
 _UNESCAPED = {"n": "\n", "r": "\r", "t": "\t", "f": "\f"}
+
+
+MANAGED_KEYS = ("server-port", "max-players", "gamemode", "difficulty", "motd")
+# Set at each start so that MineControl can reach the server (see processes.py).
+MANAGEMENT_PREFIX = "management-server-"
+
+
+def is_managed(key: str) -> bool:
+    """Keys MineControl writes itself: never changed through the settings editor."""
+    return key in MANAGED_KEYS or key.startswith(MANAGEMENT_PREFIX)
 
 
 def managed_properties(server: Server) -> dict[str, str]:
@@ -112,8 +122,9 @@ def _unescape(value: str) -> str:
     return "".join(result)
 
 
-def read_properties(path: Path) -> dict[str, str]:
-    """Key/value pairs of a properties file (last one wins); empty if missing."""
+def read_entries(path: Path) -> list[tuple[str, str]]:
+    """Key/value pairs in file order; a repeated key keeps its first place and
+    its last value. Empty if the file is missing."""
     values: dict[str, str] = {}
     for line in _read_lines(path):
         key = _key(line)
@@ -123,7 +134,12 @@ def read_properties(path: Path) -> dict[str, str]:
         if rest[:1] in ("=", ":"):
             rest = rest[1:].lstrip(" \t")
         values[key] = _unescape(rest)
-    return values
+    return list(values.items())
+
+
+def read_properties(path: Path) -> dict[str, str]:
+    """Key/value pairs of a properties file (last one wins); empty if missing."""
+    return dict(read_entries(path))
 
 
 def _write_atomically(path: Path, text: str) -> None:
@@ -138,13 +154,18 @@ def _write_atomically(path: Path, text: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def update_properties(directory: Path, values: Mapping[str, str]) -> None:
-    """Set ``values`` in ``server.properties``, keeping every other line."""
+def update_properties(
+    directory: Path, values: Mapping[str, str], *, remove: Collection[str] = ()
+) -> None:
+    """Set ``values`` and delete the ``remove`` keys in ``server.properties``,
+    keeping every other line."""
     path = directory / PROPERTIES_FILE
     pending = dict(values)
     lines: list[str] = []
     for line in _read_lines(path):
         key = _key(line)
+        if key is not None and key in remove:
+            continue
         if key in pending:
             lines.append(f"{key}={escape_value(pending.pop(key))}")
         elif key in values:

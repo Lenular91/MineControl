@@ -10,6 +10,7 @@ from minecontrol.api.v1 import (
     java,
     metrics,
     players,
+    properties,
     servers,
     system,
 )
@@ -29,6 +30,7 @@ router.include_router(servers.router)
 router.include_router(console.router)
 router.include_router(metrics.router)
 router.include_router(players.router)
+router.include_router(properties.router)
 router.include_router(backups.router)
 router.include_router(catalog.router)
 router.include_router(java.router)
