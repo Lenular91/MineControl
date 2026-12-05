@@ -99,6 +99,9 @@ async function mockBackend(
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
     route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/plugins**`, (route) =>
+    route.fulfill({ json: { server_id: ID, supported: true, status: server.status, items: [] } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => {
     const request = route.request();
     const item = (command: string, id: number) => ({ id, command, sent_at: "2026-12-05T10:00:00Z" });

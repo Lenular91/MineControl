@@ -128,7 +128,7 @@ test("unreachable sources without cache show an error in French", async ({ page 
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Impossible de charger le catalogue");
-  await expect(alert).toContainText("(Mojang, Paper ou Adoptium) est injoignable");
+  await expect(alert).toContainText("(Mojang, Paper, Adoptium, Modrinth ou Hangar) est injoignable");
 });
 
 test("refresh asks the backend to download the catalogue again", async ({ page }) => {

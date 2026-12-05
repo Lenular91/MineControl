@@ -78,14 +78,14 @@ async function readBody<T>(response: Response): Promise<T> {
 
 /** French messages for backend error codes whose message is meant for developers. */
 const MESSAGES: Readonly<Record<string, string>> = {
-  source_unreachable: "La source distante (Mojang, Paper ou Adoptium) est injoignable et aucune copie n'est en cache. Vérifiez la connexion.",
+  source_unreachable: "La source distante (Mojang, Paper, Adoptium, Modrinth ou Hangar) est injoignable. Vérifiez la connexion.",
   source_invalid: "Une source distante a envoyé une réponse inattendue.",
   version_not_found: "Cette version de Minecraft n'existe pas ou n'a pas de serveur.",
   java_not_lts: "MineControl n'installe que les versions LTS de Java.",
   java_not_available: "Aucune version de Java compatible n'est disponible pour cette machine.",
   install_not_found: "Cette installation n'existe plus (le backend a peut-être redémarré).",
   install_failed: "L'installation a échoué de façon inattendue.",
-  checksum_mismatch: "Le fichier téléchargé est corrompu (empreinte SHA-256 incorrecte).",
+  checksum_mismatch: "Le fichier téléchargé ne correspond pas à l'empreinte publiée par la source : il n'a pas été installé.",
   package_invalid: "L'archive téléchargée est invalide.",
   not_enough_space: "Espace disque insuffisant.",
   runtime_not_found: "Ce Java n'est plus installé.",
@@ -159,6 +159,19 @@ const MESSAGES: Readonly<Record<string, string>> = {
   world_in_use: "Le serveur est en marche et écrit ses mondes : arrêtez-le d'abord.",
   console_unavailable:
     "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
+  plugins_not_supported: "Les plugins demandent un serveur Paper : un serveur Vanilla n'en a pas.",
+  not_a_plugin: "Ce fichier n'est pas un plugin (.jar).",
+  plugin_not_found: "Ce plugin n'est plus dans le dossier plugins.",
+  plugin_project_not_found: "Ce plugin n'existe pas dans cette source.",
+  plugin_version_not_found: "Cette version n'est pas disponible pour la version de Minecraft du serveur.",
+  plugin_not_installable:
+    "Cette version est hébergée ailleurs, sans empreinte vérifiable : MineControl ne l'installe pas. Installez-la à la main si vous lui faites confiance.",
+  plugin_too_large: "Ce plugin dépasse 256 Mo.",
+  plugin_already_installed: "Ce plugin est déjà installé (peut-être désactivé).",
+  plugin_already_present: "Un plugin du même nom est déjà dans le dossier plugins.",
+  plugin_up_to_date: "Cette version est déjà installée.",
+  plugin_mismatch: "Le fichier de la nouvelle version est un autre plugin : rien n'a été changé.",
+  plugin_not_from_catalogue: "Ce plugin a été ajouté à la main : mettez-le à jour à la main.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
 };
 

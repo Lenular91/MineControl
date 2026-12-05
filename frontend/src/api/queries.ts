@@ -585,3 +585,127 @@ export function useUploadFile(serverId: string) {
     onSuccess: changed,
   });
 }
+
+export type ServerPlugins = components["schemas"]["ServerPluginsResponse"];
+export type PluginItem = components["schemas"]["PluginResponse"];
+export type PluginSource = components["schemas"]["PluginSource"];
+export type PluginSearch = components["schemas"]["PluginSearchResponse"];
+export type CatalogProject = components["schemas"]["CatalogProjectResponse"];
+export type PluginVersions = components["schemas"]["PluginVersionsResponse"];
+export type PluginVersion = components["schemas"]["CatalogVersionResponse"];
+export type PluginInstalled = components["schemas"]["PluginInstallResponse"];
+export type PluginUpdates = components["schemas"]["PluginUpdatesResponse"];
+export type PluginUpdate = components["schemas"]["PluginUpdateResponse"];
+
+function pluginsUrl(serverId: string, suffix = "", params: Record<string, string> = {}): `/api/${string}` {
+  const query = new URLSearchParams(params).toString();
+  return `/api/v1/servers/${serverId}/plugins${suffix}${query ? `?${query}` : ""}`;
+}
+
+function serverPluginsKey(serverId: string) {
+  return ["server-plugins", serverId];
+}
+
+export function useServerPlugins(serverId: string) {
+  return useQuery({
+    queryKey: serverPluginsKey(serverId),
+    queryFn: ({ signal }) => getJson<ServerPlugins>(pluginsUrl(serverId), signal),
+  });
+}
+
+export interface PluginSearchParams {
+  query: string;
+  source: PluginSource | null; // null: both
+  offset: number;
+}
+
+/** A catalogue search, made only when asked (the sources limit their request rate). */
+export function usePluginSearch(serverId: string, search: PluginSearchParams | null) {
+  return useQuery({
+    queryKey: ["plugin-search", serverId, search],
+    queryFn: ({ signal }) => {
+      const params: Record<string, string> = { query: search?.query ?? "", offset: String(search?.offset ?? 0) };
+      if (search?.source) params.source = search.source;
+      return getJson<PluginSearch>(pluginsUrl(serverId, "/catalog", params), signal);
+    },
+    enabled: search !== null,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function usePluginVersions(serverId: string, project: { source: PluginSource; project_id: string } | null) {
+  return useQuery({
+    queryKey: ["plugin-versions", serverId, project?.source, project?.project_id],
+    queryFn: ({ signal }) =>
+      getJson<PluginVersions>(
+        pluginsUrl(serverId, `/catalog/${project?.source ?? "modrinth"}/${encodeURIComponent(project?.project_id ?? "")}/versions`),
+        signal,
+      ),
+    enabled: project !== null,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+function updatesKey(serverId: string) {
+  return ["plugin-updates", serverId];
+}
+
+/** Update check, on demand only: nothing is ever updated without the user. */
+export function usePluginUpdates(serverId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: updatesKey(serverId),
+    queryFn: ({ signal }) => getJson<PluginUpdates>(pluginsUrl(serverId, "/updates"), signal),
+    enabled,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Changes answer with the new list: shown at once, events and updates refreshed. */
+function usePluginsChanged(serverId: string) {
+  const queryClient = useQueryClient();
+  return (list: ServerPlugins) => {
+    queryClient.setQueryData(serverPluginsKey(serverId), list);
+    void queryClient.invalidateQueries({ queryKey: updatesKey(serverId) });
+    void queryClient.invalidateQueries({ queryKey: ["events"] });
+  };
+}
+
+export function useSetPluginEnabled(serverId: string) {
+  const changed = usePluginsChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { file_name: string; enabled: boolean }) =>
+      sendJson<ServerPlugins>("PUT", pluginsUrl(serverId, "/state"), request),
+    onSuccess: changed,
+  });
+}
+
+/** Destructive: confirmed by the jar's name. Its settings folder stays. */
+export function useDeletePlugin(serverId: string) {
+  const changed = usePluginsChanged(serverId);
+  return useMutation({
+    mutationFn: (fileName: string) =>
+      sendJson<ServerPlugins>("DELETE", pluginsUrl(serverId, "", { file: fileName, confirm: fileName })),
+    onSuccess: changed,
+  });
+}
+
+export function useInstallPlugin(serverId: string) {
+  const changed = usePluginsChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { source: PluginSource; project_id: string; version_id: string }) =>
+      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/install"), request),
+    onSuccess: changed,
+  });
+}
+
+export function useUpdatePlugin(serverId: string) {
+  const changed = usePluginsChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { file_name: string; version_id: string }) =>
+      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/update"), request),
+    onSuccess: changed,
+  });
+}
