@@ -137,6 +137,13 @@ const MESSAGES: Readonly<Record<string, string>> = {
   server_stopped: "Le serveur s'est arrêté pendant la sauvegarde : réessayez.",
   invalid_backup_interval: "Choisissez un intervalle de 1, 6, 12 ou 24 heures.",
   invalid_backup_keep: "Gardez entre 1 et 50 sauvegardes.",
+  invalid_property_key:
+    "Un nom de réglage ne contient que des lettres, des chiffres, des points, des tirets et des tirets bas.",
+  invalid_property_value: "Une valeur est refusée : vérifiez les champs signalés.",
+  protected_property: "Ce réglage est géré par MineControl : modifiez-le dans la configuration du serveur.",
+  too_many_property_changes: "Trop de changements à la fois (200 au plus).",
+  properties_unreadable: "Le fichier server.properties ne peut pas être lu pour l'instant : réessayez.",
+  server_starting: "Le serveur démarre et réécrit ses réglages : attendez qu'il soit prêt.",
   console_unavailable:
     "La console n'est pas accessible : ce serveur tourne depuis un arrêt inattendu de MineControl.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",

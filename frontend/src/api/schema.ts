@@ -267,6 +267,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's server.properties, key by key */
+        get: operations["read_properties_api_v1_servers__server_id__properties_get"];
+        /** Change keys of server.properties; they apply at the server's next start */
+        put: operations["update_properties_api_v1_servers__server_id__properties_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups": {
         parameters: {
             query?: never;
@@ -1253,6 +1271,46 @@ export interface components {
             metrics: components["schemas"]["ProcessMetricsResponse"] | null;
         };
         /**
+         * PropertyCategory
+         * @enum {string}
+         */
+        PropertyCategory: "game" | "world" | "players" | "network" | "advanced";
+        /**
+         * PropertyKind
+         * @enum {string}
+         */
+        PropertyKind: "boolean" | "integer" | "text" | "secret";
+        /**
+         * PropertyLock
+         * @enum {string}
+         */
+        PropertyLock: "managed" | "unsupported_key";
+        /** PropertyResponse */
+        PropertyResponse: {
+            /** Key */
+            key: string;
+            /**
+             * Value
+             * @description null for a secret (rcon.password)
+             */
+            value: string | null;
+            /**
+             * Has Value
+             * @description The value is not empty (the only hint for a secret)
+             */
+            has_value: boolean;
+            /** @description text for keys MineControl does not know */
+            kind: components["schemas"]["PropertyKind"];
+            /** @description null for keys MineControl does not know */
+            category: components["schemas"]["PropertyCategory"] | null;
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
+            /** @description managed: set by MineControl from the server's configuration; unsupported_key: a key name MineControl does not write; null: editable */
+            lock: components["schemas"]["PropertyLock"] | null;
+        };
+        /**
          * ServerCreateRequest
          * @description A new server. Its Java version and Paper build come from the catalogue.
          */
@@ -1407,6 +1465,47 @@ export interface components {
              * @description List files that exist but could not be read
              */
             unreadable: string[];
+        };
+        /** ServerPropertiesRequest */
+        ServerPropertiesRequest: {
+            /**
+             * Changes
+             * @description Keys to set (added if missing); values as written in the file
+             * @example {
+             *       "pvp": "false",
+             *       "view-distance": "12"
+             *     }
+             */
+            changes?: {
+                [key: string]: string;
+            };
+            /**
+             * Remove
+             * @description Keys to delete
+             */
+            remove?: string[];
+        };
+        /** ServerPropertiesResponse */
+        ServerPropertiesResponse: {
+            /** Server Id */
+            server_id: string;
+            /** @description Changes apply at the next start unless stopped */
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Exists
+             * @description server.properties exists
+             */
+            exists: boolean;
+            /**
+             * Generated
+             * @description Minecraft has written its own keys: false until the first start
+             */
+            generated: boolean;
+            /**
+             * Items
+             * @description In file order
+             */
+            items: components["schemas"]["PropertyResponse"][];
         };
         /**
          * ServerResponse
@@ -2978,6 +3077,164 @@ export interface operations {
                 };
             };
             /** @description invalid_player_name, invalid_ip_address, invalid_reason, invalid_player_action */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_properties_api_v1_servers__server_id__properties_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPropertiesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description properties_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_properties_api_v1_servers__server_id__properties_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerPropertiesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPropertiesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_starting, install_running, backup_running, server_files_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_property_key, invalid_property_value, protected_property, too_many_property_changes, server_not_installed */
             422: {
                 headers: {
                     [name: string]: unknown;

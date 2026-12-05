@@ -448,3 +448,33 @@ export function useSetBackupSchedule(serverId: string) {
 export function backupDownloadUrl(serverId: string, backupId: string): string {
   return `/api/v1/servers/${serverId}/backups/${backupId}/download`;
 }
+
+export type ServerProperties = components["schemas"]["ServerPropertiesResponse"];
+export type PropertyItem = components["schemas"]["PropertyResponse"];
+export type PropertyCategory = components["schemas"]["PropertyCategory"];
+export type PropertiesRequest = components["schemas"]["ServerPropertiesRequest"];
+
+function serverPropertiesKey(serverId: string) {
+  return ["server-properties", serverId];
+}
+
+/** The server's server.properties, key by key; only changes when saved from here or by Minecraft. */
+export function useServerProperties(serverId: string) {
+  return useQuery({
+    queryKey: serverPropertiesKey(serverId),
+    queryFn: ({ signal }) => getJson<ServerProperties>(`/api/v1/servers/${serverId}/properties`, signal),
+  });
+}
+
+/** Writes changed keys; they apply at the server's next start. */
+export function useUpdateProperties(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: PropertiesRequest) =>
+      sendJson<ServerProperties>("PUT", `/api/v1/servers/${serverId}/properties`, request),
+    onSuccess: (properties) => {
+      queryClient.setQueryData(serverPropertiesKey(serverId), properties);
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}

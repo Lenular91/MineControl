@@ -77,6 +77,9 @@ async function mockBackend(
   await page.route(`**/api/v1/servers/${ID}/backups`, (route) =>
     route.fulfill({ json: { items: [], total_bytes: 0, job: null, schedule: { interval_hours: null, keep: 7 } } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/properties`, (route) =>
+    route.fulfill({ json: { server_id: ID, status: "stopped", exists: true, generated: false, items: [] } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
     route.fulfill({
       json: {
