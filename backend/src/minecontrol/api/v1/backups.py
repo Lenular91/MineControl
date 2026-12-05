@@ -17,6 +17,7 @@ from minecontrol.schemas.backups import (
     BackupResponse,
 )
 from minecontrol.schemas.errors import ErrorResponse
+from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupService
 from minecontrol.services.errors import NotFoundError
 from minecontrol.services.lifecycle import Lifecycle
@@ -51,12 +52,13 @@ def list_backups(
 @router.post(
     "/servers/{server_id}/backups",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Back up a stopped server's folder, in the background",
+    summary="Back up a server's folder in the background; a running one saves first",
     responses={
         404: {"model": ErrorResponse, "description": "server_not_found"},
         409: {
             "model": ErrorResponse,
-            "description": "server_running, backup_running, server_not_installed",
+            "description": "backup_running, server_not_installed, server_not_running "
+            "(starting), server_stopping, console_unavailable (orphan)",
         },
     },
 )
@@ -71,7 +73,8 @@ def create_backup(
         server,
         BackupKind.MANUAL,
         request.label,
-        active=lambda: lifecycle.status(server_id).active,
+        status=lambda: lifecycle.status(server_id).status,
+        saver=ConsoleSaver(lifecycle.processes),
     )
     return BackupJobResponse.build(job)
 

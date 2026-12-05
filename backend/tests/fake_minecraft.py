@@ -6,8 +6,10 @@ line, except ``fake-join <name>`` / ``fake-leave <name>``, which print the
 lines a player joining or leaving the game would. The player commands
 (``whitelist``, ``op``, ``deop``, ``ban``, ``pardon``, ``ban-ip``,
 ``pardon-ip``, ``kick``) update the JSON lists as Minecraft does; a name
-starting with ``Nobody`` is an unknown player. ``fake-mode.txt`` in its folder picks a
-misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``,
+starting with ``Nobody`` is an unknown player. ``save-off`` and ``save-on``
+note the state in ``saving.txt``; ``save-all`` writes ``world/level.dat``
+and says so (not in mode ``ignore-save``). ``fake-mode.txt`` in its folder picks a
+misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``, ``ignore-save``,
 ``slow`` (never ready).
 """
 
@@ -92,6 +94,27 @@ def player_command(line: str) -> bool:
     return True
 
 
+SAVES = {
+    "save-off": "Automatic saving is now disabled",
+    "save-on": "Automatic saving is now enabled",
+}
+
+
+def save_command(line: str) -> bool:
+    if line in SAVES:
+        (folder / "saving.txt").write_text(line, encoding="utf-8")
+        print(f"[Server thread/INFO]: {SAVES[line]}", flush=True)
+        return True
+    if line.split(" ")[0] != "save-all":
+        return False
+    print("[Server thread/INFO]: Saving the game (this may take a moment!)", flush=True)
+    if mode != "ignore-save":
+        (folder / "world").mkdir(exist_ok=True)
+        (folder / "world" / "level.dat").write_text("saved", encoding="utf-8")
+        print("[Server thread/INFO]: Saved the game", flush=True)
+    return True
+
+
 for line in sys.stdin:
     if line.strip() == "stop" and mode != "ignore-stop":
         print("[Server thread/INFO]: Stopping the server", flush=True)
@@ -103,6 +126,8 @@ for line in sys.stdin:
         print(f"[Server thread/INFO]: {name} {event} the game", flush=True)
         continue
     if player_command(line.strip()):
+        continue
+    if save_command(line.strip()):
         continue
     print(f"[Server thread/INFO]: Received: {line.rstrip()}", flush=True)
 while True:  # standard input closed, or stop ignored: wait to be killed

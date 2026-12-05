@@ -17,9 +17,9 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from minecontrol.db.models import ConsoleCommand
-from minecontrol.services.backups import BackupManager
 from minecontrol.services.console_commands import ConsoleHistory, is_stop, normalize
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.metrics import MetricSample, MetricsSampler
@@ -27,6 +27,9 @@ from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.players import Players
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.servers import ServerService
+
+if TYPE_CHECKING:  # backups needs ServerStatus from here
+    from minecontrol.services.backups import BackupManager
 
 
 class ServerStatus(StrEnum):
@@ -81,7 +84,7 @@ class Lifecycle:
         processes: ProcessManager,
         orphans: OrphanManager,
         metrics: MetricsSampler | None = None,
-        backups: BackupManager | None = None,
+        backups: "BackupManager | None" = None,
     ) -> None:
         self.servers = servers
         self.processes = processes

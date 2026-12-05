@@ -22,8 +22,11 @@ from minecontrol.services.backup_archive import (
     source_files,
     write_archive,
 )
-from minecontrol.services.backups import BackupManager
+from minecontrol.services.backup_live import _SAVED
+from minecontrol.services.backups import BackupManager, _check_status
 from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.processes import ProcessState
 
 # --------------------------------------------------------------------------- files
 
@@ -227,13 +230,116 @@ def test_delete_is_confirmed_by_the_id(world: World) -> None:
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "backup_not_found"
 
 
-def test_not_while_the_server_runs(world: World) -> None:
-    server_id = world.server()
+def _running(world: World, mode: str = "") -> str:
+    server_id = world.server(mode=mode)
+    assert world.client.post(f"/api/v1/servers/{server_id}/start").status_code == 200
+    until(lambda: (info := world.manager.info(server_id)) and info.state is ProcessState.RUNNING)
+    return server_id
+
+
+def test_back_up_a_running_server(world: World) -> None:
+    server_id = _running(world)
+    saving = world.folder(server_id) / "saving.txt"
+
+    listing = _backup(world, server_id)
+
+    [item] = listing["items"]
+    assert item["running"]
+    archive = _manager(world).layout.backups_dir / server_id / f"{item['id']}.zip"
+    with zipfile.ZipFile(archive) as content:
+        assert content.read("world/level.dat") == b"saved"  # written by save-all
+        assert content.read("saving.txt") == b"save-off"  # copied while paused
+        assert json.loads(content.read(MANIFEST))["running"] is True
+    until(lambda: saving.read_text(encoding="utf-8") == "save-on")
+    output = world.manager.output(server_id)
+    assert [line for line in output if line.startswith("> save")] == [
+        "> save-off",
+        "> save-all flush",
+        "> save-on",
+    ]
+    assert any("serveur en marche" in message for message in _events(world, server_id))
+
+
+def test_saves_are_back_on_when_the_save_is_not_confirmed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("minecontrol.services.backup_live.SAVE_TIMEOUT", 0.5)
+    server_id = _running(world, mode="ignore-save")
+
+    listing = _backup(world, server_id)
+
+    assert listing["items"] == []
+    assert listing["job"]["error_code"] == "save_not_confirmed"
+    until(lambda: (world.folder(server_id) / "saving.txt").read_text(encoding="utf-8") == "save-on")
+    assert not (_manager(world).layout.backups_dir / server_id).exists()  # nothing copied
+
+
+def test_a_server_stopped_during_the_copy_fails_the_backup(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server_id = _running(world)
+    release = threading.Event()
+
+    def slow(*args: Any, **kwargs: Any) -> Any:
+        release.wait(10)
+        return write_archive(*args, **kwargs)
+
+    monkeypatch.setattr("minecontrol.services.backups.write_archive", slow)
+    assert world.client.post(_url(server_id), json={}).status_code == 202
+    until(lambda: _manager(world).job(server_id).phase == "archiving")  # type: ignore[union-attr]
+
+    stopped = world.client.post(f"/api/v1/servers/{server_id}/stop")  # never blocked
+    until(lambda: world.manager.info(server_id) is None)
+    release.set()
+    until(lambda: _manager(world).job(server_id).finished)  # type: ignore[union-attr]
+
+    listing = world.client.get(_url(server_id)).json()
+    assert stopped.status_code == 200
+    assert listing["items"] == [] and listing["job"]["error_code"] == "server_stopped"
+    assert list((_manager(world).layout.backups_dir / server_id).iterdir()) == []
+
+
+def test_not_while_starting(world: World) -> None:
+    server_id = world.server(mode="slow")
     world.client.post(f"/api/v1/servers/{server_id}/start")
 
     response = world.client.post(_url(server_id), json={})
 
-    assert response.status_code == 409 and response.json()["error"]["code"] == "server_running"
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "server_not_running"
+
+
+@pytest.mark.parametrize(
+    ("status", "result"),
+    [
+        (ServerStatus.STOPPED, False),
+        (ServerStatus.RUNNING, True),
+        (ServerStatus.STARTING, "server_not_running"),
+        (ServerStatus.STOPPING, "server_stopping"),
+        (ServerStatus.ORPHANED, "console_unavailable"),
+    ],
+)
+def test_which_servers_can_be_backed_up(status: ServerStatus, result: bool | str) -> None:
+    if isinstance(result, bool):
+        assert _check_status(status) is result
+        return
+    with pytest.raises(ConflictError) as caught:
+        _check_status(status)
+    assert caught.value.code == result
+
+
+@pytest.mark.parametrize(
+    ("line", "saved"),
+    [
+        ("[12:00:00] [Server thread/INFO]: Saved the game", True),
+        ("[Server thread/INFO]: Saved the world", True),
+        ("[12:00:00 INFO]: Save complete.", True),
+        ("[12:00:00] [Server thread/INFO]: <Steve> Saved the game", False),  # chat
+        ("[12:00:00] [Server thread/INFO]: Saving the game (this may take a moment!)", False),
+    ],
+)
+def test_only_the_server_confirms_a_save(line: str, saved: bool) -> None:
+    assert bool(_SAVED.match(line)) is saved
 
 
 def test_not_before_it_is_installed(world: World) -> None:

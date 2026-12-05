@@ -277,7 +277,7 @@ export interface paths {
         /** Backups of a server, newest first, and the one in progress */
         get: operations["list_backups_api_v1_servers__server_id__backups_get"];
         put?: never;
-        /** Back up a stopped server's folder, in the background */
+        /** Back up a server's folder in the background; a running one saves first */
         post: operations["create_backup_api_v1_servers__server_id__backups_post"];
         delete?: never;
         options?: never;
@@ -497,7 +497,7 @@ export interface components {
          * BackupPhase
          * @enum {string}
          */
-        BackupPhase: "queued" | "archiving" | "done" | "failed" | "cancelled";
+        BackupPhase: "queued" | "saving" | "archiving" | "done" | "failed" | "cancelled";
         /** BackupResponse */
         BackupResponse: {
             /** Id */
@@ -3047,7 +3047,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description server_running, backup_running, server_not_installed */
+            /** @description backup_running, server_not_installed, server_not_running (starting), server_stopping, console_unavailable (orphan) */
             409: {
                 headers: {
                     [name: string]: unknown;
