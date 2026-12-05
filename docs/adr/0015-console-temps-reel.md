@@ -4,8 +4,9 @@
 - **Précise** : [ADR 0010](0010-processus-java-sous-windows.md) (sortie et
   entrée standard des processus Java)
 - **Précisée par** : [ADR 0016](0016-monitoring-des-serveurs.md) (joueurs
-  estimés d'après la console) et [ADR 0017](0017-gestion-des-joueurs.md)
-  (commandes construites par MineControl)
+  estimés d'après la console), [ADR 0017](0017-gestion-des-joueurs.md)
+  (commandes construites par MineControl) et [ADR 0018](0018-sauvegardes.md)
+  (`save-off`, `save-all flush`, `save-on`)
 
 ## Contexte
 
