@@ -143,8 +143,8 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | `Invalid MineControl configuration` au démarrage | variable `MINECONTROL_*` invalide : le message nomme la variable |
 | Le démarrage échoue sur `newer version of MineControl` | la base vient d'une version plus récente : mettre à jour MineControl ou utiliser un autre `MINECONTROL_DATA_DIR` |
 | `test:e2e` : « Process from config.webServer was not able to start » | `uv` absent du `PATH` du terminal : ouvrir un nouveau terminal ou ajouter uv au `PATH` |
-| « La source distante (Mojang, Paper ou Adoptium) est injoignable » | pas d'accès Internet au premier lancement ; ensuite, la dernière copie de `cache\` est utilisée |
-| Installation de Java en échec : « empreinte SHA-256 incorrecte » | téléchargement corrompu (proxy, antivirus) : relancer l'installation |
+| « La source distante (Mojang, Paper, Adoptium, Modrinth ou Hangar) est injoignable » | pas d'accès Internet ; pour le catalogue Mojang et Paper, la dernière copie de `cache\` est utilisée ensuite, la recherche de plugins n'a pas de copie |
+| Installation de Java, d'un serveur ou d'un plugin en échec : « ne correspond pas à l'empreinte publiée » | téléchargement corrompu (proxy, antivirus) : relancer ; rien n'a été installé |
 | Installation de Java en échec : « Espace disque insuffisant » | il faut environ 4 fois la taille du paquet sur le disque du dossier de données |
 | Suppression de Java refusée (« en cours d'utilisation ») | un processus utilise ce Java : l'arrêter, puis réessayer |
 | Dossiers `.staging-*`, `.trash-*` ou `.downloads` dans `runtimes\` | restes d'une installation interrompue : supprimés au démarrage suivant |
@@ -174,6 +174,12 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | « Le serveur est en marche et écrit ses mondes » | les mondes ne se modifient que serveur arrêté |
 | « Le fichier a changé depuis son ouverture » | le serveur ou un autre programme l'a modifié : « Recharger », puis refaire le changement |
 | « Ce fichier est utilisé par un autre programme » | fichier ouvert par le serveur (jar d'un plugin chargé, `session.lock`) ou par un éditeur : l'arrêter ou le fermer |
+| Section Plugins : « Les plugins demandent un serveur Paper » | un serveur Vanilla ne charge pas de plugins : créer un serveur Paper ([ADR 0020](adr/0020-plugins-paper.md)) |
+| Plugin « Hébergée ailleurs, non vérifiable » | la version n'est pas sur Modrinth ni sur Hangar, donc sans empreinte : MineControl ne l'installe pas ; l'installer à la main si on fait confiance à son auteur |
+| Recherche : « Hangar ne répond pas pour l'instant » | une source est en panne ou limite les requêtes : les résultats de l'autre restent affichés ; réessayer plus tard |
+| Plugin installé ou mis à jour sans effet | il n'est chargé qu'au prochain démarrage du serveur ; vérifier aussi les dépendances signalées en orange |
+| Mise à jour d'un plugin refusée : fichier utilisé | le serveur en marche a chargé le jar : l'arrêter, mettre à jour, redémarrer |
+| « Ce plugin a été ajouté à la main » | MineControl ne met à jour que les plugins qu'il a installés : le supprimer puis l'installer depuis le catalogue |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |

@@ -15,6 +15,9 @@
   uvicorn[standard] (WebSockets), alembic, httpx2 (client de test de Starlette,
   successeur de httpx), react-router, @tanstack/react-query, openapi-typescript,
   ruff et mypy.
+- **Ajoutée en phase 13** : PyYAML, pour lire `plugin.yml` et
+  `paper-plugin.yml` avec `BaseLoader` uniquement
+  ([ADR 0020](0020-plugins-paper.md)).
 
 ## Conséquences
 
