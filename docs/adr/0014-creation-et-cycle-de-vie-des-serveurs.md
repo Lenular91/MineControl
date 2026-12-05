@@ -4,6 +4,8 @@
 - **Précise** : [ADR 0002](0002-cycle-de-vie-des-serveurs.md) (les serveurs
   s'arrêtent avec MineControl) et [ADR 0010](0010-processus-java-sous-windows.md)
   (processus Java sous Windows)
+- **Précisée par** : [ADR 0019](0019-configuration-et-fichiers.md) (les autres
+  clés de `server.properties` se modifient depuis l'interface)
 
 ## Contexte
 

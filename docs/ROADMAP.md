@@ -71,5 +71,11 @@
   - [x] 4. Sauvegardes automatiques : intervalle, rétention, table `backup_schedules`
   - [x] 5. Page serveur : section Sauvegardes
   - [x] 6. Documentation et ADR 0018
-- [ ] Phase 12 : Configuration et fichiers (`server.properties`, gestionnaire de fichiers)
+- [x] **Phase 12 : Configuration et fichiers** (branche `phase-12/config-files`) ([ADR 0019](adr/0019-configuration-et-fichiers.md))
+  - [x] 1. Lecture et écriture de `server.properties` : clés connues typées, autres clés, clés gérées verrouillées
+  - [x] 2. Page serveur : section Réglages
+  - [x] 3. Gestionnaire de fichiers en lecture : liste, fichiers texte, téléchargement, chemins confinés
+  - [x] 4. Écriture : édition sur la version lue, envoi, dossiers, renommage, suppression confirmée
+  - [x] 5. Page serveur : section Fichiers
+  - [x] 6. Documentation et ADR 0019
 - [ ] Phase 13 : Plugins (Paper)

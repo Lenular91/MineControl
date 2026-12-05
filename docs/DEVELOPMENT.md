@@ -168,6 +168,12 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 | Restauration refusée : « archive abîmée ou modifiée » | le `.zip` ne correspond plus à son sha256 : utiliser une autre sauvegarde |
 | Pas de sauvegarde automatique | elles n'ont lieu que si le serveur a tourné depuis la dernière sauvegarde, et pendant que MineControl est ouvert |
 | Dossiers `.restore-*` dans `servers\` | restes d'une restauration interrompue : supprimés au démarrage suivant |
+| Réglages : « Démarrez le serveur une fois » | Minecraft n'a pas encore écrit ses clés : elles apparaissent après le premier démarrage ([ADR 0019](adr/0019-configuration-et-fichiers.md)) |
+| Réglage ou fichier modifié sans effet | les changements sont pris en compte au prochain démarrage du serveur ; un plugin peut aussi réécrire sa configuration en s'arrêtant |
+| Enregistrement refusé : « Le serveur démarre et réécrit ses réglages » | attendre qu'il soit prêt, puis enregistrer |
+| « Le serveur est en marche et écrit ses mondes » | les mondes ne se modifient que serveur arrêté |
+| « Le fichier a changé depuis son ouverture » | le serveur ou un autre programme l'a modifié : « Recharger », puis refaire le changement |
+| « Ce fichier est utilisé par un autre programme » | fichier ouvert par le serveur (jar d'un plugin chargé, `session.lock`) ou par un éditeur : l'arrêter ou le fermer |
 | Commande refusée : « Console indisponible » | serveur orphelin : MineControl n'a pas son entrée standard ; l'arrêter puis le redémarrer |
 | Dossiers `.trash-*` dans `servers\` | restes d'une suppression interrompue : supprimés au démarrage suivant |
 | Catalogue à forcer | bouton « Actualiser », ou supprimer les fichiers de `cache\` (ils sont régénérés) |

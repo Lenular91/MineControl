@@ -1,7 +1,8 @@
 # 0003 – Dossier de données
 
 - **Statut** : acceptée — 2026-12-04
-- **Précisée par** : [ADR 0018](0018-sauvegardes.md) (contenu de `backups/`)
+- **Précisée par** : [ADR 0018](0018-sauvegardes.md) (contenu de `backups/`) et
+  [ADR 0019](0019-configuration-et-fichiers.md) (`cache/uploads`)
 
 ## Contexte
 

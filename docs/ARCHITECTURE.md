@@ -88,6 +88,14 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/backups/{backup}/restore?confirm={nom}` | restauration d'un serveur arrêté, après une sauvegarde du dossier actuel (202 ; 409 `server_running`, `backup_version_mismatch` ; 422 `confirmation_mismatch`) |
 | `DELETE /api/v1/servers/{id}/backups/{backup}?confirm={id}` | supprime une sauvegarde et son archive (204) |
 | `PUT /api/v1/servers/{id}/backups/schedule` | `{interval_hours, keep}` : sauvegardes automatiques (1, 6, 12 ou 24 h ; 1 à 50 gardées ; `null` les désactive) |
+| `GET /api/v1/servers/{id}/properties` | clés de `server.properties` dans l'ordre du fichier : type, catégorie, limites, verrou (`managed`) ; secret jamais renvoyé ([ADR 0019](adr/0019-configuration-et-fichiers.md)) |
+| `PUT /api/v1/servers/{id}/properties` | `{changes, remove}` : écrit les clés changées, prises en compte au prochain démarrage (409 `server_starting`, `backup_running` ; 422 `invalid_property_value`, `protected_property`) |
+| `GET /api/v1/servers/{id}/files?path=` | éléments d'un dossier du serveur, dossiers d'abord (2 000 au plus) |
+| `GET`, `PUT /api/v1/servers/{id}/files/content` | fichier texte (1 Mio au plus) ; enregistrement sur la version lue (409 `file_changed`, `world_in_use` ; 422 `protected_file`, `file_not_text`) |
+| `GET /api/v1/servers/{id}/files/download?path=` | un fichier, toujours en pièce jointe |
+| `POST /api/v1/servers/{id}/files/folders`, `/files/rename` | crée un dossier ; renomme dans le même dossier (409 `file_exists`) |
+| `DELETE /api/v1/servers/{id}/files?path=&confirm={nom}` | supprime un fichier ou un dossier (422 `confirmation_mismatch`) |
+| `POST /api/v1/servers/{id}/files/upload?folder=&name=&overwrite=` | envoi (corps brut, 4 Gio au plus), via `cache/uploads` |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `search` ; `refresh` ignore le cache |
@@ -179,6 +187,9 @@ fermeture du client HTTP.
 | `services/backup_restore.py` | vérification de l'archive (sha256, noms), extraction à côté, échange des dossiers réversible |
 | `services/backups.py` | `BackupManager` : une opération à la fois par serveur, en arrière-plan, progression en mémoire, verrou partagé avec le démarrage ; restauration ; rétention |
 | `services/backup_schedule.py` | réglage des sauvegardes automatiques et `BackupScheduler` (chaque minute) |
+| `services/property_editor.py` | `PropertyEditor` : clés connues de `server.properties` (type, limites, catégorie), validation, clés gérées verrouillées ([ADR 0019](adr/0019-configuration-et-fichiers.md)) |
+| `services/file_browser.py` | chemins vérifiés (`locate` : noms, liens, confinement), liste d'un dossier, lecture d'un fichier texte avec son encodage |
+| `services/file_manager.py` | `FileManager` : écriture sur la version lue, envoi, dossiers, renommage, suppression sans suivre les liens ; fichiers protégés, mondes en lecture seule serveur en marche |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -206,6 +217,12 @@ dossier du serveur dans `backups/<id>/`. Un serveur en marche enregistre
 d'abord ses mondes et cesse de les écrire pendant la copie. Une restauration
 sauvegarde d'abord le dossier actuel, puis l'échange par renommages.
 
+La configuration et les fichiers ([ADR 0019](adr/0019-configuration-et-fichiers.md))
+se modifient depuis la page du serveur, y compris quand il tourne : les
+changements sont pris en compte au prochain démarrage, sauf pour les mondes,
+en lecture seule tant que le serveur n'est pas arrêté. Chaque écriture prend
+le verrou des sauvegardes.
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -218,6 +235,7 @@ MineControl/
                               server.jar, server.properties, eula.txt (si acceptée),
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
+  cache/uploads/              fichiers en cours d'envoi (vidé au démarrage)
   runtimes/<id>/              Java Temurin installés par MineControl
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
   logs/
@@ -247,7 +265,9 @@ pointent hors du dossier autorisé.
   l'utilisateur, avec un Java géré, et seulement après qu'il a accepté l'EULA.
 - MSMP (gestion des serveurs 1.21.9+) n'écoute que sur 127.0.0.1, avec un
   secret aléatoire par serveur. Ce secret n'est envoyé que si c'est bien le
-  processus du serveur qui écoute sur le port. RCON n'est jamais activé.
+  processus du serveur qui écoute sur le port. MineControl n'active jamais
+  RCON ; l'utilisateur peut le faire dans les réglages, avec un avertissement,
+  et le mot de passe n'est jamais renvoyé à l'interface.
 - MineControl ne modifie jamais le pare-feu : il l'explique et donne les
   commandes ([ADR 0014](adr/0014-creation-et-cycle-de-vie-des-serveurs.md)).
 - Actions destructrices (suppression, arrêt forcé, restauration) confirmées en
@@ -264,6 +284,14 @@ pointent hors du dossier autorisé.
   nom (1 à 16 lettres, chiffres ou `_`), adresse IPv4 et raison sur une ligne
   sont vérifiés avant de construire la commande. Bannir et expulser sont
   confirmés dans l'interface.
+- Gestionnaire de fichiers : chaque nom du chemin est vérifié, aucun lien ni
+  jonction n'est suivi, et le chemin résolu doit rester dans le dossier du
+  serveur. `server.jar`, `eula.txt` et `server.properties` ne s'y modifient
+  jamais. Les téléchargements sont des pièces jointes `nosniff`, jamais
+  affichées. Une suppression est confirmée par le nom.
+- `server.properties` : valeurs vérifiées selon leur type, une ligne sans
+  caractère de contrôle ; les clés écrites par MineControl (port, MSMP…) ne
+  se modifient pas depuis l'éditeur.
 
 ## Frontend
 
