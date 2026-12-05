@@ -14,14 +14,22 @@ Readers never slow a server down:
 
 Lines are cleaned before they are stored: ANSI colour codes and control
 characters are removed, and very long lines are cut.
+
+A server that has not run since MineControl started has nothing in memory:
+readers get the end of its ``logs/latest.log`` instead (the last run).
 """
 
 import asyncio
 import contextlib
+import os
 import re
 import threading
 from collections import deque
 from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from minecontrol.core.paths import DataLayout
 
 MAX_LINES = 2000
 MAX_LINE_CHARS = 4096
@@ -185,3 +193,68 @@ class ConsoleHub:
     def _notify(self, server_id: str) -> None:
         for subscription in self._subscribers.get(server_id, ()):
             subscription._notify()
+
+
+# --------------------------------------------------------------------------- what readers are sent
+
+LOG_FILE = ("logs", "latest.log")
+MAX_LOG_BYTES = 1024 * 1024  # enough for MAX_LINES lines of a normal log
+
+
+class ConsoleSource(StrEnum):
+    MEMORY = "memory"  # output of the current (or last) run since MineControl started
+    LOG_FILE = "log_file"  # logs/latest.log written by Minecraft: a run before that
+    NONE = "none"  # nothing to show yet
+
+
+@dataclass(frozen=True, slots=True)
+class ConsoleUpdate:
+    """One message for a reader: a full snapshot, or the lines it has not seen."""
+
+    snapshot: bool
+    run: int
+    live: bool
+    source: ConsoleSource
+    after: int  # where to resume from: the last line number sent
+    lines: tuple[ConsoleLine, ...]
+
+
+def log_tail(path: Path, max_lines: int = MAX_LINES, max_bytes: int = MAX_LOG_BYTES) -> list[str]:
+    """The last lines of a log file (read from its end), cleaned; empty if unreadable."""
+    try:
+        with path.open("rb") as file:
+            size = file.seek(0, os.SEEK_END)
+            file.seek(max(0, size - max_bytes))
+            data = file.read(max_bytes)
+    except OSError:
+        return []
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")  # older versions on Windows
+    lines = text.splitlines()
+    if size > max_bytes and lines:
+        lines = lines[1:]  # cut in the middle
+    return [clean(line) for line in lines[-max_lines:]]
+
+
+class ConsoleReader:
+    """Builds what a reader is sent: live output first, else the last log file."""
+
+    def __init__(self, hub: ConsoleHub, layout: DataLayout) -> None:
+        self.hub = hub
+        self.layout = layout
+
+    def update(self, server_id: str, *, run: int | None = None, after: int = 0) -> ConsoleUpdate:
+        """``run``/``after`` come from the reader's last update (None: first one)."""
+        read = self.hub.read(server_id, run=run, after=after)
+        if read.run == 0:  # no output since MineControl started
+            if run == 0:  # already sent the log file
+                return ConsoleUpdate(False, 0, False, ConsoleSource.NONE, 0, ())
+            path = self.layout.server_dir(server_id).joinpath(*LOG_FILE)
+            lines = tuple(ConsoleLine(0, text) for text in log_tail(path))
+            source = ConsoleSource.LOG_FILE if lines else ConsoleSource.NONE
+            return ConsoleUpdate(True, 0, False, source, 0, lines)
+        last = read.lines[-1].seq if read.lines else (0 if read.reset else after)
+        source = ConsoleSource.MEMORY
+        return ConsoleUpdate(read.reset, read.run, read.live, source, last, read.lines)
