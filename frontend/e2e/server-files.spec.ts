@@ -120,6 +120,9 @@ async function mockBackend(page: Page, tree: Tree, server: Record<string, unknow
   for (const part of ["metrics", "players", "backups", "properties"]) {
     await page.route(`**/api/v1/servers/${ID}/${part}`, (route) => route.fulfill(failure));
   }
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));

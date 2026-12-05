@@ -34,6 +34,9 @@ async function mockBackend(page: Page): Promise<Set<string>> {
     const path = new URL(route.request().url()).pathname.split(`/servers/${ID}/`)[1] ?? "";
     asked.add(path.split("/")[0] ?? path);
     if (path === "console/commands") return route.fulfill({ json: { items: [] } });
+    if (path === "diagnostics") {
+      return route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } });
+    }
     return route.fulfill(failure);
   });
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {

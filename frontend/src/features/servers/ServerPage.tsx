@@ -1,15 +1,4 @@
-import {
-  Archive,
-  ArrowLeft,
-  FolderOpen,
-  LineChart,
-  Puzzle,
-  ServerOff,
-  SlidersHorizontal,
-  SquareTerminal,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ServerOff } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
@@ -28,25 +17,9 @@ import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
+import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
+import { TAB_PARAM, TABS, isTab, type TabId } from "@/features/servers/serverTabs";
 import { SOFTWARE_LABELS } from "@/lib/labels";
-
-const TAB_PARAM = "onglet";
-
-const TABS = [
-  { id: "console", label: "Console", icon: SquareTerminal },
-  { id: "joueurs", label: "Joueurs", icon: Users },
-  { id: "sauvegardes", label: "Sauvegardes", icon: Archive },
-  { id: "reglages", label: "Réglages", icon: SlidersHorizontal },
-  { id: "plugins", label: "Plugins", icon: Puzzle },
-  { id: "fichiers", label: "Fichiers", icon: FolderOpen },
-  { id: "graphiques", label: "Graphiques", icon: LineChart },
-] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
-
-type TabId = (typeof TABS)[number]["id"];
-
-function isTab(value: string | null): value is TabId {
-  return TABS.some((tab) => tab.id === value);
-}
 
 /** The server's sections, one at a time; only the open one loads its data. */
 function ServerTabs({ server }: { server: ServerItem }) {
@@ -160,7 +133,10 @@ export function ServerPage() {
       </div>
       <ServerMetricTiles serverId={server.id} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ServerTabs key={server.id} server={server} />
+        <div className="min-w-0 space-y-4">
+          <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
+          <ServerTabs key={server.id} server={server} />
+        </div>
         <div className="order-first lg:sticky lg:top-6 lg:order-none">
           <ServerCard server={server} linked={false} />
         </div>

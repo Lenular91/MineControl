@@ -709,3 +709,18 @@ export function useUpdatePlugin(serverId: string) {
     onSuccess: changed,
   });
 }
+
+export type ServerDiagnostics = components["schemas"]["DiagnosticsResponse"];
+export type DiagnosticFinding = components["schemas"]["FindingResponse"];
+export type FindingCode = components["schemas"]["FindingCode"];
+
+const DIAGNOSTICS_RUNNING_REFRESH_MS = 30_000; // an overloaded server shows up while it runs
+
+/** Probable causes of the last run's problems; read again when the server's state changes. */
+export function useServerDiagnostics(server: ServerItem) {
+  return useQuery({
+    queryKey: ["server-diagnostics", server.id, server.status],
+    queryFn: ({ signal }) => getJson<ServerDiagnostics>(`/api/v1/servers/${server.id}/diagnostics`, signal),
+    refetchInterval: server.status === "running" ? DIAGNOSTICS_RUNNING_REFRESH_MS : false,
+  });
+}
