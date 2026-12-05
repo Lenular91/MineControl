@@ -233,6 +233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Probable causes of a crash or of a slow server, from the last run's output */
+        get: operations["server_diagnostics_api_v1_servers__server_id__diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/players": {
         parameters: {
             query?: never;
@@ -1109,6 +1126,27 @@ export interface components {
          * @enum {string}
          */
         DetectionSource: "java_home" | "path" | "registry" | "program_files";
+        /** DiagnosticsResponse */
+        DiagnosticsResponse: {
+            /** Server Id */
+            server_id: string;
+            /** @description The last run; None: never started */
+            run: components["schemas"]["LastRunResponse"] | null;
+            /** @description Where the output was read */
+            source: components["schemas"]["LogSource"];
+            /**
+             * Findings
+             * @description Probable causes, most specific first
+             */
+            findings: components["schemas"]["FindingResponse"][];
+            /**
+             * Crash Report
+             * @description Path of the crash report in the server folder
+             */
+            crash_report: string | null;
+            /** Crash Description */
+            crash_description: string | null;
+        };
         /**
          * Difficulty
          * @enum {string}
@@ -1310,6 +1348,32 @@ export interface components {
              */
             base_version: string | null;
         };
+        /**
+         * FindingCode
+         * @enum {string}
+         */
+        FindingCode: "out_of_memory" | "port_in_use" | "java_too_old" | "eula_not_accepted" | "world_locked" | "world_unreadable" | "plugin_dependency_missing" | "plugin_failed" | "server_frozen" | "server_crashed" | "chunk_errors" | "overloaded";
+        /** FindingResponse */
+        FindingResponse: {
+            code: components["schemas"]["FindingCode"];
+            /** @description critical: stops the server; warning: it runs badly */
+            severity: components["schemas"]["Severity"];
+            /**
+             * Count
+             * @description Matching lines
+             */
+            count: number;
+            /**
+             * Evidence
+             * @description The first matching line, as written by the server
+             */
+            evidence: string;
+            /**
+             * Subjects
+             * @description What is concerned: plugins, kind of memory, worst delay in ms…
+             */
+            subjects: string[];
+        };
         /** FolderCreateRequest */
         FolderCreateRequest: {
             /** Path */
@@ -1430,6 +1494,22 @@ export interface components {
              */
             runtime_id: string | null;
         };
+        /** LastRunResponse */
+        LastRunResponse: {
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Stopped At
+             * @description None: still running
+             */
+            stopped_at: string | null;
+            /** Exit Code */
+            exit_code: number | null;
+            stop_reason: components["schemas"]["StopReason"] | null;
+        };
         /** ListedPlayerResponse */
         ListedPlayerResponse: {
             /** Name */
@@ -1440,6 +1520,11 @@ export interface components {
              */
             uuid: string | null;
         };
+        /**
+         * LogSource
+         * @enum {string}
+         */
+        LogSource: "memory" | "log_file" | "none";
         /**
          * ManagedRuntimeResponse
          * @description A Java runtime installed by MineControl (the only ones servers use).
@@ -2232,6 +2317,11 @@ export interface components {
             motd?: string | null;
         };
         /**
+         * Severity
+         * @enum {string}
+         */
+        Severity: "critical" | "warning";
+        /**
          * SourceStatus
          * @description Freshness of one external source.
          */
@@ -2249,6 +2339,11 @@ export interface components {
              */
             stale: boolean;
         };
+        /**
+         * StopReason
+         * @enum {string}
+         */
+        StopReason: "requested" | "backend_shutdown" | "crashed" | "killed" | "orphan_stopped" | "lost";
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -3541,6 +3636,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerMetricsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_diagnostics_api_v1_servers__server_id__diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticsResponse"];
                 };
             };
             /** @description Invalid Host header */
