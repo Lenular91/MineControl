@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OtherProperties } from "@/features/servers/settings/OtherProperties";
 import { PropertyField } from "@/features/servers/settings/PropertyField";
 import { ServerConfiguration } from "@/features/servers/settings/ServerConfiguration";
+import { ServerRecommendations } from "@/features/servers/settings/ServerRecommendations";
 import { CATEGORIES, CATEGORY_LABELS } from "@/features/servers/settings/propertyLabels";
 import {
   EMPTY_DRAFT,
@@ -225,6 +226,7 @@ function SettingsForm({ server, properties }: SettingsFormProps) {
 export function ServerSettings({ server }: { server: ServerItem }) {
   return (
     <div className="min-w-0 space-y-4">
+      <ServerRecommendations server={server} />
       <ServerConfiguration server={server} />
       <PropertiesCard server={server} />
     </div>

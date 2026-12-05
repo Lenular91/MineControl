@@ -88,6 +88,9 @@ async function mockBackend(page: Page, state: State, server: Record<string, unkn
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
     route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/recommendations`, (route) =>
+    route.fulfill({ json: { server_id: ID, lagging: false, items: [] } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
     route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
   );

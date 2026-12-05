@@ -14,6 +14,7 @@ from minecontrol.api.v1 import (
     players,
     plugins,
     properties,
+    recommendations,
     servers,
     system,
 )
@@ -33,6 +34,7 @@ router.include_router(servers.router)
 router.include_router(console.router)
 router.include_router(metrics.router)
 router.include_router(diagnostics.router)
+router.include_router(recommendations.router)
 router.include_router(players.router)
 router.include_router(properties.router)
 router.include_router(files.router)

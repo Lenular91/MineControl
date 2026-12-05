@@ -267,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings worth changing, with why; nothing is changed */
+        get: operations["server_recommendations_api_v1_servers__server_id__recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/players": {
         parameters: {
             query?: never;
@@ -2023,6 +2040,52 @@ export interface components {
             /** @description managed: set by MineControl from the server's configuration; unsupported_key: a key name MineControl does not write; null: editable */
             lock: components["schemas"]["PropertyLock"] | null;
         };
+        /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "standard_options" | "out_of_memory" | "below_minimum" | "above_machine" | "lagging" | "simulation_above_view";
+        /**
+         * RecommendationCode
+         * @enum {string}
+         */
+        RecommendationCode: "jvm_optimized" | "memory_more" | "memory_less" | "view_distance" | "simulation_distance";
+        /** RecommendationResponse */
+        RecommendationResponse: {
+            code: components["schemas"]["RecommendationCode"];
+            reason: components["schemas"]["Reason"];
+            /** @description server: send changes to PATCH /servers/{id}; properties: to PUT /servers/{id}/properties */
+            target: components["schemas"]["Target"];
+            /**
+             * Changes
+             * @description What applying it sends, as is
+             */
+            changes: {
+                [key: string]: number | string;
+            };
+            /**
+             * Current
+             * @description The values it would replace
+             */
+            current: {
+                [key: string]: number | string;
+            };
+        };
+        /**
+         * RecommendationsResponse
+         * @description Settings worth changing; none is applied without the user (ADR 0021).
+         */
+        RecommendationsResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Lagging
+             * @description The last run lagged, or the last TPS measure was low
+             */
+            lagging: boolean;
+            /** Items */
+            items: components["schemas"]["RecommendationResponse"][];
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Path */
@@ -2386,6 +2449,11 @@ export interface components {
              */
             collected_at: string;
         };
+        /**
+         * Target
+         * @enum {string}
+         */
+        Target: "server" | "properties";
         /**
          * TextEncoding
          * @enum {string}
@@ -3855,6 +3923,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiagnosticsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_recommendations_api_v1_servers__server_id__recommendations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationsResponse"];
                 };
             };
             /** @description Invalid Host header */

@@ -77,6 +77,7 @@ async function open(page: Page, server: Record<string, unknown> = SERVER, patchE
       return route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } });
     }
     if (part === "console/commands") return route.fulfill({ json: { items: [] } });
+    if (part === "recommendations") return route.fulfill({ json: { server_id: ID, lagging: false, items: [] } });
     if (part === "properties") {
       return route.fulfill({ json: { server_id: ID, status: "stopped", exists: false, generated: false, items: [] } });
     }

@@ -150,6 +150,11 @@ class TpsReadings:
         with self._lock:
             self._readings[server_id] = reading
 
+    def last(self, server_id: str) -> TpsReading | None:
+        """The last measure, of whatever run."""
+        with self._lock:
+            return self._readings.get(server_id)
+
     def since(self, server_id: str, started_at: datetime) -> TpsReading | None:
         """The last measure, if taken during the run started at ``started_at``."""
         with self._lock:
