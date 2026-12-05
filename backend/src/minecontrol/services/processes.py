@@ -44,6 +44,7 @@ from minecontrol.services.catalog import VersionSummary
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.jvm_options import jvm_options
 from minecontrol.services.log4shell import ensure_config, mitigation_for
 from minecontrol.services.server_files import SERVER_JAR
 from minecontrol.services.server_properties import (
@@ -366,11 +367,11 @@ class ProcessManager:
         self, server: Server, directory: Path, runtime: ManagedRuntime, secret: str
     ) -> LaunchSpec:
         """Bring the folder in line with the configuration, right before starting."""
-        jvm_args: tuple[str, ...] = ()
+        jvm_args = jvm_options(server.jvm_profile, server.memory_max_mb)
         mitigation = mitigation_for(server.software, self.version_info(server.minecraft_version))
         if mitigation is not None:
             ensure_config(self.client, mitigation, directory)
-            jvm_args = mitigation.jvm_args
+            jvm_args = (*jvm_args, *mitigation.jvm_args)
         update_properties(
             directory,
             {

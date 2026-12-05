@@ -66,6 +66,7 @@ const EXISTING = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: null,
   running: false,
@@ -212,6 +213,7 @@ test("creates a server through the three steps", async ({ page }) => {
       gamemode: "creative",
       difficulty: "normal",
       motd: "Un serveur Minecraft",
+      jvm_profile: "optimized",
       accept_eula: true,
     },
   ]);

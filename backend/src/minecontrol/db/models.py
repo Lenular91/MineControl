@@ -38,6 +38,11 @@ MAX_BACKUPS_KEPT = 50
 PLUGIN_DIGEST_ALGORITHMS = ("sha256", "sha512")
 
 
+class JvmProfile(StrEnum):
+    STANDARD = "standard"  # only the memory options
+    OPTIMIZED = "optimized"  # G1 tuned for Minecraft (services/jvm_options.py)
+
+
 class ServerSoftware(StrEnum):
     VANILLA = "vanilla"
     PAPER = "paper"
@@ -140,6 +145,12 @@ class Server(Base):
     gamemode: Mapped[GameMode] = mapped_column(_enum(GameMode, "gamemode"))
     difficulty: Mapped[Difficulty] = mapped_column(_enum(Difficulty, "difficulty"))
     motd: Mapped[str] = mapped_column(String(150), default="A Minecraft Server")
+    # Rows made before migration 0007 keep the standard options.
+    jvm_profile: Mapped[JvmProfile] = mapped_column(
+        _enum(JvmProfile, "jvm_profile"),
+        default=JvmProfile.OPTIMIZED,
+        server_default=JvmProfile.STANDARD.value,
+    )
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(

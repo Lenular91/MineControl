@@ -17,6 +17,7 @@ const SERVER = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: false,
@@ -116,6 +117,9 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
     await page.route(`**/api/v1/servers/${ID}/${part}`, (route) => route.fulfill(failure));
   }
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) => route.fulfill(failure));
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
@@ -238,7 +242,7 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
 
 async function open(page: Page, server: Record<string, unknown> = SERVER, installError: string | null = null) {
   const calls = await mockBackend(page, server, installError);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=plugins`);
   const installed = page.getByRole("list", { name: "Plugins installés" });
   await expect(installed).toBeVisible();
   return { calls, installed };
@@ -346,7 +350,7 @@ test("a Vanilla server explains that plugins need Paper", async ({ page }) => {
   page.on("request", (request) => {
     if (request.url().includes("/plugins")) asked = true;
   });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=plugins`);
 
   await expect(page.getByText("Les plugins demandent un serveur Paper.")).toBeVisible();
   expect(asked).toBe(false);

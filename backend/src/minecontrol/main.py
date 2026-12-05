@@ -40,6 +40,7 @@ from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
+from minecontrol.services.tps import TpsReadings
 
 
 @asynccontextmanager
@@ -108,6 +109,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         console=app.state.console,
     )
     player_probe = PlayerProbe(layout, console_players)
+    app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
     memory_mb = psutil.virtual_memory().total // 2**20

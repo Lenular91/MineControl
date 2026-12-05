@@ -233,6 +233,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/metrics/tps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure a running server's ticks per second, with a console command */
+        post: operations["measure_tps_api_v1_servers__server_id__metrics_tps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Probable causes of a crash or of a slow server, from the last run's output */
+        get: operations["server_diagnostics_api_v1_servers__server_id__diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings worth changing, with why; nothing is changed */
+        get: operations["server_recommendations_api_v1_servers__server_id__recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/players": {
         parameters: {
             query?: never;
@@ -1109,6 +1160,27 @@ export interface components {
          * @enum {string}
          */
         DetectionSource: "java_home" | "path" | "registry" | "program_files";
+        /** DiagnosticsResponse */
+        DiagnosticsResponse: {
+            /** Server Id */
+            server_id: string;
+            /** @description The last run; None: never started */
+            run: components["schemas"]["LastRunResponse"] | null;
+            /** @description Where the output was read */
+            source: components["schemas"]["LogSource"];
+            /**
+             * Findings
+             * @description Probable causes, most specific first
+             */
+            findings: components["schemas"]["FindingResponse"][];
+            /**
+             * Crash Report
+             * @description Path of the crash report in the server folder
+             */
+            crash_report: string | null;
+            /** Crash Description */
+            crash_description: string | null;
+        };
         /**
          * Difficulty
          * @enum {string}
@@ -1310,6 +1382,32 @@ export interface components {
              */
             base_version: string | null;
         };
+        /**
+         * FindingCode
+         * @enum {string}
+         */
+        FindingCode: "out_of_memory" | "port_in_use" | "java_too_old" | "eula_not_accepted" | "world_locked" | "world_unreadable" | "plugin_dependency_missing" | "plugin_failed" | "server_frozen" | "server_crashed" | "chunk_errors" | "overloaded";
+        /** FindingResponse */
+        FindingResponse: {
+            code: components["schemas"]["FindingCode"];
+            /** @description critical: stops the server; warning: it runs badly */
+            severity: components["schemas"]["Severity"];
+            /**
+             * Count
+             * @description Matching lines
+             */
+            count: number;
+            /**
+             * Evidence
+             * @description The first matching line, as written by the server
+             */
+            evidence: string;
+            /**
+             * Subjects
+             * @description What is concerned: plugins, kind of memory, worst delay in ms…
+             */
+            subjects: string[];
+        };
         /** FolderCreateRequest */
         FolderCreateRequest: {
             /** Path */
@@ -1430,6 +1528,27 @@ export interface components {
              */
             runtime_id: string | null;
         };
+        /**
+         * JvmProfile
+         * @enum {string}
+         */
+        JvmProfile: "standard" | "optimized";
+        /** LastRunResponse */
+        LastRunResponse: {
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Stopped At
+             * @description None: still running
+             */
+            stopped_at: string | null;
+            /** Exit Code */
+            exit_code: number | null;
+            stop_reason: components["schemas"]["StopReason"] | null;
+        };
         /** ListedPlayerResponse */
         ListedPlayerResponse: {
             /** Name */
@@ -1440,6 +1559,11 @@ export interface components {
              */
             uuid: string | null;
         };
+        /**
+         * LogSource
+         * @enum {string}
+         */
+        LogSource: "memory" | "log_file" | "none";
         /**
          * ManagedRuntimeResponse
          * @description A Java runtime installed by MineControl (the only ones servers use).
@@ -1916,6 +2040,52 @@ export interface components {
             /** @description managed: set by MineControl from the server's configuration; unsupported_key: a key name MineControl does not write; null: editable */
             lock: components["schemas"]["PropertyLock"] | null;
         };
+        /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "standard_options" | "out_of_memory" | "below_minimum" | "above_machine" | "lagging" | "simulation_above_view";
+        /**
+         * RecommendationCode
+         * @enum {string}
+         */
+        RecommendationCode: "jvm_optimized" | "memory_more" | "memory_less" | "view_distance" | "simulation_distance";
+        /** RecommendationResponse */
+        RecommendationResponse: {
+            code: components["schemas"]["RecommendationCode"];
+            reason: components["schemas"]["Reason"];
+            /** @description server: send changes to PATCH /servers/{id}; properties: to PUT /servers/{id}/properties */
+            target: components["schemas"]["Target"];
+            /**
+             * Changes
+             * @description What applying it sends, as is
+             */
+            changes: {
+                [key: string]: number | string;
+            };
+            /**
+             * Current
+             * @description The values it would replace
+             */
+            current: {
+                [key: string]: number | string;
+            };
+        };
+        /**
+         * RecommendationsResponse
+         * @description Settings worth changing; none is applied without the user (ADR 0021).
+         */
+        RecommendationsResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Lagging
+             * @description The last run lagged, or the last TPS measure was low
+             */
+            lagging: boolean;
+            /** Items */
+            items: components["schemas"]["RecommendationResponse"][];
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Path */
@@ -1971,6 +2141,11 @@ export interface components {
              * @default A Minecraft Server
              */
             motd: string;
+            /**
+             * @description Java options: optimized (G1 tuned for Minecraft) or standard (memory only)
+             * @default optimized
+             */
+            jvm_profile: components["schemas"]["JvmProfile"];
             /**
              * Accept Eula
              * @description true only if the user explicitly accepted the Minecraft EULA (https://aka.ms/MinecraftEULA); never set by default
@@ -2041,11 +2216,8 @@ export interface components {
             max_players: number;
             /** @description null: stopped, or unknown */
             players: components["schemas"]["PlayersResponse"] | null;
-            /**
-             * Tps
-             * @description Ticks per second: not measured yet, always null
-             */
-            tps?: number | null;
+            /** @description The last measure asked during this run; null: none */
+            tps?: components["schemas"]["TpsResponse"] | null;
             /**
              * Samples
              * @description Oldest first, at most one hour
@@ -2177,6 +2349,8 @@ export interface components {
             difficulty: components["schemas"]["Difficulty"];
             /** Motd */
             motd: string;
+            /** @description Java options the server starts with */
+            jvm_profile: components["schemas"]["JvmProfile"];
             install_state: components["schemas"]["InstallState"];
             /**
              * Eula Accepted At
@@ -2230,7 +2404,13 @@ export interface components {
             difficulty?: components["schemas"]["Difficulty"] | null;
             /** Motd */
             motd?: string | null;
+            jvm_profile?: components["schemas"]["JvmProfile"] | null;
         };
+        /**
+         * Severity
+         * @enum {string}
+         */
+        Severity: "critical" | "warning";
         /**
          * SourceStatus
          * @description Freshness of one external source.
@@ -2249,6 +2429,11 @@ export interface components {
              */
             stale: boolean;
         };
+        /**
+         * StopReason
+         * @enum {string}
+         */
+        StopReason: "requested" | "backend_shutdown" | "crashed" | "killed" | "orphan_stopped" | "lost";
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -2265,10 +2450,53 @@ export interface components {
             collected_at: string;
         };
         /**
+         * Target
+         * @enum {string}
+         */
+        Target: "server" | "properties";
+        /**
          * TextEncoding
          * @enum {string}
          */
         TextEncoding: "utf-8" | "utf-8-sig" | "latin-1";
+        /**
+         * TickState
+         * @enum {string}
+         */
+        TickState: "normal" | "lagging" | "frozen" | "sprinting";
+        /**
+         * TpsResponse
+         * @description A measure asked by the user (ADR 0021): the server's answer to a command.
+         */
+        TpsResponse: {
+            /**
+             * Tps
+             * @description Ticks per second, at most the target
+             */
+            tps: number;
+            /**
+             * Target
+             * @description Ticks per second the server aims at (20 by default)
+             */
+            target: number;
+            /**
+             * Mspt
+             * @description Average milliseconds per tick (Vanilla only)
+             */
+            mspt: number | null;
+            /** @description Tick state (Vanilla only) */
+            state: components["schemas"]["TickState"] | null;
+            /**
+             * Command
+             * @description What was sent: tps (Paper) or tick query (Vanilla)
+             */
+            command: string;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3541,6 +3769,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerMetricsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    measure_tps_api_v1_servers__server_id__metrics_tps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TpsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, server_stopping, console_unavailable (orphan) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description tps_unsupported (Vanilla before 1.20.3) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description tps_no_answer, source_unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_diagnostics_api_v1_servers__server_id__diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_recommendations_api_v1_servers__server_id__recommendations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationsResponse"];
                 };
             };
             /** @description Invalid Host header */

@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { EULA_URL, type ServerForm } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
 
 interface ConfirmStepProps {
   form: ServerForm;
@@ -20,6 +20,7 @@ export function ConfirmStep({ form, onChange }: ConfirmStepProps) {
     ["Joueurs maximum", String(form.maxPlayers)],
     ["Mode", `${GAMEMODE_LABELS[form.gamemode]} · ${DIFFICULTY_LABELS[form.difficulty]}`],
     ["Message d'accueil", form.motd || "—"],
+    ["Options Java", JVM_PROFILE_LABELS[form.jvmProfile]],
   ];
   return (
     <div className="space-y-6">

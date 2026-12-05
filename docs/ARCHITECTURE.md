@@ -72,14 +72,17 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
 | `POST /api/v1/servers` | crée un serveur (201) puis installe ses fichiers en arrière-plan ; `accept_eula` n'est jamais vrai par défaut |
 | `GET`, `POST /api/v1/servers/{id}/install` | progression de l'installation ; nouvelle installation après un échec (202) |
-| `PATCH /api/v1/servers/{id}` | modifie les réglages d'un serveur arrêté |
+| `PATCH /api/v1/servers/{id}` | modifie les réglages d'un serveur arrêté, options Java (`jvm_profile`) comprises |
 | `POST /api/v1/servers/{id}/eula` | enregistre l'acceptation explicite de l'EULA (`{"accept": true}`) |
 | `DELETE /api/v1/servers/{id}?confirm={nom}` | supprime un serveur arrêté et son dossier, monde compris (204 ; 422 `confirmation_mismatch`) |
 | `POST /api/v1/servers/{id}/start`, `/stop`, `/restart` | démarre, arrête proprement (`stop`, ou MSMP pour un orphelin), redémarre |
 | `POST /api/v1/servers/{id}/force-stop?confirm={nom}` | tue le processus, seulement si le backend le permet (`process.can_force_stop`) |
 | `POST /api/v1/servers/{id}/console/commands` | écrit une commande sur la console d'un serveur en marche ; `stop` l'arrête proprement (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_command`) |
 | `GET /api/v1/servers/{id}/console/commands` | historique des commandes, de la plus ancienne à la plus récente (200 au plus) |
-| `GET /api/v1/servers/{id}/metrics` | CPU, mémoire, joueurs (nombre, noms, exact ou estimé), durée de fonctionnement, maximum de Java, TPS (toujours vide) et dernière heure de mesures |
+| `GET /api/v1/servers/{id}/metrics` | CPU, mémoire, joueurs (nombre, noms, exact ou estimé), durée de fonctionnement, maximum de Java, dernière mesure du TPS de l'exécution en cours et dernière heure de mesures |
+| `POST /api/v1/servers/{id}/metrics/tps` | mesure le TPS par `tps` (Paper) ou `tick query` (Vanilla 1.20.3+) ([ADR 0021](adr/0021-diagnostic-et-performances.md)) (409 `server_not_running`, `console_unavailable` ; 422 `tps_unsupported` ; 503 `tps_no_answer`) |
+| `GET /api/v1/servers/{id}/diagnostics` | dernière exécution, source lue (mémoire ou `logs/latest.log`), causes probables avec la ligne trouvée, rapport de plantage de cette exécution |
+| `GET /api/v1/servers/{id}/recommendations` | réglages qui gagneraient à changer, avec la raison, les valeurs actuelles et proposées ; rien n'est modifié |
 | `GET /api/v1/servers/{id}/players` | joueurs connectés, état de la whitelist, whitelist, opérateurs, joueurs et adresses IP bannis, fichiers illisibles |
 | `POST /api/v1/servers/{id}/players/actions` | `{action, target, reason}` : whitelist, opérateurs, bannissements, expulsion, sur un serveur en marche ; `applied` dit si le changement apparaît dans les fichiers (409 `server_not_running`, `server_stopping`, `console_unavailable` ; 422 `invalid_player_name`, `invalid_ip_address`, `invalid_reason`, `invalid_player_action`) |
 | `GET /api/v1/servers/{id}/backups` | sauvegardes (de la plus récente à la plus ancienne), taille totale, opération en cours ou dernière opération, réglage automatique |
@@ -123,11 +126,11 @@ Alembic appliquées au démarrage avec copie préalable
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
 les créations et modifications de tables).
 
-Tables (révision `0006`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+Tables (révision `0007`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
 
 | Table | Contenu |
 |---|---|
-| `servers` | configuration d'un serveur ; nom unique sans casse, port unique |
+| `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) |
 | `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
 | `events` | journal des événements ; conservé quand le serveur est supprimé |
 | `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
@@ -202,6 +205,10 @@ fermeture du client HTTP.
 | `services/plugins.py` | `PluginManager` : jars de `plugins/`, descripteur lu en YAML `BaseLoader`, activation par renommage, suppression confirmée ([ADR 0020](adr/0020-plugins-paper.md)) |
 | `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar, versions compatibles, adresses de téléchargement vérifiées ; rien en cache |
 | `services/plugin_installer.py` | `PluginInstaller` : installation et mise à jour vérifiées par l'empreinte publiée, vérification des mises à jour, table `installed_plugins` |
+| `services/diagnostics.py` | `Diagnostics` : causes probables lues dans la sortie de la dernière exécution et son rapport de plantage, règles écrites à la main ([ADR 0021](adr/0021-diagnostic-et-performances.md)) |
+| `services/tps.py` | `TpsProbe` : commande `tps` ou `tick query`, lecture de la réponse du serveur seulement ; `TpsReadings` : dernière mesure en mémoire |
+| `services/jvm_options.py` | options Java du profil « Optimisé » (G1), communes à Java 8 à 25, selon la mémoire maximale |
+| `services/recommendations.py` | règles des recommandations (mémoire, options Java, distances), à partir de faits seulement |
 | `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -332,9 +339,13 @@ pointent hors du dossier autorisé.
   direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une
   recherche, un défilement qui se met en pause quand on remonte, et la saisie
   des commandes avec l'historique ↑/↓. Elle montre aussi ses mesures : tuiles
-  (processeur, mémoire, joueurs, durée, TPS) et graphiques de la dernière
-  heure, un par mesure. Ses sections Joueurs, Sauvegardes, Réglages,
-  Plugins (serveurs Paper) et Fichiers suivent. Le tableau de bord additionne ce qu'utilisent les
+  (processeur, mémoire, joueurs, durée, TPS mesuré sur clic) et graphiques de
+  la dernière heure, un par mesure. Ses sections sont des onglets (Console,
+  Joueurs, Sauvegardes, Réglages, Plugins, Fichiers, Graphiques) ; l'onglet
+  ouvert est dans l'adresse (`?onglet=`) et seul lui charge ses données. Un
+  encadré de diagnostic s'affiche au-dessus quand la dernière exécution a
+  planté ou ralenti. L'onglet Réglages commence par les recommandations
+  (appliquées sur clic) et la configuration du serveur arrêté. Le tableau de bord additionne ce qu'utilisent les
   serveurs en marche et donne l'état de chacun ; un serveur pas encore mesuré
   est signalé, jamais compté pour zéro. Les types viennent du schéma
   OpenAPI (`npm run api:types`) : pas de type d'API écrit à la main.

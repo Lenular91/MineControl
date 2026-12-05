@@ -17,6 +17,7 @@ const SERVER = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: false,
@@ -120,6 +121,9 @@ async function mockBackend(page: Page, tree: Tree, server: Record<string, unknow
   for (const part of ["metrics", "players", "backups", "properties"]) {
     await page.route(`**/api/v1/servers/${ID}/${part}`, (route) => route.fulfill(failure));
   }
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
@@ -181,7 +185,7 @@ async function mockBackend(page: Page, tree: Tree, server: Record<string, unknow
 
 async function open(page: Page, tree = fresh(), server: Record<string, unknown> = SERVER) {
   const calls = await mockBackend(page, tree, server);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=fichiers`);
   const files = page.getByRole("list", { name: "Fichiers" });
   await expect(files).toBeVisible();
   return { calls, files };

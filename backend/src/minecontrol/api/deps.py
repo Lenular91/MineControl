@@ -27,6 +27,7 @@ from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
 from minecontrol.services.system_info import SystemInfoService
+from minecontrol.services.tps import TpsReadings
 
 
 def get_system_info(request: Request) -> SystemInfoService:
@@ -108,6 +109,11 @@ def get_console(request: Request) -> ConsoleHub:
 def get_metrics(request: Request) -> MetricsSampler:
     metrics: MetricsSampler = request.app.state.metrics
     return metrics
+
+
+def get_tps_readings(request: Request) -> TpsReadings:
+    readings: TpsReadings = request.app.state.tps
+    return readings
 
 
 def get_backups(request: Request) -> BackupManager:

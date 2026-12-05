@@ -18,6 +18,7 @@ const SERVER = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
@@ -96,6 +97,9 @@ async function mockBackend(page: Page, state: State, server: Record<string, unkn
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
     route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.route(`**/api/v1/servers/${ID}/properties`, (route) =>
     route.fulfill({ json: { server_id: ID, status: "stopped", exists: true, generated: false, items: [] } }),
@@ -143,7 +147,7 @@ function fresh(): State {
 
 test("lists the backups with what they hold", async ({ page }) => {
   await mockBackend(page, fresh());
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   const list = page.getByRole("list", { name: "Sauvegardes" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
@@ -162,7 +166,7 @@ test("lists the backups with what they hold", async ({ page }) => {
 test("a running server is backed up with a label, and the progress is shown", async ({ page }) => {
   const state = fresh();
   const calls = await mockBackend(page, state);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await expect(page.getByText("Le serveur enregistre d'abord ses mondes")).toBeVisible();
   await page.getByLabel("Libellé (facultatif)").fill("Avant le dragon");
@@ -180,14 +184,14 @@ test("a running server is backed up with a label, and the progress is shown", as
 
 test("a failed backup is explained in French", async ({ page }) => {
   await mockBackend(page, { ...fresh(), job: job({ phase: "failed", error_code: "save_not_confirmed", error_message: "x" }) });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await expect(page.getByRole("alert").filter({ hasText: "Le serveur n'a pas confirmé l'enregistrement" })).toBeVisible();
 });
 
 test("a restore needs a stopped server and its name", async ({ page }) => {
   const calls = await mockBackend(page, fresh(), STOPPED);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await page.getByRole("button", { name: /^Restaurer la sauvegarde du/ }).first().click();
   const confirm = page.getByRole("group", { name: "Confirmer la restauration" });
@@ -206,7 +210,7 @@ test("a restore needs a stopped server and its name", async ({ page }) => {
 
 test("no restore while the server runs", async ({ page }) => {
   await mockBackend(page, fresh());
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   const button = page.getByRole("button", { name: /^Restaurer la sauvegarde du/ }).first();
   await expect(button).toBeDisabled();
@@ -215,7 +219,7 @@ test("no restore while the server runs", async ({ page }) => {
 
 test("a deletion is confirmed first", async ({ page }) => {
   const calls = await mockBackend(page, fresh(), STOPPED);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await page.getByRole("button", { name: /^Supprimer la sauvegarde du/ }).last().click();
   const confirm = page.getByRole("group", { name: "Confirmer la suppression de la sauvegarde" });
@@ -231,7 +235,7 @@ test("a deletion is confirmed first", async ({ page }) => {
 
 test("the schedule is changed and saved", async ({ page }) => {
   const calls = await mockBackend(page, fresh());
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   const form = page.getByRole("form", { name: "Sauvegardes automatiques" });
   await expect(form.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
@@ -249,7 +253,7 @@ test("the schedule is changed and saved", async ({ page }) => {
 
 test("no backup yet", async ({ page }) => {
   await mockBackend(page, { items: [], job: null, schedule: { interval_hours: null, keep: 7 } }, STOPPED);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await expect(page.getByText("Aucune sauvegarde pour l'instant.")).toBeVisible();
   await expect(page.getByLabel("Nombre à garder")).toBeDisabled();

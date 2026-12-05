@@ -21,8 +21,9 @@ un nouvel ADR qui remplace l'ancien.
 | [0013](0013-environnements-java-geres.md) | Java gérés uniquement, plus petite LTS suffisante, installation vérifiée | Acceptée |
 | [0014](0014-creation-et-cycle-de-vie-des-serveurs.md) | Création, EULA explicite, démarrage, arrêt forcé confirmé, orphelins, pare-feu expliqué | Acceptée, implémentée |
 | [0015](0015-console-temps-reel.md) | Console : WebSocket en lecture seule avec reprise, `latest.log`, commandes REST, `stop` géré, historique SQLite | Acceptée, implémentée |
-| [0016](0016-monitoring-des-serveurs.md) | Monitoring : mesures toutes les 5 s en mémoire (1 h), joueurs par MSMP sinon estimés par la console, pas de TPS | Acceptée, implémentée |
+| [0016](0016-monitoring-des-serveurs.md) | Monitoring : mesures toutes les 5 s en mémoire (1 h), joueurs par MSMP sinon estimés par la console, TPS à la demande ([ADR 0021](0021-diagnostic-et-performances.md)) | Acceptée, implémentée |
 | [0017](0017-gestion-des-joueurs.md) | Joueurs : listes lues dans les fichiers de Minecraft, modifiées par commandes console vérifiées sur un serveur en marche, puis relues | Acceptée, implémentée |
 | [0018](0018-sauvegardes.md) | Sauvegardes : `.zip` du dossier sans le jar, serveur en marche par `save-off`/`save-all flush`, automatiques avec rétention, restauration vérifiée et réversible | Acceptée, implémentée |
 | [0019](0019-configuration-et-fichiers.md) | Configuration et fichiers : `server.properties` en formulaire typé plus clés libres, gestionnaire de fichiers confiné au dossier du serveur, mondes en lecture seule serveur en marche | Acceptée, implémentée |
 | [0020](0020-plugins-paper.md) | Plugins Paper : Modrinth et Hangar, installation vérifiée par l'empreinte publiée, désactivation par `.jar.disabled`, mises à jour proposées jamais automatiques | Acceptée, implémentée |
+| [0021](0021-diagnostic-et-performances.md) | Diagnostic des plantages par règles locales, TPS mesuré sur clic (`tps`, `tick query`), options Java optimisées par défaut pour les nouveaux serveurs, recommandations appliquées sur clic | Acceptée, implémentée |

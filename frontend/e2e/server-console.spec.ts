@@ -17,6 +17,7 @@ const SERVER = {
   gamemode: "creative",
   difficulty: "peaceful",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
@@ -101,6 +102,9 @@ async function mockBackend(
   );
   await page.route(`**/api/v1/servers/${ID}/plugins**`, (route) =>
     route.fulfill({ json: { server_id: ID, supported: true, status: server.status, items: [] } }),
+  );
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
   );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => {
     const request = route.request();

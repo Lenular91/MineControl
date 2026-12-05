@@ -1,12 +1,13 @@
 import { ArrowLeft, ServerOff } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
-import { useServers } from "@/api/queries";
+import { useServers, type ServerItem } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
@@ -16,7 +17,58 @@ import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
+import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
+import { TAB_PARAM, TABS, isTab, type TabId } from "@/features/servers/serverTabs";
 import { SOFTWARE_LABELS } from "@/lib/labels";
+
+/** The server's sections, one at a time; only the open one loads its data. */
+function ServerTabs({ server }: { server: ServerItem }) {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get(TAB_PARAM);
+  const tab: TabId = isTab(requested) ? requested : "console";
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        setParams(value === "console" ? {} : { [TAB_PARAM]: value }, { replace: true });
+      }}
+      className="min-w-0 gap-4"
+    >
+      <div className="overflow-x-auto">
+        <TabsList aria-label="Sections du serveur">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <TabsTrigger key={id} value={id} className="px-3">
+              <Icon aria-hidden />
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      {/* Kept mounted: the live console keeps its connection and scroll position. */}
+      <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
+        <ServerConsole server={server} />
+      </TabsContent>
+      <TabsContent value="joueurs" className="min-w-0">
+        <ServerPlayers server={server} />
+      </TabsContent>
+      <TabsContent value="sauvegardes" className="min-w-0">
+        <ServerBackups server={server} />
+      </TabsContent>
+      <TabsContent value="reglages" className="min-w-0">
+        <ServerSettings server={server} />
+      </TabsContent>
+      <TabsContent value="plugins" className="min-w-0">
+        <ServerPlugins server={server} />
+      </TabsContent>
+      <TabsContent value="fichiers" className="min-w-0">
+        <ServerFiles server={server} />
+      </TabsContent>
+      <TabsContent value="graphiques" className="min-w-0">
+        <ServerMetricCharts serverId={server.id} />
+      </TabsContent>
+    </Tabs>
+  );
+}
 
 function BackLink() {
   return (
@@ -81,15 +133,14 @@ export function ServerPage() {
       </div>
       <ServerMetricTiles serverId={server.id} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ServerConsole key={server.id} server={server} />
-        <ServerCard server={server} linked={false} />
+        <div className="min-w-0 space-y-4">
+          <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
+          <ServerTabs key={server.id} server={server} />
+        </div>
+        <div className="order-first lg:sticky lg:top-6 lg:order-none">
+          <ServerCard server={server} linked={false} />
+        </div>
       </div>
-      <ServerPlayers key={`players-${server.id}`} server={server} />
-      <ServerBackups key={`backups-${server.id}`} server={server} />
-      <ServerSettings key={`settings-${server.id}`} server={server} />
-      <ServerPlugins key={`plugins-${server.id}`} server={server} />
-      <ServerFiles key={`files-${server.id}`} server={server} />
-      <ServerMetricCharts serverId={server.id} />
     </div>
   );
 }

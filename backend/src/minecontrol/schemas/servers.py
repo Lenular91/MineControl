@@ -11,6 +11,7 @@ from minecontrol.db.models import (
     EventLevel,
     GameMode,
     InstallState,
+    JvmProfile,
     Server,
     ServerSoftware,
 )
@@ -77,6 +78,7 @@ class ServerResponse(BaseModel):
     gamemode: GameMode
     difficulty: Difficulty
     motd: str
+    jvm_profile: JvmProfile = Field(description="Java options the server starts with")
     install_state: InstallState
     eula_accepted_at: datetime | None = Field(
         description="null until the user explicitly accepts the Minecraft EULA"
@@ -103,6 +105,7 @@ class ServerResponse(BaseModel):
             gamemode=server.gamemode,
             difficulty=server.difficulty,
             motd=server.motd,
+            jvm_profile=server.jvm_profile,
             install_state=server.install_state,
             eula_accepted_at=server.eula_accepted_at,
             running=view.active,
@@ -161,6 +164,10 @@ class ServerCreateRequest(BaseModel):
     gamemode: GameMode = GameMode.SURVIVAL
     difficulty: Difficulty = Difficulty.NORMAL
     motd: str = Field(default="A Minecraft Server", max_length=150)
+    jvm_profile: JvmProfile = Field(
+        default=JvmProfile.OPTIMIZED,
+        description="Java options: optimized (G1 tuned for Minecraft) or standard (memory only)",
+    )
     accept_eula: bool = Field(
         default=False,
         description="true only if the user explicitly accepted the Minecraft EULA "
@@ -193,6 +200,7 @@ class ServerUpdateRequest(BaseModel):
     gamemode: GameMode | None = None
     difficulty: Difficulty | None = None
     motd: str | None = Field(default=None, max_length=150)
+    jvm_profile: JvmProfile | None = None
 
 
 class EulaRequest(BaseModel):

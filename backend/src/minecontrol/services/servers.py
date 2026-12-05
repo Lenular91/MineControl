@@ -24,6 +24,7 @@ from minecontrol.db.models import (
     EventLevel,
     GameMode,
     InstallState,
+    JvmProfile,
     Server,
     ServerRun,
     ServerSoftware,
@@ -55,6 +56,7 @@ class NewServer:
     gamemode: GameMode
     difficulty: Difficulty
     motd: str = "A Minecraft Server"
+    jvm_profile: JvmProfile = JvmProfile.OPTIMIZED
     # True only when the user explicitly accepted the Minecraft EULA.
     accept_eula: bool = False
 
@@ -72,6 +74,7 @@ class ServerChanges:
     gamemode: GameMode | None = None
     difficulty: Difficulty | None = None
     motd: str | None = None
+    jvm_profile: JvmProfile | None = None
 
 
 def _clean_text(field: str, value: str, max_length: int, *, allow_empty: bool = False) -> str:
@@ -152,6 +155,7 @@ class ServerService:
             gamemode=new.gamemode,
             difficulty=new.difficulty,
             motd=motd,
+            jvm_profile=new.jvm_profile,
             eula_accepted_at=utc_now() if new.accept_eula else None,
         )
         self.session.add(server)
@@ -191,6 +195,7 @@ class ServerService:
             "max_players": max_players,
             "gamemode": _pick(changes.gamemode, server.gamemode),
             "difficulty": _pick(changes.difficulty, server.difficulty),
+            "jvm_profile": _pick(changes.jvm_profile, server.jvm_profile),
         }
         changed = [field for field, value in values.items() if getattr(server, field) != value]
         if not changed:

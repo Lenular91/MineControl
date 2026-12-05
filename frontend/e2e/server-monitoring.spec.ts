@@ -19,6 +19,7 @@ const SERVER = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
@@ -92,10 +93,25 @@ async function mockBackend(page: Page, metrics: unknown, server: Record<string, 
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
     route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
   });
+}
+
+async function mockTps(page: Page, answer: Record<string, unknown> | string): Promise<number[]> {
+  const calls: number[] = [];
+  await page.route(`**/api/v1/servers/${ID}/metrics/tps`, (route) => {
+    calls.push(Date.now());
+    if (typeof answer === "string") {
+      return route.fulfill({ status: answer === "tps_unsupported" ? 422 : 503, json: { error: { code: answer, message: "x", details: [] } } });
+    }
+    return route.fulfill({ json: answer });
+  });
+  return calls;
 }
 
 function tiles(page: Page) {
@@ -104,7 +120,7 @@ function tiles(page: Page) {
 
 test("shows what a running server uses, with the last hour", async ({ page }) => {
   await mockBackend(page, RUNNING);
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page)).toContainText("8 %"); // last CPU sample
   await expect(tiles(page)).toContainText("1,2 Go");
@@ -113,7 +129,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
   await expect(tiles(page)).toContainText("Alex, Steve");
   await expect(tiles(page).getByText("estimé")).toHaveCount(0); // MSMP: exact
   await expect(tiles(page)).toContainText("1 h 02 min");
-  await expect(tiles(page)).toContainText("Non disponible"); // TPS
+  await expect(tiles(page)).toContainText("Non mesuré"); // TPS: only on demand
 
   const history = page.getByRole("region", { name: "Historique des mesures" });
   await expect(history.getByRole("img", { name: /^Processeur sur 20 mesures/ })).toBeVisible();
@@ -124,7 +140,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
 
 test("players counted from the console are marked as estimated", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, players: { source: "console", online: 0, names: [] } });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page)).toContainText("0 / 20");
   await expect(tiles(page).getByText("estimé")).toBeVisible();
@@ -137,7 +153,7 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
     { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page).getByText("Serveur arrêté.").first()).toBeVisible();
   await expect(tiles(page)).not.toContainText("1,2 Go");
@@ -146,15 +162,68 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
 
 test("a server never measured invites to start it", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null, samples: [] });
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(page.getByRole("heading", { name: "Aucune mesure" })).toBeVisible();
 });
 
 test("an error while loading the measures can be retried", async ({ page }) => {
   await mockBackend(page, "error");
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+});
+
+const VANILLA_TPS = {
+  tps: 16,
+  target: 20,
+  mspt: 62.5,
+  state: "lagging",
+  command: "tick query",
+  measured_at: "2026-12-05T11:00:00Z",
+};
+
+test("the tick rate is measured on demand, then shown", async ({ page }) => {
+  let measured = false;
+  await mockBackend(page, RUNNING);
+  await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
+    route.fulfill({ json: { ...RUNNING, tps: measured ? VANILLA_TPS : null } }),
+  );
+  const calls = await mockTps(page, VANILLA_TPS);
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
+
+  const tile = tiles(page).getByText("TPS", { exact: true }).locator("xpath=ancestor::*[@data-slot='card'][1]");
+  await expect(tile).toContainText("Non mesuré");
+  expect(calls).toHaveLength(0); // never on its own
+  measured = true;
+  await tile.getByRole("button", { name: "Mesurer" }).click();
+
+  await expect(tile).toContainText("16 / 20");
+  await expect(tile).toContainText("avec « tick query » · 62,5 ms par tick.");
+  await expect(tile).toContainText("Le serveur ne suit pas le rythme.");
+  await expect(tile.getByRole("progressbar", { name: "TPS" })).toBeVisible();
+  expect(calls).toHaveLength(1);
+});
+
+test("a version without the command is explained", async ({ page }) => {
+  await mockBackend(page, RUNNING);
+  await mockTps(page, "tps_unsupported");
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
+
+  await tiles(page).getByRole("button", { name: "Mesurer" }).click();
+
+  await expect(tiles(page).getByRole("alert")).toContainText("la commande /tick est arrivée avec la 1.20.3");
+});
+
+test("a stopped server cannot be measured", async ({ page }) => {
+  await mockBackend(
+    page,
+    { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
+    { ...SERVER, status: "stopped", running: false, process: null },
+  );
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
+
+  await expect(tiles(page).getByText("Non mesuré")).toBeVisible();
+  await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toHaveCount(0);
 });

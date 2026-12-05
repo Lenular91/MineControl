@@ -8,7 +8,8 @@ lines a player joining or leaving the game would. The player commands
 ``pardon-ip``, ``kick``) update the JSON lists as Minecraft does; a name
 starting with ``Nobody`` is an unknown player. ``save-off`` and ``save-on``
 note the state in ``saving.txt``; ``save-all`` writes ``world/level.dat``
-and says so (not in mode ``ignore-save``). ``fake-mode.txt`` in its folder picks a
+and says so (not in mode ``ignore-save``). ``tps`` and ``tick query`` answer as
+Paper and Vanilla do (not in mode ``no-tps``). ``fake-mode.txt`` in its folder picks a
 misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``, ``ignore-save``,
 ``slow`` (never ready).
 """
@@ -115,6 +116,24 @@ def save_command(line: str) -> bool:
     return True
 
 
+def tps_command(line: str) -> bool:
+    if mode == "no-tps":
+        return False
+    if line == "tps":
+        print("[10:00:00 INFO]: TPS from last 1m, 5m, 15m: 19.5, *20.0, 20.0", flush=True)
+        return True
+    if line == "tick query":
+        print("[Server thread/INFO]: The game is running normally", flush=True)
+        print("[Server thread/INFO]: Target tick rate: 20.0 per second.", flush=True)
+        print("Average time per tick: 62.5ms (Target: 50.0ms)", flush=True)  # same message
+        print(
+            "[Server thread/INFO]: Percentiles: P50: 60.0ms P95: 70.0ms P99: 80.0ms, sample: 100",
+            flush=True,
+        )
+        return True
+    return False
+
+
 for line in sys.stdin:
     if line.strip() == "stop" and mode != "ignore-stop":
         print("[Server thread/INFO]: Stopping the server", flush=True)
@@ -128,6 +147,8 @@ for line in sys.stdin:
     if player_command(line.strip()):
         continue
     if save_command(line.strip()):
+        continue
+    if tps_command(line.strip()):
         continue
     print(f"[Server thread/INFO]: Received: {line.rstrip()}", flush=True)
 while True:  # standard input closed, or stop ignored: wait to be killed

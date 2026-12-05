@@ -201,6 +201,17 @@ export function useCreateServer() {
   });
 }
 
+export type ServerUpdate = components["schemas"]["ServerUpdateRequest"];
+
+/** Changes a stopped server's configuration; fields left out stay as they are. */
+export function useUpdateServer(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (request: ServerUpdate) => sendJson<ServerItem>("PATCH", `/api/v1/servers/${serverId}`, request),
+    onSuccess: changed,
+  });
+}
+
 /** Polls the installation of a server's files until it ends. */
 export function useServerInstall(serverId: string) {
   const changed = useServersChanged();
@@ -328,6 +339,19 @@ export function useServerMetrics(serverId: string) {
     queryKey: ["server-metrics", serverId],
     queryFn: ({ signal }) => getJson<ServerMetrics>(`/api/v1/servers/${serverId}/metrics`, signal),
     refetchInterval: METRICS_REFRESH_MS,
+  });
+}
+
+export type TpsMeasure = components["schemas"]["TpsResponse"];
+
+/** Asks a running server for its ticks per second (a console command), then shows it. */
+export function useMeasureTps(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendJson<TpsMeasure>("POST", `/api/v1/servers/${serverId}/metrics/tps`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["server-metrics", serverId] });
+    },
   });
 }
 
@@ -475,6 +499,44 @@ export function useUpdateProperties(serverId: string) {
     onSuccess: (properties) => {
       queryClient.setQueryData(serverPropertiesKey(serverId), properties);
       void queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}
+
+export type ServerRecommendations = components["schemas"]["RecommendationsResponse"];
+export type Recommendation = components["schemas"]["RecommendationResponse"];
+
+function serverRecommendationsKey(serverId: string) {
+  return ["server-recommendations", serverId];
+}
+
+/** Settings worth changing; read again when the server's state or configuration changes. */
+export function useServerRecommendations(server: ServerItem) {
+  return useQuery({
+    queryKey: [...serverRecommendationsKey(server.id), server.status, server.updated_at],
+    queryFn: ({ signal }) =>
+      getJson<ServerRecommendations>(`/api/v1/servers/${server.id}/recommendations`, signal),
+  });
+}
+
+/** Applies one recommendation, through the route that changes what it targets. */
+export function useApplyRecommendation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (recommendation: Recommendation) => {
+      if (recommendation.target === "server") {
+        await sendJson<ServerItem>("PATCH", `/api/v1/servers/${serverId}`, recommendation.changes);
+      } else {
+        const changes = Object.fromEntries(
+          Object.entries(recommendation.changes).map(([key, value]) => [key, String(value)]),
+        );
+        await sendJson<ServerProperties>("PUT", `/api/v1/servers/${serverId}/properties`, { changes, remove: [] });
+      }
+    },
+    onSuccess: () => {
+      for (const key of [["servers"], ["events"], serverPropertiesKey(serverId), serverRecommendationsKey(serverId)]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
@@ -707,5 +769,20 @@ export function useUpdatePlugin(serverId: string) {
     mutationFn: (request: { file_name: string; version_id: string }) =>
       sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/update"), request),
     onSuccess: changed,
+  });
+}
+
+export type ServerDiagnostics = components["schemas"]["DiagnosticsResponse"];
+export type DiagnosticFinding = components["schemas"]["FindingResponse"];
+export type FindingCode = components["schemas"]["FindingCode"];
+
+const DIAGNOSTICS_RUNNING_REFRESH_MS = 30_000; // an overloaded server shows up while it runs
+
+/** Probable causes of the last run's problems; read again when the server's state changes. */
+export function useServerDiagnostics(server: ServerItem) {
+  return useQuery({
+    queryKey: ["server-diagnostics", server.id, server.status],
+    queryFn: ({ signal }) => getJson<ServerDiagnostics>(`/api/v1/servers/${server.id}/diagnostics`, signal),
+    refetchInterval: server.status === "running" ? DIAGNOSTICS_RUNNING_REFRESH_MS : false,
   });
 }

@@ -18,6 +18,7 @@ const SERVER = {
   gamemode: "survival",
   difficulty: "normal",
   motd: "Salut",
+  jvm_profile: "optimized",
   install_state: "installed",
   eula_accepted_at: "2026-12-04T18:00:00Z",
   running: true,
@@ -98,6 +99,9 @@ async function mockBackend(
   await page.route(`**/api/v1/servers/${ID}/files**`, (route) =>
     route.fulfill({ json: { server_id: ID, path: "", entries: [], truncated: false } }),
   );
+  await page.route(`**/api/v1/servers/${ID}/diagnostics`, (route) =>
+    route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
+  );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
@@ -124,7 +128,7 @@ function section(page: Page, name: string) {
 
 test("shows the players, the whitelist, the operators and the bans", async ({ page }) => {
   await mockBackend(page, PLAYERS, () => ({ applied: true, players: PLAYERS }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   await expect(section(page, "Connectés")).toContainText("Alex");
   await expect(section(page, "Whitelist")).toContainText("Activée");
@@ -136,7 +140,7 @@ test("shows the players, the whitelist, the operators and the bans", async ({ pa
 test("adds a player to the whitelist, with what the server saved", async ({ page }) => {
   const after = { ...PLAYERS, whitelist: [...(PLAYERS.whitelist as unknown[]), { name: "Bob_2", uuid: null }] };
   const sent = await mockBackend(page, PLAYERS, () => ({ applied: true, players: after }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   const whitelist = section(page, "Whitelist");
   await whitelist.getByPlaceholder("Nom du joueur").fill("Bob_2");
@@ -149,7 +153,7 @@ test("adds a player to the whitelist, with what the server saved", async ({ page
 
 test("an invalid name is refused before anything is sent", async ({ page }) => {
   const sent = await mockBackend(page, PLAYERS, () => ({ applied: true, players: PLAYERS }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   const operators = section(page, "Opérateurs");
   await operators.getByPlaceholder("Nom du joueur").fill("op Bob");
@@ -161,7 +165,7 @@ test("an invalid name is refused before anything is sent", async ({ page }) => {
 
 test("a ban is confirmed first, with an optional reason", async ({ page }) => {
   const sent = await mockBackend(page, PLAYERS, () => ({ applied: true, players: PLAYERS }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   const bans = section(page, "Joueurs bannis");
   await bans.getByPlaceholder("Nom du joueur").fill("Troll");
@@ -178,7 +182,7 @@ test("a ban is confirmed first, with an optional reason", async ({ page }) => {
 
 test("a kick can be cancelled, and is only reported as sent", async ({ page }) => {
   const sent = await mockBackend(page, PLAYERS, () => ({ applied: false, players: PLAYERS }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   const online = section(page, "Connectés");
   await online.getByRole("button", { name: "Expulser Alex" }).click();
@@ -194,7 +198,7 @@ test("a kick can be cancelled, and is only reported as sent", async ({ page }) =
 
 test("a change the server did not save is reported as only sent", async ({ page }) => {
   await mockBackend(page, PLAYERS, () => ({ applied: false, players: PLAYERS }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   await section(page, "Whitelist").getByRole("button", { name: "Retirer Alex" }).click();
 
@@ -203,7 +207,7 @@ test("a change the server did not save is reported as only sent", async ({ page 
 
 test("an error from the backend is shown", async ({ page }) => {
   await mockBackend(page, PLAYERS, () => ({ status: 409, code: "server_stopping" }));
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   await section(page, "Opérateurs").getByRole("button", { name: "Retirer Steve" }).click();
 
@@ -217,7 +221,7 @@ test("a stopped server shows its lists, but they cannot be changed", async ({ pa
     () => ({ applied: true, players: PLAYERS }),
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}`);
+  await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   await expect(page.getByText("Démarrez le serveur pour modifier ces listes")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Fichiers illisibles : ops.json." })).toBeVisible();

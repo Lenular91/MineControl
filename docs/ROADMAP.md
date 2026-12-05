@@ -85,4 +85,12 @@
   - [x] 4. Mises à jour vérifiées et proposées, jamais automatiques
   - [x] 5. Page serveur : section Plugins
   - [x] 6. Documentation et ADR 0020
+- [x] **Phase 14 : Finitions et performances** (branche `phase-14/polish`) ([ADR 0021](adr/0021-diagnostic-et-performances.md))
+  - [x] 1. Page serveur en onglets, onglet ouvert gardé dans l'adresse
+  - [x] 2. Diagnostic : causes probables d'un plantage ou d'un ralentissement, lues dans la sortie du serveur
+  - [x] 3. Page serveur : encadré du diagnostic ; formulaire de configuration d'un serveur arrêté
+  - [x] 4. TPS mesuré sur clic (`tps` sur Paper, `tick query` sur Vanilla 1.20.3+)
+  - [x] 5. Options Java « Standard » ou « Optimisé » (G1), « Optimisé » par défaut, migration `0007`
+  - [x] 6. Recommandations de réglages, appliquées seulement sur clic
+  - [x] 7. Documentation et ADR 0021
 - [ ] Plus tard : mods et modpacks (Fabric, NeoForge, Forge), une fois le Vanilla optimisé et propre

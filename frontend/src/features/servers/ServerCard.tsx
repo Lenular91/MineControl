@@ -8,7 +8,7 @@ import { Progressing } from "@/features/servers/create/InstallStep";
 import { ServerActions } from "@/features/servers/ServerActions";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatMegabytes, formatTime } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
 
 function InstallInProgress({ serverId }: { serverId: string }) {
   const install = useServerInstall(serverId);
@@ -29,7 +29,7 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
     ["Mémoire", `${formatMegabytes(server.memory_min_mb)} – ${formatMegabytes(server.memory_max_mb)}`],
     ["Joueurs max", String(server.max_players)],
     ["Mode", `${GAMEMODE_LABELS[server.gamemode]} · ${DIFFICULTY_LABELS[server.difficulty]}`],
-    ["Java", String(server.java_major)],
+    ["Java", `${String(server.java_major)} · options ${JVM_PROFILE_LABELS[server.jvm_profile].toLowerCase()}`],
   ];
   const process = server.process;
   if (process) {

@@ -67,6 +67,11 @@ serveurs. La phase 9 devait trancher :
 
 - Pas mesuré pour l'instant, choix validé. L'API renvoie toujours `tps: null`
   et l'interface affiche « Non disponible ».
+- **Précisé par l'[ADR 0021](0021-diagnostic-et-performances.md)** (phase 14) :
+  le TPS est mesuré seulement quand l'utilisateur clique sur « Mesurer »
+  (`tps` sur Paper, `tick query` sur Vanilla 1.20.3+). `tps` renvoie la
+  dernière mesure de l'exécution en cours, sinon `null`. Rien n'est envoyé
+  en tâche de fond.
 
 ### API et interface
 
