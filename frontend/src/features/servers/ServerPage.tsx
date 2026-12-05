@@ -2,6 +2,7 @@ import { ArrowLeft, ServerOff } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useServers, type ServerItem } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -70,12 +71,14 @@ function ServerTabs({ server }: { server: ServerItem }) {
   );
 }
 
+const BACK = { to: "/servers", label: "Serveurs" };
+
 function BackLink() {
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-2">
-      <Link to="/servers">
+      <Link to={BACK.to}>
         <ArrowLeft />
-        Serveurs
+        {BACK.label}
       </Link>
     </Button>
   );
@@ -119,18 +122,12 @@ export function ServerPage() {
   }
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <BackLink />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight" title={server.name}>
-            {server.name}
-          </h1>
-          <ServerStatusBadge server={server} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {SOFTWARE_LABELS[server.software]} {server.minecraft_version} · port {server.port}
-        </p>
-      </div>
+      <PageHeader
+        title={server.name}
+        badge={<ServerStatusBadge server={server} />}
+        description={`${SOFTWARE_LABELS[server.software]} ${server.minecraft_version} · port ${String(server.port)}`}
+        back={BACK}
+      />
       <ServerMetricTiles serverId={server.id} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">

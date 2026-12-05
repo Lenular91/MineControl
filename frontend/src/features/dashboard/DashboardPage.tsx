@@ -1,6 +1,7 @@
 import { Cpu, Database, HardDrive, MemoryStick, Monitor, TriangleAlert } from "lucide-react";
 import { lazy, Suspense } from "react";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { errorMessage } from "@/api/client";
 import { useHealth, useSystem, type Health, type SystemInfo } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -127,17 +128,17 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Tableau de bord</h1>
-          <p className="text-sm text-muted-foreground">Vos serveurs et les ressources de la machine qui les héberge.</p>
-        </div>
-        {system.data && (
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            Mis à jour à {formatTime(new Date(system.data.collected_at))}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title="Tableau de bord"
+        description="Vos serveurs et les ressources de la machine qui les héberge."
+        actions={
+          system.data && (
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              Mis à jour à {formatTime(new Date(system.data.collected_at))}
+            </p>
+          )
+        }
+      />
 
       {system.isError && system.data && (
         <Alert>

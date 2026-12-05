@@ -1,6 +1,7 @@
 import { Info, Plus, Server } from "lucide-react";
 import { Link } from "react-router";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useServers } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -68,18 +69,18 @@ function ServerList() {
 export function ServersPage() {
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Serveurs</h1>
-          <p className="text-sm text-muted-foreground">Vos serveurs Minecraft locaux.</p>
-        </div>
-        <Button asChild>
-          <Link to="/servers/new">
-            <Plus />
-            Nouveau serveur
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Serveurs"
+        description="Vos serveurs Minecraft locaux."
+        actions={
+          <Button asChild>
+            <Link to="/servers/new">
+              <Plus />
+              Nouveau serveur
+            </Link>
+          </Button>
+        }
+      />
       <ServerList />
     </div>
   );

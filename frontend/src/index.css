@@ -25,6 +25,7 @@
   --destructive: oklch(0.64 0.21 25);
   --success: oklch(0.72 0.17 150);
   --warning: oklch(0.8 0.15 80);
+  --console: oklch(0.11 0.004 285); /* terminal output, darker than cards */
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.62 0.2 293);
@@ -72,6 +73,7 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-console: var(--console);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

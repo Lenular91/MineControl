@@ -171,7 +171,7 @@ export function InstalledPlugins({
               </div>
             </div>
             {warnings.length > 0 && (
-              <ul className="space-y-1 text-sm text-amber-500">
+              <ul className="space-y-1 text-sm text-warning">
                 {warnings.map((warning) => (
                   <li key={warning} className="flex items-start gap-2">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />

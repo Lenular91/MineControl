@@ -51,7 +51,7 @@ function Done({ result, verb }: { result: PluginInstalled; verb: string }) {
         {result.status === "stopped" ? "." : " : redémarrez le serveur pour le charger."}
       </p>
       {missing.length > 0 && (
-        <p className="text-amber-500">
+        <p className="text-warning">
           Il demande aussi {missing.map((item) => item.name).join(", ")} : cherchez-le dans le catalogue et installez-le.
         </p>
       )}

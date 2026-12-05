@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { EXPLANATIONS, type FixLink } from "@/features/servers/diagnostics/diagnosticLabels";
 import { tabSearch } from "@/features/servers/serverTabs";
 import { formatDateTime } from "@/lib/format";
+import { TONE_SURFACE, TONE_TEXT } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 const DISMISSED_KEY = "minecontrol.diagnostics.dismissed";
@@ -47,7 +48,7 @@ function FindingItem({ finding }: { finding: DiagnosticFinding }) {
     <li className="space-y-2 p-3" aria-label={explanation.title}>
       <div className="flex items-start gap-2">
         <Icon
-          className={cn("mt-0.5 size-4 shrink-0", critical ? "text-destructive" : "text-amber-500")}
+          className={cn("mt-0.5 size-4 shrink-0", TONE_TEXT[critical ? "danger" : "warning"])}
           aria-hidden
         />
         <div className="min-w-0 flex-1 space-y-1">
@@ -61,7 +62,7 @@ function FindingItem({ finding }: { finding: DiagnosticFinding }) {
         <summary className="cursor-pointer select-none">
           Ligne trouvée{finding.count > 1 ? ` (${String(finding.count)} fois)` : ""}
         </summary>
-        <pre className="mt-1 overflow-x-auto rounded bg-black/40 p-2 font-mono whitespace-pre-wrap break-all">
+        <pre className="mt-1 overflow-x-auto rounded bg-console p-2 font-mono whitespace-pre-wrap break-all">
           {finding.evidence}
         </pre>
       </details>
@@ -107,7 +108,7 @@ export function DiagnosticsPanel({ server }: { server: ServerItem }) {
       aria-label="Diagnostic"
       className={cn(
         "rounded-xl border p-4",
-        critical ? "border-destructive/50 bg-destructive/10" : "border-amber-500/40 bg-amber-500/10",
+        TONE_SURFACE[critical ? "danger" : "warning"],
       )}
     >
       <div className="flex items-start gap-3">

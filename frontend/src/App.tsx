@@ -30,6 +30,15 @@ const router = createBrowserRouter([
       { path: "servers/:serverId", element: <ServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },
+      // The design reference exists in development only: left out of the build.
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: "design",
+              lazy: async () => ({ Component: (await import("@/pages/DesignPage")).DesignPage }),
+            },
+          ]
+        : []),
       { path: "*", element: <NotFoundPage /> },
     ],
   },
