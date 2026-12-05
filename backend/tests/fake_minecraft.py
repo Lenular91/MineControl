@@ -2,7 +2,8 @@
 
 Writes its arguments to ``launch.txt``, prints the ready line, then obeys
 ``stop`` on its standard input and answers ``Received: <line>`` to any other
-line. ``fake-mode.txt`` in its folder picks a
+line, except ``fake-join <name>`` / ``fake-leave <name>``, which print the
+lines a player joining or leaving the game would. ``fake-mode.txt`` in its folder picks a
 misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``,
 ``slow`` (never ready).
 """
@@ -33,6 +34,11 @@ for line in sys.stdin:
         print("[Server thread/INFO]: Stopping the server", flush=True)
         time.sleep(0.05)
         sys.exit(0)
+    command, _, name = line.strip().partition(" ")
+    if command in ("fake-join", "fake-leave"):
+        event = "joined" if command == "fake-join" else "left"
+        print(f"[Server thread/INFO]: {name} {event} the game", flush=True)
+        continue
     print(f"[Server thread/INFO]: Received: {line.rstrip()}", flush=True)
 while True:  # standard input closed, or stop ignored: wait to be killed
     time.sleep(0.1)

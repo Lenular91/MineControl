@@ -129,4 +129,4 @@ def get_lifecycle(
 ) -> Lifecycle:
     processes: ProcessManager = request.app.state.processes
     orphans: OrphanManager = request.app.state.orphans
-    return Lifecycle(service, processes, orphans)
+    return Lifecycle(service, processes, orphans, get_metrics(request))

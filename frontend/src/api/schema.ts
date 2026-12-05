@@ -216,6 +216,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CPU, memory and players of a server, with the last hour */
+        get: operations["server_metrics_api_v1_servers__server_id__metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/versions": {
         parameters: {
             query?: never;
@@ -765,6 +782,26 @@ export interface components {
             /** Usage Percent */
             usage_percent: number;
         };
+        /** MetricSampleResponse */
+        MetricSampleResponse: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Cpu Percent
+             * @description Share of the whole machine (100 = every core); null on the first measure
+             */
+            cpu_percent: number | null;
+            /** Memory Bytes */
+            memory_bytes: number;
+            /**
+             * Players
+             * @description null: unknown
+             */
+            players: number | null;
+        };
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
             /**
@@ -824,6 +861,48 @@ export interface components {
          */
         PaperSupport: "supported" | "unsupported";
         /**
+         * PlayerSource
+         * @enum {string}
+         */
+        PlayerSource: "msmp" | "console";
+        /** PlayersResponse */
+        PlayersResponse: {
+            /** @description msmp: exact; console: estimated from the console */
+            source: components["schemas"]["PlayerSource"];
+            /** Online */
+            online: number;
+            /** Names */
+            names: string[];
+        };
+        /**
+         * ProcessMetricsResponse
+         * @description The last measure of this process (every 5 s; ADR 0016).
+         */
+        ProcessMetricsResponse: {
+            /**
+             * Sampled At
+             * Format: date-time
+             */
+            sampled_at: string;
+            /**
+             * Cpu Percent
+             * @description Share of the whole machine (100 = every core); null on the first measure
+             */
+            cpu_percent: number | null;
+            /**
+             * Memory Bytes
+             * @description Resident memory of the Java process
+             */
+            memory_bytes: number;
+            /**
+             * Players Online
+             * @description null: unknown (orphan without MSMP)
+             */
+            players_online: number | null;
+            /** @description msmp: exact; console: estimated from the console */
+            players_source: components["schemas"]["PlayerSource"] | null;
+        };
+        /**
          * ProcessResponse
          * @description The server's Java process, while it has one.
          */
@@ -852,6 +931,8 @@ export interface components {
              * @description false for an orphan without the management protocol (before 1.21.9)
              */
             graceful_stop_available: boolean;
+            /** @description null until the process has been measured once */
+            metrics: components["schemas"]["ProcessMetricsResponse"] | null;
         };
         /**
          * ServerCreateRequest
@@ -938,6 +1019,46 @@ export interface components {
              * @description Servers with a process
              */
             running: number;
+        };
+        /**
+         * ServerMetricsResponse
+         * @description What a server uses, measured every ``interval_seconds`` (ADR 0016).
+         */
+        ServerMetricsResponse: {
+            /** Server Id */
+            server_id: string;
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Live
+             * @description The samples belong to the running process; false: last run, or none
+             */
+            live: boolean;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /**
+             * Uptime Seconds
+             * @description Since the process started; null if stopped
+             */
+            uptime_seconds: number | null;
+            /**
+             * Memory Max Bytes
+             * @description The server's maximum heap (-Xmx)
+             */
+            memory_max_bytes: number;
+            /** Max Players */
+            max_players: number;
+            /** @description null: stopped, or unknown */
+            players: components["schemas"]["PlayersResponse"] | null;
+            /**
+             * Tps
+             * @description Ticks per second: not measured yet, always null
+             */
+            tps?: number | null;
+            /**
+             * Samples
+             * @description Oldest first, at most one hour
+             */
+            samples: components["schemas"]["MetricSampleResponse"][];
         };
         /**
          * ServerResponse
@@ -2298,6 +2419,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_metrics_api_v1_servers__server_id__metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerMetricsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Unexpected error */
