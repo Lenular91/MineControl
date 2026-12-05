@@ -18,14 +18,7 @@ interface PageHeaderProps {
 }
 
 /** The top of every page: one h1, the same sizes and spacing everywhere. */
-export function PageHeader({
-  title,
-  description,
-  badge,
-  actions,
-  back,
-  icon,
-}: PageHeaderProps) {
+export function PageHeader({ title, description, badge, actions, back, icon }: PageHeaderProps) {
   return (
     <header className="space-y-2">
       {back && (
@@ -41,22 +34,15 @@ export function PageHeader({
           {icon}
           <div className="min-w-0 space-y-1">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h1
-                className="min-w-0 truncate text-2xl font-bold tracking-tight md:text-3xl"
-                title={title}
-              >
+              <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight md:text-3xl" title={title}>
                 {title}
               </h1>
               {badge}
             </div>
-            {description && (
-              <div className="text-sm text-muted-foreground">{description}</div>
-            )}
+            {description && <div className="text-sm text-muted-foreground">{description}</div>}
           </div>
         </div>
-        {actions && (
-          <div className="flex flex-wrap items-center gap-3">{actions}</div>
-        )}
+        {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
       </div>
     </header>
   );

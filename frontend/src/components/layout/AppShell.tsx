@@ -1,10 +1,4 @@
-import {
-  Boxes,
-  Coffee,
-  LayoutDashboard,
-  Server,
-  type LucideIcon,
-} from "lucide-react";
+import { Boxes, Coffee, LayoutDashboard, Server, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
 import { Block } from "@/components/brand/Block";
@@ -37,10 +31,7 @@ function Logo() {
 
 function NavLinks({ compact = false }: { compact?: boolean }) {
   return (
-    <nav
-      aria-label="Navigation principale"
-      className={cn("flex gap-1", !compact && "flex-col")}
-    >
+    <nav aria-label="Navigation principale" className={cn("flex gap-1", !compact && "flex-col")}>
       {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -50,15 +41,12 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
             cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/75 transition-colors",
               "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              isActive &&
-                "bg-sidebar-accent text-sidebar-accent-foreground shadow-glow",
+              isActive && "bg-sidebar-accent text-sidebar-accent-foreground shadow-glow",
             )
           }
         >
           <Icon className="size-4" aria-hidden />
-          <span className={cn(compact && "sr-only sm:not-sr-only")}>
-            {label}
-          </span>
+          <span className={cn(compact && "sr-only sm:not-sr-only")}>{label}</span>
         </NavLink>
       ))}
     </nav>

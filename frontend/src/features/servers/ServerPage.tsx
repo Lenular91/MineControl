@@ -11,10 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
-import {
-  ServerMetricCharts,
-  ServerMetricTiles,
-} from "@/features/servers/monitoring/ServerMonitoring";
+import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
 import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
@@ -23,12 +20,7 @@ import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
-import {
-  TAB_PARAM,
-  TABS,
-  isTab,
-  type TabId,
-} from "@/features/servers/serverTabs";
+import { TAB_PARAM, TABS, isTab, type TabId } from "@/features/servers/serverTabs";
 import { SOFTWARE_LABELS } from "@/lib/labels";
 
 /** The server's sections, one at a time; only the open one loads its data. */
@@ -40,9 +32,7 @@ function ServerTabs({ server }: { server: ServerItem }) {
     <Tabs
       value={tab}
       onValueChange={(value) => {
-        setParams(value === "console" ? {} : { [TAB_PARAM]: value }, {
-          replace: true,
-        });
+        setParams(value === "console" ? {} : { [TAB_PARAM]: value }, { replace: true });
       }}
       className="min-w-0 gap-4"
     >
@@ -57,11 +47,7 @@ function ServerTabs({ server }: { server: ServerItem }) {
         </TabsList>
       </div>
       {/* Kept mounted: the live console keeps its connection and scroll position. */}
-      <TabsContent
-        value="console"
-        forceMount
-        className="min-w-0 data-[state=inactive]:hidden"
-      >
+      <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
         <ServerConsole server={server} />
       </TabsContent>
       <TabsContent value="joueurs" className="min-w-0">

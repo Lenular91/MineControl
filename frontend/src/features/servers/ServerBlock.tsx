@@ -7,18 +7,6 @@ const COLORS: Record<ServerItem["software"], string> = {
 };
 
 /** A server's icon: a block in its software's color, glowing while it runs. */
-export function ServerBlock({
-  server,
-  className,
-}: {
-  server: ServerItem;
-  className?: string;
-}) {
-  return (
-    <Block
-      color={COLORS[server.software]}
-      glowing={server.status === "running"}
-      className={className}
-    />
-  );
+export function ServerBlock({ server, className }: { server: ServerItem; className?: string }) {
+  return <Block color={COLORS[server.software]} glowing={server.status === "running"} className={className} />;
 }

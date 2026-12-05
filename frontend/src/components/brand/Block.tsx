@@ -18,23 +18,13 @@ export function Block({ color, className, glowing = false }: BlockProps) {
   return (
     <svg
       viewBox="0 0 32 32"
-      className={cn(
-        "size-8 shrink-0",
-        glowing && "drop-shadow-[0_0_6px_oklch(0.62_0.2_293/55%)]",
-        className,
-      )}
+      className={cn("size-8 shrink-0", glowing && "drop-shadow-[0_0_6px_oklch(0.62_0.2_293/55%)]", className)}
       aria-hidden
       focusable="false"
     >
-      <path
-        d="M16 3 28 9.5 16 16 4 9.5Z"
-        style={{ fill: `color-mix(in oklch, ${base} 70%, white)` }}
-      />
+      <path d="M16 3 28 9.5 16 16 4 9.5Z" style={{ fill: `color-mix(in oklch, ${base} 70%, white)` }} />
       <path d="M4 9.5 16 16v13L4 22.5Z" style={{ fill: base }} />
-      <path
-        d="M28 9.5 16 16v13l12-6.5Z"
-        style={{ fill: `color-mix(in oklch, ${base} 65%, black)` }}
-      />
+      <path d="M28 9.5 16 16v13l12-6.5Z" style={{ fill: `color-mix(in oklch, ${base} 65%, black)` }} />
     </svg>
   );
 }
