@@ -302,6 +302,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/backups/{backup_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a stopped server's folder by a backup, after backing it up */
+        post: operations["restore_backup_api_v1_servers__server_id__backups__backup_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups/{backup_id}": {
         parameters: {
             query?: never;
@@ -455,6 +472,8 @@ export interface components {
         BackupJobResponse: {
             /** Server Id */
             server_id: string;
+            operation: components["schemas"]["BackupOperation"];
+            /** @description Of the backup made (pre_restore for a restore) */
             kind: components["schemas"]["BackupKind"];
             phase: components["schemas"]["BackupPhase"];
             /** Done Bytes */
@@ -463,9 +482,14 @@ export interface components {
             total_bytes: number;
             /**
              * Backup Id
-             * @description The backup made, once done
+             * @description The backup made, once done; for a restore, the backup restored
              */
             backup_id: string | null;
+            /**
+             * Safety Backup Id
+             * @description Restore: the backup of the folder as it was before
+             */
+            safety_backup_id: string | null;
             /** Error Code */
             error_code: string | null;
             /** Error Message */
@@ -494,10 +518,15 @@ export interface components {
             job: components["schemas"]["BackupJobResponse"] | null;
         };
         /**
+         * BackupOperation
+         * @enum {string}
+         */
+        BackupOperation: "backup" | "restore";
+        /**
          * BackupPhase
          * @enum {string}
          */
-        BackupPhase: "queued" | "saving" | "archiving" | "done" | "failed" | "cancelled";
+        BackupPhase: "queued" | "saving" | "archiving" | "restoring" | "done" | "failed" | "cancelled";
         /** BackupResponse */
         BackupResponse: {
             /** Id */
@@ -3131,6 +3160,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_backup_api_v1_servers__server_id__backups__backup_id__restore_post: {
+        parameters: {
+            query: {
+                /** @description Repeat the server name to confirm */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Backup id */
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, backup_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, backup_running, server_not_installed, backup_version_mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

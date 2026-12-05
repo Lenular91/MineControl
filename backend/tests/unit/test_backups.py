@@ -19,11 +19,14 @@ from minecontrol.services.backup_archive import (
     BackupCancelledError,
     SourceFile,
     check_free_space,
+    file_sha256,
     source_files,
     write_archive,
 )
 from minecontrol.services.backup_live import _SAVED
+from minecontrol.services.backup_restore import check_archive, swap
 from minecontrol.services.backups import BackupManager, _check_status
+from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.processes import ProcessState
@@ -442,3 +445,158 @@ def test_unknown_server_and_backup(world: World) -> None:
         == 404
     )
     assert world.client.get(_url(server_id, "/not-an-id/download")).status_code == 422
+
+
+# --------------------------------------------------------------------------- restore
+
+
+def _restore(world: World, server_id: str, backup_id: str, confirm: str = "Survie") -> Any:
+    return world.client.post(_url(server_id, f"/{backup_id}/restore"), params={"confirm": confirm})
+
+
+def _finished(world: World, server_id: str) -> dict[str, Any]:
+    until(lambda: _manager(world).job(server_id).finished)  # type: ignore[union-attr]
+    job: dict[str, Any] = world.client.get(_url(server_id)).json()["job"]
+    return job
+
+
+def test_restore_puts_the_folder_back_and_keeps_the_jar(world: World) -> None:
+    server_id = world.server()
+    folder = world.folder(server_id)
+    _tree(folder, {"world/level.dat": b"v1", "whitelist.json": b"[]"})
+    [item] = _backup(world, server_id)["items"]
+    jar = (folder / "server.jar").read_bytes()
+    _tree(folder, {"world/level.dat": b"v2", "world/new.dat": b"new", "logs/latest.log": b"log"})
+    (folder / "whitelist.json").unlink()
+    assert (
+        world.client.patch(f"/api/v1/servers/{server_id}", json={"motd": "Nouveau"}).status_code
+        == 200
+    )
+
+    response = _restore(world, server_id, item["id"], confirm=" survie ")
+
+    assert response.status_code == 202 and response.json()["operation"] == "restore"
+    job = _finished(world, server_id)
+    assert job["phase"] == "done" and job["backup_id"] == item["id"]
+    assert (folder / "world" / "level.dat").read_bytes() == b"v1"
+    assert not (folder / "world" / "new.dat").exists()
+    assert (folder / "whitelist.json").exists()
+    assert (folder / "server.jar").read_bytes() == jar  # kept: never in a backup
+    assert (folder / "logs" / "latest.log").read_bytes() == b"log"
+    properties = (folder / "server.properties").read_text(encoding="utf-8")
+    assert "motd=Nouveau" in properties  # MineControl's settings win
+    assert (folder / "eula.txt").exists()
+    assert not list(folder.parent.glob(".restore-*")) and not list(folder.parent.glob(".trash-*"))
+
+    items = world.client.get(_url(server_id)).json()["items"]
+    safety = next(entry for entry in items if entry["id"] == job["safety_backup_id"])
+    assert safety["kind"] == "pre_restore"
+    archive = _manager(world).layout.backups_dir / server_id / f"{safety['id']}.zip"
+    with zipfile.ZipFile(archive) as content:
+        assert content.read("world/level.dat") == b"v2"  # the folder as it was
+    assert any("restauré depuis la sauvegarde" in message for message in _events(world, server_id))
+
+
+def test_restore_is_confirmed_by_the_name_of_a_stopped_server(world: World) -> None:
+    server_id = world.server()
+    [item] = _backup(world, server_id)["items"]
+
+    wrong = _restore(world, server_id, item["id"], confirm="Autre")
+    world.client.post(f"/api/v1/servers/{server_id}/start")
+    running = _restore(world, server_id, item["id"])
+
+    assert wrong.status_code == 422 and wrong.json()["error"]["code"] == "confirmation_mismatch"
+    assert running.status_code == 409 and running.json()["error"]["code"] == "server_running"
+
+
+def test_a_backup_of_another_version_is_refused(world: World) -> None:
+    server_id = world.server()
+    [item] = _backup(world, server_id)["items"]
+    with world.setup.database.session() as session:
+        backup = session.get(Backup, item["id"])
+        assert backup is not None
+        backup.minecraft_version = "1.21.4"
+        session.commit()
+
+    response = _restore(world, server_id, item["id"])
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "backup_version_mismatch"
+
+
+def test_a_damaged_archive_changes_nothing(world: World) -> None:
+    server_id = world.server()
+    folder = world.folder(server_id)
+    _tree(folder, {"world/level.dat": b"v1"})
+    [item] = _backup(world, server_id)["items"]
+    archive = _manager(world).layout.backups_dir / server_id / f"{item['id']}.zip"
+    archive.write_bytes(archive.read_bytes()[:-10] + b"0123456789")
+    _tree(folder, {"world/level.dat": b"v2"})
+
+    assert _restore(world, server_id, item["id"]).status_code == 202
+    job = _finished(world, server_id)
+
+    assert job["phase"] == "failed" and job["error_code"] == "backup_corrupted"
+    assert job["safety_backup_id"] is None  # checked before anything else
+    assert (folder / "world" / "level.dat").read_bytes() == b"v2"
+    assert "Échec de la restauration de « Survie »" in _events(world, server_id)
+
+
+@pytest.mark.parametrize("name", ["../evil.txt", "/abs.txt", "world/CON", "a/b:stream"])
+def test_unsafe_names_are_refused(tmp_path: Path, name: str) -> None:
+    archive = tmp_path / "bad.zip"
+    with zipfile.ZipFile(archive, "w") as content:
+        content.writestr(name, b"x")
+
+    with pytest.raises(ConflictError) as caught:
+        check_archive(archive, file_sha256(archive))
+
+    assert caught.value.code == "backup_corrupted"
+
+
+def test_check_skips_the_manifest_and_what_the_server_keeps(tmp_path: Path) -> None:
+    archive = tmp_path / "ok.zip"
+    with zipfile.ZipFile(archive, "w") as content:
+        for name in (MANIFEST, "server.jar", "logs/latest.log", "world/level.dat", "eula.txt"):
+            content.writestr(name, b"x")
+
+    entries = check_archive(archive, file_sha256(archive))
+
+    assert [entry.filename for entry in entries] == ["world/level.dat", "eula.txt"]
+
+
+def test_a_failed_swap_puts_the_old_folder_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = tmp_path / "server"
+    staging = tmp_path / ".restore-x"
+    _tree(server, {"server.jar": b"jar", "world/level.dat": b"old"})
+    _tree(staging, {"world/level.dat": b"new"})
+    real = rename_with_retry
+    calls: list[Path] = []
+
+    def flaky(source: Path, target: Path, *, replace: bool = False) -> None:
+        calls.append(source)
+        if source.name == "server.jar" and len(calls) == 3:
+            raise PermissionError("in use")
+        real(source, target, replace=replace)
+
+    monkeypatch.setattr("minecontrol.services.backup_restore.rename_with_retry", flaky)
+
+    with pytest.raises(ConflictError) as caught:
+        swap(server, staging)
+
+    assert caught.value.code == "server_files_in_use"
+    assert (server / "world" / "level.dat").read_bytes() == b"old"
+    assert (server / "server.jar").read_bytes() == b"jar"
+    assert not list(tmp_path.glob(".trash-*"))
+
+
+def test_cut_extractions_are_removed_at_startup(world: World) -> None:
+    leftover = _manager(world).layout.servers_dir / ".restore-abc" / "world" / "level.dat"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"half")
+
+    _manager(world).cleanup()
+
+    assert not leftover.parent.parent.exists()

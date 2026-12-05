@@ -1,4 +1,4 @@
-"""Backups of a server: list, create, download and delete (ADR 0018)."""
+"""Backups of a server: list, create, download, restore and delete (ADR 0018)."""
 
 import re
 import unicodedata
@@ -97,6 +97,39 @@ def download_backup(
         raise NotFoundError("backup_file_missing", "The archive of this backup is missing.")
     name = f"{_ascii(backup.server.name)}-{backup.created_at:%Y%m%d-%H%M%S}.zip"
     return FileResponse(path, media_type="application/zip", filename=name)
+
+
+@router.post(
+    "/servers/{server_id}/backups/{backup_id}/restore",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Replace a stopped server's folder by a backup, after backing it up",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found, backup_not_found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "server_running, backup_running, server_not_installed, "
+            "backup_version_mismatch",
+        },
+        422: {"model": ErrorResponse, "description": "confirmation_mismatch"},
+    },
+)
+def restore_backup(
+    server_id: ServerId,
+    backup_id: BackupId,
+    confirm: Annotated[str, Query(description="Repeat the server name to confirm", max_length=64)],
+    session: SessionDep,
+    lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
+    backups: Annotated[BackupManager, Depends(get_backups)],
+) -> BackupJobResponse:
+    server = lifecycle.servers.get(server_id)
+    backup = BackupService(session).get(server_id, backup_id)
+    job = backups.restore(
+        server,
+        backup,
+        confirm_name=confirm,
+        status=lambda: lifecycle.status(server_id).status,
+    )
+    return BackupJobResponse.build(job)
 
 
 @router.delete(

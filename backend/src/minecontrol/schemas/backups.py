@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
 from minecontrol.db.models import MAX_BACKUP_LABEL_LENGTH, Backup, BackupKind
-from minecontrol.services.backups import BackupJob, BackupPhase
+from minecontrol.services.backups import BackupJob, BackupOperation, BackupPhase
 
 
 class BackupResponse(BaseModel):
@@ -36,11 +36,17 @@ class BackupResponse(BaseModel):
 
 class BackupJobResponse(BaseModel):
     server_id: str
-    kind: BackupKind
+    operation: BackupOperation
+    kind: BackupKind = Field(description="Of the backup made (pre_restore for a restore)")
     phase: BackupPhase
     done_bytes: int
     total_bytes: int
-    backup_id: str | None = Field(description="The backup made, once done")
+    backup_id: str | None = Field(
+        description="The backup made, once done; for a restore, the backup restored"
+    )
+    safety_backup_id: str | None = Field(
+        description="Restore: the backup of the folder as it was before"
+    )
     error_code: str | None
     error_message: str | None
     started_at: datetime
@@ -49,11 +55,13 @@ class BackupJobResponse(BaseModel):
     def build(cls, job: BackupJob) -> "BackupJobResponse":
         return cls(
             server_id=job.server_id,
+            operation=job.operation,
             kind=job.kind,
             phase=job.phase,
             done_bytes=job.done_bytes,
             total_bytes=job.total_bytes,
             backup_id=job.backup_id,
+            safety_backup_id=job.safety_backup_id,
             error_code=job.error_code,
             error_message=job.error_message,
             started_at=job.started_at,
