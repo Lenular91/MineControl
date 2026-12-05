@@ -7,20 +7,21 @@ from fastapi import APIRouter, Depends, Path, Query
 from minecontrol.api.deps import get_remote, get_server_service
 from minecontrol.api.v1.files import get_file_manager
 from minecontrol.api.v1.servers import ServerId
+from minecontrol.db.models import PluginSource
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.plugins import (
+    CatalogDependencyResponse,
     CatalogVersionResponse,
+    PluginInstallRequest,
+    PluginInstallResponse,
     PluginSearchResponse,
     PluginStateRequest,
     PluginVersionsResponse,
     ServerPluginsResponse,
 )
 from minecontrol.services.file_manager import FileManager
-from minecontrol.services.plugin_catalog import (
-    MAX_QUERY_LENGTH,
-    PluginCatalog,
-    PluginSource,
-)
+from minecontrol.services.plugin_catalog import MAX_QUERY_LENGTH, PluginCatalog
+from minecontrol.services.plugin_installer import PluginInstaller
 from minecontrol.services.plugins import PluginManager, PluginsView
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
@@ -155,4 +156,49 @@ def plugin_versions(
         project_id=project_id,
         minecraft_version=server.minecraft_version,
         items=[CatalogVersionResponse.build(version) for version in versions],
+    )
+
+
+def get_plugin_installer(manager: ManagerDep, catalog: CatalogDep) -> PluginInstaller:
+    return PluginInstaller(manager, catalog, catalog.remote.client)
+
+
+@router.post(
+    "/servers/{server_id}/plugins/install",
+    summary="Download a catalogue version, verify its checksum and put it in plugins/",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, plugin_project_not_found, plugin_version_not_found",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "install_running, backup_running, file_exists, "
+            "plugin_already_installed, plugin_already_present",
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": "plugins_not_supported, plugin_not_installable, plugin_too_large, "
+            "not_a_plugin, server_not_installed, insufficient_disk_space",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "source_unreachable, source_invalid, checksum_mismatch, package_invalid",
+        },
+    },
+)
+def install_plugin(
+    server_id: ServerId,
+    request: PluginInstallRequest,
+    installer: Annotated[PluginInstaller, Depends(get_plugin_installer)],
+) -> PluginInstallResponse:
+    result = installer.install(server_id, request.source, request.project_id, request.version_id)
+    listing = _response(installer.manager, server_id, result.view)
+    return PluginInstallResponse(
+        **listing.model_dump(),
+        installed=result.file_name,
+        missing_dependencies=[
+            CatalogDependencyResponse(name=item.name, project_id=item.project_id)
+            for item in result.missing_dependencies
+        ],
     )

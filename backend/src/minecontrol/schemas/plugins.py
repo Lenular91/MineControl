@@ -2,16 +2,34 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from minecontrol.db.models import PluginSource
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.plugin_catalog import (
     PAGE_SIZE,
     CatalogProject,
     CatalogVersion,
-    PluginSource,
     SourceResult,
     VersionChannel,
 )
-from minecontrol.services.plugins import PluginInfo, PluginProblem, PluginsView
+from minecontrol.services.plugins import PluginInfo, PluginOrigin, PluginProblem, PluginsView
+
+
+class PluginOriginResponse(BaseModel):
+    source: PluginSource
+    project_id: str
+    project_name: str
+    version_id: str
+    version_name: str
+
+    @classmethod
+    def build(cls, origin: PluginOrigin) -> "PluginOriginResponse":
+        return cls(
+            source=origin.source,
+            project_id=origin.project_id,
+            project_name=origin.project_name,
+            version_id=origin.version_id,
+            version_name=origin.version_name,
+        )
 
 
 class PluginResponse(BaseModel):
@@ -33,6 +51,9 @@ class PluginResponse(BaseModel):
     )
     missing_dependencies: list[str] = Field(description="Required, and not enabled")
     duplicate: bool = Field(description="Another enabled jar has the same plugin name")
+    origin: PluginOriginResponse | None = Field(
+        description="Installed by MineControl from a catalogue; None: added by hand"
+    )
 
     @classmethod
     def build(cls, plugin: PluginInfo) -> "PluginResponse":
@@ -53,6 +74,7 @@ class PluginResponse(BaseModel):
             problem=plugin.problem,
             missing_dependencies=plugin.missing_dependencies,
             duplicate=plugin.duplicate,
+            origin=None if plugin.origin is None else PluginOriginResponse.build(plugin.origin),
         )
 
 
@@ -192,3 +214,16 @@ class PluginVersionsResponse(BaseModel):
     project_id: str
     minecraft_version: str
     items: list[CatalogVersionResponse] = Field(description="Newest first")
+
+
+class PluginInstallRequest(BaseModel):
+    source: PluginSource
+    project_id: str = Field(min_length=1, max_length=64)
+    version_id: str = Field(min_length=1, max_length=100, description="From the versions list")
+
+
+class PluginInstallResponse(ServerPluginsResponse):
+    installed: str = Field(description="The new jar's file name in plugins/")
+    missing_dependencies: list[CatalogDependencyResponse] = Field(
+        description="Required by this version and not on the server: install them too"
+    )

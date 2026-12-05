@@ -20,9 +20,16 @@ from enum import StrEnum
 from pathlib import Path
 
 import yaml
+from sqlalchemy import select
 
 from minecontrol.core.paths import UnsafePathError, validate_component
-from minecontrol.db.models import EventLevel, Server, ServerSoftware
+from minecontrol.db.models import (
+    EventLevel,
+    InstalledPlugin,
+    PluginSource,
+    Server,
+    ServerSoftware,
+)
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link
@@ -46,6 +53,17 @@ class PluginProblem(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class PluginOrigin:
+    """Where MineControl installed a jar from (``installed_plugins``)."""
+
+    source: PluginSource
+    project_id: str
+    project_name: str
+    version_id: str
+    version_name: str
+
+
+@dataclass(frozen=True, slots=True)
 class PluginInfo:
     file_name: str
     enabled: bool
@@ -63,12 +81,20 @@ class PluginInfo:
     problem: PluginProblem | None = None
     missing_dependencies: list[str] = field(default_factory=list)  # required, not enabled
     duplicate: bool = False  # another enabled jar has the same plugin name
+    origin: PluginOrigin | None = None  # None: added by hand
 
 
 @dataclass(frozen=True, slots=True)
 class PluginsView:
     supported: bool  # Paper server
     plugins: list[PluginInfo]
+
+
+def enabled_name(file_name: str) -> str:
+    """``x.jar`` for ``x.jar`` and ``x.jar.disabled``."""
+    if file_name.casefold().endswith(DISABLED_SUFFIX):
+        return file_name[: -len(DISABLED_SUFFIX)]
+    return file_name
 
 
 def is_plugin_file(name: str) -> bool:
@@ -245,9 +271,22 @@ class PluginManager:
         server = self.servers.get(server_id)
         if server.software is not ServerSoftware.PAPER:
             return PluginsView(supported=False, plugins=[])
-        return PluginsView(
-            supported=True, plugins=list_plugins(self.files.layout.server_dir(server_id))
-        )
+        origins = {
+            row.file_name.casefold(): PluginOrigin(
+                row.source, row.project_id, row.project_name, row.version_id, row.version_name
+            )
+            for row in self.installed(server_id)
+        }
+        plugins = [
+            replace(plugin, origin=origins.get(enabled_name(plugin.file_name).casefold()))
+            for plugin in list_plugins(self.files.layout.server_dir(server_id))
+        ]
+        return PluginsView(supported=True, plugins=plugins)
+
+    def installed(self, server_id: str) -> list[InstalledPlugin]:
+        """Plugins MineControl installed on this server, whether their jar is still there."""
+        statement = select(InstalledPlugin).where(InstalledPlugin.server_id == server_id)
+        return list(self.servers.session.scalars(statement))
 
     def set_enabled(self, server_id: str, file_name: str, *, enabled: bool) -> PluginsView:
         """Rename ``x.jar`` to ``x.jar.disabled`` or back; applies at the next start."""
@@ -272,7 +311,7 @@ class PluginManager:
             except PermissionError as exc:
                 raise _in_use(file_name) from exc
             state = "activé" if enabled else "désactivé"
-            self._record(
+            self.record(
                 server, f"plugins.{'enabled' if enabled else 'disabled'}", f"{file_name} {state}"
             )
         return self.view(server_id)
@@ -293,7 +332,10 @@ class PluginManager:
                 raise _in_use(file_name) from exc
             except FileNotFoundError:
                 pass
-            self._record(server, "plugins.deleted", f"{file_name} supprimé")
+            for row in self.installed(server_id):
+                if row.file_name.casefold() == enabled_name(file_name).casefold():
+                    self.servers.session.delete(row)
+            self.record(server, "plugins.deleted", f"{file_name} supprimé")
         return self.view(server_id)
 
     def require_paper(self, server_id: str) -> Server:
@@ -316,7 +358,7 @@ class PluginManager:
             raise NotFoundError("plugin_not_found", f"{file_name} is not in plugins/.")
         return path
 
-    def _record(self, server: Server, kind: str, message: str) -> None:
+    def record(self, server: Server, kind: str, message: str) -> None:
         self.servers.events.record(
             EventLevel.INFO, kind, f"{server.name} : plugin {message}", server
         )

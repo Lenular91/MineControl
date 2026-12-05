@@ -458,6 +458,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/plugins/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a catalogue version, verify its checksum and put it in plugins/ */
+        post: operations["install_plugin_api_v1_servers__server_id__plugins_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups": {
         parameters: {
             query?: never;
@@ -1564,6 +1581,56 @@ export interface components {
             /** Names */
             names: string[];
         };
+        /** PluginInstallRequest */
+        PluginInstallRequest: {
+            source: components["schemas"]["PluginSource"];
+            /** Project Id */
+            project_id: string;
+            /**
+             * Version Id
+             * @description From the versions list
+             */
+            version_id: string;
+        };
+        /** PluginInstallResponse */
+        PluginInstallResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Supported
+             * @description Paper server; Vanilla has no plugins
+             */
+            supported: boolean;
+            /** @description Changes apply at the next start */
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Items
+             * @description By file name
+             */
+            items: components["schemas"]["PluginResponse"][];
+            /**
+             * Installed
+             * @description The new jar's file name in plugins/
+             */
+            installed: string;
+            /**
+             * Missing Dependencies
+             * @description Required by this version and not on the server: install them too
+             */
+            missing_dependencies: components["schemas"]["CatalogDependencyResponse"][];
+        };
+        /** PluginOriginResponse */
+        PluginOriginResponse: {
+            source: components["schemas"]["PluginSource"];
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Version Id */
+            version_id: string;
+            /** Version Name */
+            version_name: string;
+        };
         /**
          * PluginProblem
          * @enum {string}
@@ -1624,6 +1691,8 @@ export interface components {
              * @description Another enabled jar has the same plugin name
              */
             duplicate: boolean;
+            /** @description Installed by MineControl from a catalogue; None: added by hand */
+            origin: components["schemas"]["PluginOriginResponse"] | null;
         };
         /** PluginSearchResponse */
         PluginSearchResponse: {
@@ -4765,6 +4834,96 @@ export interface operations {
                 };
             };
             /** @description source_unreachable, source_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    install_plugin_api_v1_servers__server_id__plugins_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginInstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, plugin_project_not_found, plugin_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, file_exists, plugin_already_installed, plugin_already_present */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description plugins_not_supported, plugin_not_installable, plugin_too_large, not_a_plugin, server_not_installed, insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch, package_invalid */
             503: {
                 headers: {
                     [name: string]: unknown;

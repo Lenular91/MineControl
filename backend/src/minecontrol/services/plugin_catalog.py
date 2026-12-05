@@ -17,12 +17,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote, urlencode
 
 import httpx2
 from pydantic import BaseModel, ValidationError
 
+from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError, ServiceError, UnavailableError
 from minecontrol.services.remote import RemoteJson
 
@@ -36,11 +37,6 @@ PROJECT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _DIGESTS = {"sha512": re.compile(r"[0-9a-f]{128}"), "sha256": re.compile(r"[0-9a-f]{64}")}
 
 logger = logging.getLogger(__name__)
-
-
-class PluginSource(StrEnum):
-    MODRINTH = "modrinth"
-    HANGAR = "hangar"
 
 
 class VersionChannel(StrEnum):
@@ -81,7 +77,7 @@ class CatalogFile:
     name: str
     url: str
     size: int
-    algorithm: str  # sha512 (Modrinth) or sha256 (Hangar)
+    algorithm: Literal["sha256", "sha512"]  # Hangar, Modrinth
     digest: str
 
 
@@ -110,7 +106,9 @@ def check_project_id(project_id: str) -> str:
     return project_id
 
 
-def _file(name: str, url: str, size: int, algorithm: str, digest: str) -> CatalogFile | None:
+def _file(
+    name: str, url: str, size: int, algorithm: Literal["sha256", "sha512"], digest: str
+) -> CatalogFile | None:
     """A file MineControl can download and verify; None if its digest is unusable."""
     digest = digest.lower()
     if size <= 0 or not _DIGESTS[algorithm].fullmatch(digest):
