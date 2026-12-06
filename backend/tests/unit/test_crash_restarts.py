@@ -111,6 +111,9 @@ def test_a_crashed_server_is_started_again_three_times_then_given_up(
 
     until(lambda: _abandoned(world.client))
     assert restarts.restarter.pending(server_id) is None
+    body = world.client.get(f"/api/v1/servers/{server_id}").json()
+    assert body["crash_restart"] is None
+    assert body["crash_restart_abandoned"] is True
     assert len(restarts.timers) == MAX_RESTARTS
     assert len(world.runs(server_id)) == MAX_RESTARTS + 1
     assert all(run.stop_reason is StopReason.CRASHED for run in world.runs(server_id))
@@ -139,7 +142,10 @@ def test_after_giving_up_a_start_gets_its_restarts_again(restarts: Restarts, wor
     restarts.crash(server_id, MAX_RESTARTS + 1)
     until(lambda: _abandoned(world.client))
 
-    world.manager.start(server_id)  # by the user
+    lifecycle = restarts.restarter.lifecycle
+    with world.setup.database.session() as session:
+        lifecycle(session).start(server_id)  # by the user
+    assert not restarts.restarter.abandoned(server_id)
     restarts.crash(server_id, MAX_RESTARTS + 1)
 
     pending = restarts.restarter.pending(server_id)
@@ -217,6 +223,7 @@ def test_the_server_says_when_it_will_be_started_again(restarts: Restarts, world
     body = world.client.get(f"/api/v1/servers/{server_id}").json()
 
     assert body["status"] == "stopped"
+    assert body["crash_restart_abandoned"] is False
     assert body["crash_restart"]["attempt"] == 1
     assert body["crash_restart"]["max_attempts"] == MAX_RESTARTS
     assert body["crash_restart"]["at"]

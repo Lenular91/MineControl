@@ -5,6 +5,7 @@ import { isFinished, useServerInstall, type ServerItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progressing } from "@/features/servers/create/InstallStep";
+import { ReliabilityStatus } from "@/features/servers/ReliabilityStatus";
 import { ServerActions } from "@/features/servers/ServerActions";
 import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
@@ -33,6 +34,10 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
     ["Mode", `${GAMEMODE_LABELS[server.gamemode]} · ${DIFFICULTY_LABELS[server.difficulty]}`],
     ["Java", `${String(server.java_major)} · options ${JVM_PROFILE_LABELS[server.jvm_profile].toLowerCase()}`],
   ];
+  const { reliability } = server;
+  if (reliability.daily_restart_time) rows.push(["Redémarrage", `Chaque jour à ${reliability.daily_restart_time}`]);
+  if (reliability.restart_on_crash) rows.push(["Si plantage", "Relancé"]);
+  if (reliability.start_with_app) rows.push(["Démarrage", "Avec MineControl"]);
   const process = server.process;
   if (process) {
     rows.push(
@@ -74,6 +79,7 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
             </div>
           ))}
         </dl>
+        <ReliabilityStatus server={server} />
         {server.install_state === "installing" && <InstallInProgress serverId={server.id} />}
         {linked && server.install_state === "installed" && (
           <Button asChild variant="outline" size="sm" className="w-full">

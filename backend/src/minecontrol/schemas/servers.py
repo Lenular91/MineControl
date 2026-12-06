@@ -143,6 +143,9 @@ class ServerResponse(BaseModel):
     crash_restart: CrashRestartResponse | None = Field(
         description="Set while a crashed server waits to be started again"
     )
+    crash_restart_abandoned: bool = Field(
+        description="Stopped after too many crashes: no restart until the user starts it"
+    )
     scheduled_restart_at: datetime | None = Field(
         description="Set during a daily restart's countdown: players were warned"
     )
@@ -197,6 +200,7 @@ class ServerResponse(BaseModel):
                 if view.crash_restart
                 else None
             ),
+            crash_restart_abandoned=view.crash_restart_abandoned,
             scheduled_restart_at=view.scheduled_restart_at,
             created_at=server.created_at,
             updated_at=server.updated_at,

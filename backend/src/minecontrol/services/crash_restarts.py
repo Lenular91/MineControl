@@ -9,7 +9,7 @@
   grows (``DELAYS``). One more crash in that window: MineControl gives up and
   says so; a server crashing in a loop has a real problem (the diagnosis
   explains it). Giving up forgets the crashes: a start by the user later gets
-  its restarts again.
+  its restarts again. Until that start, the server says it was given up on.
 - A restart that is due does nothing if the server was started, deleted or
   its setting turned off in the meantime.
 
@@ -80,12 +80,23 @@ class CrashRestarter:
         self._lock = threading.Lock()
         self._crashes: dict[str, list[float]] = {}
         self._pending: dict[str, tuple[PendingRestart, Timer]] = {}
+        self._abandoned: set[str] = set()
         self._closed = False
 
     def pending(self, server_id: str) -> PendingRestart | None:
         with self._lock:
             entry = self._pending.get(server_id)
             return entry[0] if entry else None
+
+    def abandoned(self, server_id: str) -> bool:
+        """Given up after too many crashes, and not started since."""
+        with self._lock:
+            return server_id in self._abandoned
+
+    def forget(self, server_id: str) -> None:
+        """The server is being started: a give-up is history."""
+        with self._lock:
+            self._abandoned.discard(server_id)
 
     # ------------------------------------------------------------------ exits
 
@@ -110,6 +121,7 @@ class CrashRestarter:
                 if len(crashes) > MAX_RESTARTS:
                     self._crashes.pop(server_id, None)
                     self._drop(server_id)
+                    self._abandoned.add(server_id)
                     plan = None
                 else:
                     self._crashes[server_id] = crashes
@@ -137,6 +149,7 @@ class CrashRestarter:
     def _plan(self, server_id: str, attempt: int) -> PendingRestart:
         """Called with the lock held."""
         self._drop(server_id)
+        self._abandoned.discard(server_id)
         delay = self.delays[attempt - 1]
         plan = PendingRestart(
             at=utc_now() + timedelta(seconds=delay), attempt=attempt, max_attempts=MAX_RESTARTS

@@ -25,6 +25,10 @@ const SERVER = {
   process: null,
   created_at: "2026-12-04T17:00:00Z",
   updated_at: "2026-12-04T17:00:00Z",
+  reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
+  crash_restart: null,
+  crash_restart_abandoned: false,
+  scheduled_restart_at: null,
 };
 
 async function mockBackend(page: Page): Promise<Set<string>> {

@@ -37,6 +37,19 @@ export function formatTime(date: Date): string {
   return date.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+/** 04:00, without seconds. */
+export function formatHourMinute(date: Date): string {
+  return date.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+}
+
+/** A countdown: 245 → "4 min 05 s"; 28 → "28 s". */
+export function formatCountdown(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.ceil(totalSeconds));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) return `${String(seconds)} s`;
+  return `${String(minutes)} min ${String(seconds % 60).padStart(2, "0")} s`;
+}
+
 export function formatDateTime(date: Date): string {
   return date.toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" });
 }

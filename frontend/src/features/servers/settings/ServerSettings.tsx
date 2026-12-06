@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { OtherProperties } from "@/features/servers/settings/OtherProperties";
 import { PropertyField } from "@/features/servers/settings/PropertyField";
+import { ReliabilitySettings } from "@/features/servers/settings/ReliabilitySettings";
 import { ServerConfiguration } from "@/features/servers/settings/ServerConfiguration";
 import { ServerRecommendations } from "@/features/servers/settings/ServerRecommendations";
 import { CATEGORIES, CATEGORY_LABELS } from "@/features/servers/settings/propertyLabels";
@@ -222,12 +223,13 @@ function SettingsForm({ server, properties }: SettingsFormProps) {
   );
 }
 
-/** The server's configuration, then its server.properties; changes apply at its next start. */
+/** The server's configuration, what MineControl does for it by itself, then its server.properties. */
 export function ServerSettings({ server }: { server: ServerItem }) {
   return (
     <div className="min-w-0 space-y-4">
       <ServerRecommendations server={server} />
       <ServerConfiguration server={server} />
+      <ReliabilitySettings server={server} />
       <PropertiesCard server={server} />
     </div>
   );

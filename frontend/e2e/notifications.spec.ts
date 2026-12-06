@@ -25,6 +25,10 @@ const STOPPED = {
   process: null,
   created_at: "2026-12-04T17:00:00Z",
   updated_at: "2026-12-04T17:00:00Z",
+  reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
+  crash_restart: null,
+  crash_restart_abandoned: false,
+  scheduled_restart_at: null,
 };
 
 function withProcess(status: string) {
@@ -119,4 +123,24 @@ test("a deleted server is told after its page closes", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/servers$/);
   await expect(notifications(page)).toContainText("« Survie » supprimé");
+});
+
+test("a crash MineControl answers, then one it gives up on", async ({ page }) => {
+  const restart = { at: new Date(Date.now() + 10_000).toISOString(), attempt: 1, max_attempts: 3 };
+  const watched = { ...STOPPED, reliability: { ...STOPPED.reliability, restart_on_crash: true } };
+  await mockList(page, [
+    [{ ...withProcess("running"), reliability: watched.reliability }],
+    [{ ...watched, crash_restart: restart }],
+  ]);
+  await page.goto("/servers");
+  const crashed = notifications(page).getByRole("listitem").filter({ hasText: "« Survie » a planté" });
+  await expect(crashed).toBeVisible({ timeout: 10_000 });
+  await expect(crashed).toContainText(/Relance automatique dans \d+ s \(1\/3\)\./);
+  await expect(notifications(page)).not.toContainText("s'est arrêté"); // told once, as a crash
+
+  await page.unrouteAll();
+  await mockList(page, [[{ ...withProcess("running"), reliability: watched.reliability }], [{ ...watched, crash_restart_abandoned: true }]]);
+  await page.reload();
+  await expect(notifications(page)).toContainText("« Survie » ne sera plus relancé", { timeout: 10_000 });
+  await expect(notifications(page)).toContainText("Il a planté 4 fois en 10 min");
 });

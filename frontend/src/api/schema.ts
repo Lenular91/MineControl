@@ -2509,6 +2509,11 @@ export interface components {
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
+             * Crash Restart Abandoned
+             * @description Stopped after too many crashes: no restart until the user starts it
+             */
+            crash_restart_abandoned: boolean;
+            /**
              * Scheduled Restart At
              * @description Set during a daily restart's countdown: players were warned
              */
