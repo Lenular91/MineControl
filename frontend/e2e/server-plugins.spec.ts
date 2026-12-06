@@ -113,6 +113,13 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
   await page.route("**/api/v1/servers", (route) =>
     route.fulfill({ json: { items: [server], total: 1, running: 0 } }),
   );
+  // Icons come from the sources' CDNs: served here, never fetched from the network.
+  await page.route(/^https:\/\/(cdn\.modrinth\.com|hangarcdn\.papermc\.io)\//, (route) => {
+    const url = route.request().url();
+    calls.push({ method: "ICON", url, body: route.request().headers().referer ?? null });
+    if (url.includes("broken")) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' });
+  });
   for (const part of ["metrics", "players", "backups", "properties"]) {
     await page.route(`**/api/v1/servers/${ID}/${part}`, (route) => route.fulfill(failure));
   }
@@ -176,37 +183,71 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
       return route.fulfill({ json: { ...listing(), installed: "LuckPerms-5.6.0.jar", missing_dependencies: [] } });
     }
     if (action === "/catalog") {
+      calls.push({ method: "SEARCH", url: url.searchParams.toString(), body: null });
       const source = url.searchParams.get("source");
-      const results = [
-        {
-          source: "modrinth",
-          total: 1,
-          error_code: null,
-          items: [
-            {
-              source: "modrinth",
-              project_id: "HideSeek1",
-              name: "HideAndSeek",
-              description: "A hide and seek minigame",
-              author: "Someone",
-              downloads: 12_345,
-              icon_url: "https://cdn.modrinth.com/icon.png",
-              page_url: "https://modrinth.com/plugin/hideandseek",
-              updated: "2026-11-20T10:00:00Z",
-            },
+      const category = url.searchParams.get("category");
+      const query = url.searchParams.get("query") ?? "";
+      const project = (overrides: Record<string, unknown>) => ({
+        source: "modrinth",
+        project_id: "HideSeek1",
+        name: "HideAndSeek",
+        description: "A hide and seek minigame",
+        author: "Someone",
+        downloads: 12_345,
+        icon_url: "https://cdn.modrinth.com/icon.png",
+        page_url: "https://modrinth.com/plugin/hideandseek",
+        updated: "2026-11-20T10:00:00Z",
+        created: "2026-01-20T10:00:00Z",
+        categories: ["minigames"],
+        ...overrides,
+      });
+      const entry = (projects: ReturnType<typeof project>[], overrides: Record<string, unknown> = {}) => ({
+        name: projects[0]?.name,
+        description: projects[0]?.description,
+        author: projects[0]?.author,
+        icon_url: projects[0]?.icon_url,
+        categories: projects[0]?.categories,
+        downloads: projects.reduce((sum, item) => sum + item.downloads, 0),
+        updated: projects[0]?.updated,
+        projects,
+        ...overrides,
+      });
+      const all = [
+        entry([project({})]),
+        entry(
+          [
+            project({ project_id: "chunky01", name: "Chunky", downloads: 2_000_000, categories: ["world"] }),
+            project({ source: "hangar", project_id: "Chunky", name: "Chunky", downloads: 100_000, categories: ["world"] }),
           ],
-        },
-        { source: "hangar", total: 0, error_code: "source_unreachable", items: [] },
+          { icon_url: "https://hangarcdn.papermc.io/broken.webp", description: "Pre-generates chunks" },
+        ),
+      ];
+      const items =
+        source === "hangar" || category === "protection"
+          ? []
+          : all.filter((item) => (!category || item.categories?.includes(category)) && item.name?.toLowerCase().includes(query.split(" ")[0] ?? ""));
+      const sources = [
+        { source: "modrinth", total: items.length, error_code: null, skipped: category === "protection" },
+        { source: "hangar", total: 0, error_code: category ? null : "source_unreachable", skipped: false },
       ].filter((result) => source === null || result.source === source);
       return route.fulfill({
-        json: { minecraft_version: "26.3", offset: 0, page_size: 20, sources: results },
+        json: {
+          minecraft_version: "26.3",
+          offset: 0,
+          page_size: 20,
+          category,
+          sort: url.searchParams.get("sort") ?? (query ? "relevance" : "downloads"),
+          sources,
+          items,
+        },
       });
     }
     if (action.startsWith("/catalog/")) {
+      const [, , from = "modrinth", projectId = ""] = action.split("/");
       return route.fulfill({
         json: {
-          source: "modrinth",
-          project_id: "HideSeek1",
+          source: from,
+          project_id: projectId,
           minecraft_version: "26.3",
           items: [VERSION("h2", "2.0.0"), VERSION("h1", "1.0.0", false)],
         },
@@ -264,6 +305,7 @@ test("disables, then deletes a plugin after confirmation", async ({ page }) => {
 
   await installed.getByRole("button", { name: "Désactiver Essentials.jar" }).click();
   await expect(installed.getByRole("listitem", { name: "Essentials" })).toContainText("Désactivé");
+  await expect(page.getByRole("button", { name: "Désactivés (1)" })).toBeVisible();
   expect(calls[0]).toEqual({ method: "PUT", url: "/state?", body: { file_name: "Essentials.jar", enabled: false } });
 
   await installed.getByRole("button", { name: "Supprimer Essentials.jar.disabled" }).click();
@@ -271,7 +313,7 @@ test("disables, then deletes a plugin after confirmation", async ({ page }) => {
   await expect(confirm).toContainText("Son dossier de réglages reste");
   await confirm.getByRole("button", { name: "Supprimer" }).click();
 
-  await expect(installed.getByRole("listitem")).toHaveCount(1);
+  await expect(installed.locator(":scope > li")).toHaveCount(1);
   expect(calls[1]?.method).toBe("DELETE");
   expect(calls[1]?.url).toContain("confirm=Essentials.jar.disabled");
 });
@@ -294,6 +336,45 @@ test("checks updates on demand and applies one", async ({ page }) => {
   });
 });
 
+test("the installed plugins are filtered by name and by state", async ({ page }) => {
+  const { installed } = await open(page);
+  const states = page.getByRole("group", { name: "État" });
+  await expect(states.getByRole("button")).toHaveText(["Tous (2)", "Actifs (2)", "Désactivés (0)", "Problèmes (1)"]);
+  await expect(states.getByRole("button", { name: "Tous (2)" })).toHaveAttribute("aria-pressed", "true");
+
+  await states.getByRole("button", { name: "Problèmes (1)" }).click();
+  await expect(installed.getByRole("listitem", { name: /./ })).toHaveCount(1);
+  await expect(installed.getByRole("listitem", { name: "Essentials" })).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Filtrer les plugins installés" });
+  await search.fill("luck perms");
+  await expect(page.getByText("Aucun plugin ne correspond")).toBeVisible();
+  await states.getByRole("button", { name: "Tous (2)" }).click();
+  await expect(installed.getByRole("listitem", { name: "LuckPerms" })).toBeVisible();
+  await expect(installed.getByRole("listitem", { name: "Essentials" })).toHaveCount(0);
+
+  await search.fill("zzz");
+  await page.getByRole("button", { name: "Effacer les filtres" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("list", { name: "Plugins installés" }).locator(":scope > li")).toHaveCount(2);
+});
+
+test("updates found become a filter, which goes away once applied", async ({ page }) => {
+  const { installed } = await open(page);
+  const states = page.getByRole("group", { name: "État" });
+  await expect(states.getByRole("button", { name: /Mise à jour/ })).toHaveCount(0); // not checked yet
+
+  await page.getByRole("button", { name: "Vérifier les mises à jour" }).click();
+  await states.getByRole("button", { name: "Mise à jour disponible (1)" }).click();
+  await expect(installed.locator(":scope > li")).toHaveCount(1);
+  await installed.getByRole("button", { name: "Mettre à jour LuckPerms vers 5.6.0" }).click();
+
+  await expect(page.getByText("LuckPerms-5.6.0.jar mis à jour.")).toBeVisible();
+  await expect(states.getByRole("button", { name: /Mise à jour/ })).toHaveCount(0);
+  await expect(states.getByRole("button", { name: "Tous (2)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(installed.locator(":scope > li")).toHaveCount(2);
+});
+
 test("searches the catalogue and installs a verified version", async ({ page }) => {
   const { calls } = await open(page);
 
@@ -305,25 +386,101 @@ test("searches the catalogue and installs a verified version", async ({ page }) 
   const project = results.getByRole("listitem", { name: "HideAndSeek" });
   await expect(project).toContainText("12,3 k téléchargements");
   await expect(page.getByText("Hangar ne répond pas pour l'instant")).toBeVisible();
-  await expect(project.getByRole("link", { name: "Page de HideAndSeek" })).toHaveAttribute(
+  await expect(project.getByRole("listitem")).toHaveText(["Mini-jeux"]); // its categories
+
+  await project.getByRole("button", { name: "Versions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Versions de HideAndSeek" });
+  await expect(dialog.getByRole("link", { name: "Page sur Modrinth" })).toHaveAttribute(
     "href",
     "https://modrinth.com/plugin/hideandseek",
   );
-  await expect(page.locator('img[src^="https://"]')).toHaveCount(0); // no request to other sites
-
-  await project.getByRole("button", { name: "Versions" }).click();
-  const versions = page.getByRole("list", { name: "Versions de HideAndSeek" });
+  const versions = dialog.getByRole("list", { name: "Versions de HideAndSeek" });
   await expect(versions.getByRole("listitem").nth(1)).toContainText("Hébergée ailleurs, non vérifiable");
   await versions.getByRole("button", { name: "Installer la version 2.0.0" }).click();
 
+  await expect(dialog).toHaveCount(0); // closed: the result shows in the page
   await expect(page.getByText("HideSeek-2.0.0.jar installé.")).toBeVisible();
   await expect(page.getByText("Il demande aussi ProtocolLib")).toBeVisible();
-  expect(calls[0]).toEqual({
+  expect(calls.find((call) => call.method === "POST")).toEqual({
     method: "POST",
     url: "/install?",
     body: { source: "modrinth", project_id: "HideSeek1", version_id: "h2" },
   });
   await expect(project).toContainText("Installé");
+});
+
+test("the catalogue filters by category and sorts as asked", async ({ page }) => {
+  const { calls } = await open(page);
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  const results = page.getByRole("list", { name: "Résultats" });
+  await expect(results.getByRole("listitem", { name: "HideAndSeek" })).toBeVisible();
+  await expect(page.getByLabel("Trier par")).toHaveValue("downloads");
+
+  const categories = page.getByRole("group", { name: "Catégorie" });
+  await categories.getByRole("button", { name: "Monde" }).click();
+  await expect(categories.getByRole("button", { name: "Monde" })).toHaveAttribute("aria-pressed", "true");
+  await expect(results.getByRole("listitem", { name: "Chunky" })).toBeVisible();
+  await expect(results.getByRole("listitem", { name: "HideAndSeek" })).toHaveCount(0);
+
+  await page.getByLabel("Trier par").selectOption("updated");
+  const searches = calls.filter((call) => call.method === "SEARCH").map((call) => new URLSearchParams(call.url));
+  await expect.poll(() => calls.filter((call) => call.method === "SEARCH").length).toBe(3);
+  const last = new URLSearchParams(calls.filter((call) => call.method === "SEARCH").at(-1)?.url);
+  expect([last.get("category"), last.get("sort")]).toEqual(["world", "updated"]);
+  expect(searches[0]?.get("category")).toBeNull();
+
+  await categories.getByRole("button", { name: "Protection" }).click();
+  await expect(page.getByText("La catégorie « Protection » n'existe pas sur Modrinth")).toBeVisible();
+  await expect(page.getByText("Aucun plugin trouvé")).toBeVisible();
+});
+
+test("a plugin on both sources is one card; its versions come from the source chosen", async ({ page }) => {
+  const { calls } = await open(page);
+  await page.getByRole("button", { name: "Catalogue" }).click();
+
+  const chunky = page.getByRole("list", { name: "Résultats" }).getByRole("listitem", { name: "Chunky" });
+  await expect(chunky).toContainText("Modrinth");
+  await expect(chunky).toContainText("Hangar");
+  await expect(chunky).toContainText("2,1 M téléchargements"); // both sources together
+  await expect(chunky.locator("img")).toHaveCount(0); // a broken icon gives way to the letter
+  await expect(chunky.locator("span[aria-hidden]").first()).toHaveText("C");
+
+  await chunky.getByRole("button", { name: "Versions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Versions de Chunky" });
+  const sources = dialog.getByRole("group", { name: "Source des versions" });
+  await expect(sources.getByRole("button", { name: /Modrinth/ })).toHaveAttribute("aria-pressed", "true");
+  await sources.getByRole("button", { name: /Hangar/ }).click();
+  await expect(dialog.getByRole("link", { name: "Page sur Hangar" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Installer la version 2.0.0" }).click();
+
+  expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+    source: "hangar",
+    project_id: "Chunky",
+    version_id: "h2",
+  });
+});
+
+test("icons are loaded without telling the CDN which page asked", async ({ page }) => {
+  const { calls } = await open(page);
+  await page.getByRole("button", { name: "Catalogue" }).click();
+
+  const icon = page.getByRole("listitem", { name: "HideAndSeek" }).locator("img");
+  await expect(icon).toHaveAttribute("referrerpolicy", "no-referrer");
+  await expect(icon).toHaveAttribute("src", "https://cdn.modrinth.com/icon.png");
+  await expect.poll(() => calls.filter((call) => call.method === "ICON").length).toBeGreaterThan(0);
+  expect(calls.filter((call) => call.method === "ICON").every((call) => call.body === null)).toBe(true);
+});
+
+test("the versions dialog closes with Escape and gives the focus back", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  const versionsButton = page.getByRole("listitem", { name: "HideAndSeek" }).getByRole("button", { name: "Versions" });
+
+  await versionsButton.click();
+  await expect(page.getByRole("dialog", { name: "Versions de HideAndSeek" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(versionsButton).toBeFocused();
 });
 
 test("an install that fails its check says so", async ({ page }) => {

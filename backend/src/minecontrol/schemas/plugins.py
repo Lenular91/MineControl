@@ -6,10 +6,14 @@ from minecontrol.db.models import PluginSource
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.plugin_catalog import (
     PAGE_SIZE,
+    CatalogEntry,
     CatalogProject,
     CatalogVersion,
+    PluginCategory,
+    PluginSort,
     SourceResult,
     VersionChannel,
+    merge,
 )
 from minecontrol.services.plugin_installer import UpdateCheck
 from minecontrol.services.plugins import PluginInfo, PluginOrigin, PluginProblem, PluginsView
@@ -112,9 +116,11 @@ class CatalogProjectResponse(BaseModel):
     description: str
     author: str
     downloads: int
-    icon_url: str | None
+    icon_url: str | None = Field(description="HTTPS, from the source's CDN; None otherwise")
     page_url: str
     updated: datetime | None
+    categories: list[PluginCategory] = Field(description="MineControl's categories")
+    created: datetime | None
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -128,6 +134,36 @@ class CatalogProjectResponse(BaseModel):
             icon_url=project.icon_url,
             page_url=project.page_url,
             updated=project.updated,
+            categories=project.categories,
+            created=project.created,
+        )
+
+
+class CatalogEntryResponse(BaseModel):
+    """A plugin found in one source, or in both under the same name."""
+
+    name: str
+    description: str
+    author: str
+    icon_url: str | None
+    categories: list[PluginCategory]
+    downloads: int = Field(description="All sources together")
+    updated: datetime | None = Field(description="The latest of its sources")
+    projects: list[CatalogProjectResponse] = Field(
+        description="One per source, most downloaded first: versions are read from one of them"
+    )
+
+    @classmethod
+    def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
+        return cls(
+            name=entry.main.name,
+            description=entry.description,
+            author=entry.main.author,
+            icon_url=entry.icon_url,
+            categories=entry.categories,
+            downloads=entry.downloads,
+            updated=entry.updated,
+            projects=[CatalogProjectResponse.build(project) for project in entry.projects],
         )
 
 
@@ -135,32 +171,44 @@ class CatalogSourceResponse(BaseModel):
     source: PluginSource
     total: int
     error_code: str | None = Field(description="This source could not be searched")
-    items: list[CatalogProjectResponse]
+    skipped: bool = Field(description="Not searched: the category has no equivalent there")
 
 
 class PluginSearchResponse(BaseModel):
     minecraft_version: str = Field(description="The server's; results are filtered by it")
     offset: int
     page_size: int
-    sources: list[CatalogSourceResponse]
+    category: PluginCategory | None
+    sort: PluginSort = Field(description="The order used: relevance with a query by default")
+    sources: list[CatalogSourceResponse] = Field(description="How each source answered")
+    items: list[CatalogEntryResponse] = Field(description="Both sources merged, in sort order")
 
     @classmethod
     def build(
-        cls, minecraft_version: str, offset: int, results: list[SourceResult]
+        cls,
+        minecraft_version: str,
+        offset: int,
+        results: list[SourceResult],
+        *,
+        category: PluginCategory | None,
+        sort: PluginSort,
     ) -> "PluginSearchResponse":
         return cls(
             minecraft_version=minecraft_version,
             offset=offset,
             page_size=PAGE_SIZE,
+            category=category,
+            sort=sort,
             sources=[
                 CatalogSourceResponse(
                     source=result.source,
                     total=result.total,
                     error_code=result.error_code,
-                    items=[CatalogProjectResponse.build(project) for project in result.projects],
+                    skipped=result.skipped,
                 )
                 for result in results
             ],
+            items=[CatalogEntryResponse.build(entry) for entry in merge(results, sort)],
         )
 
 

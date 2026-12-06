@@ -1,8 +1,29 @@
-import type { PluginVersion, PluginItem, PluginSource } from "@/api/queries";
+import type { PluginCategory, PluginItem, PluginSort, PluginSource, PluginVersion } from "@/api/queries";
 
 export const SOURCE_LABELS: Record<PluginSource, string> = {
   modrinth: "Modrinth",
   hangar: "Hangar",
+};
+
+/** MineControl's categories, each mapped to the tags of both sources (ADR 0020). */
+export const CATEGORY_LABELS: Record<PluginCategory, string> = {
+  admin: "Administration",
+  protection: "Protection",
+  social: "Chat et social",
+  economy: "Économie",
+  gameplay: "Gameplay",
+  minigames: "Mini-jeux",
+  world: "Monde",
+  optimization: "Optimisation",
+  utility: "Utilitaires",
+  library: "Bibliothèques",
+};
+
+export const SORT_LABELS: Record<PluginSort, string> = {
+  relevance: "Pertinence",
+  downloads: "Plus téléchargés",
+  updated: "Mis à jour récemment",
+  newest: "Nouveautés",
 };
 
 export const CHANNEL_LABELS: Record<PluginVersion["channel"], string> = {

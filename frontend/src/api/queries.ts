@@ -666,6 +666,9 @@ export type PluginItem = components["schemas"]["PluginResponse"];
 export type PluginSource = components["schemas"]["PluginSource"];
 export type PluginSearch = components["schemas"]["PluginSearchResponse"];
 export type CatalogProject = components["schemas"]["CatalogProjectResponse"];
+export type CatalogEntry = components["schemas"]["CatalogEntryResponse"];
+export type PluginCategory = components["schemas"]["PluginCategory"];
+export type PluginSort = components["schemas"]["PluginSort"];
 export type PluginVersions = components["schemas"]["PluginVersionsResponse"];
 export type PluginVersion = components["schemas"]["CatalogVersionResponse"];
 export type PluginInstalled = components["schemas"]["PluginInstallResponse"];
@@ -692,6 +695,8 @@ export interface PluginSearchParams {
   query: string;
   source: PluginSource | null; // null: both
   offset: number;
+  category: PluginCategory | null; // null: all
+  sort: PluginSort | null; // null: relevance with a query, downloads without
 }
 
 /** A catalogue search, made only when asked (the sources limit their request rate). */
@@ -701,6 +706,8 @@ export function usePluginSearch(serverId: string, search: PluginSearchParams | n
     queryFn: ({ signal }) => {
       const params: Record<string, string> = { query: search?.query ?? "", offset: String(search?.offset ?? 0) };
       if (search?.source) params.source = search.source;
+      if (search?.category) params.category = search.category;
+      if (search?.sort) params.sort = search.sort;
       return getJson<PluginSearch>(pluginsUrl(serverId, "/catalog", params), signal);
     },
     enabled: search !== null,

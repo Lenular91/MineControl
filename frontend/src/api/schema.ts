@@ -923,6 +923,37 @@ export interface components {
             /** Project Id */
             project_id: string | null;
         };
+        /**
+         * CatalogEntryResponse
+         * @description A plugin found in one source, or in both under the same name.
+         */
+        CatalogEntryResponse: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Author */
+            author: string;
+            /** Icon Url */
+            icon_url: string | null;
+            /** Categories */
+            categories: components["schemas"]["PluginCategory"][];
+            /**
+             * Downloads
+             * @description All sources together
+             */
+            downloads: number;
+            /**
+             * Updated
+             * @description The latest of its sources
+             */
+            updated: string | null;
+            /**
+             * Projects
+             * @description One per source, most downloaded first: versions are read from one of them
+             */
+            projects: components["schemas"]["CatalogProjectResponse"][];
+        };
         /** CatalogFileResponse */
         CatalogFileResponse: {
             /** Name */
@@ -953,12 +984,22 @@ export interface components {
             author: string;
             /** Downloads */
             downloads: number;
-            /** Icon Url */
+            /**
+             * Icon Url
+             * @description HTTPS, from the source's CDN; None otherwise
+             */
             icon_url: string | null;
             /** Page Url */
             page_url: string;
             /** Updated */
             updated: string | null;
+            /**
+             * Categories
+             * @description MineControl's categories
+             */
+            categories: components["schemas"]["PluginCategory"][];
+            /** Created */
+            created: string | null;
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -989,8 +1030,11 @@ export interface components {
              * @description This source could not be searched
              */
             error_code: string | null;
-            /** Items */
-            items: components["schemas"]["CatalogProjectResponse"][];
+            /**
+             * Skipped
+             * @description Not searched: the category has no equivalent there
+             */
+            skipped: boolean;
         };
         /** CatalogVersion */
         CatalogVersion: {
@@ -1739,6 +1783,11 @@ export interface components {
             /** Names */
             names: string[];
         };
+        /**
+         * PluginCategory
+         * @enum {string}
+         */
+        PluginCategory: "admin" | "protection" | "social" | "economy" | "gameplay" | "minigames" | "world" | "optimization" | "utility" | "library";
         /** PluginInstallRequest */
         PluginInstallRequest: {
             source: components["schemas"]["PluginSource"];
@@ -1863,9 +1912,25 @@ export interface components {
             offset: number;
             /** Page Size */
             page_size: number;
-            /** Sources */
+            category: components["schemas"]["PluginCategory"] | null;
+            /** @description The order used: relevance with a query by default */
+            sort: components["schemas"]["PluginSort"];
+            /**
+             * Sources
+             * @description How each source answered
+             */
             sources: components["schemas"]["CatalogSourceResponse"][];
+            /**
+             * Items
+             * @description Both sources merged, in sort order
+             */
+            items: components["schemas"]["CatalogEntryResponse"][];
         };
+        /**
+         * PluginSort
+         * @enum {string}
+         */
+        PluginSort: "relevance" | "downloads" | "updated" | "newest";
         /**
          * PluginSource
          * @enum {string}
@@ -5232,6 +5297,10 @@ export interface operations {
                 /** @description Both when omitted */
                 source?: components["schemas"]["PluginSource"][] | null;
                 offset?: number;
+                /** @description All when omitted */
+                category?: components["schemas"]["PluginCategory"] | null;
+                /** @description Relevance with a query, downloads without */
+                sort?: components["schemas"]["PluginSort"] | null;
             };
             header?: never;
             path: {

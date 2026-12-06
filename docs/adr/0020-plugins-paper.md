@@ -1,6 +1,7 @@
 # 0020 – Plugins des serveurs Paper
 
-- **Statut** : acceptée, implémentée (phase 13) — 2026-12-05
+- **Statut** : acceptée, implémentée (phase 13) — 2026-12-05 ; catalogue
+  révisé en phase 15 (catégories, tri, doublons, icônes) — 2026-12-06
 - **Précise** : [ADR 0019](0019-configuration-et-fichiers.md) (changements de
   fichiers sous le verrou des sauvegardes) et
   [ADR 0012](0012-sources-et-cache-du-catalogue.md) (sources de confiance)
@@ -58,9 +59,52 @@ Seul Paper charge des plugins : un serveur Vanilla n'en a pas. Les mods
 - Rien n'est mis en cache : chaque recherche est faite à la demande. Les deux
   sources sont interrogées séparément : si l'une ne répond pas, les
   résultats de l'autre restent affichés.
-- L'interface n'affiche pas les icônes des plugins : la page ne contacte
-  aucun autre site que MineControl. Les liens vers la page d'un plugin
-  s'ouvrent dans un nouvel onglet.
+- Les liens vers la page d'un plugin s'ouvrent dans un nouvel onglet.
+
+### Catalogue : catégories, tri, doublons et icônes (phase 15)
+
+- **Catégories.** Les deux sources ne classent pas les plugins de la même
+  façon : MineControl a ses dix catégories, chacune traduite pour chaque
+  source (`CATEGORY_TAGS`), plusieurs étiquettes à la fois au besoin.
+
+  | Catégorie | Modrinth | Hangar |
+  |---|---|---|
+  | Administration | `management` | `admin_tools` |
+  | Protection | — | `protection` |
+  | Chat et social | `social` | `chat` |
+  | Économie | `economy` | `economy` |
+  | Gameplay | `game-mechanics`, `adventure`, `magic`, `mobs`, `equipment` | `gameplay`, `role_playing` |
+  | Mini-jeux | `minigame` | `games` |
+  | Monde | `worldgen`, `decoration` | `world_management` |
+  | Optimisation | `optimization` | — |
+  | Utilitaires | `utility`, `storage`, `transportation`, `technology` | `misc` |
+  | Bibliothèques | `library` | `dev_tools` |
+
+  Une catégorie qu'une source n'a pas n'y est pas cherchée (`skipped`), et
+  l'interface le dit. Chaque résultat porte ses catégories.
+- **Tri.** Pertinence, plus téléchargés, mis à jour récemment, nouveautés ;
+  par défaut la pertinence avec des mots, les plus téléchargés sans. Les clés
+  de tri de Hangar sont croissantes sans « - » : `-downloads`, `-updated`,
+  `-newest`. Pour la pertinence, Hangar garde son propre ordre.
+- **Doublons.** Un plugin publié sur les deux sources n'est montré qu'une
+  fois. Deux projets sont le même plugin quand leurs noms, réduits aux
+  lettres et aux chiffres sans la casse, sont égaux (« Simple Voice Chat » et
+  « SimpleVoiceChat »). Deux projets d'une même source ne fusionnent jamais,
+  ni un nom sans lettre ni chiffre. Le résultat fusionné additionne les
+  téléchargements et réunit les catégories ; chaque projet garde sa source et
+  son identifiant : les versions sont lues et installées depuis la source
+  choisie dans la boîte des versions. La fusion se fait page par page, et la
+  liste fusionnée suit le tri choisi (en pertinence, les sources alternent).
+- **Icônes.** Choix validé en phase 15, qui revient sur celui de la phase 13 :
+  les icônes sont affichées. Le backend ne garde une adresse d'icône que si
+  elle est en HTTPS sur `cdn.modrinth.com` ou `hangarcdn.papermc.io`, les
+  hôtes d'où MineControl télécharge déjà les plugins. Le navigateur ne les
+  charge qu'une fois visibles, sans en-tête `Referer` ; la première lettre
+  du nom remplace une icône absente ou en échec.
+- **Interface.** Une grille de cartes, des puces de catégories, un menu de
+  tri ; les versions dans une boîte de dialogue. L'onglet « Installés » a une
+  recherche par nom et des filtres d'état : tous, actifs, désactivés, mise à
+  jour disponible et problèmes (ces deux derniers une fois trouvés).
 
 ### Installation vérifiée
 
@@ -114,7 +158,8 @@ Seul Paper charge des plugins : un serveur Vanilla n'en a pas. Les mods
 - `GET /api/v1/servers/{id}/plugins` : la liste.
 - `PUT …/plugins/state` : activer ou désactiver.
 - `DELETE …/plugins?file=&confirm=` : supprimer.
-- `GET …/plugins/catalog?query=&source=&offset=` : recherche.
+- `GET …/plugins/catalog?query=&source=&offset=&category=&sort=` : recherche,
+  les deux sources fusionnées dans `items`, l'état de chacune dans `sources`.
 - `GET …/plugins/catalog/{source}/{projet}/versions` : versions compatibles.
 - `POST …/plugins/install` : installation.
 - `GET …/plugins/updates` : vérification des mises à jour.
@@ -122,7 +167,7 @@ Seul Paper charge des plugins : un serveur Vanilla n'en a pas. Les mods
 - Événements : `plugins.installed`, `plugins.updated`, `plugins.enabled`,
   `plugins.disabled`, `plugins.deleted`.
 - Page serveur : section « Plugins » avec deux onglets, « Installés » et
-  « Catalogue ». Pour un serveur Vanilla, elle explique que les plugins
+  « Catalogue » (voir plus haut pour la phase 15). Pour un serveur Vanilla, elle explique que les plugins
   demandent Paper.
 
 ## Options écartées
@@ -138,8 +183,15 @@ Seul Paper charge des plugins : un serveur Vanilla n'en a pas. Les mods
   moment.
 - **Installer les dépendances d'office** : les noms ne correspondent pas
   toujours entre les sources, et l'utilisateur doit savoir ce qu'il installe.
-- **Afficher les icônes des plugins** : chaque affichage enverrait une
-  requête vers Modrinth ou Hangar depuis le navigateur.
+- **Masquer les icônes des plugins** (choix de la phase 13, abandonné en
+  phase 15) : sans elles, le catalogue était difficile à parcourir. Leur prix,
+  une requête du navigateur vers le CDN de la source, est limité aux deux
+  hôtes déjà de confiance, sans `Referer`.
+- **Repérer les doublons par l'auteur aussi** : les noms d'auteur diffèrent
+  souvent entre les sources (un compte personnel d'un côté, une organisation
+  de l'autre) ; les deux sources restent affichées sur la carte fusionnée.
+- **Classer les catégories côté interface** : chaque recherche ne renverrait
+  qu'une page non filtrée ; le filtre doit être fait par les sources.
 
 ## Conséquences
 
@@ -153,3 +205,9 @@ Seul Paper charge des plugins : un serveur Vanilla n'en a pas. Les mods
 - Une empreinte vérifiée prouve que le fichier est celui publié par la
   source, pas que le plugin est sûr. Le choix d'un plugin reste celui de
   l'utilisateur.
+- Les catégories sont approximatives : une source peut classer un plugin
+  autrement que l'autre, et « Protection » ou « Optimisation » ne cherchent
+  que dans une source.
+- Deux plugins différents qui portent le même nom sur les deux sources
+  seraient fusionnés à tort ; la carte montre alors les deux sources, et la
+  boîte des versions permet de choisir.

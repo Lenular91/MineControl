@@ -105,7 +105,7 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/plugins` | plugins d'un serveur Paper : descripteur, état, dépendances manquantes, doublons, origine ([ADR 0020](adr/0020-plugins-paper.md)) |
 | `PUT /api/v1/servers/{id}/plugins/state` | `{file_name, enabled}` : renomme en `.jar` ou `.jar.disabled` (409 `file_exists`, `server_files_in_use` ; 422 `plugins_not_supported`, `not_a_plugin`) |
 | `DELETE /api/v1/servers/{id}/plugins?file=&confirm={nom}` | supprime un jar, pas son dossier de réglages (422 `confirmation_mismatch`) |
-| `GET /api/v1/servers/{id}/plugins/catalog?query=&source=&offset=` | recherche Modrinth et Hangar pour la version du serveur ; une erreur par source |
+| `GET /api/v1/servers/{id}/plugins/catalog?query=&source=&offset=&category=&sort=` | recherche Modrinth et Hangar pour la version du serveur, par catégorie et triée ; un plugin des deux sources n'apparaît qu'une fois ; une erreur par source |
 | `GET /api/v1/servers/{id}/plugins/catalog/{source}/{projet}/versions` | versions compatibles, de la plus récente à la plus ancienne (404 `plugin_project_not_found`) |
 | `POST /api/v1/servers/{id}/plugins/install` | `{source, project_id, version_id}` : téléchargement vérifié par l'empreinte publiée (409 `plugin_already_installed`, `plugin_already_present` ; 422 `plugin_not_installable` ; 503 `checksum_mismatch`) |
 | `GET /api/v1/servers/{id}/plugins/updates` | versions plus récentes des plugins installés par MineControl, sans rien changer |
@@ -206,7 +206,7 @@ fermeture du client HTTP.
 | `services/file_browser.py` | chemins vérifiés (`locate` : noms, liens, confinement), liste d'un dossier, lecture d'un fichier texte avec son encodage |
 | `services/file_manager.py` | `FileManager` : écriture sur la version lue, envoi, dossiers, renommage, suppression sans suivre les liens ; fichiers protégés, mondes en lecture seule serveur en marche |
 | `services/plugins.py` | `PluginManager` : jars de `plugins/`, descripteur lu en YAML `BaseLoader`, activation par renommage, suppression confirmée ([ADR 0020](adr/0020-plugins-paper.md)) |
-| `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar, versions compatibles, adresses de téléchargement vérifiées ; rien en cache |
+| `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar (catégories traduites, tri, fusion des doublons), versions compatibles, adresses de téléchargement et d'icônes vérifiées ; rien en cache |
 | `services/plugin_installer.py` | `PluginInstaller` : installation et mise à jour vérifiées par l'empreinte publiée, vérification des mises à jour, table `installed_plugins` |
 | `services/diagnostics.py` | `Diagnostics` : causes probables lues dans la sortie de la dernière exécution et son rapport de plantage, règles écrites à la main ([ADR 0021](adr/0021-diagnostic-et-performances.md)) |
 | `services/tps.py` | `TpsProbe` : commande `tps` ou `tick query`, lecture de la réponse du serveur seulement ; `TpsReadings` : dernière mesure en mémoire |
