@@ -13,13 +13,16 @@
   own categories, each mapped to the tags of each source (``CATEGORY_TAGS``).
   A category a source has no tag for is not searched there.
 - Icons are kept only when served over HTTPS by the sources' own CDNs.
+- A plugin published on both sources is shown once (``merge``): projects are
+  matched by their name, letters and digits only, case ignored. Each keeps its
+  source and id, so versions are still read and installed from one source.
 """
 
 import json
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
 from urllib.parse import quote, urlencode
@@ -133,6 +136,7 @@ class CatalogProject:
     page_url: str
     updated: datetime | None
     categories: list[PluginCategory] = field(default_factory=list)
+    created: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,6 +217,7 @@ class _ModrinthHit(BaseModel):
     downloads: int = 0
     icon_url: str | None = None
     date_modified: datetime | None = None
+    date_created: datetime | None = None
     categories: list[str] = []
 
 
@@ -272,6 +277,7 @@ class _HangarProject(BaseModel):
     stats: _HangarStats = _HangarStats()
     avatarUrl: str | None = None  # noqa: N815 - Hangar's field name
     lastUpdated: datetime | None = None  # noqa: N815
+    createdAt: datetime | None = None  # noqa: N815
     category: str | None = None
 
 
@@ -326,6 +332,88 @@ def _parse[M: BaseModel](model: type[M], data: Any, source: PluginSource) -> M:
         raise UnavailableError(
             "source_invalid", f"{source.value} sent an unexpected response."
         ) from exc
+
+
+# ------------------------------------------------------------------ merge
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogEntry:
+    """One plugin of a search, found in one source or in both."""
+
+    projects: list[CatalogProject]  # one per source, most downloaded first
+    rank: int  # best position in a source's own order
+
+    @property
+    def main(self) -> CatalogProject:
+        return self.projects[0]
+
+    @property
+    def description(self) -> str:
+        return next((project.description for project in self.projects if project.description), "")
+
+    @property
+    def icon_url(self) -> str | None:
+        return next((project.icon_url for project in self.projects if project.icon_url), None)
+
+    @property
+    def categories(self) -> list[PluginCategory]:
+        found = {category for project in self.projects for category in project.categories}
+        return [category for category in PluginCategory if category in found]
+
+    @property
+    def downloads(self) -> int:
+        return sum(project.downloads for project in self.projects)
+
+    @property
+    def updated(self) -> datetime | None:
+        return max((p.updated for p in self.projects if p.updated is not None), default=None)
+
+    @property
+    def created(self) -> datetime | None:
+        return min((p.created for p in self.projects if p.created is not None), default=None)
+
+
+_NOT_ALNUM = re.compile(r"[^0-9a-z]+")
+_OLDEST = datetime.min.replace(tzinfo=UTC)
+
+
+def merge_key(name: str) -> str:
+    """The name, letters and digits only, case ignored: "Hide-Seek" and "hide seek" match."""
+    return _NOT_ALNUM.sub("", name.casefold())
+
+
+def merge(results: list[SourceResult], sort: PluginSort) -> list[CatalogEntry]:
+    """The projects of all sources, a plugin found in two sources once, in ``sort`` order.
+
+    Within one source, two projects never merge: the n-th project named "X" of
+    a source joins the n-th of the other. A name without letters or digits
+    never merges.
+    """
+    groups: dict[tuple[str, int], list[tuple[int, CatalogProject]]] = {}
+    for result in results:
+        seen: dict[str, int] = {}
+        for rank, project in enumerate(result.projects):
+            key = merge_key(project.name) or f"#{project.source.value}:{project.project_id}"
+            occurrence = seen.get(key, 0)
+            seen[key] = occurrence + 1
+            groups.setdefault((key, occurrence), []).append((rank, project))
+    entries = [
+        CatalogEntry(
+            projects=sorted((project for _, project in group), key=lambda p: -p.downloads),
+            rank=min(rank for rank, _ in group),
+        )
+        for group in groups.values()
+    ]
+    # Python's sort is stable: equal entries keep the sources' order.
+    entries.sort(key=lambda entry: entry.rank)
+    if sort is PluginSort.DOWNLOADS:
+        entries.sort(key=lambda entry: -entry.downloads)
+    elif sort is PluginSort.UPDATED:
+        entries.sort(key=lambda entry: entry.updated or _OLDEST, reverse=True)
+    elif sort is PluginSort.NEWEST:
+        entries.sort(key=lambda entry: entry.created or _OLDEST, reverse=True)
+    return entries
 
 
 # ------------------------------------------------------------------ catalogue
@@ -419,6 +507,7 @@ class PluginCatalog:
                 icon_url=_icon(hit.icon_url),
                 page_url=page_url(PluginSource.MODRINTH, hit.slug or hit.project_id),
                 updated=hit.date_modified,
+                created=hit.date_created,
                 categories=_categories(PluginSource.MODRINTH, hit.categories),
             )
             for hit in data.hits
@@ -457,6 +546,7 @@ class PluginCatalog:
                     PluginSource.HANGAR, project.namespace.slug, project.namespace.owner
                 ),
                 updated=project.lastUpdated,
+                created=project.createdAt,
                 categories=_categories(
                     PluginSource.HANGAR, [project.category] if project.category else []
                 ),

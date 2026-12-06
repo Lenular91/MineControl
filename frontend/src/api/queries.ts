@@ -666,6 +666,7 @@ export type PluginItem = components["schemas"]["PluginResponse"];
 export type PluginSource = components["schemas"]["PluginSource"];
 export type PluginSearch = components["schemas"]["PluginSearchResponse"];
 export type CatalogProject = components["schemas"]["CatalogProjectResponse"];
+export type CatalogEntry = components["schemas"]["CatalogEntryResponse"];
 export type PluginVersions = components["schemas"]["PluginVersionsResponse"];
 export type PluginVersion = components["schemas"]["CatalogVersionResponse"];
 export type PluginInstalled = components["schemas"]["PluginInstallResponse"];

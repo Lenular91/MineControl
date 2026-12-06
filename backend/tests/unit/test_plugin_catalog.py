@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,10 +12,14 @@ from test_server_create_api import Setup
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError, UnavailableError
 from minecontrol.services.plugin_catalog import (
+    CatalogProject,
     PluginCatalog,
     PluginCategory,
     PluginSort,
+    SourceResult,
     VersionChannel,
+    merge,
+    merge_key,
 )
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
@@ -298,6 +303,144 @@ def test_a_source_down_does_not_hide_the_other(catalog: PluginCatalog, fake: Plu
     assert (hangar.error_code, hangar.projects) == ("source_unreachable", [])
 
 
+# --------------------------------------------------------------------------- merge
+
+
+def _project(
+    source: PluginSource,
+    name: str,
+    downloads: int = 0,
+    *,
+    project_id: str | None = None,
+    updated: int = 1,
+    created: int = 1,
+    categories: tuple[PluginCategory, ...] = (),
+    icon: str | None = None,
+    description: str = "",
+) -> CatalogProject:
+    return CatalogProject(
+        source=source,
+        project_id=project_id or f"{source.value}-{name}",
+        name=name,
+        description=description,
+        author=f"{source.value} author",
+        downloads=downloads,
+        icon_url=icon,
+        page_url=f"https://example/{name}",
+        updated=datetime(2026, updated, 1, tzinfo=UTC),
+        categories=list(categories),
+        created=datetime(2026, created, 1, tzinfo=UTC),
+    )
+
+
+M, H = PluginSource.MODRINTH, PluginSource.HANGAR
+
+
+def _results(modrinth: list[CatalogProject], hangar: list[CatalogProject]) -> list[SourceResult]:
+    return [SourceResult(M, modrinth, len(modrinth)), SourceResult(H, hangar, len(hangar))]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("LuckPerms", "luckperms"), ("Hide-Seek", "hide seek"), ("Via Version", "ViaVersion")],
+)
+def test_names_that_match(first: str, second: str) -> None:
+    assert merge_key(first) == merge_key(second)
+
+
+def test_a_plugin_in_both_sources_is_shown_once() -> None:
+    entries = merge(
+        _results(
+            [
+                _project(M, "AxPlayerWarps", 25_000, categories=(PluginCategory.ECONOMY,)),
+                _project(M, "VeinMiner", 9_000),
+            ],
+            [
+                _project(
+                    H,
+                    "axplayerwarps",
+                    500,
+                    categories=(PluginCategory.SOCIAL,),
+                    icon="https://hangarcdn.papermc.io/a.webp",
+                    description="Warps",
+                    updated=6,
+                )
+            ],
+        ),
+        PluginSort.DOWNLOADS,
+    )
+
+    assert len(entries) == 2
+    warps = entries[0]
+    assert [project.source for project in warps.projects] == [M, H]  # most downloaded first
+    assert warps.main.name == "AxPlayerWarps"
+    assert warps.downloads == 25_500
+    assert warps.categories == [PluginCategory.SOCIAL, PluginCategory.ECONOMY]
+    assert warps.icon_url == "https://hangarcdn.papermc.io/a.webp"  # taken from the other source
+    assert warps.description == "Warps"
+    assert warps.updated == datetime(2026, 6, 1, tzinfo=UTC)
+
+
+def test_two_projects_of_one_source_never_merge() -> None:
+    entries = merge(
+        _results(
+            [_project(M, "Warps", project_id="a"), _project(M, "warps", project_id="b")],
+            [_project(H, "WARPS")],
+        ),
+        PluginSort.RELEVANCE,
+    )
+
+    assert [[project.project_id for project in entry.projects] for entry in entries] == [
+        ["a", "hangar-WARPS"],
+        ["b"],
+    ]
+
+
+def test_names_without_letters_never_merge() -> None:
+    entries = merge(_results([_project(M, "!!!")], [_project(H, "???")]), PluginSort.RELEVANCE)
+
+    assert len(entries) == 2
+
+
+def test_relevance_interleaves_the_sources() -> None:
+    entries = merge(
+        _results(
+            [_project(M, "A"), _project(M, "B"), _project(M, "C")],
+            [_project(H, "X"), _project(H, "B")],
+        ),
+        PluginSort.RELEVANCE,
+    )
+
+    # Best position in either source, then Modrinth before Hangar on a tie.
+    assert [entry.main.name for entry in entries] == ["A", "X", "B", "C"]
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected"),
+    [
+        (PluginSort.DOWNLOADS, ["Big", "Mid", "Small"]),
+        (PluginSort.UPDATED, ["Small", "Big", "Mid"]),
+        (PluginSort.NEWEST, ["Mid", "Small", "Big"]),
+    ],
+)
+def test_merged_results_follow_the_chosen_order(sort: PluginSort, expected: list[str]) -> None:
+    entries = merge(
+        _results(
+            [_project(M, "Small", 10, updated=9, created=5), _project(M, "Big", 900, updated=8)],
+            [_project(H, "Mid", 100, updated=2, created=7)],
+        ),
+        sort,
+    )
+
+    assert [entry.main.name for entry in entries] == expected
+
+
+def test_a_source_that_failed_adds_nothing() -> None:
+    results = [SourceResult(M, [_project(M, "A")], 1), SourceResult(H, error_code="source_invalid")]
+
+    assert [entry.main.name for entry in merge(results, PluginSort.RELEVANCE)] == ["A"]
+
+
 # --------------------------------------------------------------------------- versions
 
 
@@ -398,7 +541,8 @@ def test_api_search(client: TestClient, paper: str, fake: PluginSources) -> None
     assert (body["minecraft_version"], body["offset"], body["page_size"]) == ("26.3", 0, 20)
     by_source = {item["source"]: item for item in body["sources"]}
     assert by_source["modrinth"]["error_code"] == "source_unreachable"
-    assert by_source["hangar"]["items"][0]["name"] == "PlaceholderAPI"
+    assert body["items"][0]["name"] == "PlaceholderAPI"
+    assert body["items"][0]["projects"][0]["source"] == "hangar"
 
 
 def test_api_search_with_a_category_and_an_order(
@@ -409,7 +553,7 @@ def test_api_search_with_a_category_and_an_order(
     assert (body["category"], body["sort"]) == ("optimization", "newest")
     by_source = {item["source"]: item for item in body["sources"]}
     assert by_source["hangar"]["skipped"] is True  # Hangar has no such category
-    assert by_source["modrinth"]["items"][0]["categories"] == ["admin", "utility"]
+    assert body["items"][0]["categories"] == ["admin", "utility"]
     assert fake.params("/v2/search")["index"] == "newest"
 
 

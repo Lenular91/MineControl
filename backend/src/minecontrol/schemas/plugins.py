@@ -6,12 +6,14 @@ from minecontrol.db.models import PluginSource
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.plugin_catalog import (
     PAGE_SIZE,
+    CatalogEntry,
     CatalogProject,
     CatalogVersion,
     PluginCategory,
     PluginSort,
     SourceResult,
     VersionChannel,
+    merge,
 )
 from minecontrol.services.plugin_installer import UpdateCheck
 from minecontrol.services.plugins import PluginInfo, PluginOrigin, PluginProblem, PluginsView
@@ -118,6 +120,7 @@ class CatalogProjectResponse(BaseModel):
     page_url: str
     updated: datetime | None
     categories: list[PluginCategory] = Field(description="MineControl's categories")
+    created: datetime | None
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -132,6 +135,35 @@ class CatalogProjectResponse(BaseModel):
             page_url=project.page_url,
             updated=project.updated,
             categories=project.categories,
+            created=project.created,
+        )
+
+
+class CatalogEntryResponse(BaseModel):
+    """A plugin found in one source, or in both under the same name."""
+
+    name: str
+    description: str
+    author: str
+    icon_url: str | None
+    categories: list[PluginCategory]
+    downloads: int = Field(description="All sources together")
+    updated: datetime | None = Field(description="The latest of its sources")
+    projects: list[CatalogProjectResponse] = Field(
+        description="One per source, most downloaded first: versions are read from one of them"
+    )
+
+    @classmethod
+    def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
+        return cls(
+            name=entry.main.name,
+            description=entry.description,
+            author=entry.main.author,
+            icon_url=entry.icon_url,
+            categories=entry.categories,
+            downloads=entry.downloads,
+            updated=entry.updated,
+            projects=[CatalogProjectResponse.build(project) for project in entry.projects],
         )
 
 
@@ -140,7 +172,6 @@ class CatalogSourceResponse(BaseModel):
     total: int
     error_code: str | None = Field(description="This source could not be searched")
     skipped: bool = Field(description="Not searched: the category has no equivalent there")
-    items: list[CatalogProjectResponse]
 
 
 class PluginSearchResponse(BaseModel):
@@ -149,7 +180,8 @@ class PluginSearchResponse(BaseModel):
     page_size: int
     category: PluginCategory | None
     sort: PluginSort = Field(description="The order used: relevance with a query by default")
-    sources: list[CatalogSourceResponse]
+    sources: list[CatalogSourceResponse] = Field(description="How each source answered")
+    items: list[CatalogEntryResponse] = Field(description="Both sources merged, in sort order")
 
     @classmethod
     def build(
@@ -173,10 +205,10 @@ class PluginSearchResponse(BaseModel):
                     total=result.total,
                     error_code=result.error_code,
                     skipped=result.skipped,
-                    items=[CatalogProjectResponse.build(project) for project in result.projects],
                 )
                 for result in results
             ],
+            items=[CatalogEntryResponse.build(entry) for entry in merge(results, sort)],
         )
 
 

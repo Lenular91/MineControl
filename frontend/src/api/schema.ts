@@ -923,6 +923,37 @@ export interface components {
             /** Project Id */
             project_id: string | null;
         };
+        /**
+         * CatalogEntryResponse
+         * @description A plugin found in one source, or in both under the same name.
+         */
+        CatalogEntryResponse: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Author */
+            author: string;
+            /** Icon Url */
+            icon_url: string | null;
+            /** Categories */
+            categories: components["schemas"]["PluginCategory"][];
+            /**
+             * Downloads
+             * @description All sources together
+             */
+            downloads: number;
+            /**
+             * Updated
+             * @description The latest of its sources
+             */
+            updated: string | null;
+            /**
+             * Projects
+             * @description One per source, most downloaded first: versions are read from one of them
+             */
+            projects: components["schemas"]["CatalogProjectResponse"][];
+        };
         /** CatalogFileResponse */
         CatalogFileResponse: {
             /** Name */
@@ -967,6 +998,8 @@ export interface components {
              * @description MineControl's categories
              */
             categories: components["schemas"]["PluginCategory"][];
+            /** Created */
+            created: string | null;
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -1002,8 +1035,6 @@ export interface components {
              * @description Not searched: the category has no equivalent there
              */
             skipped: boolean;
-            /** Items */
-            items: components["schemas"]["CatalogProjectResponse"][];
         };
         /** CatalogVersion */
         CatalogVersion: {
@@ -1884,8 +1915,16 @@ export interface components {
             category: components["schemas"]["PluginCategory"] | null;
             /** @description The order used: relevance with a query by default */
             sort: components["schemas"]["PluginSort"];
-            /** Sources */
+            /**
+             * Sources
+             * @description How each source answered
+             */
             sources: components["schemas"]["CatalogSourceResponse"][];
+            /**
+             * Items
+             * @description Both sources merged, in sort order
+             */
+            items: components["schemas"]["CatalogEntryResponse"][];
         };
         /**
          * PluginSort

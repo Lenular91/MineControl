@@ -177,29 +177,48 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
     }
     if (action === "/catalog") {
       const source = url.searchParams.get("source");
-      const results = [
-        {
-          source: "modrinth",
-          total: 1,
-          error_code: null,
-          items: [
-            {
-              source: "modrinth",
-              project_id: "HideSeek1",
-              name: "HideAndSeek",
-              description: "A hide and seek minigame",
-              author: "Someone",
-              downloads: 12_345,
-              icon_url: "https://cdn.modrinth.com/icon.png",
-              page_url: "https://modrinth.com/plugin/hideandseek",
-              updated: "2026-11-20T10:00:00Z",
-            },
-          ],
-        },
-        { source: "hangar", total: 0, error_code: "source_unreachable", items: [] },
+      const hideAndSeek = {
+        source: "modrinth",
+        project_id: "HideSeek1",
+        name: "HideAndSeek",
+        description: "A hide and seek minigame",
+        author: "Someone",
+        downloads: 12_345,
+        icon_url: "https://cdn.modrinth.com/icon.png",
+        page_url: "https://modrinth.com/plugin/hideandseek",
+        updated: "2026-11-20T10:00:00Z",
+        created: "2026-01-20T10:00:00Z",
+        categories: ["minigames"],
+      };
+      const sources = [
+        { source: "modrinth", total: 1, error_code: null, skipped: false },
+        { source: "hangar", total: 0, error_code: "source_unreachable", skipped: false },
       ].filter((result) => source === null || result.source === source);
+      const items =
+        source === "hangar"
+          ? []
+          : [
+              {
+                name: "HideAndSeek",
+                description: hideAndSeek.description,
+                author: hideAndSeek.author,
+                icon_url: hideAndSeek.icon_url,
+                categories: hideAndSeek.categories,
+                downloads: hideAndSeek.downloads,
+                updated: hideAndSeek.updated,
+                projects: [hideAndSeek],
+              },
+            ];
       return route.fulfill({
-        json: { minecraft_version: "26.3", offset: 0, page_size: 20, sources: results },
+        json: {
+          minecraft_version: "26.3",
+          offset: 0,
+          page_size: 20,
+          category: null,
+          sort: url.searchParams.get("query") ? "relevance" : "downloads",
+          sources,
+          items,
+        },
       });
     }
     if (action.startsWith("/catalog/")) {

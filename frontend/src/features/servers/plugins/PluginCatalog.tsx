@@ -5,6 +5,7 @@ import { errorMessage } from "@/api/client";
 import {
   usePluginSearch,
   usePluginVersions,
+  type CatalogEntry,
   type CatalogProject,
   type PluginVersion,
   type PluginSearchParams,
@@ -130,7 +131,7 @@ function VersionsPanel({
 
 function ProjectRow({
   serverId,
-  project,
+  entry,
   open,
   installed,
   pending,
@@ -138,15 +139,17 @@ function ProjectRow({
   onInstall,
 }: {
   serverId: string;
-  project: CatalogProject;
+  entry: CatalogEntry;
   open: boolean;
   installed: boolean;
   pending: boolean;
   onToggle: () => void;
   onInstall: (version: PluginVersion) => void;
 }) {
+  const project = entry.projects[0];
+  if (!project) return null;
   return (
-    <li className="space-y-2 p-3" aria-label={project.name}>
+    <li className="space-y-2 p-3" aria-label={entry.name}>
       <div className="flex items-start gap-3">
         <div
           className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent font-semibold text-primary"
@@ -156,16 +159,20 @@ function ProjectRow({
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{project.name}</span>
-            <Badge variant="outline">{SOURCE_LABELS[project.source]}</Badge>
+            <span className="font-medium">{entry.name}</span>
+            {entry.projects.map((item) => (
+              <Badge key={item.source} variant="outline">
+                {SOURCE_LABELS[item.source]}
+              </Badge>
+            ))}
             {installed && <Badge variant="secondary">Installé</Badge>}
           </div>
           <p className="text-xs text-muted-foreground">
-            {project.author && `par ${project.author} · `}
-            {formatDownloads(project.downloads)} téléchargements
-            {project.updated && ` · mis à jour le ${formatDate(new Date(project.updated))}`}
+            {entry.author && `par ${entry.author} · `}
+            {formatDownloads(entry.downloads)} téléchargements
+            {entry.updated && ` · mis à jour le ${formatDate(new Date(entry.updated))}`}
           </p>
-          {project.description && <p className="line-clamp-2 text-sm text-muted-foreground">{project.description}</p>}
+          {entry.description && <p className="line-clamp-2 text-sm text-muted-foreground">{entry.description}</p>}
         </div>
         <div className="flex shrink-0 gap-1">
           <Button asChild variant="ghost" size="sm">
@@ -227,8 +234,7 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
       <ErrorState title="La recherche a échoué" error={results.error} onRetry={() => void results.refetch()} />
     );
   } else {
-    const { sources, page_size: pageSize } = results.data;
-    const projects = sources.flatMap((source) => source.items);
+    const { sources, items: entries, page_size: pageSize } = results.data;
     const more = sources.some((source) => source.total > search.offset + pageSize);
     body = (
       <div className="space-y-3">
@@ -241,27 +247,29 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
                 : `${SOURCE_LABELS[source.source]} ne répond pas pour l'instant : ses résultats manquent. Réessayez plus tard.`}
             </p>
           ))}
-        {projects.length === 0 ? (
+        {entries.length === 0 ? (
           <EmptyState icon={Search} title="Aucun plugin trouvé">
             Pour Paper {results.data.minecraft_version}. Essayez d'autres mots, en anglais de préférence.
           </EmptyState>
         ) : (
           <ul className="divide-y rounded-md border" aria-label="Résultats">
-            {projects.map((project) => {
-              const key = projectKey(project.source, project.project_id);
+            {entries.map((entry) => {
+              const keys = entry.projects.map((item) => projectKey(item.source, item.project_id));
+              const key = keys.join("+");
+              const main = entry.projects[0];
               return (
                 <ProjectRow
                   key={key}
                   serverId={serverId}
-                  project={project}
+                  entry={entry}
                   open={opened === key}
-                  installed={installed.has(key)}
+                  installed={keys.some((item) => installed.has(item))}
                   pending={pending}
                   onToggle={() => {
                     setOpened(opened === key ? null : key);
                   }}
                   onInstall={(version) => {
-                    onInstall(project, version);
+                    if (main) onInstall(main, version);
                   }}
                 />
               );
