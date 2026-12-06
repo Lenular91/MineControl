@@ -31,6 +31,7 @@ from minecontrol.services.servers import ServerService
 if TYPE_CHECKING:  # backups and crash restarts need this module
     from minecontrol.services.backups import BackupManager
     from minecontrol.services.crash_restarts import CrashRestarter
+    from minecontrol.services.daily_restarts import DailyRestarts
 
 
 class ServerStatus(StrEnum):
@@ -72,6 +73,7 @@ class StatusView:
     status: ServerStatus
     process: ProcessView | None
     crash_restart: PendingRestart | None = None  # only while stopped
+    scheduled_restart_at: datetime | None = None  # daily restart, players warned
 
     @property
     def active(self) -> bool:
@@ -97,6 +99,7 @@ class Lifecycle:
         metrics: MetricsSampler | None = None,
         backups: "BackupManager | None" = None,
         restarts: "CrashRestarter | None" = None,
+        daily: "DailyRestarts | None" = None,
     ) -> None:
         self.servers = servers
         self.processes = processes
@@ -104,6 +107,7 @@ class Lifecycle:
         self.metrics = metrics
         self.backups = backups
         self.restarts = restarts
+        self.daily = daily
 
     # ------------------------------------------------------------------ state
 
@@ -135,6 +139,7 @@ class Lifecycle:
                     graceful_stop_available=True,
                     metrics=self._live(server_id, process.pid),
                 ),
+                scheduled_restart_at=self.daily.countdown(server_id) if self.daily else None,
             )
         if self.servers.open_run(server_id) is not None:
             # A start or an exit being recorded right now: report it as starting

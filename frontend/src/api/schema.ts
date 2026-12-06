@@ -2509,6 +2509,11 @@ export interface components {
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
+             * Scheduled Restart At
+             * @description Set during a daily restart's countdown: players were warned
+             */
+            scheduled_restart_at: string | null;
+            /**
              * Created At
              * Format: date-time
              */

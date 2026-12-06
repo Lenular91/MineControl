@@ -14,6 +14,7 @@ from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
+from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
@@ -127,6 +128,11 @@ def get_crash_restarts(request: Request) -> CrashRestarter:
     return restarts
 
 
+def get_daily_restarts(request: Request) -> DailyRestarts:
+    daily: DailyRestarts = request.app.state.daily_restarts
+    return daily
+
+
 def get_layout(request: Request) -> DataLayout:
     layout: DataLayout = request.app.state.layout
     return layout
@@ -155,4 +161,5 @@ def get_lifecycle(
         get_metrics(request),
         get_backups(request),
         get_crash_restarts(request),
+        get_daily_restarts(request),
     )

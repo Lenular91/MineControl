@@ -25,6 +25,7 @@ from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
+from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.java_installs import JavaInstaller
@@ -137,10 +138,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.processes.exit_listeners.append(app.state.crash_restarts.on_exit)
+    # Daily restarts with a countdown in the chat (ADR 0023).
+    app.state.daily_restarts = DailyRestarts(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+    )
+    app.state.daily_restarts.start()
     try:
         yield
     finally:
         app.state.crash_restarts.shutdown()  # before the servers are stopped
+        await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
