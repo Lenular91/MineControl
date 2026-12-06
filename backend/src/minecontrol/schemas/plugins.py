@@ -8,6 +8,8 @@ from minecontrol.services.plugin_catalog import (
     PAGE_SIZE,
     CatalogProject,
     CatalogVersion,
+    PluginCategory,
+    PluginSort,
     SourceResult,
     VersionChannel,
 )
@@ -112,9 +114,10 @@ class CatalogProjectResponse(BaseModel):
     description: str
     author: str
     downloads: int
-    icon_url: str | None
+    icon_url: str | None = Field(description="HTTPS, from the source's CDN; None otherwise")
     page_url: str
     updated: datetime | None
+    categories: list[PluginCategory] = Field(description="MineControl's categories")
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -128,6 +131,7 @@ class CatalogProjectResponse(BaseModel):
             icon_url=project.icon_url,
             page_url=project.page_url,
             updated=project.updated,
+            categories=project.categories,
         )
 
 
@@ -135,6 +139,7 @@ class CatalogSourceResponse(BaseModel):
     source: PluginSource
     total: int
     error_code: str | None = Field(description="This source could not be searched")
+    skipped: bool = Field(description="Not searched: the category has no equivalent there")
     items: list[CatalogProjectResponse]
 
 
@@ -142,21 +147,32 @@ class PluginSearchResponse(BaseModel):
     minecraft_version: str = Field(description="The server's; results are filtered by it")
     offset: int
     page_size: int
+    category: PluginCategory | None
+    sort: PluginSort = Field(description="The order used: relevance with a query by default")
     sources: list[CatalogSourceResponse]
 
     @classmethod
     def build(
-        cls, minecraft_version: str, offset: int, results: list[SourceResult]
+        cls,
+        minecraft_version: str,
+        offset: int,
+        results: list[SourceResult],
+        *,
+        category: PluginCategory | None,
+        sort: PluginSort,
     ) -> "PluginSearchResponse":
         return cls(
             minecraft_version=minecraft_version,
             offset=offset,
             page_size=PAGE_SIZE,
+            category=category,
+            sort=sort,
             sources=[
                 CatalogSourceResponse(
                     source=result.source,
                     total=result.total,
                     error_code=result.error_code,
+                    skipped=result.skipped,
                     items=[CatalogProjectResponse.build(project) for project in result.projects],
                 )
                 for result in results

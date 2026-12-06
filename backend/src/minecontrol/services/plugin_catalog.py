@@ -9,6 +9,10 @@
   (``externalUrl``) cannot be checked: it is listed, never installed.
 - Nothing is cached: searches differ every time and are made on demand. Each
   source answers on its own: one being down does not hide the other.
+- The two sources do not classify plugins the same way: MineControl offers its
+  own categories, each mapped to the tags of each source (``CATEGORY_TAGS``).
+  A category a source has no tag for is not searched there.
+- Icons are kept only when served over HTTPS by the sources' own CDNs.
 """
 
 import json
@@ -30,6 +34,7 @@ from minecontrol.services.remote import RemoteJson
 MODRINTH_API = "https://api.modrinth.com/v2"
 HANGAR_API = "https://hangar.papermc.io/api/v1"
 DOWNLOAD_HOSTS = frozenset({"cdn.modrinth.com", "hangarcdn.papermc.io"})
+ICON_HOSTS = DOWNLOAD_HOSTS
 MODRINTH_LOADERS = ("paper", "spigot", "bukkit")
 PAGE_SIZE = 20  # Hangar allows at most 25 per page
 MAX_QUERY_LENGTH = 100
@@ -45,6 +50,77 @@ class VersionChannel(StrEnum):
     ALPHA = "alpha"  # alpha, snapshot, or any other pre-release channel
 
 
+class PluginCategory(StrEnum):
+    ADMIN = "admin"
+    PROTECTION = "protection"
+    SOCIAL = "social"
+    ECONOMY = "economy"
+    GAMEPLAY = "gameplay"
+    MINIGAMES = "minigames"
+    WORLD = "world"
+    OPTIMIZATION = "optimization"
+    UTILITY = "utility"
+    LIBRARY = "library"
+
+
+# MineControl category -> (Modrinth categories, Hangar categories). Empty: none.
+CATEGORY_TAGS: dict[PluginCategory, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    PluginCategory.ADMIN: (("management",), ("admin_tools",)),
+    PluginCategory.PROTECTION: ((), ("protection",)),
+    PluginCategory.SOCIAL: (("social",), ("chat",)),
+    PluginCategory.ECONOMY: (("economy",), ("economy",)),
+    PluginCategory.GAMEPLAY: (
+        ("game-mechanics", "adventure", "magic", "mobs", "equipment"),
+        ("gameplay", "role_playing"),
+    ),
+    PluginCategory.MINIGAMES: (("minigame",), ("games",)),
+    PluginCategory.WORLD: (("worldgen", "decoration"), ("world_management",)),
+    PluginCategory.OPTIMIZATION: (("optimization",), ()),
+    PluginCategory.UTILITY: (("utility", "storage", "transportation", "technology"), ("misc",)),
+    PluginCategory.LIBRARY: (("library",), ("dev_tools",)),
+}
+
+
+def _tags(source: PluginSource, category: PluginCategory) -> tuple[str, ...]:
+    modrinth, hangar = CATEGORY_TAGS[category]
+    return modrinth if source is PluginSource.MODRINTH else hangar
+
+
+def _categories(source: PluginSource, tags: list[str]) -> list[PluginCategory]:
+    """MineControl's categories for a source's tags, in a stable order."""
+    return [category for category in PluginCategory if set(_tags(source, category)) & set(tags)]
+
+
+class PluginSort(StrEnum):
+    RELEVANCE = "relevance"
+    DOWNLOADS = "downloads"
+    UPDATED = "updated"
+    NEWEST = "newest"
+
+
+# Hangar's sort keys are ascending unless prefixed with "-".
+_HANGAR_SORT = {
+    PluginSort.DOWNLOADS: "-downloads",
+    PluginSort.UPDATED: "-updated",
+    PluginSort.NEWEST: "-newest",
+}
+
+
+def default_sort(query: str) -> PluginSort:
+    return PluginSort.RELEVANCE if query.strip() else PluginSort.DOWNLOADS
+
+
+def _icon(url: str | None) -> str | None:
+    """The icon's URL, if the browser may load it: HTTPS, from a source's CDN."""
+    if not url:
+        return None
+    try:
+        parsed = httpx2.URL(url)
+    except httpx2.InvalidURL:
+        return None
+    return url if parsed.scheme == "https" and parsed.host in ICON_HOSTS else None
+
+
 @dataclass(frozen=True, slots=True)
 class CatalogProject:
     source: PluginSource
@@ -56,6 +132,7 @@ class CatalogProject:
     icon_url: str | None
     page_url: str
     updated: datetime | None
+    categories: list[PluginCategory] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +141,7 @@ class SourceResult:
     projects: list[CatalogProject] = field(default_factory=list)
     total: int = 0
     error_code: str | None = None  # this source could not be searched
+    skipped: bool = False  # the category has no equivalent in this source
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +213,7 @@ class _ModrinthHit(BaseModel):
     downloads: int = 0
     icon_url: str | None = None
     date_modified: datetime | None = None
+    categories: list[str] = []
 
 
 class _ModrinthSearch(BaseModel):
@@ -193,6 +272,7 @@ class _HangarProject(BaseModel):
     stats: _HangarStats = _HangarStats()
     avatarUrl: str | None = None  # noqa: N815 - Hangar's field name
     lastUpdated: datetime | None = None  # noqa: N815
+    category: str | None = None
 
 
 class _HangarPagination(BaseModel):
@@ -260,6 +340,15 @@ def _channel(name: str) -> VersionChannel:
     return VersionChannel.ALPHA
 
 
+@dataclass(frozen=True, slots=True)
+class _Search:
+    query: str
+    version: str
+    offset: int
+    category: PluginCategory | None
+    sort: PluginSort
+
+
 class PluginCatalog:
     def __init__(self, remote: RemoteJson) -> None:
         self.remote = remote
@@ -273,34 +362,46 @@ class PluginCatalog:
     # -------------------------------------------------------------- search
 
     def search(
-        self, query: str, minecraft_version: str, *, sources: list[PluginSource], offset: int = 0
+        self,
+        query: str,
+        minecraft_version: str,
+        *,
+        sources: list[PluginSource],
+        offset: int = 0,
+        category: PluginCategory | None = None,
+        sort: PluginSort | None = None,
     ) -> list[SourceResult]:
         """One result per source; a source that fails reports its error code."""
         query = query.strip()[:MAX_QUERY_LENGTH]
+        search = _Search(query, minecraft_version, offset, category, sort or default_sort(query))
         results: list[SourceResult] = []
         for source in sources:
-            search = (
-                self._search_modrinth if source is PluginSource.MODRINTH else self._search_hangar
-            )
+            if category is not None and not _tags(source, category):
+                results.append(SourceResult(source, skipped=True))
+                continue
+            run = self._search_modrinth if source is PluginSource.MODRINTH else self._search_hangar
             try:
-                results.append(search(query, minecraft_version, offset))
+                results.append(run(search))
             except ServiceError as exc:
                 logger.warning("Plugin search on %s failed: %s", source.value, exc.code)
                 results.append(SourceResult(source, error_code=exc.code))
         return results
 
-    def _search_modrinth(self, query: str, version: str, offset: int) -> SourceResult:
+    def _search_modrinth(self, search: _Search) -> SourceResult:
         facets = [
             ["project_type:plugin"],
             [f"categories:{loader}" for loader in MODRINTH_LOADERS],
-            [f"versions:{version}"],
+            [f"versions:{search.version}"],
         ]
+        if search.category is not None:
+            tags = _tags(PluginSource.MODRINTH, search.category)
+            facets.append([f"categories:{tag}" for tag in tags])
         params = {
-            "query": query,
+            "query": search.query,
             "facets": json.dumps(facets),
-            "index": "relevance" if query else "downloads",
+            "index": search.sort.value,
             "limit": str(PAGE_SIZE),
-            "offset": str(offset),
+            "offset": str(search.offset),
         }
         data = _parse(
             _ModrinthSearch,
@@ -315,26 +416,29 @@ class PluginCatalog:
                 description=hit.description,
                 author=hit.author,
                 downloads=hit.downloads,
-                icon_url=hit.icon_url,
+                icon_url=_icon(hit.icon_url),
                 page_url=page_url(PluginSource.MODRINTH, hit.slug or hit.project_id),
                 updated=hit.date_modified,
+                categories=_categories(PluginSource.MODRINTH, hit.categories),
             )
             for hit in data.hits
             if PROJECT_ID.fullmatch(hit.project_id)
         ]
         return SourceResult(PluginSource.MODRINTH, projects, data.total_hits)
 
-    def _search_hangar(self, query: str, version: str, offset: int) -> SourceResult:
-        params = {
-            "platform": "PAPER",
-            "version": version,
-            "limit": str(PAGE_SIZE),
-            "offset": str(offset),
-        }
-        if query:
-            params["query"] = query
-        else:
-            params["sort"] = "downloads"
+    def _search_hangar(self, search: _Search) -> SourceResult:
+        params: list[tuple[str, str]] = [
+            ("platform", "PAPER"),
+            ("version", search.version),
+            ("limit", str(PAGE_SIZE)),
+            ("offset", str(search.offset)),
+        ]
+        if search.query:
+            params.append(("query", search.query))
+        if search.sort in _HANGAR_SORT:  # relevance: Hangar's own order for a query
+            params.append(("sort", _HANGAR_SORT[search.sort]))
+        if search.category is not None:
+            params += [("category", tag) for tag in _tags(PluginSource.HANGAR, search.category)]
         data = _parse(
             _HangarSearch,
             self._get(f"{HANGAR_API}/projects?{urlencode(params)}"),
@@ -348,11 +452,14 @@ class PluginCatalog:
                 description=project.description,
                 author=project.namespace.owner,
                 downloads=project.stats.downloads,
-                icon_url=project.avatarUrl,
+                icon_url=_icon(project.avatarUrl),
                 page_url=page_url(
                     PluginSource.HANGAR, project.namespace.slug, project.namespace.owner
                 ),
                 updated=project.lastUpdated,
+                categories=_categories(
+                    PluginSource.HANGAR, [project.category] if project.category else []
+                ),
             )
             for project in data.result
             if PROJECT_ID.fullmatch(project.namespace.slug)

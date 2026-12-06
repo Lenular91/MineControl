@@ -22,7 +22,13 @@ from minecontrol.schemas.plugins import (
     ServerPluginsResponse,
 )
 from minecontrol.services.file_manager import FileManager
-from minecontrol.services.plugin_catalog import MAX_QUERY_LENGTH, PluginCatalog
+from minecontrol.services.plugin_catalog import (
+    MAX_QUERY_LENGTH,
+    PluginCatalog,
+    PluginCategory,
+    PluginSort,
+    default_sort,
+)
 from minecontrol.services.plugin_installer import InstallResult, PluginInstaller
 from minecontrol.services.plugins import PluginManager, PluginsView
 from minecontrol.services.remote import RemoteJson
@@ -128,11 +134,25 @@ def search_plugins(
     query: Annotated[str, Query(max_length=MAX_QUERY_LENGTH)] = "",
     source: Annotated[list[PluginSource] | None, Query(description="Both when omitted")] = None,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+    category: Annotated[PluginCategory | None, Query(description="All when omitted")] = None,
+    sort: Annotated[
+        PluginSort | None, Query(description="Relevance with a query, downloads without")
+    ] = None,
 ) -> PluginSearchResponse:
     server = manager.require_paper(server_id)
     sources = list(dict.fromkeys(source)) if source else list(PluginSource)
-    results = catalog.search(query, server.minecraft_version, sources=sources, offset=offset)
-    return PluginSearchResponse.build(server.minecraft_version, offset, results)
+    sort = sort or default_sort(query)
+    results = catalog.search(
+        query,
+        server.minecraft_version,
+        sources=sources,
+        offset=offset,
+        category=category,
+        sort=sort,
+    )
+    return PluginSearchResponse.build(
+        server.minecraft_version, offset, results, category=category, sort=sort
+    )
 
 
 @router.get(

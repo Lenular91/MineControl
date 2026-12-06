@@ -10,7 +10,12 @@ from test_server_create_api import Setup
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError, UnavailableError
-from minecontrol.services.plugin_catalog import PluginCatalog, VersionChannel
+from minecontrol.services.plugin_catalog import (
+    PluginCatalog,
+    PluginCategory,
+    PluginSort,
+    VersionChannel,
+)
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
 SHA512 = "ab" * 64
@@ -87,6 +92,7 @@ class PluginSources:
                         "downloads": 5000,
                         "icon_url": "https://cdn.modrinth.com/icon.png",
                         "date_modified": "2026-11-01T10:00:00Z",
+                        "categories": ["paper", "spigot", "management", "utility"],
                     },
                     {"project_id": "bad id!", "title": "Ignored"},
                 ],
@@ -114,6 +120,7 @@ class PluginSources:
                         "stats": {"downloads": 900},
                         "avatarUrl": "https://hangarcdn.papermc.io/avatars/p.webp",
                         "lastUpdated": "2026-10-01T10:00:00Z",
+                        "category": "chat",
                     }
                 ],
             },
@@ -152,6 +159,10 @@ class PluginSources:
     def params(self, path: str) -> dict[str, str]:
         url = next(url for url in self.requests if url.path == path)
         return dict(url.params)
+
+    def param_list(self, path: str, name: str) -> list[str]:
+        url = next(url for url in self.requests if url.path == path)
+        return url.params.get_list(name)
 
 
 @pytest.fixture
@@ -196,8 +207,85 @@ def test_an_empty_query_lists_the_most_downloaded(
     catalog.search("", "26.3", sources=list(PluginSource))
 
     assert fake.params("/v2/search")["index"] == "downloads"
-    assert fake.params("/api/v1/projects")["sort"] == "downloads"
+    assert fake.params("/api/v1/projects")["sort"] == "-downloads"  # "downloads" is ascending
     assert "query" not in fake.params("/api/v1/projects")
+
+
+def test_a_query_is_sorted_by_relevance(catalog: PluginCatalog, fake: PluginSources) -> None:
+    catalog.search("perms", "26.3", sources=list(PluginSource))
+
+    assert fake.params("/v2/search")["index"] == "relevance"
+    assert "sort" not in fake.params("/api/v1/projects")  # Hangar's own order for a query
+
+
+@pytest.mark.parametrize(
+    ("sort", "modrinth", "hangar"),
+    [
+        (PluginSort.DOWNLOADS, "downloads", "-downloads"),
+        (PluginSort.UPDATED, "updated", "-updated"),
+        (PluginSort.NEWEST, "newest", "-newest"),
+    ],
+)
+def test_the_chosen_order_reaches_both_sources(
+    catalog: PluginCatalog, fake: PluginSources, sort: PluginSort, modrinth: str, hangar: str
+) -> None:
+    catalog.search("perms", "26.3", sources=list(PluginSource), sort=sort)
+
+    assert fake.params("/v2/search")["index"] == modrinth
+    assert fake.params("/api/v1/projects")["sort"] == hangar
+
+
+def test_a_category_is_translated_for_each_source(
+    catalog: PluginCatalog, fake: PluginSources
+) -> None:
+    catalog.search("", "26.3", sources=list(PluginSource), category=PluginCategory.WORLD)
+
+    facets = json.loads(fake.params("/v2/search")["facets"])
+    assert ["categories:worldgen", "categories:decoration"] in facets
+    assert ["versions:26.3"] in facets  # still filtered by version and loader
+    assert fake.param_list("/api/v1/projects", "category") == ["world_management"]
+
+
+def test_a_category_a_source_lacks_is_not_searched_there(
+    catalog: PluginCatalog, fake: PluginSources
+) -> None:
+    modrinth, hangar = catalog.search(
+        "", "26.3", sources=list(PluginSource), category=PluginCategory.PROTECTION
+    )
+
+    assert (modrinth.skipped, modrinth.projects, modrinth.error_code) == (True, [], None)
+    assert all(url.host != "api.modrinth.com" for url in fake.requests)
+    assert not hangar.skipped
+    assert fake.param_list("/api/v1/projects", "category") == ["protection"]
+
+
+def test_projects_carry_their_categories(catalog: PluginCatalog) -> None:
+    modrinth, hangar = catalog.search("", "26.3", sources=list(PluginSource))
+
+    # Loaders ("paper", "spigot") are not categories.
+    assert modrinth.projects[0].categories == [PluginCategory.ADMIN, PluginCategory.UTILITY]
+    assert hangar.projects[0].categories == [PluginCategory.SOCIAL]
+
+
+@pytest.mark.parametrize(
+    ("icon", "kept"),
+    [
+        ("https://cdn.modrinth.com/data/x/icon.png", True),
+        ("http://cdn.modrinth.com/data/x/icon.png", False),
+        ("https://evil.example/icon.png", False),
+        ("javascript:alert(1)", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_only_icons_from_the_sources_cdns_are_kept(
+    catalog: PluginCatalog, fake: PluginSources, icon: str | None, kept: bool
+) -> None:
+    fake.documents["/v2/search"]["hits"][0]["icon_url"] = icon
+
+    (modrinth,) = catalog.search("", "26.3", sources=[PluginSource.MODRINTH])
+
+    assert modrinth.projects[0].icon_url == (icon if kept else None)
 
 
 def test_a_source_down_does_not_hide_the_other(catalog: PluginCatalog, fake: PluginSources) -> None:
@@ -311,6 +399,32 @@ def test_api_search(client: TestClient, paper: str, fake: PluginSources) -> None
     by_source = {item["source"]: item for item in body["sources"]}
     assert by_source["modrinth"]["error_code"] == "source_unreachable"
     assert by_source["hangar"]["items"][0]["name"] == "PlaceholderAPI"
+
+
+def test_api_search_with_a_category_and_an_order(
+    client: TestClient, paper: str, fake: PluginSources
+) -> None:
+    body = client.get(paper, params={"category": "optimization", "sort": "newest"}).json()
+
+    assert (body["category"], body["sort"]) == ("optimization", "newest")
+    by_source = {item["source"]: item for item in body["sources"]}
+    assert by_source["hangar"]["skipped"] is True  # Hangar has no such category
+    assert by_source["modrinth"]["items"][0]["categories"] == ["admin", "utility"]
+    assert fake.params("/v2/search")["index"] == "newest"
+
+
+def test_api_search_default_order(client: TestClient, paper: str) -> None:
+    assert client.get(paper).json()["sort"] == "downloads"
+    assert client.get(paper, params={"query": "perms"}).json()["sort"] == "relevance"
+
+
+@pytest.mark.parametrize("params", [{"category": "weapons"}, {"sort": "random"}])
+def test_api_search_rejects_unknown_filters(
+    client: TestClient, paper: str, params: dict[str, str]
+) -> None:
+    response = client.get(paper, params=params)
+
+    assert response.status_code == 422
 
 
 def test_api_search_one_source(client: TestClient, paper: str, fake: PluginSources) -> None:
