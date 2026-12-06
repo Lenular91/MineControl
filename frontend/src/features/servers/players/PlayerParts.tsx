@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +93,7 @@ export function ConfirmPanel({
   confirmLabel,
   pending,
   initialReason = "",
+  failure,
   onConfirm,
   onCancel,
 }: {
@@ -99,46 +101,39 @@ export function ConfirmPanel({
   confirmLabel: string;
   pending: boolean;
   initialReason?: string;
+  failure?: { title: string; error: unknown } | null | undefined;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }) {
   const id = useId();
   const [reason, setReason] = useState(initialReason);
   return (
-    <form
-      role="group"
-      aria-label={title}
-      className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3"
-      onSubmit={(event) => {
-        event.preventDefault();
+    <ConfirmDialog
+      title={title}
+      confirmLabel={confirmLabel}
+      pending={pending}
+      failure={failure}
+      onConfirm={() => {
         onConfirm(reason);
       }}
-    >
-      <p className="text-sm font-medium">{title}</p>
-      <div className="space-y-1.5">
-        <Label htmlFor={id} className="font-normal">
-          Raison (facultative)
-        </Label>
-        <Input
-          id={id}
-          value={reason}
-          maxLength={MAX_REASON_LENGTH}
-          autoComplete="off"
-          autoFocus
-          onChange={(event) => {
-            setReason(event.target.value);
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
-          Annuler
-        </Button>
-        <Button type="submit" variant="destructive" size="sm" disabled={pending}>
-          {confirmLabel}
-        </Button>
-      </div>
-    </form>
+      onCancel={onCancel}
+      fields={
+        <div className="space-y-1.5">
+          <Label htmlFor={id} className="font-normal">
+            Raison (facultative)
+          </Label>
+          <Input
+            id={id}
+            value={reason}
+            maxLength={MAX_REASON_LENGTH}
+            autoComplete="off"
+            onChange={(event) => {
+              setReason(event.target.value);
+            }}
+          />
+        </div>
+      }
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { fileDownloadUrl, type FileEntry } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { isProtected, nameError } from "@/features/servers/files/filePaths";
 import { formatBytes, formatDateTime } from "@/lib/format";
@@ -71,11 +72,13 @@ function RenamePanel({
 function DeletePanel({
   entry,
   pending,
+  failure,
   onDelete,
   onCancel,
 }: {
   entry: FileEntry;
   pending: boolean;
+  failure: unknown;
   onDelete: () => void;
   onCancel: () => void;
 }) {
@@ -86,6 +89,7 @@ function DeletePanel({
         name={entry.name}
         confirmLabel="Supprimer le dossier"
         pending={pending}
+        failure={failure ? { title: "Suppression impossible", error: failure } : null}
         onConfirm={onDelete}
         onCancel={onCancel}
       >
@@ -95,21 +99,16 @@ function DeletePanel({
     );
   }
   return (
-    <div
-      role="group"
-      aria-label={`Confirmer la suppression de ${entry.name}`}
-      className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+    <ConfirmDialog
+      title={`Confirmer la suppression de ${entry.name}`}
+      confirmLabel="Supprimer"
+      pending={pending}
+      failure={failure ? { title: "Suppression impossible", error: failure } : null}
+      onConfirm={onDelete}
+      onCancel={onCancel}
     >
       <p>Supprimer le fichier « {entry.name} » ? Il ne pourra pas être récupéré, sauf depuis une sauvegarde.</p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
-          Annuler
-        </Button>
-        <Button type="button" variant="destructive" size="sm" disabled={pending} onClick={onDelete}>
-          Supprimer
-        </Button>
-      </div>
-    </div>
+    </ConfirmDialog>
   );
 }
 
@@ -119,6 +118,8 @@ interface FileListProps {
   opened: string | null;
   action: EntryAction;
   pending: boolean;
+  /** Why the last action failed: shown in its confirmation. */
+  failure: unknown;
   onOpenFolder: (path: string) => void;
   onOpenFile: (path: string) => void;
   onAction: (action: EntryAction) => void;
@@ -133,6 +134,7 @@ export function FileList({
   opened,
   action,
   pending,
+  failure,
   onOpenFolder,
   onOpenFile,
   onAction,
@@ -233,6 +235,7 @@ export function FileList({
               <DeletePanel
                 entry={entry}
                 pending={pending}
+                failure={failure}
                 onDelete={() => {
                   onDelete(entry);
                 }}

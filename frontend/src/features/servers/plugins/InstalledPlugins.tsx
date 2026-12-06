@@ -2,6 +2,7 @@ import { ArrowUpCircle, Puzzle, Power, PowerOff, Trash2, TriangleAlert } from "l
 
 import { codeMessage } from "@/api/client";
 import type { PluginItem, PluginUpdate } from "@/api/queries";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { EmptyState } from "@/components/states/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,33 +14,30 @@ export type PluginAction = { kind: "delete"; fileName: string } | null;
 function DeletePanel({
   plugin,
   pending,
+  failure,
   onDelete,
   onCancel,
 }: {
   plugin: PluginItem;
   pending: boolean;
+  failure: unknown;
   onDelete: () => void;
   onCancel: () => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={`Confirmer la suppression de ${plugin.file_name}`}
-      className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+    <ConfirmDialog
+      title={`Confirmer la suppression de ${plugin.file_name}`}
+      confirmLabel="Supprimer"
+      pending={pending}
+      failure={failure ? { title: "Suppression impossible", error: failure } : null}
+      onConfirm={onDelete}
+      onCancel={onCancel}
     >
       <p>
         Supprimer « {plugin.file_name} » ? Son dossier de réglages reste dans plugins/. Le fichier ne pourra pas être
         récupéré, sauf depuis une sauvegarde.
       </p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
-          Annuler
-        </Button>
-        <Button type="button" variant="destructive" size="sm" disabled={pending} onClick={onDelete}>
-          Supprimer
-        </Button>
-      </div>
-    </div>
+    </ConfirmDialog>
   );
 }
 
@@ -88,6 +86,8 @@ interface InstalledPluginsProps {
   updates: Map<string, PluginUpdate>;
   action: PluginAction;
   pending: boolean;
+  /** Why the last action failed: shown in its confirmation. */
+  failure: unknown;
   onAction: (action: PluginAction) => void;
   onToggle: (plugin: PluginItem) => void;
   onDelete: (plugin: PluginItem) => void;
@@ -100,6 +100,7 @@ export function InstalledPlugins({
   updates,
   action,
   pending,
+  failure,
   onAction,
   onToggle,
   onDelete,
@@ -193,6 +194,7 @@ export function InstalledPlugins({
               <DeletePanel
                 plugin={plugin}
                 pending={pending}
+                failure={failure}
                 onDelete={() => {
                   onDelete(plugin);
                 }}

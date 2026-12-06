@@ -136,7 +136,7 @@ test("removing a runtime needs a confirmation", async ({ page }) => {
 
   const list = page.getByRole("list", { name: "Java installés par MineControl" });
   await list.getByRole("button", { name: "Supprimer" }).click();
-  await list.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Annuler" }).click();
   expect(removed).toBe(false);
 
   await list.getByRole("button", { name: "Supprimer" }).click();

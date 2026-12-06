@@ -245,6 +245,7 @@ export function ServerPlayers({ server }: { server: ServerItem }) {
             title={CONFIRM_TITLES[pending.action](pending.target)}
             confirmLabel={CONFIRM_LABELS[pending.action]}
             pending={action.isPending}
+            failure={action.error ? { title: "Action impossible", error: action.error } : null}
             onConfirm={(reason) => {
               act({ action: pending.action, target: pending.target, reason: reason.trim() || null });
             }}

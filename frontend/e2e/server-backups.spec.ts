@@ -194,7 +194,7 @@ test("a restore needs a stopped server and its name", async ({ page }) => {
   await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await page.getByRole("button", { name: /^Restaurer la sauvegarde du/ }).first().click();
-  const confirm = page.getByRole("group", { name: "Confirmer la restauration" });
+  const confirm = page.getByRole("alertdialog", { name: "Confirmer la restauration" });
   await expect(confirm).toContainText("Le dossier actuel est d'abord sauvegardé");
   await expect(confirm.getByRole("button", { name: "Restaurer" })).toBeDisabled();
   await confirm.getByLabel("Tapez « Survie » pour confirmer").fill("survie");
@@ -222,7 +222,7 @@ test("a deletion is confirmed first", async ({ page }) => {
   await page.goto(`/servers/${ID}?onglet=sauvegardes`);
 
   await page.getByRole("button", { name: /^Supprimer la sauvegarde du/ }).last().click();
-  const confirm = page.getByRole("group", { name: "Confirmer la suppression de la sauvegarde" });
+  const confirm = page.getByRole("alertdialog", { name: "Confirmer la suppression de la sauvegarde" });
   await confirm.getByRole("button", { name: "Annuler" }).click();
   expect(calls).toEqual([]);
 

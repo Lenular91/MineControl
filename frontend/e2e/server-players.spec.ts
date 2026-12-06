@@ -172,7 +172,7 @@ test("a ban is confirmed first, with an optional reason", async ({ page }) => {
   await bans.getByRole("button", { name: "Bannir…" }).click();
   expect(sent).toEqual([]);
 
-  const confirm = page.getByRole("group", { name: /^Bannir « Troll »/ });
+  const confirm = page.getByRole("alertdialog", { name: /^Bannir « Troll »/ });
   await confirm.getByLabel("Raison (facultative)").fill("Insultes");
   await confirm.getByRole("button", { name: "Bannir" }).click();
 
@@ -186,11 +186,11 @@ test("a kick can be cancelled, and is only reported as sent", async ({ page }) =
 
   const online = section(page, "Connectés");
   await online.getByRole("button", { name: "Expulser Alex" }).click();
-  await page.getByRole("group", { name: "Expulser « Alex » ?" }).getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("alertdialog", { name: "Expulser « Alex » ?" }).getByRole("button", { name: "Annuler" }).click();
   expect(sent).toEqual([]);
 
   await online.getByRole("button", { name: "Expulser Alex" }).click();
-  await page.getByRole("group", { name: "Expulser « Alex » ?" }).getByRole("button", { name: "Expulser" }).click();
+  await page.getByRole("alertdialog", { name: "Expulser « Alex » ?" }).getByRole("button", { name: "Expulser" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "Expulsion envoyée au serveur." })).toBeVisible();
   expect(sent).toEqual([{ action: "kick", target: "Alex", reason: null }]);

@@ -175,6 +175,7 @@ function PaperPlugins({ server }: { server: ServerItem }) {
             updates={byFile}
             action={action}
             pending={busy}
+            failure={failure}
             onAction={(next) => {
               start();
               setAction(next);

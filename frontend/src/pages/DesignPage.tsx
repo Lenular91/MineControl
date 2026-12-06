@@ -1,9 +1,10 @@
 import { Cpu, Inbox, Play, Plus, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ApiError } from "@/api/client";
 import type { ServerItem } from "@/api/queries";
 import { Block } from "@/components/brand/Block";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -72,6 +73,38 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       {children}
     </section>
+  );
+}
+
+function ConfirmExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="destructive"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <Trash2 />
+        Supprimer…
+      </Button>
+      {open && (
+        <ConfirmDialog
+          title="Confirmer la suppression"
+          confirmLabel="Supprimer"
+          pending={false}
+          onConfirm={() => {
+            setOpen(false);
+          }}
+          onCancel={() => {
+            setOpen(false);
+          }}
+        >
+          <p>Supprimer « Exemple » ? C'est irréversible.</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
 
@@ -237,6 +270,14 @@ export function DesignPage() {
             Attention
           </Button>
         </div>
+      </Section>
+
+      <Section title="Confirmations">
+        <p className="text-sm text-muted-foreground">
+          Toute action destructrice passe par une boîte de dialogue. Supprimer un serveur, un dossier, restaurer ou
+          forcer un arrêt demande en plus de taper le nom.
+        </p>
+        <ConfirmExample />
       </Section>
 
       <Section title="Formulaires">

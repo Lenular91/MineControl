@@ -71,6 +71,7 @@ export function ServerBackups({ server }: { server: ServerItem }) {
             locked={active || busy}
             pending={pending}
             busy={busy}
+            failure={failure}
             onAsk={ask}
             onRestore={(backup, confirm) => {
               restore.mutate({ backupId: backup.id, confirm }, { onSuccess: () => { setPending(null); } });

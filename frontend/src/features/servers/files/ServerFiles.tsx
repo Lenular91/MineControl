@@ -12,7 +12,6 @@ import {
   type ServerItem,
 } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileEditor } from "@/features/servers/files/FileEditor";
@@ -26,25 +25,15 @@ import {
   type Creating,
   type UploadProgress,
 } from "@/features/servers/files/FileToolbar";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Notice } from "@/components/states/Notice";
-import { TONE_SURFACE } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 function ReplacePrompt({ name, onReplace, onCancel }: { name: string; onReplace: () => void; onCancel: () => void }) {
   return (
-    <div
-      role="group"
-      aria-label="Remplacer le fichier"
-      className={cn("flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm", TONE_SURFACE.warning)}
-    >
-      <span className="min-w-0 flex-1">« {name} » existe déjà dans ce dossier. Le remplacer ?</span>
-      <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-        Annuler
-      </Button>
-      <Button type="button" variant="destructive" size="sm" onClick={onReplace}>
-        Remplacer
-      </Button>
-    </div>
+    <ConfirmDialog title="Remplacer le fichier" confirmLabel="Remplacer" pending={false} onConfirm={onReplace} onCancel={onCancel}>
+      <p>« {name} » existe déjà dans ce dossier. Le remplacer ?</p>
+    </ConfirmDialog>
   );
 }
 
@@ -131,6 +120,7 @@ function FileBrowser({ server }: { server: ServerItem }) {
           opened={opened}
           action={action}
           pending={busy}
+          failure={failure}
           onOpenFolder={open}
           onOpenFile={(next) => {
             reset();

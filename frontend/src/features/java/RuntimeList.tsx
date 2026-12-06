@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { useRemoveJavaRuntime, type ManagedRuntime } from "@/api/queries";
-import { ErrorState } from "@/components/states/ErrorState";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 
@@ -32,35 +32,17 @@ function RuntimeRow({ runtime }: { runtime: ManagedRuntime }) {
         )}
       </div>
       {confirming && (
-        <div
-          role="group"
-          aria-label="Confirmer la suppression"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3"
+        <ConfirmDialog
+          title="Confirmer la suppression"
+          confirmLabel="Confirmer la suppression"
+          pending={remove.isPending}
+          failure={remove.isError ? { title: "Suppression impossible", error: remove.error } : null}
+          onConfirm={() => { remove.mutate(runtime.id); }}
+          onCancel={() => { setConfirming(false); remove.reset(); }}
         >
-          <p className="text-sm">
-            Supprimer définitivement Java {runtime.major} ({runtime.version}) ?
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={remove.isPending}
-              onClick={() => { setConfirming(false); remove.reset(); }}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={remove.isPending}
-              onClick={() => { remove.mutate(runtime.id); }}
-            >
-              Confirmer la suppression
-            </Button>
-          </div>
-        </div>
+          <p>Supprimer définitivement Java {runtime.major} ({runtime.version}) ?</p>
+        </ConfirmDialog>
       )}
-      {remove.isError && <ErrorState title="Suppression impossible" error={remove.error} />}
     </li>
   );
 }

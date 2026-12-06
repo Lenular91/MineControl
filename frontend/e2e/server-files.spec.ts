@@ -291,11 +291,11 @@ test("a file is deleted after a confirmation, a folder after typing its name", a
   const { calls, files } = await open(page);
 
   await files.getByRole("button", { name: "Supprimer notes.txt" }).click();
-  await files.getByRole("group", { name: "Confirmer la suppression de notes.txt" }).getByRole("button", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog", { name: "Confirmer la suppression de notes.txt" }).getByRole("button", { name: "Supprimer" }).click();
   await expect(files.getByRole("button", { name: "notes.txt", exact: true })).toHaveCount(0);
 
   await files.getByRole("button", { name: "Supprimer config" }).click();
-  const confirm = files.getByRole("group", { name: "Confirmer la suppression de config" });
+  const confirm = page.getByRole("alertdialog", { name: "Confirmer la suppression de config" });
   await expect(confirm).toContainText("et tout son contenu");
   await expect(confirm.getByRole("button", { name: "Supprimer le dossier" })).toBeDisabled();
   await confirm.getByLabel("Tapez « config » pour confirmer").fill("config");
@@ -316,7 +316,7 @@ test("a file is sent, and replacing an existing one is asked first", async ({ pa
   await expect(files.getByText("Plugin.jar")).toBeVisible();
 
   await input.setInputFiles({ name: "Plugin.jar", mimeType: "application/java-archive", buffer: Buffer.from("PK v2") });
-  const prompt = page.getByRole("group", { name: "Remplacer le fichier" });
+  const prompt = page.getByRole("alertdialog", { name: "Remplacer le fichier" });
   await expect(prompt).toContainText("« Plugin.jar » existe déjà");
   await prompt.getByRole("button", { name: "Remplacer" }).click();
   await expect(prompt).toHaveCount(0);
