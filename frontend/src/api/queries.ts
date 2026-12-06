@@ -847,3 +847,82 @@ export function useServerDiagnostics(server: ServerItem) {
     refetchInterval: server.status === "running" ? DIAGNOSTICS_RUNNING_REFRESH_MS : false,
   });
 }
+
+// ------------------------------------------------------------------ modpacks (ADR 0025)
+
+export type ModpackSearch = components["schemas"]["ModpackSearchResponse"];
+export type ModpackProject = components["schemas"]["ModpackProjectResponse"];
+export type ModpackVersions = components["schemas"]["ModpackVersionListResponse"];
+export type ModpackVersion = components["schemas"]["ModpackVersionResponse"];
+export type ModpackPreview = components["schemas"]["ModpackPreviewResponse"];
+export type ModpackServerCreate = components["schemas"]["ModpackServerCreateRequest"];
+
+export interface ModpackSearchParams {
+  query: string;
+  offset: number;
+  sort: PluginSort | null;
+}
+
+export function useModpackSearch(params: ModpackSearchParams) {
+  const query = new URLSearchParams({ query: params.query, offset: String(params.offset) });
+  if (params.sort) query.set("sort", params.sort);
+  return useQuery({
+    queryKey: ["modpack-search", params],
+    queryFn: ({ signal }) => getJson<ModpackSearch>(`/api/v1/modpacks/catalog?${query.toString()}`, signal),
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useModpackVersions(projectId: string | null) {
+  return useQuery({
+    queryKey: ["modpack-versions", projectId],
+    queryFn: ({ signal }) =>
+      getJson<ModpackVersions>(`/api/v1/modpacks/catalog/${encodeURIComponent(projectId ?? "")}/versions`, signal),
+    enabled: projectId !== null,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Downloads a catalogue version (checked by the backend) and reads what it holds. */
+export function useDownloadModpack() {
+  return useMutation({
+    mutationFn: ({ projectId, versionId }: { projectId: string; versionId: string }) =>
+      sendJson<ModpackPreview>(
+        "POST",
+        `/api/v1/modpacks/catalog/${encodeURIComponent(projectId)}/versions/${encodeURIComponent(versionId)}/download`,
+      ),
+  });
+}
+
+export interface ModpackUploadRequest {
+  file: File;
+  onProgress: (sent: number, total: number) => void;
+}
+
+/** Sends a .mrpack chosen by the user; the backend reads and checks it. */
+export function useUploadModpack() {
+  return useMutation({
+    mutationFn: ({ file, onProgress }: ModpackUploadRequest) =>
+      uploadFile(
+        `/api/v1/modpacks/uploads?${new URLSearchParams({ name: file.name }).toString()}`,
+        file,
+        onProgress,
+      ) as Promise<ModpackPreview>,
+  });
+}
+
+/** Forgets a received pack the user did not keep (best effort). */
+export function discardModpack(uploadId: string): void {
+  void sendJson("DELETE", `/api/v1/modpacks/uploads/${encodeURIComponent(uploadId)}`).catch(() => undefined);
+}
+
+export function useCreateModpackServer() {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (request: ModpackServerCreate) => sendJson<ServerItem>("POST", "/api/v1/servers/modpack", request),
+    onSuccess: changed,
+  });
+}

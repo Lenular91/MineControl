@@ -175,6 +175,27 @@ const MESSAGES: Readonly<Record<string, string>> = {
   plugin_mismatch: "Le fichier de la nouvelle version est un autre plugin : rien n'a été changé.",
   plugin_not_from_catalogue: "Ce plugin a été ajouté à la main : mettez-le à jour à la main.",
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
+  fabric_version_not_found: "Fabric ne couvre pas cette version de Minecraft.",
+  fabric_loader_not_found: "Fabric ne publie pas la version du loader que demande ce modpack.",
+  modpack_invalid: "Ce fichier n'est pas un modpack Modrinth (.mrpack) valide.",
+  modpack_unsafe_path: "Ce modpack veut écrire hors du dossier du serveur : il est refusé.",
+  modpack_untrusted_host:
+    "Ce modpack télécharge depuis un site que le format Modrinth n'autorise pas : il est refusé.",
+  modpack_too_large: "Ce modpack est trop gros (1 Go pour le fichier, 4 Go de téléchargements au plus).",
+  modpack_loader_unsupported:
+    "Ce modpack ne tourne pas sur Fabric : MineControl n'installe que les modpacks Fabric (pas Forge, NeoForge ni Quilt).",
+  modpack_upload_not_found: "Ce modpack n'est plus disponible (MineControl a peut-être redémarré) : choisissez-le à nouveau.",
+  modpack_not_found: "Ce modpack n'existe pas sur Modrinth.",
+  modpack_not_installable: "Cette version n'a pas de fichier de modpack vérifiable : choisissez-en une autre.",
+  modpack_target_is_folder: "Le modpack veut écrire un fichier là où le serveur a un dossier.",
+  modpack_missing: "Le fichier du modpack de ce serveur est introuvable.",
+  modpack_minecraft_change:
+    "Cette version du modpack est pour une autre version de Minecraft : créez un nouveau serveur pour elle.",
+  modpack_other_pack: "C'est un autre modpack : créez un nouveau serveur pour lui.",
+  server_has_no_modpack: "Ce serveur n'a pas été créé depuis un modpack.",
+  modpack_not_installed: "Installez d'abord le serveur : son modpack n'y est pas encore.",
+  modpack_file_missing: "Le fichier du modpack de ce serveur est introuvable.",
+  update_failed: "La mise à jour a échoué de façon inattendue.",
 };
 
 /** French message for a backend error code, or the backend's own message. */
