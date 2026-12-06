@@ -143,6 +143,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/modpack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The modpack a server was made from */
+        get: operations["get_server_modpack_api_v1_servers__server_id__modpack_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/modpack/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What updating the server's modpack to a received pack would change */
+        post: operations["plan_modpack_update_api_v1_servers__server_id__modpack_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/modpack/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update the server's modpack (background, after a backup); follow it as an installation */
+        post: operations["update_server_modpack_api_v1_servers__server_id__modpack_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers": {
         parameters: {
             query?: never;
@@ -1373,6 +1424,11 @@ export interface components {
             dependencies: components["schemas"]["CatalogDependencyResponse"][];
         };
         /**
+         * ChangeKind
+         * @enum {string}
+         */
+        ChangeKind: "add" | "update" | "remove";
+        /**
          * Channel
          * @enum {string}
          */
@@ -1822,7 +1878,7 @@ export interface components {
          * InstallPhase
          * @enum {string}
          */
-        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "done" | "failed" | "cancelled";
+        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "backing_up" | "done" | "failed" | "cancelled";
         /** InstallRequest */
         InstallRequest: {
             /**
@@ -1885,6 +1941,11 @@ export interface components {
          * @enum {string}
          */
         JvmProfile: "standard" | "optimized";
+        /**
+         * KeptReason
+         * @enum {string}
+         */
+        KeptReason: "modified" | "deleted" | "yours";
         /** LastRunResponse */
         LastRunResponse: {
             /**
@@ -1991,6 +2052,23 @@ export interface components {
              * @description Modrinth could not be asked
              */
             error_code: string | null;
+        };
+        /** ModpackChangeResponse */
+        ModpackChangeResponse: {
+            /** Path */
+            path: string;
+            kind: components["schemas"]["ChangeKind"];
+            /**
+             * Override
+             * @description One of the pack's own files (settings...)
+             */
+            override: boolean;
+        };
+        /** ModpackKeptResponse */
+        ModpackKeptResponse: {
+            /** Path */
+            path: string;
+            reason: components["schemas"]["KeptReason"];
         };
         /**
          * ModpackOrigin
@@ -2144,6 +2222,41 @@ export interface components {
              * @default false
              */
             accept_eula: boolean;
+        };
+        /**
+         * ModpackUpdatePlanResponse
+         * @description What an update would change; files the user changed are kept and listed.
+         */
+        ModpackUpdatePlanResponse: {
+            /** Name */
+            name: string;
+            /** Version From */
+            version_from: string;
+            /** Version To */
+            version_to: string;
+            /** Loader From */
+            loader_from: string;
+            /** Loader To */
+            loader_to: string;
+            /** Changes */
+            changes: components["schemas"]["ModpackChangeResponse"][];
+            /** Kept */
+            kept: components["schemas"]["ModpackKeptResponse"][];
+            /**
+             * Settings
+             * @description server.properties keys the new pack sets
+             */
+            settings: string[];
+            /** Download Bytes */
+            download_bytes: number;
+        };
+        /** ModpackUpdateRequest */
+        ModpackUpdateRequest: {
+            /**
+             * Upload Id
+             * @description The received new version
+             */
+            upload_id: string;
         };
         /** ModpackVersionListResponse */
         ModpackVersionListResponse: {
@@ -2862,6 +2975,38 @@ export interface components {
              * @description Oldest first, at most one hour
              */
             samples: components["schemas"]["MetricSampleResponse"][];
+        };
+        /**
+         * ServerModpackResponse
+         * @description The pack a server was made from.
+         */
+        ServerModpackResponse: {
+            /** Server Id */
+            server_id: string;
+            origin: components["schemas"]["ModpackOrigin"];
+            /** Project Id */
+            project_id: string | null;
+            /** Version Id */
+            version_id: string | null;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Minecraft Version */
+            minecraft_version: string;
+            /** Loader Version */
+            loader_version: string;
+            /** File Name */
+            file_name: string;
+            /**
+             * Installed
+             * @description false: its files are not on the server yet
+             */
+            installed: boolean;
+            /** Files */
+            files: number;
+            /** Overrides */
+            overrides: number;
         };
         /**
          * ServerPlayersResponse
@@ -3730,6 +3875,236 @@ export interface operations {
             };
             /** @description source_unreachable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_server_modpack_api_v1_servers__server_id__modpack_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerModpackResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, server_has_no_modpack */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plan_modpack_update_api_v1_servers__server_id__modpack_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModpackUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModpackUpdatePlanResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found, fabric_loader_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description modpack_not_installed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_server_modpack_api_v1_servers__server_id__modpack_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModpackUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, install_running, backup_running, modpack_not_installed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

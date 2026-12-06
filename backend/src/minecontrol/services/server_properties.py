@@ -93,6 +93,10 @@ def _read_lines(path: Path) -> list[str]:
         raw = path.read_bytes()
     except FileNotFoundError:
         return []
+    return _lines(raw)
+
+
+def _lines(raw: bytes) -> list[str]:
     try:
         text = raw.decode("utf-8")  # written by recent versions
     except UnicodeDecodeError:
@@ -125,8 +129,17 @@ def _unescape(value: str) -> str:
 def read_entries(path: Path) -> list[tuple[str, str]]:
     """Key/value pairs in file order; a repeated key keeps its first place and
     its last value. Empty if the file is missing."""
+    return _entries(_read_lines(path))
+
+
+def parse_entries(raw: bytes) -> list[tuple[str, str]]:
+    """:func:`read_entries` of a file's content (a modpack's server.properties)."""
+    return _entries(_lines(raw))
+
+
+def _entries(lines: list[str]) -> list[tuple[str, str]]:
     values: dict[str, str] = {}
-    for line in _read_lines(path):
+    for line in lines:
         key = _key(line)
         if key is None:
             continue

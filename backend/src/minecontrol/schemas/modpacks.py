@@ -12,9 +12,11 @@ from minecontrol.db.models import (
     GameMode,
     JvmProfile,
     ModpackOrigin,
+    ServerModpack,
 )
 from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion
 from minecontrol.services.modpack_installs import UploadSource
+from minecontrol.services.modpack_updates import ChangeKind, KeptReason, UpdatePlan
 from minecontrol.services.modpacks import Modpack
 from minecontrol.services.plugin_catalog import VersionChannel
 
@@ -141,3 +143,85 @@ class ModpackVersionResponse(BaseModel):
 class ModpackVersionListResponse(BaseModel):
     project_id: str
     items: list[ModpackVersionResponse]
+
+
+class ServerModpackResponse(BaseModel):
+    """The pack a server was made from."""
+
+    server_id: str
+    origin: ModpackOrigin
+    project_id: str | None
+    version_id: str | None
+    name: str
+    version: str
+    minecraft_version: str
+    loader_version: str
+    file_name: str
+    installed: bool = Field(description="false: its files are not on the server yet")
+    files: int
+    overrides: int
+
+    @classmethod
+    def build(cls, modpack: ServerModpack) -> "ServerModpackResponse":
+        files = modpack.contents.get("files", [])
+        overrides = modpack.contents.get("overrides", [])
+        return cls(
+            server_id=modpack.server_id,
+            origin=modpack.origin,
+            project_id=modpack.project_id,
+            version_id=modpack.version_id,
+            name=modpack.name,
+            version=modpack.version,
+            minecraft_version=modpack.minecraft_version,
+            loader_version=modpack.loader_version,
+            file_name=modpack.file_name,
+            installed=modpack.applied_at is not None,
+            files=len(files) if isinstance(files, list) else 0,
+            overrides=len(overrides) if isinstance(overrides, list) else 0,
+        )
+
+
+class ModpackUpdateRequest(BaseModel):
+    upload_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="The received new version")
+
+
+class ModpackChangeResponse(BaseModel):
+    path: str
+    kind: ChangeKind
+    override: bool = Field(description="One of the pack's own files (settings...)")
+
+
+class ModpackKeptResponse(BaseModel):
+    path: str
+    reason: KeptReason
+
+
+class ModpackUpdatePlanResponse(BaseModel):
+    """What an update would change; files the user changed are kept and listed."""
+
+    name: str
+    version_from: str
+    version_to: str
+    loader_from: str
+    loader_to: str
+    changes: list[ModpackChangeResponse]
+    kept: list[ModpackKeptResponse]
+    settings: list[str] = Field(description="server.properties keys the new pack sets")
+    download_bytes: int
+
+    @classmethod
+    def build(cls, plan: UpdatePlan) -> "ModpackUpdatePlanResponse":
+        return cls(
+            name=plan.name,
+            version_from=plan.version_from,
+            version_to=plan.version_to,
+            loader_from=plan.loader_from,
+            loader_to=plan.loader_to,
+            changes=[
+                ModpackChangeResponse(path=item.path, kind=item.kind, override=item.override)
+                for item in plan.changes
+            ],
+            kept=[ModpackKeptResponse(path=item.path, reason=item.reason) for item in plan.kept],
+            settings=sorted(plan.settings),
+            download_bytes=plan.download_bytes,
+        )

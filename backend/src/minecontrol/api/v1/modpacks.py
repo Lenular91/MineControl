@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from starlette.concurrency import run_in_threadpool
 
 from minecontrol.api.deps import (
+    get_backups,
     get_fabric_catalog,
     get_java_selector,
     get_layout,
@@ -23,17 +24,22 @@ from minecontrol.schemas.modpacks import (
     ModpackProjectResponse,
     ModpackSearchResponse,
     ModpackServerCreateRequest,
+    ModpackUpdatePlanResponse,
+    ModpackUpdateRequest,
     ModpackVersionListResponse,
     ModpackVersionResponse,
+    ServerModpackResponse,
 )
-from minecontrol.schemas.servers import ServerResponse
+from minecontrol.schemas.servers import ServerInstallResponse, ServerResponse
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
-from minecontrol.services.errors import RuleViolationError
+from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED
 from minecontrol.services.modpack_catalog import ModpackCatalog
 from minecontrol.services.modpack_installs import ModpackServers, ModpackUploads, UploadSource
+from minecontrol.services.modpack_updates import plan_for_server, server_modpack
 from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.plugin_catalog import PluginSort
@@ -251,3 +257,104 @@ def create_modpack_server(
     installer.start(server.id)
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED)
+
+
+# ------------------------------------------------------------------ a server's pack
+
+ServerId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$", description="Server id")]
+
+
+@router.get(
+    "/servers/{server_id}/modpack",
+    tags=["servers"],
+    summary="The modpack a server was made from",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found, server_has_no_modpack"}
+    },
+)
+def get_server_modpack(
+    server_id: ServerId, service: Annotated[ServerService, Depends(get_server_service)]
+) -> ServerModpackResponse:
+    server = service.get(server_id)
+    return ServerModpackResponse.build(server_modpack(service.session, server.id))
+
+
+_UPDATE_RULES = (
+    "modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, "
+    "modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported"
+)
+
+
+@router.post(
+    "/servers/{server_id}/modpack/plan",
+    tags=["servers"],
+    summary="What updating the server's modpack to a received pack would change",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, server_has_no_modpack, modpack_upload_not_found, "
+            "fabric_loader_not_found",
+        },
+        409: {"model": ErrorResponse, "description": "modpack_not_installed"},
+        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+    },
+)
+def plan_modpack_update(
+    server_id: ServerId,
+    request: ModpackUpdateRequest,
+    uploads: UploadsDep,
+    layout: Annotated[DataLayout, Depends(get_layout)],
+    service: Annotated[ServerService, Depends(get_server_service)],
+    fabric: FabricDep,
+) -> ModpackUpdatePlanResponse:
+    server = service.get(server_id)
+    plan, pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    if plan.loader_to != plan.loader_from:
+        fabric.server(pack.minecraft, pack.loader_version)  # Fabric must publish it
+    return ModpackUpdatePlanResponse.build(plan)
+
+
+@router.post(
+    "/servers/{server_id}/modpack/update",
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["servers"],
+    summary="Update the server's modpack (background, after a backup); "
+    "follow it as an installation",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, server_has_no_modpack, modpack_upload_not_found",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "server_running, install_running, backup_running, modpack_not_installed",
+        },
+        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+    },
+)
+def update_server_modpack(
+    server_id: ServerId,
+    request: ModpackUpdateRequest,
+    uploads: UploadsDep,
+    layout: Annotated[DataLayout, Depends(get_layout)],
+    service: Annotated[ServerService, Depends(get_server_service)],
+    installer: Annotated[ServerInstaller, Depends(get_server_installer)],
+    backups: Annotated[BackupManager, Depends(get_backups)],
+) -> ServerInstallResponse:
+    server = service.get(server_id)
+    if service.open_run(server.id) is not None:
+        raise ConflictError("server_running", "Stop the server first.")
+    if backups.busy(server.id):
+        raise ConflictError("backup_running", "Wait for the backup of this server to finish.")
+    # Checked now, so that a refused update says why at once; checked again in the job.
+    plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    job = installer.start_update(server.id, request.upload_id)
+    return ServerInstallResponse(
+        server_id=job.server_id,
+        phase=job.phase,
+        downloaded_bytes=job.downloaded_bytes,
+        total_bytes=job.total_bytes,
+        error_code=job.error_code,
+        error_message=job.error_message,
+        started_at=job.started_at,
+    )

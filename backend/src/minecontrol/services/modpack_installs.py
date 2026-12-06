@@ -276,7 +276,7 @@ class PackProgress:
     extracting: Callable[[int, int], None]
 
 
-def _download(
+def download_pack_file(
     client: httpx2.Client,
     file: PackFile,
     part: Path,
@@ -300,7 +300,7 @@ def _download(
     raise UnavailableError(failure.code, f"{file.path}: {failure.message}")
 
 
-def _target(directory: Path, relative: str) -> Path:
+def writable_target(directory: Path, relative: str) -> Path:
     target = resolve_within(directory, relative)
     if target.is_dir():
         raise ConflictError(
@@ -310,7 +310,7 @@ def _target(directory: Path, relative: str) -> Path:
     return target
 
 
-def _put(part: Path, target: Path) -> None:
+def put_file(part: Path, target: Path) -> None:
     try:
         rename_with_retry(part, target, replace=True)
     except PermissionError as exc:
@@ -319,7 +319,7 @@ def _put(part: Path, target: Path) -> None:
         ) from exc
 
 
-def _extract(archive: zipfile.ZipFile, entry: str, part: Path) -> str:
+def extract_entry(archive: zipfile.ZipFile, entry: str, part: Path) -> str:
     """Copy one entry to ``part``, bounded by its declared size; its sha512."""
     info = archive.getinfo(entry)
     digest = hashlib.sha512()
@@ -373,7 +373,7 @@ def install_modpack(
         for file in pack.files:
             if stop.is_set():
                 raise DownloadCancelledError
-            target = _target(directory, file.path)
+            target = writable_target(directory, file.path)
             part = directory / f".{uuid.uuid4().hex}.part"  # cleaned by recover() if cut
 
             def report(received: int, _size: int, before: int = done) -> None:
@@ -381,8 +381,8 @@ def install_modpack(
                     progress.downloading(before + received, total)
 
             try:
-                _download(client, file, part, report, stop)
-                _put(part, target)
+                download_pack_file(client, file, part, report, stop)
+                put_file(part, target)
             finally:
                 part.unlink(missing_ok=True)
             done += file.size
@@ -398,11 +398,11 @@ def install_modpack(
                 raise DownloadCancelledError
             part = directory / f".{uuid.uuid4().hex}.part"
             try:
-                digest = _extract(archive, entry, part)
+                digest = extract_entry(archive, entry, part)
                 if relative.casefold() == PROPERTIES_FILE:
                     _merge_properties(directory, part)
                 else:
-                    _put(part, _target(directory, relative))
+                    put_file(part, writable_target(directory, relative))
             finally:
                 part.unlink(missing_ok=True)
             files.pop(relative.casefold(), None)  # the pack's own file replaces a download

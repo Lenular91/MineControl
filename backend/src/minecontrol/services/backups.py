@@ -27,7 +27,14 @@ from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout, resolve_within
 from minecontrol.db.database import Database
-from minecontrol.db.models import Backup, BackupKind, EventLevel, InstallState, Server
+from minecontrol.db.models import (
+    MAX_BACKUP_LABEL_LENGTH,
+    Backup,
+    BackupKind,
+    EventLevel,
+    InstallState,
+    Server,
+)
 from minecontrol.db.types import utc_now
 from minecontrol.services.backup_archive import (
     PARTIAL_SUFFIX,
@@ -234,6 +241,41 @@ class BackupManager:
         )
         self._executor.submit(self._run_restore, request)
         return job
+
+    def backup_now(self, server: Server, label: str, cancel: threading.Event) -> Backup:
+        """Back up a stopped server in the caller's thread (before a modpack update).
+
+        A manual backup: never deleted automatically. The caller makes sure the
+        server stays stopped (it is being installed).
+        """
+        with self._lock:
+            self._ensure_idle(server.id)
+            self._new_job(server.id, BackupOperation.BACKUP, BackupKind.MANUAL)
+        request = _Request(
+            server.id,
+            server.name,
+            server.software.value,
+            server.minecraft_version,
+            BackupKind.MANUAL,
+            label[:MAX_BACKUP_LABEL_LENGTH],
+            None,
+            None,
+        )
+        try:
+            if cancel.is_set():
+                raise BackupCancelledError
+            backup = self._archive(request, cancel)
+        except BackupCancelledError:
+            self._finish(request, BackupPhase.CANCELLED, None, None)
+            raise
+        except ServiceError as exc:
+            self._finish(request, BackupPhase.FAILED, exc.code, exc.message)
+            raise
+        except Exception:
+            self._finish(request, BackupPhase.FAILED, "backup_failed", "The backup failed.")
+            raise
+        self._update(server.id, phase=BackupPhase.DONE, backup_id=backup.id)
+        return backup
 
     def job(self, server_id: str) -> BackupJob | None:
         with self._lock:
