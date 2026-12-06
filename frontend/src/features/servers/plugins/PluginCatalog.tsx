@@ -1,204 +1,138 @@
-import { ChevronDown, ChevronUp, Download, ExternalLink, Search } from "lucide-react";
+import { CalendarClock, Download, Search } from "lucide-react";
 import { useId, useState } from "react";
 
-import { errorMessage } from "@/api/client";
 import {
   usePluginSearch,
-  usePluginVersions,
   type CatalogEntry,
   type CatalogProject,
-  type PluginVersion,
+  type PluginCategory,
+  type PluginSearch,
   type PluginSearchParams,
+  type PluginSort,
   type PluginSource,
+  type PluginVersion,
 } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CHANNEL_LABELS, SOURCE_LABELS, formatDownloads, projectKey } from "@/features/servers/plugins/pluginLabels";
-import { formatBytes, formatDate } from "@/lib/format";
+import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
+import { VersionsDialog } from "@/features/servers/plugins/VersionsDialog";
+import {
+  CATEGORY_LABELS,
+  SORT_LABELS,
+  SOURCE_LABELS,
+  formatDownloads,
+  projectKey,
+} from "@/features/servers/plugins/pluginLabels";
+import { formatDate } from "@/lib/format";
 
 const SOURCES: (PluginSource | null)[] = [null, "modrinth", "hangar"];
-const VERSIONS_SHOWN = 8;
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as PluginCategory[];
+const SORTS = Object.keys(SORT_LABELS) as PluginSort[];
+const CATEGORIES_SHOWN = 3;
 
-function VersionRow({
-  version,
-  installed,
-  pending,
-  onInstall,
-}: {
-  version: PluginVersion;
-  installed: boolean;
-  pending: boolean;
-  onInstall: () => void;
-}) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-      <span className="font-medium">{version.name}</span>
-      <Badge variant={version.channel === "release" ? "outline" : "secondary"}>{CHANNEL_LABELS[version.channel]}</Badge>
-      <span className="text-muted-foreground tabular-nums">{formatDate(new Date(version.published))}</span>
-      {version.file && <span className="text-muted-foreground tabular-nums">{formatBytes(version.file.size)}</span>}
-      {version.dependencies.length > 0 && (
-        <span className="text-muted-foreground">Demande : {version.dependencies.map((item) => item.name).join(", ")}</span>
-      )}
-      <span className="ml-auto">
-        {version.file ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={pending || installed}
-            aria-label={`Installer la version ${version.name}`}
-            onClick={onInstall}
-          >
-            <Download />
-            Installer
-          </Button>
-        ) : (
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            Hébergée ailleurs, non vérifiable
-            {version.external_url && (
-              <a
-                href={version.external_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
-              >
-                Ouvrir <ExternalLink className="size-3" aria-hidden />
-              </a>
-            )}
-          </span>
-        )}
-      </span>
-    </li>
-  );
+function entryKey(entry: CatalogEntry): string {
+  return entry.projects.map((project) => projectKey(project.source, project.project_id)).join("+");
 }
 
-function VersionsPanel({
-  serverId,
-  project,
-  installed,
-  pending,
-  onInstall,
-}: {
-  serverId: string;
-  project: CatalogProject;
-  installed: boolean;
-  pending: boolean;
-  onInstall: (version: PluginVersion) => void;
-}) {
-  const versions = usePluginVersions(serverId, project);
-  if (versions.isPending) {
-    return <Skeleton className="h-16 w-full" aria-label="Chargement des versions" />;
-  }
-  if (!versions.data) {
-    return <p className="text-sm text-destructive">{errorMessage(versions.error)}</p>;
-  }
-  const items = versions.data.items;
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Aucune version pour Paper {versions.data.minecraft_version} dans {SOURCE_LABELS[project.source]}.
-      </p>
-    );
-  }
-  return (
-    <div className="space-y-1">
-      {installed && <p className="text-sm text-muted-foreground">Déjà installé : mettez-le à jour depuis l'onglet Installés.</p>}
-      <ul className="divide-y" aria-label={`Versions de ${project.name}`}>
-        {items.slice(0, VERSIONS_SHOWN).map((version) => (
-          <VersionRow
-            key={version.version_id}
-            version={version}
-            installed={installed}
-            pending={pending}
-            onInstall={() => {
-              onInstall(version);
-            }}
-          />
-        ))}
-      </ul>
-      {items.length > VERSIONS_SHOWN && (
-        <p className="text-xs text-muted-foreground">
-          {String(items.length - VERSIONS_SHOWN)} versions plus anciennes ne sont pas affichées.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ProjectRow({
-  serverId,
+function PluginCard({
   entry,
-  open,
   installed,
-  pending,
-  onToggle,
-  onInstall,
+  onVersions,
 }: {
-  serverId: string;
   entry: CatalogEntry;
-  open: boolean;
   installed: boolean;
-  pending: boolean;
-  onToggle: () => void;
-  onInstall: (version: PluginVersion) => void;
+  onVersions: () => void;
 }) {
-  const project = entry.projects[0];
-  if (!project) return null;
   return (
-    <li className="space-y-2 p-3" aria-label={entry.name}>
+    <li
+      className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background/40 p-4 transition-colors hover:border-primary/40"
+      aria-label={entry.name}
+    >
       <div className="flex items-start gap-3">
-        <div
-          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent font-semibold text-primary"
-          aria-hidden
-        >
-          {project.name.charAt(0).toUpperCase()}
+        <PluginIcon name={entry.name} url={entry.icon_url} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="truncate font-semibold" title={entry.name}>
+              {entry.name}
+            </h3>
+            {installed && <Badge className="shrink-0">Installé</Badge>}
+          </div>
+          {entry.author && <p className="truncate text-xs text-muted-foreground">par {entry.author}</p>}
         </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{entry.name}</span>
-            {entry.projects.map((item) => (
-              <Badge key={item.source} variant="outline">
-                {SOURCE_LABELS[item.source]}
+      </div>
+      <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">
+        {entry.description || "Pas de description."}
+      </p>
+      {entry.categories.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label="Catégories">
+          {entry.categories.slice(0, CATEGORIES_SHOWN).map((category) => (
+            <li key={category}>
+              <Badge variant="secondary">{CATEGORY_LABELS[category]}</Badge>
+            </li>
+          ))}
+          {entry.categories.length > CATEGORIES_SHOWN && (
+            <li>
+              <Badge variant="outline">+{String(entry.categories.length - CATEGORIES_SHOWN)}</Badge>
+            </li>
+          )}
+        </ul>
+      )}
+      <div className="space-y-2 border-t pt-3">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <Download className="size-3.5" aria-hidden />
+            {formatDownloads(entry.downloads)} téléchargements
+          </span>
+          {entry.updated && (
+            <span className="inline-flex items-center gap-1 tabular-nums" title="Dernière mise à jour">
+              <CalendarClock className="size-3.5" aria-hidden />
+              <span className="sr-only">Mis à jour le </span>
+              {formatDate(new Date(entry.updated))}
+            </span>
+          )}
+        </p>
+        <div className="flex items-center gap-2">
+          <span className="flex flex-wrap gap-1">
+            {entry.projects.map((project) => (
+              <Badge key={project.source} variant="outline">
+                {SOURCE_LABELS[project.source]}
               </Badge>
             ))}
-            {installed && <Badge variant="secondary">Installé</Badge>}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {entry.author && `par ${entry.author} · `}
-            {formatDownloads(entry.downloads)} téléchargements
-            {entry.updated && ` · mis à jour le ${formatDate(new Date(entry.updated))}`}
-          </p>
-          {entry.description && <p className="line-clamp-2 text-sm text-muted-foreground">{entry.description}</p>}
-        </div>
-        <div className="flex shrink-0 gap-1">
-          <Button asChild variant="ghost" size="sm">
-            <a href={project.page_url} target="_blank" rel="noopener noreferrer" aria-label={`Page de ${project.name}`}>
-              <ExternalLink />
-            </a>
-          </Button>
-          <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={onToggle}>
+          </span>
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={onVersions}>
             Versions
-            {open ? <ChevronUp /> : <ChevronDown />}
           </Button>
         </div>
       </div>
-      {open && (
-        <div className="ml-12">
-          <VersionsPanel
-            serverId={serverId}
-            project={project}
-            installed={installed}
-            pending={pending}
-            onInstall={onInstall}
-          />
-        </div>
-      )}
     </li>
   );
+}
+
+/** Why a source has no results: down, unreadable, or not searched for this category. */
+function SourceNotes({ data }: { data: PluginSearch }) {
+  const notes = data.sources.flatMap((source) => {
+    const name = SOURCE_LABELS[source.source];
+    if (source.skipped && data.category) {
+      return [`La catégorie « ${CATEGORY_LABELS[data.category]} » n'existe pas sur ${name} : il n'y est pas cherché.`];
+    }
+    if (source.error_code === "source_invalid") {
+      return [`${name} a envoyé une réponse inattendue : ses résultats manquent.`];
+    }
+    if (source.error_code) {
+      return [`${name} ne répond pas pour l'instant : ses résultats manquent. Réessayez plus tard.`];
+    }
+    return [];
+  });
+  return notes.map((note) => (
+    <p key={note} className="text-sm text-warning" role="status">
+      {note}
+    </p>
+  ));
 }
 
 interface PluginCatalogProps {
@@ -211,22 +145,32 @@ interface PluginCatalogProps {
 /** Search Modrinth and Hangar for plugins of this server's Paper version, and install one. */
 export function PluginCatalog({ serverId, installed, pending, onInstall }: PluginCatalogProps) {
   const inputId = useId();
+  const sortId = useId();
   const [text, setText] = useState("");
-  const [search, setSearch] = useState<PluginSearchParams>({ query: "", source: null, offset: 0 });
-  const [opened, setOpened] = useState<string | null>(null);
+  const [search, setSearch] = useState<PluginSearchParams>({
+    query: "",
+    source: null,
+    offset: 0,
+    category: null,
+    sort: null,
+  });
+  const [opened, setOpened] = useState<CatalogEntry | null>(null);
   const results = usePluginSearch(serverId, search);
 
   const run = (next: PluginSearchParams) => {
     setSearch(next);
     setOpened(null);
   };
+  const isInstalled = (entry: CatalogEntry) =>
+    entry.projects.some((project) => installed.has(projectKey(project.source, project.project_id)));
 
   let body;
   if (results.isPending) {
     body = (
-      <div className="space-y-2" aria-busy="true" aria-label="Recherche en cours">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
+      <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Recherche en cours">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-44 w-full" />
+        ))}
       </div>
     );
   } else if (!results.data) {
@@ -238,42 +182,24 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
     const more = sources.some((source) => source.total > search.offset + pageSize);
     body = (
       <div className="space-y-3">
-        {sources
-          .filter((source) => source.error_code)
-          .map((source) => (
-            <p key={source.source} className="text-sm text-warning" role="status">
-              {source.error_code === "source_invalid"
-                ? `${SOURCE_LABELS[source.source]} a envoyé une réponse inattendue : ses résultats manquent.`
-                : `${SOURCE_LABELS[source.source]} ne répond pas pour l'instant : ses résultats manquent. Réessayez plus tard.`}
-            </p>
-          ))}
+        <SourceNotes data={results.data} />
         {entries.length === 0 ? (
           <EmptyState icon={Search} title="Aucun plugin trouvé">
-            Pour Paper {results.data.minecraft_version}. Essayez d'autres mots, en anglais de préférence.
+            Pour Paper {results.data.minecraft_version}. Essayez d'autres mots, en anglais de préférence, ou une autre
+            catégorie.
           </EmptyState>
         ) : (
-          <ul className="divide-y rounded-md border" aria-label="Résultats">
-            {entries.map((entry) => {
-              const keys = entry.projects.map((item) => projectKey(item.source, item.project_id));
-              const key = keys.join("+");
-              const main = entry.projects[0];
-              return (
-                <ProjectRow
-                  key={key}
-                  serverId={serverId}
-                  entry={entry}
-                  open={opened === key}
-                  installed={keys.some((item) => installed.has(item))}
-                  pending={pending}
-                  onToggle={() => {
-                    setOpened(opened === key ? null : key);
-                  }}
-                  onInstall={(version) => {
-                    if (main) onInstall(main, version);
-                  }}
-                />
-              );
-            })}
+          <ul className="grid gap-3 sm:grid-cols-2" aria-label="Résultats">
+            {entries.map((entry) => (
+              <PluginCard
+                key={entryKey(entry)}
+                entry={entry}
+                installed={isInstalled(entry)}
+                onVersions={() => {
+                  setOpened(entry);
+                }}
+              />
+            ))}
           </ul>
         )}
         {(search.offset > 0 || more) && (
@@ -306,6 +232,7 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
     );
   }
 
+  const sort = search.sort ?? (search.query ? "relevance" : "downloads");
   return (
     <div className="space-y-4">
       <form
@@ -316,7 +243,7 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
           run({ ...search, query: text.trim(), offset: 0 });
         }}
       >
-        <div className="min-w-48 flex-1 space-y-1">
+        <div className="min-w-48 flex-1">
           <Label htmlFor={inputId} className="sr-only">
             Rechercher un plugin
           </Label>
@@ -334,6 +261,27 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
           <Search />
           Rechercher
         </Button>
+      </form>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-center gap-2">
+          <Label htmlFor={sortId} className="text-sm whitespace-nowrap text-muted-foreground">
+            Trier par
+          </Label>
+          <NativeSelect
+            id={sortId}
+            className="w-auto"
+            value={sort}
+            onChange={(event) => {
+              run({ ...search, sort: event.target.value as PluginSort, offset: 0 });
+            }}
+          >
+            {SORTS.map((item) => (
+              <option key={item} value={item}>
+                {SORT_LABELS[item]}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
         <div className="flex gap-1" role="group" aria-label="Source">
           {SOURCES.map((source) => (
             <Button
@@ -350,11 +298,46 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
             </Button>
           ))}
         </div>
-      </form>
-      {search.query === "" && results.data && (
-        <p className="text-xs text-muted-foreground">Les plus téléchargés pour Paper {results.data.minecraft_version}.</p>
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégorie">
+        {[null, ...CATEGORIES].map((category) => {
+          const active = search.category === category;
+          return (
+            <Button
+              key={category ?? "all"}
+              type="button"
+              size="xs"
+              variant={active ? "default" : "outline"}
+              className="rounded-full border px-3"
+              aria-pressed={active}
+              onClick={() => {
+                run({ ...search, category, offset: 0 });
+              }}
+            >
+              {category ? CATEGORY_LABELS[category] : "Toutes les catégories"}
+            </Button>
+          );
+        })}
+      </div>
+      {results.data && (
+        <p className="text-xs text-muted-foreground">Compatibles avec Paper {results.data.minecraft_version}.</p>
       )}
       {body}
+      {opened && (
+        <VersionsDialog
+          serverId={serverId}
+          entry={opened}
+          installed={isInstalled(opened)}
+          pending={pending}
+          onInstall={(project, version) => {
+            setOpened(null);
+            onInstall(project, version);
+          }}
+          onClose={() => {
+            setOpened(null);
+          }}
+        />
+      )}
     </div>
   );
 }
