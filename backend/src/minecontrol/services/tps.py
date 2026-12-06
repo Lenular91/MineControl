@@ -39,9 +39,11 @@ PAPER_COMMAND = "tps"
 VANILLA_COMMAND = "tick query"
 FIRST_TICK_COMMAND = datetime(2023, 10, 25, tzinfo=UTC)  # 23w43a added /tick
 
-# "[12:00:00 INFO]: …" (Paper) or "[12:00:00] [Server thread/INFO]: …" (Vanilla);
-# a chat message ("<Bob> …") does not match.
-_PREFIX = r"^(?:\[[^\]]*\] ?){1,2}: "
+# "[12:00:00 INFO]: …" (Paper) or "[12:00:00] [Server thread/INFO]: …" (Vanilla),
+# then "System chat: " where the server logs its own messages that way
+# (Vanilla 26.x, seen in a real run). A player's message ("<Bob> …") does not
+# match: only the server writes "System chat:" right after the prefix.
+_PREFIX = r"^(?:\[[^\]]*\] ?){1,2}: (?:System chat: )?"
 _NUMBER = r"\d{1,6}(?:[.,]\d{1,6})?"
 _PAPER = re.compile(
     _PREFIX + rf"TPS from last 1m, 5m, 15m: \*?(?P<one>{_NUMBER}), \*?{_NUMBER}, \*?{_NUMBER}\s*$"

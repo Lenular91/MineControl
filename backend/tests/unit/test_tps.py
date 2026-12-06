@@ -67,11 +67,34 @@ def test_a_fast_or_frozen_vanilla_server() -> None:
     assert frozen is not None and (frozen.tps, frozen.state) == (0.0, TickState.FROZEN)
 
 
+def test_vanilla_26_answers_as_system_chat() -> None:
+    # Copied from a real Vanilla 26.3 server: its messages are "System chat",
+    # and the time per tick continues the previous message on its own line.
+    lines = [
+        "[14:42:36] [Server thread/INFO]: System chat: The game is running normally",
+        "[14:42:36] [Server thread/INFO]: System chat: Target tick rate: 20.0 per second.",
+        "Average time per tick: 0.1ms (Target: 50.0ms)",
+        "[14:42:36] [Server thread/INFO]: System chat: Percentiles: P50: 0.1ms P95: 0.1ms "
+        "P99: 0.3ms. Sample: 100",
+    ]
+
+    reading = parse_tick_query(lines, AT)
+
+    assert reading is not None
+    assert (reading.tps, reading.target, reading.mspt, reading.state) == (
+        20.0,
+        20.0,
+        0.1,
+        TickState.NORMAL,
+    )
+
+
 def test_the_chat_does_not_count() -> None:
     chat = [
         "[10:00:00 INFO]: <Bob> TPS from last 1m, 5m, 15m: 1.0, 1.0, 1.0",
         "[10:00:00] [Server thread/INFO]: <Bob> Target tick rate: 1.0 per second.",
         "[10:00:00] [Server thread/INFO]: <Bob> Average time per tick: 999.0ms",
+        "[10:00:00] [Server thread/INFO]: <Bob> System chat: Target tick rate: 1.0 per second.",
     ]
 
     assert parse_paper(chat, AT) is None

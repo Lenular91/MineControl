@@ -123,8 +123,14 @@ def tps_command(line: str) -> bool:
         print("[10:00:00 INFO]: TPS from last 1m, 5m, 15m: 19.5, *20.0, 20.0", flush=True)
         return True
     if line == "tick query":
-        print("[Server thread/INFO]: The game is running normally", flush=True)
-        print("[Server thread/INFO]: Target tick rate: 20.0 per second.", flush=True)
+        # As Vanilla 26.x writes it: "System chat", then a continuation line.
+        print(
+            "[10:00:00] [Server thread/INFO]: System chat: The game is running normally", flush=True
+        )
+        print(
+            "[10:00:00] [Server thread/INFO]: System chat: Target tick rate: 20.0 per second.",
+            flush=True,
+        )
         print("Average time per tick: 62.5ms (Target: 50.0ms)", flush=True)  # same message
         print(
             "[Server thread/INFO]: Percentiles: P50: 60.0ms P95: 70.0ms P99: 80.0ms, sample: 100",
