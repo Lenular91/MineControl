@@ -14,6 +14,11 @@
 - Updates are checked on demand and only proposed: an update is the user's
   choice, downloaded and verified like an install, and replaces the jar
   without touching the plugin's settings.
+- The same installer puts Modrinth's mods in ``mods/`` of a Fabric server
+  (ADR 0024): the manager's ``AddonKind`` gives the folder, how a jar is read
+  and the nouns of the error codes (``mod_already_installed``…). A jar is
+  known by its mod id there, by its plugin name on Paper. A mod only for the
+  players' game (``environment: client``) is refused.
 """
 
 import logging
@@ -51,21 +56,21 @@ from minecontrol.services.plugin_catalog import (
 from minecontrol.services.plugins import (
     DISABLED_SUFFIX,
     JAR_SUFFIX,
-    PLUGINS_DIR,
+    MAX_PROJECT_NAME,
+    MAX_VERSION_TEXT,
+    PluginInfo,
     PluginManager,
     PluginsView,
     check_file_name,
     enabled_name,
     in_use,
+    key_of,
     list_plugins,
-    read_plugin,
 )
 
 logger = logging.getLogger(__name__)
 
 MAX_PLUGIN_BYTES = 256 * 1024 * 1024
-MAX_PROJECT_NAME = 200
-MAX_VERSION_TEXT = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,26 +115,11 @@ def _current_jar(directory: Path, file_name: str) -> Path | None:
     return None
 
 
-def _installable(version: CatalogVersion) -> tuple[CatalogFile, str]:
-    file = version.file
-    if file is None:
-        raise RuleViolationError(
-            "plugin_not_installable",
-            "This version is hosted elsewhere, without a checksum: install it by hand.",
-        )
-    if file.size > MAX_PLUGIN_BYTES:
-        raise RuleViolationError("plugin_too_large", "This plugin is larger than 256 MiB.")
-    return file, _jar_name(file.name)
-
-
-def _jar_name(name: str) -> str:
-    try:
-        validate_component(name)
-    except UnsafePathError as exc:
-        raise UnavailableError("source_invalid", f"Unusable file name: {name[:100]!r}") from exc
-    if not name.casefold().endswith(JAR_SUFFIX):
-        raise RuleViolationError("not_a_plugin", f"{name} is not a .jar file.")
-    return name
+@dataclass(frozen=True, slots=True)
+class _Downloaded:
+    part: Path
+    name: str  # shown to the user
+    key: str  # what other jars name it by: mod id, or plugin name (casefolded)
 
 
 class PluginInstaller:
@@ -139,34 +129,62 @@ class PluginInstaller:
         self.manager = manager
         self.catalog = catalog
         self.client = client
+        self.kind = manager.kind
+        self.noun = manager.kind.noun
+
+    def _code(self, suffix: str) -> str:
+        return f"{self.noun}_{suffix}"  # plugin_already_installed, mod_already_installed…
+
+    def _installable(self, version: CatalogVersion) -> tuple[CatalogFile, str]:
+        file = version.file
+        if file is None:
+            raise RuleViolationError(
+                self._code("not_installable"),
+                "This version is hosted elsewhere, without a checksum: install it by hand.",
+            )
+        if file.size > MAX_PLUGIN_BYTES:
+            raise RuleViolationError(
+                self._code("too_large"), f"This {self.noun} is larger than 256 MiB."
+            )
+        return file, self._jar_name(file.name)
+
+    def _jar_name(self, name: str) -> str:
+        try:
+            validate_component(name)
+        except UnsafePathError as exc:
+            raise UnavailableError("source_invalid", f"Unusable file name: {name[:100]!r}") from exc
+        if not name.casefold().endswith(JAR_SUFFIX):
+            raise RuleViolationError(self.kind.not_a_file, f"{name} is not a .jar file.")
+        return name
 
     # ------------------------------------------------------------------ install
 
     def install(
         self, server_id: str, source: PluginSource, project_id: str, version_id: str
     ) -> InstallResult:
-        server = self.manager.require_paper(server_id)
-        check_project_id(project_id)
+        server = self.manager.require_supported(server_id)
+        check_project_id(project_id, self.catalog.target)
         self._check_not_installed(server_id, source, project_id)
         version = self._find(source, project_id, version_id, server.minecraft_version)
-        file, file_name = _installable(version)
-        relative = f"{PLUGINS_DIR}/{file_name}"
+        file, file_name = self._installable(version)
+        relative = f"{self.kind.folder}/{file_name}"
         with self.manager.files.guard(server_id, relative) as (_server, server_dir):
             self._check_target(server_dir, file_name)  # fail before downloading
 
         with (
-            self._downloaded(file) as (part, plugin_name),
+            self._downloaded(file) as downloaded,
             self.manager.files.guard(server_id, relative, also=relative + DISABLED_SUFFIX) as (
                 server,
                 server_dir,
             ),
         ):
+            plugin_name = downloaded.name
             self._check_not_installed(server_id, source, project_id)
             target = self._check_target(server_dir, file_name)
-            self._check_duplicate(server_dir, plugin_name)
+            self._check_duplicate(server_dir, downloaded)
             target.parent.mkdir(exist_ok=True)
             try:
-                rename_with_retry(part, target)
+                rename_with_retry(downloaded.part, target)
             except FileExistsError as exc:
                 raise ConflictError("file_exists", f"{file_name} already exists.") from exc
             self.manager.servers.session.add(
@@ -185,7 +203,7 @@ class PluginInstaller:
             )
             self.manager.record(
                 server,
-                "plugins.installed",
+                f"{self.kind.events}.installed",
                 f"{plugin_name} {version.name} installé depuis {source.value.capitalize()}",
             )
         logger.info("Installed %s %s on %s", project_id, version.name, server_id)
@@ -200,8 +218,8 @@ class PluginInstaller:
 
         Nothing is downloaded nor changed; a source that fails reports its code.
         """
-        server = self.manager.require_paper(server_id)
-        directory = self.manager.files.layout.server_dir(server_id) / PLUGINS_DIR
+        server = self.manager.require_supported(server_id)
+        directory = self.manager.files.layout.server_dir(server_id) / self.kind.folder
         checks: list[UpdateCheck] = []
         for row in sorted(self.manager.installed(server_id), key=lambda row: row.file_name):
             current = _current_jar(directory, row.file_name)
@@ -225,32 +243,35 @@ class PluginInstaller:
         untouched. The old jar is set aside until the new one is in place, and
         put back if that fails.
         """
-        server = self.manager.require_paper(server_id)
-        check_file_name(file_name)
+        server = self.manager.require_supported(server_id)
+        check_file_name(file_name, self.kind)
         row = self._row(server_id, file_name)
         version = self._find(row.source, row.project_id, version_id, server.minecraft_version)
         if version.version_id == row.version_id:
-            raise ConflictError("plugin_up_to_date", "This version is already installed.")
-        file, new_name = _installable(version)
-        directory = self.manager.files.layout.server_dir(server_id) / PLUGINS_DIR
+            raise ConflictError(self._code("up_to_date"), "This version is already installed.")
+        file, new_name = self._installable(version)
+        folder = self.kind.folder
+        directory = self.manager.files.layout.server_dir(server_id) / folder
         current = _current_jar(directory, row.file_name)
         if current is None:
-            raise NotFoundError("plugin_not_found", f"{file_name} is not in plugins/.")
+            raise NotFoundError(self.kind.not_found, f"{file_name} is not in {folder}/.")
         enabled = current.name.casefold().endswith(JAR_SUFFIX)
         target_name = new_name if enabled else new_name + DISABLED_SUFFIX
-        old_relative = f"{PLUGINS_DIR}/{current.name}"
-        new_relative = f"{PLUGINS_DIR}/{target_name}"
+        old_relative = f"{folder}/{current.name}"
+        new_relative = f"{folder}/{target_name}"
         with self.manager.files.guard(server_id, old_relative, also=new_relative) as (
             _server,
             server_dir,
         ):
             self._check_replace(server_dir, current.name, new_name)
+            expected = key_of(self.kind.read(current)) or row.project_name.casefold()
 
-        with self._downloaded(file) as (part, plugin_name):
-            if plugin_name.casefold() != row.project_name.casefold():
+        with self._downloaded(file) as downloaded:
+            plugin_name = downloaded.name
+            if downloaded.key != expected:
                 raise ConflictError(
-                    "plugin_mismatch",
-                    f"The new version is the plugin {plugin_name}, not {row.project_name}.",
+                    self._code("mismatch"),
+                    f"The new version is the {self.noun} {plugin_name}, not {row.project_name}.",
                 )
             with self.manager.files.guard(server_id, old_relative, also=new_relative) as (
                 server,
@@ -259,7 +280,7 @@ class PluginInstaller:
                 row = self._row(server_id, file_name)
                 old = self.manager.existing(server_dir, current.name)
                 target = self._check_replace(server_dir, current.name, new_name)
-                self._swap(old, part, target)
+                self._swap(old, downloaded.part, target)
                 previous = row.version_name
                 row.file_name = new_name
                 row.version_id = version.version_id[:MAX_VERSION_TEXT]
@@ -270,7 +291,7 @@ class PluginInstaller:
                 row.installed_at = utc_now()
                 self.manager.record(
                     server,
-                    "plugins.updated",
+                    f"{self.kind.events}.updated",
                     f"{plugin_name} mis à jour : {previous} → {version.name}",
                 )
         logger.info("Updated %s to %s on %s", row.project_id, version.name, server_id)
@@ -298,8 +319,8 @@ class PluginInstaller:
         return uploads
 
     @contextmanager
-    def _downloaded(self, file: CatalogFile) -> Iterator[tuple[Path, str]]:
-        """The verified jar in ``cache/uploads`` and its plugin name; removed afterwards
+    def _downloaded(self, file: CatalogFile) -> Iterator[_Downloaded]:
+        """The verified jar in ``cache/uploads`` and what it is; removed afterwards
         unless moved."""
         uploads = self._uploads()
         if shutil.disk_usage(uploads).free < file.size + FREE_SPACE_MARGIN:
@@ -312,14 +333,24 @@ class PluginInstaller:
                 part,
                 DOWNLOAD_HOSTS,
             )
-            plugin = read_plugin(part)
-            if plugin.problem is not None or plugin.name is None:
-                raise UnavailableError(
-                    "package_invalid", "The downloaded file is not a Paper plugin."
-                )
-            yield part, plugin.name
+            yield self._identify(part)
         finally:
             part.unlink(missing_ok=True)
+
+    def _identify(self, part: Path) -> _Downloaded:
+        info: PluginInfo = self.kind.read(part)
+        key = key_of(info)
+        if info.problem is not None or info.name is None or key is None:
+            software = self.kind.software.value.capitalize()
+            raise UnavailableError(
+                "package_invalid", f"The downloaded file is not a {software} {self.noun}."
+            )
+        if info.client_only:
+            raise RuleViolationError(
+                self._code("client_only"),
+                f"{info.name} only runs in the players' game, not on a server.",
+            )
+        return _Downloaded(part, info.name, key)
 
     # ------------------------------------------------------------------ checks
 
@@ -329,37 +360,38 @@ class PluginInstaller:
         for version in self.catalog.versions(source, project_id, minecraft_version):
             if version.version_id == version_id:
                 return version
+        software = self.kind.software.value.capitalize()
         raise NotFoundError(
-            "plugin_version_not_found",
-            f"This version is not available for Paper {minecraft_version}.",
+            self._code("version_not_found"),
+            f"This version is not available for {software} {minecraft_version}.",
         )
 
     def _check_not_installed(self, server_id: str, source: PluginSource, project_id: str) -> None:
         """A project is installed once; a row whose jar was removed by hand is forgotten."""
-        directory = self.manager.files.layout.server_dir(server_id) / PLUGINS_DIR
+        directory = self.manager.files.layout.server_dir(server_id) / self.kind.folder
         for row in self.manager.installed(server_id):
             if (row.source, row.project_id) != (source, project_id):
                 continue
             jar = directory / row.file_name
             if jar.exists() or jar.with_name(row.file_name + DISABLED_SUFFIX).exists():
                 raise ConflictError(
-                    "plugin_already_installed",
-                    f"This plugin is already installed as {row.file_name}.",
+                    self._code("already_installed"),
+                    f"This {self.noun} is already installed as {row.file_name}.",
                 )
             self.manager.servers.session.delete(row)
             self.manager.servers.session.flush()
 
-    @staticmethod
-    def _check_target(server_dir: Path, file_name: str) -> Path:
-        directory = server_dir / PLUGINS_DIR
+    def _check_target(self, server_dir: Path, file_name: str) -> Path:
+        folder = self.kind.folder
+        directory = server_dir / folder
         if is_link(directory):
             raise RuleViolationError(
-                "link_not_followed", "plugins/ is a link: MineControl does not follow it."
+                "link_not_followed", f"{folder}/ is a link: MineControl does not follow it."
             )
         target = directory / file_name
         for path in (target, target.with_name(file_name + DISABLED_SUFFIX)):
             if path.exists() or is_link(path):
-                raise ConflictError("file_exists", f"{path.name} already exists in plugins/.")
+                raise ConflictError("file_exists", f"{path.name} already exists in {folder}/.")
         return target
 
     def _row(self, server_id: str, file_name: str) -> InstalledPlugin:
@@ -368,35 +400,34 @@ class PluginInstaller:
             if row.file_name.casefold() == name:
                 return row
         raise RuleViolationError(
-            "plugin_not_from_catalogue",
+            self._code("not_from_catalogue"),
             f"{file_name} was not installed by MineControl: update it by hand.",
         )
 
-    @classmethod
-    def _check_replace(cls, server_dir: Path, current: str, new_name: str) -> Path:
+    def _check_replace(self, server_dir: Path, current: str, new_name: str) -> Path:
         """Where the new jar goes; another file there is refused, the current jar is not."""
         target_name = (
             new_name if current.casefold().endswith(JAR_SUFFIX) else new_name + DISABLED_SUFFIX
         )
         if enabled_name(current).casefold() == new_name.casefold():
-            return server_dir / PLUGINS_DIR / target_name
-        cls._check_target(server_dir, new_name)
-        return server_dir / PLUGINS_DIR / target_name
+            return server_dir / self.kind.folder / target_name
+        self._check_target(server_dir, new_name)
+        return server_dir / self.kind.folder / target_name
 
-    @staticmethod
-    def _check_duplicate(server_dir: Path, name: str) -> None:
-        for plugin in list_plugins(server_dir):
-            if plugin.name is not None and plugin.name.casefold() == name.casefold():
+    def _check_duplicate(self, server_dir: Path, downloaded: _Downloaded) -> None:
+        for plugin in list_plugins(server_dir, self.kind):
+            if key_of(plugin) == downloaded.key:
                 raise ConflictError(
-                    "plugin_already_present",
-                    f"{name} is already in plugins/ as {plugin.file_name}.",
+                    self._code("already_present"),
+                    f"{downloaded.name} is already in {self.kind.folder}/ as {plugin.file_name}.",
                 )
 
     def _missing(self, version: CatalogVersion, view: PluginsView) -> list[CatalogDependency]:
-        """Required dependencies that no plugin on the server provides."""
-        names = {
-            plugin.name.casefold() for plugin in view.plugins if plugin.name and plugin.enabled
-        }
+        """Required dependencies that no enabled jar on the server provides (by name,
+        mod id, or catalogue project)."""
+        enabled = [plugin for plugin in view.plugins if plugin.enabled]
+        names = {plugin.name.casefold() for plugin in enabled if plugin.name}
+        names |= {key for plugin in enabled if (key := key_of(plugin)) is not None}
         projects = {
             (plugin.origin.source, plugin.origin.project_id)
             for plugin in view.plugins

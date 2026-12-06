@@ -3,7 +3,8 @@
 What is saved: the whole server folder (worlds, ``server.properties``,
 player lists, plugins and their settings), except what MineControl or the
 server recreate: ``server.jar``, ``logs/``, the caches of the bundled jars
-(``cache/``, ``libraries/``, ``versions/``) and ``session.lock`` files.
+(``cache/``, ``libraries/``, ``versions/``; for Fabric, ``minecraft-server.jar``
+and ``.fabric/``) and ``session.lock`` files.
 
 Links and junctions are never followed: a backup only holds files that are
 really inside the server folder. The archive is written next to its final
@@ -28,7 +29,19 @@ from minecontrol.services.errors import ConflictError, RuleViolationError
 MANIFEST = "minecontrol-backup.json"
 FORMAT = 1
 PARTIAL_SUFFIX = ".partial"
-EXCLUDED_TOP = frozenset({"server.jar", "logs", "cache", "libraries", "versions", MANIFEST})
+EXCLUDED_TOP = frozenset(
+    # Fabric (ADR 0024): Mojang's jar, and .fabric/, the remapped jars it rebuilds
+    {
+        "server.jar",
+        "minecraft-server.jar",
+        ".fabric",
+        "logs",
+        "cache",
+        "libraries",
+        "versions",
+        MANIFEST,
+    }
+)
 EXCLUDED_ANYWHERE = frozenset({"session.lock"})
 # Already compressed: deflating them again costs time for nothing.
 STORED_SUFFIXES = frozenset({".mca", ".mcc", ".dat", ".dat_old", ".gz", ".zip", ".jar", ".png"})

@@ -5,7 +5,6 @@ import {
   usePluginSearch,
   type CatalogEntry,
   type CatalogProject,
-  type PluginCategory,
   type PluginSearch,
   type PluginSearchParams,
   type PluginSort,
@@ -19,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Addon } from "@/features/servers/plugins/addons";
 import { FilterChip } from "@/features/servers/plugins/FilterChip";
+import { PlayersBadge } from "@/features/servers/plugins/PlayersBadge";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { VersionsDialog } from "@/features/servers/plugins/VersionsDialog";
 import {
@@ -31,8 +32,6 @@ import {
 } from "@/features/servers/plugins/pluginLabels";
 import { formatDate } from "@/lib/format";
 
-const SOURCES: (PluginSource | null)[] = [null, "modrinth", "hangar"];
-const CATEGORIES = Object.keys(CATEGORY_LABELS) as PluginCategory[];
 const SORTS = Object.keys(SORT_LABELS) as PluginSort[];
 const CATEGORIES_SHOWN = 3;
 
@@ -64,6 +63,7 @@ function PluginCard({
             {installed && <Badge className="shrink-0">Installé</Badge>}
           </div>
           {entry.author && <p className="truncate text-xs text-muted-foreground">par {entry.author}</p>}
+          <PlayersBadge side={entry.players} className="mt-1" />
         </div>
       </div>
       <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">
@@ -137,14 +137,16 @@ function SourceNotes({ data }: { data: PluginSearch }) {
 }
 
 interface PluginCatalogProps {
+  addon: Addon;
   serverId: string;
   installed: Set<string>;
   pending: boolean;
   onInstall: (project: CatalogProject, version: PluginVersion) => void;
 }
 
-/** Search Modrinth and Hangar for plugins of this server's Paper version, and install one. */
-export function PluginCatalog({ serverId, installed, pending, onInstall }: PluginCatalogProps) {
+/** Search the catalogue for plugins (Modrinth, Hangar) or mods (Modrinth) of this server's version,
+ * and install one. */
+export function PluginCatalog({ addon, serverId, installed, pending, onInstall }: PluginCatalogProps) {
   const inputId = useId();
   const sortId = useId();
   const [text, setText] = useState("");
@@ -156,7 +158,8 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
     sort: null,
   });
   const [opened, setOpened] = useState<CatalogEntry | null>(null);
-  const results = usePluginSearch(serverId, search);
+  const results = usePluginSearch(serverId, search, addon.kind);
+  const sources: (PluginSource | null)[] = addon.sources.length > 1 ? [null, ...addon.sources] : [];
 
   const run = (next: PluginSearchParams) => {
     setSearch(next);
@@ -185,8 +188,8 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
       <div className="space-y-3">
         <SourceNotes data={results.data} />
         {entries.length === 0 ? (
-          <EmptyState icon={Search} title="Aucun plugin trouvé">
-            Pour Paper {results.data.minecraft_version}. Essayez d'autres mots, en anglais de préférence, ou une autre
+          <EmptyState icon={Search} title={`Aucun ${addon.noun} trouvé`}>
+            Pour {addon.softwareLabel} {results.data.minecraft_version}. Essayez d'autres mots, en anglais de préférence, ou une autre
             catégorie.
           </EmptyState>
         ) : (
@@ -246,13 +249,13 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
       >
         <div className="min-w-48 flex-1">
           <Label htmlFor={inputId} className="sr-only">
-            Rechercher un plugin
+            Rechercher un {addon.noun}
           </Label>
           <Input
             id={inputId}
             value={text}
             maxLength={100}
-            placeholder="Rechercher un plugin (ex. : hide and seek, permissions…)"
+            placeholder={addon.searchExample}
             onChange={(event) => {
               setText(event.target.value);
             }}
@@ -283,25 +286,27 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
             ))}
           </NativeSelect>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Source">
-          {SOURCES.map((source) => (
-            <Button
-              key={source ?? "all"}
-              type="button"
-              size="sm"
-              variant={search.source === source ? "secondary" : "ghost"}
-              aria-pressed={search.source === source}
-              onClick={() => {
-                run({ ...search, source, offset: 0 });
-              }}
-            >
-              {source ? SOURCE_LABELS[source] : "Toutes"}
-            </Button>
-          ))}
-        </div>
+        {sources.length > 0 && (
+          <div className="flex gap-1" role="group" aria-label="Source">
+            {sources.map((source) => (
+              <Button
+                key={source ?? "all"}
+                type="button"
+                size="sm"
+                variant={search.source === source ? "secondary" : "ghost"}
+                aria-pressed={search.source === source}
+                onClick={() => {
+                  run({ ...search, source, offset: 0 });
+                }}
+              >
+                {source ? SOURCE_LABELS[source] : "Toutes"}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégorie">
-        {[null, ...CATEGORIES].map((category) => (
+        {[null, ...addon.categories].map((category) => (
           <FilterChip
             key={category ?? "all"}
             active={search.category === category}
@@ -314,11 +319,14 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
         ))}
       </div>
       {results.data && (
-        <p className="text-xs text-muted-foreground">Compatibles avec Paper {results.data.minecraft_version}.</p>
+        <p className="text-xs text-muted-foreground">
+          Compatibles avec {addon.softwareLabel} {results.data.minecraft_version}.
+        </p>
       )}
       {body}
       {opened && (
         <VersionsDialog
+          addon={addon}
           serverId={serverId}
           entry={opened}
           installed={isInstalled(opened)}

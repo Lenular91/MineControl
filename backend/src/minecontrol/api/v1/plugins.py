@@ -60,7 +60,9 @@ _CHANGE_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def _response(manager: PluginManager, server_id: str, view: PluginsView) -> ServerPluginsResponse:
+def listing_response(
+    manager: PluginManager, server_id: str, view: PluginsView
+) -> ServerPluginsResponse:
     status = manager.files.lifecycle.status(server_id).status
     return ServerPluginsResponse.build(server_id, status, view)
 
@@ -71,7 +73,7 @@ def _response(manager: PluginManager, server_id: str, view: PluginsView) -> Serv
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
 def list_plugins(server_id: ServerId, manager: ManagerDep) -> ServerPluginsResponse:
-    return _response(manager, server_id, manager.view(server_id))
+    return listing_response(manager, server_id, manager.view(server_id))
 
 
 @router.put(
@@ -90,7 +92,7 @@ def set_plugin_state(
     server_id: ServerId, request: PluginStateRequest, manager: ManagerDep
 ) -> ServerPluginsResponse:
     view = manager.set_enabled(server_id, request.file_name, enabled=request.enabled)
-    return _response(manager, server_id, view)
+    return listing_response(manager, server_id, view)
 
 
 @router.delete(
@@ -111,7 +113,7 @@ def delete_plugin(
     file: Annotated[str, Query(min_length=1, max_length=255, description="The jar's name")],
     confirm: Annotated[str, Query(max_length=255, description="The same name, to confirm")],
 ) -> ServerPluginsResponse:
-    return _response(manager, server_id, manager.delete(server_id, file, confirm=confirm))
+    return listing_response(manager, server_id, manager.delete(server_id, file, confirm=confirm))
 
 
 _NOT_PAPER: dict[int | str, dict[str, Any]] = {
@@ -139,7 +141,7 @@ def search_plugins(
         PluginSort | None, Query(description="Relevance with a query, downloads without")
     ] = None,
 ) -> PluginSearchResponse:
-    server = manager.require_paper(server_id)
+    server = manager.require_supported(server_id)
     sources = list(dict.fromkeys(source)) if source else list(PluginSource)
     sort = sort or default_sort(query)
     results = catalog.search(
@@ -171,7 +173,7 @@ def plugin_versions(
     manager: ManagerDep,
     catalog: CatalogDep,
 ) -> PluginVersionsResponse:
-    server = manager.require_paper(server_id)
+    server = manager.require_supported(server_id)
     versions = catalog.versions(source, project_id, server.minecraft_version)
     return PluginVersionsResponse(
         source=source,
@@ -216,7 +218,7 @@ def install_plugin(
     server_id: ServerId, request: PluginInstallRequest, installer: InstallerDep
 ) -> PluginInstallResponse:
     result = installer.install(server_id, request.source, request.project_id, request.version_id)
-    return _installed(installer, server_id, result)
+    return installed_response(installer, server_id, result)
 
 
 @router.get(
@@ -262,13 +264,13 @@ def update_plugin(
     server_id: ServerId, request: PluginUpdateRequest, installer: InstallerDep
 ) -> PluginInstallResponse:
     result = installer.update(server_id, request.file_name, request.version_id)
-    return _installed(installer, server_id, result)
+    return installed_response(installer, server_id, result)
 
 
-def _installed(
+def installed_response(
     installer: PluginInstaller, server_id: str, result: InstallResult
 ) -> PluginInstallResponse:
-    listing = _response(installer.manager, server_id, result.view)
+    listing = listing_response(installer.manager, server_id, result.view)
     return PluginInstallResponse(
         **listing.model_dump(),
         installed=result.file_name,

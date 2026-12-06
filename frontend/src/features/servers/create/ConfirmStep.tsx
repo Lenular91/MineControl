@@ -22,6 +22,9 @@ export function ConfirmStep({ form, onChange }: ConfirmStepProps) {
     ["Message d'accueil", form.motd || "—"],
     ["Options Java", JVM_PROFILE_LABELS[form.jvmProfile]],
   ];
+  if (form.software === "fabric") {
+    rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);
+  }
   return (
     <div className="space-y-6">
       <dl className="grid gap-2 text-sm" aria-label="Récapitulatif">

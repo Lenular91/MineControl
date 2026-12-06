@@ -577,6 +577,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/mods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mods of a Fabric server, enabled or not, with what their jar says */
+        get: operations["list_mods_api_v1_servers__server_id__mods_get"];
+        put?: never;
+        post?: never;
+        /** Delete a mod's jar, confirmed by its file name; its settings in config/ stay */
+        delete: operations["delete_mod_api_v1_servers__server_id__mods_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable or disable a mod (renamed .jar / .jar.disabled); applies at next start */
+        put: operations["set_mod_state_api_v1_servers__server_id__mods_state_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What players need of each installed mod: nothing, optional, required… */
+        get: operations["mod_players_api_v1_servers__server_id__mods_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Modrinth for Fabric mods a server runs, for this server's version */
+        get: operations["search_mods_api_v1_servers__server_id__mods_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/catalog/{project_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions of a Modrinth mod for Fabric and this server's version, newest first */
+        get: operations["mod_versions_api_v1_servers__server_id__mods_catalog__project_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a Modrinth mod version, verify its checksum and put it in mods/ */
+        post: operations["install_mod_api_v1_servers__server_id__mods_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check the mods MineControl installed for newer versions; nothing is changed */
+        get: operations["check_mod_updates_api_v1_servers__server_id__mods_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/mods/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a mod MineControl installed by another verified version */
+        post: operations["update_mod_api_v1_servers__server_id__mods_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/backups": {
         parameters: {
             query?: never;
@@ -687,7 +824,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One version: Java, Vanilla and Paper servers, warnings */
+        /** One version: Java, Vanilla, Paper and Fabric servers, warnings */
         get: operations["get_version_api_v1_catalog_versions__version_id__get"];
         put?: never;
         post?: never;
@@ -970,6 +1107,8 @@ export interface components {
              * @description One per source, most downloaded first: versions are read from one of them
              */
             projects: components["schemas"]["CatalogProjectResponse"][];
+            /** @description Mods: what the players need, from Modrinth */
+            players: components["schemas"]["PlayersSide"];
         };
         /** CatalogFileResponse */
         CatalogFileResponse: {
@@ -1017,6 +1156,8 @@ export interface components {
             categories: components["schemas"]["PluginCategory"][];
             /** Created */
             created: string | null;
+            /** @description Mods: what the players need, from Modrinth */
+            players: components["schemas"]["PlayersSide"];
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -1036,6 +1177,7 @@ export interface components {
             latest_snapshot: string | null;
             mojang: components["schemas"]["SourceStatus"];
             paper: components["schemas"]["SourceStatus"];
+            fabric: components["schemas"]["SourceStatus"];
         };
         /** CatalogSourceResponse */
         CatalogSourceResponse: {
@@ -1081,6 +1223,11 @@ export interface components {
              * @description Paper available; null when Paper could not be reached
              */
             paper: boolean | null;
+            /**
+             * Fabric
+             * @description Fabric available; null when Fabric could not be reached
+             */
+            fabric: boolean | null;
         };
         /** CatalogVersionDetail */
         CatalogVersionDetail: {
@@ -1093,7 +1240,8 @@ export interface components {
             java_major: number;
             vanilla: components["schemas"]["VanillaServer"];
             paper: components["schemas"]["PaperServer"];
-            /** @description For a Vanilla server */
+            fabric: components["schemas"]["FabricServerInfo"];
+            /** @description For a Vanilla or Fabric server */
             java: components["schemas"]["JavaRequirement"];
             /** @description For a Paper server, when Paper is available */
             paper_java: components["schemas"]["JavaRequirement"] | null;
@@ -1392,6 +1540,25 @@ export interface components {
              * @description null for app events or deleted servers
              */
             server_id: string | null;
+        };
+        /**
+         * FabricAvailability
+         * @enum {string}
+         */
+        FabricAvailability: "available" | "unavailable" | "unknown";
+        /** FabricServerInfo */
+        FabricServerInfo: {
+            availability: components["schemas"]["FabricAvailability"];
+            /**
+             * Loader Version
+             * @description Latest stable loader, installed with it
+             */
+            loader_version: string | null;
+            /**
+             * Libraries
+             * @description Libraries downloaded with the Vanilla server
+             */
+            libraries: number;
         };
         /** FileContentResponse */
         FileContentResponse: {
@@ -1705,6 +1872,24 @@ export interface components {
              */
             players: number | null;
         };
+        /**
+         * ModPlayersResponse
+         * @description What players need of each installed mod, when known.
+         */
+        ModPlayersResponse: {
+            /**
+             * Items
+             * @description By file name; a mod not listed is unknown
+             */
+            items: {
+                [key: string]: components["schemas"]["PlayersSide"];
+            };
+            /**
+             * Error Code
+             * @description Modrinth could not be asked
+             */
+            error_code: string | null;
+        };
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
             /**
@@ -1823,6 +2008,12 @@ export interface components {
             names: string[];
         };
         /**
+         * PlayersSide
+         * @description What a Fabric mod asks of the players, from Modrinth's client and server sides.
+         * @enum {string}
+         */
+        PlayersSide: "server_only" | "optional" | "required" | "players_first" | "unknown";
+        /**
          * PluginCategory
          * @enum {string}
          */
@@ -1844,7 +2035,7 @@ export interface components {
             server_id: string;
             /**
              * Supported
-             * @description Paper server; Vanilla has no plugins
+             * @description Plugins: a Paper server; mods: a Fabric server. Vanilla has neither
              */
             supported: boolean;
             /** @description Changes apply at the next start */
@@ -1881,12 +2072,12 @@ export interface components {
          * PluginProblem
          * @enum {string}
          */
-        PluginProblem: "invalid_jar" | "no_descriptor" | "invalid_descriptor";
+        PluginProblem: "invalid_jar" | "no_descriptor" | "invalid_descriptor" | "other_loader";
         /** PluginResponse */
         PluginResponse: {
             /**
              * File Name
-             * @description In plugins/; ends with .jar, or .jar.disabled
+             * @description In plugins/ (Paper) or mods/ (Fabric); ends with .jar, or .jar.disabled
              */
             file_name: string;
             /** Enabled */
@@ -1900,7 +2091,7 @@ export interface components {
             modified: string;
             /**
              * Name
-             * @description From plugin.yml or paper-plugin.yml
+             * @description From plugin.yml or paper-plugin.yml; a mod's from fabric.mod.json
              */
             name: string | null;
             /** Version */
@@ -1920,12 +2111,12 @@ export interface components {
             paper_plugin: boolean;
             /**
              * Depend
-             * @description Required plugins
+             * @description Required plugins, or mod ids
              */
             depend: string[];
             /** Soft Depend */
             soft_depend: string[];
-            /** @description invalid_jar, no_descriptor (a library?) or invalid_descriptor */
+            /** @description invalid_jar, no_descriptor (a library?), invalid_descriptor, other_loader (a Forge, NeoForge or Quilt mod) */
             problem: components["schemas"]["PluginProblem"] | null;
             /**
              * Missing Dependencies
@@ -1934,11 +2125,26 @@ export interface components {
             missing_dependencies: string[];
             /**
              * Duplicate
-             * @description Another enabled jar has the same plugin name
+             * @description Another enabled jar has the same plugin name or mod id
              */
             duplicate: boolean;
             /** @description Installed by MineControl from a catalogue; None: added by hand */
             origin: components["schemas"]["PluginOriginResponse"] | null;
+            /**
+             * Mod Id
+             * @description Fabric mod id; None for a plugin
+             */
+            mod_id: string | null;
+            /**
+             * Client Only
+             * @description Fabric mod for the players' game: a server ignores it
+             */
+            client_only: boolean;
+            /**
+             * Server Only
+             * @description Fabric mod for servers only: nothing for the players
+             */
+            server_only: boolean;
         };
         /** PluginSearchResponse */
         PluginSearchResponse: {
@@ -2293,6 +2499,12 @@ export interface components {
              * @default false
              */
             accept_eula: boolean;
+            /**
+             * Fabric Api
+             * @description Fabric only: also install Fabric API from Modrinth; ignored otherwise. A failure does not fail the server's installation
+             * @default true
+             */
+            fabric_api: boolean;
         };
         /**
          * ServerInstallResponse
@@ -2401,7 +2613,7 @@ export interface components {
             server_id: string;
             /**
              * Supported
-             * @description Paper server; Vanilla has no plugins
+             * @description Plugins: a Paper server; mods: a Fabric server. Vanilla has neither
              */
             supported: boolean;
             /** @description Changes apply at the next start */
@@ -2474,6 +2686,11 @@ export interface components {
              */
             software_build: number | null;
             /**
+             * Loader Version
+             * @description Fabric loader installed
+             */
+            loader_version: string | null;
+            /**
              * Java Major
              * @example 25
              */
@@ -2533,7 +2750,7 @@ export interface components {
          * ServerSoftware
          * @enum {string}
          */
-        ServerSoftware: "vanilla" | "paper";
+        ServerSoftware: "vanilla" | "paper" | "fabric";
         /**
          * ServerStatus
          * @enum {string}
@@ -5855,6 +6072,706 @@ export interface operations {
             };
         };
     };
+    list_mods_api_v1_servers__server_id__mods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPluginsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_mod_api_v1_servers__server_id__mods_delete: {
+        parameters: {
+            query: {
+                /** @description The jar's name */
+                file: string;
+                /** @description The same name, to confirm */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPluginsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, mod_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported, not_a_mod, invalid_path, confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_mod_state_api_v1_servers__server_id__mods_state_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginStateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPluginsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, mod_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported, not_a_mod, invalid_path, server_not_installed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mod_players_api_v1_servers__server_id__mods_players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModPlayersResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_mods_api_v1_servers__server_id__mods_catalog_get: {
+        parameters: {
+            query?: {
+                query?: string;
+                offset?: number;
+                /** @description All when omitted */
+                category?: components["schemas"]["PluginCategory"] | null;
+                /** @description Relevance with a query, downloads without */
+                sort?: components["schemas"]["PluginSort"] | null;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSearchResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mod_versions_api_v1_servers__server_id__mods_catalog__project_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersionsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, mod_project_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    install_mod_api_v1_servers__server_id__mods_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginInstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, mod_project_not_found, mod_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, file_exists, mod_already_installed, mod_already_present */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported, mod_not_installable, mod_too_large, mod_client_only, not_a_mod, server_not_installed, insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch, package_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_mod_updates_api_v1_servers__server_id__mods_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginUpdatesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_mod_api_v1_servers__server_id__mods_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, mod_not_found, mod_project_not_found, mod_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists, mod_up_to_date, mod_mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported, mod_not_from_catalogue, mod_not_installable, mod_too_large, mod_client_only, not_a_mod, invalid_path */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch, package_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_backups_api_v1_servers__server_id__backups_get: {
         parameters: {
             query?: never;
@@ -6314,6 +7231,8 @@ export interface operations {
                 historical?: boolean;
                 /** @description Only versions Paper provides */
                 paper_only?: boolean;
+                /** @description Only versions Fabric provides */
+                fabric_only?: boolean;
                 search?: string | null;
                 /** @description Ignore the cache (falls back to it offline) */
                 refresh?: boolean;

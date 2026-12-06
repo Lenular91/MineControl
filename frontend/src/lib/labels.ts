@@ -5,6 +5,7 @@ type Schemas = components["schemas"];
 export const SOFTWARE_LABELS: Record<Schemas["ServerSoftware"], string> = {
   vanilla: "Vanilla",
   paper: "Paper",
+  fabric: "Fabric",
 };
 
 export const GAMEMODE_LABELS: Record<Schemas["GameMode"], string> = {

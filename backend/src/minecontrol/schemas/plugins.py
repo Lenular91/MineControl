@@ -9,6 +9,7 @@ from minecontrol.services.plugin_catalog import (
     CatalogEntry,
     CatalogProject,
     CatalogVersion,
+    PlayersSide,
     PluginCategory,
     PluginSort,
     SourceResult,
@@ -38,27 +39,35 @@ class PluginOriginResponse(BaseModel):
 
 
 class PluginResponse(BaseModel):
-    file_name: str = Field(description="In plugins/; ends with .jar, or .jar.disabled")
+    file_name: str = Field(
+        description="In plugins/ (Paper) or mods/ (Fabric); ends with .jar, or .jar.disabled"
+    )
     enabled: bool
     size: int
     modified: datetime
-    name: str | None = Field(description="From plugin.yml or paper-plugin.yml")
+    name: str | None = Field(
+        description="From plugin.yml or paper-plugin.yml; a mod's from fabric.mod.json"
+    )
     version: str | None
     description: str | None
     authors: list[str]
     website: str | None
     api_version: str | None
     paper_plugin: bool = Field(description="Described by paper-plugin.yml")
-    depend: list[str] = Field(description="Required plugins")
+    depend: list[str] = Field(description="Required plugins, or mod ids")
     soft_depend: list[str]
     problem: PluginProblem | None = Field(
-        description="invalid_jar, no_descriptor (a library?) or invalid_descriptor"
+        description="invalid_jar, no_descriptor (a library?), invalid_descriptor, "
+        "other_loader (a Forge, NeoForge or Quilt mod)"
     )
     missing_dependencies: list[str] = Field(description="Required, and not enabled")
-    duplicate: bool = Field(description="Another enabled jar has the same plugin name")
+    duplicate: bool = Field(description="Another enabled jar has the same plugin name or mod id")
     origin: PluginOriginResponse | None = Field(
         description="Installed by MineControl from a catalogue; None: added by hand"
     )
+    mod_id: str | None = Field(description="Fabric mod id; None for a plugin")
+    client_only: bool = Field(description="Fabric mod for the players' game: a server ignores it")
+    server_only: bool = Field(description="Fabric mod for servers only: nothing for the players")
 
     @classmethod
     def build(cls, plugin: PluginInfo) -> "PluginResponse":
@@ -80,12 +89,17 @@ class PluginResponse(BaseModel):
             missing_dependencies=plugin.missing_dependencies,
             duplicate=plugin.duplicate,
             origin=None if plugin.origin is None else PluginOriginResponse.build(plugin.origin),
+            mod_id=plugin.mod_id,
+            client_only=plugin.client_only,
+            server_only=plugin.server_only,
         )
 
 
 class ServerPluginsResponse(BaseModel):
     server_id: str
-    supported: bool = Field(description="Paper server; Vanilla has no plugins")
+    supported: bool = Field(
+        description="Plugins: a Paper server; mods: a Fabric server. Vanilla has neither"
+    )
     status: ServerStatus = Field(description="Changes apply at the next start")
     items: list[PluginResponse] = Field(description="By file name")
 
@@ -121,6 +135,7 @@ class CatalogProjectResponse(BaseModel):
     updated: datetime | None
     categories: list[PluginCategory] = Field(description="MineControl's categories")
     created: datetime | None
+    players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -136,6 +151,7 @@ class CatalogProjectResponse(BaseModel):
             updated=project.updated,
             categories=project.categories,
             created=project.created,
+            players=project.players,
         )
 
 
@@ -152,6 +168,7 @@ class CatalogEntryResponse(BaseModel):
     projects: list[CatalogProjectResponse] = Field(
         description="One per source, most downloaded first: versions are read from one of them"
     )
+    players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
 
     @classmethod
     def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
@@ -164,6 +181,7 @@ class CatalogEntryResponse(BaseModel):
             downloads=entry.downloads,
             updated=entry.updated,
             projects=[CatalogProjectResponse.build(project) for project in entry.projects],
+            players=entry.main.players,
         )
 
 
@@ -324,3 +342,10 @@ class PluginUpdatesResponse(BaseModel):
 class PluginUpdateRequest(BaseModel):
     file_name: str = Field(min_length=1, max_length=255, description="The jar in plugins/")
     version_id: str = Field(min_length=1, max_length=100, description="The version to install")
+
+
+class ModPlayersResponse(BaseModel):
+    """What players need of each installed mod, when known."""
+
+    items: dict[str, PlayersSide] = Field(description="By file name; a mod not listed is unknown")
+    error_code: str | None = Field(description="Modrinth could not be asked")

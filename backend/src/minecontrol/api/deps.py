@@ -16,6 +16,7 @@ from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
+from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
@@ -75,6 +76,10 @@ def get_mojang_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> Mo
 
 def get_paper_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PaperCatalog:
     return PaperCatalog(remote)
+
+
+def get_fabric_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> FabricCatalog:
+    return FabricCatalog(remote)
 
 
 def get_runtime_store(request: Request) -> RuntimeStore:

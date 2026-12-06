@@ -5,6 +5,10 @@ keys MineControl manages in ``server.properties`` and, only if the user
 accepted it, ``eula.txt``. The server's ``install_state`` in the database
 follows it (installing, then installed or failed), so the state survives a
 restart; the progress itself lives in memory (single backend worker).
+
+A new Fabric server may also get Fabric API (``services/fabric_api.py``),
+before it is marked installed. Its failure is recorded as a warning and
+never fails the server's installation.
 """
 
 import logging
@@ -20,12 +24,15 @@ from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, InstallState
+from minecontrol.db.models import EventLevel, InstalledPlugin, InstallState, PluginSource, Server
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError
 from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
 from minecontrol.services.events import EventService
+from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
 from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.plugin_catalog import PluginCatalog
+from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
 from minecontrol.services.server_properties import (
     managed_properties,
@@ -64,22 +71,26 @@ class ServerInstaller:
         resolver: Callable[[], ServerJarResolver],
         *,
         system_memory_mb: int,
+        mods: Callable[[], PluginCatalog] | None = None,
         max_workers: int = MAX_PARALLEL_INSTALLS,
     ) -> None:
         self.database = database
         self.layout = layout
         self.client = client
         self.resolver = resolver
+        self.mods = mods  # Modrinth's mods for Fabric, for Fabric API
         self.system_memory_mb = system_memory_mb
         self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="server-install")
         self._lock = threading.Lock()
         self._jobs: dict[str, ServerInstallJob] = {}
         self._cancel: dict[str, threading.Event] = {}
+        self._fabric_api: set[str] = set()
 
     # ------------------------------------------------------------------ public
 
-    def start(self, server_id: str) -> ServerInstallJob:
-        """Install (or reinstall) the server's files in the background."""
+    def start(self, server_id: str, *, fabric_api: bool = False) -> ServerInstallJob:
+        """Install (or reinstall) the server's files in the background; with
+        ``fabric_api``, a Fabric server also gets Fabric API."""
         with self._lock:
             current = self._jobs.get(server_id)
             if current is not None and not current.finished:
@@ -95,12 +106,17 @@ class ServerInstaller:
             )
             self._jobs[server_id] = job
             self._cancel[server_id] = threading.Event()
+            if fabric_api:
+                self._fabric_api.add(server_id)
+            else:
+                self._fabric_api.discard(server_id)
         try:
             with self.database.session() as session:
                 self._servers(session).set_install_state(server_id, InstallState.INSTALLING)
         except Exception:
             with self._lock:
                 del self._jobs[server_id]
+                self._fabric_api.discard(server_id)
             raise
         self._executor.submit(self._run, server_id)
         return job
@@ -175,16 +191,28 @@ class ServerInstaller:
                 server = self._servers(session).get(server_id)
                 software, version = server.software, server.minecraft_version
             jar = self.resolver().resolve(software, version)
-            self._update(server_id, total_bytes=jar.file.size)
             directory = self._directory(server_id)
             install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
+            with self._lock:
+                wants_fabric_api = server_id in self._fabric_api
+                self._fabric_api.discard(server_id)
+            fabric_api: FabricApiInstalled | ServiceError | None = None
+            if jar.fabric is not None and wants_fabric_api:
+                fabric_api = self._install_fabric_api(directory, version, cancel)
             with self.database.session() as session:
                 service = self._servers(session)
                 server = service.get(server_id)
+                if fabric_api is not None:
+                    self._record_fabric_api(session, server, fabric_api)
                 update_properties(directory, managed_properties(server))
                 if server.eula_accepted_at is not None:
                     write_eula(directory)
-                service.set_install_state(server_id, InstallState.INSTALLED, build=jar.build)
+                service.set_install_state(
+                    server_id,
+                    InstallState.INSTALLED,
+                    build=jar.build,
+                    loader_version=jar.fabric.loader_version if jar.fabric else None,
+                )
                 EventService(session).record(
                     EventLevel.INFO,
                     "server.installed",
@@ -207,6 +235,59 @@ class ServerInstaller:
             )
         else:
             self._update(server_id, phase=InstallPhase.DONE)
+
+    def _install_fabric_api(
+        self, directory: Path, version: str, cancel: threading.Event
+    ) -> FabricApiInstalled | ServiceError:
+        """Fabric API in ``mods/``, or why not; cancelling still cancels the whole job."""
+        if self.mods is None:
+            return ServiceError("mods_catalog_unavailable", "No mod catalogue configured.")
+        try:
+            return install_fabric_api(self.mods(), self.client, directory, version, cancel=cancel)
+        except DownloadCancelledError:
+            raise
+        except ServiceError as exc:
+            logger.warning("Fabric API was not installed: %s", exc.code)
+            return exc
+        except Exception:
+            logger.exception("Fabric API was not installed")
+            return ServiceError("install_failed", "The installation failed unexpectedly.")
+
+    @staticmethod
+    def _record_fabric_api(
+        session: Session, server: Server, result: FabricApiInstalled | ServiceError
+    ) -> None:
+        events = EventService(session)
+        if isinstance(result, ServiceError):
+            events.record(
+                EventLevel.WARNING,
+                "mods.fabric_api_failed",
+                f"{server.name} : Fabric API n'a pas pu être installée ({result.code}), "
+                "installez-la depuis l'onglet Mods",
+                server,
+            )
+            return
+        file = result.file
+        session.add(
+            InstalledPlugin(
+                server_id=server.id,
+                source=PluginSource.MODRINTH,
+                project_id=PROJECT_ID,
+                project_name=result.name[:MAX_PROJECT_NAME],
+                version_id=result.version.version_id[:MAX_VERSION_TEXT],
+                version_name=result.version.name[:MAX_VERSION_TEXT],
+                file_name=result.file_name,
+                size_bytes=file.size,
+                algorithm=file.algorithm,
+                digest=file.digest,
+            )
+        )
+        events.record(
+            EventLevel.INFO,
+            "mods.installed",
+            f"{server.name} : mod {result.name} {result.version.name} installé depuis Modrinth",
+            server,
+        )
 
     def _finish(
         self, server_id: str, phase: InstallPhase, code: str | None, message: str | None

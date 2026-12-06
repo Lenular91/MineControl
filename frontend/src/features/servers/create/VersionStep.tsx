@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 
-import { useCatalogVersion, type Catalog, type CatalogVersionDetail } from "@/api/queries";
+import { useCatalogVersion, type Catalog, type CatalogVersion, type CatalogVersionDetail } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,16 @@ const CHANNELS: readonly { value: ChannelFilter; label: string }[] = [
 const SOFTWARE_TEXT: Record<Software, string> = {
   vanilla: "Le serveur officiel de Mojang, sans modification.",
   paper: "Serveur optimisé, compatible avec les plugins Bukkit/Spigot.",
+  fabric: "Le serveur officiel avec le loader Fabric, pour ajouter des mods.",
 };
+
+const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric"];
+
+/** Whether the version list says this software exists for the version (Vanilla always). */
+function offered(version: CatalogVersion | undefined, software: Software): boolean {
+  if (software === "vanilla") return true;
+  return version?.[software] === true;
+}
 
 interface VersionStepProps {
   catalog: Catalog;
@@ -91,10 +100,10 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
           value={form.minecraftVersion}
           onChange={(event) => {
             const version = catalog.versions.find((item) => item.id === event.target.value);
-            // Paper does not cover every version: fall back to Vanilla rather than fail later.
+            // Paper and Fabric do not cover every version: fall back to Vanilla rather than fail later.
             onChange({
               minecraftVersion: event.target.value,
-              ...(version?.paper === true ? {} : { software: "vanilla" }),
+              ...(offered(version, form.software) ? {} : { software: "vanilla" }),
             });
           }}
           className="max-w-xs"
@@ -111,9 +120,9 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Logiciel serveur</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(["vanilla", "paper"] as const).map((software) => {
-            const disabled = software === "paper" && chosen?.paper !== true;
+        <div className="grid gap-3 sm:grid-cols-3">
+          {SOFTWARES.map((software) => {
+            const disabled = !offered(chosen, software);
             return (
               <label
                 key={software}
@@ -144,6 +153,25 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
             );
           })}
         </div>
+        {form.software === "fabric" && (
+          <div className="space-y-1 rounded-lg border p-3">
+            <Label className="items-start leading-normal font-normal">
+              <input
+                type="checkbox"
+                className="mt-1 accent-primary"
+                checked={form.fabricApi}
+                onChange={(event) => {
+                  onChange({ fabricApi: event.target.checked });
+                }}
+              />
+              <span>Installer Fabric API (recommandé)</span>
+            </Label>
+            <p className="pl-6 text-xs text-muted-foreground">
+              La plupart des mods Fabric en ont besoin. Elle est téléchargée depuis Modrinth et vérifiée ; si
+              elle ne peut pas l'être, le serveur est quand même installé.
+            </p>
+          </div>
+        )}
       </fieldset>
 
       <VersionCheck form={form} />

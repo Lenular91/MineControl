@@ -301,3 +301,52 @@ def test_migration_0008_leaves_reliability_off_for_existing_servers(tmp_path: Pa
             False,
         )
     engine.dispose()
+
+
+def test_migration_0009_allows_fabric_and_keeps_everything(tmp_path: Path) -> None:
+    database_file = tmp_path / "old.db"
+    engine = build_engine(database_file, enforce_foreign_keys=False)
+    server_id = "a" * 32
+    with engine.connect() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0008")
+        connection.exec_driver_sql(
+            "INSERT INTO servers (id, name, software, minecraft_version, java_major, "
+            "memory_min_mb, memory_max_mb, port, max_players, gamemode, difficulty, motd, "
+            "install_state, created_at, updated_at, restart_on_crash) VALUES (?, 'Ancien', "
+            "'paper', '26.3', 25, 1024, 2048, 25565, 10, 'survival', 'normal', 'x', "
+            "'installed', '2026-12-05 10:00:00.000000', '2026-12-05 10:00:00.000000', 1)",
+            (server_id,),
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO server_runs (server_id, pid, process_created_at, started_at) "
+            "VALUES (?, 42, 1.5, '2026-12-05 10:00:00.000000')",
+            (server_id,),
+        )
+        connection.commit()
+    engine.dispose()
+
+    migrate_database(database_file, tmp_path / "backups")
+
+    engine = build_engine(database_file)
+    with Session(engine) as session:
+        server = session.scalars(select(Server)).one()
+        assert (server.software, server.restart_on_crash, server.loader_version) == (
+            ServerSoftware.PAPER,
+            True,
+            None,
+        )
+        assert session.scalars(select(ServerRun)).one().server_id == server_id
+        fabric = _server(name="ANCIEN-2", port=25566, software=ServerSoftware.FABRIC)
+        fabric.loader_version = "0.20.1"
+        session.add(fabric)
+        session.commit()
+        session.add(_server(name="ancien", port=25567))  # names stay case-insensitive
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+        session.delete(session.get(Server, server_id))
+        session.commit()  # its runs go with it: the foreign key still cascades
+        assert session.scalars(select(ServerRun)).all() == []
+    engine.dispose()

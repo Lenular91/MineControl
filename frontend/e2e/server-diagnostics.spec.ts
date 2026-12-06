@@ -9,6 +9,7 @@ const SERVER = {
   software: "paper",
   minecraft_version: "26.3",
   software_build: 12,
+  loader_version: null,
   java_major: 25,
   memory_min_mb: 1024,
   memory_max_mb: 2048,

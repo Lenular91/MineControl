@@ -250,13 +250,21 @@ class ServerService:
         return server
 
     def set_install_state(
-        self, server_id: str, state: InstallState, *, build: int | None = None
+        self,
+        server_id: str,
+        state: InstallState,
+        *,
+        build: int | None = None,
+        loader_version: str | None = None,
     ) -> Server:
-        """Installation progress, set by the installer; ``build`` updates Paper's build."""
+        """Installation progress, set by the installer; ``build`` updates Paper's build,
+        ``loader_version`` the Fabric loader installed."""
         server = self.get(server_id)
         server.install_state = state
         if build is not None:
             server.software_build = build
+        if loader_version is not None:
+            server.loader_version = loader_version
         self._commit()
         return server
 

@@ -1,4 +1,5 @@
-"""The plugin catalogue: Modrinth and Hangar, for Paper (ADR 0020).
+"""The plugin catalogue: Modrinth and Hangar, for Paper (ADR 0020); Modrinth's mods
+for Fabric (ADR 0024).
 
 - Modrinth (``api.modrinth.com/v2``): projects of type ``plugin`` for the
   ``paper``, ``spigot`` or ``bukkit`` loaders (Paper runs all three), for the
@@ -16,6 +17,12 @@
 - A plugin published on both sources is shown once (``merge``): projects are
   matched by their name, letters and digits only, case ignored. Each keeps its
   source and id, so versions are still read and installed from one source.
+- Mods (``FABRIC_CATALOG``): Modrinth only, projects of type ``mod`` for the
+  ``fabric`` loader. A mod Modrinth marks ``server_side: unsupported`` only
+  runs in the players' game: it is never listed. What players need is read
+  from both of Modrinth's sides (``players_side``): nothing (server only),
+  optional, required by every player to join, or mostly a mod for the
+  players' game.
 """
 
 import json
@@ -84,6 +91,26 @@ CATEGORY_TAGS: dict[PluginCategory, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class CatalogTarget:
+    """What the catalogue searches: plugins for Paper, or mods for Fabric."""
+
+    noun: str  # in error codes: plugin_project_not_found, mod_project_not_found…
+    software: str  # in messages
+    project_type: str  # Modrinth's
+    loaders: tuple[str, ...]  # Modrinth's
+    sources: tuple[PluginSource, ...]
+    server_side_only: bool = False  # hide what only runs in the players' game
+
+
+PAPER_CATALOG = CatalogTarget(
+    "plugin", "Paper", "plugin", MODRINTH_LOADERS, (PluginSource.MODRINTH, PluginSource.HANGAR)
+)
+FABRIC_CATALOG = CatalogTarget(
+    "mod", "Fabric", "mod", ("fabric",), (PluginSource.MODRINTH,), server_side_only=True
+)
+
+
 def _tags(source: PluginSource, category: PluginCategory) -> tuple[str, ...]:
     modrinth, hangar = CATEGORY_TAGS[category]
     return modrinth if source is PluginSource.MODRINTH else hangar
@@ -92,6 +119,26 @@ def _tags(source: PluginSource, category: PluginCategory) -> tuple[str, ...]:
 def _categories(source: PluginSource, tags: list[str]) -> list[PluginCategory]:
     """MineControl's categories for a source's tags, in a stable order."""
     return [category for category in PluginCategory if set(_tags(source, category)) & set(tags)]
+
+
+class PlayersSide(StrEnum):
+    """What a Fabric mod asks of the players, from Modrinth's client and server sides."""
+
+    SERVER_ONLY = "server_only"  # client: unsupported
+    OPTIONAL = "optional"  # client: optional; players choose
+    REQUIRED = "required"  # client and server: required; every player must have it to join
+    PLAYERS_FIRST = "players_first"  # client: required, server: optional; a players' mod
+    UNKNOWN = "unknown"
+
+
+def players_side(client_side: str | None, server_side: str | None) -> PlayersSide:
+    if client_side == "unsupported":
+        return PlayersSide.SERVER_ONLY
+    if client_side == "optional":
+        return PlayersSide.OPTIONAL
+    if client_side == "required":
+        return PlayersSide.REQUIRED if server_side == "required" else PlayersSide.PLAYERS_FIRST
+    return PlayersSide.UNKNOWN
 
 
 class PluginSort(StrEnum):
@@ -137,6 +184,7 @@ class CatalogProject:
     updated: datetime | None
     categories: list[PluginCategory] = field(default_factory=list)
     created: datetime | None = None
+    players: PlayersSide = PlayersSide.UNKNOWN  # mods only
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,15 +224,19 @@ class CatalogVersion:
     dependencies: list[CatalogDependency]  # required ones only
 
 
-def page_url(source: PluginSource, project_id: str, owner: str | None = None) -> str:
+def page_url(
+    source: PluginSource, project_id: str, owner: str | None = None, project_type: str = "plugin"
+) -> str:
     if source is PluginSource.MODRINTH:
-        return f"https://modrinth.com/plugin/{quote(project_id)}"
+        return f"https://modrinth.com/{project_type}/{quote(project_id)}"
     return f"https://hangar.papermc.io/{quote(owner or '')}/{quote(project_id)}"
 
 
-def check_project_id(project_id: str) -> str:
+def check_project_id(project_id: str, target: CatalogTarget = PAPER_CATALOG) -> str:
     if not PROJECT_ID.fullmatch(project_id):
-        raise NotFoundError("plugin_project_not_found", f"No plugin {project_id[:64]!r}.")
+        raise NotFoundError(
+            f"{target.noun}_project_not_found", f"No {target.noun} {project_id[:64]!r}."
+        )
     return project_id
 
 
@@ -219,6 +271,8 @@ class _ModrinthHit(BaseModel):
     date_modified: datetime | None = None
     date_created: datetime | None = None
     categories: list[str] = []
+    client_side: str | None = None  # required, optional, unsupported, unknown
+    server_side: str | None = None
 
 
 class _ModrinthSearch(BaseModel):
@@ -259,6 +313,8 @@ class _ModrinthVersion(BaseModel):
 class _ModrinthProject(BaseModel):
     id: str
     title: str
+    client_side: str | None = None
+    server_side: str | None = None
 
 
 class _HangarNamespace(BaseModel):
@@ -438,12 +494,14 @@ class _Search:
 
 
 class PluginCatalog:
-    def __init__(self, remote: RemoteJson) -> None:
+    def __init__(self, remote: RemoteJson, target: CatalogTarget = PAPER_CATALOG) -> None:
         self.remote = remote
+        self.target = target
 
     def _get(self, url: str, project_id: str | None = None) -> Any:
+        noun = self.target.noun
         missing = NotFoundError(
-            "plugin_project_not_found", f"No plugin {project_id or ''!r} in this source."
+            f"{noun}_project_not_found", f"No {noun} {project_id or ''!r} in this source."
         )
         return self.remote.fetch(url, missing=missing)
 
@@ -464,6 +522,8 @@ class PluginCatalog:
         search = _Search(query, minecraft_version, offset, category, sort or default_sort(query))
         results: list[SourceResult] = []
         for source in sources:
+            if source not in self.target.sources:
+                continue
             if category is not None and not _tags(source, category):
                 results.append(SourceResult(source, skipped=True))
                 continue
@@ -476,11 +536,14 @@ class PluginCatalog:
         return results
 
     def _search_modrinth(self, search: _Search) -> SourceResult:
+        target = self.target
         facets = [
-            ["project_type:plugin"],
-            [f"categories:{loader}" for loader in MODRINTH_LOADERS],
+            [f"project_type:{target.project_type}"],
+            [f"categories:{loader}" for loader in target.loaders],
             [f"versions:{search.version}"],
         ]
+        if target.server_side_only:
+            facets.append(["server_side!=unsupported"])
         if search.category is not None:
             tags = _tags(PluginSource.MODRINTH, search.category)
             facets.append([f"categories:{tag}" for tag in tags])
@@ -505,13 +568,23 @@ class PluginCatalog:
                 author=hit.author,
                 downloads=hit.downloads,
                 icon_url=_icon(hit.icon_url),
-                page_url=page_url(PluginSource.MODRINTH, hit.slug or hit.project_id),
+                page_url=page_url(
+                    PluginSource.MODRINTH,
+                    hit.slug or hit.project_id,
+                    project_type=target.project_type,
+                ),
                 updated=hit.date_modified,
                 created=hit.date_created,
                 categories=_categories(PluginSource.MODRINTH, hit.categories),
+                players=(
+                    players_side(hit.client_side, hit.server_side)
+                    if target.server_side_only
+                    else PlayersSide.UNKNOWN
+                ),
             )
             for hit in data.hits
             if PROJECT_ID.fullmatch(hit.project_id)
+            and not (target.server_side_only and hit.server_side == "unsupported")
         ]
         return SourceResult(PluginSource.MODRINTH, projects, data.total_hits)
 
@@ -561,15 +634,20 @@ class PluginCatalog:
     def versions(
         self, source: PluginSource, project_id: str, minecraft_version: str
     ) -> list[CatalogVersion]:
-        """Versions for Paper and this Minecraft version, newest first."""
-        check_project_id(project_id)
+        """Versions for the target's software and this Minecraft version, newest first."""
+        check_project_id(project_id, self.target)
+        if source not in self.target.sources:
+            raise NotFoundError(
+                f"{self.target.noun}_project_not_found",
+                f"No {self.target.noun} {project_id!r} in {source.value}.",
+            )
         if source is PluginSource.MODRINTH:
             return self._modrinth_versions(project_id, minecraft_version)
         return self._hangar_versions(project_id, minecraft_version)
 
     def _modrinth_versions(self, project_id: str, version: str) -> list[CatalogVersion]:
         params = {
-            "loaders": json.dumps(list(MODRINTH_LOADERS)),
+            "loaders": json.dumps(list(self.target.loaders)),
             "game_versions": json.dumps([version]),
             "include_changelog": "false",
         }
@@ -591,14 +669,23 @@ class PluginCatalog:
         return sorted(versions, key=lambda item: item.published, reverse=True)
 
     def _modrinth_names(self, project_ids: set[str]) -> dict[str, str]:
+        return {project.id: project.title for project in self._modrinth_projects(project_ids)}
+
+    def _modrinth_projects(self, project_ids: set[str]) -> list[_ModrinthProject]:
         ids = sorted(project_id for project_id in project_ids if PROJECT_ID.fullmatch(project_id))
         if not ids:
-            return {}
+            return []
         raw = self._get(f"{MODRINTH_API}/projects?{urlencode({'ids': json.dumps(ids)})}")
         if not isinstance(raw, list):
-            return {}
-        projects = [_parse(_ModrinthProject, item, PluginSource.MODRINTH) for item in raw]
-        return {project.id: project.title for project in projects}
+            return []
+        return [_parse(_ModrinthProject, item, PluginSource.MODRINTH) for item in raw]
+
+    def players(self, project_ids: set[str]) -> dict[str, PlayersSide]:
+        """What each Modrinth mod asks of the players, in one request."""
+        return {
+            project.id: players_side(project.client_side, project.server_side)
+            for project in self._modrinth_projects(project_ids)
+        }
 
     @staticmethod
     def _modrinth_version(item: _ModrinthVersion, names: dict[str, str]) -> CatalogVersion:

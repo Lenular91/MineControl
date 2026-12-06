@@ -4,6 +4,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_catalog import Mojang
+from test_fabric import Fabric
 from test_java_selection import install_fake_runtime
 from test_paper import Paper, _build
 
@@ -12,11 +13,12 @@ from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
 
 class Sources:
-    """Mojang and Paper behind one fake transport."""
+    """Mojang, Paper and Fabric behind one fake transport."""
 
     def __init__(self) -> None:
         self.mojang = Mojang()
         self.paper = Paper()
+        self.fabric = Fabric()
         # The Paper fake lists versions that also exist in the Mojang fake.
         self.paper.documents[API_URL] = {"versions": {"26.3": ["26.3"], "1.18": ["1.18"]}}
         self.paper.documents[f"{API_URL}/versions/1.18"] = {
@@ -35,6 +37,8 @@ class Sources:
             )
         if request.url.host == "fill.papermc.io":
             return self.paper(request)
+        if request.url.host == "meta.fabricmc.net":
+            return self.fabric(request)
         return self.mojang(request)
 
 
@@ -58,6 +62,7 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
     assert (body["latest_release"], body["latest_snapshot"]) == ("26.3", "26.4-rc-1")
     assert body["mojang"]["available"] and not body["mojang"]["stale"]
     assert body["paper"]["available"]
+    assert body["fabric"]["available"]
     first = body["versions"][0]
     assert first == {
         "id": "26.4-rc-1",
@@ -66,9 +71,12 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
         "historical": False,
         "log4shell": False,
         "paper": False,
+        "fabric": True,
     }
     paper = {version["id"] for version in body["versions"] if version["paper"]}
     assert paper == {"26.3", "1.18"}
+    fabric = {version["id"] for version in body["versions"] if version["fabric"]}
+    assert fabric == {"26.4-rc-1", "26.3", "1.18"}
 
 
 @pytest.mark.parametrize(
@@ -77,6 +85,7 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
         ({"channel": "release"}, ["26.3", "1.18.1", "1.18", "1.8", "1.6.4", "1.2.5"]),
         ({"channel": "release", "historical": False}, ["26.3", "1.18.1", "1.18", "1.8"]),
         ({"paper_only": True}, ["26.3", "1.18"]),
+        ({"fabric_only": True, "channel": "release"}, ["26.3", "1.18"]),
         ({"search": " 1.18 "}, ["1.18.1", "1.18.1-rc3", "1.18"]),
         ({"search": "shareware"}, ["3D Shareware v1.34"]),
     ],
@@ -141,6 +150,11 @@ def test_version_with_paper_build(client: TestClient, sources: Sources) -> None:
     assert body["paper"]["availability"] == "available"
     assert body["paper"]["support"] == "supported"
     assert body["paper"]["build"]["number"] == 271
+    assert body["fabric"] == {
+        "availability": "available",
+        "loader_version": "0.20.1",
+        "libraries": 4,
+    }
     assert body["warnings"] == []
 
 
@@ -172,6 +186,7 @@ def test_historical_version(client: TestClient, sources: Sources) -> None:
 
     assert body["warnings"] == ["historical"]
     assert body["java_major"] == 8
+    assert body["fabric"]["availability"] == "unavailable"
 
 
 def test_paper_down_on_detail(client: TestClient, sources: Sources) -> None:
@@ -229,3 +244,16 @@ def test_java_requirement_with_an_installed_runtime(client: TestClient, sources:
         "runtime_id": "temurin-jdk8u514-b01-x64",
     }
     assert body["paper_java"] is None  # Paper does not provide 1.2.5
+
+
+def test_fabric_down_keeps_everything_else(client: TestClient, sources: Sources) -> None:
+    sources.fabric.online = False
+
+    listed = client.get("/api/v1/catalog/versions").json()
+    detail = client.get("/api/v1/catalog/versions/26.3").json()
+
+    assert listed["fabric"] == {"available": False, "fetched_at": None, "stale": False}
+    assert {version["fabric"] for version in listed["versions"]} == {None}
+    assert listed["total"] == 14
+    assert detail["fabric"]["availability"] == "unknown"
+    assert detail["paper"]["availability"] == "available"

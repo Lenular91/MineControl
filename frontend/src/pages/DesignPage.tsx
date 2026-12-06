@@ -38,6 +38,7 @@ const COLORS: { name: string; className: string; role: string }[] = [
   { name: "chart-2", className: "bg-chart-2", role: "Série 2 des graphiques" },
   { name: "block-vanilla", className: "bg-(--block-vanilla)", role: "Bloc d'un serveur Vanilla" },
   { name: "block-paper", className: "bg-(--block-paper)", role: "Bloc d'un serveur Paper" },
+  { name: "block-fabric", className: "bg-(--block-fabric)", role: "Bloc d'un serveur Fabric" },
 ];
 
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
@@ -48,6 +49,7 @@ const SAMPLE_SERVER: ServerItem = {
   software: "paper",
   minecraft_version: "26.3",
   software_build: 1,
+  loader_version: null,
   java_major: 25,
   memory_min_mb: 1024,
   memory_max_mb: 2048,

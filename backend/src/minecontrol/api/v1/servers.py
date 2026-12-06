@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from minecontrol.api.deps import (
     get_event_service,
+    get_fabric_catalog,
     get_java_selector,
     get_lifecycle,
     get_mojang_catalog,
@@ -12,6 +13,7 @@ from minecontrol.api.deps import (
     get_server_management,
     get_server_service,
 )
+from minecontrol.db.models import ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
     EulaRequest,
@@ -28,6 +30,7 @@ from minecontrol.schemas.servers import (
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, EventService
+from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle
 from minecontrol.services.paper import PaperCatalog
@@ -104,10 +107,11 @@ def create_server(
     service: Annotated[ServerService, Depends(get_server_service)],
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
-    server = ServerCreation(service, mojang, paper, java).create(
+    server = ServerCreation(service, mojang, paper, fabric, java).create(
         NewServer(
             name=request.name,
             software=request.software,
@@ -124,7 +128,9 @@ def create_server(
             accept_eula=request.accept_eula,
         )
     )
-    installer.start(server.id)
+    installer.start(
+        server.id, fabric_api=request.fabric_api and server.software is ServerSoftware.FABRIC
+    )
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED)
 

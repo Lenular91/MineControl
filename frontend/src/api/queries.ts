@@ -686,20 +686,30 @@ export type PluginVersion = components["schemas"]["CatalogVersionResponse"];
 export type PluginInstalled = components["schemas"]["PluginInstallResponse"];
 export type PluginUpdates = components["schemas"]["PluginUpdatesResponse"];
 export type PluginUpdate = components["schemas"]["PluginUpdateResponse"];
+export type PlayersSide = components["schemas"]["PlayersSide"];
+export type ModPlayers = components["schemas"]["ModPlayersResponse"];
 
-function pluginsUrl(serverId: string, suffix = "", params: Record<string, string> = {}): `/api/${string}` {
+/** A Paper server's plugins, or a Fabric server's mods: the same API under another path (ADR 0024). */
+export type AddonKind = "plugins" | "mods";
+
+function pluginsUrl(
+  serverId: string,
+  suffix = "",
+  params: Record<string, string> = {},
+  kind: AddonKind = "plugins",
+): `/api/${string}` {
   const query = new URLSearchParams(params).toString();
-  return `/api/v1/servers/${serverId}/plugins${suffix}${query ? `?${query}` : ""}`;
+  return `/api/v1/servers/${serverId}/${kind}${suffix}${query ? `?${query}` : ""}`;
 }
 
-function serverPluginsKey(serverId: string) {
-  return ["server-plugins", serverId];
+function serverPluginsKey(serverId: string, kind: AddonKind) {
+  return [`server-${kind}`, serverId];
 }
 
-export function useServerPlugins(serverId: string) {
+export function useServerPlugins(serverId: string, kind: AddonKind = "plugins") {
   return useQuery({
-    queryKey: serverPluginsKey(serverId),
-    queryFn: ({ signal }) => getJson<ServerPlugins>(pluginsUrl(serverId), signal),
+    queryKey: serverPluginsKey(serverId, kind),
+    queryFn: ({ signal }) => getJson<ServerPlugins>(pluginsUrl(serverId, "", {}, kind), signal),
   });
 }
 
@@ -712,15 +722,15 @@ export interface PluginSearchParams {
 }
 
 /** A catalogue search, made only when asked (the sources limit their request rate). */
-export function usePluginSearch(serverId: string, search: PluginSearchParams | null) {
+export function usePluginSearch(serverId: string, search: PluginSearchParams | null, kind: AddonKind = "plugins") {
   return useQuery({
-    queryKey: ["plugin-search", serverId, search],
+    queryKey: [`${kind}-search`, serverId, search],
     queryFn: ({ signal }) => {
       const params: Record<string, string> = { query: search?.query ?? "", offset: String(search?.offset ?? 0) };
       if (search?.source) params.source = search.source;
       if (search?.category) params.category = search.category;
       if (search?.sort) params.sort = search.sort;
-      return getJson<PluginSearch>(pluginsUrl(serverId, "/catalog", params), signal);
+      return getJson<PluginSearch>(pluginsUrl(serverId, "/catalog", params, kind), signal);
     },
     enabled: search !== null,
     staleTime: 5 * 60_000,
@@ -728,78 +738,97 @@ export function usePluginSearch(serverId: string, search: PluginSearchParams | n
   });
 }
 
-export function usePluginVersions(serverId: string, project: { source: PluginSource; project_id: string } | null) {
+export function usePluginVersions(
+  serverId: string,
+  project: { source: PluginSource; project_id: string } | null,
+  kind: AddonKind = "plugins",
+) {
+  const id = encodeURIComponent(project?.project_id ?? "");
+  // Mods come from Modrinth only: their path names no source.
+  const path = kind === "mods" ? `/catalog/${id}/versions` : `/catalog/${project?.source ?? "modrinth"}/${id}/versions`;
   return useQuery({
-    queryKey: ["plugin-versions", serverId, project?.source, project?.project_id],
-    queryFn: ({ signal }) =>
-      getJson<PluginVersions>(
-        pluginsUrl(serverId, `/catalog/${project?.source ?? "modrinth"}/${encodeURIComponent(project?.project_id ?? "")}/versions`),
-        signal,
-      ),
+    queryKey: [`${kind}-versions`, serverId, project?.source, project?.project_id],
+    queryFn: ({ signal }) => getJson<PluginVersions>(pluginsUrl(serverId, path, {}, kind), signal),
     enabled: project !== null,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
 }
 
-function updatesKey(serverId: string) {
-  return ["plugin-updates", serverId];
+function updatesKey(serverId: string, kind: AddonKind) {
+  return [`${kind}-updates`, serverId];
 }
 
 /** Update check, on demand only: nothing is ever updated without the user. */
-export function usePluginUpdates(serverId: string, enabled: boolean) {
+export function usePluginUpdates(serverId: string, enabled: boolean, kind: AddonKind = "plugins") {
   return useQuery({
-    queryKey: updatesKey(serverId),
-    queryFn: ({ signal }) => getJson<PluginUpdates>(pluginsUrl(serverId, "/updates"), signal),
+    queryKey: updatesKey(serverId, kind),
+    queryFn: ({ signal }) => getJson<PluginUpdates>(pluginsUrl(serverId, "/updates", {}, kind), signal),
     enabled,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 }
 
+function modPlayersKey(serverId: string) {
+  return ["mods-players", serverId];
+}
+
+/** What players need of each installed mod (Modrinth asked once, kept a while). */
+export function useModPlayers(serverId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: modPlayersKey(serverId),
+    queryFn: ({ signal }) => getJson<ModPlayers>(pluginsUrl(serverId, "/players", {}, "mods"), signal),
+    enabled,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 /** Changes answer with the new list: shown at once, events and updates refreshed. */
-function usePluginsChanged(serverId: string) {
+function usePluginsChanged(serverId: string, kind: AddonKind) {
   const queryClient = useQueryClient();
   return (list: ServerPlugins) => {
-    queryClient.setQueryData(serverPluginsKey(serverId), list);
-    void queryClient.invalidateQueries({ queryKey: updatesKey(serverId) });
+    queryClient.setQueryData(serverPluginsKey(serverId, kind), list);
+    void queryClient.invalidateQueries({ queryKey: updatesKey(serverId, kind) });
+    void queryClient.invalidateQueries({ queryKey: modPlayersKey(serverId) });
     void queryClient.invalidateQueries({ queryKey: ["events"] });
   };
 }
 
-export function useSetPluginEnabled(serverId: string) {
-  const changed = usePluginsChanged(serverId);
+export function useSetPluginEnabled(serverId: string, kind: AddonKind = "plugins") {
+  const changed = usePluginsChanged(serverId, kind);
   return useMutation({
     mutationFn: (request: { file_name: string; enabled: boolean }) =>
-      sendJson<ServerPlugins>("PUT", pluginsUrl(serverId, "/state"), request),
+      sendJson<ServerPlugins>("PUT", pluginsUrl(serverId, "/state", {}, kind), request),
     onSuccess: changed,
   });
 }
 
 /** Destructive: confirmed by the jar's name. Its settings folder stays. */
-export function useDeletePlugin(serverId: string) {
-  const changed = usePluginsChanged(serverId);
+export function useDeletePlugin(serverId: string, kind: AddonKind = "plugins") {
+  const changed = usePluginsChanged(serverId, kind);
   return useMutation({
     mutationFn: (fileName: string) =>
-      sendJson<ServerPlugins>("DELETE", pluginsUrl(serverId, "", { file: fileName, confirm: fileName })),
+      sendJson<ServerPlugins>("DELETE", pluginsUrl(serverId, "", { file: fileName, confirm: fileName }, kind)),
     onSuccess: changed,
   });
 }
 
-export function useInstallPlugin(serverId: string) {
-  const changed = usePluginsChanged(serverId);
+export function useInstallPlugin(serverId: string, kind: AddonKind = "plugins") {
+  const changed = usePluginsChanged(serverId, kind);
   return useMutation({
     mutationFn: (request: { source: PluginSource; project_id: string; version_id: string }) =>
-      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/install"), request),
+      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/install", {}, kind), request),
     onSuccess: changed,
   });
 }
 
-export function useUpdatePlugin(serverId: string) {
-  const changed = usePluginsChanged(serverId);
+export function useUpdatePlugin(serverId: string, kind: AddonKind = "plugins") {
+  const changed = usePluginsChanged(serverId, kind);
   return useMutation({
     mutationFn: (request: { file_name: string; version_id: string }) =>
-      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/update"), request),
+      sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/update", {}, kind), request),
     onSuccess: changed,
   });
 }

@@ -28,6 +28,7 @@ from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
+from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
@@ -36,6 +37,7 @@ from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.players import ConsolePlayers, PlayerProbe
+from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_files import ServerJarResolver
@@ -87,8 +89,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database,
         layout,
         http_client,
-        lambda: ServerJarResolver(MojangCatalog(app.state.remote), PaperCatalog(app.state.remote)),
+        lambda: ServerJarResolver(
+            MojangCatalog(app.state.remote),
+            PaperCatalog(app.state.remote),
+            FabricCatalog(app.state.remote),
+        ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
+        mods=lambda: PluginCatalog(app.state.remote, FABRIC_CATALOG),
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions

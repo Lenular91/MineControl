@@ -24,6 +24,9 @@ class CatalogVersion(BaseModel):
     historical: bool = Field(description="Released before 1.8")
     log4shell: bool = Field(description="Ships a Log4j vulnerable to Log4Shell")
     paper: bool | None = Field(description="Paper available; null when Paper could not be reached")
+    fabric: bool | None = Field(
+        description="Fabric available; null when Fabric could not be reached"
+    )
 
 
 class CatalogResponse(BaseModel):
@@ -33,6 +36,7 @@ class CatalogResponse(BaseModel):
     latest_snapshot: str | None
     mojang: SourceStatus
     paper: SourceStatus
+    fabric: SourceStatus
 
 
 class VanillaServer(BaseModel):
@@ -63,6 +67,18 @@ class PaperServer(BaseModel):
     experimental_builds: int = Field(ge=0)
 
 
+class FabricAvailability(StrEnum):
+    AVAILABLE = "available"
+    UNAVAILABLE = "unavailable"  # Fabric does not cover this version
+    UNKNOWN = "unknown"  # Fabric could not be reached
+
+
+class FabricServerInfo(BaseModel):
+    availability: FabricAvailability
+    loader_version: str | None = Field(description="Latest stable loader, installed with it")
+    libraries: int = Field(ge=0, description="Libraries downloaded with the Vanilla server")
+
+
 class JavaRequirement(BaseModel):
     """The Java a server of this version would run on (MineControl's own runtimes only)."""
 
@@ -84,7 +100,8 @@ class CatalogVersionDetail(BaseModel):
     java_major: int = Field(description="Java version required by Mojang's server", examples=[25])
     vanilla: VanillaServer
     paper: PaperServer
-    java: JavaRequirement = Field(description="For a Vanilla server")
+    fabric: FabricServerInfo
+    java: JavaRequirement = Field(description="For a Vanilla or Fabric server")
     paper_java: JavaRequirement | None = Field(
         description="For a Paper server, when Paper is available"
     )

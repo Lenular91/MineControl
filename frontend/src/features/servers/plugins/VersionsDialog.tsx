@@ -7,6 +7,8 @@ import { usePluginVersions, type CatalogEntry, type CatalogProject, type PluginV
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Addon } from "@/features/servers/plugins/addons";
+import { PlayersNote } from "@/features/servers/plugins/PlayersBadge";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { CHANNEL_LABELS, SOURCE_LABELS, formatDownloads } from "@/features/servers/plugins/pluginLabels";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -66,19 +68,21 @@ function VersionRow({
 }
 
 function VersionList({
+  addon,
   serverId,
   project,
   installed,
   pending,
   onInstall,
 }: {
+  addon: Addon;
   serverId: string;
   project: CatalogProject;
   installed: boolean;
   pending: boolean;
   onInstall: (version: PluginVersion) => void;
 }) {
-  const versions = usePluginVersions(serverId, project);
+  const versions = usePluginVersions(serverId, project, addon.kind);
   if (versions.isPending) {
     return (
       <div className="space-y-2" aria-busy="true" aria-label="Chargement des versions">
@@ -98,7 +102,8 @@ function VersionList({
   if (items.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Aucune version pour Paper {versions.data.minecraft_version} dans {SOURCE_LABELS[project.source]}.
+        Aucune version pour {addon.softwareLabel} {versions.data.minecraft_version} dans{" "}
+        {SOURCE_LABELS[project.source]}.
       </p>
     );
   }
@@ -127,6 +132,7 @@ function VersionList({
 }
 
 interface VersionsDialogProps {
+  addon: Addon;
   serverId: string;
   entry: CatalogEntry;
   installed: boolean;
@@ -135,8 +141,8 @@ interface VersionsDialogProps {
   onClose: () => void;
 }
 
-/** A catalogue plugin's versions for this server, from the source the user picks. */
-export function VersionsDialog({ serverId, entry, installed, pending, onInstall, onClose }: VersionsDialogProps) {
+/** A catalogue plugin's (or mod's) versions for this server, from the source the user picks. */
+export function VersionsDialog({ addon, serverId, entry, installed, pending, onInstall, onClose }: VersionsDialogProps) {
   const [chosen, setChosen] = useState(0);
   // No Radix trigger here: give the focus back to what had it, if still there.
   const [returnTo] = useState(() => document.activeElement);
@@ -201,8 +207,10 @@ export function VersionsDialog({ serverId, entry, installed, pending, onInstall,
               Page sur {SOURCE_LABELS[project.source]} <ExternalLink className="size-3.5" aria-hidden />
             </a>
           </div>
+          <PlayersNote side={entry.players} />
           <VersionList
             key={project.source}
+            addon={addon}
             serverId={serverId}
             project={project}
             installed={installed}

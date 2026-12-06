@@ -113,4 +113,13 @@
   - [x] 4. Démarrage des serveurs choisis avec MineControl, un par un
   - [x] 5. Carte « Fiabilité », comptes à rebours sur la page serveur, notifications
   - [x] 6. Documentation et ADR 0023
-- [ ] Plus tard : mods et modpacks (Fabric, NeoForge, Forge), une fois le Vanilla optimisé et propre
+- [x] **Phase 17 : Serveurs Fabric et mods** (branche `phase-17/fabric`) ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md))
+  - [x] 1. Versions couvertes par Fabric dans le catalogue, dernier loader stable
+  - [x] 2. Installation d'un serveur Fabric : bibliothèques vérifiées, `server.jar` écrit par MineControl, migration `0009`
+  - [x] 3. Mods installés : `fabric.mod.json`, jars imbriqués, activation, suppression confirmée
+  - [x] 4. Catalogue Modrinth des mods qui tournent sur un serveur, installation vérifiée, mises à jour proposées
+  - [x] 5. Fabric API installée avec le serveur, sans jamais bloquer sa création
+  - [x] 6. Fabric dans l'assistant de création, case Fabric API cochée par défaut
+  - [x] 7. Onglet Mods des serveurs Fabric
+  - [x] 8. Documentation et ADR 0024
+- [ ] Plus tard : NeoForge, Forge et modpacks

@@ -2,7 +2,7 @@ import { ArrowUpCircle, Puzzle, Power, PowerOff, Search, Trash2, TriangleAlert }
 import { useId, useState } from "react";
 
 import { codeMessage } from "@/api/client";
-import type { PluginItem, PluginUpdate } from "@/api/queries";
+import type { PlayersSide, PluginItem, PluginUpdate } from "@/api/queries";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { EmptyState } from "@/components/states/EmptyState";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FilterChip } from "@/features/servers/plugins/FilterChip";
+import { PlayersBadge } from "@/features/servers/plugins/PlayersBadge";
+import type { Addon } from "@/features/servers/plugins/addons";
 import { CHANNEL_LABELS, SOURCE_LABELS, pluginWarnings } from "@/features/servers/plugins/pluginLabels";
 import { formatBytes } from "@/lib/format";
 
@@ -28,7 +30,7 @@ const FILTER_LABELS: Record<Filter, string> = {
 // Shown even when empty: the others only once something matches.
 const ALWAYS_SHOWN: Filter[] = ["all", "enabled", "disabled"];
 
-function matches(filter: Filter, plugin: PluginItem, updates: Map<string, PluginUpdate>): boolean {
+function matches(filter: Filter, plugin: PluginItem, updates: Map<string, PluginUpdate>, addon: Addon): boolean {
   switch (filter) {
     case "all":
       return true;
@@ -39,7 +41,7 @@ function matches(filter: Filter, plugin: PluginItem, updates: Map<string, Plugin
     case "updates":
       return Boolean(updates.get(plugin.file_name)?.latest);
     case "problems":
-      return pluginWarnings(plugin).length > 0;
+      return pluginWarnings(plugin, addon).length > 0;
   }
 }
 
@@ -49,12 +51,14 @@ function simplify(text: string): string {
 }
 
 function DeletePanel({
+  addon,
   plugin,
   pending,
   failure,
   onDelete,
   onCancel,
 }: {
+  addon: Addon;
   plugin: PluginItem;
   pending: boolean;
   failure: unknown;
@@ -71,8 +75,8 @@ function DeletePanel({
       onCancel={onCancel}
     >
       <p>
-        Supprimer « {plugin.file_name} » ? Son dossier de réglages reste dans plugins/. Le fichier ne pourra pas être
-        récupéré, sauf depuis une sauvegarde.
+        Supprimer « {plugin.file_name} » ? {addon.settingsKept} Le fichier ne pourra pas être récupéré, sauf depuis
+        une sauvegarde.
       </p>
     </ConfirmDialog>
   );
@@ -119,8 +123,11 @@ function UpdateLine({
 }
 
 interface InstalledPluginsProps {
+  addon: Addon;
   plugins: PluginItem[];
   updates: Map<string, PluginUpdate>;
+  /** Mods: what players need of each, by file name, when known. */
+  players?: Partial<Record<string, PlayersSide>> | undefined;
   action: PluginAction;
   pending: boolean;
   /** Why the last action failed: shown in its confirmation. */
@@ -131,10 +138,12 @@ interface InstalledPluginsProps {
   onUpdate: (plugin: PluginItem, versionId: string) => void;
 }
 
-/** The jars in plugins/: what they are, where they come from, and what is wrong with them. */
+/** The jars in plugins/ or mods/: what they are, where they come from, and what is wrong with them. */
 export function InstalledPlugins({
+  addon,
   plugins,
   updates,
+  players = {},
   action,
   pending,
   failure,
@@ -148,15 +157,15 @@ export function InstalledPlugins({
   const [chosen, setChosen] = useState<Filter>("all");
   if (plugins.length === 0) {
     return (
-      <EmptyState icon={Puzzle} title="Aucun plugin">
-        Cherchez-en un dans le catalogue, ou envoyez un .jar dans le dossier plugins depuis la section Fichiers.
+      <EmptyState icon={Puzzle} title={`Aucun ${addon.noun}`}>
+        Cherchez-en un dans le catalogue, ou envoyez un .jar dans le dossier {addon.folder} depuis la section Fichiers.
       </EmptyState>
     );
   }
   const counts = Object.fromEntries(
     (Object.keys(FILTER_LABELS) as Filter[]).map((name) => [
       name,
-      plugins.filter((plugin) => matches(name, plugin, updates)).length,
+      plugins.filter((plugin) => matches(name, plugin, updates, addon)).length,
     ]),
   ) as Record<Filter, number>;
   const shown = (Object.keys(FILTER_LABELS) as Filter[]).filter(
@@ -167,7 +176,7 @@ export function InstalledPlugins({
   const wanted = simplify(text);
   const visible = plugins.filter(
     (plugin) =>
-      matches(filter, plugin, updates) &&
+      matches(filter, plugin, updates, addon) &&
       (wanted === "" || simplify(`${plugin.name ?? ""} ${plugin.file_name}`).includes(wanted)),
   );
   return (
@@ -175,7 +184,7 @@ export function InstalledPlugins({
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <Label htmlFor={searchId} className="sr-only">
-            Filtrer les plugins installés
+            Filtrer les {addon.plural} installés
           </Label>
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
@@ -205,7 +214,7 @@ export function InstalledPlugins({
         </div>
       </div>
       {visible.length === 0 ? (
-        <EmptyState icon={Search} title="Aucun plugin ne correspond">
+        <EmptyState icon={Search} title={`Aucun ${addon.noun} ne correspond`}>
           <Button
             type="button"
             variant="outline"
@@ -219,10 +228,10 @@ export function InstalledPlugins({
           </Button>
         </EmptyState>
       ) : (
-        <ul className="divide-y rounded-md border" aria-label="Plugins installés">
+        <ul className="divide-y rounded-md border" aria-label={`${addon.title} installés`}>
           {visible.map((plugin) => {
             const title = plugin.name ?? plugin.file_name;
-            const warnings = pluginWarnings(plugin);
+            const warnings = pluginWarnings(plugin, addon);
             const update = updates.get(plugin.file_name);
             const deleting = action?.kind === "delete" && action.fileName === plugin.file_name;
             return (
@@ -240,6 +249,7 @@ export function InstalledPlugins({
                         </Badge>
                       )}
                       {!plugin.enabled && <Badge variant="secondary">Désactivé</Badge>}
+                      <PlayersBadge side={players[plugin.file_name]} />
                     </div>
                     <p className="truncate text-xs text-muted-foreground" title={plugin.file_name}>
                       {plugin.file_name} · {formatBytes(plugin.size)}
@@ -297,6 +307,7 @@ export function InstalledPlugins({
                 )}
                 {deleting && (
                   <DeletePanel
+                    addon={addon}
                     plugin={plugin}
                     pending={pending}
                     failure={failure}
