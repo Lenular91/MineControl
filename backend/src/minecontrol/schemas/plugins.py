@@ -132,6 +132,7 @@ class CatalogProjectResponse(BaseModel):
     updated: datetime | None
     categories: list[PluginCategory] = Field(description="MineControl's categories")
     created: datetime | None
+    players_need: bool = Field(description="A mod every player must install too")
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -147,6 +148,7 @@ class CatalogProjectResponse(BaseModel):
             updated=project.updated,
             categories=project.categories,
             created=project.created,
+            players_need=project.players_need,
         )
 
 
@@ -163,6 +165,7 @@ class CatalogEntryResponse(BaseModel):
     projects: list[CatalogProjectResponse] = Field(
         description="One per source, most downloaded first: versions are read from one of them"
     )
+    players_need: bool = Field(description="A mod every player must install too")
 
     @classmethod
     def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
@@ -175,6 +178,7 @@ class CatalogEntryResponse(BaseModel):
             downloads=entry.downloads,
             updated=entry.updated,
             projects=[CatalogProjectResponse.build(project) for project in entry.projects],
+            players_need=any(project.players_need for project in entry.projects),
         )
 
 

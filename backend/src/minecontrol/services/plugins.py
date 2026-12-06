@@ -239,7 +239,7 @@ class AddonKind:
 PAPER_PLUGINS = AddonKind(PLUGINS_DIR, ServerSoftware.PAPER, "plugin", read_plugin)
 
 
-def _key(plugin: PluginInfo) -> str | None:
+def key_of(plugin: PluginInfo) -> str | None:
     """What other jars name it by: its mod id (Fabric) or its plugin name (Paper)."""
     key = plugin.mod_id or plugin.name
     return key.casefold() if key else None
@@ -250,7 +250,7 @@ def _with_checks(plugins: list[PluginInfo], built_in: frozenset[str]) -> list[Pl
     keys: dict[str, int] = {}
     provided = set(built_in)
     for plugin in plugins:
-        key = _key(plugin)
+        key = key_of(plugin)
         if not plugin.enabled or key is None:
             continue
         keys[key] = keys.get(key, 0) + 1
@@ -258,7 +258,7 @@ def _with_checks(plugins: list[PluginInfo], built_in: frozenset[str]) -> list[Pl
         provided.update(other.casefold() for other in plugin.provides)
     checked: list[PluginInfo] = []
     for plugin in plugins:
-        key = _key(plugin)
+        key = key_of(plugin)
         if not plugin.enabled or key is None:
             checked.append(plugin)
             continue
