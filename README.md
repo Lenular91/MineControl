@@ -29,7 +29,7 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 à 15 terminées : fondations, tableau de bord des ressources
+Phases 1 à 16 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
 (Vanilla et Paper), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
@@ -50,7 +50,10 @@ doublons, installation vérifiée par l'empreinte publiée, activation,
 désactivation, filtres, mises à jour proposées, et
 **diagnostic et performances** : causes probables d'un plantage, TPS mesuré
 sur demande, options Java optimisées et recommandations de réglages
-appliquées d'un clic. L'**interface** suit un design system commun : bloc
+appliquées d'un clic, et **fiabilité en marche**, au choix pour chaque
+serveur : relance après un plantage (3 fois en 10 min au plus), redémarrage
+quotidien avec compte à rebours dans le chat, démarrage avec MineControl
+(jamais sans EULA acceptée). L'**interface** suit un design system commun : bloc
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.

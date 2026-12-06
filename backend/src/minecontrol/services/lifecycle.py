@@ -28,8 +28,10 @@ from minecontrol.services.players import Players
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.servers import ServerService
 
-if TYPE_CHECKING:  # backups needs ServerStatus from here
+if TYPE_CHECKING:  # backups and crash restarts need this module
     from minecontrol.services.backups import BackupManager
+    from minecontrol.services.crash_restarts import CrashRestarter
+    from minecontrol.services.daily_restarts import DailyRestarts
 
 
 class ServerStatus(StrEnum):
@@ -58,9 +60,21 @@ class ProcessView:
 
 
 @dataclass(frozen=True, slots=True)
+class PendingRestart:
+    """A crashed server MineControl will start again (ADR 0023)."""
+
+    at: datetime
+    attempt: int  # 1 to max_attempts
+    max_attempts: int
+
+
+@dataclass(frozen=True, slots=True)
 class StatusView:
     status: ServerStatus
     process: ProcessView | None
+    crash_restart: PendingRestart | None = None  # only while stopped
+    scheduled_restart_at: datetime | None = None  # daily restart, players warned
+    crash_restart_abandoned: bool = False  # too many crashes; only while stopped
 
     @property
     def active(self) -> bool:
@@ -85,12 +99,16 @@ class Lifecycle:
         orphans: OrphanManager,
         metrics: MetricsSampler | None = None,
         backups: "BackupManager | None" = None,
+        restarts: "CrashRestarter | None" = None,
+        daily: "DailyRestarts | None" = None,
     ) -> None:
         self.servers = servers
         self.processes = processes
         self.orphans = orphans
         self.metrics = metrics
         self.backups = backups
+        self.restarts = restarts
+        self.daily = daily
 
     # ------------------------------------------------------------------ state
 
@@ -122,12 +140,19 @@ class Lifecycle:
                     graceful_stop_available=True,
                     metrics=self._live(server_id, process.pid),
                 ),
+                scheduled_restart_at=self.daily.countdown(server_id) if self.daily else None,
             )
         if self.servers.open_run(server_id) is not None:
             # A start or an exit being recorded right now: report it as starting
             # rather than stopped, so nobody acts on a server that has a process.
             return StatusView(ServerStatus.STARTING, None)
-        return STOPPED
+        if self.restarts is None:
+            return STOPPED
+        pending = self.restarts.pending(server_id)
+        abandoned = self.restarts.abandoned(server_id)
+        if pending is None and not abandoned:
+            return STOPPED
+        return StatusView(ServerStatus.STOPPED, None, pending, crash_restart_abandoned=abandoned)
 
     def _live(self, server_id: str, pid: int) -> LiveMetrics | None:
         if self.metrics is None:
@@ -147,6 +172,8 @@ class Lifecycle:
         self._refuse_orphan(server_id)
         with self._no_backup(server_id):
             self.processes.start(server_id)
+        if self.restarts is not None:
+            self.restarts.forget(server_id)
         return self.status(server_id)
 
     def stop(self, server_id: str) -> StatusView:
@@ -163,6 +190,8 @@ class Lifecycle:
         if self.processes.info(server_id) is None:
             with self._no_backup(server_id):
                 self.processes.start(server_id)
+            if self.restarts is not None:
+                self.restarts.forget(server_id)
         else:
             self.processes.restart(server_id)
         return self.status(server_id)

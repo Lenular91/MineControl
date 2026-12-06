@@ -221,6 +221,18 @@ export function useUpdateServer(serverId: string) {
   });
 }
 
+export type Reliability = components["schemas"]["ReliabilityResponse"];
+
+/** Crash restarts, daily restart and start with MineControl: applied at once, running or not. */
+export function useSetReliability(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (request: Reliability) =>
+      sendJson<ServerItem>("PUT", `/api/v1/servers/${serverId}/reliability`, request),
+    onSuccess: changed,
+  });
+}
+
 /** Polls the installation of a server's files until it ends. */
 export function useServerInstall(serverId: string) {
   const changed = useServersChanged();

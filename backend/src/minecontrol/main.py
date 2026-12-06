@@ -20,10 +20,13 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.autostart import AutoStart
 from minecontrol.services.backup_schedule import BackupScheduler
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
+from minecontrol.services.crash_restarts import CrashRestarter
+from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.java_installs import JavaInstaller
@@ -124,9 +127,46 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.backup_scheduler.start()
+    # Restart after a crash (ADR 0023): told of every exit by the process manager.
+    app.state.crash_restarts = CrashRestarter(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+            restarts=app.state.crash_restarts,
+        ),
+    )
+    app.state.processes.exit_listeners.append(app.state.crash_restarts.on_exit)
+    # Daily restarts with a countdown in the chat (ADR 0023).
+    app.state.daily_restarts = DailyRestarts(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+    )
+    app.state.daily_restarts.start()
+    # The servers the user chose start with MineControl, one by one (ADR 0023).
+    app.state.autostart = AutoStart(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+    )
+    app.state.autostart.start()
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.autostart.shutdown)  # no start while closing
+        app.state.crash_restarts.shutdown()  # before the servers are stopped
+        await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)

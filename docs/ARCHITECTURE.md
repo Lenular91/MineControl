@@ -76,6 +76,7 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers` | crée un serveur (201) puis installe ses fichiers en arrière-plan ; `accept_eula` n'est jamais vrai par défaut |
 | `GET`, `POST /api/v1/servers/{id}/install` | progression de l'installation ; nouvelle installation après un échec (202) |
 | `PATCH /api/v1/servers/{id}` | modifie les réglages d'un serveur arrêté, options Java (`jvm_profile`) comprises |
+| `PUT /api/v1/servers/{id}/reliability` | `{restart_on_crash, daily_restart_time, start_with_app}` : relance après un plantage, redémarrage quotidien (`HH:MM` ou `null`), démarrage avec MineControl ; arrêté ou en marche ([ADR 0023](adr/0023-fiabilite-en-marche.md)) |
 | `POST /api/v1/servers/{id}/eula` | enregistre l'acceptation explicite de l'EULA (`{"accept": true}`) |
 | `DELETE /api/v1/servers/{id}?confirm={nom}` | supprime un serveur arrêté et son dossier, monde compris (204 ; 422 `confirmation_mismatch`) |
 | `POST /api/v1/servers/{id}/start`, `/stop`, `/restart` | démarre, arrête proprement (`stop`, ou MSMP pour un orphelin), redémarre |
@@ -129,11 +130,11 @@ Alembic appliquées au démarrage avec copie préalable
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
 les créations et modifications de tables).
 
-Tables (révision `0007`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+Tables (révision `0008`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
 
 | Table | Contenu |
 |---|---|
-| `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) |
+| `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) ; fiabilité (`restart_on_crash`, `daily_restart_minute`, `start_with_app`, révision `0008`) |
 | `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
 | `events` | journal des événements ; conservé quand le serveur est supprimé |
 | `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
@@ -212,7 +213,10 @@ fermeture du client HTTP.
 | `services/tps.py` | `TpsProbe` : commande `tps` ou `tick query`, lecture de la réponse du serveur seulement ; `TpsReadings` : dernière mesure en mémoire |
 | `services/jvm_options.py` | options Java du profil « Optimisé » (G1), communes à Java 8 à 25, selon la mémoire maximale |
 | `services/recommendations.py` | règles des recommandations (mémoire, options Java, distances), à partir de faits seulement |
-| `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur et routage de chaque action (commandes comprises) vers le bon gestionnaire |
+| `services/lifecycle.py` | `Lifecycle` : état réel d'un serveur (relance ou redémarrage prévu compris) et routage de chaque action (commandes comprises) vers le bon gestionnaire |
+| `services/crash_restarts.py` | `CrashRestarter` : relance d'un serveur planté, 3 fois en 10 min au plus, puis abandon signalé ([ADR 0023](adr/0023-fiabilite-en-marche.md)) |
+| `services/daily_restarts.py` | `DailyRestarts` : redémarrage quotidien à l'heure du PC, joueurs prévenus par `say` 5 min, 1 min, 30 s et 10 s avant |
+| `services/autostart.py` | `AutoStart` : au lancement, les serveurs choisis démarrent un par un, jamais sans EULA acceptée |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul

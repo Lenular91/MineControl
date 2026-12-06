@@ -19,6 +19,7 @@ from minecontrol.db.models import (
     MAX_SERVER_PORT,
     MIN_MEMORY_MB,
     MIN_SERVER_PORT,
+    MINUTES_PER_DAY,
     MSMP_SECRET_LENGTH,
     Difficulty,
     EventLevel,
@@ -75,6 +76,15 @@ class ServerChanges:
     difficulty: Difficulty | None = None
     motd: str | None = None
     jvm_profile: JvmProfile | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Reliability:
+    """What MineControl does on its own for a server (ADR 0023). All off by default."""
+
+    restart_on_crash: bool = False
+    daily_restart_minute: int | None = None  # minutes after local midnight
+    start_with_app: bool = False
 
 
 def _clean_text(field: str, value: str, max_length: int, *, allow_empty: bool = False) -> str:
@@ -203,6 +213,30 @@ class ServerService:
         for field in changed:
             setattr(server, field, values[field])
         self.events.record(EventLevel.INFO, "server.updated", f"Serveur « {name} » modifié", server)
+        self._commit()
+        return server
+
+    def set_reliability(self, server_id: str, reliability: Reliability) -> Server:
+        """Allowed while the server runs: applies from the next crash, day or launch."""
+        server = self.get(server_id)
+        minute = reliability.daily_restart_minute
+        if minute is not None:
+            _check_range("daily_restart", minute, 0, MINUTES_PER_DAY - 1)
+        values = {
+            "restart_on_crash": reliability.restart_on_crash,
+            "daily_restart_minute": minute,
+            "start_with_app": reliability.start_with_app,
+        }
+        if all(getattr(server, field) == value for field, value in values.items()):
+            return server
+        for field, value in values.items():
+            setattr(server, field, value)
+        self.events.record(
+            EventLevel.INFO,
+            "server.reliability_changed",
+            f"Fiabilité de « {server.name} » modifiée",
+            server,
+        )
         self._commit()
         return server
 

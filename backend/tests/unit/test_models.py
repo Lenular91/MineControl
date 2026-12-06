@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import Engine, select
@@ -8,6 +10,8 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from minecontrol.db.base import Base
+from minecontrol.db.engine import build_engine
+from minecontrol.db.migrate import alembic_config, migrate_database
 from minecontrol.db.models import (
     Difficulty,
     Event,
@@ -72,6 +76,12 @@ def test_server_defaults(session: Session) -> None:
     assert server.motd == "A Minecraft Server"
     assert server.created_at.tzinfo is UTC
     assert server.updated_at == server.created_at
+    # Reliability: everything off until the user turns it on (ADR 0023).
+    assert (server.restart_on_crash, server.daily_restart_minute, server.start_with_app) == (
+        False,
+        None,
+        False,
+    )
 
 
 def test_server_values_round_trip(session: Session) -> None:
@@ -115,6 +125,8 @@ def test_server_port_is_unique(session: Session) -> None:
         {"name": ""},
         {"minecraft_version": ""},
         {"msmp_secret": "too-short"},
+        {"daily_restart_minute": -1},
+        {"daily_restart_minute": 1440},
     ],
 )
 def test_server_check_constraints(session: Session, overrides: dict[str, object]) -> None:
@@ -259,3 +271,33 @@ def test_other_timezones_are_stored_as_utc(session: Session) -> None:
     server = session.scalars(select(Server)).one()
     assert server.eula_accepted_at == datetime(2026, 12, 4, 18, 0, tzinfo=UTC)
     assert server.eula_accepted_at.tzinfo is UTC
+
+
+def test_migration_0008_leaves_reliability_off_for_existing_servers(tmp_path: Path) -> None:
+    database_file = tmp_path / "old.db"
+    engine = build_engine(database_file, enforce_foreign_keys=False)
+    with engine.connect() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0007")
+        connection.exec_driver_sql(
+            "INSERT INTO servers (id, name, software, minecraft_version, java_major, "
+            "memory_min_mb, memory_max_mb, port, max_players, gamemode, difficulty, motd, "
+            "install_state, created_at, updated_at) VALUES ('" + "a" * 32 + "', 'Ancien', "
+            "'vanilla', '26.3', 25, 1024, 2048, 25565, 10, 'survival', 'normal', 'x', "
+            "'installed', '2026-12-05 10:00:00.000000', '2026-12-05 10:00:00.000000')"
+        )
+        connection.commit()
+    engine.dispose()
+
+    migrate_database(database_file, tmp_path / "backups")
+
+    engine = build_engine(database_file)
+    with Session(engine) as session:
+        server = session.scalars(select(Server)).one()
+        assert (server.restart_on_crash, server.daily_restart_minute, server.start_with_app) == (
+            False,
+            None,
+            False,
+        )
+    engine.dispose()

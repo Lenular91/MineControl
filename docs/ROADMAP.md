@@ -106,4 +106,11 @@
   - [x] 3. Catalogue en grille de cartes, puces de catégories, versions dans une boîte de dialogue
   - [x] 4. « Installés » : recherche par nom et filtres d'état
   - [x] 5. Documentation et ADR 0020
+- [x] **Phase 16 : Fiabilité en marche** (branche `phase-16/reliability`) ([ADR 0023](adr/0023-fiabilite-en-marche.md))
+  - [x] 1. Réglages de fiabilité par serveur, tous désactivés par défaut, migration `0008`
+  - [x] 2. Relance après un plantage, 3 fois en 10 min au plus
+  - [x] 3. Redémarrage quotidien à l'heure choisie, joueurs prévenus dans le chat
+  - [x] 4. Démarrage des serveurs choisis avec MineControl, un par un
+  - [x] 5. Carte « Fiabilité », comptes à rebours sur la page serveur, notifications
+  - [x] 6. Documentation et ADR 0023
 - [ ] Plus tard : mods et modpacks (Fabric, NeoForge, Forge), une fois le Vanilla optimisé et propre

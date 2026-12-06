@@ -17,11 +17,13 @@ from minecontrol.schemas.servers import (
     EulaRequest,
     EventListResponse,
     EventResponse,
+    ReliabilityRequest,
     ServerCreateRequest,
     ServerInstallResponse,
     ServerListResponse,
     ServerResponse,
     ServerUpdateRequest,
+    time_to_minute,
 )
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
@@ -32,7 +34,7 @@ from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller, ServerInstallJob
 from minecontrol.services.server_management import ServerManagement
-from minecontrol.services.servers import NewServer, ServerChanges, ServerService
+from minecontrol.services.servers import NewServer, Reliability, ServerChanges, ServerService
 
 router = APIRouter()
 
@@ -180,6 +182,32 @@ def update_server(
 ) -> ServerResponse:
     server = management.update(server_id, ServerChanges(**request.model_dump(exclude_unset=True)))
     return ServerResponse.build(server, STOPPED)  # only stopped servers can change
+
+
+@router.put(
+    "/servers/{server_id}/reliability",
+    tags=["servers"],
+    summary="Restart after a crash, restart daily, start with MineControl (running or not)",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        422: {"model": ErrorResponse, "description": "validation_error"},
+    },
+)
+def set_server_reliability(
+    server_id: ServerId,
+    request: ReliabilityRequest,
+    service: Annotated[ServerService, Depends(get_server_service)],
+    lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
+) -> ServerResponse:
+    server = service.set_reliability(
+        server_id,
+        Reliability(
+            restart_on_crash=request.restart_on_crash,
+            daily_restart_minute=time_to_minute(request.daily_restart_time),
+            start_with_app=request.start_with_app,
+        ),
+    )
+    return ServerResponse.build(server, lifecycle.status(server.id))
 
 
 @router.post(
