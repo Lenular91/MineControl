@@ -68,7 +68,10 @@ par l'utilisateur.
   de l'historique de l'utilisateur.
 - Seules les lignes écrites par le serveur après l'envoi sont lues, et
   seulement celles qui commencent par le préfixe du journal : un joueur qui
-  écrit la même phrase dans le chat ne fausse rien. Sans réponse en 3 s :
+  écrit la même phrase dans le chat ne fausse rien. Vanilla 26.x ajoute
+  « System chat: » après ce préfixe, et écrit le temps par tick sur une
+  ligne de suite sans préfixe (constaté lors d'un essai réel) : les deux
+  formes sont lues. Sans réponse en 3 s :
   `tps_no_answer` (503).
 - La dernière mesure est gardée en mémoire et renvoyée par
   `GET …/metrics` (`tps`) tant que dure l'exécution.
