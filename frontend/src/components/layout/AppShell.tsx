@@ -2,6 +2,7 @@ import { Boxes, Coffee, LayoutDashboard, Server, type LucideIcon } from "lucide-
 import { NavLink, Outlet } from "react-router";
 
 import { Block } from "@/components/brand/Block";
+import { Toaster } from "@/components/feedback/Toaster";
 import { BackendStatus } from "@/components/layout/BackendStatus";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,7 @@ export function AppShell() {
         <Outlet />
         <BackendStatus className="mt-8 md:hidden" />
       </main>
+      <Toaster />
     </div>
   );
 }

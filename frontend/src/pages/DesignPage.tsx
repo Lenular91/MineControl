@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResourceCard } from "@/features/dashboard/ResourceCard";
 import { ServerBlock } from "@/features/servers/ServerBlock";
+import { notify } from "@/lib/notify";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 
 /** Theme colors, by role. Status colors never color a chart series. */
@@ -207,6 +208,34 @@ export function DesignPage() {
           <EmptyState icon={Inbox} title="État vide">
             Rien à afficher pour l'instant, et ce qu'on peut faire.
           </EmptyState>
+        </div>
+      </Section>
+
+      <Section title="Notifications">
+        <p className="text-sm text-muted-foreground">
+          Seulement pour ce qui se termine en arrière-plan ou fait quitter la page. Les erreurs restent sur place.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              notify({ title: "« Exemple » est prêt", description: "Les joueurs peuvent se connecter." });
+            }}
+          >
+            Réussite
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              notify({
+                title: "« Exemple » s'est arrêté",
+                description: "Arrêt non demandé : le diagnostic est sur la page du serveur.",
+                tone: "warning",
+              });
+            }}
+          >
+            Attention
+          </Button>
         </div>
       </Section>
 

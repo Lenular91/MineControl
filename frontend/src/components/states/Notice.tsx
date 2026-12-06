@@ -1,15 +1,7 @@
-import { CheckCircle2, Info, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { TONE_SURFACE, TONE_TEXT, type Tone } from "@/lib/tones";
+import { TONE_ICON, TONE_SURFACE, TONE_TEXT, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
-
-const ICONS: Record<Tone, LucideIcon> = {
-  info: Info,
-  success: CheckCircle2,
-  warning: TriangleAlert,
-  danger: OctagonAlert,
-};
 
 interface NoticeProps {
   children: ReactNode;
@@ -22,7 +14,7 @@ interface NoticeProps {
 
 /** A short note above a section's content, in a status tone. */
 export function Notice({ children, tone = "info", actions, className }: NoticeProps) {
-  const Icon = ICONS[tone];
+  const Icon = TONE_ICON[tone];
   return (
     <div
       className={cn("flex flex-wrap items-start gap-2 rounded-md border p-3 text-sm", TONE_SURFACE[tone], className)}

@@ -10,6 +10,7 @@ import {
   type ServerItem,
 } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
+import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { EULA_URL } from "@/features/servers/create/form";
@@ -226,7 +227,15 @@ export function ServerActions({ server }: { server: ServerItem }) {
           pending={remove.isPending}
           onCancel={close}
           onConfirm={(typed) => {
-            remove.mutate({ serverId: server.id, confirm: typed });
+            remove.mutate(
+              { serverId: server.id, confirm: typed },
+              {
+                // Its page closes: say what was deleted.
+                onSuccess: () => {
+                  notify({ title: `« ${server.name} » supprimé` });
+                },
+              },
+            );
           }}
         >
           <p className="font-medium">Supprimer « {server.name} » ?</p>

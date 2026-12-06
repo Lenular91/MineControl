@@ -1,3 +1,5 @@
+import { CheckCircle2, Info, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
+
 /**
  * Status tones, from the theme's status colors only (index.css): never a
  * palette color such as amber-500 in a component. Status colors are never
@@ -19,4 +21,12 @@ export const TONE_TEXT: Record<Tone, string> = {
   success: "text-success",
   warning: "text-warning",
   danger: "text-destructive",
+};
+
+/** The icon beside a message in this tone: the color is never alone. */
+export const TONE_ICON: Record<Tone, LucideIcon> = {
+  info: Info,
+  success: CheckCircle2,
+  warning: TriangleAlert,
+  danger: OctagonAlert,
 };
