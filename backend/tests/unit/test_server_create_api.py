@@ -7,11 +7,13 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_catalog_api import Sources
+from test_fabric import LOADER
 from test_paper import _build
 from test_server_files import _jar
 
 from minecontrol.db.database import Database
 from minecontrol.db.models import InstallState
+from minecontrol.services.fabric import API_URL as FABRIC_API
 from minecontrol.services.paper import API_URL
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_installs import ServerInstaller
@@ -21,11 +23,19 @@ VANILLA_JAR = _jar(b"vanilla")
 PAPER_JAR = _jar(b"paper")
 VANILLA_URL = "https://piston-data.mojang.com/v1/objects/abc/server.jar"
 PAPER_URL = "https://fill-data.papermc.io/v1/objects/def/paper-26.3-271.jar"
+FABRIC_LOADER_JAR = _jar(b"fabric-loader")
+FABRIC_LOADER_URL = (
+    f"https://maven.fabricmc.net/net/fabricmc/fabric-loader/{LOADER}/fabric-loader-{LOADER}.jar"
+)
 
 
 class Cdn:
     def __init__(self) -> None:
-        self.files = {VANILLA_URL: VANILLA_JAR, PAPER_URL: PAPER_JAR}
+        self.files = {
+            VANILLA_URL: VANILLA_JAR,
+            PAPER_URL: PAPER_JAR,
+            FABRIC_LOADER_URL: FABRIC_LOADER_JAR,
+        }
         self.corrupt = False
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
@@ -53,6 +63,17 @@ class Setup:
             checksums={"sha256": hashlib.sha256(PAPER_JAR).hexdigest()},
         )
         self.sources.paper.documents[f"{API_URL}/versions/26.3/builds"] = [build]
+        self.sources.fabric.documents[f"{FABRIC_API}/loader/26.3/{LOADER}/server/json"] = {
+            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotServer",
+            "libraries": [
+                {
+                    "name": f"net.fabricmc:fabric-loader:{LOADER}",
+                    "url": "https://maven.fabricmc.net/",
+                    "sha512": hashlib.sha512(FABRIC_LOADER_JAR).hexdigest(),
+                    "size": len(FABRIC_LOADER_JAR),
+                }
+            ],
+        }
         app: Any = client.app
         app.state.remote = RemoteJson(
             build_http_client(transport=httpx2.MockTransport(self.sources)),
@@ -132,6 +153,35 @@ def test_create_a_paper_server_with_its_stable_build(client: TestClient, setup: 
     assert server["software_build"] == 271
     assert _wait(client, server["id"])["phase"] == "done"
     assert (setup.servers_dir / server["id"] / "server.jar").read_bytes() == PAPER_JAR
+
+
+def test_create_a_fabric_server_with_the_latest_stable_loader(
+    client: TestClient, setup: Setup
+) -> None:
+    server = _create(client, software="fabric").json()
+
+    assert server["software"] == "fabric"
+    assert server["java_major"] == 25  # Mojang's requirement
+    assert _wait(client, server["id"])["phase"] == "done"
+    detail = client.get(f"/api/v1/servers/{server['id']}").json()
+    assert (detail["install_state"], detail["loader_version"]) == ("installed", LOADER)
+    directory = setup.servers_dir / server["id"]
+    assert (directory / "minecraft-server.jar").read_bytes() == VANILLA_JAR
+    loader = directory / f"libraries/net/fabricmc/fabric-loader/{LOADER}/fabric-loader-{LOADER}.jar"
+    assert loader.read_bytes() == FABRIC_LOADER_JAR
+    assert (directory / "server.jar").is_file()
+    assert not (directory / "eula.txt").exists()
+    message = client.get("/api/v1/events").json()["items"][0]["message"]
+    assert message == "Serveur « Survie » installé (Fabric 26.3)"
+
+
+def test_fabric_is_refused_for_a_version_it_does_not_cover(
+    client: TestClient, setup: Setup
+) -> None:
+    response = _create(client, software="fabric", minecraft_version="1.8")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "fabric_version_not_found"
 
 
 def test_caller_cannot_choose_java_or_build(client: TestClient, setup: Setup) -> None:

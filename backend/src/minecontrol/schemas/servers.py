@@ -123,6 +123,7 @@ class ServerResponse(BaseModel):
     software: ServerSoftware
     minecraft_version: str = Field(examples=["26.3"])
     software_build: int | None = Field(description="Paper build number")
+    loader_version: str | None = Field(description="Fabric loader installed")
     java_major: int = Field(examples=[25])
     memory_min_mb: int
     memory_max_mb: int
@@ -160,6 +161,7 @@ class ServerResponse(BaseModel):
             software=server.software,
             minecraft_version=server.minecraft_version,
             software_build=server.software_build,
+            loader_version=server.loader_version,
             java_major=server.java_major,
             memory_min_mb=server.memory_min_mb,
             memory_max_mb=server.memory_max_mb,

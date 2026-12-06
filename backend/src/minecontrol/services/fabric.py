@@ -8,7 +8,8 @@
   Mixin, ASM). Their list comes from the loader's server profile; each comes
   with its checksum when Fabric publishes one there, otherwise the Maven
   repository's ``.sha512`` file is read at installation. Nothing from Fabric
-  is executed by MineControl: no installer, no launcher.
+  is executed by MineControl: no installer, no launcher. The profile's JVM
+  arguments are not used, as with Fabric's own server launcher.
 """
 
 import re
@@ -30,8 +31,6 @@ _LOADER_ID = re.compile(r"[0-9][0-9A-Za-z.+-]{0,63}")
 _MAVEN_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")
 _HEX = {"sha512": 128, "sha256": 64, "sha1": 40}
 _MAIN_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
-# Only HotSpot -XX switches are taken from Fabric's profile: never a path or an agent.
-_JVM_SWITCH = re.compile(r"-XX:[+-][A-Za-z0-9]{1,64}")
 
 
 # ------------------------------------------------------------------ raw documents
@@ -56,13 +55,8 @@ class _Library(BaseModel):
     size: int | None = Field(default=None, gt=0)
 
 
-class _Arguments(BaseModel):
-    jvm: list[Any] = []  # strings, or Mojang-style rules (ignored)
-
-
 class _Profile(BaseModel):
     mainClass: str  # noqa: N815 - the document's own name
-    arguments: _Arguments = _Arguments()
     libraries: list[_Library]
 
 
@@ -91,7 +85,6 @@ class FabricServer:
     minecraft_version: str
     loader_version: str
     main_class: str
-    jvm_arguments: tuple[str, ...]
     libraries: tuple[FabricLibrary, ...]
 
 
@@ -169,10 +162,5 @@ class FabricCatalog:
             minecraft_version=minecraft_version,
             loader_version=loader,
             main_class=profile.mainClass,
-            jvm_arguments=tuple(
-                argument
-                for argument in profile.arguments.jvm
-                if isinstance(argument, str) and _JVM_SWITCH.fullmatch(argument)
-            ),
             libraries=tuple(_library(library) for library in profile.libraries),
         )

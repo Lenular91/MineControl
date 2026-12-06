@@ -54,7 +54,7 @@ def profile(game: str) -> dict[str, Any]:
             "jvm": [
                 "-XX:+UnlockDiagnosticVMOptions",
                 "-XX:-UseBASE64Intrinsics",
-                "-javaagent:evil.jar",  # never taken
+                "-javaagent:evil.jar",  # never used
                 {"rules": [], "value": "-Dx=y"},
             ],
         },
@@ -125,7 +125,6 @@ def test_server_profile(catalog: FabricCatalog) -> None:
 
     assert server.loader_version == LOADER
     assert server.main_class == "net.fabricmc.loader.impl.launch.knot.KnotServer"
-    assert server.jvm_arguments == ("-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics")
     asm, mixin, intermediary, loader = server.libraries
     assert asm.path == "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar"
     assert asm.url == "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar"

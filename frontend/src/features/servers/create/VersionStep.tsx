@@ -22,6 +22,7 @@ const CHANNELS: readonly { value: ChannelFilter; label: string }[] = [
 const SOFTWARE_TEXT: Record<Software, string> = {
   vanilla: "Le serveur officiel de Mojang, sans modification.",
   paper: "Serveur optimisé, compatible avec les plugins Bukkit/Spigot.",
+  fabric: "Le serveur officiel avec le loader Fabric, pour ajouter des mods.",
 };
 
 interface VersionStepProps {

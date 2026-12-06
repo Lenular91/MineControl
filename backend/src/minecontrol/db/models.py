@@ -48,6 +48,7 @@ class JvmProfile(StrEnum):
 class ServerSoftware(StrEnum):
     VANILLA = "vanilla"
     PAPER = "paper"
+    FABRIC = "fabric"  # Vanilla's server launched by the Fabric loader (ADR 0024)
 
 
 class GameMode(StrEnum):
@@ -144,6 +145,7 @@ class Server(Base):
     software: Mapped[ServerSoftware] = mapped_column(_enum(ServerSoftware, "software"))
     minecraft_version: Mapped[str] = mapped_column(String(64))
     software_build: Mapped[int | None] = mapped_column(Integer)  # Paper build number
+    loader_version: Mapped[str | None] = mapped_column(String(64))  # Fabric loader installed
     java_major: Mapped[int] = mapped_column(Integer)
     memory_min_mb: Mapped[int] = mapped_column(Integer)
     memory_max_mb: Mapped[int] = mapped_column(Integer)

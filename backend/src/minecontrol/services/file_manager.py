@@ -45,7 +45,15 @@ from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_properties import PROPERTIES_FILE, read_properties
 from minecontrol.services.servers import ServerService
 
-PROTECTED_FILES = frozenset({"server.jar", "eula.txt", PROPERTIES_FILE})
+PROTECTED_FILES = frozenset(
+    {
+        "server.jar",
+        "eula.txt",
+        PROPERTIES_FILE,
+        "minecraft-server.jar",  # Fabric (ADR 0024)
+        "fabric-server-launcher.properties",
+    }
+)
 MAX_UPLOAD_BYTES = 4 * 1024**3
 FREE_SPACE_MARGIN = 100 * 1024 * 1024
 UPLOADS_DIR = "uploads"  # in the cache folder, on the same drive as the servers

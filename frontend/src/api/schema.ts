@@ -2500,6 +2500,11 @@ export interface components {
              */
             software_build: number | null;
             /**
+             * Loader Version
+             * @description Fabric loader installed
+             */
+            loader_version: string | null;
+            /**
              * Java Major
              * @example 25
              */
@@ -2559,7 +2564,7 @@ export interface components {
          * ServerSoftware
          * @enum {string}
          */
-        ServerSoftware: "vanilla" | "paper";
+        ServerSoftware: "vanilla" | "paper" | "fabric";
         /**
          * ServerStatus
          * @enum {string}

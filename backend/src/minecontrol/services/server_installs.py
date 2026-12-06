@@ -175,7 +175,6 @@ class ServerInstaller:
                 server = self._servers(session).get(server_id)
                 software, version = server.software, server.minecraft_version
             jar = self.resolver().resolve(software, version)
-            self._update(server_id, total_bytes=jar.file.size)
             directory = self._directory(server_id)
             install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
             with self.database.session() as session:
@@ -184,7 +183,12 @@ class ServerInstaller:
                 update_properties(directory, managed_properties(server))
                 if server.eula_accepted_at is not None:
                     write_eula(directory)
-                service.set_install_state(server_id, InstallState.INSTALLED, build=jar.build)
+                service.set_install_state(
+                    server_id,
+                    InstallState.INSTALLED,
+                    build=jar.build,
+                    loader_version=jar.fabric.loader_version if jar.fabric else None,
+                )
                 EventService(session).record(
                     EventLevel.INFO,
                     "server.installed",

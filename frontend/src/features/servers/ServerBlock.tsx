@@ -4,6 +4,7 @@ import { Block } from "@/components/brand/Block";
 const COLORS: Record<ServerItem["software"], string> = {
   vanilla: "--block-vanilla",
   paper: "--block-paper",
+  fabric: "--block-fabric",
 };
 
 /** A server's icon: a block in its software's color, glowing while it runs. */
