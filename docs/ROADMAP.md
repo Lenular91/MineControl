@@ -100,4 +100,10 @@
   - [x] 5. Options Java « Standard » ou « Optimisé » (G1), « Optimisé » par défaut, migration `0007`
   - [x] 6. Recommandations de réglages, appliquées seulement sur clic
   - [x] 7. Documentation et ADR 0021
+- [x] **Phase 15 : Onglet Plugins plus clair** (branche `phase-15/plugins`) ([ADR 0020](adr/0020-plugins-paper.md))
+  - [x] 1. Recherche par catégorie et tri ; icônes des CDN des sources seulement
+  - [x] 2. Un plugin présent sur Modrinth et Hangar n'apparaît qu'une fois
+  - [x] 3. Catalogue en grille de cartes, puces de catégories, versions dans une boîte de dialogue
+  - [x] 4. « Installés » : recherche par nom et filtres d'état
+  - [x] 5. Documentation et ADR 0020
 - [ ] Plus tard : mods et modpacks (Fabric, NeoForge, Forge), une fois le Vanilla optimisé et propre
