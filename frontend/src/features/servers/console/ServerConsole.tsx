@@ -162,7 +162,7 @@ export function ServerConsole({ server }: { server: ServerItem }) {
           aria-live="off"
           aria-label="Sortie du serveur"
           tabIndex={0}
-          className="h-[60vh] min-h-72 overflow-y-auto rounded-lg border bg-black/60 p-3 font-mono text-xs leading-5 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="h-[60vh] min-h-72 overflow-y-auto rounded-lg border bg-console p-3 font-mono text-xs leading-5 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
         >
           {placeholder ? (
             <p className="text-muted-foreground">{placeholder}</p>

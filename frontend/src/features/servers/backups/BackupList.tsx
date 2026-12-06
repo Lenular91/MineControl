@@ -4,6 +4,7 @@ import { backupDownloadUrl, type BackupItem, type ServerItem } from "@/api/queri
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KIND_LABELS } from "@/features/servers/backups/backupLabels";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { formatBytes, formatDateTime } from "@/lib/format";
 
@@ -12,33 +13,30 @@ export type Pending = { action: "restore" | "delete"; backup: BackupItem } | nul
 function DeletePanel({
   backup,
   pending,
+  failure,
   onConfirm,
   onCancel,
 }: {
   backup: BackupItem;
   pending: boolean;
+  failure: unknown;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Confirmer la suppression de la sauvegarde"
-      className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+    <ConfirmDialog
+      title="Confirmer la suppression de la sauvegarde"
+      confirmLabel="Supprimer"
+      pending={pending}
+      failure={failure ? { title: "Suppression impossible", error: failure } : null}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
     >
       <p>
         Supprimer la sauvegarde du {formatDateTime(new Date(backup.created_at))} ({formatBytes(backup.size_bytes)}) ?
         Elle ne pourra plus être restaurée.
       </p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
-          Annuler
-        </Button>
-        <Button variant="destructive" size="sm" disabled={pending} onClick={onConfirm}>
-          Supprimer
-        </Button>
-      </div>
-    </div>
+    </ConfirmDialog>
   );
 }
 
@@ -49,6 +47,8 @@ interface BackupListProps {
   locked: boolean;
   pending: Pending;
   busy: boolean;
+  /** Why the last action failed: shown in its confirmation. */
+  failure: unknown;
   onAsk: (pending: Pending) => void;
   onRestore: (backup: BackupItem, confirm: string) => void;
   onDelete: (backup: BackupItem) => void;
@@ -62,6 +62,7 @@ export function BackupList({
   locked,
   pending,
   busy,
+  failure,
   onAsk,
   onRestore,
   onDelete,
@@ -133,6 +134,7 @@ export function BackupList({
                 name={server.name}
                 confirmLabel="Restaurer"
                 pending={busy}
+                failure={failure ? { title: "Restauration impossible", error: failure } : null}
                 onConfirm={(typed) => {
                   onRestore(backup, typed);
                 }}
@@ -151,6 +153,7 @@ export function BackupList({
               <DeletePanel
                 backup={backup}
                 pending={busy}
+                failure={failure}
                 onConfirm={() => {
                   onDelete(backup);
                 }}

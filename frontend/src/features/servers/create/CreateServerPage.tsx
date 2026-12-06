@@ -11,6 +11,7 @@ import {
   type Catalog,
   type ServerItem,
 } from "@/api/queries";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ function Stepper({ current }: { current: number }) {
           <span
             className={cn(
               "flex size-6 items-center justify-center rounded-full border text-xs tabular-nums",
-              index < current && "border-primary bg-primary text-primary-foreground",
+              index < current && "border-primary bg-primary-strong text-primary-foreground",
               index === current && "border-primary text-primary shadow-[0_0_8px] shadow-primary/40",
             )}
             aria-hidden
@@ -230,18 +231,11 @@ function WizardLoader() {
 export function CreateServerPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-          <Link to="/servers">
-            <ArrowLeft />
-            Serveurs
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">Nouveau serveur</h1>
-        <p className="text-sm text-muted-foreground">
-          MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte.
-        </p>
-      </div>
+      <PageHeader
+        title="Nouveau serveur"
+        description="MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte."
+        back={{ to: "/servers", label: "Serveurs" }}
+      />
       <WizardLoader />
     </div>
   );

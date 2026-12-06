@@ -2,6 +2,7 @@ import { PackageSearch, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useCatalog, useRefreshCatalog } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -77,14 +78,11 @@ export function VersionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Versions Minecraft</h1>
-          <p className="text-sm text-muted-foreground">
-            Versions officielles disposant d'un serveur, et leur disponibilité pour Paper.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
+      <PageHeader
+        title="Versions Minecraft"
+        description="Versions officielles disposant d'un serveur, et leur disponibilité pour Paper."
+        actions={
+          <>
           {catalog.data?.mojang.fetched_at && (
             <p className="text-xs text-muted-foreground">
               Liste du {formatDateTime(new Date(catalog.data.mojang.fetched_at))}
@@ -99,8 +97,9 @@ export function VersionsPage() {
             <RefreshCw className={refresh.isPending ? "animate-spin" : undefined} />
             Actualiser
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
       {refresh.isError && (
         <ErrorState title="Actualisation impossible" error={refresh.error} />
       )}

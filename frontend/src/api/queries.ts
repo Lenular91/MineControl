@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getJson, sendJson, uploadFile } from "@/api/client";
 import type { components } from "@/api/schema";
+import { transitions } from "@/api/transitions";
+import { notify } from "@/lib/notify";
 
 export type Health = components["schemas"]["HealthResponse"];
 export type SystemInfo = components["schemas"]["SystemResponse"];
@@ -43,9 +45,16 @@ export function isChanging(server: ServerItem): boolean {
 }
 
 export function useServers() {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["servers"],
-    queryFn: ({ signal }) => getJson<ServerList>("/api/v1/servers", signal),
+    queryFn: async ({ signal }) => {
+      const before = queryClient.getQueryData<ServerList>(["servers"]);
+      const list = await getJson<ServerList>("/api/v1/servers", signal);
+      // A start or a stop ends in the background: say so, wherever the user is.
+      if (before) for (const change of transitions(before.items, list.items)) notify(change);
+      return list;
+    },
     // follow transitions closely, idle servers at a calm pace
     refetchInterval: (query) =>
       query.state.data?.items.some(isChanging) ? SERVERS_BUSY_REFRESH_MS : SERVERS_REFRESH_MS,
@@ -322,6 +331,10 @@ export function useSendCommand(serverId: string) {
       sendJson<ConsoleCommandResult>("POST", `/api/v1/servers/${serverId}/console/commands`, { command }),
     onSuccess: (result) => {
       updated(result.server);
+      // Recallable at once with ↑, before the history is fetched again.
+      queryClient.setQueryData<ConsoleHistory>(consoleHistoryKey(serverId), (history) =>
+        history ? { ...history, items: [...history.items, result.command] } : history,
+      );
       void queryClient.invalidateQueries({ queryKey: consoleHistoryKey(serverId) });
     },
   });

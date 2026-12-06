@@ -10,6 +10,7 @@ import {
   type ServerItem,
 } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
+import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { EULA_URL } from "@/features/servers/create/form";
@@ -197,7 +198,7 @@ export function ServerActions({ server }: { server: ServerItem }) {
         <p className="text-sm text-muted-foreground">Acceptez l'EULA de Minecraft pour pouvoir démarrer ce serveur.</p>
       )}
 
-      {buttons.length > 0 && panel === null && <div className="flex flex-wrap gap-2">{buttons}</div>}
+      {buttons.length > 0 && panel !== "eula" && <div className="flex flex-wrap gap-2">{buttons}</div>}
 
       {panel === "eula" && <EulaPanel server={server} onClose={close} />}
       {panel === "force" && (
@@ -206,6 +207,7 @@ export function ServerActions({ server }: { server: ServerItem }) {
           name={server.name}
           confirmLabel="Forcer l'arrêt"
           pending={force.isPending}
+          failure={force.isError ? { title: "Arrêt forcé impossible", error: force.error } : null}
           onCancel={close}
           onConfirm={(typed) => {
             force.mutate({ serverId: server.id, confirm: typed }, { onSuccess: close });
@@ -224,9 +226,18 @@ export function ServerActions({ server }: { server: ServerItem }) {
           name={server.name}
           confirmLabel="Supprimer définitivement"
           pending={remove.isPending}
+          failure={remove.isError ? { title: "Suppression impossible", error: remove.error } : null}
           onCancel={close}
           onConfirm={(typed) => {
-            remove.mutate({ serverId: server.id, confirm: typed });
+            remove.mutate(
+              { serverId: server.id, confirm: typed },
+              {
+                // Its page closes: say what was deleted.
+                onSuccess: () => {
+                  notify({ title: `« ${server.name} » supprimé` });
+                },
+              },
+            );
           }}
         >
           <p className="font-medium">Supprimer « {server.name} » ?</p>

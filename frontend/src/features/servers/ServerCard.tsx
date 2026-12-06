@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progressing } from "@/features/servers/create/InstallStep";
 import { ServerActions } from "@/features/servers/ServerActions";
+import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatMegabytes, formatTime } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
 function InstallInProgress({ serverId }: { serverId: string }) {
   const install = useServerInstall(serverId);
@@ -43,17 +45,24 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
   }
 
   return (
-    <Card aria-label={`Serveur ${server.name}`} role="article" className="gap-4">
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <CardTitle className="min-w-0 truncate" title={server.name}>
-          {linked ? (
-            <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
-              {server.name}
-            </Link>
-          ) : (
-            server.name
-          )}
-        </CardTitle>
+    <Card
+      aria-label={`Serveur ${server.name}`}
+      role="article"
+      className={cn("gap-4 transition-shadow", server.status === "running" && "border-primary/40 shadow-glow")}
+    >
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <ServerBlock server={server} />
+          <CardTitle className="min-w-0 truncate" title={server.name}>
+            {linked ? (
+              <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
+                {server.name}
+              </Link>
+            ) : (
+              server.name
+            )}
+          </CardTitle>
+        </div>
         <ServerStatusBadge server={server} />
       </CardHeader>
       <CardContent className="flex-1 space-y-4">

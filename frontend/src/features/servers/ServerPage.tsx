@@ -2,6 +2,7 @@ import { ArrowLeft, ServerOff } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useServers, type ServerItem } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -16,6 +17,7 @@ import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
+import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
 import { TAB_PARAM, TABS, isTab, type TabId } from "@/features/servers/serverTabs";
@@ -34,16 +36,18 @@ function ServerTabs({ server }: { server: ServerItem }) {
       }}
       className="min-w-0 gap-4"
     >
-      <div className="overflow-x-auto">
-        <TabsList aria-label="Sections du serveur">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} className="px-3">
-              <Icon aria-hidden />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
+      {/* Every section stays in sight: the tabs wrap on a narrow screen. */}
+      <TabsList
+        aria-label="Sections du serveur"
+        className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
+      >
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <TabsTrigger key={id} value={id} className="px-3">
+            <Icon aria-hidden />
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
       {/* Kept mounted: the live console keeps its connection and scroll position. */}
       <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
         <ServerConsole server={server} />
@@ -70,12 +74,14 @@ function ServerTabs({ server }: { server: ServerItem }) {
   );
 }
 
+const BACK = { to: "/servers", label: "Serveurs" };
+
 function BackLink() {
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-2">
-      <Link to="/servers">
+      <Link to={BACK.to}>
         <ArrowLeft />
-        Serveurs
+        {BACK.label}
       </Link>
     </Button>
   );
@@ -119,25 +125,23 @@ export function ServerPage() {
   }
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <BackLink />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight" title={server.name}>
-            {server.name}
-          </h1>
-          <ServerStatusBadge server={server} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {SOFTWARE_LABELS[server.software]} {server.minecraft_version} · port {server.port}
-        </p>
-      </div>
-      <ServerMetricTiles serverId={server.id} />
+      <PageHeader
+        title={server.name}
+        badge={<ServerStatusBadge server={server} />}
+        icon={<ServerBlock server={server} className="size-11" />}
+        description={`${SOFTWARE_LABELS[server.software]} ${server.minecraft_version} · port ${String(server.port)}`}
+        back={BACK}
+      />
+      {/* Small screens: the state and its actions first, then the figures. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">
+        <div className="order-2 min-w-0 lg:order-none lg:col-span-2">
+          <ServerMetricTiles serverId={server.id} />
+        </div>
+        <div className="order-3 min-w-0 space-y-4 lg:order-none">
           <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
           <ServerTabs key={server.id} server={server} />
         </div>
-        <div className="order-first lg:sticky lg:top-6 lg:order-none">
+        <div className="order-1 lg:sticky lg:top-6 lg:order-none">
           <ServerCard server={server} linked={false} />
         </div>
       </div>

@@ -267,7 +267,7 @@ test("disables, then deletes a plugin after confirmation", async ({ page }) => {
   expect(calls[0]).toEqual({ method: "PUT", url: "/state?", body: { file_name: "Essentials.jar", enabled: false } });
 
   await installed.getByRole("button", { name: "Supprimer Essentials.jar.disabled" }).click();
-  const confirm = page.getByRole("group", { name: "Confirmer la suppression de Essentials.jar.disabled" });
+  const confirm = page.getByRole("alertdialog", { name: "Confirmer la suppression de Essentials.jar.disabled" });
   await expect(confirm).toContainText("Son dossier de réglages reste");
   await confirm.getByRole("button", { name: "Supprimer" }).click();
 

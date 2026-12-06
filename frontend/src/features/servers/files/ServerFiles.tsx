@@ -1,4 +1,4 @@
-import { FolderOpen, Info } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { ApiError, errorMessage } from "@/api/client";
@@ -12,7 +12,6 @@ import {
   type ServerItem,
 } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileEditor } from "@/features/servers/files/FileEditor";
@@ -26,23 +25,15 @@ import {
   type Creating,
   type UploadProgress,
 } from "@/features/servers/files/FileToolbar";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
+import { Notice } from "@/components/states/Notice";
 import { cn } from "@/lib/utils";
 
 function ReplacePrompt({ name, onReplace, onCancel }: { name: string; onReplace: () => void; onCancel: () => void }) {
   return (
-    <div
-      role="group"
-      aria-label="Remplacer le fichier"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-    >
-      <span className="min-w-0 flex-1">« {name} » existe déjà dans ce dossier. Le remplacer ?</span>
-      <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-        Annuler
-      </Button>
-      <Button type="button" variant="destructive" size="sm" onClick={onReplace}>
-        Remplacer
-      </Button>
-    </div>
+    <ConfirmDialog title="Remplacer le fichier" confirmLabel="Remplacer" pending={false} onConfirm={onReplace} onCancel={onCancel}>
+      <p>« {name} » existe déjà dans ce dossier. Le remplacer ?</p>
+    </ConfirmDialog>
   );
 }
 
@@ -129,6 +120,7 @@ function FileBrowser({ server }: { server: ServerItem }) {
           opened={opened}
           action={action}
           pending={busy}
+          failure={failure}
           onOpenFolder={open}
           onOpenFile={(next) => {
             reset();
@@ -173,13 +165,10 @@ function FileBrowser({ server }: { server: ServerItem }) {
   return (
     <div className="space-y-4">
       {server.status !== "stopped" && (
-        <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>
-            Le serveur est en marche : ses mondes sont en lecture seule, et les autres changements seront pris en compte
-            à son prochain démarrage.
-          </span>
-        </p>
+        <Notice tone="warning">
+          Le serveur est en marche : ses mondes sont en lecture seule, et les autres changements seront pris en compte à
+          son prochain démarrage.
+        </Notice>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Breadcrumb path={path} onOpen={open} />

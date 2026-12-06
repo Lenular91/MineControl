@@ -33,9 +33,12 @@ backend/                     Python 3.12, géré par uv
   tests/unit/                pytest
 frontend/                    React 19, TypeScript 6 strict, Vite 8
   src/api/                   client HTTP, hooks TanStack Query, schema.ts (généré)
-  src/components/            ui/ (shadcn), layout/, states/ (vide, erreur)
+  src/components/            ui/ (shadcn), layout/, states/ (vide, erreur),
+                             feedback/ (notifications, confirmations), brand/ (bloc)
+  src/lib/                   format, libellés, tons, notifications
   src/features/              une page fonctionnelle par dossier
   e2e/                       tests Playwright
+  scripts/                   contrôle des contrastes du thème
 scripts/                     dev.cmd et utilitaires
 start.cmd                    lancement utilisateur
 ```
@@ -352,10 +355,16 @@ pointent hors du dossier autorisé.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne
   montre que les mesures prises depuis l'ouverture de la page.
-- **Design** : thème sombre uniquement (anthracite, accents violets), défini par
-  des variables CSS dans `src/index.css`, avec les composants shadcn/ui. Les
-  couleurs des graphiques sont validées (contraste, daltonisme) ; ajouter une
-  série demande de relancer la validation.
+- **Design** ([ADR 0022](adr/0022-design-system.md)) : thème sombre uniquement
+  (anthracite, accents violets), défini par des variables CSS dans
+  `src/index.css`, avec les composants shadcn/ui et Radix. Les contrastes du
+  thème sont calculés par `npm run check:contrast` (texte 4,5:1, contours et
+  focus 3:1) ; les couleurs des graphiques sont validées (contraste,
+  daltonisme) ; ajouter une série demande de relancer la validation.
+  Composants communs : `PageHeader`, `Notice`, `ConfirmDialog` (toute action
+  destructrice), `Toaster` et `notify` (ce qui se termine en arrière-plan,
+  jamais les erreurs), `ServerBlock`. Sur un téléphone, la navigation est un
+  tiroir. La vitrine `/design` n'existe qu'en développement.
 - **Production** : une seule origine, car le backend sert `frontend/dist`
   ([ADR 0007](adr/0007-origine-unique-en-production.md)). En développement,
   Vite (`127.0.0.1:5173`) relaie `/api` et `/ws` vers le backend.

@@ -14,7 +14,8 @@
     "typecheck": "tsc -b",
     "api:types": "uv run --project ../backend python -m minecontrol.openapi node_modules/.tmp/openapi.json && openapi-typescript node_modules/.tmp/openapi.json -o src/api/schema.ts",
     "build:app": "vite build",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

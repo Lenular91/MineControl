@@ -235,7 +235,7 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
         {sources
           .filter((source) => source.error_code)
           .map((source) => (
-            <p key={source.source} className="text-sm text-amber-500" role="status">
+            <p key={source.source} className="text-sm text-warning" role="status">
               {source.error_code === "source_invalid"
                 ? `${SOURCE_LABELS[source.source]} a envoyé une réponse inattendue : ses résultats manquent.`
                 : `${SOURCE_LABELS[source.source]} ne répond pas pour l'instant : ses résultats manquent. Réessayez plus tard.`}

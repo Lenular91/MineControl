@@ -34,12 +34,12 @@ export function ResourceCardSkeleton() {
   return (
     <Card className="gap-3" aria-hidden>
       <CardHeader>
-        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-24 max-w-full" />
       </CardHeader>
       <CardContent className="space-y-3">
-        <Skeleton className="h-8 w-28" />
+        <Skeleton className="h-8 w-28 max-w-full" />
         <Skeleton className="h-2 w-full" />
-        <Skeleton className="h-3 w-36" />
+        <Skeleton className="h-3 w-36 max-w-full" />
       </CardContent>
     </Card>
   );

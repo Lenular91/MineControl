@@ -73,7 +73,7 @@ export function VersionFiltersBar({ filters, paperKnown, onChange }: VersionFilt
           maxLength={64}
           placeholder="Rechercher (ex. 1.21)"
           onChange={(event) => { onChange({ ...filters, search: event.target.value }); }}
-          className="h-9 w-full rounded-md border bg-transparent pr-3 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="h-9 w-full rounded-md border bg-transparent pr-3 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
         />
       </label>
     </div>

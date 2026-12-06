@@ -57,6 +57,7 @@ jobs:
           git diff --exit-code -- src/api/schema.ts
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run check:contrast
       - run: npm run build
 
   e2e:

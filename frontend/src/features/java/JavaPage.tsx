@@ -1,5 +1,6 @@
 import { CloudOff, Coffee } from "lucide-react";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useJava } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -81,12 +82,10 @@ export function JavaPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Java</h1>
-        <p className="text-sm text-muted-foreground">
-          Environnements d'exécution Java nécessaires aux serveurs Minecraft.
-        </p>
-      </div>
+      <PageHeader
+        title="Java"
+        description="Environnements d'exécution Java nécessaires aux serveurs Minecraft."
+      />
       {content}
     </div>
   );

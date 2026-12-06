@@ -48,7 +48,7 @@ function EditorForm({ serverId, file, saved, onSaved, onReload, onClose }: Edito
       }}
     >
       <textarea
-        className="h-[26rem] w-full resize-y rounded-md border border-input bg-transparent p-3 font-mono text-xs leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+        className="h-[26rem] w-full resize-y rounded-md border border-input-border bg-transparent p-3 font-mono text-xs leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring dark:bg-input/30"
         value={text}
         spellCheck={false}
         wrap="off"

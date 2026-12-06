@@ -162,7 +162,7 @@ test("a forced stop is confirmed by typing the name", async ({ page }) => {
   await page.goto("/servers");
 
   await card(page).getByRole("button", { name: "Forcer l'arrêt" }).click();
-  const panel = card(page).getByRole("group", { name: "Confirmer l'arrêt forcé" });
+  const panel = page.getByRole("alertdialog", { name: "Confirmer l'arrêt forcé" });
   await expect(panel).toContainText("peut être perdue");
   const confirm = panel.getByRole("button", { name: "Forcer l'arrêt" });
   await expect(confirm).toBeDisabled();
@@ -201,7 +201,7 @@ test("deleting a server is confirmed by typing its name", async ({ page }) => {
   await page.goto("/servers");
 
   await card(page).getByRole("button", { name: "Supprimer" }).click();
-  const panel = card(page).getByRole("group", { name: "Confirmer la suppression" });
+  const panel = page.getByRole("alertdialog", { name: "Confirmer la suppression" });
   await expect(panel).toContainText("monde compris");
   await panel.getByLabel("Tapez « Aventure » pour confirmer").fill("Autre");
   await expect(panel.getByRole("button", { name: "Supprimer définitivement" })).toBeDisabled();
@@ -209,10 +209,34 @@ test("deleting a server is confirmed by typing its name", async ({ page }) => {
   await expect(panel).toHaveCount(0);
 
   await card(page).getByRole("button", { name: "Supprimer" }).click();
-  await card(page).getByLabel("Tapez « Aventure » pour confirmer").fill("Aventure");
-  await card(page).getByRole("button", { name: "Supprimer définitivement" }).click();
+  await panel.getByLabel("Tapez « Aventure » pour confirmer").fill("Aventure");
+  await panel.getByRole("button", { name: "Supprimer définitivement" }).click();
 
   await expect(page.getByRole("heading", { name: "Aucun serveur" })).toBeVisible();
+  expect(backend.requests).toEqual(["DELETE " + ID + "?confirm=Aventure"]);
+});
+
+test("a confirmation is a dialog: focus in the field, Escape cancels, an error stays inside", async ({ page }) => {
+  const backend = await mockBackend(page, server(), {
+    [ID]: { error: { code: "server_running", message: "Running.", details: [] } },
+  });
+  await page.goto("/servers");
+
+  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Confirmer la suppression" });
+  const field = dialog.getByLabel("Tapez « Aventure » pour confirmer");
+  await expect(field).toBeFocused();
+  await page.mouse.click(5, 5); // beside the dialog: nothing destroyed, nothing closed
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Supprimer" })).toBeFocused(); // back where it was
+
+  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  await field.fill("Aventure");
+  await field.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Suppression impossible");
+  await expect(dialog).toBeVisible();
   expect(backend.requests).toEqual(["DELETE " + ID + "?confirm=Aventure"]);
 });
 

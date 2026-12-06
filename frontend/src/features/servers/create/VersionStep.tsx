@@ -118,7 +118,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
               <label
                 key={software}
                 className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                  "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring",
                   form.software === software ? "border-primary bg-primary/10" : "hover:bg-accent/40",
                   disabled && "cursor-not-allowed opacity-50",
                 )}
