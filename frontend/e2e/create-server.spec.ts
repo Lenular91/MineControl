@@ -13,6 +13,7 @@ function version(id: string, overrides: Record<string, unknown> = {}) {
     historical: false,
     log4shell: false,
     paper: true,
+    fabric: true,
     ...overrides,
   };
 }
@@ -22,12 +23,14 @@ const CATALOG = {
     version("26.4-rc-1", { channel: "snapshot", paper: false }),
     version("26.3"),
     version("1.18", { log4shell: true, paper: false }),
+    version("1.12.2", { paper: false, fabric: false }),
   ],
-  total: 3,
+  total: 4,
   latest_release: "26.3",
   latest_snapshot: "26.4-rc-1",
   mojang: source,
   paper: source,
+  fabric: source,
 };
 
 function detail(id: string, javaInstalled: boolean) {
@@ -46,6 +49,9 @@ function detail(id: string, javaInstalled: boolean) {
           experimental_builds: 0,
         }
       : { availability: "unavailable", support: null, java_minimum: null, build: null, experimental_builds: 0 },
+    fabric: entry.fabric
+      ? { availability: "available", loader_version: "0.20.1", libraries: 12 }
+      : { availability: "unavailable", loader_version: null, libraries: 0 },
     java: { required: 25, recommended: 25, runtime_id: runtime },
     paper_java: entry.paper ? { required: 25, recommended: 25, runtime_id: runtime } : null,
     warnings: entry.log4shell ? ["log4shell"] : [],
@@ -220,7 +226,7 @@ test("creates a server through the three steps", async ({ page }) => {
       motd: "Un serveur Minecraft",
       jvm_profile: "optimized",
       accept_eula: true,
-      fabric_api: true,
+      fabric_api: false, // only for Fabric
     },
   ]);
   await page.getByRole("link", { name: "Voir mes serveurs" }).click();
@@ -305,4 +311,45 @@ test("a failed installation can be retried", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("ne correspond pas à l'empreinte publiée");
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByText("Le serveur « Test » est installé.")).toBeVisible();
+});
+
+test("creates a Fabric server with Fabric API, which can be left out", async ({ page }) => {
+  const mocks = await mockBackend(page);
+  await page.goto("/servers/new");
+  await page.getByRole("radio", { name: /Fabric/ }).check();
+  const fabricApi = page.getByRole("checkbox", { name: /Installer Fabric API/ });
+  await expect(fabricApi).toBeChecked(); // offered, checked
+
+  await next(page).click();
+  await page.getByLabel("Nom du serveur").fill("Modé");
+  await next(page).click();
+  await expect(page.getByRole("definition").filter({ hasText: "Installée avec le serveur" })).toBeVisible();
+  await page.getByRole("button", { name: "Créer le serveur" }).click();
+  await expect(page.getByText("Le serveur « Modé » est installé.")).toBeVisible();
+  expect(mocks.created[0]).toMatchObject({ software: "fabric", fabric_api: true });
+
+  await page.goto("/servers/new");
+  await page.getByRole("radio", { name: /Fabric/ }).check();
+  await fabricApi.uncheck();
+  await next(page).click();
+  await page.getByLabel("Nom du serveur").fill("Sans API");
+  await next(page).click();
+  await expect(page.getByText("Non installée")).toBeVisible();
+  await page.getByRole("button", { name: "Créer le serveur" }).click();
+  await expect(page.getByText("Le serveur « Sans API » est installé.")).toBeVisible();
+  expect(mocks.created[1]).toMatchObject({ software: "fabric", fabric_api: false });
+});
+
+test("Fabric is offered only where it exists", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/servers/new");
+  const fabric = page.getByRole("radio", { name: /Fabric/ });
+
+  await fabric.check();
+  await page.getByRole("button", { name: "Toutes" }).click();
+  await page.getByLabel("Version", { exact: true }).selectOption("1.12.2");
+
+  await expect(page.getByRole("radio", { name: /Vanilla/ })).toBeChecked();
+  await expect(fabric).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: /Installer Fabric API/ })).toHaveCount(0);
 });

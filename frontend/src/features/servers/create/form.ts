@@ -31,6 +31,8 @@ export interface ServerForm {
   motd: string;
   jvmProfile: JvmProfile;
   acceptEula: boolean;
+  /** Fabric only: install Fabric API with the server. */
+  fabricApi: boolean;
 }
 
 export type SettingsField =
@@ -72,6 +74,7 @@ export function initialForm(version: string, context: Context): ServerForm {
     motd: "Un serveur Minecraft",
     jvmProfile: "optimized",
     acceptEula: false, // never accepted on the user's behalf
+    fabricApi: true, // most Fabric mods need it
   };
 }
 
@@ -128,6 +131,16 @@ export function unavailableReason(detail: CatalogVersionDetail, software: Softwa
   if (software === "vanilla") {
     return detail.vanilla.available ? null : "Mojang ne publie pas de serveur pour cette version.";
   }
+  if (software === "fabric") {
+    switch (detail.fabric.availability) {
+      case "available":
+        return null;
+      case "unavailable":
+        return "Fabric ne couvre pas cette version : choisissez Vanilla.";
+      case "unknown":
+        return "Fabric est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
+    }
+  }
   switch (detail.paper.availability) {
     case "available":
       return null;
@@ -154,7 +167,7 @@ export function toRequest(form: ServerForm): ServerCreate {
     motd: form.motd,
     jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
-    fabric_api: true, // ignored by the backend unless the server is Fabric
+    fabric_api: form.software === "fabric" && form.fabricApi,
   };
 }
 
@@ -173,6 +186,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     motd: server.motd,
     jvmProfile: server.jvm_profile,
     acceptEula: server.eula_accepted_at !== null,
+    fabricApi: false, // only offered at creation
   };
 }
 
