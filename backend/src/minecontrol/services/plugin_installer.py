@@ -145,7 +145,7 @@ class PluginInstaller:
     def install(
         self, server_id: str, source: PluginSource, project_id: str, version_id: str
     ) -> InstallResult:
-        server = self.manager.require_paper(server_id)
+        server = self.manager.require_supported(server_id)
         check_project_id(project_id)
         self._check_not_installed(server_id, source, project_id)
         version = self._find(source, project_id, version_id, server.minecraft_version)
@@ -200,7 +200,7 @@ class PluginInstaller:
 
         Nothing is downloaded nor changed; a source that fails reports its code.
         """
-        server = self.manager.require_paper(server_id)
+        server = self.manager.require_supported(server_id)
         directory = self.manager.files.layout.server_dir(server_id) / PLUGINS_DIR
         checks: list[UpdateCheck] = []
         for row in sorted(self.manager.installed(server_id), key=lambda row: row.file_name):
@@ -225,7 +225,7 @@ class PluginInstaller:
         untouched. The old jar is set aside until the new one is in place, and
         put back if that fails.
         """
-        server = self.manager.require_paper(server_id)
+        server = self.manager.require_supported(server_id)
         check_file_name(file_name)
         row = self._row(server_id, file_name)
         version = self._find(row.source, row.project_id, version_id, server.minecraft_version)

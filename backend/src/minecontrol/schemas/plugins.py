@@ -38,27 +38,34 @@ class PluginOriginResponse(BaseModel):
 
 
 class PluginResponse(BaseModel):
-    file_name: str = Field(description="In plugins/; ends with .jar, or .jar.disabled")
+    file_name: str = Field(
+        description="In plugins/ (Paper) or mods/ (Fabric); ends with .jar, or .jar.disabled"
+    )
     enabled: bool
     size: int
     modified: datetime
-    name: str | None = Field(description="From plugin.yml or paper-plugin.yml")
+    name: str | None = Field(
+        description="From plugin.yml or paper-plugin.yml; a mod's from fabric.mod.json"
+    )
     version: str | None
     description: str | None
     authors: list[str]
     website: str | None
     api_version: str | None
     paper_plugin: bool = Field(description="Described by paper-plugin.yml")
-    depend: list[str] = Field(description="Required plugins")
+    depend: list[str] = Field(description="Required plugins, or mod ids")
     soft_depend: list[str]
     problem: PluginProblem | None = Field(
-        description="invalid_jar, no_descriptor (a library?) or invalid_descriptor"
+        description="invalid_jar, no_descriptor (a library?), invalid_descriptor, "
+        "other_loader (a Forge, NeoForge or Quilt mod)"
     )
     missing_dependencies: list[str] = Field(description="Required, and not enabled")
-    duplicate: bool = Field(description="Another enabled jar has the same plugin name")
+    duplicate: bool = Field(description="Another enabled jar has the same plugin name or mod id")
     origin: PluginOriginResponse | None = Field(
         description="Installed by MineControl from a catalogue; None: added by hand"
     )
+    mod_id: str | None = Field(description="Fabric mod id; None for a plugin")
+    client_only: bool = Field(description="Fabric mod for the players' game: a server ignores it")
 
     @classmethod
     def build(cls, plugin: PluginInfo) -> "PluginResponse":
@@ -80,12 +87,16 @@ class PluginResponse(BaseModel):
             missing_dependencies=plugin.missing_dependencies,
             duplicate=plugin.duplicate,
             origin=None if plugin.origin is None else PluginOriginResponse.build(plugin.origin),
+            mod_id=plugin.mod_id,
+            client_only=plugin.client_only,
         )
 
 
 class ServerPluginsResponse(BaseModel):
     server_id: str
-    supported: bool = Field(description="Paper server; Vanilla has no plugins")
+    supported: bool = Field(
+        description="Plugins: a Paper server; mods: a Fabric server. Vanilla has neither"
+    )
     status: ServerStatus = Field(description="Changes apply at the next start")
     items: list[PluginResponse] = Field(description="By file name")
 

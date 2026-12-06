@@ -139,7 +139,7 @@ def search_plugins(
         PluginSort | None, Query(description="Relevance with a query, downloads without")
     ] = None,
 ) -> PluginSearchResponse:
-    server = manager.require_paper(server_id)
+    server = manager.require_supported(server_id)
     sources = list(dict.fromkeys(source)) if source else list(PluginSource)
     sort = sort or default_sort(query)
     results = catalog.search(
@@ -171,7 +171,7 @@ def plugin_versions(
     manager: ManagerDep,
     catalog: CatalogDep,
 ) -> PluginVersionsResponse:
-    server = manager.require_paper(server_id)
+    server = manager.require_supported(server_id)
     versions = catalog.versions(source, project_id, server.minecraft_version)
     return PluginVersionsResponse(
         source=source,

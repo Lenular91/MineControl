@@ -36,6 +36,7 @@ const PROBLEM_LABELS: Record<NonNullable<PluginItem["problem"]>, string> = {
   invalid_jar: "Ce fichier n'est pas une archive .jar valide.",
   no_descriptor: "Pas de plugin.yml : c'est peut-être une bibliothèque, ou un mod plutôt qu'un plugin.",
   invalid_descriptor: "Son plugin.yml est illisible.",
+  other_loader: "Ce fichier est fait pour Forge, NeoForge ou Quilt : il ne sera pas chargé.",
 };
 
 /** What the user should know about an installed plugin, most serious first. */
