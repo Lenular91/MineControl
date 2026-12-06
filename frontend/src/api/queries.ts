@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getJson, sendJson, uploadFile } from "@/api/client";
+import { ApiError, getJson, sendJson, uploadFile } from "@/api/client";
 import type { components } from "@/api/schema";
 import { transitions } from "@/api/transitions";
 import { notify } from "@/lib/notify";
@@ -917,6 +917,48 @@ export function useUploadModpack() {
 /** Forgets a received pack the user did not keep (best effort). */
 export function discardModpack(uploadId: string): void {
   void sendJson("DELETE", `/api/v1/modpacks/uploads/${encodeURIComponent(uploadId)}`).catch(() => undefined);
+}
+
+export type ServerModpack = components["schemas"]["ServerModpackResponse"];
+export type ModpackUpdatePlan = components["schemas"]["ModpackUpdatePlanResponse"];
+
+const serverModpackKey = (serverId: string) => ["server-modpack", serverId] as const;
+
+/** The pack a server was made from; null when it was not made from one. */
+export function useServerModpack(serverId: string) {
+  return useQuery({
+    queryKey: serverModpackKey(serverId),
+    queryFn: async ({ signal }) => {
+      try {
+        return await getJson<ServerModpack>(`/api/v1/servers/${serverId}/modpack`, signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "server_has_no_modpack") return null;
+        throw error;
+      }
+    },
+  });
+}
+
+/** What updating the server's pack to a received one would change; nothing is changed. */
+export function usePlanModpackUpdate(serverId: string) {
+  return useMutation({
+    mutationFn: (uploadId: string) =>
+      sendJson<ModpackUpdatePlan>("POST", `/api/v1/servers/${serverId}/modpack/plan`, { upload_id: uploadId }),
+  });
+}
+
+/** Starts the update (a backup first); it is followed as an installation. */
+export function useUpdateServerModpack(serverId: string) {
+  const queryClient = useQueryClient();
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (uploadId: string) =>
+      sendJson<ServerInstall>("POST", `/api/v1/servers/${serverId}/modpack/update`, { upload_id: uploadId }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(serverInstallKey(job.server_id), job);
+      changed();
+    },
+  });
 }
 
 export function useCreateModpackServer() {

@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { addonFor, type Addon } from "@/features/servers/plugins/addons";
 import { InstalledPlugins, type PluginAction } from "@/features/servers/plugins/InstalledPlugins";
+import { ModpackCard } from "@/features/servers/plugins/ModpackCard";
 import { PluginCatalog } from "@/features/servers/plugins/PluginCatalog";
 import { projectKey } from "@/features/servers/plugins/pluginLabels";
 import { SOFTWARE_LABELS } from "@/lib/labels";
@@ -98,7 +99,7 @@ function UpdatesBar({
   );
 }
 
-/** A Paper server's plugins, or a Fabric server's mods: installed ones, updates, and the catalogue. */
+/** A Paper server's plugins, or a Fabric server's mods (and its modpack): installed ones, updates, the catalogue. */
 export function ServerPlugins({ server }: { server: ServerItem }) {
   const addon = addonFor(server);
   if (server.software !== addon.software) {
@@ -111,7 +112,13 @@ export function ServerPlugins({ server }: { server: ServerItem }) {
       </Section>
     );
   }
-  return <Addons server={server} addon={addon} />;
+  if (addon.kind !== "mods") return <Addons server={server} addon={addon} />;
+  return (
+    <div className="space-y-4">
+      <ModpackCard server={server} />
+      <Addons server={server} addon={addon} />
+    </div>
+  );
 }
 
 function Addons({ server, addon }: { server: ServerItem; addon: Addon }) {

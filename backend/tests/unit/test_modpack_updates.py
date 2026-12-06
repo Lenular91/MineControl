@@ -352,3 +352,19 @@ def test_a_new_loader_is_installed_with_the_update(
     library = f"libraries/net/fabricmc/fabric-loader/{LOADER}/fabric-loader-{LOADER}.jar"
     assert (pack_setup.servers_dir / server / library).read_bytes() == FABRIC_LOADER_JAR
     assert _modpack(pack_setup, server).loader_version == LOADER
+
+
+def test_the_mods_tab_tells_the_packs_mods(
+    client: TestClient, server: str, pack_setup: Setup
+) -> None:
+    directory = pack_setup.servers_dir / server
+    (directory / "mods/handmade.jar").write_bytes(_jar(b"handmade"))
+    (directory / "mods/old.jar").rename(directory / "mods/old.jar.disabled")
+
+    items = client.get(f"/api/v1/servers/{server}/mods").json()["items"]
+
+    assert {item["file_name"]: item["from_modpack"] for item in items} == {
+        "handmade.jar": False,
+        "lithium.jar": True,
+        "old.jar.disabled": True,
+    }

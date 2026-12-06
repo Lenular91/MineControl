@@ -2561,6 +2561,11 @@ export interface components {
              * @description Fabric mod for servers only: nothing for the players
              */
             server_only: boolean;
+            /**
+             * From Modpack
+             * @description Put there by the server's modpack (updated with it)
+             */
+            from_modpack: boolean;
         };
         /** PluginSearchResponse */
         PluginSearchResponse: {

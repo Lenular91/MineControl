@@ -113,6 +113,12 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER)
     route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } }),
   );
   await page.route(`**/api/v1/servers/${ID}/console/commands`, (route) => route.fulfill({ json: { items: [] } }));
+  await page.route(`**/api/v1/servers/${ID}/modpack`, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: "server_has_no_modpack", message: "No modpack.", details: [] } },
+    }),
+  );
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
   });

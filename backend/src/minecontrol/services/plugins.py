@@ -33,6 +33,7 @@ from minecontrol.db.models import (
     InstalledPlugin,
     PluginSource,
     Server,
+    ServerModpack,
     ServerSoftware,
 )
 from minecontrol.services.downloads import rename_with_retry
@@ -96,6 +97,7 @@ class PluginInfo:
     provides: list[str] = field(default_factory=list)  # Fabric: other ids, nested jars
     client_only: bool = False  # Fabric: for players' game only, not loaded by a server
     server_only: bool = False  # Fabric: ``environment: server``, nothing for the players
+    from_modpack: bool = False  # put there by the server's modpack (ADR 0025)
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,11 +331,33 @@ class PluginManager:
             )
             for row in self.installed(server_id)
         }
+        pack = self.modpack_files(server_id)
         plugins = [
-            replace(plugin, origin=origins.get(enabled_name(plugin.file_name).casefold()))
+            replace(
+                plugin,
+                origin=origins.get(enabled_name(plugin.file_name).casefold()),
+                from_modpack=enabled_name(plugin.file_name).casefold() in pack,
+            )
             for plugin in list_plugins(self.files.layout.server_dir(server_id), self.kind)
         ]
         return PluginsView(supported=True, plugins=plugins)
+
+    def modpack_files(self, server_id: str) -> frozenset[str]:
+        """Names (case folded) of the jars the server's modpack put in this folder."""
+        modpack = self.servers.session.get(ServerModpack, server_id)
+        if modpack is None:
+            return frozenset()
+        prefix = f"{self.kind.folder}/"
+        names: set[str] = set()
+        for key in ("files", "overrides"):
+            items = modpack.contents.get(key, [])
+            for item in items if isinstance(items, list) else []:
+                path = item.get("path") if isinstance(item, dict) else None
+                if isinstance(path, str) and path.casefold().startswith(prefix):
+                    rest = path[len(prefix) :]
+                    if "/" not in rest:
+                        names.add(rest.casefold())
+        return frozenset(names)
 
     def installed(self, server_id: str) -> list[InstalledPlugin]:
         """Jars MineControl installed on this server, whether they are still there."""

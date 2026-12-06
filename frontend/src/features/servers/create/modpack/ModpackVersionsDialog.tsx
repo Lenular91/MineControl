@@ -1,6 +1,6 @@
 import { ExternalLink, LoaderCircle, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
 import { useModpackVersions, type ModpackProject, type ModpackVersion } from "@/api/queries";
@@ -18,11 +18,13 @@ function VersionRow({
   version,
   pending,
   disabled,
+  current,
   onChoose,
 }: {
   version: ModpackVersion;
   pending: boolean;
   disabled: boolean;
+  current: boolean;
   onChoose: () => void;
 }) {
   return (
@@ -35,7 +37,9 @@ function VersionRow({
         <span className="text-muted-foreground tabular-nums">{formatBytes(version.size_bytes)}</span>
       )}
       <span className="ml-auto">
-        {version.installable ? (
+        {current ? (
+          <Badge variant="secondary">Version actuelle</Badge>
+        ) : version.installable ? (
           <Button
             type="button"
             size="sm"
@@ -55,7 +59,11 @@ function VersionRow({
 }
 
 interface ModpackVersionsDialogProps {
-  project: ModpackProject;
+  project: Pick<ModpackProject, "project_id" | "name" | "icon_url" | "page_url">;
+  /** Replaces the default text under the title. */
+  description?: ReactNode;
+  /** The version the server already has: shown, not offered. */
+  currentVersion?: string | null | undefined;
   /** The version being downloaded and checked, if any. */
   pendingVersion: string | null;
   error: unknown;
@@ -64,7 +72,15 @@ interface ModpackVersionsDialogProps {
 }
 
 /** A modpack's Fabric versions on Modrinth, the newest first; one is chosen for the new server. */
-export function ModpackVersionsDialog({ project, pendingVersion, error, onChoose, onClose }: ModpackVersionsDialogProps) {
+export function ModpackVersionsDialog({
+  project,
+  description,
+  currentVersion,
+  pendingVersion,
+  error,
+  onChoose,
+  onClose,
+}: ModpackVersionsDialogProps) {
   const versions = useModpackVersions(project.project_id);
   // No Radix trigger here: give the focus back to what had it, if still there.
   const [returnTo] = useState(() => document.activeElement);
@@ -96,6 +112,7 @@ export function ModpackVersionsDialog({ project, pendingVersion, error, onChoose
               version={version}
               pending={pendingVersion === version.version_id}
               disabled={pendingVersion !== null}
+              current={version.version_id === currentVersion}
               onChoose={() => {
                 onChoose(version);
               }}
@@ -132,8 +149,8 @@ export function ModpackVersionsDialog({ project, pendingVersion, error, onChoose
             <div className="min-w-0 flex-1">
               <Dialog.Title className="truncate text-base font-semibold">Versions de {project.name}</Dialog.Title>
               <Dialog.Description className="text-sm text-muted-foreground">
-                Les plus récentes d'abord. Le serveur prendra la version de Minecraft du modpack ; son fichier est vérifié
-                par son empreinte avant d'être lu.
+                {description ??
+                  "Les plus récentes d'abord. Le serveur prendra la version de Minecraft du modpack ; son fichier est vérifié par son empreinte avant d'être lu."}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
