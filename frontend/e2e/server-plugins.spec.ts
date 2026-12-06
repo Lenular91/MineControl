@@ -305,6 +305,7 @@ test("disables, then deletes a plugin after confirmation", async ({ page }) => {
 
   await installed.getByRole("button", { name: "Désactiver Essentials.jar" }).click();
   await expect(installed.getByRole("listitem", { name: "Essentials" })).toContainText("Désactivé");
+  await expect(page.getByRole("button", { name: "Désactivés (1)" })).toBeVisible();
   expect(calls[0]).toEqual({ method: "PUT", url: "/state?", body: { file_name: "Essentials.jar", enabled: false } });
 
   await installed.getByRole("button", { name: "Supprimer Essentials.jar.disabled" }).click();
@@ -312,7 +313,7 @@ test("disables, then deletes a plugin after confirmation", async ({ page }) => {
   await expect(confirm).toContainText("Son dossier de réglages reste");
   await confirm.getByRole("button", { name: "Supprimer" }).click();
 
-  await expect(installed.getByRole("listitem")).toHaveCount(1);
+  await expect(installed.locator(":scope > li")).toHaveCount(1);
   expect(calls[1]?.method).toBe("DELETE");
   expect(calls[1]?.url).toContain("confirm=Essentials.jar.disabled");
 });
@@ -333,6 +334,45 @@ test("checks updates on demand and applies one", async ({ page }) => {
     url: "/update?",
     body: { file_name: "LuckPerms-5.5.0.jar", version_id: "v2" },
   });
+});
+
+test("the installed plugins are filtered by name and by state", async ({ page }) => {
+  const { installed } = await open(page);
+  const states = page.getByRole("group", { name: "État" });
+  await expect(states.getByRole("button")).toHaveText(["Tous (2)", "Actifs (2)", "Désactivés (0)", "Problèmes (1)"]);
+  await expect(states.getByRole("button", { name: "Tous (2)" })).toHaveAttribute("aria-pressed", "true");
+
+  await states.getByRole("button", { name: "Problèmes (1)" }).click();
+  await expect(installed.getByRole("listitem", { name: /./ })).toHaveCount(1);
+  await expect(installed.getByRole("listitem", { name: "Essentials" })).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Filtrer les plugins installés" });
+  await search.fill("luck perms");
+  await expect(page.getByText("Aucun plugin ne correspond")).toBeVisible();
+  await states.getByRole("button", { name: "Tous (2)" }).click();
+  await expect(installed.getByRole("listitem", { name: "LuckPerms" })).toBeVisible();
+  await expect(installed.getByRole("listitem", { name: "Essentials" })).toHaveCount(0);
+
+  await search.fill("zzz");
+  await page.getByRole("button", { name: "Effacer les filtres" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("list", { name: "Plugins installés" }).locator(":scope > li")).toHaveCount(2);
+});
+
+test("updates found become a filter, which goes away once applied", async ({ page }) => {
+  const { installed } = await open(page);
+  const states = page.getByRole("group", { name: "État" });
+  await expect(states.getByRole("button", { name: /Mise à jour/ })).toHaveCount(0); // not checked yet
+
+  await page.getByRole("button", { name: "Vérifier les mises à jour" }).click();
+  await states.getByRole("button", { name: "Mise à jour disponible (1)" }).click();
+  await expect(installed.locator(":scope > li")).toHaveCount(1);
+  await installed.getByRole("button", { name: "Mettre à jour LuckPerms vers 5.6.0" }).click();
+
+  await expect(page.getByText("LuckPerms-5.6.0.jar mis à jour.")).toBeVisible();
+  await expect(states.getByRole("button", { name: /Mise à jour/ })).toHaveCount(0);
+  await expect(states.getByRole("button", { name: "Tous (2)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(installed.locator(":scope > li")).toHaveCount(2);
 });
 
 test("searches the catalogue and installs a verified version", async ({ page }) => {

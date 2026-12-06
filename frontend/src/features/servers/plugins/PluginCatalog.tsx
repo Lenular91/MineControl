@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FilterChip } from "@/features/servers/plugins/FilterChip";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { VersionsDialog } from "@/features/servers/plugins/VersionsDialog";
 import {
@@ -300,24 +301,17 @@ export function PluginCatalog({ serverId, installed, pending, onInstall }: Plugi
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégorie">
-        {[null, ...CATEGORIES].map((category) => {
-          const active = search.category === category;
-          return (
-            <Button
-              key={category ?? "all"}
-              type="button"
-              size="xs"
-              variant={active ? "default" : "outline"}
-              className="rounded-full border px-3"
-              aria-pressed={active}
-              onClick={() => {
-                run({ ...search, category, offset: 0 });
-              }}
-            >
-              {category ? CATEGORY_LABELS[category] : "Toutes les catégories"}
-            </Button>
-          );
-        })}
+        {[null, ...CATEGORIES].map((category) => (
+          <FilterChip
+            key={category ?? "all"}
+            active={search.category === category}
+            onClick={() => {
+              run({ ...search, category, offset: 0 });
+            }}
+          >
+            {category ? CATEGORY_LABELS[category] : "Toutes les catégories"}
+          </FilterChip>
+        ))}
       </div>
       {results.data && (
         <p className="text-xs text-muted-foreground">Compatibles avec Paper {results.data.minecraft_version}.</p>
