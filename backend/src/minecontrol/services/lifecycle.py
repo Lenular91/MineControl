@@ -28,8 +28,9 @@ from minecontrol.services.players import Players
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.servers import ServerService
 
-if TYPE_CHECKING:  # backups needs ServerStatus from here
+if TYPE_CHECKING:  # backups and crash restarts need this module
     from minecontrol.services.backups import BackupManager
+    from minecontrol.services.crash_restarts import CrashRestarter
 
 
 class ServerStatus(StrEnum):
@@ -58,9 +59,19 @@ class ProcessView:
 
 
 @dataclass(frozen=True, slots=True)
+class PendingRestart:
+    """A crashed server MineControl will start again (ADR 0023)."""
+
+    at: datetime
+    attempt: int  # 1 to max_attempts
+    max_attempts: int
+
+
+@dataclass(frozen=True, slots=True)
 class StatusView:
     status: ServerStatus
     process: ProcessView | None
+    crash_restart: PendingRestart | None = None  # only while stopped
 
     @property
     def active(self) -> bool:
@@ -85,12 +96,14 @@ class Lifecycle:
         orphans: OrphanManager,
         metrics: MetricsSampler | None = None,
         backups: "BackupManager | None" = None,
+        restarts: "CrashRestarter | None" = None,
     ) -> None:
         self.servers = servers
         self.processes = processes
         self.orphans = orphans
         self.metrics = metrics
         self.backups = backups
+        self.restarts = restarts
 
     # ------------------------------------------------------------------ state
 
@@ -127,7 +140,8 @@ class Lifecycle:
             # A start or an exit being recorded right now: report it as starting
             # rather than stopped, so nobody acts on a server that has a process.
             return StatusView(ServerStatus.STARTING, None)
-        return STOPPED
+        pending = self.restarts.pending(server_id) if self.restarts else None
+        return StatusView(ServerStatus.STOPPED, None, pending) if pending else STOPPED
 
     def _live(self, server_id: str, pid: int) -> LiveMetrics | None:
         if self.metrics is None:

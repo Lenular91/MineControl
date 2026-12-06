@@ -13,6 +13,7 @@ from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
+from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.events import EventService
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
@@ -121,6 +122,11 @@ def get_backups(request: Request) -> BackupManager:
     return backups
 
 
+def get_crash_restarts(request: Request) -> CrashRestarter:
+    restarts: CrashRestarter = request.app.state.crash_restarts
+    return restarts
+
+
 def get_layout(request: Request) -> DataLayout:
     layout: DataLayout = request.app.state.layout
     return layout
@@ -142,4 +148,11 @@ def get_lifecycle(
 ) -> Lifecycle:
     processes: ProcessManager = request.app.state.processes
     orphans: OrphanManager = request.app.state.orphans
-    return Lifecycle(service, processes, orphans, get_metrics(request), get_backups(request))
+    return Lifecycle(
+        service,
+        processes,
+        orphans,
+        get_metrics(request),
+        get_backups(request),
+        get_crash_restarts(request),
+    )

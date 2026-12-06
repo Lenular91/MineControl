@@ -1182,6 +1182,28 @@ export interface components {
              */
             usage_percent: number;
         };
+        /**
+         * CrashRestartResponse
+         * @description A crashed server MineControl will start again.
+         */
+        CrashRestartResponse: {
+            /**
+             * At
+             * Format: date-time
+             * @description When it will be started
+             */
+            at: string;
+            /**
+             * Attempt
+             * @description This restart's number since the first crash
+             */
+            attempt: number;
+            /**
+             * Max Attempts
+             * @description Restarts allowed in 10 min before giving up
+             */
+            max_attempts: number;
+        };
         /** DatabaseHealth */
         DatabaseHealth: {
             /**
@@ -2484,6 +2506,8 @@ export interface components {
             status: components["schemas"]["ServerStatus"];
             process: components["schemas"]["ProcessResponse"] | null;
             reliability: components["schemas"]["ReliabilityResponse"];
+            /** @description Set while a crashed server waits to be started again */
+            crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
              * Created At
              * Format: date-time

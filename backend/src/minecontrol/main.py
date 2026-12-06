@@ -24,6 +24,7 @@ from minecontrol.services.backup_schedule import BackupScheduler
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
+from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.events import EventService
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.java_installs import JavaInstaller
@@ -124,9 +125,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.backup_scheduler.start()
+    # Restart after a crash (ADR 0023): told of every exit by the process manager.
+    app.state.crash_restarts = CrashRestarter(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+            restarts=app.state.crash_restarts,
+        ),
+    )
+    app.state.processes.exit_listeners.append(app.state.crash_restarts.on_exit)
     try:
         yield
     finally:
+        app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)

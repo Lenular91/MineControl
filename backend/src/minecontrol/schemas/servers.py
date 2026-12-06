@@ -97,6 +97,14 @@ class ReliabilityResponse(BaseModel):
         )
 
 
+class CrashRestartResponse(BaseModel):
+    """A crashed server MineControl will start again."""
+
+    at: datetime = Field(description="When it will be started")
+    attempt: int = Field(ge=1, description="This restart's number since the first crash")
+    max_attempts: int = Field(description="Restarts allowed in 10 min before giving up")
+
+
 class ReliabilityRequest(BaseModel):
     """The three settings, all given: a server's reliability is set as a whole."""
 
@@ -132,6 +140,9 @@ class ServerResponse(BaseModel):
     status: ServerStatus
     process: ProcessResponse | None
     reliability: ReliabilityResponse
+    crash_restart: CrashRestartResponse | None = Field(
+        description="Set while a crashed server waits to be started again"
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -174,6 +185,15 @@ class ServerResponse(BaseModel):
                 else None
             ),
             reliability=ReliabilityResponse.build(server),
+            crash_restart=(
+                CrashRestartResponse(
+                    at=view.crash_restart.at,
+                    attempt=view.crash_restart.attempt,
+                    max_attempts=view.crash_restart.max_attempts,
+                )
+                if view.crash_restart
+                else None
+            ),
             created_at=server.created_at,
             updated_at=server.updated_at,
         )

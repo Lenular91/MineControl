@@ -12,7 +12,9 @@
   only possible once a graceful stop has been waiting for ``stop_timeout``;
   the API asks the user to confirm it.
 - **Exit**: a thread waits for the process, closes the run and records why it
-  ended (asked, crashed, forced, MineControl stopping).
+  ended (asked, crashed, forced, MineControl stopping), then tells the
+  ``exit_listeners`` (the crash restarter, ADR 0023) unless MineControl is
+  closing.
 - **Shutdown of MineControl**: every server gets ``stop`` and is waited for.
   A server that does not stop in time is left running, never killed: it is
   found as an orphan at next startup.
@@ -177,6 +179,8 @@ class ProcessManager:
         self._starting: set[str] = set()
         self._servers: dict[str, _Managed] = {}
         self._closing = False
+        # Called after an exit is recorded, from the waiting thread.
+        self.exit_listeners: list[Callable[[str, StopReason], None]] = []
 
     # ------------------------------------------------------------------ queries
 
@@ -458,9 +462,16 @@ class ProcessManager:
             logger.exception("Could not record the stop of server %s", managed.server_id)
         with self._lock:
             restart = managed.restart and reason is StopReason.REQUESTED and not self._closing
+            closing = self._closing
             del self._servers[managed.server_id]
         managed.exited.set()
         logger.info("Server %s exited with %s (%s)", managed.server_id, exit_code, reason)
+        if not closing:
+            for listener in self.exit_listeners:
+                try:
+                    listener(managed.server_id, reason)
+                except Exception:
+                    logger.exception("An exit listener failed for server %s", managed.server_id)
         if restart:
             try:
                 self.start(managed.server_id)
