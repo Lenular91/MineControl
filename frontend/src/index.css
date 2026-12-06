@@ -116,6 +116,18 @@
     outline-style: solid;
     outline-offset: 2px;
   }
+  /* The system asks for less motion: nothing spins, pulses or slides, the
+     loading icons stay still beside their text. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     /* One faint violet light from the top: the only background decoration. */

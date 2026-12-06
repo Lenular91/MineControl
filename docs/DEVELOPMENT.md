@@ -41,7 +41,7 @@ cd backend
 uv run ruff check & uv run ruff format --check & uv run mypy & uv run pytest
 
 cd ..\frontend
-npm run typecheck & npm run lint & npm run build
+npm run typecheck & npm run lint & npm run check:contrast & npm run build
 npm run test:e2e
 ```
 
@@ -70,8 +70,8 @@ npm run test:e2e
   que Java n'écoute pas sur le réseau (pas de fenêtre du pare-feu). Accepter
   l'EULA reste une décision personnelle : elle n'est jamais automatisée.
 - **CI** (`.github/workflows/ci.yml`, sur `windows-latest`) : trois jobs.
-  **backend** et **frontend** passent les vérifications ci-dessus, et
-  **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
+  **backend** et **frontend** passent les vérifications ci-dessus (contrastes
+  compris), et **frontend** contrôle aussi que les types de l'API sont à jour. **e2e** lance
   les tests Playwright ; son rapport est conservé en artefact.
 
 ## Tâches courantes
@@ -105,6 +105,17 @@ npm run test:e2e
    de la base.
 5. `test_migration_matches_models` échoue si la migration ne correspond plus
    aux modèles ; les contraintes `CHECK` se testent à part.
+
+### Changer une couleur ou en ajouter une
+
+1. Modifier ou ajouter la variable dans `frontend/src/index.css` (et son
+   `--color-…` dans `@theme inline` si une classe Tailwind doit l'utiliser).
+2. Ajouter chaque usage dans `frontend/scripts/contrast-pairs.json` :
+   `["usage", "couleur", ["fond", "calque/10"], 4.5]` (3 pour un contour ou le
+   focus).
+3. `npm run check:contrast` : chaque couple doit passer son seuil.
+4. Vérifier le rendu dans la vitrine : `scripts\dev.cmd`, puis
+   `http://127.0.0.1:5173/design` (absente de la compilation de production).
 
 ### Ajouter un composant shadcn
 

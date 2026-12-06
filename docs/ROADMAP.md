@@ -12,7 +12,14 @@
   - [x] 8. Tests Playwright et CI GitHub Actions sur Windows
   - [x] 9. Documentation (architecture, développement, ADR)
 - [x] **Prototype jetable : processus Java sous Windows** (branche `spike/java-process`) ([ADR 0010](adr/0010-processus-java-sous-windows.md))
-- [ ] Phase 2 : Design system et interface (base posée en phase 1)
+- [x] **Phase 2 : Design system et interface** (branche `phase-2/interface`) ([ADR 0022](adr/0022-design-system.md))
+  - [x] 1. Couleurs d'état du thème, en-tête de page commun, vitrine `/design` (développement)
+  - [x] 2. Identité : bloc par serveur, halo sur ce qui tourne, titres plus affirmés
+  - [x] 3. Notifications pour ce qui se termine en arrière-plan ou fait quitter la page
+  - [x] 4. Confirmations destructrices dans une boîte de dialogue
+  - [x] 5. Mobile : menu en tiroir, page serveur et onglets à 375 px
+  - [x] 6. Accessibilité : contrastes calculés (CI), focus visible, « Aller au contenu », animations réduites
+  - [x] 7. Documentation et ADR 0022
 - [x] **Phase 3 : Dashboard** (ressources de la machine et événements en phases 1 et 4 ; totaux et état des serveurs en phase 9)
 - [x] **Phase 4 : Base de données** (branche `phase-4/database`) ([ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md))
   - [x] 1. Modèles `servers`, `server_runs`, `events` et migration `0002`
