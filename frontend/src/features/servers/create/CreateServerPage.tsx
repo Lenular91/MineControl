@@ -52,7 +52,7 @@ function Stepper({ current }: { current: number }) {
           <span
             className={cn(
               "flex size-6 items-center justify-center rounded-full border text-xs tabular-nums",
-              index < current && "border-primary bg-primary text-primary-foreground",
+              index < current && "border-primary bg-primary-strong text-primary-foreground",
               index === current && "border-primary text-primary shadow-[0_0_8px] shadow-primary/40",
             )}
             aria-hidden

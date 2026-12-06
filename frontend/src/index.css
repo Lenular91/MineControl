@@ -16,13 +16,17 @@
   --popover-foreground: oklch(0.96 0.005 285);
   --primary: oklch(0.62 0.2 293); /* violet */
   --primary-foreground: oklch(0.98 0.01 293);
+  /* A filled violet under text (buttons, badges): darker than --primary so
+     that its text reaches 4.5:1. --primary stays for violet text, links and
+     the focus ring, where it is the lighter one that reaches 4.5:1. */
+  --primary-strong: oklch(0.55 0.2 293);
   --secondary: oklch(0.26 0.008 285);
   --secondary-foreground: oklch(0.96 0.005 285);
   --muted: oklch(0.24 0.007 285);
   --muted-foreground: oklch(0.7 0.015 285);
   --accent: oklch(0.28 0.04 293);
   --accent-foreground: oklch(0.96 0.005 285);
-  --destructive: oklch(0.64 0.21 25);
+  --destructive: oklch(0.67 0.21 25);
   --success: oklch(0.72 0.17 150);
   --warning: oklch(0.8 0.15 80);
   --console: oklch(0.11 0.004 285); /* terminal output, darker than cards */
@@ -33,7 +37,8 @@
   --block-paper: oklch(0.72 0.09 240); /* paper plane blue */
   --block-brand: oklch(0.62 0.2 293); /* MineControl violet */
   --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 12%); /* fills of fields and outline buttons */
+  --input-border: oklch(1 0 0 / 35%); /* a field's outline: 3:1 on cards and page */
   --ring: oklch(0.62 0.2 293);
 
   /* Categorical chart series, in this fixed order. Validated against the card
@@ -69,6 +74,8 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-input-border: var(--input-border);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -100,7 +107,14 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* Keyboard focus, for what has no ring of its own (components that draw a
+     ring set outline-none): 4.5:1 on the page and cards. */
+  :focus-visible {
+    outline-width: 2px;
+    outline-style: solid;
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;

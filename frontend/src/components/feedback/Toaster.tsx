@@ -42,7 +42,7 @@ export function Toaster() {
             </div>
             <Toast.Close
               aria-label="Fermer"
-              className="-m-1 rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="-m-1 rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
             >
               <X className="size-4" aria-hidden />
             </Toast.Close>

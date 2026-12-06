@@ -30,7 +30,7 @@ export function PropertyField({ item, value, changed, disabled, onChange }: Prop
       {text?.help && <p className="text-muted-foreground">{text.help}</p>}
       {warning && <p className="text-destructive">{warning}</p>}
       {error && <p className="text-destructive">{error}</p>}
-      <p className="font-mono text-[0.7rem] text-muted-foreground/70">{item.key}</p>
+      <p className="font-mono text-[0.7rem] text-muted-foreground">{item.key}</p>
     </div>
   );
 

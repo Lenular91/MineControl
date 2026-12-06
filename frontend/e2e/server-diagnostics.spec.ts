@@ -234,3 +234,15 @@ test("on a phone, the server page fits: state first, every tab in sight", async 
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the sections are reached with the keyboard: Tab to the tabs, arrows between them", async ({ page }) => {
+  await open(page, diagnosis({ run: null, source: "none", findings: [] }), RUNNING);
+  const first = page.getByRole("tab", { name: "Console" });
+  await first.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Joueurs" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/onglet=joueurs/);
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Graphiques" })).toBeFocused();
+});

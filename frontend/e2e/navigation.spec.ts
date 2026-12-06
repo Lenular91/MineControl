@@ -58,6 +58,22 @@ test("on a phone, the navigation is a drawer with its labels", async ({ page }) 
   await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toBeFocused();
 });
 
+test("the keyboard reaches the content first, past the menu", async ({ page }) => {
+  await page.goto("/servers");
+  await expect(page.getByRole("heading", { name: "Serveurs", exact: true })).toBeVisible();
+
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Aller au contenu" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible(); // hidden until reached
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+
+  await page.keyboard.press("Tab"); // the next stop is in the page, not in the menu
+  const inMain = await page.evaluate(() => document.querySelector("main")?.contains(document.activeElement));
+  expect(inMain).toBe(true);
+});
+
 test("the API rejects requests from a foreign web page", async ({ request }) => {
   const response = await request.get("/api/v1/health", {
     headers: { Origin: "http://evil.example" },

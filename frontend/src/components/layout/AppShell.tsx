@@ -100,6 +100,13 @@ function MobileMenu() {
 export function AppShell() {
   return (
     <div className="min-h-svh md:grid md:grid-cols-[15rem_1fr]">
+      {/* First stop of the keyboard: past the menu, straight to the page. */}
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary-strong focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Aller au contenu
+      </a>
       <aside className="hidden border-r border-sidebar-border bg-sidebar md:flex md:h-svh md:flex-col md:sticky md:top-0">
         <div className="flex h-14 items-center px-5">
           <Logo />
@@ -117,7 +124,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
+      <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 outline-none md:px-8 md:py-8">
         <Outlet />
         <BackendStatus className="mt-8 md:hidden" />
       </main>

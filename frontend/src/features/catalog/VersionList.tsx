@@ -33,7 +33,7 @@ export function VersionList({ versions, selectedId, onSelect }: VersionListProps
                 onClick={() => { onSelect(version.id); }}
                 className={cn(
                   "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent/60",
-                  "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
                   selected && "bg-accent",
                 )}
               >
