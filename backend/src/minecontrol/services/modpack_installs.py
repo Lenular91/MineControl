@@ -1,8 +1,11 @@
 """Servers made from a Modrinth modpack (ADR 0025).
 
-- A ``.mrpack`` sent by the user is received in ``cache/uploads`` and read
-  there (``services/modpacks.py``); the interface shows what it holds before
-  anything is created. The upload is removed at the next start of MineControl.
+- A ``.mrpack`` sent by the user, or downloaded from Modrinth's catalogue
+  (``services/modpack_catalog.py``, checked against Modrinth's sha512), is
+  kept in ``cache/uploads`` and read there (``services/modpacks.py``); the
+  interface shows what it holds before anything is created. Where it came
+  from is noted next to it (``<id>.json``). Uploads are removed at the next
+  start of MineControl.
 - Creating the server moves the pack to ``modpacks/<server id>.mrpack`` and
   records it in ``server_modpacks``: the server is a Fabric server of the
   pack's Minecraft version, with the pack's exact Fabric loader.
@@ -17,6 +20,7 @@
 """
 
 import hashlib
+import json
 import re
 import shutil
 import threading
@@ -44,6 +48,7 @@ from minecontrol.services.errors import (
     RuleViolationError,
     UnavailableError,
 )
+from minecontrol.services.modpack_catalog import FILE_HOSTS, ModpackVersion
 from minecontrol.services.modpacks import (
     DOWNLOAD_HOSTS,
     MAX_ARCHIVE_BYTES,
@@ -98,6 +103,16 @@ class PendingUpload:
     temporary: Path
 
 
+@dataclass(frozen=True, slots=True)
+class UploadSource:
+    """Where a received pack came from."""
+
+    origin: ModpackOrigin
+    file_name: str  # offered to the players
+    project_id: str | None = None  # Modrinth's
+    version_id: str | None = None
+
+
 class ModpackUploads:
     """``.mrpack`` files sent by the user, waiting for a server to be made of them."""
 
@@ -115,14 +130,66 @@ class ModpackUploads:
         temporary.touch(exist_ok=False)
         return PendingUpload(upload_id, temporary)
 
-    def finish(self, upload: PendingUpload) -> Modpack:
+    def finish(self, upload: PendingUpload, source: UploadSource) -> Modpack:
         """Read the received pack; a pack that is not usable is removed at once."""
         try:
             pack = read_modpack(upload.temporary)
+            name = source.file_name.removesuffix(".mrpack") or f"{pack.name} {pack.version}"
+            note = {
+                "origin": source.origin.value,
+                "file_name": pack_file_name(name),
+                "project_id": source.project_id,
+                "version_id": source.version_id,
+            }
+            self._note(upload.upload_id).write_text(json.dumps(note), encoding="utf-8")
             rename_with_retry(upload.temporary, self.path(upload.upload_id))
+        except BaseException:
+            self._note(upload.upload_id).unlink(missing_ok=True)
+            raise
         finally:
             upload.temporary.unlink(missing_ok=True)
         return pack
+
+    def download(
+        self,
+        client: httpx2.Client,
+        version: ModpackVersion,
+        cancel: threading.Event | None = None,
+    ) -> tuple[str, Modpack]:
+        """A catalogue version, downloaded and checked against Modrinth's sha512."""
+        file = version.file
+        if file is None:
+            raise RuleViolationError(
+                "modpack_not_installable",
+                "This version has no modpack file MineControl can verify.",
+            )
+        upload = self.begin(file.size)
+        try:
+            expected = ExpectedFile(file.url, file.size, "sha512", file.sha512)
+            download_verified(client, expected, upload.temporary, FILE_HOSTS, cancel=cancel)
+        except BaseException:
+            upload.temporary.unlink(missing_ok=True)
+            raise
+        source = UploadSource(
+            ModpackOrigin.MODRINTH, file.name, version.project_id, version.version_id
+        )
+        return upload.upload_id, self.finish(upload, source)
+
+    def source(self, upload_id: str) -> UploadSource:
+        """Where a received pack came from (a file, unnamed, if the note is unreadable)."""
+        try:
+            note = json.loads(self._note(upload_id).read_text(encoding="utf-8"))
+            return UploadSource(
+                origin=ModpackOrigin(note["origin"]),
+                file_name=str(note["file_name"]),
+                project_id=note.get("project_id"),
+                version_id=note.get("version_id"),
+            )
+        except (OSError, ValueError, KeyError, TypeError):
+            return UploadSource(ModpackOrigin.FILE, "")
+
+    def _note(self, upload_id: str) -> Path:
+        return self.path(upload_id).with_suffix(".json")
 
     def path(self, upload_id: str) -> Path:
         if not _UPLOAD_ID.fullmatch(upload_id):
@@ -139,6 +206,7 @@ class ModpackUploads:
 
     def discard(self, upload_id: str) -> None:
         self.path(upload_id).unlink(missing_ok=True)
+        self._note(upload_id).unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------ creation
@@ -159,10 +227,11 @@ class ModpackServers:
         self.creation = creation
         self.uploads = uploads
 
-    def create(self, upload_id: str, new: NewServer, *, file_name: str) -> Server:
+    def create(self, upload_id: str, new: NewServer) -> Server:
         """``new``'s software and version are the pack's; the caller then starts
         the installation, which puts the pack's files on the server."""
         source = self.uploads.existing(upload_id)
+        origin = self.uploads.source(upload_id)
         pack = read_modpack(source)
         server = self.creation.create(
             replace(new, software=ServerSoftware.FABRIC, minecraft_version=pack.minecraft),
@@ -175,15 +244,18 @@ class ModpackServers:
             self.session.add(
                 ServerModpack(
                     server_id=server.id,
-                    origin=ModpackOrigin.FILE,
+                    origin=origin.origin,
+                    project_id=origin.project_id,
+                    version_id=origin.version_id,
                     name=pack.name,
                     version=pack.version,
                     minecraft_version=pack.minecraft,
                     loader_version=pack.loader_version,
-                    file_name=pack_file_name(file_name.removesuffix(".mrpack") or pack.name),
+                    file_name=origin.file_name or pack_file_name(f"{pack.name} {pack.version}"),
                 )
             )
             self.session.commit()
+            self.uploads.discard(upload_id)  # its note
         except Exception:
             self.session.rollback()
             self.session.delete(server)

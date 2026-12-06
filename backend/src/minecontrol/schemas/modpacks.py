@@ -1,5 +1,7 @@
 """Modrinth modpacks (ADR 0025)."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from minecontrol.db.models import (
@@ -9,14 +11,22 @@ from minecontrol.db.models import (
     Difficulty,
     GameMode,
     JvmProfile,
+    ModpackOrigin,
 )
+from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion
+from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpacks import Modpack
+from minecontrol.services.plugin_catalog import VersionChannel
 
 
 class ModpackPreviewResponse(BaseModel):
     """What a received pack holds, shown before a server is made of it."""
 
     upload_id: str = Field(description="Names the received pack when creating the server")
+    origin: ModpackOrigin
+    project_id: str | None = Field(description="Modrinth's project, for a catalogue pack")
+    version_id: str | None = Field(description="Modrinth's version, for a catalogue pack")
+    file_name: str = Field(description="The pack's file, offered to the players")
     name: str
     version: str
     summary: str | None
@@ -30,9 +40,13 @@ class ModpackPreviewResponse(BaseModel):
     protected: list[str] = Field(description="Files left out: MineControl owns them")
 
     @classmethod
-    def build(cls, upload_id: str, pack: Modpack) -> "ModpackPreviewResponse":
+    def build(cls, upload_id: str, source: UploadSource, pack: Modpack) -> "ModpackPreviewResponse":
         return cls(
             upload_id=upload_id,
+            origin=source.origin,
+            project_id=source.project_id,
+            version_id=source.version_id,
+            file_name=source.file_name,
             name=pack.name,
             version=pack.version,
             summary=pack.summary,
@@ -52,9 +66,6 @@ class ModpackServerCreateRequest(BaseModel):
     Fabric loader are the pack's."""
 
     upload_id: str = Field(pattern=r"^[0-9a-f]{32}$")
-    file_name: str = Field(
-        default="", max_length=255, description="The pack's file name, offered to the players"
-    )
     name: str = Field(min_length=1, max_length=64, examples=["Survie moddée"])
     memory_min_mb: int = Field(default=2048, ge=MIN_MEMORY_MB)
     memory_max_mb: int = Field(default=4096, ge=MIN_MEMORY_MB)
@@ -69,3 +80,64 @@ class ModpackServerCreateRequest(BaseModel):
         description="true only if the user explicitly accepted the Minecraft EULA "
         "(https://aka.ms/MinecraftEULA); never set by default",
     )
+
+
+class ModpackProjectResponse(BaseModel):
+    project_id: str
+    name: str
+    description: str
+    author: str
+    downloads: int
+    icon_url: str | None
+    page_url: str
+    updated: datetime | None
+    game_versions: list[str] = Field(description="Minecraft versions, oldest first")
+
+    @classmethod
+    def build(cls, project: ModpackProject) -> "ModpackProjectResponse":
+        return cls(
+            project_id=project.project_id,
+            name=project.name,
+            description=project.description,
+            author=project.author,
+            downloads=project.downloads,
+            icon_url=project.icon_url,
+            page_url=project.page_url,
+            updated=project.updated,
+            game_versions=project.game_versions,
+        )
+
+
+class ModpackSearchResponse(BaseModel):
+    items: list[ModpackProjectResponse]
+    total: int
+    offset: int
+
+
+class ModpackVersionResponse(BaseModel):
+    project_id: str
+    version_id: str
+    name: str
+    channel: VersionChannel
+    published: datetime
+    game_versions: list[str]
+    installable: bool = Field(description="false: no .mrpack MineControl can verify")
+    size_bytes: int | None
+
+    @classmethod
+    def build(cls, version: ModpackVersion) -> "ModpackVersionResponse":
+        return cls(
+            project_id=version.project_id,
+            version_id=version.version_id,
+            name=version.name,
+            channel=version.channel,
+            published=version.published,
+            game_versions=version.game_versions,
+            installable=version.file is not None,
+            size_bytes=version.file.size if version.file is not None else None,
+        )
+
+
+class ModpackVersionListResponse(BaseModel):
+    project_id: str
+    items: list[ModpackVersionResponse]

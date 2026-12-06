@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from starlette.concurrency import run_in_threadpool
 
 from minecontrol.api.deps import (
@@ -11,22 +11,33 @@ from minecontrol.api.deps import (
     get_layout,
     get_mojang_catalog,
     get_paper_catalog,
+    get_remote,
     get_server_installer,
     get_server_service,
 )
 from minecontrol.core.paths import DataLayout
-from minecontrol.db.models import ServerSoftware
+from minecontrol.db.models import ModpackOrigin, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
-from minecontrol.schemas.modpacks import ModpackPreviewResponse, ModpackServerCreateRequest
+from minecontrol.schemas.modpacks import (
+    ModpackPreviewResponse,
+    ModpackProjectResponse,
+    ModpackSearchResponse,
+    ModpackServerCreateRequest,
+    ModpackVersionListResponse,
+    ModpackVersionResponse,
+)
 from minecontrol.schemas.servers import ServerResponse
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED
-from minecontrol.services.modpack_installs import ModpackServers, ModpackUploads
-from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES
+from minecontrol.services.modpack_catalog import ModpackCatalog
+from minecontrol.services.modpack_installs import ModpackServers, ModpackUploads, UploadSource
+from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.plugin_catalog import PluginSort
+from minecontrol.services.remote import RemoteJson
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.servers import NewServer, ServerService
@@ -34,6 +45,8 @@ from minecontrol.services.servers import NewServer, ServerService
 router = APIRouter(tags=["modpacks"])
 
 UploadId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$", description="Received pack")]
+ProjectId = Annotated[str, Path(min_length=1, max_length=64, description="Modrinth project")]
+VersionId = Annotated[str, Path(min_length=1, max_length=64, description="Modrinth version")]
 _PACK_RULES = (
     "modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, "
     "modpack_loader_unsupported"
@@ -45,6 +58,96 @@ def get_uploads(layout: Annotated[DataLayout, Depends(get_layout)]) -> ModpackUp
 
 
 UploadsDep = Annotated[ModpackUploads, Depends(get_uploads)]
+
+
+def get_modpack_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> ModpackCatalog:
+    return ModpackCatalog(remote)
+
+
+CatalogDep = Annotated[ModpackCatalog, Depends(get_modpack_catalog)]
+FabricDep = Annotated[FabricCatalog, Depends(get_fabric_catalog)]
+
+
+async def _preview(
+    uploads: ModpackUploads, fabric: FabricCatalog, upload_id: str, pack: Modpack
+) -> ModpackPreviewResponse:
+    """What a received pack holds; Fabric must publish its game version and exact
+    loader, or the pack is forgotten at once."""
+    try:
+        await run_in_threadpool(fabric.server, pack.minecraft, pack.loader_version)
+    except BaseException:
+        uploads.discard(upload_id)
+        raise
+    return ModpackPreviewResponse.build(upload_id, uploads.source(upload_id), pack)
+
+
+# ------------------------------------------------------------------ catalogue
+
+
+@router.get(
+    "/modpacks/catalog",
+    summary="Search Modrinth's Fabric modpacks",
+    responses={503: {"model": ErrorResponse, "description": "source_unreachable"}},
+)
+def search_modpacks(
+    catalog: CatalogDep,
+    query: Annotated[str, Query(max_length=100)] = "",
+    minecraft_version: Annotated[str | None, Query(pattern=r"^[0-9][0-9A-Za-z._-]{0,63}$")] = None,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+    sort: PluginSort | None = None,
+) -> ModpackSearchResponse:
+    result = catalog.search(query, minecraft_version=minecraft_version, offset=offset, sort=sort)
+    return ModpackSearchResponse(
+        items=[ModpackProjectResponse.build(project) for project in result.projects],
+        total=result.total,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/modpacks/catalog/{project_id}/versions",
+    summary="A modpack's Fabric versions, newest first",
+    responses={
+        404: {"model": ErrorResponse, "description": "modpack_not_found"},
+        503: {"model": ErrorResponse, "description": "source_unreachable"},
+    },
+)
+def modpack_versions(project_id: ProjectId, catalog: CatalogDep) -> ModpackVersionListResponse:
+    versions = catalog.versions(project_id)
+    return ModpackVersionListResponse(
+        project_id=project_id, items=[ModpackVersionResponse.build(item) for item in versions]
+    )
+
+
+@router.post(
+    "/modpacks/catalog/{project_id}/versions/{version_id}/download",
+    status_code=status.HTTP_201_CREATED,
+    summary="Download a catalogue version (checked); answers with what it holds",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "modpack_not_found, fabric_version_not_found, fabric_loader_not_found",
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": f"{_PACK_RULES}, modpack_not_installable, insufficient_disk_space",
+        },
+        503: {"model": ErrorResponse, "description": "source_unreachable, checksum_mismatch"},
+    },
+)
+async def download_modpack(
+    project_id: ProjectId,
+    version_id: VersionId,
+    catalog: CatalogDep,
+    uploads: UploadsDep,
+    fabric: FabricDep,
+) -> ModpackPreviewResponse:
+    version = await run_in_threadpool(catalog.version, project_id, version_id)
+    upload_id, pack = await run_in_threadpool(uploads.download, catalog.remote.client, version)
+    return await _preview(uploads, fabric, upload_id, pack)
+
+
+# ------------------------------------------------------------------ files
 
 
 @router.post(
@@ -63,7 +166,8 @@ UploadsDep = Annotated[ModpackUploads, Depends(get_uploads)]
 async def upload_modpack(
     request: Request,
     uploads: UploadsDep,
-    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
+    fabric: FabricDep,
+    name: Annotated[str, Query(max_length=255, description="The file's name")] = "",
 ) -> ModpackPreviewResponse:
     length = request.headers.get("content-length", "")
     upload = await run_in_threadpool(uploads.begin, int(length) if length.isdigit() else None)
@@ -80,14 +184,9 @@ async def upload_modpack(
     except BaseException:
         upload.temporary.unlink(missing_ok=True)
         raise
-    pack = await run_in_threadpool(uploads.finish, upload)
-    try:
-        # Fabric must publish this game version and this exact loader.
-        await run_in_threadpool(fabric.server, pack.minecraft, pack.loader_version)
-    except BaseException:
-        uploads.discard(upload.upload_id)
-        raise
-    return ModpackPreviewResponse.build(upload.upload_id, pack)
+    source = UploadSource(ModpackOrigin.FILE, name)
+    pack = await run_in_threadpool(uploads.finish, upload, source)
+    return await _preview(uploads, fabric, upload.upload_id, pack)
 
 
 @router.delete(
@@ -126,7 +225,7 @@ def create_modpack_server(
     service: Annotated[ServerService, Depends(get_server_service)],
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
-    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
+    fabric: FabricDep,
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
@@ -148,7 +247,6 @@ def create_modpack_server(
             jvm_profile=request.jvm_profile,
             accept_eula=request.accept_eula,
         ),
-        file_name=request.file_name,
     )
     installer.start(server.id)
     service.session.refresh(server)

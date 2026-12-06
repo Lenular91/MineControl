@@ -99,11 +99,12 @@ def pack_setup(setup: Setup) -> Setup:
 
 
 def _upload(client: TestClient, data: bytes) -> httpx2.Response:
-    return client.post("/api/v1/modpacks/uploads", content=data)
+    params = {"name": "Cosy Pack 1.4.0.mrpack"}
+    return client.post("/api/v1/modpacks/uploads", content=data, params=params)
 
 
 def _create(client: TestClient, upload_id: str, **overrides: Any) -> httpx2.Response:
-    body = {"upload_id": upload_id, "file_name": "Cosy Pack 1.4.0.mrpack", "name": "Moddé"}
+    body = {"upload_id": upload_id, "name": "Moddé"}
     return client.post("/api/v1/servers/modpack", json={**body, **overrides})
 
 
@@ -130,6 +131,10 @@ def test_upload_shows_what_the_pack_holds(client: TestClient, pack_setup: Setup)
     preview = response.json()
     assert len(preview["upload_id"]) == 32
     assert {key: value for key, value in preview.items() if key != "upload_id"} == {
+        "origin": "file",
+        "project_id": None,
+        "version_id": None,
+        "file_name": "Cosy Pack 1.4.0.mrpack",
         "name": "Cosy Pack",
         "version": "1.4.0",
         "summary": "A small pack.",
@@ -142,7 +147,8 @@ def test_upload_shows_what_the_pack_holds(client: TestClient, pack_setup: Setup)
         "client_only": 1,
         "protected": ["eula.txt"],
     }
-    assert [path.name for path in _uploads(client)] == [f"{preview['upload_id']}.mrpack"]
+    upload_id = preview["upload_id"]
+    assert [path.name for path in _uploads(client)] == [f"{upload_id}.json", f"{upload_id}.mrpack"]
 
 
 @pytest.mark.parametrize(
@@ -327,7 +333,7 @@ def test_a_refused_creation_keeps_the_upload(client: TestClient, pack_setup: Set
     response = _create(client, upload_id, memory_min_mb=4096, memory_max_mb=2048)
 
     assert response.status_code == 422
-    assert len(_uploads(client)) == 1  # the user can fix the form and try again
+    assert len(_uploads(client)) == 2  # the pack and its note: the user can fix the form
 
 
 def test_the_loader_jar_of_fabric_latest_is_not_used(client: TestClient, pack_setup: Setup) -> None:
