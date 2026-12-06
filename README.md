@@ -29,9 +29,9 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 à 16 terminées : fondations, tableau de bord des ressources
+Phases 1 à 17 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
-(Vanilla et Paper), gestion de Java (Temurin depuis Adoptium, vérifié, en un
+(Vanilla, Paper et Fabric), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
 téléchargement vérifié, EULA acceptée explicitement, démarrage, arrêt propre,
 redémarrage, arrêt forcé confirmé, reprise des serveurs orphelins, et
@@ -53,7 +53,10 @@ sur demande, options Java optimisées et recommandations de réglages
 appliquées d'un clic, et **fiabilité en marche**, au choix pour chaque
 serveur : relance après un plantage (3 fois en 10 min au plus), redémarrage
 quotidien avec compte à rebours dans le chat, démarrage avec MineControl
-(jamais sans EULA acceptée). L'**interface** suit un design system commun : bloc
+(jamais sans EULA acceptée), et **serveurs Fabric et mods** : installation
+vérifiée du loader, Fabric API proposée à la création, onglet Mods avec le
+catalogue Modrinth (sans les mods réservés aux joueurs), dépendances
+signalées et mises à jour proposées. L'**interface** suit un design system commun : bloc
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.
