@@ -12,6 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Enum,
@@ -90,6 +91,11 @@ class BackupKind(StrEnum):
 class PluginSource(StrEnum):
     MODRINTH = "modrinth"
     HANGAR = "hangar"
+
+
+class ModpackOrigin(StrEnum):
+    MODRINTH = "modrinth"  # chosen in Modrinth's catalogue
+    FILE = "file"  # a .mrpack sent by the user
 
 
 class EventLevel(StrEnum):
@@ -189,6 +195,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     installed_plugins: Mapped[list["InstalledPlugin"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    modpack: Mapped["ServerModpack | None"] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -375,3 +384,38 @@ class InstalledPlugin(Base):
         super().__init__(**kwargs)
         self.id = kwargs.get("id", _new_id())  # type: ignore[assignment]
         self.installed_at = kwargs.get("installed_at", utc_now())  # type: ignore[assignment]
+
+
+class ServerModpack(Base):
+    """The Modrinth modpack a server was made from (ADR 0025); no row: none.
+
+    The pack itself is kept as ``modpacks/<server id>.mrpack``. ``contents``
+    lists what the pack put on the server, with the digests written, so that
+    an update can tell the pack's files from the user's changes:
+    ``{"files": [{"path", "sha512", "size"}], "overrides": [{"path", "sha512"}]}``.
+    ``applied_at`` stays empty until the pack's files are on the server.
+    """
+
+    __tablename__ = "server_modpacks"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    origin: Mapped[ModpackOrigin] = mapped_column(_enum(ModpackOrigin, "origin"))
+    project_id: Mapped[str | None] = mapped_column(String(64))  # Modrinth's project
+    version_id: Mapped[str | None] = mapped_column(String(64))  # Modrinth's version
+    name: Mapped[str] = mapped_column(String(200))
+    version: Mapped[str] = mapped_column(String(100))  # the pack's own version
+    minecraft_version: Mapped[str] = mapped_column(String(64))
+    loader_version: Mapped[str] = mapped_column(String(64))
+    file_name: Mapped[str] = mapped_column(String(255))  # offered to the players
+    contents: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    applied_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="modpack")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.contents = kwargs.get("contents", {})  # type: ignore[assignment]
+        self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]

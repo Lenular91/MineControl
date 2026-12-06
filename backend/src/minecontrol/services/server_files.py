@@ -103,12 +103,15 @@ class ServerJarResolver:
             )
         return ExpectedFile(detail.server.url, detail.server.size, "sha1", detail.server.sha1)
 
-    def resolve(self, software: ServerSoftware, minecraft_version: str) -> ServerJar:
-        """The jar to install; NotFoundError if this software has none for the version."""
+    def resolve(
+        self, software: ServerSoftware, minecraft_version: str, *, loader: str | None = None
+    ) -> ServerJar:
+        """The jar to install; NotFoundError if this software has none for the version.
+        ``loader`` asks Fabric for that loader rather than its latest stable one."""
         if software is ServerSoftware.VANILLA:
             return ServerJar(software, minecraft_version, None, self._vanilla(minecraft_version))
         if software is ServerSoftware.FABRIC:
-            server = self.fabric.server(minecraft_version)
+            server = self.fabric.server(minecraft_version, loader)
             return ServerJar(
                 software,
                 minecraft_version,

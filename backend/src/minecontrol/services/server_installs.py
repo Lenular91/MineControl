@@ -9,6 +9,10 @@ restart; the progress itself lives in memory (single backend worker).
 A new Fabric server may also get Fabric API (``services/fabric_api.py``),
 before it is marked installed. Its failure is recorded as a warning and
 never fails the server's installation.
+
+A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
+when it is installed again; the pack's files are put on the server once, by
+the first installation that succeeds (``services/modpack_installs.py``).
 """
 
 import logging
@@ -24,13 +28,22 @@ from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, InstalledPlugin, InstallState, PluginSource, Server
+from minecontrol.db.models import (
+    EventLevel,
+    InstalledPlugin,
+    InstallState,
+    PluginSource,
+    Server,
+    ServerModpack,
+)
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError
 from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
 from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.modpack_installs import PackProgress, install_modpack, kept_pack
+from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
@@ -190,20 +203,30 @@ class ServerInstaller:
             with self.database.session() as session:
                 server = self._servers(session).get(server_id)
                 software, version = server.software, server.minecraft_version
-            jar = self.resolver().resolve(software, version)
+                modpack = session.get(ServerModpack, server_id)
+                loader = modpack.loader_version if modpack is not None else None
+                apply_pack = modpack is not None and modpack.applied_at is None
+            jar = self.resolver().resolve(software, version, loader=loader)
             directory = self._directory(server_id)
             install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
             with self._lock:
-                wants_fabric_api = server_id in self._fabric_api
+                wants_fabric_api = server_id in self._fabric_api and modpack is None
                 self._fabric_api.discard(server_id)
             fabric_api: FabricApiInstalled | ServiceError | None = None
             if jar.fabric is not None and wants_fabric_api:
                 fabric_api = self._install_fabric_api(directory, version, cancel)
+            contents = (
+                self._install_modpack(server_id, directory, progress, cancel)
+                if apply_pack
+                else None
+            )
             with self.database.session() as session:
                 service = self._servers(session)
                 server = service.get(server_id)
                 if fabric_api is not None:
                     self._record_fabric_api(session, server, fabric_api)
+                if contents is not None:
+                    self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
                 if server.eula_accepted_at is not None:
                     write_eula(directory)
@@ -235,6 +258,45 @@ class ServerInstaller:
             )
         else:
             self._update(server_id, phase=InstallPhase.DONE)
+
+    def _install_modpack(
+        self,
+        server_id: str,
+        directory: Path,
+        progress: Callable[[int, int], None],
+        cancel: threading.Event,
+    ) -> dict[str, object]:
+        """The pack's files on the server; the pack is read again, as kept."""
+        archive = kept_pack(self.layout, server_id)
+        if not archive.is_file():
+            raise NotFoundError("modpack_missing", "The modpack of this server is missing.")
+        pack = read_modpack(archive)
+
+        def extracting(_done: int, _total: int) -> None:
+            self._update(server_id, phase=InstallPhase.EXTRACTING)
+
+        return install_modpack(
+            self.client,
+            pack,
+            archive,
+            directory,
+            progress=PackProgress(progress, extracting),
+            cancel=cancel,
+        )
+
+    @staticmethod
+    def _record_modpack(session: Session, server: Server, contents: dict[str, object]) -> None:
+        modpack = session.get(ServerModpack, server.id)
+        if modpack is None:
+            return  # the pack was dropped meanwhile
+        modpack.contents = contents
+        modpack.applied_at = utc_now()
+        EventService(session).record(
+            EventLevel.INFO,
+            "modpack.installed",
+            f"{server.name} : modpack {modpack.name} {modpack.version} installé",
+            server,
+        )
 
     def _install_fabric_api(
         self, directory: Path, version: str, cancel: threading.Event

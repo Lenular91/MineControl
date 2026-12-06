@@ -41,6 +41,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/modpacks/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a .mrpack (the raw request body); answers with what it holds */
+        post: operations["upload_modpack_api_v1_modpacks_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modpacks/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a received .mrpack (the wizard was left) */
+        delete: operations["discard_modpack_api_v1_modpacks_uploads__upload_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/modpack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a Fabric server from a received .mrpack and install it (background) */
+        post: operations["create_modpack_server_api_v1_servers_modpack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers": {
         parameters: {
             query?: never;
@@ -1890,6 +1941,111 @@ export interface components {
              */
             error_code: string | null;
         };
+        /**
+         * ModpackPreviewResponse
+         * @description What a received pack holds, shown before a server is made of it.
+         */
+        ModpackPreviewResponse: {
+            /**
+             * Upload Id
+             * @description Names the received pack when creating the server
+             */
+            upload_id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Summary */
+            summary: string | null;
+            /** Minecraft Version */
+            minecraft_version: string;
+            /**
+             * Loader
+             * @description Always fabric
+             */
+            loader: string;
+            /** Loader Version */
+            loader_version: string;
+            /**
+             * Files
+             * @description Files downloaded for the server
+             */
+            files: number;
+            /** Download Bytes */
+            download_bytes: number;
+            /**
+             * Overrides
+             * @description The pack's own files (settings...)
+             */
+            overrides: number;
+            /**
+             * Client Only
+             * @description Files left out: only for the players' game
+             */
+            client_only: number;
+            /**
+             * Protected
+             * @description Files left out: MineControl owns them
+             */
+            protected: string[];
+        };
+        /**
+         * ModpackServerCreateRequest
+         * @description A new server made of a received pack: its software, Minecraft version and
+         *     Fabric loader are the pack's.
+         */
+        ModpackServerCreateRequest: {
+            /** Upload Id */
+            upload_id: string;
+            /**
+             * File Name
+             * @description The pack's file name, offered to the players
+             * @default
+             */
+            file_name: string;
+            /**
+             * Name
+             * @example Survie moddée
+             */
+            name: string;
+            /**
+             * Memory Min Mb
+             * @default 2048
+             */
+            memory_min_mb: number;
+            /**
+             * Memory Max Mb
+             * @default 4096
+             */
+            memory_max_mb: number;
+            /**
+             * Port
+             * @default 25565
+             */
+            port: number;
+            /**
+             * Max Players
+             * @default 20
+             */
+            max_players: number;
+            /** @default survival */
+            gamemode: components["schemas"]["GameMode"];
+            /** @default normal */
+            difficulty: components["schemas"]["Difficulty"];
+            /**
+             * Motd
+             * @default A Minecraft Server
+             */
+            motd: string;
+            /** @default optimized */
+            jvm_profile: components["schemas"]["JvmProfile"];
+            /**
+             * Accept Eula
+             * @description true only if the user explicitly accepted the Minecraft EULA (https://aka.ms/MinecraftEULA); never set by default
+             * @default false
+             */
+            accept_eula: boolean;
+        };
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
             /**
@@ -2997,6 +3153,224 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_modpack_api_v1_modpacks_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModpackPreviewResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description fabric_version_not_found, fabric_loader_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    discard_modpack_api_v1_modpacks_uploads__upload_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Received pack */
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_modpack_server_api_v1_servers_modpack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModpackServerCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description modpack_upload_not_found, version_not_found, fabric_version_not_found, fabric_loader_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description name_taken, port_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_*, memory_exceeds_system, java_not_available, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -34,14 +34,16 @@ class ServerCreation:
         self.fabric = fabric
         self.java = java
 
-    def create(self, new: NewServer) -> Server:
+    def create(self, new: NewServer, *, loader: str | None = None) -> Server:
         """Validate against the catalogue, pick the Java LTS, then record the server.
 
         ``new.java_major`` and ``new.software_build`` are ignored: they come
-        from the catalogue, never from the caller.
+        from the catalogue, never from the caller. ``loader`` is a Fabric
+        loader that must exist (a modpack's own).
         """
         version = new.minecraft_version.strip()
-        jar = ServerJarResolver(self.mojang, self.paper, self.fabric).resolve(new.software, version)
+        resolver = ServerJarResolver(self.mojang, self.paper, self.fabric)
+        jar = resolver.resolve(new.software, version, loader=loader)
         mojang_java = self.mojang.version(version).java_major
         paper_minimum = (
             self.paper.version(version).java_minimum
