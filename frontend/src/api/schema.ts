@@ -687,7 +687,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One version: Java, Vanilla and Paper servers, warnings */
+        /** One version: Java, Vanilla, Paper and Fabric servers, warnings */
         get: operations["get_version_api_v1_catalog_versions__version_id__get"];
         put?: never;
         post?: never;
@@ -1036,6 +1036,7 @@ export interface components {
             latest_snapshot: string | null;
             mojang: components["schemas"]["SourceStatus"];
             paper: components["schemas"]["SourceStatus"];
+            fabric: components["schemas"]["SourceStatus"];
         };
         /** CatalogSourceResponse */
         CatalogSourceResponse: {
@@ -1081,6 +1082,11 @@ export interface components {
              * @description Paper available; null when Paper could not be reached
              */
             paper: boolean | null;
+            /**
+             * Fabric
+             * @description Fabric available; null when Fabric could not be reached
+             */
+            fabric: boolean | null;
         };
         /** CatalogVersionDetail */
         CatalogVersionDetail: {
@@ -1093,7 +1099,8 @@ export interface components {
             java_major: number;
             vanilla: components["schemas"]["VanillaServer"];
             paper: components["schemas"]["PaperServer"];
-            /** @description For a Vanilla server */
+            fabric: components["schemas"]["FabricServerInfo"];
+            /** @description For a Vanilla or Fabric server */
             java: components["schemas"]["JavaRequirement"];
             /** @description For a Paper server, when Paper is available */
             paper_java: components["schemas"]["JavaRequirement"] | null;
@@ -1392,6 +1399,25 @@ export interface components {
              * @description null for app events or deleted servers
              */
             server_id: string | null;
+        };
+        /**
+         * FabricAvailability
+         * @enum {string}
+         */
+        FabricAvailability: "available" | "unavailable" | "unknown";
+        /** FabricServerInfo */
+        FabricServerInfo: {
+            availability: components["schemas"]["FabricAvailability"];
+            /**
+             * Loader Version
+             * @description Latest stable loader, installed with it
+             */
+            loader_version: string | null;
+            /**
+             * Libraries
+             * @description Libraries downloaded with the Vanilla server
+             */
+            libraries: number;
         };
         /** FileContentResponse */
         FileContentResponse: {
@@ -6314,6 +6340,8 @@ export interface operations {
                 historical?: boolean;
                 /** @description Only versions Paper provides */
                 paper_only?: boolean;
+                /** @description Only versions Fabric provides */
+                fabric_only?: boolean;
                 search?: string | null;
                 /** @description Ignore the cache (falls back to it offline) */
                 refresh?: boolean;

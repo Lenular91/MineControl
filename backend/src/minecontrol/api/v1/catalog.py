@@ -1,8 +1,8 @@
-"""Minecraft version catalogue: Mojang versions and Paper availability.
+"""Minecraft version catalogue: Mojang versions, Paper and Fabric availability.
 
-Routes are synchronous (thread pool): they may wait on Mojang or Paper.
-Paper failing never hides the Mojang catalogue: its availability is reported
-as unknown instead.
+Routes are synchronous (thread pool): they may wait on Mojang, Paper or Fabric.
+Paper or Fabric failing never hides the Mojang catalogue: their availability
+is reported as unknown instead.
 """
 
 import logging
@@ -10,11 +10,18 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from minecontrol.api.deps import get_java_selector, get_mojang_catalog, get_paper_catalog
+from minecontrol.api.deps import (
+    get_fabric_catalog,
+    get_java_selector,
+    get_mojang_catalog,
+    get_paper_catalog,
+)
 from minecontrol.schemas.catalog import (
     CatalogResponse,
     CatalogVersion,
     CatalogVersionDetail,
+    FabricAvailability,
+    FabricServerInfo,
     JavaRequirement,
     PaperAvailability,
     PaperBuildInfo,
@@ -26,6 +33,7 @@ from minecontrol.schemas.catalog import (
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.services.catalog import Channel, MojangCatalog, VersionSummary
 from minecontrol.services.errors import NotFoundError, UnavailableError
+from minecontrol.services.fabric import FabricCatalog, FabricVersions
 from minecontrol.services.java_selection import JavaSelector, required_major
 from minecontrol.services.paper import PaperCatalog, PaperVersions
 
@@ -51,13 +59,23 @@ def _paper_versions(paper: PaperCatalog, *, refresh: bool) -> PaperVersions | No
         return None
 
 
-def _paper_status(versions: PaperVersions | None) -> SourceStatus:
+def _fabric_versions(fabric: FabricCatalog, *, refresh: bool) -> FabricVersions | None:
+    try:
+        return fabric.versions(refresh=refresh)
+    except UnavailableError:
+        logger.warning("Fabric catalogue unavailable", exc_info=True)
+        return None
+
+
+def _status(versions: PaperVersions | FabricVersions | None) -> SourceStatus:
     if versions is None:
         return SourceStatus(available=False, fetched_at=None, stale=False)
     return SourceStatus(available=True, fetched_at=versions.fetched_at, stale=versions.stale)
 
 
-def _version(summary: VersionSummary, paper: PaperVersions | None) -> CatalogVersion:
+def _version(
+    summary: VersionSummary, paper: PaperVersions | None, fabric: FabricVersions | None
+) -> CatalogVersion:
     return CatalogVersion(
         id=summary.id,
         channel=summary.channel,
@@ -65,6 +83,7 @@ def _version(summary: VersionSummary, paper: PaperVersions | None) -> CatalogVer
         historical=summary.historical,
         log4shell=summary.log4shell,
         paper=None if paper is None else summary.id in paper.ids,
+        fabric=None if fabric is None else summary.id in fabric.ids,
     )
 
 
@@ -72,9 +91,11 @@ def _version(summary: VersionSummary, paper: PaperVersions | None) -> CatalogVer
 def list_versions(
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     channel: Channel | None = None,
     historical: Annotated[bool, Query(description="Include versions older than 1.8")] = True,
     paper_only: Annotated[bool, Query(description="Only versions Paper provides")] = False,
+    fabric_only: Annotated[bool, Query(description="Only versions Fabric provides")] = False,
     search: Annotated[str | None, Query(max_length=64)] = None,
     refresh: Annotated[
         bool, Query(description="Ignore the cache (falls back to it offline)")
@@ -82,14 +103,16 @@ def list_versions(
 ) -> CatalogResponse:
     catalog = mojang.catalog(refresh=refresh)
     paper_versions = _paper_versions(paper, refresh=refresh)
+    fabric_versions = _fabric_versions(fabric, refresh=refresh)
     needle = search.strip().casefold() if search else ""
 
     versions = [
-        _version(summary, paper_versions)
+        _version(summary, paper_versions, fabric_versions)
         for summary in catalog.versions
         if (channel is None or summary.channel is channel)
         and (historical or not summary.historical)
         and (not paper_only or (paper_versions is not None and summary.id in paper_versions.ids))
+        and (not fabric_only or (fabric_versions is not None and summary.id in fabric_versions.ids))
         and needle in summary.id.casefold()
     ]
     return CatalogResponse(
@@ -98,23 +121,26 @@ def list_versions(
         latest_release=catalog.latest_release,
         latest_snapshot=catalog.latest_snapshot,
         mojang=SourceStatus(available=True, fetched_at=catalog.fetched_at, stale=catalog.stale),
-        paper=_paper_status(paper_versions),
+        paper=_status(paper_versions),
+        fabric=_status(fabric_versions),
     )
 
 
 @router.get(
     "/versions/{version_id}",
-    summary="One version: Java, Vanilla and Paper servers, warnings",
+    summary="One version: Java, Vanilla, Paper and Fabric servers, warnings",
     responses={404: {"model": ErrorResponse, "description": "version_not_found"}},
 )
 def get_version(
     version_id: VersionId,
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
 ) -> CatalogVersionDetail:
     detail = mojang.version(version_id)
     paper_versions = _paper_versions(paper, refresh=False)
+    fabric_versions = _fabric_versions(fabric, refresh=False)
     summary = detail.version
 
     warnings = [
@@ -139,7 +165,7 @@ def get_version(
         )
 
     return CatalogVersionDetail(
-        version=_version(summary, paper_versions),
+        version=_version(summary, paper_versions, fabric_versions),
         java_major=detail.java_major,
         vanilla=VanillaServer(
             available=server is not None,
@@ -147,6 +173,7 @@ def get_version(
             size=server.size if server else None,
         ),
         paper=paper_server,
+        fabric=_fabric_server(fabric, fabric_versions, version_id),
         java=requirement(detail.java_major),
         paper_java=(
             requirement(required_major(detail.java_major, paper_server.java_minimum))
@@ -154,6 +181,30 @@ def get_version(
             else None
         ),
         warnings=warnings,
+    )
+
+
+def _fabric_server(
+    fabric: FabricCatalog, versions: FabricVersions | None, version_id: str
+) -> FabricServerInfo:
+    unknown = FabricServerInfo(
+        availability=FabricAvailability.UNKNOWN, loader_version=None, libraries=0
+    )
+    if versions is None:
+        return unknown
+    if version_id not in versions.ids:
+        return unknown.model_copy(update={"availability": FabricAvailability.UNAVAILABLE})
+    try:
+        server = fabric.server(version_id)
+    except NotFoundError:
+        return unknown.model_copy(update={"availability": FabricAvailability.UNAVAILABLE})
+    except UnavailableError:
+        logger.warning("Fabric server profile for %s unavailable", version_id, exc_info=True)
+        return unknown
+    return FabricServerInfo(
+        availability=FabricAvailability.AVAILABLE,
+        loader_version=server.loader_version,
+        libraries=len(server.libraries),
     )
 
 

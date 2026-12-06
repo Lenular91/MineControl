@@ -37,6 +37,7 @@ TRUSTED_HOSTS = frozenset(
         "api.adoptium.net",
         "api.modrinth.com",  # plugin catalogue (ADR 0020)
         "hangar.papermc.io",  # plugin catalogue (ADR 0020)
+        "meta.fabricmc.net",  # Fabric versions and server profiles (ADR 0024)
     }
 )
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
