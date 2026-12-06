@@ -20,6 +20,7 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.db.models import EventLevel
 from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.autostart import AutoStart
 from minecontrol.services.backup_schedule import BackupScheduler
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
@@ -149,9 +150,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.daily_restarts.start()
+    # The servers the user chose start with MineControl, one by one (ADR 0023).
+    app.state.autostart = AutoStart(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+    )
+    app.state.autostart.start()
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.autostart.shutdown)  # no start while closing
         app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)

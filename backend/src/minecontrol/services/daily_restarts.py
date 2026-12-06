@@ -213,10 +213,9 @@ class DailyRestarts:
         try:
             lifecycle.restart(server.id)
         except ServiceError as exc:
-            session.rollback()
             self._record(
                 session,
-                lifecycle.servers.get(server.id),
+                server,
                 EventLevel.ERROR,
                 "server.daily_restart_failed",
                 f"Redémarrage programmé de « {name} » impossible ({exc.code})",
@@ -232,5 +231,8 @@ class DailyRestarts:
 
     @staticmethod
     def _record(session: Session, server: Server, level: EventLevel, kind: str, text: str) -> None:
+        # The restart may have been written by another session meanwhile: read
+        # again before writing, or SQLite refuses a write based on an older read.
+        session.rollback()
         EventService(session).record(level, kind, text, server)
         session.commit()
