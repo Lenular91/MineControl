@@ -19,9 +19,10 @@ for Fabric (ADR 0024).
   source and id, so versions are still read and installed from one source.
 - Mods (``FABRIC_CATALOG``): Modrinth only, projects of type ``mod`` for the
   ``fabric`` loader. A mod Modrinth marks ``server_side: unsupported`` only
-  runs in the players' game: it is never listed. One marked
-  ``client_side: required`` must also be installed by every player
-  (``players_need``).
+  runs in the players' game: it is never listed. What players need is read
+  from both of Modrinth's sides (``players_side``): nothing (server only),
+  optional, required by every player to join, or mostly a mod for the
+  players' game.
 """
 
 import json
@@ -120,6 +121,26 @@ def _categories(source: PluginSource, tags: list[str]) -> list[PluginCategory]:
     return [category for category in PluginCategory if set(_tags(source, category)) & set(tags)]
 
 
+class PlayersSide(StrEnum):
+    """What a Fabric mod asks of the players, from Modrinth's client and server sides."""
+
+    SERVER_ONLY = "server_only"  # client: unsupported
+    OPTIONAL = "optional"  # client: optional; players choose
+    REQUIRED = "required"  # client and server: required; every player must have it to join
+    PLAYERS_FIRST = "players_first"  # client: required, server: optional; a players' mod
+    UNKNOWN = "unknown"
+
+
+def players_side(client_side: str | None, server_side: str | None) -> PlayersSide:
+    if client_side == "unsupported":
+        return PlayersSide.SERVER_ONLY
+    if client_side == "optional":
+        return PlayersSide.OPTIONAL
+    if client_side == "required":
+        return PlayersSide.REQUIRED if server_side == "required" else PlayersSide.PLAYERS_FIRST
+    return PlayersSide.UNKNOWN
+
+
 class PluginSort(StrEnum):
     RELEVANCE = "relevance"
     DOWNLOADS = "downloads"
@@ -163,7 +184,7 @@ class CatalogProject:
     updated: datetime | None
     categories: list[PluginCategory] = field(default_factory=list)
     created: datetime | None = None
-    players_need: bool = False  # a mod every player must install too
+    players: PlayersSide = PlayersSide.UNKNOWN  # mods only
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,6 +313,8 @@ class _ModrinthVersion(BaseModel):
 class _ModrinthProject(BaseModel):
     id: str
     title: str
+    client_side: str | None = None
+    server_side: str | None = None
 
 
 class _HangarNamespace(BaseModel):
@@ -553,7 +576,11 @@ class PluginCatalog:
                 updated=hit.date_modified,
                 created=hit.date_created,
                 categories=_categories(PluginSource.MODRINTH, hit.categories),
-                players_need=target.server_side_only and hit.client_side == "required",
+                players=(
+                    players_side(hit.client_side, hit.server_side)
+                    if target.server_side_only
+                    else PlayersSide.UNKNOWN
+                ),
             )
             for hit in data.hits
             if PROJECT_ID.fullmatch(hit.project_id)
@@ -642,14 +669,23 @@ class PluginCatalog:
         return sorted(versions, key=lambda item: item.published, reverse=True)
 
     def _modrinth_names(self, project_ids: set[str]) -> dict[str, str]:
+        return {project.id: project.title for project in self._modrinth_projects(project_ids)}
+
+    def _modrinth_projects(self, project_ids: set[str]) -> list[_ModrinthProject]:
         ids = sorted(project_id for project_id in project_ids if PROJECT_ID.fullmatch(project_id))
         if not ids:
-            return {}
+            return []
         raw = self._get(f"{MODRINTH_API}/projects?{urlencode({'ids': json.dumps(ids)})}")
         if not isinstance(raw, list):
-            return {}
-        projects = [_parse(_ModrinthProject, item, PluginSource.MODRINTH) for item in raw]
-        return {project.id: project.title for project in projects}
+            return []
+        return [_parse(_ModrinthProject, item, PluginSource.MODRINTH) for item in raw]
+
+    def players(self, project_ids: set[str]) -> dict[str, PlayersSide]:
+        """What each Modrinth mod asks of the players, in one request."""
+        return {
+            project.id: players_side(project.client_side, project.server_side)
+            for project in self._modrinth_projects(project_ids)
+        }
 
     @staticmethod
     def _modrinth_version(item: _ModrinthVersion, names: dict[str, str]) -> CatalogVersion:

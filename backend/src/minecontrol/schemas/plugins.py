@@ -9,6 +9,7 @@ from minecontrol.services.plugin_catalog import (
     CatalogEntry,
     CatalogProject,
     CatalogVersion,
+    PlayersSide,
     PluginCategory,
     PluginSort,
     SourceResult,
@@ -66,6 +67,7 @@ class PluginResponse(BaseModel):
     )
     mod_id: str | None = Field(description="Fabric mod id; None for a plugin")
     client_only: bool = Field(description="Fabric mod for the players' game: a server ignores it")
+    server_only: bool = Field(description="Fabric mod for servers only: nothing for the players")
 
     @classmethod
     def build(cls, plugin: PluginInfo) -> "PluginResponse":
@@ -89,6 +91,7 @@ class PluginResponse(BaseModel):
             origin=None if plugin.origin is None else PluginOriginResponse.build(plugin.origin),
             mod_id=plugin.mod_id,
             client_only=plugin.client_only,
+            server_only=plugin.server_only,
         )
 
 
@@ -132,7 +135,7 @@ class CatalogProjectResponse(BaseModel):
     updated: datetime | None
     categories: list[PluginCategory] = Field(description="MineControl's categories")
     created: datetime | None
-    players_need: bool = Field(description="A mod every player must install too")
+    players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -148,7 +151,7 @@ class CatalogProjectResponse(BaseModel):
             updated=project.updated,
             categories=project.categories,
             created=project.created,
-            players_need=project.players_need,
+            players=project.players,
         )
 
 
@@ -165,7 +168,7 @@ class CatalogEntryResponse(BaseModel):
     projects: list[CatalogProjectResponse] = Field(
         description="One per source, most downloaded first: versions are read from one of them"
     )
-    players_need: bool = Field(description="A mod every player must install too")
+    players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
 
     @classmethod
     def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
@@ -178,7 +181,7 @@ class CatalogEntryResponse(BaseModel):
             downloads=entry.downloads,
             updated=entry.updated,
             projects=[CatalogProjectResponse.build(project) for project in entry.projects],
-            players_need=any(project.players_need for project in entry.projects),
+            players=entry.main.players,
         )
 
 
@@ -339,3 +342,10 @@ class PluginUpdatesResponse(BaseModel):
 class PluginUpdateRequest(BaseModel):
     file_name: str = Field(min_length=1, max_length=255, description="The jar in plugins/")
     version_id: str = Field(min_length=1, max_length=100, description="The version to install")
+
+
+class ModPlayersResponse(BaseModel):
+    """What players need of each installed mod, when known."""
+
+    items: dict[str, PlayersSide] = Field(description="By file name; a mod not listed is unknown")
+    error_code: str | None = Field(description="Modrinth could not be asked")

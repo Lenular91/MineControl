@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Addon } from "@/features/servers/plugins/addons";
+import { PlayersNote } from "@/features/servers/plugins/PlayersBadge";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { CHANNEL_LABELS, SOURCE_LABELS, formatDownloads } from "@/features/servers/plugins/pluginLabels";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -206,11 +207,7 @@ export function VersionsDialog({ addon, serverId, entry, installed, pending, onI
               Page sur {SOURCE_LABELS[project.source]} <ExternalLink className="size-3.5" aria-hidden />
             </a>
           </div>
-          {entry.players_need && (
-            <p className="text-sm text-warning">
-              Chaque joueur doit aussi installer ce mod dans son propre jeu pour se connecter.
-            </p>
-          )}
+          <PlayersNote side={entry.players} />
           <VersionList
             key={project.source}
             addon={addon}

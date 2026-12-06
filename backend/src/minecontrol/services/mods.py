@@ -12,7 +12,10 @@ Listing, enabling, disabling and deleting are the plugins' own code
   needing one module of Fabric API is not reported as missing it. Each nested
   jar is read in memory (at most 32 MiB), one level deep.
 - ``environment: client``: a mod for the players' game, which a server does
-  not load.
+  not load; ``environment: server``: nothing for the players.
+- What players need of each installed mod (``players_of``): ``server`` in its
+  own descriptor, otherwise Modrinth's sides for the mods installed from it,
+  read in one request; nothing when unknown.
 - A jar made for Forge, NeoForge or Quilt is told apart: Fabric ignores it.
 """
 
@@ -24,13 +27,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from minecontrol.db.models import ServerSoftware
+from minecontrol.db.models import PluginSource, ServerSoftware
+from minecontrol.services.errors import ServiceError
+from minecontrol.services.plugin_catalog import PlayersSide, PluginCatalog
 from minecontrol.services.plugins import (
     JAR_SUFFIX,
     MAX_DESCRIPTOR_BYTES,
     AddonKind,
     PluginInfo,
     PluginProblem,
+    PluginsView,
 )
 
 MODS_DIR = "mods"
@@ -154,7 +160,30 @@ def read_mod(path: Path) -> PluginInfo:
         soft_depend=_ids(descriptor.get("recommends")) + _ids(descriptor.get("suggests")),
         provides=_ids(descriptor.get("provides")) + nested,
         client_only=descriptor.get("environment") == "client",
+        server_only=descriptor.get("environment") == "server",
     )
+
+
+def players_of(
+    view: PluginsView, catalog: PluginCatalog
+) -> tuple[dict[str, PlayersSide], str | None]:
+    """By file name, what players need of each mod; and why Modrinth could not say."""
+    sides = {mod.file_name: PlayersSide.SERVER_ONLY for mod in view.plugins if mod.server_only}
+    ids = {
+        mod.origin.project_id
+        for mod in view.plugins
+        if mod.origin is not None and mod.origin.source is PluginSource.MODRINTH
+    }
+    try:
+        found = catalog.players(ids)
+    except ServiceError as exc:
+        return sides, exc.code
+    for mod in view.plugins:
+        if mod.origin is not None and mod.origin.project_id in found:
+            side = found[mod.origin.project_id]
+            if side is not PlayersSide.UNKNOWN:
+                sides.setdefault(mod.file_name, side)
+    return sides, None
 
 
 FABRIC_MODS = AddonKind(

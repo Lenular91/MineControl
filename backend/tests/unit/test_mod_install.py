@@ -14,7 +14,12 @@ from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError
-from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
+from minecontrol.services.plugin_catalog import (
+    FABRIC_CATALOG,
+    PlayersSide,
+    PluginCatalog,
+    players_side,
+)
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
 LITHIUM = "gvQqBUqZ"
@@ -141,7 +146,7 @@ def test_search_fabric_mods_a_server_runs(catalog: PluginCatalog, modrinth: Modr
     assert [project.name for project in result.projects] == ["Lithium", "Simple Voice Chat"]
     lithium, voicechat = result.projects
     assert lithium.page_url == "https://modrinth.com/mod/lithium"
-    assert (lithium.players_need, voicechat.players_need) == (False, True)
+    assert (lithium.players, voicechat.players) == (PlayersSide.OPTIONAL, PlayersSide.REQUIRED)
     assert all(url.host == "api.modrinth.com" for url in modrinth.requests)  # no Hangar
 
 
@@ -194,7 +199,7 @@ def test_api_search(client: TestClient, fabric: str) -> None:
     body = client.get(_url(fabric, "/catalog")).json()
 
     assert [item["name"] for item in body["items"]] == ["Lithium", "Simple Voice Chat"]
-    assert [item["players_need"] for item in body["items"]] == [False, True]
+    assert [item["players"] for item in body["items"]] == ["optional", "required"]
     assert [source["source"] for source in body["sources"]] == ["modrinth"]
 
 
@@ -395,3 +400,60 @@ def test_only_fabric_servers_get_fabric_api(
     _wait(client, server_id)
 
     assert not any(url.host.endswith("modrinth.com") for url in created.requests)
+
+
+# --------------------------------------------------------------------------- what players need
+
+
+@pytest.mark.parametrize(
+    ("client", "server", "players"),
+    [
+        ("unsupported", "required", PlayersSide.SERVER_ONLY),  # world generation
+        ("optional", "optional", PlayersSide.OPTIONAL),  # JEI, Lithium
+        ("optional", "required", PlayersSide.OPTIONAL),
+        ("required", "required", PlayersSide.REQUIRED),  # new blocks and items
+        ("required", "optional", PlayersSide.PLAYERS_FIRST),  # a minimap
+        ("unknown", "required", PlayersSide.UNKNOWN),
+        (None, None, PlayersSide.UNKNOWN),
+    ],
+)
+def test_players_side(client: str | None, server: str | None, players: PlayersSide) -> None:
+    assert players_side(client, server) is players
+
+
+def test_what_players_need_of_installed_mods(
+    client: TestClient, setup: Setup, fabric: str, modrinth: Modrinth
+) -> None:
+    modrinth.documents["/v2/projects"] = [
+        {"id": LITHIUM, "title": "Lithium", "client_side": "optional", "server_side": "required"},
+        {"id": FABRIC_API_ID, "title": "Fabric API"},
+    ]
+    _install(client, fabric)
+    _jar(
+        _mods(setup, fabric) / "worldgen.jar",
+        {"fabric.mod.json": _mod("worldgen", environment="server")},
+    )
+    _jar(_mods(setup, fabric) / "by-hand.jar", {"fabric.mod.json": _mod("byhand")})
+
+    body = client.get(_url(fabric, "/players")).json()
+
+    assert body == {
+        "items": {"lithium-fabric-0.15.1.jar": "optional", "worldgen.jar": "server_only"},
+        "error_code": None,
+    }
+
+
+def test_what_players_need_without_modrinth(
+    client: TestClient, setup: Setup, fabric: str, modrinth: Modrinth
+) -> None:
+    _install(client, fabric)
+    _jar(
+        _mods(setup, fabric) / "worldgen.jar",
+        {"fabric.mod.json": _mod("worldgen", environment="server")},
+    )
+    del modrinth.documents["/v2/projects"]
+
+    body = client.get(_url(fabric, "/players")).json()
+
+    assert body["items"] == {"worldgen.jar": "server_only"}
+    assert body["error_code"] is not None

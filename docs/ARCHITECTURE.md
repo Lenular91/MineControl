@@ -112,7 +112,8 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/plugins/updates` | versions plus récentes des plugins installés par MineControl, sans rien changer |
 | `POST /api/v1/servers/{id}/plugins/update` | `{file_name, version_id}` : remplace le jar, garde son état (409 `plugin_up_to_date`, `plugin_mismatch` ; 422 `plugin_not_from_catalogue`) |
 | `GET`, `PUT /state`, `DELETE /api/v1/servers/{id}/mods` | mods d'un serveur Fabric, lus dans `fabric.mod.json` : comme les plugins, dans `mods/` (422 `mods_not_supported`, `not_a_mod`) ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
-| `GET /api/v1/servers/{id}/mods/catalog?query=&offset=&category=&sort=` | mods Fabric de Modrinth pour la version du serveur, sans ceux qui ne tournent que chez les joueurs ; `players_need` signale ceux que chaque joueur doit installer |
+| `GET /api/v1/servers/{id}/mods/catalog?query=&offset=&category=&sort=` | mods Fabric de Modrinth pour la version du serveur, sans ceux qui ne tournent que chez les joueurs ; `players` : serveur seulement, facultatif, obligatoire ou surtout chez les joueurs |
+| `GET /api/v1/servers/{id}/mods/players` | ce que chaque mod installé demande aux joueurs (Modrinth interrogé une fois, `environment: server` du jar) ; `error_code` si Modrinth ne répond pas |
 | `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions Fabric compatibles (404 `mod_project_not_found`) |
 | `POST /api/v1/servers/{id}/mods/install`, `GET /mods/updates`, `POST /mods/update` | comme les plugins, codes `mod_*` ; un mod réservé aux joueurs est refusé (422 `mod_client_only`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |

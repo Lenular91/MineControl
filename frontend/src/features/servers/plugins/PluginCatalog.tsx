@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Addon } from "@/features/servers/plugins/addons";
 import { FilterChip } from "@/features/servers/plugins/FilterChip";
+import { PlayersBadge } from "@/features/servers/plugins/PlayersBadge";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { VersionsDialog } from "@/features/servers/plugins/VersionsDialog";
 import {
@@ -62,11 +63,7 @@ function PluginCard({
             {installed && <Badge className="shrink-0">Installé</Badge>}
           </div>
           {entry.author && <p className="truncate text-xs text-muted-foreground">par {entry.author}</p>}
-          {entry.players_need && (
-            <Badge variant="outline" className="mt-1 border-warning/50 text-warning">
-              Aussi chez les joueurs
-            </Badge>
-          )}
+          <PlayersBadge side={entry.players} className="mt-1" />
         </div>
       </div>
       <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">

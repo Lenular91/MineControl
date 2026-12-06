@@ -612,6 +612,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/mods/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What players need of each installed mod: nothing, optional, required… */
+        get: operations["mod_players_api_v1_servers__server_id__mods_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/mods/catalog": {
         parameters: {
             query?: never;
@@ -1090,11 +1107,8 @@ export interface components {
              * @description One per source, most downloaded first: versions are read from one of them
              */
             projects: components["schemas"]["CatalogProjectResponse"][];
-            /**
-             * Players Need
-             * @description A mod every player must install too
-             */
-            players_need: boolean;
+            /** @description Mods: what the players need, from Modrinth */
+            players: components["schemas"]["PlayersSide"];
         };
         /** CatalogFileResponse */
         CatalogFileResponse: {
@@ -1142,11 +1156,8 @@ export interface components {
             categories: components["schemas"]["PluginCategory"][];
             /** Created */
             created: string | null;
-            /**
-             * Players Need
-             * @description A mod every player must install too
-             */
-            players_need: boolean;
+            /** @description Mods: what the players need, from Modrinth */
+            players: components["schemas"]["PlayersSide"];
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -1861,6 +1872,24 @@ export interface components {
              */
             players: number | null;
         };
+        /**
+         * ModPlayersResponse
+         * @description What players need of each installed mod, when known.
+         */
+        ModPlayersResponse: {
+            /**
+             * Items
+             * @description By file name; a mod not listed is unknown
+             */
+            items: {
+                [key: string]: components["schemas"]["PlayersSide"];
+            };
+            /**
+             * Error Code
+             * @description Modrinth could not be asked
+             */
+            error_code: string | null;
+        };
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
             /**
@@ -1978,6 +2007,12 @@ export interface components {
             /** Names */
             names: string[];
         };
+        /**
+         * PlayersSide
+         * @description What a Fabric mod asks of the players, from Modrinth's client and server sides.
+         * @enum {string}
+         */
+        PlayersSide: "server_only" | "optional" | "required" | "players_first" | "unknown";
         /**
          * PluginCategory
          * @enum {string}
@@ -2105,6 +2140,11 @@ export interface components {
              * @description Fabric mod for the players' game: a server ignores it
              */
             client_only: boolean;
+            /**
+             * Server Only
+             * @description Fabric mod for servers only: nothing for the players
+             */
+            server_only: boolean;
         };
         /** PluginSearchResponse */
         PluginSearchResponse: {
@@ -6244,6 +6284,74 @@ export interface operations {
                 };
             };
             /** @description mods_not_supported, not_a_mod, invalid_path, server_not_installed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mod_players_api_v1_servers__server_id__mods_players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModPlayersResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description mods_not_supported */
             422: {
                 headers: {
                     [name: string]: unknown;

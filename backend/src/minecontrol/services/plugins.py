@@ -95,6 +95,7 @@ class PluginInfo:
     mod_id: str | None = None  # Fabric: what dependencies name
     provides: list[str] = field(default_factory=list)  # Fabric: other ids, nested jars
     client_only: bool = False  # Fabric: for players' game only, not loaded by a server
+    server_only: bool = False  # Fabric: ``environment: server``, nothing for the players
 
 
 @dataclass(frozen=True, slots=True)

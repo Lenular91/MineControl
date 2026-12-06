@@ -78,8 +78,26 @@ Choix validés au questionnaire :
   `FABRIC_CATALOG` désigne Modrinth seul, les projets de type `mod` et le
   loader `fabric`.
 - Le filtre `server_side!=unsupported` masque les mods qui ne tournent que
-  chez les joueurs ; les résultats sont aussi filtrés côté MineControl. Un
-  mod `client_side: required` est signalé par `players_need`.
+  chez les joueurs ; les résultats sont aussi filtrés côté MineControl.
+- Ce que le mod demande aux joueurs (`players`) se lit sur les deux côtés
+  déclarés sur Modrinth. `client_side: required` seul ne veut pas dire
+  « obligatoire pour se connecter » : une minimap est déclarée ainsi, avec un
+  serveur facultatif. D'où quatre cas :
+
+  | Cas | Modrinth | Badge |
+  |---|---|---|
+  | `server_only` | joueurs : non pris en charge | « Serveur seulement » |
+  | `optional` | joueurs : facultatif | « Facultatif chez les joueurs » |
+  | `required` | joueurs et serveur : requis | « Obligatoire chez les joueurs » |
+  | `players_first` | joueurs : requis, serveur : facultatif | « Surtout chez les joueurs » |
+
+  Le badge figure dans le catalogue, dans la fenêtre des versions (avec son
+  explication) et dans la liste des mods installés.
+  `GET /servers/{id}/mods/players` interroge Modrinth une seule fois pour
+  les mods venus du catalogue ; un mod marqué `environment: server` dans son
+  `fabric.mod.json` est « serveur seulement » sans réseau. Ces informations
+  viennent des auteurs des mods : beaucoup déclarent « facultatif » des deux
+  côtés.
 - L'installation et les mises à jour réutilisent `PluginInstaller` :
   - fichier depuis `cdn.modrinth.com`, vérifié par son sha512 ;
   - le jar doit être un mod Fabric qui tourne sur un serveur
@@ -113,8 +131,8 @@ Choix validés au questionnaire :
   (recommandé) » est cochée par défaut, et le récapitulatif la reprend.
 - Un serveur Fabric a un onglet **Mods** à la place de Plugins. C'est la
   même interface, paramétrée par `addons.ts` : Modrinth seul, sans la
-  catégorie « Protection », qui n'existe pas sur Modrinth. Le badge « Aussi
-  chez les joueurs » repère les mods que chaque joueur doit installer.
+  catégorie « Protection », qui n'existe pas sur Modrinth. Chaque mod porte
+  le badge de ce qu'il demande aux joueurs.
 
 ## Options écartées
 

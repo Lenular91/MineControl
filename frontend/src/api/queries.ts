@@ -686,6 +686,8 @@ export type PluginVersion = components["schemas"]["CatalogVersionResponse"];
 export type PluginInstalled = components["schemas"]["PluginInstallResponse"];
 export type PluginUpdates = components["schemas"]["PluginUpdatesResponse"];
 export type PluginUpdate = components["schemas"]["PluginUpdateResponse"];
+export type PlayersSide = components["schemas"]["PlayersSide"];
+export type ModPlayers = components["schemas"]["ModPlayersResponse"];
 
 /** A Paper server's plugins, or a Fabric server's mods: the same API under another path (ADR 0024). */
 export type AddonKind = "plugins" | "mods";
@@ -768,12 +770,28 @@ export function usePluginUpdates(serverId: string, enabled: boolean, kind: Addon
   });
 }
 
+function modPlayersKey(serverId: string) {
+  return ["mods-players", serverId];
+}
+
+/** What players need of each installed mod (Modrinth asked once, kept a while). */
+export function useModPlayers(serverId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: modPlayersKey(serverId),
+    queryFn: ({ signal }) => getJson<ModPlayers>(pluginsUrl(serverId, "/players", {}, "mods"), signal),
+    enabled,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 /** Changes answer with the new list: shown at once, events and updates refreshed. */
 function usePluginsChanged(serverId: string, kind: AddonKind) {
   const queryClient = useQueryClient();
   return (list: ServerPlugins) => {
     queryClient.setQueryData(serverPluginsKey(serverId, kind), list);
     void queryClient.invalidateQueries({ queryKey: updatesKey(serverId, kind) });
+    void queryClient.invalidateQueries({ queryKey: modPlayersKey(serverId) });
     void queryClient.invalidateQueries({ queryKey: ["events"] });
   };
 }

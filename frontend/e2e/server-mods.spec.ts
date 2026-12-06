@@ -57,7 +57,7 @@ function mod(fileName: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function project(id: string, name: string, playersNeed: boolean) {
+function project(id: string, name: string, players: string) {
   return {
     source: "modrinth",
     project_id: id,
@@ -70,12 +70,12 @@ function project(id: string, name: string, playersNeed: boolean) {
     updated: "2026-11-28T10:00:00Z",
     created: "2024-01-01T10:00:00Z",
     categories: ["optimization"],
-    players_need: playersNeed,
+    players,
   };
 }
 
-function entry(id: string, name: string, playersNeed = false) {
-  const item = project(id, name, playersNeed);
+function entry(id: string, name: string, players = "optional") {
+  const item = project(id, name, players);
   return {
     name,
     description: item.description,
@@ -85,7 +85,7 @@ function entry(id: string, name: string, playersNeed = false) {
     downloads: item.downloads,
     updated: item.updated,
     projects: [item],
-    players_need: playersNeed,
+    players,
   };
 }
 
@@ -124,6 +124,11 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER)
     const body = method === "POST" || method === "PUT" ? (request.postDataJSON() as unknown) : null;
     calls.push({ method, path, query: url.searchParams.toString(), body });
     if (method === "GET" && path === "") return route.fulfill({ json: listing() });
+    if (path === "/players") {
+      return route.fulfill({
+        json: { items: { "fabric-api-0.119.0.jar": "optional", "minimap.jar": "players_first" }, error_code: null },
+      });
+    }
     if (path === "/catalog") {
       return route.fulfill({
         json: {
@@ -133,7 +138,7 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER)
           category: null,
           sort: "downloads",
           sources: [{ source: "modrinth", total: 2, error_code: null, skipped: false }],
-          items: [entry("gvQqBUqZ", "Lithium"), entry("9eGKb6K1", "Simple Voice Chat", true)],
+          items: [entry("gvQqBUqZ", "Lithium", "server_only"), entry("9eGKb6K1", "Simple Voice Chat", "required")],
         },
       });
     }
@@ -176,6 +181,9 @@ test("a Fabric server has a Mods tab instead of Plugins", async ({ page }) => {
   await expect(list.getByRole("listitem", { name: "Fabric API" })).toBeVisible();
   await expect(list.getByText("Demande cloth-config, absent ou désactivé.")).toBeVisible();
   await expect(list.getByText(/ne tourne que dans le jeu des joueurs/)).toBeVisible();
+  await expect(list.getByRole("listitem", { name: "Fabric API" }).getByText("Facultatif chez les joueurs")).toBeVisible();
+  await expect(list.getByRole("listitem", { name: "Minimap" }).getByText("Surtout chez les joueurs")).toBeVisible();
+  await expect(list.getByRole("listitem", { name: "Waystones" }).getByText(/chez les joueurs|Serveur seulement/)).toHaveCount(0);
 });
 
 test("a Paper server keeps its Plugins tab and has no Mods", async ({ page }) => {
@@ -193,13 +201,15 @@ test("installs a mod from Modrinth", async ({ page }) => {
   await page.getByRole("button", { name: "Catalogue" }).click();
 
   const voice = page.getByRole("listitem", { name: "Simple Voice Chat" });
-  await expect(voice.getByText("Aussi chez les joueurs")).toBeVisible();
+  await expect(voice.getByText("Obligatoire chez les joueurs")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Lithium" }).getByText("Serveur seulement")).toBeVisible();
   await expect(page.getByRole("group", { name: "Source" })).toHaveCount(0); // Modrinth only
   await expect(page.getByText("Compatibles avec Fabric 1.21.4.")).toBeVisible();
   const search = calls.find((call) => call.path === "/catalog");
   expect(search?.query).not.toContain("source=");
 
   await page.getByRole("listitem", { name: "Lithium" }).getByRole("button", { name: "Versions" }).click();
+  await expect(page.getByText("Rien à installer chez les joueurs", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Installer la version 0.15.1" }).click();
 
   await expect(page.getByText("lithium-0.15.1.jar installé.")).toBeVisible();

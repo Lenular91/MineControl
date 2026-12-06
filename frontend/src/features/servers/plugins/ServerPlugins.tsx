@@ -5,6 +5,7 @@ import { errorMessage } from "@/api/client";
 import {
   useDeletePlugin,
   useInstallPlugin,
+  useModPlayers,
   usePluginUpdates,
   useServerPlugins,
   useSetPluginEnabled,
@@ -125,6 +126,7 @@ function Addons({ server, addon }: { server: ServerItem; addon: Addon }) {
   const remove = useDeletePlugin(server.id, kind);
   const install = useInstallPlugin(server.id, kind);
   const update = useUpdatePlugin(server.id, kind);
+  const players = useModPlayers(server.id, kind === "mods");
   const mutations = [toggle, remove, install, update];
   const busy = mutations.some((mutation) => mutation.isPending);
   const failure = mutations.find((mutation) => mutation.error)?.error;
@@ -181,6 +183,7 @@ function Addons({ server, addon }: { server: ServerItem; addon: Addon }) {
           <InstalledPlugins
             addon={addon}
             plugins={items}
+            players={players.data?.items}
             updates={byFile}
             action={action}
             pending={busy}

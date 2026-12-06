@@ -16,6 +16,7 @@ from minecontrol.db.models import PluginSource
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.plugins import (
     CatalogVersionResponse,
+    ModPlayersResponse,
     PluginInstallRequest,
     PluginInstallResponse,
     PluginSearchResponse,
@@ -26,7 +27,7 @@ from minecontrol.schemas.plugins import (
     ServerPluginsResponse,
 )
 from minecontrol.services.file_manager import FileManager
-from minecontrol.services.mods import FABRIC_MODS
+from minecontrol.services.mods import FABRIC_MODS, players_of
 from minecontrol.services.plugin_catalog import (
     FABRIC_CATALOG,
     MAX_QUERY_LENGTH,
@@ -127,6 +128,19 @@ def delete_mod(
     confirm: Annotated[str, Query(max_length=255, description="The same name, to confirm")],
 ) -> ServerPluginsResponse:
     return listing_response(manager, server_id, manager.delete(server_id, file, confirm=confirm))
+
+
+@router.get(
+    "/servers/{server_id}/mods/players",
+    summary="What players need of each installed mod: nothing, optional, required…",
+    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_FABRIC},
+)
+def mod_players(
+    server_id: ServerId, manager: ModManagerDep, catalog: ModCatalogDep
+) -> ModPlayersResponse:
+    manager.require_supported(server_id)
+    items, error_code = players_of(manager.view(server_id), catalog)
+    return ModPlayersResponse(items=items, error_code=error_code)
 
 
 @router.get(

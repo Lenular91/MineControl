@@ -2,7 +2,7 @@ import { ArrowUpCircle, Puzzle, Power, PowerOff, Search, Trash2, TriangleAlert }
 import { useId, useState } from "react";
 
 import { codeMessage } from "@/api/client";
-import type { PluginItem, PluginUpdate } from "@/api/queries";
+import type { PlayersSide, PluginItem, PluginUpdate } from "@/api/queries";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { EmptyState } from "@/components/states/EmptyState";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FilterChip } from "@/features/servers/plugins/FilterChip";
+import { PlayersBadge } from "@/features/servers/plugins/PlayersBadge";
 import type { Addon } from "@/features/servers/plugins/addons";
 import { CHANNEL_LABELS, SOURCE_LABELS, pluginWarnings } from "@/features/servers/plugins/pluginLabels";
 import { formatBytes } from "@/lib/format";
@@ -125,6 +126,8 @@ interface InstalledPluginsProps {
   addon: Addon;
   plugins: PluginItem[];
   updates: Map<string, PluginUpdate>;
+  /** Mods: what players need of each, by file name, when known. */
+  players?: Partial<Record<string, PlayersSide>> | undefined;
   action: PluginAction;
   pending: boolean;
   /** Why the last action failed: shown in its confirmation. */
@@ -140,6 +143,7 @@ export function InstalledPlugins({
   addon,
   plugins,
   updates,
+  players = {},
   action,
   pending,
   failure,
@@ -245,6 +249,7 @@ export function InstalledPlugins({
                         </Badge>
                       )}
                       {!plugin.enabled && <Badge variant="secondary">Désactivé</Badge>}
+                      <PlayersBadge side={players[plugin.file_name]} />
                     </div>
                     <p className="truncate text-xs text-muted-foreground" title={plugin.file_name}>
                       {plugin.file_name} · {formatBytes(plugin.size)}
