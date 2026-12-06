@@ -62,6 +62,51 @@ class ProcessResponse(BaseModel):
     )
 
 
+TIME_PATTERN = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+
+
+def minute_to_time(minute: int | None) -> str | None:
+    """540 -> "09:00": minutes after midnight as the PC's clock shows them."""
+    return None if minute is None else f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+def time_to_minute(value: str | None) -> int | None:
+    if value is None:
+        return None
+    hours, minutes = value.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+class ReliabilityResponse(BaseModel):
+    """What MineControl does on its own for this server (ADR 0023)."""
+
+    restart_on_crash: bool = Field(description="Started again after a crash, 3 times in 10 min")
+    daily_restart_time: str | None = Field(
+        pattern=TIME_PATTERN,
+        examples=["04:00"],
+        description="Restarted every day at this time of the PC's clock; null: never",
+    )
+    start_with_app: bool = Field(description="Started when MineControl starts")
+
+    @classmethod
+    def build(cls, server: Server) -> "ReliabilityResponse":
+        return cls(
+            restart_on_crash=server.restart_on_crash,
+            daily_restart_time=minute_to_time(server.daily_restart_minute),
+            start_with_app=server.start_with_app,
+        )
+
+
+class ReliabilityRequest(BaseModel):
+    """The three settings, all given: a server's reliability is set as a whole."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    restart_on_crash: bool
+    daily_restart_time: str | None = Field(pattern=TIME_PATTERN, examples=["04:00"])
+    start_with_app: bool
+
+
 class ServerResponse(BaseModel):
     """A configured server. Secrets (MSMP) are never exposed."""
 
@@ -86,6 +131,7 @@ class ServerResponse(BaseModel):
     running: bool = Field(description="The server has a process (any status but stopped)")
     status: ServerStatus
     process: ProcessResponse | None
+    reliability: ReliabilityResponse
     created_at: datetime
     updated_at: datetime
 
@@ -127,6 +173,7 @@ class ServerResponse(BaseModel):
                 if view.process
                 else None
             ),
+            reliability=ReliabilityResponse.build(server),
             created_at=server.created_at,
             updated_at=server.updated_at,
         )

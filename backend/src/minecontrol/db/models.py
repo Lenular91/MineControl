@@ -12,6 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Enum,
     Float,
@@ -35,6 +36,7 @@ MAX_COMMAND_LENGTH = 1000  # one console command, as typed by the user
 MAX_BACKUP_LABEL_LENGTH = 100
 BACKUP_INTERVALS_HOURS = (1, 6, 12, 24)
 MAX_BACKUPS_KEPT = 50
+MINUTES_PER_DAY = 24 * 60
 PLUGIN_DIGEST_ALGORITHMS = ("sha256", "sha512")
 
 
@@ -129,6 +131,11 @@ class Server(Base):
             f"msmp_secret IS NULL OR length(msmp_secret) = {MSMP_SECRET_LENGTH}",
             name="msmp_secret_length",
         ),
+        CheckConstraint(
+            "daily_restart_minute IS NULL OR "
+            f"daily_restart_minute BETWEEN 0 AND {MINUTES_PER_DAY - 1}",
+            name="daily_restart_minute_range",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
@@ -151,6 +158,11 @@ class Server(Base):
         default=JvmProfile.OPTIMIZED,
         server_default=JvmProfile.STANDARD.value,
     )
+    # Reliability (ADR 0023): each one off until the user turns it on.
+    restart_on_crash: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Minutes after local midnight, on the PC's clock; None: no daily restart.
+    daily_restart_minute: Mapped[int | None] = mapped_column(Integer)
+    start_with_app: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(

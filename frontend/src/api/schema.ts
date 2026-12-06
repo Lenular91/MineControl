@@ -96,6 +96,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/reliability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Restart after a crash, restart daily, start with MineControl (running or not) */
+        put: operations["set_server_reliability_api_v1_servers__server_id__reliability_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/eula": {
         parameters: {
             query?: never;
@@ -2151,6 +2168,43 @@ export interface components {
             /** Items */
             items: components["schemas"]["RecommendationResponse"][];
         };
+        /**
+         * ReliabilityRequest
+         * @description The three settings, all given: a server's reliability is set as a whole.
+         */
+        ReliabilityRequest: {
+            /** Restart On Crash */
+            restart_on_crash: boolean;
+            /**
+             * Daily Restart Time
+             * @example 04:00
+             */
+            daily_restart_time: string | null;
+            /** Start With App */
+            start_with_app: boolean;
+        };
+        /**
+         * ReliabilityResponse
+         * @description What MineControl does on its own for this server (ADR 0023).
+         */
+        ReliabilityResponse: {
+            /**
+             * Restart On Crash
+             * @description Started again after a crash, 3 times in 10 min
+             */
+            restart_on_crash: boolean;
+            /**
+             * Daily Restart Time
+             * @description Restarted every day at this time of the PC's clock; null: never
+             * @example 04:00
+             */
+            daily_restart_time: string | null;
+            /**
+             * Start With App
+             * @description Started when MineControl starts
+             */
+            start_with_app: boolean;
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Path */
@@ -2429,6 +2483,7 @@ export interface components {
             running: boolean;
             status: components["schemas"]["ServerStatus"];
             process: components["schemas"]["ProcessResponse"] | null;
+            reliability: components["schemas"]["ReliabilityResponse"];
             /**
              * Created At
              * Format: date-time
@@ -3193,6 +3248,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_server_reliability_api_v1_servers__server_id__reliability_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReliabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

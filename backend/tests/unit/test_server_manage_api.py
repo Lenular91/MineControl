@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_server_create_api import Setup, _create, _events, _wait
 
-from minecontrol.db.models import ServerRun
+from minecontrol.db.models import Server, ServerRun
 from minecontrol.db.types import utc_now
 from minecontrol.services.server_management import ServerManagement
 
@@ -230,3 +230,86 @@ def test_nothing_changes_during_an_installation(
         assert response.status_code == 409
         assert response.json()["error"]["code"] == "install_running"
     assert (setup.servers_dir / server["id"] / "server.jar").exists()
+
+
+# --------------------------------------------------------------------------- reliability
+
+RELIABILITY = {"restart_on_crash": True, "daily_restart_time": "04:30", "start_with_app": True}
+
+
+def test_reliability_is_off_until_turned_on(
+    client: TestClient, setup: Setup, server: dict[str, Any]
+) -> None:
+    assert server["reliability"] == {
+        "restart_on_crash": False,
+        "daily_restart_time": None,
+        "start_with_app": False,
+    }
+
+    response = client.put(f"/api/v1/servers/{server['id']}/reliability", json=RELIABILITY)
+
+    assert response.status_code == 200
+    assert response.json()["reliability"] == RELIABILITY
+    assert client.get(f"/api/v1/servers/{server['id']}").json()["reliability"] == RELIABILITY
+    with setup.database.session() as session:
+        stored = session.get(Server, server["id"])
+        assert stored is not None
+        assert stored.daily_restart_minute == 4 * 60 + 30
+    assert "server.reliability_changed" in _events(client)
+
+
+def test_reliability_changes_while_the_server_runs(
+    client: TestClient, setup: Setup, server: dict[str, Any]
+) -> None:
+    _start_run(setup, server["id"])
+
+    response = client.put(f"/api/v1/servers/{server['id']}/reliability", json=RELIABILITY)
+
+    assert response.status_code == 200
+
+
+def test_the_same_reliability_records_nothing(
+    client: TestClient, setup: Setup, server: dict[str, Any]
+) -> None:
+    url = f"/api/v1/servers/{server['id']}/reliability"
+    client.put(url, json=RELIABILITY)
+    client.put(url, json=RELIABILITY)
+
+    assert _events(client).count("server.reliability_changed") == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"daily_restart_time": "24:00"},
+        {"daily_restart_time": "4:30"},
+        {"daily_restart_time": "04:60"},
+        {"daily_restart_time": "04:30:00"},
+        {"restart_on_crash": "maybe"},
+        {"extra": True},
+    ],
+)
+def test_invalid_reliability(
+    client: TestClient, setup: Setup, server: dict[str, Any], changes: dict[str, Any]
+) -> None:
+    response = client.put(
+        f"/api/v1/servers/{server['id']}/reliability", json={**RELIABILITY, **changes}
+    )
+
+    assert response.status_code == 422
+
+
+def test_all_three_settings_are_required(
+    client: TestClient, setup: Setup, server: dict[str, Any]
+) -> None:
+    response = client.put(
+        f"/api/v1/servers/{server['id']}/reliability", json={"restart_on_crash": True}
+    )
+
+    assert response.status_code == 422
+
+
+def test_reliability_of_an_unknown_server(client: TestClient, setup: Setup) -> None:
+    response = client.put(f"/api/v1/servers/{'f' * 32}/reliability", json=RELIABILITY)
+
+    assert response.status_code == 404
