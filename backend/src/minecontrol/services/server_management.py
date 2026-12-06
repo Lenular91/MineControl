@@ -25,6 +25,7 @@ from minecontrol.services.console import ConsoleHub
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.metrics import MetricsSampler
+from minecontrol.services.modpack_installs import kept_pack
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_properties import (
     managed_properties,
@@ -106,6 +107,7 @@ class ServerManagement:
             self.metrics.forget(server_id)
         if self.backups is not None:
             self.backups.forget(server_id)
+        kept_pack(self.layout, server_id).unlink(missing_ok=True)  # its modpack, if any
         if moved:
             shutil.rmtree(trash, ignore_errors=True)
 

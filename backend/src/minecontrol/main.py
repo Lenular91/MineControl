@@ -101,6 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     await run_in_threadpool(FileManager.cleanup, layout)  # uploads cut short
     app.state.backups = BackupManager(database, layout)
+    app.state.server_installer.backups = app.state.backups  # modpack updates
     await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
     # Runs left open by a crash: orphans still running, or lost (ADR 0002).
     app.state.orphans = OrphanManager(

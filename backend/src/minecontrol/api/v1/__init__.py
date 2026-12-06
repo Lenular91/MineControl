@@ -11,6 +11,7 @@ from minecontrol.api.v1 import (
     health,
     java,
     metrics,
+    modpacks,
     mods,
     players,
     plugins,
@@ -31,6 +32,7 @@ router = APIRouter(
 )
 router.include_router(health.router)
 router.include_router(system.router)
+router.include_router(modpacks.router)  # before /servers/{server_id}
 router.include_router(servers.router)
 router.include_router(console.router)
 router.include_router(metrics.router)

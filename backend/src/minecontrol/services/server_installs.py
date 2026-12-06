@@ -9,6 +9,10 @@ restart; the progress itself lives in memory (single backend worker).
 A new Fabric server may also get Fabric API (``services/fabric_api.py``),
 before it is marked installed. Its failure is recorded as a warning and
 never fails the server's installation.
+
+A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
+when it is installed again; the pack's files are put on the server once, by
+the first installation that succeeds (``services/modpack_installs.py``).
 """
 
 import logging
@@ -18,19 +22,36 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx2
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, InstalledPlugin, InstallState, PluginSource, Server
+from minecontrol.db.models import (
+    EventLevel,
+    InstalledPlugin,
+    InstallState,
+    ModpackOrigin,
+    PluginSource,
+    Server,
+    ServerModpack,
+)
 from minecontrol.db.types import utc_now
-from minecontrol.services.downloads import DownloadCancelledError
+from minecontrol.services.downloads import DownloadCancelledError, rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
 from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.modpack_installs import (
+    ModpackUploads,
+    PackProgress,
+    install_modpack,
+    kept_pack,
+)
+from minecontrol.services.modpack_updates import apply_update, check_same_pack, plan_update
+from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
@@ -40,6 +61,9 @@ from minecontrol.services.server_properties import (
     write_eula,
 )
 from minecontrol.services.servers import ServerService
+
+if TYPE_CHECKING:
+    from minecontrol.services.backups import BackupManager
 
 logger = logging.getLogger(__name__)
 
@@ -85,12 +109,25 @@ class ServerInstaller:
         self._jobs: dict[str, ServerInstallJob] = {}
         self._cancel: dict[str, threading.Event] = {}
         self._fabric_api: set[str] = set()
+        self.backups: BackupManager | None = None  # set once built: modpack updates back up
 
     # ------------------------------------------------------------------ public
 
     def start(self, server_id: str, *, fabric_api: bool = False) -> ServerInstallJob:
         """Install (or reinstall) the server's files in the background; with
         ``fabric_api``, a Fabric server also gets Fabric API."""
+        return self._begin(server_id, lambda: self._run(server_id), fabric_api=fabric_api)
+
+    def start_update(self, server_id: str, upload_id: str) -> ServerInstallJob:
+        """Update a stopped server's modpack to a received pack, in the background:
+        a backup first, then only the files the pack changed and the user did not."""
+        uploads = ModpackUploads(self.layout)
+        uploads.existing(upload_id)
+        return self._begin(server_id, lambda: self._run_update(server_id, upload_id))
+
+    def _begin(
+        self, server_id: str, worker: Callable[[], None], *, fabric_api: bool = False
+    ) -> ServerInstallJob:
         with self._lock:
             current = self._jobs.get(server_id)
             if current is not None and not current.finished:
@@ -118,7 +155,7 @@ class ServerInstaller:
                 del self._jobs[server_id]
                 self._fabric_api.discard(server_id)
             raise
-        self._executor.submit(self._run, server_id)
+        self._executor.submit(worker)
         return job
 
     def get(self, server_id: str) -> ServerInstallJob:
@@ -190,20 +227,30 @@ class ServerInstaller:
             with self.database.session() as session:
                 server = self._servers(session).get(server_id)
                 software, version = server.software, server.minecraft_version
-            jar = self.resolver().resolve(software, version)
+                modpack = session.get(ServerModpack, server_id)
+                loader = modpack.loader_version if modpack is not None else None
+                apply_pack = modpack is not None and modpack.applied_at is None
+            jar = self.resolver().resolve(software, version, loader=loader)
             directory = self._directory(server_id)
             install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
             with self._lock:
-                wants_fabric_api = server_id in self._fabric_api
+                wants_fabric_api = server_id in self._fabric_api and modpack is None
                 self._fabric_api.discard(server_id)
             fabric_api: FabricApiInstalled | ServiceError | None = None
             if jar.fabric is not None and wants_fabric_api:
                 fabric_api = self._install_fabric_api(directory, version, cancel)
+            contents = (
+                self._install_modpack(server_id, directory, progress, cancel)
+                if apply_pack
+                else None
+            )
             with self.database.session() as session:
                 service = self._servers(session)
                 server = service.get(server_id)
                 if fabric_api is not None:
                     self._record_fabric_api(session, server, fabric_api)
+                if contents is not None:
+                    self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
                 if server.eula_accepted_at is not None:
                     write_eula(directory)
@@ -235,6 +282,191 @@ class ServerInstaller:
             )
         else:
             self._update(server_id, phase=InstallPhase.DONE)
+
+    def _run_update(self, server_id: str, upload_id: str) -> None:
+        cancel = self._cancel[server_id]
+        uploads = ModpackUploads(self.layout)
+        changing = False  # once true, the folder is no longer as it was
+
+        def progress(done: int, total: int) -> None:
+            phase = InstallPhase.VERIFYING if total and done >= total else InstallPhase.DOWNLOADING
+            self._update(server_id, phase=phase, downloaded_bytes=done, total_bytes=total)
+
+        def extracting(_done: int, _total: int) -> None:
+            self._update(server_id, phase=InstallPhase.EXTRACTING)
+
+        try:
+            archive = uploads.existing(upload_id)
+            source = uploads.source(upload_id)
+            with self.database.session() as session:
+                server = self._servers(session).get(server_id)
+                modpack = session.get(ServerModpack, server_id)
+                if modpack is None or modpack.applied_at is None:
+                    raise ConflictError("server_has_no_modpack", "This server has no modpack.")
+                check_same_pack(modpack, source)
+                software, version = server.software, server.minecraft_version
+                old = (modpack.loader_version, modpack.version, dict(modpack.contents))
+                session.expunge(server)
+            pack = read_modpack(archive)
+            directory = self._directory(server_id)
+            kept = kept_pack(self.layout, server_id)
+            plan = plan_update(
+                directory,
+                old[2],
+                old[0],
+                old[1],
+                kept if kept.is_file() else None,
+                pack,
+                archive,
+                minecraft_version=version,
+            )
+            if self.backups is not None:
+                self._update(server_id, phase=InstallPhase.BACKING_UP)
+                label = (
+                    f"Avant la mise à jour de {plan.name} ({plan.version_from} → {plan.version_to})"
+                )
+                self.backups.backup_now(server, label, cancel)
+
+            def before_changes() -> None:
+                nonlocal changing
+                if plan.loader_to != plan.loader_from:
+                    jar = self.resolver().resolve(software, version, loader=plan.loader_to)
+                    install_server_jar(self.client, jar, directory, cancel=cancel)
+                changing = True
+
+            apply_update(
+                self.client,
+                plan,
+                pack,
+                archive,
+                directory,
+                progress=PackProgress(progress, extracting),
+                cancel=cancel,
+                before_changes=before_changes,
+            )
+            rename_with_retry(archive, kept, replace=True)
+            uploads.discard(upload_id)  # its note
+            with self.database.session() as session:
+                service = self._servers(session)
+                server = service.get(server_id)
+                modpack = session.get(ServerModpack, server_id)
+                if modpack is not None:
+                    modpack.name = pack.name
+                    modpack.version = pack.version
+                    modpack.loader_version = pack.loader_version
+                    modpack.contents = plan.contents
+                    modpack.applied_at = utc_now()
+                    modpack.file_name = source.file_name or modpack.file_name
+                    if source.origin is ModpackOrigin.MODRINTH:
+                        modpack.origin = source.origin
+                        modpack.project_id = source.project_id
+                        modpack.version_id = source.version_id
+                service.set_install_state(
+                    server_id, InstallState.INSTALLED, loader_version=pack.loader_version
+                )
+                kept_text = (
+                    f", {len(plan.kept)} fichier(s) modifié(s) par vous gardé(s)"
+                    if plan.kept
+                    else ""
+                )
+                EventService(session).record(
+                    EventLevel.INFO,
+                    "modpack.updated",
+                    f"{server.name} : modpack {pack.name} mis à jour "
+                    f"({plan.version_from} → {plan.version_to}, "
+                    f"{len(plan.changes)} changement(s){kept_text})",
+                    server,
+                )
+                session.commit()
+        except DownloadCancelledError:
+            self._update_failed(server_id, InstallPhase.CANCELLED, None, None, changing)
+        except ServiceError as exc:
+            logger.warning("Modpack update of server %s failed: %s", server_id, exc.code)
+            self._update_failed(server_id, InstallPhase.FAILED, exc.code, exc.message, changing)
+        except Exception:
+            logger.exception("Modpack update of server %s failed", server_id)
+            self._update_failed(
+                server_id,
+                InstallPhase.FAILED,
+                "update_failed",
+                "The update failed unexpectedly.",
+                changing,
+            )
+        else:
+            self._update(server_id, phase=InstallPhase.DONE)
+
+    def _update_failed(
+        self,
+        server_id: str,
+        phase: InstallPhase,
+        code: str | None,
+        message: str | None,
+        changing: bool,
+    ) -> None:
+        """Nothing changed yet: the server stays installed, as it was. Cut while
+        changing its files: it is marked failed, its backup restores it."""
+        if changing:
+            message = f"{message or 'Cancelled.'} Restore the backup made before the update."
+        try:
+            with self.database.session() as session:
+                service = self._servers(session)
+                server = service.get(server_id)
+                service.set_install_state(
+                    server_id, InstallState.FAILED if changing else InstallState.INSTALLED
+                )
+                if phase is InstallPhase.FAILED or changing:
+                    EventService(session).record(
+                        EventLevel.ERROR,
+                        "modpack.update_failed",
+                        f"Échec de la mise à jour du modpack de « {server.name} » ({code})"
+                        + (" : restaurez la sauvegarde faite avant" if changing else ""),
+                        server,
+                    )
+                    session.commit()
+        except NotFoundError:
+            pass
+        except Exception:
+            logger.exception("Could not record the failed update of %s", server_id)
+        self._update(server_id, phase=phase, error_code=code, error_message=message)
+
+    def _install_modpack(
+        self,
+        server_id: str,
+        directory: Path,
+        progress: Callable[[int, int], None],
+        cancel: threading.Event,
+    ) -> dict[str, object]:
+        """The pack's files on the server; the pack is read again, as kept."""
+        archive = kept_pack(self.layout, server_id)
+        if not archive.is_file():
+            raise NotFoundError("modpack_missing", "The modpack of this server is missing.")
+        pack = read_modpack(archive)
+
+        def extracting(_done: int, _total: int) -> None:
+            self._update(server_id, phase=InstallPhase.EXTRACTING)
+
+        return install_modpack(
+            self.client,
+            pack,
+            archive,
+            directory,
+            progress=PackProgress(progress, extracting),
+            cancel=cancel,
+        )
+
+    @staticmethod
+    def _record_modpack(session: Session, server: Server, contents: dict[str, object]) -> None:
+        modpack = session.get(ServerModpack, server.id)
+        if modpack is None:
+            return  # the pack was dropped meanwhile
+        modpack.contents = contents
+        modpack.applied_at = utc_now()
+        EventService(session).record(
+            EventLevel.INFO,
+            "modpack.installed",
+            f"{server.name} : modpack {modpack.name} {modpack.version} installé",
+            server,
+        )
 
     def _install_fabric_api(
         self, directory: Path, version: str, cancel: threading.Event

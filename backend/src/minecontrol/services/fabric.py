@@ -133,22 +133,38 @@ class FabricCatalog:
         ids = frozenset(game.version for game in games if _VERSION_ID.fullmatch(game.version))
         return FabricVersions(ids=ids, fetched_at=cached.fetched_at, stale=cached.stale)
 
+    def _loaders(self) -> list[_LoaderVersion]:
+        cached = self.remote.get("fabric-loader", f"{API_URL}/loader", max_age=MAX_AGE)
+        return _parse_list(_LoaderVersion, cached.data)
+
+    def loader_versions(self) -> frozenset[str]:
+        """Every loader Fabric publishes, stable or not (a modpack names its own)."""
+        return frozenset(
+            loader.version for loader in self._loaders() if _LOADER_ID.fullmatch(loader.version)
+        )
+
     def loader_version(self) -> str:
         """The latest stable loader."""
-        cached = self.remote.get("fabric-loader", f"{API_URL}/loader", max_age=MAX_AGE)
-        loaders = _parse_list(_LoaderVersion, cached.data)
-        for loader in loaders:  # newest first
+        for loader in self._loaders():  # newest first
             if loader.stable and _LOADER_ID.fullmatch(loader.version):
                 return loader.version
         raise UnavailableError("fabric_loader_not_available", "Fabric lists no stable loader.")
 
-    def server(self, minecraft_version: str) -> FabricServer:
-        """What a Fabric server of this version needs, with the latest stable loader."""
+    def server(self, minecraft_version: str, loader_version: str | None = None) -> FabricServer:
+        """What a Fabric server of this version needs, with ``loader_version`` or
+        else the latest stable loader."""
         if minecraft_version not in self.versions().ids:
             raise NotFoundError(
                 "fabric_version_not_found", "Fabric is not available for this Minecraft version."
             )
-        loader = self.loader_version()
+        if loader_version is None:
+            loader = self.loader_version()
+        elif loader_version in self.loader_versions():
+            loader = loader_version
+        else:
+            raise NotFoundError(
+                "fabric_loader_not_found", f"Fabric does not publish loader {loader_version}."
+            )
         url = f"{API_URL}/loader/{minecraft_version}/{loader}/server/json"
         cached = self.remote.get(
             f"fabric-server-{minecraft_version}-{loader}".lower().replace("+", "_"),

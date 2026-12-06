@@ -241,7 +241,11 @@ export function InstalledPlugins({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={plugin.enabled ? "font-medium" : "font-medium text-muted-foreground"}>{title}</span>
                       {plugin.version && <span className="text-sm text-muted-foreground">{plugin.version}</span>}
-                      {plugin.origin ? (
+                      {plugin.from_modpack ? (
+                        <Badge variant="outline" className="border-primary/40 text-primary">
+                          Du modpack
+                        </Badge>
+                      ) : plugin.origin ? (
                         <Badge variant="outline">{SOURCE_LABELS[plugin.origin.source]}</Badge>
                       ) : (
                         <Badge variant="outline" className="text-muted-foreground">

@@ -116,6 +116,13 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/mods/players` | ce que chaque mod installé demande aux joueurs (Modrinth interrogé une fois, `environment: server` du jar) ; `error_code` si Modrinth ne répond pas |
 | `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions Fabric compatibles (404 `mod_project_not_found`) |
 | `POST /api/v1/servers/{id}/mods/install`, `GET /mods/updates`, `POST /mods/update` | comme les plugins, codes `mod_*` ; un mod réservé aux joueurs est refusé (422 `mod_client_only`) |
+| `GET /api/v1/modpacks/catalog?query=&offset=&sort=` | modpacks Fabric de Modrinth, sans ceux réservés aux joueurs ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
+| `GET /api/v1/modpacks/catalog/{projet}/versions` | versions Fabric d'un modpack ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
+| `POST /api/v1/modpacks/catalog/{projet}/versions/{version}/download` | télécharge la version (sha512), la lit et montre ce qu'elle contient |
+| `POST /api/v1/modpacks/uploads?name=`, `DELETE /modpacks/uploads/{id}` | envoi d'un `.mrpack` (corps brut) lu et vérifié ; oubli d'un pack non utilisé |
+| `POST /api/v1/servers/modpack` | crée un serveur Fabric depuis un pack reçu, au loader exact du pack ; `accept_eula` jamais vrai par défaut |
+| `GET /api/v1/servers/{id}/modpack`, `GET /modpack/file` | le modpack du serveur (404 `server_has_no_modpack`) et son `.mrpack` pour les joueurs |
+| `POST /api/v1/servers/{id}/modpack/plan`, `POST /modpack/update` | ce que changerait une mise à jour, sans rien écrire ; mise à jour en arrière-plan après une sauvegarde, suivie comme une installation (422 `modpack_other_pack`, `modpack_minecraft_change` ; 409 `server_running`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `fabric_only`, `search` ; `refresh` ignore le cache |
@@ -135,7 +142,7 @@ Alembic appliquées au démarrage avec copie préalable
 WAL, `foreign_keys`, `busy_timeout` 5 s, transactions réelles (y compris pour
 les créations et modifications de tables).
 
-Tables (révision `0009`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
+Tables (révision `0010`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)) :
 
 | Table | Contenu |
 |---|---|
@@ -146,6 +153,7 @@ Tables (révision `0009`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 | `backups` | sauvegardes terminées : type, libellé, version, taille, nombre de fichiers, sha256 ([ADR 0018](adr/0018-sauvegardes.md)) |
 | `backup_schedules` | sauvegardes automatiques d'un serveur : intervalle et nombre gardé ; pas de ligne = désactivées |
 | `installed_plugins` | plugins (Paper) ou mods (Fabric) installés depuis Modrinth ou Hangar : projet, version, fichier, taille, empreinte ([ADR 0020](adr/0020-plugins-paper.md), [ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
+| `server_modpacks` | modpack d'un serveur (révision `0010`) : origine, projet et version Modrinth, Minecraft, loader, fichier, `contents` (fichiers écrits avec leurs empreintes) ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
 
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
 doublent les règles vérifiées par `ServerService` et `EventService`.
@@ -193,6 +201,10 @@ fermeture du client HTTP.
 | `services/server_creation.py` | vérifie une création auprès du catalogue et choisit la LTS Java |
 | `services/server_installs.py` | `ServerInstaller` : installations en arrière-plan (2 au plus), progression en mémoire ; Fabric API pour un nouveau serveur Fabric |
 | `services/fabric_api.py` | Fabric API depuis Modrinth, vérifiée, pendant l'installation d'un serveur Fabric ; un échec ne bloque pas le serveur |
+| `services/modpacks.py` | lecture et vérification d'un `.mrpack` sans rien écrire : Fabric seul, hôtes autorisés, chemins sûrs, fichiers de MineControl protégés, tailles bornées ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
+| `services/modpack_catalog.py` | `ModpackCatalog` : modpacks Fabric de Modrinth, versions, `.mrpack` vérifiable ; rien en cache |
+| `services/modpack_installs.py` | packs reçus (`cache/uploads`, provenance notée), création d'un serveur depuis un pack, pose des fichiers vérifiés, fusion prudente de `server.properties` |
+| `services/modpack_updates.py` | plan de mise à jour (pack installé, nouveau pack, disque) et application après vérification de tous les nouveaux fichiers ; changements de l'utilisateur gardés |
 | `services/server_properties.py` | `server.properties` (clés de MineControl seulement, ASCII) et `eula.txt` |
 | `services/server_management.py` | modification, acceptation de l'EULA, suppression confirmée |
 | `services/log4shell.py` | protections Log4Shell de Mojang pour les versions Vanilla vulnérables |
@@ -268,6 +280,12 @@ que Fabric. Ils passent par le même code, sur `mods/`, avec Modrinth pour
 seule source. Un serveur Fabric a l'onglet Mods à la place de l'onglet
 Plugins.
 
+Un serveur peut aussi être créé depuis un modpack Modrinth
+([ADR 0025](adr/0025-modpacks-modrinth.md)) : le `.mrpack` est lu et vérifié
+avant tout, puis gardé dans `modpacks/`. Sa mise à jour passe par
+l'installeur : sauvegarde, téléchargement vérifié de tout le nouveau pack,
+puis écriture des seuls fichiers que l'utilisateur n'a pas changés.
+
 ## Données utilisateur
 
 Hors du dépôt, dans `%LOCALAPPDATA%\MineControl` par défaut
@@ -281,9 +299,10 @@ MineControl/
                               Fabric : minecraft-server.jar, libraries/, mods/,
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
-  cache/uploads/              envois et plugins en cours de téléchargement (vidé au démarrage)
+  cache/uploads/              envois, plugins et modpacks en cours de téléchargement (vidé au démarrage)
   runtimes/<id>/              Java Temurin installés par MineControl
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
+  modpacks/<id>.mrpack        modpack d'un serveur, donné aux joueurs (supprimé avec lui)
   logs/
 ```
 
@@ -313,7 +332,10 @@ pointent hors du dossier autorisé.
   le sha512 ou le sha256 publié. Une version sans empreinte (hébergée
   ailleurs) n'est jamais installée. Le descripteur d'un jar est lu sans rien
   exécuter (YAML `BaseLoader`, ou JSON pour `fabric.mod.json`, 256 Kio au
-  plus). Les mods suivent les mêmes règles, avec Modrinth seul. L'interface
+  plus). Les mods suivent les mêmes règles, avec Modrinth seul. Un modpack
+  ne télécharge que depuis les hôtes du format `.mrpack` (`cdn.modrinth.com`,
+  GitHub, GitLab), chaque fichier vérifié par son sha512 ; il n'écrit jamais
+  les fichiers de MineControl ni les clés réseau de `server.properties`. L'interface
   ne charge d'images que depuis ces CDN, sans dire quelle page les demande.
 - Rien de ce qui est téléchargé ou détecté n'est exécuté par MineControl à
   l'installation. Les serveurs ne sont lancés qu'à la demande de
@@ -357,7 +379,10 @@ pointent hors du dossier autorisé.
   `/servers` aussi tant qu'un serveur démarre, s'arrête ou s'installe ; les
   mesures d'un serveur, toutes les 5 s comme le backend).
 - **Serveurs** : assistant de création en trois étapes (`/servers/new` :
-  version, réglages, confirmation avec l'EULA), puis suivi de l'installation.
+  version, réglages, confirmation avec l'EULA), ou depuis un modpack
+  (`/servers/new/modpack` : catalogue ou fichier `.mrpack`), puis suivi de
+  l'installation. L'onglet Mods d'un serveur de modpack commence par sa
+  carte Modpack (pack des joueurs, mise à jour avec son plan).
   Chaque carte de `/servers` montre l'état réel et les seules actions possibles
   à ce moment. La page d'un serveur (`/servers/{id}`) montre sa console en
   direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une

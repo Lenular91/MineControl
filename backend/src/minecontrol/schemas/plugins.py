@@ -68,6 +68,7 @@ class PluginResponse(BaseModel):
     mod_id: str | None = Field(description="Fabric mod id; None for a plugin")
     client_only: bool = Field(description="Fabric mod for the players' game: a server ignores it")
     server_only: bool = Field(description="Fabric mod for servers only: nothing for the players")
+    from_modpack: bool = Field(description="Put there by the server's modpack (updated with it)")
 
     @classmethod
     def build(cls, plugin: PluginInfo) -> "PluginResponse":
@@ -92,6 +93,7 @@ class PluginResponse(BaseModel):
             mod_id=plugin.mod_id,
             client_only=plugin.client_only,
             server_only=plugin.server_only,
+            from_modpack=plugin.from_modpack,
         )
 
 

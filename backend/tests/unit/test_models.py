@@ -18,7 +18,9 @@ from minecontrol.db.models import (
     EventLevel,
     GameMode,
     InstallState,
+    ModpackOrigin,
     Server,
+    ServerModpack,
     ServerRun,
     ServerSoftware,
     StopReason,
@@ -234,6 +236,30 @@ def test_deleting_a_server_cascades_runs_and_keeps_events(session: Session) -> N
     event = session.scalars(select(Event)).one()
     assert event.server_id is None
     assert event.message == "Survie créé"
+
+
+def test_a_servers_modpack_keeps_its_contents_and_goes_with_it(session: Session) -> None:
+    server = _server(software=ServerSoftware.FABRIC)
+    contents = {"files": [{"path": "mods/a.jar", "sha512": "f" * 128, "size": 3}], "overrides": []}
+    server.modpack = ServerModpack(
+        origin=ModpackOrigin.FILE,
+        name="Cosy Pack",
+        version="1.4.0",
+        minecraft_version="26.3",
+        loader_version="0.21.0",
+        file_name="Cosy Pack.mrpack",
+        contents=contents,
+    )
+    session.add(server)
+    session.commit()
+    session.expire_all()
+
+    modpack = session.scalars(select(ServerModpack)).one()
+    assert (modpack.server_id, modpack.contents, modpack.applied_at) == (server.id, contents, None)
+
+    session.delete(server)
+    session.commit()
+    assert session.scalars(select(ServerModpack)).all() == []
 
 
 def test_foreign_keys_are_enforced_on_raw_deletes(engine: Engine) -> None:

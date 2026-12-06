@@ -83,6 +83,11 @@ class DataLayout:
         return self.root / "runtimes"
 
     @property
+    def modpacks_dir(self) -> Path:
+        """The .mrpack each modpack server was made from (ADR 0025)."""
+        return self.root / "modpacks"
+
+    @property
     def cache_dir(self) -> Path:
         return self.root / "cache"
 
@@ -101,6 +106,7 @@ class DataLayout:
             self.servers_dir,
             self.backups_dir,
             self.runtimes_dir,
+            self.modpacks_dir,
             self.cache_dir,
             self.logs_dir,
         )

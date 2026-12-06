@@ -112,7 +112,15 @@ def test_validate_component_rejects_invalid_or_reserved_names(name: str) -> None
 
 # --------------------------------------------------------------------------- DataLayout
 
-EXPECTED_DIRECTORIES = ("database", "servers", "backups", "runtimes", "cache", "logs")
+EXPECTED_DIRECTORIES = (
+    "database",
+    "servers",
+    "backups",
+    "runtimes",
+    "modpacks",
+    "cache",
+    "logs",
+)
 
 
 def test_layout_exposes_expected_directories(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ import { JavaPage } from "@/features/java/JavaPage";
 import { ServerPage } from "@/features/servers/ServerPage";
 import { ServersPage } from "@/features/servers/ServersPage";
 import { CreateServerPage } from "@/features/servers/create/CreateServerPage";
+import { CreateModpackServerPage } from "@/features/servers/create/modpack/CreateModpackServerPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 const queryClient = new QueryClient({
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: "servers", element: <ServersPage /> },
       { path: "servers/new", element: <CreateServerPage /> },
+      { path: "servers/new/modpack", element: <CreateModpackServerPage /> },
       { path: "servers/:serverId", element: <ServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Plus, Server } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Server } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
 
@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmStep } from "@/features/servers/create/ConfirmStep";
 import { InstallStep } from "@/features/servers/create/InstallStep";
+import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
 import { VersionStep } from "@/features/servers/create/VersionStep";
 import {
@@ -31,40 +32,10 @@ import {
   type ServerForm,
   type SettingsField,
 } from "@/features/servers/create/form";
-import { cn } from "@/lib/utils";
 
 const STEPS = ["Version", "Réglages", "Confirmation", "Installation"] as const;
 type Step = 0 | 1 | 2;
 const ALL_FIELDS: readonly SettingsField[] = ["name", "memoryMinMb", "memoryMaxMb", "port", "maxPlayers", "motd"];
-
-function Stepper({ current }: { current: number }) {
-  return (
-    <ol className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Étapes">
-      {STEPS.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? "step" : undefined}
-          className={cn(
-            "flex items-center gap-2",
-            index === current ? "font-medium text-foreground" : "text-muted-foreground",
-          )}
-        >
-          <span
-            className={cn(
-              "flex size-6 items-center justify-center rounded-full border text-xs tabular-nums",
-              index < current && "border-primary bg-primary-strong text-primary-foreground",
-              index === current && "border-primary text-primary shadow-[0_0_8px] shadow-primary/40",
-            )}
-            aria-hidden
-          >
-            {index < current ? <Check className="size-3.5" /> : index + 1}
-          </span>
-          {label}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 interface WizardProps {
   catalog: Catalog;
@@ -97,7 +68,7 @@ function Wizard({ catalog, context }: WizardProps) {
     return (
       <Card>
         <CardHeader className="space-y-4">
-          <Stepper current={3} />
+          <Stepper steps={STEPS} current={3} />
           <CardTitle className="sr-only">Installation</CardTitle>
         </CardHeader>
         <CardContent>
@@ -118,7 +89,7 @@ function Wizard({ catalog, context }: WizardProps) {
   return (
     <Card>
       <CardHeader className="space-y-4">
-        <Stepper current={step} />
+        <Stepper steps={STEPS} current={step} />
         <CardTitle className="sr-only">{STEPS[step]}</CardTitle>
       </CardHeader>
       <CardContent>
@@ -236,6 +207,7 @@ export function CreateServerPage() {
         description="MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte."
         back={{ to: "/servers", label: "Serveurs" }}
       />
+      <CreateModeSwitch />
       <WizardLoader />
     </div>
   );

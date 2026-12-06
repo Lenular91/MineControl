@@ -82,6 +82,7 @@ export const INSTALL_PHASE_LABELS: Record<Schemas["InstallPhase"], string> = {
   downloading: "Téléchargement",
   verifying: "Vérification",
   extracting: "Extraction",
+  backing_up: "Sauvegarde",
   done: "Installé",
   failed: "Échec",
   cancelled: "Annulé",
