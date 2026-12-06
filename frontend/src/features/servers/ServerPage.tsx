@@ -20,14 +20,14 @@ import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
-import { TAB_PARAM, TABS, isTab, type TabId } from "@/features/servers/serverTabs";
+import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
 import { SOFTWARE_LABELS } from "@/lib/labels";
 
 /** The server's sections, one at a time; only the open one loads its data. */
 function ServerTabs({ server }: { server: ServerItem }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get(TAB_PARAM);
-  const tab: TabId = isTab(requested) ? requested : "console";
+  const tab: TabId = isTab(requested, server.software) ? requested : "console";
   return (
     <Tabs
       value={tab}
@@ -41,7 +41,7 @@ function ServerTabs({ server }: { server: ServerItem }) {
         aria-label="Sections du serveur"
         className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
       >
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {tabsFor(server.software).map(({ id, label, icon: Icon }) => (
           <TabsTrigger key={id} value={id} className="px-3">
             <Icon aria-hidden />
             {label}
@@ -62,6 +62,9 @@ function ServerTabs({ server }: { server: ServerItem }) {
         <ServerSettings server={server} />
       </TabsContent>
       <TabsContent value="plugins" className="min-w-0">
+        <ServerPlugins server={server} />
+      </TabsContent>
+      <TabsContent value="mods" className="min-w-0">
         <ServerPlugins server={server} />
       </TabsContent>
       <TabsContent value="fichiers" className="min-w-0">

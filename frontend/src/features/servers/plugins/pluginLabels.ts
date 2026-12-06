@@ -1,4 +1,5 @@
 import type { PluginCategory, PluginItem, PluginSort, PluginSource, PluginVersion } from "@/api/queries";
+import { PLUGINS, type Addon } from "@/features/servers/plugins/addons";
 
 export const SOURCE_LABELS: Record<PluginSource, string> = {
   modrinth: "Modrinth",
@@ -32,18 +33,18 @@ export const CHANNEL_LABELS: Record<PluginVersion["channel"], string> = {
   alpha: "Alpha",
 };
 
-const PROBLEM_LABELS: Record<NonNullable<PluginItem["problem"]>, string> = {
-  invalid_jar: "Ce fichier n'est pas une archive .jar valide.",
-  no_descriptor: "Pas de plugin.yml : c'est peut-être une bibliothèque, ou un mod plutôt qu'un plugin.",
-  invalid_descriptor: "Son plugin.yml est illisible.",
-  other_loader: "Ce fichier est fait pour Forge, NeoForge ou Quilt : il ne sera pas chargé.",
-};
-
-/** What the user should know about an installed plugin, most serious first. */
-export function pluginWarnings(plugin: PluginItem): string[] {
+/** What the user should know about an installed plugin or mod, most serious first. */
+export function pluginWarnings(plugin: PluginItem, addon: Addon = PLUGINS): string[] {
   const warnings: string[] = [];
-  if (plugin.problem) warnings.push(PROBLEM_LABELS[plugin.problem]);
-  if (plugin.duplicate) warnings.push("Un autre fichier actif contient le même plugin : Paper n'en chargera qu'un.");
+  if (plugin.problem) warnings.push(addon.problems[plugin.problem]);
+  if (plugin.client_only) {
+    warnings.push("Ce mod ne tourne que dans le jeu des joueurs : le serveur ne le charge pas.");
+  }
+  if (plugin.duplicate) {
+    warnings.push(
+      `Un autre fichier actif contient le même ${addon.noun} : ${addon.softwareLabel} n'en chargera qu'un.`,
+    );
+  }
   if (plugin.missing_dependencies.length > 0) {
     warnings.push(`Demande ${plugin.missing_dependencies.join(", ")}, absent ou désactivé.`);
   }

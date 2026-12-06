@@ -1,4 +1,4 @@
-import { CheckCircle2, Puzzle, RefreshCw } from "lucide-react";
+import { Blocks, CheckCircle2, Puzzle, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
@@ -18,23 +18,26 @@ import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { addonFor, type Addon } from "@/features/servers/plugins/addons";
 import { InstalledPlugins, type PluginAction } from "@/features/servers/plugins/InstalledPlugins";
 import { PluginCatalog } from "@/features/servers/plugins/PluginCatalog";
 import { projectKey } from "@/features/servers/plugins/pluginLabels";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 type Tab = "installed" | "catalog";
 
 const TAB_LABELS: Record<Tab, string> = { installed: "Installés", catalog: "Catalogue" };
 
-function Section({ children }: { children: ReactNode }) {
+function Section({ addon, children }: { addon: Addon; children: ReactNode }) {
+  const Icon = addon.kind === "mods" ? Blocks : Puzzle;
   return (
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Puzzle className="size-4 text-primary" aria-hidden />
-          Plugins
+          <Icon className="size-4 text-primary" aria-hidden />
+          {addon.title}
         </CardTitle>
-        <CardDescription>Plugins Paper, depuis Modrinth et Hangar : vérifiés avant d'être installés.</CardDescription>
+        <CardDescription>{addon.description}</CardDescription>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -60,6 +63,7 @@ function Done({ result, verb }: { result: PluginInstalled; verb: string }) {
 }
 
 function UpdatesBar({
+  addon,
   checking,
   checked,
   available,
@@ -67,6 +71,7 @@ function UpdatesBar({
   failed,
   onCheck,
 }: {
+  addon: Addon;
   checking: boolean;
   checked: boolean;
   available: number;
@@ -74,8 +79,8 @@ function UpdatesBar({
   failed: boolean;
   onCheck: () => void;
 }) {
-  let summary = "Les mises à jour des plugins installés depuis le catalogue sont vérifiées à la demande.";
-  if (checked && tracked === 0) summary = "Aucun plugin installé depuis le catalogue : rien à vérifier.";
+  let summary = `Les mises à jour des ${addon.plural} installés depuis le catalogue sont vérifiées à la demande.`;
+  if (checked && tracked === 0) summary = `Aucun ${addon.noun} installé depuis le catalogue : rien à vérifier.`;
   else if (checked && available > 0) {
     summary = `${String(available)} mise${available > 1 ? "s" : ""} à jour disponible${available > 1 ? "s" : ""}.`;
   } else if (checked && !failed) summary = "Tout est à jour.";
@@ -92,32 +97,34 @@ function UpdatesBar({
   );
 }
 
-/** A Paper server's plugins: installed ones, updates, and the catalogue. */
+/** A Paper server's plugins, or a Fabric server's mods: installed ones, updates, and the catalogue. */
 export function ServerPlugins({ server }: { server: ServerItem }) {
-  if (server.software !== "paper") {
+  const addon = addonFor(server);
+  if (server.software !== addon.software) {
     return (
-      <Section>
+      <Section addon={addon}>
         <Notice>
-          Les plugins demandent un serveur Paper. Ce serveur Vanilla n'en charge pas : créez un serveur Paper pour en
-          ajouter.
+          Les {addon.plural} demandent un serveur {addon.softwareLabel}. Ce serveur {SOFTWARE_LABELS[server.software]}{" "}
+          n'en charge pas : créez un serveur {addon.softwareLabel} pour en ajouter.
         </Notice>
       </Section>
     );
   }
-  return <PaperPlugins server={server} />;
+  return <Addons server={server} addon={addon} />;
 }
 
-function PaperPlugins({ server }: { server: ServerItem }) {
+function Addons({ server, addon }: { server: ServerItem; addon: Addon }) {
   const [tab, setTab] = useState<Tab>("installed");
   const [action, setAction] = useState<PluginAction>(null);
   const [checkRequested, setCheckRequested] = useState(false);
   const [done, setDone] = useState<{ result: PluginInstalled; verb: string } | null>(null);
-  const plugins = useServerPlugins(server.id);
-  const updates = usePluginUpdates(server.id, checkRequested);
-  const toggle = useSetPluginEnabled(server.id);
-  const remove = useDeletePlugin(server.id);
-  const install = useInstallPlugin(server.id);
-  const update = useUpdatePlugin(server.id);
+  const kind = addon.kind;
+  const plugins = useServerPlugins(server.id, kind);
+  const updates = usePluginUpdates(server.id, checkRequested, kind);
+  const toggle = useSetPluginEnabled(server.id, kind);
+  const remove = useDeletePlugin(server.id, kind);
+  const install = useInstallPlugin(server.id, kind);
+  const update = useUpdatePlugin(server.id, kind);
   const mutations = [toggle, remove, install, update];
   const busy = mutations.some((mutation) => mutation.isPending);
   const failure = mutations.find((mutation) => mutation.error)?.error;
@@ -138,7 +145,7 @@ function PaperPlugins({ server }: { server: ServerItem }) {
   } else if (!plugins.data) {
     content = (
       <ErrorState
-        title="Impossible de charger les plugins"
+        title={`Impossible de charger les ${addon.plural}`}
         error={plugins.error}
         onRetry={() => void plugins.refetch()}
       />
@@ -155,6 +162,7 @@ function PaperPlugins({ server }: { server: ServerItem }) {
       tab === "installed" ? (
         <div className="space-y-3">
           <UpdatesBar
+            addon={addon}
             checking={updates.isFetching}
             checked={updates.data !== undefined}
             available={(updates.data?.items ?? []).filter((item) => item.latest).length}
@@ -171,6 +179,7 @@ function PaperPlugins({ server }: { server: ServerItem }) {
             </p>
           )}
           <InstalledPlugins
+            addon={addon}
             plugins={items}
             updates={byFile}
             action={action}
@@ -208,6 +217,7 @@ function PaperPlugins({ server }: { server: ServerItem }) {
         </div>
       ) : (
         <PluginCatalog
+          addon={addon}
           serverId={server.id}
           installed={installed}
           pending={busy}
@@ -227,15 +237,15 @@ function PaperPlugins({ server }: { server: ServerItem }) {
   }
 
   return (
-    <Section>
+    <Section addon={addon}>
       <div className="space-y-4">
         {server.status !== "stopped" && (
           <Notice tone="warning">
-            Le serveur est en marche : les changements seront pris en compte à son prochain démarrage. Un plugin chargé
-            ne peut pas être remplacé ni supprimé avant l'arrêt.
+            Le serveur est en marche : les changements seront pris en compte à son prochain démarrage. Un {addon.noun}{" "}
+            chargé ne peut pas être remplacé ni supprimé avant l'arrêt.
           </Notice>
         )}
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Vue des plugins">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={`Vue des ${addon.plural}`}>
           {(Object.keys(TAB_LABELS) as Tab[]).map((name) => (
             <Button
               key={name}
