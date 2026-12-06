@@ -1,6 +1,7 @@
 """Modrinth modpacks (ADR 0025)."""
 
 from datetime import datetime
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ from minecontrol.db.models import (
     ModpackOrigin,
     ServerModpack,
 )
-from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion
+from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion, page_url
 from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import ChangeKind, KeptReason, UpdatePlan
 from minecontrol.services.modpacks import Modpack
@@ -160,9 +161,13 @@ class ServerModpackResponse(BaseModel):
     installed: bool = Field(description="false: its files are not on the server yet")
     files: int
     overrides: int
+    page_url: str | None = Field(description="The pack on Modrinth, for a catalogue pack")
+    version_url: str | None = Field(description="This exact version on Modrinth")
+    download_url: str = Field(description="The pack's .mrpack, to give to the players")
+    file_size: int | None = Field(description="None: the pack's file is missing")
 
     @classmethod
-    def build(cls, modpack: ServerModpack) -> "ServerModpackResponse":
+    def build(cls, modpack: ServerModpack, file_size: int | None) -> "ServerModpackResponse":
         files = modpack.contents.get("files", [])
         overrides = modpack.contents.get("overrides", [])
         return cls(
@@ -178,6 +183,14 @@ class ServerModpackResponse(BaseModel):
             installed=modpack.applied_at is not None,
             files=len(files) if isinstance(files, list) else 0,
             overrides=len(overrides) if isinstance(overrides, list) else 0,
+            page_url=page_url(modpack.project_id) if modpack.project_id else None,
+            version_url=(
+                f"{page_url(modpack.project_id)}/version/{quote(modpack.version_id)}"
+                if modpack.project_id and modpack.version_id
+                else None
+            ),
+            download_url=f"/api/v1/servers/{modpack.server_id}/modpack/file",
+            file_size=file_size,
         )
 
 

@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from minecontrol.api.deps import (
@@ -33,12 +34,17 @@ from minecontrol.schemas.modpacks import (
 from minecontrol.schemas.servers import ServerInstallResponse, ServerResponse
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
-from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED
 from minecontrol.services.modpack_catalog import ModpackCatalog
-from minecontrol.services.modpack_installs import ModpackServers, ModpackUploads, UploadSource
+from minecontrol.services.modpack_installs import (
+    ModpackServers,
+    ModpackUploads,
+    UploadSource,
+    kept_pack,
+)
 from minecontrol.services.modpack_updates import plan_for_server, server_modpack
 from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
 from minecontrol.services.paper import PaperCatalog
@@ -273,10 +279,41 @@ ServerId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$", description="Server id
     },
 )
 def get_server_modpack(
-    server_id: ServerId, service: Annotated[ServerService, Depends(get_server_service)]
+    server_id: ServerId,
+    service: Annotated[ServerService, Depends(get_server_service)],
+    layout: Annotated[DataLayout, Depends(get_layout)],
 ) -> ServerModpackResponse:
     server = service.get(server_id)
-    return ServerModpackResponse.build(server_modpack(service.session, server.id))
+    modpack = server_modpack(service.session, server.id)
+    kept = kept_pack(layout, server.id)
+    return ServerModpackResponse.build(modpack, kept.stat().st_size if kept.is_file() else None)
+
+
+@router.get(
+    "/servers/{server_id}/modpack/file",
+    tags=["servers"],
+    summary="The server's .mrpack, for the players to import in their launcher",
+    response_class=FileResponse,
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, server_has_no_modpack, modpack_file_missing",
+        }
+    },
+)
+def download_server_modpack(
+    server_id: ServerId,
+    service: Annotated[ServerService, Depends(get_server_service)],
+    layout: Annotated[DataLayout, Depends(get_layout)],
+) -> FileResponse:
+    server = service.get(server_id)
+    modpack = server_modpack(service.session, server.id)
+    kept = kept_pack(layout, server.id)
+    if not kept.is_file():
+        raise NotFoundError("modpack_file_missing", "The modpack file of this server is missing.")
+    return FileResponse(
+        kept, media_type="application/x-modrinth-modpack+zip", filename=modpack.file_name
+    )
 
 
 _UPDATE_RULES = (

@@ -246,3 +246,11 @@ def test_a_server_made_from_the_catalogue_remembers_its_pack(
     assert modpack.file_name == "Cosy Pack-1.4.0.mrpack"
     assert (pack_setup.servers_dir / server["id"] / "mods/lithium.jar").read_bytes() == LITHIUM
     assert _uploads(client) == []
+    shown = client.get(f"/api/v1/servers/{server['id']}/modpack").json()
+    assert shown["page_url"] == f"https://modrinth.com/modpack/{PROJECT}"
+    assert shown["version_url"] == f"https://modrinth.com/modpack/{PROJECT}/version/{VERSION}"
+    download = client.get(shown["download_url"])
+    assert download.content == PACK
+    assert "Cosy%20Pack-1.4.0.mrpack" in download.headers["content-disposition"] or (
+        "Cosy Pack-1.4.0.mrpack" in download.headers["content-disposition"]
+    )

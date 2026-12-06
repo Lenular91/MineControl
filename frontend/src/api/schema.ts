@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/modpack/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's .mrpack, for the players to import in their launcher */
+        get: operations["download_server_modpack_api_v1_servers__server_id__modpack_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/modpack/plan": {
         parameters: {
             query?: never;
@@ -3007,6 +3024,26 @@ export interface components {
             files: number;
             /** Overrides */
             overrides: number;
+            /**
+             * Page Url
+             * @description The pack on Modrinth, for a catalogue pack
+             */
+            page_url: string | null;
+            /**
+             * Version Url
+             * @description This exact version on Modrinth
+             */
+            version_url: string | null;
+            /**
+             * Download Url
+             * @description The pack's .mrpack, to give to the players
+             */
+            download_url: string;
+            /**
+             * File Size
+             * @description None: the pack's file is missing
+             */
+            file_size: number | null;
         };
         /**
          * ServerPlayersResponse
@@ -3924,6 +3961,72 @@ export interface operations {
                 };
             };
             /** @description server_not_found, server_has_no_modpack */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_server_modpack_api_v1_servers__server_id__modpack_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, server_has_no_modpack, modpack_file_missing */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -81,6 +81,12 @@ def _pack(version: str, minecraft: str = "26.3", loader: str = PACK_LOADER) -> b
     return buffer.getvalue()
 
 
+def _version_of(data: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        version: str = json.loads(archive.read("modrinth.index.json"))["versionId"]
+    return version
+
+
 def _upload(client: TestClient, data: bytes) -> str:
     response = client.post("/api/v1/modpacks/uploads", content=data, params={"name": "pack.mrpack"})
     assert response.status_code == 201, response.text
@@ -126,7 +132,42 @@ def test_a_servers_modpack_is_shown(client: TestClient, server: str) -> None:
         "installed": True,
         "files": 2,
         "overrides": 3,
+        "page_url": None,
+        "version_url": None,
+        "download_url": f"/api/v1/servers/{server}/modpack/file",
+        "file_size": len(_pack("1.0.0")),
     }
+
+
+def test_the_players_download_the_servers_pack(client: TestClient, server: str) -> None:
+    response = client.get(f"/api/v1/servers/{server}/modpack/file")
+
+    assert response.status_code == 200
+    assert _version_of(response.content) == "1.0.0"
+    assert response.headers["content-type"] == "application/x-modrinth-modpack+zip"
+    assert 'filename="pack.mrpack"' in response.headers["content-disposition"]
+
+
+def test_the_players_get_the_pack_of_the_latest_update(client: TestClient, server: str) -> None:
+    _update(client, server, _upload(client, _pack("2.0.0")))
+    _wait(client, server)
+
+    assert _version_of(client.get(f"/api/v1/servers/{server}/modpack/file").content) == "2.0.0"
+    assert client.get(f"/api/v1/servers/{server}/modpack").json()["version"] == "2.0.0"
+
+
+def test_a_missing_pack_file_is_reported(
+    client: TestClient, server: str, pack_setup: Setup
+) -> None:
+    app: Any = client.app
+    (app.state.layout.modpacks_dir / f"{server}.mrpack").unlink()
+
+    assert client.get(f"/api/v1/servers/{server}/modpack").json()["file_size"] is None
+    response = client.get(f"/api/v1/servers/{server}/modpack/file")
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        404,
+        "modpack_file_missing",
+    )
 
 
 def test_a_server_without_modpack_has_none(client: TestClient, pack_setup: Setup) -> None:
