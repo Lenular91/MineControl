@@ -122,4 +122,13 @@
   - [x] 6. Fabric dans l'assistant de création, case Fabric API cochée par défaut
   - [x] 7. Onglet Mods des serveurs Fabric
   - [x] 8. Documentation et ADR 0024
-- [ ] Plus tard : NeoForge, Forge et modpacks
+- [x] **Phase 18 : Modpacks Modrinth** (branche `phase-18/modpacks`) ([ADR 0025](adr/0025-modpacks-modrinth.md))
+  - [x] 1. Lecture et vérification d'un `.mrpack` : Fabric seul, hôtes autorisés, chemins sûrs, tailles bornées
+  - [x] 2. Création d'un serveur depuis un pack, loader exact du pack, fichiers vérifiés, migration `0010`
+  - [x] 3. Catalogue Modrinth des modpacks Fabric, téléchargement vérifié d'une version
+  - [x] 4. Mise à jour du modpack : sauvegarde d'abord, changements de l'utilisateur gardés et signalés
+  - [x] 5. Pack des joueurs : version exacte, liens Modrinth, téléchargement du `.mrpack`
+  - [x] 6. Assistant « Depuis un modpack » : catalogue ou fichier `.mrpack`
+  - [x] 7. Carte Modpack dans l'onglet Mods, mise à jour avec son plan, mods « Du modpack »
+  - [x] 8. Documentation et ADR 0025
+- [ ] Plus tard : NeoForge et Forge

@@ -56,7 +56,10 @@ quotidien avec compte à rebours dans le chat, démarrage avec MineControl
 (jamais sans EULA acceptée), et **serveurs Fabric et mods** : installation
 vérifiée du loader, Fabric API proposée à la création, onglet Mods avec le
 catalogue Modrinth (sans les mods réservés aux joueurs), dépendances
-signalées et mises à jour proposées. L'**interface** suit un design system commun : bloc
+signalées et mises à jour proposées, et **modpacks Modrinth** : serveur créé
+depuis le catalogue ou un fichier `.mrpack` (Fabric), fichiers vérifiés,
+mise à jour après une sauvegarde qui garde vos changements, et pack exact à
+donner aux joueurs. L'**interface** suit un design system commun : bloc
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.
