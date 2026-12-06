@@ -36,16 +36,18 @@ function ServerTabs({ server }: { server: ServerItem }) {
       }}
       className="min-w-0 gap-4"
     >
-      <div className="overflow-x-auto">
-        <TabsList aria-label="Sections du serveur">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} className="px-3">
-              <Icon aria-hidden />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
+      {/* Every section stays in sight: the tabs wrap on a narrow screen. */}
+      <TabsList
+        aria-label="Sections du serveur"
+        className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
+      >
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <TabsTrigger key={id} value={id} className="px-3">
+            <Icon aria-hidden />
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
       {/* Kept mounted: the live console keeps its connection and scroll position. */}
       <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
         <ServerConsole server={server} />
@@ -130,13 +132,16 @@ export function ServerPage() {
         description={`${SOFTWARE_LABELS[server.software]} ${server.minecraft_version} · port ${String(server.port)}`}
         back={BACK}
       />
-      <ServerMetricTiles serverId={server.id} />
+      {/* Small screens: the state and its actions first, then the figures. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">
+        <div className="order-2 min-w-0 lg:order-none lg:col-span-2">
+          <ServerMetricTiles serverId={server.id} />
+        </div>
+        <div className="order-3 min-w-0 space-y-4 lg:order-none">
           <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
           <ServerTabs key={server.id} server={server} />
         </div>
-        <div className="order-first lg:sticky lg:top-6 lg:order-none">
+        <div className="order-1 lg:sticky lg:top-6 lg:order-none">
           <ServerCard server={server} linked={false} />
         </div>
       </div>

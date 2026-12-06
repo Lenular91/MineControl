@@ -28,7 +28,7 @@ test("unknown pages show a not-found page with a way back", async ({ page }) => 
 });
 
 test("mobile layout has no horizontal overflow", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await expect(page.getByText("Processeur")).toBeVisible();
 
@@ -36,7 +36,26 @@ test("mobile layout has no horizontal overflow", async ({ page }) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("link", { name: "Serveurs", exact: true })).toBeVisible();
+});
+
+test("on a phone, the navigation is a drawer with its labels", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Navigation principale" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  for (const label of ["Tableau de bord", "Serveurs", "Versions", "Java"]) {
+    await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
+  }
+  await menu.getByRole("link", { name: "Serveurs", exact: true }).click();
+  await expect(page).toHaveURL(/\/servers$/);
+  await expect(menu).toHaveCount(0); // closed once a page is chosen
+
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toBeFocused();
 });
 
 test("the API rejects requests from a foreign web page", async ({ request }) => {

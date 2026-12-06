@@ -1,9 +1,12 @@
-import { Boxes, Coffee, LayoutDashboard, Server, type LucideIcon } from "lucide-react";
+import { Boxes, Coffee, LayoutDashboard, Menu, Server, X, type LucideIcon } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 
 import { Block } from "@/components/brand/Block";
 import { Toaster } from "@/components/feedback/Toaster";
 import { BackendStatus } from "@/components/layout/BackendStatus";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -30,13 +33,14 @@ function Logo() {
   );
 }
 
-function NavLinks({ compact = false }: { compact?: boolean }) {
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Navigation principale" className={cn("flex gap-1", !compact && "flex-col")}>
+    <nav aria-label="Navigation principale" className="flex flex-col gap-1">
       {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
+          onClick={onNavigate}
           end={to === "/"}
           className={({ isActive }) =>
             cn(
@@ -47,10 +51,49 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
           }
         >
           <Icon className="size-4" aria-hidden />
-          <span className={cn(compact && "sr-only sm:not-sr-only")}>{label}</span>
+          <span>{label}</span>
         </NavLink>
       ))}
     </nav>
+  );
+}
+
+/** Small screens: the navigation in a drawer, with its labels. */
+function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Ouvrir le menu">
+          <Menu />
+        </Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:motion-safe:animate-in data-[state=open]:motion-safe:fade-in-0" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-2xl outline-none data-[state=open]:motion-safe:animate-in data-[state=open]:motion-safe:slide-in-from-left"
+        >
+          <div className="flex h-14 items-center justify-between px-5">
+            <Logo />
+            <Dialog.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Fermer le menu">
+                <X />
+              </Button>
+            </Dialog.Close>
+          </div>
+          <Dialog.Title className="sr-only">Menu</Dialog.Title>
+          <div className="flex-1 px-3 py-2">
+            <NavLinks
+              onNavigate={() => {
+                setOpen(false);
+              }}
+            />
+          </div>
+          <BackendStatus className="border-t border-sidebar-border px-5 py-4" />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -70,7 +113,7 @@ export function AppShell() {
       <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-sidebar/95 px-4 backdrop-blur md:hidden">
         <Logo />
         <div className="ml-auto">
-          <NavLinks compact />
+          <MobileMenu />
         </div>
       </header>
 

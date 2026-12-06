@@ -35,7 +35,7 @@ export function MetricTiles({ metrics }: { metrics: ServerMetrics }) {
   const memoryPercent = last ? (last.memory_bytes / metrics.memory_max_bytes) * 100 : undefined;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Mesures du serveur" role="group">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1" aria-label="Mesures du serveur" role="group">
       <ResourceCard
         title="Processeur"
         icon={Cpu}

@@ -194,3 +194,43 @@ test("a failed diagnosis can be asked again", async ({ page }) => {
   await unavailable.getByRole("button", { name: "Réessayer" }).click();
   await expect(panel(page).getByRole("listitem", { name: "Port déjà utilisé" })).toBeVisible();
 });
+
+test("on a phone, the server page fits: state first, every tab in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, diagnosis({ run: null, source: "none", findings: [] }), RUNNING);
+  await page.route(`**/api/v1/servers/${ID}/metrics`, (route) =>
+    route.fulfill({
+      json: {
+        server_id: ID,
+        status: "running",
+        live: true,
+        interval_seconds: 5,
+        uptime_seconds: 3725,
+        memory_max_bytes: 2 * 1024 ** 3,
+        max_players: 10,
+        players: { source: "msmp", online: 1, names: ["Alex"] },
+        tps: null,
+        samples: [{ at: "2026-12-05T10:01:00Z", cpu_percent: 12.5, memory_bytes: 1024 ** 3, players: 1 }],
+      },
+    }),
+  );
+  await page.reload();
+
+  const card = page.getByRole("article", { name: `Serveur ${SERVER.name}` });
+  const tiles = page.getByRole("group", { name: "Mesures du serveur" });
+  await expect(card).toBeVisible();
+  const cardBox = await card.boundingBox();
+  const tilesBox = await tiles.boundingBox();
+  expect(cardBox && tilesBox && cardBox.y < tilesBox.y).toBe(true);
+
+  const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
+  await expect(tabs).toHaveCount(7);
+  for (const tab of await tabs.all()) {
+    const box = await tab.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
