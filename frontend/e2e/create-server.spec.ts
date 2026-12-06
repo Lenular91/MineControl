@@ -220,6 +220,7 @@ test("creates a server through the three steps", async ({ page }) => {
       motd: "Un serveur Minecraft",
       jvm_profile: "optimized",
       accept_eula: true,
+      fabric_api: true,
     },
   ]);
   await page.getByRole("link", { name: "Voir mes serveurs" }).click();

@@ -2459,6 +2459,12 @@ export interface components {
              * @default false
              */
             accept_eula: boolean;
+            /**
+             * Fabric Api
+             * @description Fabric only: also install Fabric API from Modrinth; ignored otherwise. A failure does not fail the server's installation
+             * @default true
+             */
+            fabric_api: boolean;
         };
         /**
          * ServerInstallResponse

@@ -154,6 +154,7 @@ export function toRequest(form: ServerForm): ServerCreate {
     motd: form.motd,
     jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
+    fabric_api: true, // ignored by the backend unless the server is Fabric
   };
 }
 

@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 from sqlalchemy import select
@@ -37,8 +38,10 @@ from minecontrol.db.models import (
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link
-from minecontrol.services.file_manager import FileManager
 from minecontrol.services.servers import ServerService
+
+if TYPE_CHECKING:  # file_manager -> server_installs -> fabric_api -> mods -> plugins
+    from minecontrol.services.file_manager import FileManager
 
 PLUGINS_DIR = "plugins"
 JAR_SUFFIX = ".jar"
@@ -46,6 +49,8 @@ DISABLED_SUFFIX = ".disabled"
 DESCRIPTORS = ("paper-plugin.yml", "plugin.yml")  # Paper reads paper-plugin.yml first
 MAX_DESCRIPTOR_BYTES = 256 * 1024
 MAX_PLUGINS = 500
+MAX_PROJECT_NAME = 200  # installed_plugins columns
+MAX_VERSION_TEXT = 100
 _MAX_TEXT = 500  # longest name, version or description kept
 _MAX_LIST = 50
 
@@ -307,7 +312,7 @@ def check_file_name(file_name: str, kind: AddonKind | None = None) -> str:
 
 class PluginManager:
     def __init__(
-        self, servers: ServerService, files: FileManager, kind: AddonKind | None = None
+        self, servers: ServerService, files: "FileManager", kind: AddonKind | None = None
     ) -> None:
         self.servers = servers
         self.files = files

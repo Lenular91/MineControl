@@ -299,3 +299,99 @@ def test_mod_catalogue_needs_fabric(client: TestClient, setup: Setup, path: str)
     response = client.get(_url(server_id, path))
 
     assert (response.status_code, _code(response)) == (422, "mods_not_supported")
+
+
+# --------------------------------------------------------------------------- Fabric API at creation
+
+FABRIC_API_URL = (
+    f"https://cdn.modrinth.com/data/{FABRIC_API_ID}/versions/fapi0001/fabric-api-0.119.0.jar"
+)
+
+
+def _zip(entries: dict[str, str | bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in entries.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def _fabric_api_version(
+    version_id: str, number: str, channel: str, published: str, data: bytes
+) -> dict[str, Any]:
+    version = _version(version_id, number, FABRIC_API_URL, data, published)
+    version.update(project_id=FABRIC_API_ID, version_type=channel, dependencies=[])
+    return version
+
+
+@pytest.fixture
+def created(setup: Setup, client: TestClient, modrinth: Modrinth) -> Modrinth:
+    """Modrinth next to the server sources, and Fabric API published on it."""
+    data = _zip(FABRIC_API)
+    modrinth.files[FABRIC_API_URL] = data
+    modrinth.documents[f"/v2/project/{FABRIC_API_ID}/version"] = [
+        _fabric_api_version("fapi0002", "0.120.0-beta", "beta", "2026-11-20T10:00:00Z", b"x"),
+        _fabric_api_version("fapi0001", "0.119.0", "release", "2026-11-01T10:00:00Z", data),
+    ]
+
+    def routed(fallback: Any) -> httpx2.MockTransport:
+        def handle(request: httpx2.Request) -> httpx2.Response:
+            if request.url.host.endswith("modrinth.com"):
+                return modrinth(request)
+            response: httpx2.Response = fallback(request)
+            return response
+
+        return httpx2.MockTransport(handle)
+
+    app: Any = client.app
+    app.state.remote = RemoteJson(
+        build_http_client(transport=routed(setup.sources)), app.state.remote.cache
+    )
+    app.state.server_installer.client = build_http_client(transport=routed(setup.cdn))
+    return modrinth
+
+
+def test_a_new_fabric_server_gets_fabric_api(
+    client: TestClient, setup: Setup, created: Modrinth
+) -> None:
+    server_id = _create(client, software="fabric", name="Fabric").json()["id"]
+
+    assert _wait(client, server_id)["phase"] == "done"
+    (item,) = client.get(_url(server_id)).json()["items"]
+    assert (item["file_name"], item["mod_id"]) == ("fabric-api-0.119.0.jar", "fabric-api")
+    assert item["origin"]["version_name"] == "0.119.0"  # the release, not the newer beta
+    assert _events(client)[:2] == ["server.installed", "mods.installed"]
+    assert not list((setup.servers_dir / server_id).glob(".*.part"))
+
+
+def test_fabric_api_can_be_left_out(client: TestClient, setup: Setup, created: Modrinth) -> None:
+    server_id = _create(client, software="fabric", name="Fabric", fabric_api=False).json()["id"]
+
+    _wait(client, server_id)
+
+    assert client.get(_url(server_id)).json()["items"] == []
+    assert not any(url.host.endswith("modrinth.com") for url in created.requests)
+
+
+def test_a_failed_fabric_api_does_not_fail_the_server(
+    client: TestClient, setup: Setup, created: Modrinth
+) -> None:
+    created.files[FABRIC_API_URL] = _zip({"fabric.mod.json": _mod("not-fabric-api")})
+
+    server_id = _create(client, software="fabric", name="Fabric").json()["id"]
+
+    assert _wait(client, server_id)["phase"] == "done"
+    assert client.get(f"/api/v1/servers/{server_id}").json()["install_state"] == "installed"
+    assert client.get(_url(server_id)).json()["items"] == []
+    assert _events(client)[:2] == ["server.installed", "mods.fabric_api_failed"]
+    assert not list((setup.servers_dir / server_id).glob(".*.part"))
+
+
+def test_only_fabric_servers_get_fabric_api(
+    client: TestClient, setup: Setup, created: Modrinth
+) -> None:
+    server_id = _create(client, software="paper", name="Paper", fabric_api=True).json()["id"]
+
+    _wait(client, server_id)
+
+    assert not any(url.host.endswith("modrinth.com") for url in created.requests)

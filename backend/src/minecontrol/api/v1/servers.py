@@ -13,6 +13,7 @@ from minecontrol.api.deps import (
     get_server_management,
     get_server_service,
 )
+from minecontrol.db.models import ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
     EulaRequest,
@@ -127,7 +128,9 @@ def create_server(
             accept_eula=request.accept_eula,
         )
     )
-    installer.start(server.id)
+    installer.start(
+        server.id, fabric_api=request.fabric_api and server.software is ServerSoftware.FABRIC
+    )
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED)
 

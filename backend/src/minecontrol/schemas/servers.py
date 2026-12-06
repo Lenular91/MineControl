@@ -250,6 +250,11 @@ class ServerCreateRequest(BaseModel):
         description="true only if the user explicitly accepted the Minecraft EULA "
         "(https://aka.ms/MinecraftEULA); never set by default",
     )
+    fabric_api: bool = Field(
+        default=True,
+        description="Fabric only: also install Fabric API from Modrinth; ignored otherwise. "
+        "A failure does not fail the server's installation",
+    )
 
 
 class ServerInstallResponse(BaseModel):

@@ -56,6 +56,8 @@ from minecontrol.services.plugin_catalog import (
 from minecontrol.services.plugins import (
     DISABLED_SUFFIX,
     JAR_SUFFIX,
+    MAX_PROJECT_NAME,
+    MAX_VERSION_TEXT,
     PluginInfo,
     PluginManager,
     PluginsView,
@@ -69,8 +71,6 @@ from minecontrol.services.plugins import (
 logger = logging.getLogger(__name__)
 
 MAX_PLUGIN_BYTES = 256 * 1024 * 1024
-MAX_PROJECT_NAME = 200
-MAX_VERSION_TEXT = 100
 
 
 @dataclass(frozen=True, slots=True)
