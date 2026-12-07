@@ -58,6 +58,7 @@ from minecontrol.services.plugins import (
     JAR_SUFFIX,
     MAX_PROJECT_NAME,
     MAX_VERSION_TEXT,
+    SOFTWARE_NAMES,
     PluginInfo,
     PluginManager,
     PluginsView,
@@ -341,7 +342,7 @@ class PluginInstaller:
         info: PluginInfo = self.kind.read(part)
         key = key_of(info)
         if info.problem is not None or info.name is None or key is None:
-            software = self.kind.software.value.capitalize()
+            software = SOFTWARE_NAMES[self.kind.software]
             raise UnavailableError(
                 "package_invalid", f"The downloaded file is not a {software} {self.noun}."
             )
@@ -360,7 +361,7 @@ class PluginInstaller:
         for version in self.catalog.versions(source, project_id, minecraft_version):
             if version.version_id == version_id:
                 return version
-        software = self.kind.software.value.capitalize()
+        software = SOFTWARE_NAMES[self.kind.software]
         raise NotFoundError(
             self._code("version_not_found"),
             f"This version is not available for {software} {minecraft_version}.",

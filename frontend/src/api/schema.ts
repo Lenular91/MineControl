@@ -2563,7 +2563,7 @@ export interface components {
             depend: string[];
             /** Soft Depend */
             soft_depend: string[];
-            /** @description invalid_jar, no_descriptor (a library?), invalid_descriptor, other_loader (a Forge, NeoForge or Quilt mod) */
+            /** @description invalid_jar, no_descriptor (a library?), invalid_descriptor, other_loader (a mod for another loader) */
             problem: components["schemas"]["PluginProblem"] | null;
             /**
              * Missing Dependencies

@@ -1,7 +1,9 @@
-"""Mods of a Fabric server: list, enable, disable, delete, search, install, update (ADR 0024).
+"""Mods of a Fabric or NeoForge server: list, enable, disable, delete, search, install,
+update (ADR 0024, 0026).
 
-The plugins' code and responses, on ``mods/`` (``FABRIC_MODS``), with
-Modrinth's mods for Fabric as the only catalogue (``FABRIC_CATALOG``).
+The plugins' code and responses, on ``mods/``: each jar is read as the
+server's loader reads it (``FABRIC_MODS`` or ``NEOFORGE_MODS``), with
+Modrinth's mods as the only catalogue (``FABRIC_CATALOG``).
 """
 
 from typing import Annotated, Any
@@ -12,7 +14,7 @@ from minecontrol.api.deps import get_remote, get_server_service
 from minecontrol.api.v1.files import get_file_manager
 from minecontrol.api.v1.plugins import installed_response, listing_response
 from minecontrol.api.v1.servers import ServerId
-from minecontrol.db.models import PluginSource
+from minecontrol.db.models import PluginSource, Server, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.plugins import (
     CatalogVersionResponse,
@@ -28,6 +30,7 @@ from minecontrol.schemas.plugins import (
 )
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.mods import FABRIC_MODS, players_of
+from minecontrol.services.neoforge_mods import NEOFORGE_MODS
 from minecontrol.services.plugin_catalog import (
     FABRIC_CATALOG,
     MAX_QUERY_LENGTH,
@@ -37,18 +40,25 @@ from minecontrol.services.plugin_catalog import (
     default_sort,
 )
 from minecontrol.services.plugin_installer import PluginInstaller
-from minecontrol.services.plugins import PluginManager
+from minecontrol.services.plugins import AddonKind, PluginManager
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
 
 router = APIRouter(tags=["mods"])
 
 
+def mods_kind(server: Server) -> AddonKind:
+    """How this server's loader reads its mods: NeoForge's, or Fabric's (also the
+    answer for a Vanilla or Paper server, which has no mods)."""
+    return NEOFORGE_MODS if server.software is ServerSoftware.NEOFORGE else FABRIC_MODS
+
+
 def get_mod_manager(
+    server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     files: Annotated[FileManager, Depends(get_file_manager)],
 ) -> PluginManager:
-    return PluginManager(service, files, FABRIC_MODS)
+    return PluginManager(service, files, mods_kind(service.get(server_id)))
 
 
 def get_mod_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PluginCatalog:

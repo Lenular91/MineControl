@@ -41,7 +41,6 @@ from minecontrol.db.models import (
     PluginSource,
     Server,
     ServerModpack,
-    ServerSoftware,
 )
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError, rename_with_retry
@@ -64,7 +63,7 @@ from minecontrol.services.modpack_updates import apply_update, check_same_pack, 
 from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.neoforge_install import Popen, install_neoforge
 from minecontrol.services.plugin_catalog import PluginCatalog
-from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT
+from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT, SOFTWARE_NAMES
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
 from minecontrol.services.server_properties import (
     managed_properties,
@@ -80,12 +79,6 @@ logger = logging.getLogger(__name__)
 
 MAX_PARALLEL_INSTALLS = 2
 FINISHED = frozenset({InstallPhase.DONE, InstallPhase.FAILED, InstallPhase.CANCELLED})
-SOFTWARE_NAMES = {
-    ServerSoftware.VANILLA: "Vanilla",
-    ServerSoftware.PAPER: "Paper",
-    ServerSoftware.FABRIC: "Fabric",
-    ServerSoftware.NEOFORGE: "NeoForge",
-}
 
 
 @dataclass(frozen=True, slots=True)

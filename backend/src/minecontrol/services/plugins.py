@@ -60,7 +60,7 @@ class PluginProblem(StrEnum):
     INVALID_JAR = "invalid_jar"  # not a zip archive
     NO_DESCRIPTOR = "no_descriptor"  # a library, or not a plugin at all
     INVALID_DESCRIPTOR = "invalid_descriptor"  # unreadable or too large
-    OTHER_LOADER = "other_loader"  # a mod for Forge, NeoForge or Quilt: Fabric ignores it
+    OTHER_LOADER = "other_loader"  # a mod for another loader: the server ignores it
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,9 +226,17 @@ def read_plugin(path: Path) -> PluginInfo:
     return info if descriptor is None else _describe(info, descriptor)
 
 
+SOFTWARE_NAMES = {
+    ServerSoftware.VANILLA: "Vanilla",
+    ServerSoftware.PAPER: "Paper",
+    ServerSoftware.FABRIC: "Fabric",
+    ServerSoftware.NEOFORGE: "NeoForge",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class AddonKind:
-    """Plugins of a Paper server, or mods of a Fabric server."""
+    """Plugins of a Paper server, or mods of a Fabric or NeoForge server."""
 
     folder: str
     software: ServerSoftware
@@ -425,7 +433,7 @@ class PluginManager:
         if server.software is not self.kind.software:
             raise RuleViolationError(
                 self.kind.not_supported,
-                f"{self.kind.folder.capitalize()} need a {self.kind.software.value.capitalize()} "
+                f"{self.kind.folder.capitalize()} need a {SOFTWARE_NAMES[self.kind.software]} "
                 "server.",
             )
         return server
