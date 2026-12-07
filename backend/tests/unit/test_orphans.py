@@ -377,6 +377,10 @@ def test_msmp_nobody_listening() -> None:
     [
         (["java.exe", "-Xmx2G", "-jar", "server.jar", "nogui"], True),
         (["java.exe", "-Xmx2G", "@libraries/net/neoforged/neoforge/26.3.0.118/win_args.txt"], True),
+        (["java.exe", "@libraries/net/minecraftforge/forge/1.20.1-47.4.28/win_args.txt"], True),
+        (["java.exe", "-jar", "forge-1.16.5-36.2.34.jar", "nogui"], True),
+        (["java.exe", "-jar", "forge-1.12.2-14.23.5.2859.jar"], False),  # never launched
+        (["java.exe", "-jar", "forge-installer.jar"], False),
         (["java.exe", "-jar", "other.jar"], False),
         (["java.exe", "@libraries/elsewhere/args.txt"], False),
     ],

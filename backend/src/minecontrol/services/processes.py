@@ -45,6 +45,8 @@ from minecontrol.db.types import utc_now
 from minecontrol.services.catalog import VersionSummary
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
+from minecontrol.services.forge_install import launch_file as forge_launch_file
+from minecontrol.services.forge_install import uses_args_file
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.jvm_options import jvm_options
 from minecontrol.services.log4shell import ensure_config, mitigation_for
@@ -86,7 +88,7 @@ class LaunchSpec:
     memory_min_mb: int
     memory_max_mb: int
     jvm_args: tuple[str, ...]
-    # What follows MineControl's own options: the jar, or NeoForge's argument file.
+    # What follows MineControl's own options: the jar, or NeoForge's or Forge's argument file.
     launch: tuple[str, ...] = ("-jar", SERVER_JAR, "nogui")
 
 
@@ -94,18 +96,29 @@ def launch_file(server: Server) -> str | None:
     """The file a start needs, relative to the server folder; None: not installed."""
     if server.software is ServerSoftware.NEOFORGE:
         return args_file(server.loader_version) if server.loader_version else None
+    if server.software is ServerSoftware.FORGE:
+        if not server.loader_version:
+            return None
+        return forge_launch_file(server.minecraft_version, server.loader_version)
     return SERVER_JAR
+
+
+def _from_args_file(server: Server) -> bool:
+    if server.software is ServerSoftware.NEOFORGE:
+        return True
+    return server.software is ServerSoftware.FORGE and uses_args_file(server.minecraft_version)
 
 
 def launch_arguments(server: Server) -> tuple[str, ...]:
     """``-jar server.jar nogui``; for NeoForge (ADR 0026), the argument file its
     installer wrote (class path, main class, NeoForge's own arguments), read by
-    Java itself. ``user_jvm_args.txt`` is not used: memory and options are
-    MineControl's, as for every server."""
+    Java itself; for Forge (ADR 0027), its argument file from Minecraft 1.17 on,
+    its own jar (``-jar forge-<mc>-<build>.jar``) before. ``user_jvm_args.txt``
+    is not used: memory and options are MineControl's, as for every server."""
     file = launch_file(server)
     if file is None:
         raise RuleViolationError("server_not_installed", "Install the server first.")
-    if server.software is ServerSoftware.NEOFORGE:
+    if _from_args_file(server):
         return (f"@{file}", "nogui")
     return ("-jar", file, "nogui")
 
