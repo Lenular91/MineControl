@@ -231,6 +231,7 @@ SOFTWARE_NAMES = {
     ServerSoftware.PAPER: "Paper",
     ServerSoftware.FABRIC: "Fabric",
     ServerSoftware.NEOFORGE: "NeoForge",
+    ServerSoftware.FORGE: "Forge",
 }
 
 

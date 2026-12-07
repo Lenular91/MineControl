@@ -18,11 +18,14 @@ from test_server_files import _jar
 from minecontrol.db.database import Database
 from minecontrol.db.models import InstallState
 from minecontrol.services.fabric import API_URL as FABRIC_API
+from minecontrol.services.forge_install import installer_url as forge_installer_url
+from minecontrol.services.forge_install import launch_file as forge_launch_file
 from minecontrol.services.paper import API_URL
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.servers import ServerService
 
+FORGE_INSTALLER_URL = forge_installer_url("26.3", "66.1.9")  # the Sources fake's
 VANILLA_JAR = _jar(b"vanilla")
 PAPER_JAR = _jar(b"paper")
 VANILLA_URL = "https://piston-data.mojang.com/v1/objects/abc/server.jar"
@@ -41,6 +44,8 @@ class Cdn:
             FABRIC_LOADER_URL: FABRIC_LOADER_JAR,
             NEOFORGE_INSTALLER_URL: INSTALLER,
             f"{NEOFORGE_INSTALLER_URL}.sha512": hashlib.sha512(INSTALLER).hexdigest().encode(),
+            FORGE_INSTALLER_URL: INSTALLER,
+            f"{FORGE_INSTALLER_URL}.sha512": hashlib.sha512(INSTALLER).hexdigest().encode(),
         }
         self.corrupt = False
 
@@ -208,7 +213,7 @@ def test_caller_cannot_choose_java_or_build(client: TestClient, setup: Setup) ->
         ({"memory_min_mb": 1024, "memory_max_mb": 10_000_000}, 422, "memory_exceeds_system"),
         ({"name": "   "}, 422, "invalid_name"),
         ({"port": 80}, 422, "validation_error"),
-        ({"software": "forge"}, 422, "validation_error"),
+        ({"software": "quilt"}, 422, "validation_error"),
     ],
 )
 def test_invalid_servers_are_refused(
@@ -357,3 +362,56 @@ def test_neoforge_is_refused_for_a_version_it_does_not_cover(
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "neoforge_version_not_found"
+
+
+# --------------------------------------------------------------------------- Forge
+
+
+def test_create_a_forge_server_with_its_installer(client: TestClient, setup: Setup) -> None:
+    app: Any = client.app
+    install_fake_runtime(app.state.runtimes.directory, "temurin-jdk-25.0.1-x64", 25)
+    fake = FakeInstaller(launch=forge_launch_file("26.3", "66.1.9"))
+    app.state.server_installer.popen = fake
+
+    server = _create(client, software="forge").json()
+
+    assert (server["software"], server["java_major"]) == ("forge", 25)
+    assert _wait(client, server["id"])["phase"] == "done"
+    detail = client.get(f"/api/v1/servers/{server['id']}").json()
+    assert (detail["install_state"], detail["loader_version"]) == ("installed", "66.1.9")
+    [(command, _options)] = fake.calls
+    assert Path(command[0]).parent.parent.name == "temurin-jdk-25.0.1-x64"
+    directory = setup.servers_dir / server["id"]
+    assert (directory / "libraries/net/minecraftforge/forge/26.3-66.1.9/win_args.txt").is_file()
+    assert (directory / "forge-26.3-66.1.9-installer.jar.log").is_file()
+    assert not (directory / "eula.txt").exists()
+    message = client.get("/api/v1/events").json()["items"][0]["message"]
+    assert message == "Serveur « Survie » installé (Forge 26.3)"
+
+
+def test_forge_needs_its_java_installed_first(client: TestClient, setup: Setup) -> None:
+    fake = FakeInstaller()
+    client.app.state.server_installer.popen = fake  # type: ignore[attr-defined]
+
+    server = _create(client, software="forge").json()
+
+    job = _wait(client, server["id"])
+    assert (job["phase"], job["error_code"]) == ("failed", "java_not_installed")
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    ("version", "code"),
+    [
+        ("1.18", "forge_build_not_available"),  # a latest build only
+        ("1.8", "forge_version_not_found"),  # before 1.13
+        ("1.2.5", "forge_version_not_found"),
+    ],
+)
+def test_forge_is_refused_without_a_recommended_build(
+    client: TestClient, setup: Setup, version: str, code: str
+) -> None:
+    response = _create(client, software="forge", minecraft_version=version)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == code

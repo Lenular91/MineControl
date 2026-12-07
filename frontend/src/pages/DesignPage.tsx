@@ -40,6 +40,7 @@ const COLORS: { name: string; className: string; role: string }[] = [
   { name: "block-paper", className: "bg-(--block-paper)", role: "Bloc d'un serveur Paper" },
   { name: "block-fabric", className: "bg-(--block-fabric)", role: "Bloc d'un serveur Fabric" },
   { name: "block-neoforge", className: "bg-(--block-neoforge)", role: "Bloc d'un serveur NeoForge" },
+  { name: "block-forge", className: "bg-(--block-forge)", role: "Bloc d'un serveur Forge" },
 ];
 
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;

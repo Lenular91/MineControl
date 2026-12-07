@@ -14,9 +14,11 @@
 - NeoForge (ADR 0026): the latest stable build, set up by NeoForge's own
   installer (``services/neoforge_install.py``), the only program run while
   installing. It is not a jar to download here: ``file`` is None.
+- Forge (ADR 0027): the recommended build, from Minecraft 1.13 on, set up the
+  same way by Forge's own installer (``services/forge_install.py``).
 
-The jar launched is ``server.jar`` in the server folder, except for NeoForge,
-launched from the arguments its installer writes. Each file is written next to its final
+The jar launched is ``server.jar`` in the server folder, except for NeoForge
+and Forge, launched from what their installer writes. Each file is written next to its final
 place, then renamed: a server folder never holds half a jar. Nothing is
 executed here.
 """
@@ -50,6 +52,7 @@ from minecontrol.services.errors import (
     UnavailableError,
 )
 from minecontrol.services.fabric import FabricCatalog, FabricLibrary
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 
@@ -89,9 +92,10 @@ class ServerJar:
     software: ServerSoftware
     minecraft_version: str
     build: int | None  # Paper build number
-    file: ExpectedFile | None  # Fabric: Mojang's jar; NeoForge: None (its installer)
+    file: ExpectedFile | None  # Fabric: Mojang's jar; NeoForge, Forge: None (their installer)
     fabric: FabricParts | None = field(default=None)
     neoforge: str | None = field(default=None)  # NeoForge build to install
+    forge: str | None = field(default=None)  # Forge build to install (47.4.28)
 
 
 class ServerJarResolver:
@@ -101,11 +105,13 @@ class ServerJarResolver:
         paper: PaperCatalog,
         fabric: FabricCatalog,
         neoforge: NeoForgeCatalog | None = None,
+        forge: ForgeCatalog | None = None,
     ) -> None:
         self.mojang = mojang
         self.paper = paper
         self.fabric = fabric
         self.neoforge = neoforge
+        self.forge = forge
 
     def _vanilla(self, minecraft_version: str) -> ExpectedFile:
         detail = self.mojang.version(minecraft_version)
@@ -142,6 +148,17 @@ class ServerJarResolver:
                 )
             self._vanilla(minecraft_version)  # its installer needs Mojang's server
             return ServerJar(software, minecraft_version, None, None, neoforge=line.stable)
+        if software is ServerSoftware.FORGE:
+            if self.forge is None:
+                raise UnavailableError("source_unreachable", "Forge is not configured.")
+            forge = self.forge.line(minecraft_version)
+            if forge.recommended is None:
+                raise NotFoundError(
+                    "forge_build_not_available",
+                    "Forge has no recommended build for this version yet.",
+                )
+            self._vanilla(minecraft_version)  # its installer needs Mojang's server
+            return ServerJar(software, minecraft_version, None, None, forge=forge.recommended)
 
         build = self.paper.version(minecraft_version).stable_build
         if build is None:
@@ -168,7 +185,7 @@ def install_server_jar(
 ) -> Path:
     """Download, verify and put ``jar`` in place as ``directory/server.jar``."""
     if jar.file is None:
-        raise ValueError("NeoForge is installed by its installer (neoforge_install.py).")
+        raise ValueError("NeoForge and Forge are installed by their installer.")
     directory.mkdir(parents=True, exist_ok=True)
     files = [(SERVER_JAR, jar.file)]
     if jar.fabric is not None:

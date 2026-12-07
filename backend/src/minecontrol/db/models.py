@@ -51,6 +51,7 @@ class ServerSoftware(StrEnum):
     PAPER = "paper"
     FABRIC = "fabric"  # Vanilla's server launched by the Fabric loader (ADR 0024)
     NEOFORGE = "neoforge"  # set up by NeoForge's own installer (ADR 0026)
+    FORGE = "forge"  # set up by Forge's own installer (ADR 0027)
 
 
 class GameMode(StrEnum):

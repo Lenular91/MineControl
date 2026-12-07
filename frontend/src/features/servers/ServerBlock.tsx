@@ -6,6 +6,7 @@ const COLORS: Record<ServerItem["software"], string> = {
   paper: "--block-paper",
   fabric: "--block-fabric",
   neoforge: "--block-neoforge",
+  forge: "--block-forge",
 };
 
 /** A server's icon: a block in its software's color, glowing while it runs. */

@@ -3280,7 +3280,7 @@ export interface components {
          * ServerSoftware
          * @enum {string}
          */
-        ServerSoftware: "vanilla" | "paper" | "fabric" | "neoforge";
+        ServerSoftware: "vanilla" | "paper" | "fabric" | "neoforge" | "forge";
         /**
          * ServerStatus
          * @enum {string}
@@ -4366,7 +4366,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description version_not_found, server_jar_not_available, paper_version_not_found, paper_build_not_available, neoforge_version_not_found, neoforge_build_not_available */
+            /** @description version_not_found, server_jar_not_available, paper_version_not_found, paper_build_not_available, neoforge_version_not_found, neoforge_build_not_available, forge_version_not_found, forge_build_not_available */
             404: {
                 headers: {
                     [name: string]: unknown;
