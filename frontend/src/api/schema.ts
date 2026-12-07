@@ -994,7 +994,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One version: Java, Vanilla, Paper and Fabric servers, warnings */
+        /** One version: Java, Vanilla, Paper, Fabric and NeoForge servers, warnings */
         get: operations["get_version_api_v1_catalog_versions__version_id__get"];
         put?: never;
         post?: never;
@@ -1348,6 +1348,7 @@ export interface components {
             mojang: components["schemas"]["SourceStatus"];
             paper: components["schemas"]["SourceStatus"];
             fabric: components["schemas"]["SourceStatus"];
+            neoforge: components["schemas"]["SourceStatus"];
         };
         /** CatalogSourceResponse */
         CatalogSourceResponse: {
@@ -1398,6 +1399,11 @@ export interface components {
              * @description Fabric available; null when Fabric could not be reached
              */
             fabric: boolean | null;
+            /**
+             * Neoforge
+             * @description NeoForge covers it (stable or beta); null when NeoForge could not be reached
+             */
+            neoforge: boolean | null;
         };
         /** CatalogVersionDetail */
         CatalogVersionDetail: {
@@ -1411,7 +1417,8 @@ export interface components {
             vanilla: components["schemas"]["VanillaServer"];
             paper: components["schemas"]["PaperServer"];
             fabric: components["schemas"]["FabricServerInfo"];
-            /** @description For a Vanilla or Fabric server */
+            neoforge: components["schemas"]["NeoForgeServerInfo"];
+            /** @description For a Vanilla, Fabric or NeoForge server */
             java: components["schemas"]["JavaRequirement"];
             /** @description For a Paper server, when Paper is available */
             paper_java: components["schemas"]["JavaRequirement"] | null;
@@ -2305,6 +2312,30 @@ export interface components {
             installable: boolean;
             /** Size Bytes */
             size_bytes: number | null;
+        };
+        /**
+         * NeoForgeAvailability
+         * @enum {string}
+         */
+        NeoForgeAvailability: "available" | "beta_only" | "unavailable" | "unknown";
+        /** NeoForgeServerInfo */
+        NeoForgeServerInfo: {
+            availability: components["schemas"]["NeoForgeAvailability"];
+            /**
+             * Version
+             * @description Latest stable build, the one installed
+             */
+            version: string | null;
+            /**
+             * Latest Beta
+             * @description Latest beta, when newer than the stable build
+             */
+            latest_beta: string | null;
+            /**
+             * Builds
+             * @description Builds published for this Minecraft version
+             */
+            builds: number;
         };
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
@@ -8449,6 +8480,8 @@ export interface operations {
                 paper_only?: boolean;
                 /** @description Only versions Fabric provides */
                 fabric_only?: boolean;
+                /** @description Only versions NeoForge covers (stable or beta) */
+                neoforge_only?: boolean;
                 search?: string | null;
                 /** @description Ignore the cache (falls back to it offline) */
                 refresh?: boolean;
