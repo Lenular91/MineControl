@@ -994,7 +994,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One version: Java, Vanilla, Paper, Fabric and NeoForge servers, warnings */
+        /** One version: Java, Vanilla, Paper, Fabric, NeoForge and Forge servers, warnings */
         get: operations["get_version_api_v1_catalog_versions__version_id__get"];
         put?: never;
         post?: never;
@@ -1349,6 +1349,7 @@ export interface components {
             paper: components["schemas"]["SourceStatus"];
             fabric: components["schemas"]["SourceStatus"];
             neoforge: components["schemas"]["SourceStatus"];
+            forge: components["schemas"]["SourceStatus"];
         };
         /** CatalogSourceResponse */
         CatalogSourceResponse: {
@@ -1404,6 +1405,11 @@ export interface components {
              * @description NeoForge covers it (stable or beta); null when NeoForge could not be reached
              */
             neoforge: boolean | null;
+            /**
+             * Forge
+             * @description Forge can be installed for it (1.13 on, recommended or not); null when Forge could not be reached
+             */
+            forge: boolean | null;
         };
         /** CatalogVersionDetail */
         CatalogVersionDetail: {
@@ -1418,7 +1424,8 @@ export interface components {
             paper: components["schemas"]["PaperServer"];
             fabric: components["schemas"]["FabricServerInfo"];
             neoforge: components["schemas"]["NeoForgeServerInfo"];
-            /** @description For a Vanilla, Fabric or NeoForge server */
+            forge: components["schemas"]["ForgeServerInfo"];
+            /** @description For a Vanilla, Fabric, NeoForge or Forge server */
             java: components["schemas"]["JavaRequirement"];
             /** @description For a Paper server, when Paper is available */
             paper_java: components["schemas"]["JavaRequirement"] | null;
@@ -1844,6 +1851,25 @@ export interface components {
         FolderCreateRequest: {
             /** Path */
             path: string;
+        };
+        /**
+         * ForgeAvailability
+         * @enum {string}
+         */
+        ForgeAvailability: "available" | "latest_only" | "not_supported" | "unavailable" | "unknown";
+        /** ForgeServerInfo */
+        ForgeServerInfo: {
+            availability: components["schemas"]["ForgeAvailability"];
+            /**
+             * Version
+             * @description Recommended build, the one installed
+             */
+            version: string | null;
+            /**
+             * Latest
+             * @description Latest build, when it differs from the recommended
+             */
+            latest: string | null;
         };
         /**
          * GameMode
@@ -8482,6 +8508,8 @@ export interface operations {
                 fabric_only?: boolean;
                 /** @description Only versions NeoForge covers (stable or beta) */
                 neoforge_only?: boolean;
+                /** @description Only versions MineControl installs Forge for */
+                forge_only?: boolean;
                 search?: string | null;
                 /** @description Ignore the cache (falls back to it offline) */
                 refresh?: boolean;

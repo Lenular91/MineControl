@@ -30,6 +30,10 @@ class CatalogVersion(BaseModel):
     neoforge: bool | None = Field(
         description="NeoForge covers it (stable or beta); null when NeoForge could not be reached"
     )
+    forge: bool | None = Field(
+        description="Forge can be installed for it (1.13 on, recommended or not); "
+        "null when Forge could not be reached"
+    )
 
 
 class CatalogResponse(BaseModel):
@@ -41,6 +45,7 @@ class CatalogResponse(BaseModel):
     paper: SourceStatus
     fabric: SourceStatus
     neoforge: SourceStatus
+    forge: SourceStatus
 
 
 class VanillaServer(BaseModel):
@@ -97,6 +102,20 @@ class NeoForgeServerInfo(BaseModel):
     builds: int = Field(ge=0, description="Builds published for this Minecraft version")
 
 
+class ForgeAvailability(StrEnum):
+    AVAILABLE = "available"  # a recommended build exists
+    LATEST_ONLY = "latest_only"  # no recommended build yet: not installable
+    NOT_SUPPORTED = "not_supported"  # Forge covers it, MineControl not (before 1.13)
+    UNAVAILABLE = "unavailable"  # Forge does not cover this version
+    UNKNOWN = "unknown"  # Forge could not be reached
+
+
+class ForgeServerInfo(BaseModel):
+    availability: ForgeAvailability
+    version: str | None = Field(description="Recommended build, the one installed")
+    latest: str | None = Field(description="Latest build, when it differs from the recommended")
+
+
 class JavaRequirement(BaseModel):
     """The Java a server of this version would run on (MineControl's own runtimes only)."""
 
@@ -120,7 +139,8 @@ class CatalogVersionDetail(BaseModel):
     paper: PaperServer
     fabric: FabricServerInfo
     neoforge: NeoForgeServerInfo
-    java: JavaRequirement = Field(description="For a Vanilla, Fabric or NeoForge server")
+    forge: ForgeServerInfo
+    java: JavaRequirement = Field(description="For a Vanilla, Fabric, NeoForge or Forge server")
     paper_java: JavaRequirement | None = Field(
         description="For a Paper server, when Paper is available"
     )

@@ -17,6 +17,7 @@ from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
@@ -85,6 +86,10 @@ def get_fabric_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> Fa
 
 def get_neoforge_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> NeoForgeCatalog:
     return NeoForgeCatalog(remote)
+
+
+def get_forge_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> ForgeCatalog:
+    return ForgeCatalog(remote)
 
 
 def get_runtime_store(request: Request) -> RuntimeStore:

@@ -1,8 +1,9 @@
-"""Minecraft version catalogue: Mojang versions, Paper, Fabric and NeoForge availability.
+"""Minecraft version catalogue: Mojang versions, Paper, Fabric, NeoForge and Forge
+availability.
 
-Routes are synchronous (thread pool): they may wait on Mojang, Paper, Fabric
-or NeoForge. Paper, Fabric or NeoForge failing never hides the Mojang
-catalogue: their availability is reported as unknown instead.
+Routes are synchronous (thread pool): they may wait on Mojang, Paper, Fabric,
+NeoForge or Forge. Any of them but Mojang failing never hides the Mojang
+catalogue: its availability is reported as unknown instead.
 """
 
 import logging
@@ -12,6 +13,7 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from minecontrol.api.deps import (
     get_fabric_catalog,
+    get_forge_catalog,
     get_java_selector,
     get_mojang_catalog,
     get_neoforge_catalog,
@@ -23,6 +25,8 @@ from minecontrol.schemas.catalog import (
     CatalogVersionDetail,
     FabricAvailability,
     FabricServerInfo,
+    ForgeAvailability,
+    ForgeServerInfo,
     JavaRequirement,
     NeoForgeAvailability,
     NeoForgeServerInfo,
@@ -37,6 +41,7 @@ from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.services.catalog import Channel, MojangCatalog, VersionSummary
 from minecontrol.services.errors import NotFoundError, UnavailableError
 from minecontrol.services.fabric import FabricCatalog, FabricVersions
+from minecontrol.services.forge import ForgeCatalog, ForgeVersions
 from minecontrol.services.java_selection import JavaSelector, required_major
 from minecontrol.services.neoforge import NeoForgeCatalog, NeoForgeVersions
 from minecontrol.services.paper import PaperCatalog, PaperVersions
@@ -79,7 +84,17 @@ def _neoforge_versions(neoforge: NeoForgeCatalog, *, refresh: bool) -> NeoForgeV
         return None
 
 
-def _status(versions: PaperVersions | FabricVersions | NeoForgeVersions | None) -> SourceStatus:
+def _forge_versions(forge: ForgeCatalog, *, refresh: bool) -> ForgeVersions | None:
+    try:
+        return forge.versions(refresh=refresh)
+    except UnavailableError:
+        logger.warning("Forge catalogue unavailable", exc_info=True)
+        return None
+
+
+def _status(
+    versions: PaperVersions | FabricVersions | NeoForgeVersions | ForgeVersions | None,
+) -> SourceStatus:
     if versions is None:
         return SourceStatus(available=False, fetched_at=None, stale=False)
     return SourceStatus(available=True, fetched_at=versions.fetched_at, stale=versions.stale)
@@ -90,6 +105,7 @@ def _version(
     paper: PaperVersions | None,
     fabric: FabricVersions | None,
     neoforge: NeoForgeVersions | None,
+    forge: ForgeVersions | None,
 ) -> CatalogVersion:
     return CatalogVersion(
         id=summary.id,
@@ -100,6 +116,7 @@ def _version(
         paper=None if paper is None else summary.id in paper.ids,
         fabric=None if fabric is None else summary.id in fabric.ids,
         neoforge=None if neoforge is None else summary.id in neoforge.lines,
+        forge=None if forge is None else summary.id in forge.ids,
     )
 
 
@@ -109,12 +126,16 @@ def list_versions(
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
     fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
+    forge: Annotated[ForgeCatalog, Depends(get_forge_catalog)],
     channel: Channel | None = None,
     historical: Annotated[bool, Query(description="Include versions older than 1.8")] = True,
     paper_only: Annotated[bool, Query(description="Only versions Paper provides")] = False,
     fabric_only: Annotated[bool, Query(description="Only versions Fabric provides")] = False,
     neoforge_only: Annotated[
         bool, Query(description="Only versions NeoForge covers (stable or beta)")
+    ] = False,
+    forge_only: Annotated[
+        bool, Query(description="Only versions MineControl installs Forge for")
     ] = False,
     search: Annotated[str | None, Query(max_length=64)] = None,
     refresh: Annotated[
@@ -125,10 +146,11 @@ def list_versions(
     paper_versions = _paper_versions(paper, refresh=refresh)
     fabric_versions = _fabric_versions(fabric, refresh=refresh)
     neoforge_versions = _neoforge_versions(neoforge, refresh=refresh)
+    forge_versions = _forge_versions(forge, refresh=refresh)
     needle = search.strip().casefold() if search else ""
 
     versions = [
-        _version(summary, paper_versions, fabric_versions, neoforge_versions)
+        _version(summary, paper_versions, fabric_versions, neoforge_versions, forge_versions)
         for summary in catalog.versions
         if (channel is None or summary.channel is channel)
         and (historical or not summary.historical)
@@ -138,6 +160,7 @@ def list_versions(
             not neoforge_only
             or (neoforge_versions is not None and summary.id in neoforge_versions.lines)
         )
+        and (not forge_only or (forge_versions is not None and summary.id in forge_versions.ids))
         and needle in summary.id.casefold()
     ]
     return CatalogResponse(
@@ -149,12 +172,13 @@ def list_versions(
         paper=_status(paper_versions),
         fabric=_status(fabric_versions),
         neoforge=_status(neoforge_versions),
+        forge=_status(forge_versions),
     )
 
 
 @router.get(
     "/versions/{version_id}",
-    summary="One version: Java, Vanilla, Paper, Fabric and NeoForge servers, warnings",
+    summary="One version: Java, Vanilla, Paper, Fabric, NeoForge and Forge servers, warnings",
     responses={404: {"model": ErrorResponse, "description": "version_not_found"}},
 )
 def get_version(
@@ -163,12 +187,14 @@ def get_version(
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
     fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
+    forge: Annotated[ForgeCatalog, Depends(get_forge_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
 ) -> CatalogVersionDetail:
     detail = mojang.version(version_id)
     paper_versions = _paper_versions(paper, refresh=False)
     fabric_versions = _fabric_versions(fabric, refresh=False)
     neoforge_versions = _neoforge_versions(neoforge, refresh=False)
+    forge_versions = _forge_versions(forge, refresh=False)
     summary = detail.version
 
     warnings = [
@@ -193,7 +219,9 @@ def get_version(
         )
 
     return CatalogVersionDetail(
-        version=_version(summary, paper_versions, fabric_versions, neoforge_versions),
+        version=_version(
+            summary, paper_versions, fabric_versions, neoforge_versions, forge_versions
+        ),
         java_major=detail.java_major,
         vanilla=VanillaServer(
             available=server is not None,
@@ -203,6 +231,7 @@ def get_version(
         paper=paper_server,
         fabric=_fabric_server(fabric, fabric_versions, version_id),
         neoforge=_neoforge_server(neoforge_versions, version_id),
+        forge=_forge_server(forge_versions, version_id),
         java=requirement(detail.java_major),
         paper_java=(
             requirement(required_major(detail.java_major, paper_server.java_minimum))
@@ -254,6 +283,27 @@ def _neoforge_server(versions: NeoForgeVersions | None, version_id: str) -> NeoF
         version=line.stable,
         latest_beta=line.latest_beta,
         builds=line.builds,
+    )
+
+
+def _forge_server(versions: ForgeVersions | None, version_id: str) -> ForgeServerInfo:
+    if versions is None:
+        return ForgeServerInfo(availability=ForgeAvailability.UNKNOWN, version=None, latest=None)
+    line = versions.lines.get(version_id)
+    if line is None:
+        return ForgeServerInfo(
+            availability=ForgeAvailability.UNAVAILABLE, version=None, latest=None
+        )
+    if not line.supported:
+        availability = ForgeAvailability.NOT_SUPPORTED
+    elif line.recommended:
+        availability = ForgeAvailability.AVAILABLE
+    else:
+        availability = ForgeAvailability.LATEST_ONLY
+    return ForgeServerInfo(
+        availability=availability,
+        version=line.recommended if line.supported else None,
+        latest=line.latest if line.supported else None,
     )
 
 
