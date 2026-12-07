@@ -754,7 +754,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mods of a Fabric or NeoForge server, enabled or not, with what their jar says */
+        /** Mods of a Fabric, NeoForge or Forge server, enabled or not, with what their jar says */
         get: operations["list_mods_api_v1_servers__server_id__mods_get"];
         put?: never;
         post?: never;

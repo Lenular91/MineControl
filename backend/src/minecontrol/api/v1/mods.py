@@ -1,8 +1,8 @@
-"""Mods of a Fabric or NeoForge server: list, enable, disable, delete, search, install,
-update (ADR 0024, 0026).
+"""Mods of a Fabric, NeoForge or Forge server: list, enable, disable, delete, search,
+install, update (ADR 0024, 0026, 0027).
 
 The plugins' code and responses, on ``mods/``: each jar is read as the
-server's loader reads it (``FABRIC_MODS`` or ``NEOFORGE_MODS``), with
+server's loader reads it (``FABRIC_MODS``, ``NEOFORGE_MODS`` or ``FORGE_MODS``), with
 Modrinth's mods for that loader as the only catalogue (``FABRIC_CATALOG`` or
 ``NEOFORGE_CATALOG``).
 """
@@ -30,6 +30,7 @@ from minecontrol.schemas.plugins import (
     ServerPluginsResponse,
 )
 from minecontrol.services.file_manager import FileManager
+from minecontrol.services.forge_mods import FORGE_MODS
 from minecontrol.services.mods import FABRIC_MODS, players_of
 from minecontrol.services.neoforge_mods import NEOFORGE_MODS
 from minecontrol.services.plugin_catalog import (
@@ -50,10 +51,13 @@ from minecontrol.services.servers import ServerService
 router = APIRouter(tags=["mods"])
 
 
+_MOD_KINDS = {ServerSoftware.NEOFORGE: NEOFORGE_MODS, ServerSoftware.FORGE: FORGE_MODS}
+
+
 def mods_kind(server: Server) -> AddonKind:
-    """How this server's loader reads its mods: NeoForge's, or Fabric's (also the
-    answer for a Vanilla or Paper server, which has no mods)."""
-    return NEOFORGE_MODS if server.software is ServerSoftware.NEOFORGE else FABRIC_MODS
+    """How this server's loader reads its mods: NeoForge's, Forge's, or Fabric's (also
+    the answer for a Vanilla or Paper server, which has no mods)."""
+    return _MOD_KINDS.get(server.software, FABRIC_MODS)
 
 
 def get_mod_manager(
@@ -107,7 +111,7 @@ _DOWNLOAD_ERRORS: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/servers/{server_id}/mods",
-    summary="Mods of a Fabric or NeoForge server, enabled or not, with what their jar says",
+    summary="Mods of a Fabric, NeoForge or Forge server, enabled or not, with what their jar says",
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
 def list_mods(server_id: ServerId, manager: ModManagerDep) -> ServerPluginsResponse:
