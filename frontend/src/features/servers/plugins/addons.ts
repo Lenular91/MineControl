@@ -1,6 +1,6 @@
 import type { AddonKind, PluginCategory, PluginItem, PluginSource, ServerItem } from "@/api/queries";
 
-/** What differs between a Paper server's plugins and a Fabric server's mods (ADR 0024). */
+/** What differs between a Paper server's plugins and a Fabric or NeoForge server's mods (ADR 0024, 0026). */
 export interface Addon {
   kind: AddonKind;
   software: ServerItem["software"];
@@ -19,6 +19,7 @@ export interface Addon {
 }
 
 const OTHER_LOADER = "Ce fichier est fait pour Forge, NeoForge ou Quilt : il ne sera pas chargé.";
+const NOT_FOR_NEOFORGE = "Ce fichier est fait pour Fabric, Quilt ou Forge : NeoForge ne le chargera pas.";
 
 const ALL_CATEGORIES: PluginCategory[] = [
   "admin",
@@ -54,7 +55,7 @@ export const PLUGINS: Addon = {
   },
 };
 
-export const MODS: Addon = {
+export const FABRIC_MODS: Addon = {
   kind: "mods",
   software: "fabric",
   softwareLabel: "Fabric",
@@ -77,7 +78,24 @@ export const MODS: Addon = {
   },
 };
 
-/** The section a server shows: mods on Fabric, plugins otherwise. */
+export const NEOFORGE_MODS: Addon = {
+  ...FABRIC_MODS,
+  software: "neoforge",
+  softwareLabel: "NeoForge",
+  description:
+    "Mods NeoForge depuis Modrinth, vérifiés avant d'être installés. Ceux qui ne tournent que chez les joueurs ne sont pas proposés.",
+  searchExample: "Rechercher un mod (ex. : ferritecore, waystones…)",
+  problems: {
+    invalid_jar: "Ce fichier n'est pas une archive .jar valide.",
+    no_descriptor: "Pas de neoforge.mods.toml : ce n'est pas un mod NeoForge.",
+    invalid_descriptor: "Son neoforge.mods.toml est illisible.",
+    other_loader: NOT_FOR_NEOFORGE,
+  },
+};
+
+/** The section a server shows: mods on Fabric and NeoForge, plugins otherwise. */
 export function addonFor(server: Pick<ServerItem, "software">): Addon {
-  return server.software === "fabric" ? MODS : PLUGINS;
+  if (server.software === "fabric") return FABRIC_MODS;
+  if (server.software === "neoforge") return NEOFORGE_MODS;
+  return PLUGINS;
 }

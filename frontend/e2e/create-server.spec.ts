@@ -14,6 +14,7 @@ function version(id: string, overrides: Record<string, unknown> = {}) {
     log4shell: false,
     paper: true,
     fabric: true,
+    neoforge: true,
     ...overrides,
   };
 }
@@ -22,8 +23,8 @@ const CATALOG = {
   versions: [
     version("26.4-rc-1", { channel: "snapshot", paper: false }),
     version("26.3"),
-    version("1.18", { log4shell: true, paper: false }),
-    version("1.12.2", { paper: false, fabric: false }),
+    version("1.18", { log4shell: true, paper: false, neoforge: false }),
+    version("1.12.2", { paper: false, fabric: false, neoforge: false }),
   ],
   total: 4,
   latest_release: "26.3",
@@ -31,6 +32,7 @@ const CATALOG = {
   mojang: source,
   paper: source,
   fabric: source,
+  neoforge: source,
 };
 
 function detail(id: string, javaInstalled: boolean) {
@@ -52,6 +54,9 @@ function detail(id: string, javaInstalled: boolean) {
     fabric: entry.fabric
       ? { availability: "available", loader_version: "0.20.1", libraries: 12 }
       : { availability: "unavailable", loader_version: null, libraries: 0 },
+    neoforge: entry.neoforge
+      ? { availability: "available", version: "26.3.0.118", latest_beta: null, builds: 12 }
+      : { availability: "unavailable", version: null, latest_beta: null, builds: 0 },
     java: { required: 25, recommended: 25, runtime_id: runtime },
     paper_java: entry.paper ? { required: 25, recommended: 25, runtime_id: runtime } : null,
     warnings: entry.log4shell ? ["log4shell"] : [],
@@ -352,4 +357,38 @@ test("Fabric is offered only where it exists", async ({ page }) => {
   await expect(page.getByRole("radio", { name: /Vanilla/ })).toBeChecked();
   await expect(fabric).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Installer Fabric API/ })).toHaveCount(0);
+});
+
+test("NeoForge waits for its Java, then is created with its stable build", async ({ page }) => {
+  const mocks = await mockBackend(page);
+  await page.goto("/servers/new");
+  await page.getByRole("radio", { name: /NeoForge/ }).check();
+
+  await expect(page.getByText("L'installateur de NeoForge en a besoin")).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+
+  mocks.javaInstalled = true;
+  await page.reload();
+  await page.getByRole("radio", { name: /NeoForge/ }).check();
+  await expect(page.getByText("Java 25 est installé.")).toBeVisible();
+  await next(page).click();
+  await page.getByLabel("Nom du serveur").fill("Neo");
+  await next(page).click();
+  await expect(page.getByRole("definition").filter({ hasText: "26.3.0.118" })).toBeVisible();
+  await page.getByRole("button", { name: "Créer le serveur" }).click();
+  await expect(page.getByText("Le serveur « Neo » est installé.")).toBeVisible();
+  expect(mocks.created[0]).toMatchObject({ software: "neoforge", fabric_api: false });
+});
+
+test("NeoForge is offered only where it exists", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/servers/new");
+  const neoforge = page.getByRole("radio", { name: /NeoForge/ });
+
+  await neoforge.check();
+  await page.getByRole("button", { name: "Toutes" }).click();
+  await page.getByLabel("Version", { exact: true }).selectOption("1.18");
+
+  await expect(page.getByRole("radio", { name: /Vanilla/ })).toBeChecked();
+  await expect(neoforge).toBeDisabled();
 });

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 type KnownSide = Exclude<PlayersSide, "unknown">;
 
-/** What a Fabric mod asks of the players, as Modrinth's authors declare it (ADR 0024). */
+/** What a mod asks of the players, as Modrinth's authors declare it (ADR 0024). */
 const PLAYERS_TEXT: Record<KnownSide, { label: string; text: string; icon: LucideIcon; strong: boolean }> = {
   server_only: {
     label: "Serveur seulement",
@@ -16,13 +16,13 @@ const PLAYERS_TEXT: Record<KnownSide, { label: string; text: string; icon: Lucid
   },
   optional: {
     label: "Facultatif chez les joueurs",
-    text: "Les joueurs se connectent sans ; ceux qui l'installent aussi dans leur jeu (avec Fabric) en profitent.",
+    text: "Les joueurs se connectent sans ; ceux qui l'installent aussi dans leur jeu (avec le même loader que le serveur) en profitent.",
     icon: UserCheck,
     strong: false,
   },
   required: {
     label: "Obligatoire chez les joueurs",
-    text: "Chaque joueur doit l'installer dans son jeu (avec Fabric), sinon la connexion est refusée.",
+    text: "Chaque joueur doit l'installer dans son jeu (avec le même loader que le serveur), sinon la connexion est refusée.",
     icon: Users,
     strong: true,
   },

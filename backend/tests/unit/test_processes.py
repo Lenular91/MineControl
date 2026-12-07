@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from test_java_selection import install_fake_runtime
+from test_neoforge_install import VERSION as NEOFORGE
+from test_neoforge_install import FakeInstaller
 from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.db.models import ServerRun, StopReason
@@ -263,6 +265,36 @@ def test_start_checks(world: World, prepare: Callable[[World], str], code: str) 
 def test_not_installed(world: World) -> None:
     server_id = world.server()
     (world.folder(server_id) / "server.jar").unlink()
+
+    with pytest.raises(RuleViolationError) as error:
+        world.manager.start(server_id)
+
+    assert error.value.code == "server_not_installed"
+
+
+def _neoforge_server(world: World) -> str:
+    world.client.app.state.server_installer.popen = FakeInstaller()  # type: ignore[attr-defined]
+    return world.server(software="neoforge")
+
+
+def test_neoforge_starts_from_its_argument_file(world: World) -> None:
+    server_id = _neoforge_server(world)
+    folder = world.folder(server_id)
+    assert not (folder / "server.jar").exists()
+
+    world.manager.start(server_id)
+    until(lambda: (folder / "launch.txt").exists())
+
+    arguments = (folder / "launch.txt").read_text(encoding="utf-8").splitlines()
+    assert arguments[:2] == ["-Xms1024M", "-Xmx2048M"]  # the defaults, not user_jvm_args.txt
+    assert arguments[-2:] == [f"@libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt", "nogui"]
+    assert "-jar" not in arguments
+    assert (folder / "eula.txt").read_text(encoding="ascii").endswith("eula=true\n")
+
+
+def test_neoforge_without_its_argument_file_is_not_installed(world: World) -> None:
+    server_id = _neoforge_server(world)
+    (world.folder(server_id) / f"libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt").unlink()
 
     with pytest.raises(RuleViolationError) as error:
         world.manager.start(server_id)

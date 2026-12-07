@@ -376,3 +376,48 @@ def test_migration_0009_allows_fabric_and_keeps_everything(tmp_path: Path) -> No
         session.commit()  # its runs go with it: the foreign key still cascades
         assert session.scalars(select(ServerRun)).all() == []
     engine.dispose()
+
+
+def test_migration_0011_allows_neoforge_and_keeps_everything(tmp_path: Path) -> None:
+    database_file = tmp_path / "old.db"
+    engine = build_engine(database_file, enforce_foreign_keys=False)
+    server_id = "b" * 32
+    with engine.connect() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0010")
+        connection.exec_driver_sql(
+            "INSERT INTO servers (id, name, software, minecraft_version, loader_version, "
+            "java_major, memory_min_mb, memory_max_mb, port, max_players, gamemode, difficulty, "
+            "motd, install_state, created_at, updated_at) VALUES (?, 'Moddé', 'fabric', '26.3', "
+            "'0.20.1', 25, 1024, 2048, 25565, 10, 'survival', 'normal', 'x', 'installed', "
+            "'2026-12-06 10:00:00.000000', '2026-12-06 10:00:00.000000')",
+            (server_id,),
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO server_runs (server_id, pid, process_created_at, started_at) "
+            "VALUES (?, 42, 1.5, '2026-12-06 10:00:00.000000')",
+            (server_id,),
+        )
+        connection.commit()
+    engine.dispose()
+
+    migrate_database(database_file, tmp_path / "backups")
+
+    engine = build_engine(database_file)
+    with Session(engine) as session:
+        server = session.scalars(select(Server)).one()
+        assert (server.software, server.loader_version) == (ServerSoftware.FABRIC, "0.20.1")
+        neoforge = _server(name="NeoForge", port=25566, software=ServerSoftware.NEOFORGE)
+        neoforge.loader_version = "26.3.0.118"
+        session.add(neoforge)
+        session.commit()
+        session.add(_server(name="MODDÉ", port=25567))  # names stay case-insensitive (ASCII)
+        session.add(_server(name="neoforge", port=25568))
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+        session.delete(session.get(Server, server_id))
+        session.commit()  # its runs go with it: the foreign key still cascades
+        assert session.scalars(select(ServerRun)).all() == []
+    engine.dispose()

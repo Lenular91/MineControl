@@ -9,7 +9,13 @@ import { NativeSelect } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { filterVersions, type ChannelFilter } from "@/features/catalog/filters";
 import { JavaStatus } from "@/features/servers/create/JavaStatus";
-import { javaFor, unavailableReason, type ServerForm, type Software } from "@/features/servers/create/form";
+import {
+  javaFor,
+  javaNeededToInstall,
+  unavailableReason,
+  type ServerForm,
+  type Software,
+} from "@/features/servers/create/form";
 import { cn } from "@/lib/utils";
 import { CHANNEL_LABELS, SOFTWARE_LABELS, VERSION_WARNINGS } from "@/lib/labels";
 
@@ -23,9 +29,10 @@ const SOFTWARE_TEXT: Record<Software, string> = {
   vanilla: "Le serveur officiel de Mojang, sans modification.",
   paper: "Serveur optimisé, compatible avec les plugins Bukkit/Spigot.",
   fabric: "Le serveur officiel avec le loader Fabric, pour ajouter des mods.",
+  neoforge: "Le serveur officiel préparé par l'installateur de NeoForge, pour ajouter des mods.",
 };
 
-const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric"];
+const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric", "neoforge"];
 
 /** Whether the version list says this software exists for the version (Vanilla always). */
 function offered(version: CatalogVersion | undefined, software: Software): boolean {
@@ -100,7 +107,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
           value={form.minecraftVersion}
           onChange={(event) => {
             const version = catalog.versions.find((item) => item.id === event.target.value);
-            // Paper and Fabric do not cover every version: fall back to Vanilla rather than fail later.
+            // Paper, Fabric and NeoForge do not cover every version: fall back to Vanilla rather than fail later.
             onChange({
               minecraftVersion: event.target.value,
               ...(offered(version, form.software) ? {} : { software: "vanilla" }),
@@ -120,7 +127,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Logiciel serveur</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {SOFTWARES.map((software) => {
             const disabled = !offered(chosen, software);
             return (
@@ -220,7 +227,7 @@ function VersionCheckBody({ detail, software }: { detail: CatalogVersionDetail; 
           {reason}
         </p>
       ) : (
-        java && <JavaStatus java={java} />
+        java && <JavaStatus java={java} neededToInstall={javaNeededToInstall(software)} />
       )}
     </div>
   );

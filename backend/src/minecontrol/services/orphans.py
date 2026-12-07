@@ -3,7 +3,8 @@
 At startup, every run still open in the database is checked:
 
 - the process with that PID exists, was created at the recorded time (a PID
-  can be reused) and runs ``server.jar``: it is an **orphan**. It is reported,
+  can be reused) and runs ``server.jar`` (or, for NeoForge, its argument
+  file): it is an **orphan**. It is reported,
   never killed automatically, and watched until it exits;
 - otherwise the server stopped while MineControl was closed: the run is
   closed as *lost*.
@@ -34,6 +35,7 @@ from minecontrol.db.models import EventLevel, ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.msmp import MsmpEndpoint, listening_endpoint, msmp_stop
+from minecontrol.services.neoforge_install import ARGS_FOLDER
 from minecontrol.services.server_files import SERVER_JAR
 from minecontrol.services.servers import ServerService
 
@@ -44,13 +46,19 @@ CREATE_TIME_TOLERANCE = 0.01  # seconds: the value is stored as a float
 WATCH_INTERVAL = 1.0
 
 
+def is_server_command(command: list[str]) -> bool:
+    """A Minecraft server as MineControl launches it: ``-jar server.jar``, or
+    NeoForge's argument file (ADR 0026)."""
+    return SERVER_JAR in command or any(arg.startswith(f"@{ARGS_FOLDER}") for arg in command)
+
+
 def identify(run: ServerRun, directory: Path) -> psutil.Process | None:
     """The run's process if it is still this server, else None (PID reuse-proof)."""
     try:
         process = psutil.Process(run.pid)
         if abs(process.create_time() - run.process_created_at) > CREATE_TIME_TOLERANCE:
             return None
-        if SERVER_JAR not in process.cmdline():
+        if not is_server_command(process.cmdline()):
             return None
         try:
             if Path(process.cwd()).resolve() != directory.resolve():

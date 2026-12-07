@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, InstallState, Server, StopReason
+from minecontrol.db.models import EventLevel, InstallState, Server, ServerSoftware, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.catalog import VersionSummary
 from minecontrol.services.console import ConsoleHub
@@ -48,6 +48,7 @@ from minecontrol.services.errors import ConflictError, RuleViolationError, Servi
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.jvm_options import jvm_options
 from minecontrol.services.log4shell import ensure_config, mitigation_for
+from minecontrol.services.neoforge_install import args_file
 from minecontrol.services.server_files import SERVER_JAR
 from minecontrol.services.server_properties import (
     managed_properties,
@@ -85,6 +86,28 @@ class LaunchSpec:
     memory_min_mb: int
     memory_max_mb: int
     jvm_args: tuple[str, ...]
+    # What follows MineControl's own options: the jar, or NeoForge's argument file.
+    launch: tuple[str, ...] = ("-jar", SERVER_JAR, "nogui")
+
+
+def launch_file(server: Server) -> str | None:
+    """The file a start needs, relative to the server folder; None: not installed."""
+    if server.software is ServerSoftware.NEOFORGE:
+        return args_file(server.loader_version) if server.loader_version else None
+    return SERVER_JAR
+
+
+def launch_arguments(server: Server) -> tuple[str, ...]:
+    """``-jar server.jar nogui``; for NeoForge (ADR 0026), the argument file its
+    installer wrote (class path, main class, NeoForge's own arguments), read by
+    Java itself. ``user_jvm_args.txt`` is not used: memory and options are
+    MineControl's, as for every server."""
+    file = launch_file(server)
+    if file is None:
+        raise RuleViolationError("server_not_installed", "Install the server first.")
+    if server.software is ServerSoftware.NEOFORGE:
+        return (f"@{file}", "nogui")
+    return ("-jar", file, "nogui")
 
 
 def java_command(spec: LaunchSpec) -> list[str]:
@@ -94,9 +117,7 @@ def java_command(spec: LaunchSpec) -> list[str]:
         f"-Xmx{spec.memory_max_mb}M",
         *UTF8_PROPERTIES,
         *spec.jvm_args,
-        "-jar",
-        SERVER_JAR,
-        "nogui",
+        *spec.launch,
     ]
 
 
@@ -339,9 +360,11 @@ class ProcessManager:
         if service.open_run(server.id) is not None:
             raise ConflictError("server_running", "This server is already running.")
         directory = self.layout.server_dir(server.id)
+        file = launch_file(server)
         if (
             server.install_state is not InstallState.INSTALLED
-            or not (directory / SERVER_JAR).is_file()
+            or file is None
+            or not (directory / file).is_file()
         ):
             raise RuleViolationError("server_not_installed", "Install the server first.")
         if server.eula_accepted_at is None:
@@ -396,6 +419,7 @@ class ProcessManager:
             memory_min_mb=server.memory_min_mb,
             memory_max_mb=server.memory_max_mb,
             jvm_args=jvm_args,
+            launch=launch_arguments(server),
         )
 
     @staticmethod

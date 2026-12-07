@@ -65,6 +65,7 @@ class InstallPhase(StrEnum):
     VERIFYING = "verifying"
     EXTRACTING = "extracting"
     BACKING_UP = "backing_up"  # a modpack update backs the server up first
+    RUNNING_INSTALLER = "running_installer"  # NeoForge's installer sets the server up
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"

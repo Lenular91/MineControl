@@ -131,4 +131,13 @@
   - [x] 6. Assistant « Depuis un modpack » : catalogue ou fichier `.mrpack`
   - [x] 7. Carte Modpack dans l'onglet Mods, mise à jour avec son plan, mods « Du modpack »
   - [x] 8. Documentation et ADR 0025
-- [ ] Plus tard : NeoForge et Forge
+- [x] **Phase 19 : Serveurs NeoForge** (branche `phase-19/neoforge`) ([ADR 0026](adr/0026-serveurs-neoforge.md))
+  - [x] 1. Versions couvertes par NeoForge dans le catalogue, builds stables seulement
+  - [x] 2. Installation par l'installateur officiel vérifié, avec un Java géré, migration `0011`
+  - [x] 3. Lancement par le fichier d'arguments de NeoForge, orphelins reconnus
+  - [x] 4. Mods installés : `neoforge.mods.toml` et jars imbriqués
+  - [x] 5. Catalogue Modrinth des mods NeoForge, installation vérifiée, mises à jour proposées
+  - [x] 6. NeoForge dans l'assistant de création, Java installé d'abord
+  - [x] 7. Onglet Mods des serveurs NeoForge
+  - [x] 8. Documentation et ADR 0026
+- [ ] Plus tard : Forge, modpacks NeoForge

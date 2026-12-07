@@ -8,6 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from test_catalog_api import Sources
 from test_fabric import LOADER
+from test_java_selection import install_fake_runtime
+from test_neoforge_install import INSTALLER, FakeInstaller
+from test_neoforge_install import URL as NEOFORGE_INSTALLER_URL
+from test_neoforge_install import VERSION as NEOFORGE
 from test_paper import _build
 from test_server_files import _jar
 
@@ -35,6 +39,8 @@ class Cdn:
             VANILLA_URL: VANILLA_JAR,
             PAPER_URL: PAPER_JAR,
             FABRIC_LOADER_URL: FABRIC_LOADER_JAR,
+            NEOFORGE_INSTALLER_URL: INSTALLER,
+            f"{NEOFORGE_INSTALLER_URL}.sha512": hashlib.sha512(INSTALLER).hexdigest().encode(),
         }
         self.corrupt = False
 
@@ -296,3 +302,58 @@ def test_interrupted_installs_are_marked_failed_at_startup(
     assert client.get(f"/api/v1/servers/{server['id']}").json()["install_state"] == "failed"
     assert not leftover.exists()
     assert "server.install_interrupted" in _events(client)
+
+
+# --------------------------------------------------------------------------- NeoForge
+
+
+def test_create_a_neoforge_server_with_its_installer(client: TestClient, setup: Setup) -> None:
+    app: Any = client.app
+    install_fake_runtime(app.state.runtimes.directory, "temurin-jdk-25.0.1-x64", 25)
+    fake = FakeInstaller()
+    app.state.server_installer.popen = fake
+
+    server = _create(client, software="neoforge").json()
+
+    assert (server["software"], server["java_major"]) == ("neoforge", 25)
+    assert _wait(client, server["id"])["phase"] == "done"
+    detail = client.get(f"/api/v1/servers/{server['id']}").json()
+    assert (detail["install_state"], detail["loader_version"]) == ("installed", NEOFORGE)
+    [(command, _options)] = fake.calls
+    assert Path(command[0]).parent.parent.name == "temurin-jdk-25.0.1-x64"  # its Java
+    directory = setup.servers_dir / server["id"]
+    assert Path(command[4]) == directory
+    assert (directory / f"libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt").is_file()
+    assert "server-port=25565" in (directory / "server.properties").read_text(encoding="ascii")
+    assert not (directory / "eula.txt").exists()
+    message = client.get("/api/v1/events").json()["items"][0]["message"]
+    assert message == "Serveur « Survie » installé (NeoForge 26.3)"
+
+
+def test_neoforge_needs_its_java_installed_first(client: TestClient, setup: Setup) -> None:
+    fake = FakeInstaller()
+    client.app.state.server_installer.popen = fake  # type: ignore[attr-defined]
+
+    server = _create(client, software="neoforge").json()
+
+    job = _wait(client, server["id"])
+    assert (job["phase"], job["error_code"]) == ("failed", "java_not_installed")
+    assert fake.calls == []
+
+
+def test_neoforge_betas_are_never_installed(client: TestClient, setup: Setup) -> None:
+    setup.sources.neoforge.document = {"versions": ["26.3.0.119-beta"]}
+
+    response = _create(client, software="neoforge")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "neoforge_build_not_available"
+
+
+def test_neoforge_is_refused_for_a_version_it_does_not_cover(
+    client: TestClient, setup: Setup
+) -> None:
+    response = _create(client, software="neoforge", minecraft_version="1.18")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "neoforge_version_not_found"

@@ -1,7 +1,10 @@
-"""Mods of a Fabric server: list, enable, disable, delete, search, install, update (ADR 0024).
+"""Mods of a Fabric or NeoForge server: list, enable, disable, delete, search, install,
+update (ADR 0024, 0026).
 
-The plugins' code and responses, on ``mods/`` (``FABRIC_MODS``), with
-Modrinth's mods for Fabric as the only catalogue (``FABRIC_CATALOG``).
+The plugins' code and responses, on ``mods/``: each jar is read as the
+server's loader reads it (``FABRIC_MODS`` or ``NEOFORGE_MODS``), with
+Modrinth's mods for that loader as the only catalogue (``FABRIC_CATALOG`` or
+``NEOFORGE_CATALOG``).
 """
 
 from typing import Annotated, Any
@@ -12,7 +15,7 @@ from minecontrol.api.deps import get_remote, get_server_service
 from minecontrol.api.v1.files import get_file_manager
 from minecontrol.api.v1.plugins import installed_response, listing_response
 from minecontrol.api.v1.servers import ServerId
-from minecontrol.db.models import PluginSource
+from minecontrol.db.models import PluginSource, Server, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.plugins import (
     CatalogVersionResponse,
@@ -28,31 +31,50 @@ from minecontrol.schemas.plugins import (
 )
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.mods import FABRIC_MODS, players_of
+from minecontrol.services.neoforge_mods import NEOFORGE_MODS
 from minecontrol.services.plugin_catalog import (
     FABRIC_CATALOG,
     MAX_QUERY_LENGTH,
+    NEOFORGE_CATALOG,
+    CatalogTarget,
     PluginCatalog,
     PluginCategory,
     PluginSort,
     default_sort,
 )
 from minecontrol.services.plugin_installer import PluginInstaller
-from minecontrol.services.plugins import PluginManager
+from minecontrol.services.plugins import AddonKind, PluginManager
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.servers import ServerService
 
 router = APIRouter(tags=["mods"])
 
 
+def mods_kind(server: Server) -> AddonKind:
+    """How this server's loader reads its mods: NeoForge's, or Fabric's (also the
+    answer for a Vanilla or Paper server, which has no mods)."""
+    return NEOFORGE_MODS if server.software is ServerSoftware.NEOFORGE else FABRIC_MODS
+
+
 def get_mod_manager(
+    server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     files: Annotated[FileManager, Depends(get_file_manager)],
 ) -> PluginManager:
-    return PluginManager(service, files, FABRIC_MODS)
+    return PluginManager(service, files, mods_kind(service.get(server_id)))
 
 
-def get_mod_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> PluginCatalog:
-    return PluginCatalog(remote, FABRIC_CATALOG)
+def mods_catalog(server: Server) -> CatalogTarget:
+    """Modrinth's mods for this server's loader: NeoForge's, or Fabric's."""
+    return NEOFORGE_CATALOG if server.software is ServerSoftware.NEOFORGE else FABRIC_CATALOG
+
+
+def get_mod_catalog(
+    server_id: ServerId,
+    remote: Annotated[RemoteJson, Depends(get_remote)],
+    service: Annotated[ServerService, Depends(get_server_service)],
+) -> PluginCatalog:
+    return PluginCatalog(remote, mods_catalog(service.get(server_id)))
 
 
 ModManagerDep = Annotated[PluginManager, Depends(get_mod_manager)]
@@ -72,7 +94,7 @@ _CHANGE_ERRORS: dict[int | str, dict[str, Any]] = {
         "description": "install_running, backup_running, server_files_in_use, file_exists",
     },
 }
-_NOT_FABRIC: dict[int | str, dict[str, Any]] = {
+_NOT_MODDED: dict[int | str, dict[str, Any]] = {
     422: {"model": ErrorResponse, "description": "mods_not_supported"},
 }
 _DOWNLOAD_ERRORS: dict[int | str, dict[str, Any]] = {
@@ -85,7 +107,7 @@ _DOWNLOAD_ERRORS: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/servers/{server_id}/mods",
-    summary="Mods of a Fabric server, enabled or not, with what their jar says",
+    summary="Mods of a Fabric or NeoForge server, enabled or not, with what their jar says",
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
 def list_mods(server_id: ServerId, manager: ModManagerDep) -> ServerPluginsResponse:
@@ -133,7 +155,7 @@ def delete_mod(
 @router.get(
     "/servers/{server_id}/mods/players",
     summary="What players need of each installed mod: nothing, optional, required…",
-    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_FABRIC},
+    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_MODDED},
 )
 def mod_players(
     server_id: ServerId, manager: ModManagerDep, catalog: ModCatalogDep
@@ -145,8 +167,8 @@ def mod_players(
 
 @router.get(
     "/servers/{server_id}/mods/catalog",
-    summary="Search Modrinth for Fabric mods a server runs, for this server's version",
-    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_FABRIC},
+    summary="Search Modrinth for mods a server runs, for its loader and version",
+    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_MODDED},
 )
 def search_mods(
     server_id: ServerId,
@@ -176,10 +198,10 @@ def search_mods(
 
 @router.get(
     "/servers/{server_id}/mods/catalog/{project_id}/versions",
-    summary="Versions of a Modrinth mod for Fabric and this server's version, newest first",
+    summary="Versions of a Modrinth mod for this server's loader and version, newest first",
     responses={
         404: {"model": ErrorResponse, "description": "server_not_found, mod_project_not_found"},
-        **_NOT_FABRIC,
+        **_NOT_MODDED,
         503: {"model": ErrorResponse, "description": "source_unreachable, source_invalid"},
     },
 )
@@ -230,7 +252,7 @@ def install_mod(
 @router.get(
     "/servers/{server_id}/mods/updates",
     summary="Check the mods MineControl installed for newer versions; nothing is changed",
-    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_FABRIC},
+    responses={404: {"model": ErrorResponse, "description": "server_not_found"}, **_NOT_MODDED},
 )
 def check_mod_updates(server_id: ServerId, installer: ModInstallerDep) -> PluginUpdatesResponse:
     checks = installer.check_updates(server_id)

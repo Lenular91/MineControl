@@ -8,6 +8,7 @@ from minecontrol.api.deps import (
     get_java_selector,
     get_lifecycle,
     get_mojang_catalog,
+    get_neoforge_catalog,
     get_paper_catalog,
     get_server_installer,
     get_server_management,
@@ -33,6 +34,7 @@ from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, 
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle
+from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller, ServerInstallJob
@@ -92,7 +94,8 @@ def _install(job: ServerInstallJob) -> ServerInstallResponse:
         404: {
             "model": ErrorResponse,
             "description": "version_not_found, server_jar_not_available, "
-            "paper_version_not_found, paper_build_not_available",
+            "paper_version_not_found, paper_build_not_available, "
+            "neoforge_version_not_found, neoforge_build_not_available",
         },
         409: {"model": ErrorResponse, "description": "name_taken, port_taken"},
         422: {
@@ -108,10 +111,11 @@ def create_server(
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
     fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
+    neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
-    server = ServerCreation(service, mojang, paper, fabric, java).create(
+    server = ServerCreation(service, mojang, paper, fabric, java, neoforge).create(
         NewServer(
             name=request.name,
             software=request.software,

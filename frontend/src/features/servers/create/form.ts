@@ -126,6 +126,11 @@ export function javaFor(detail: CatalogVersionDetail, software: Software): JavaR
   return software === "paper" ? detail.paper_java : detail.java;
 }
 
+/** NeoForge's installer runs on the server's Java: it must be installed before the creation. */
+export function javaNeededToInstall(software: Software): boolean {
+  return software === "neoforge";
+}
+
 /** Why this software cannot be installed for this version; null when it can. */
 export function unavailableReason(detail: CatalogVersionDetail, software: Software): string | null {
   if (software === "vanilla") {
@@ -139,6 +144,18 @@ export function unavailableReason(detail: CatalogVersionDetail, software: Softwa
         return "Fabric ne couvre pas cette version : choisissez Vanilla.";
       case "unknown":
         return "Fabric est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
+    }
+  }
+  if (software === "neoforge") {
+    switch (detail.neoforge.availability) {
+      case "available":
+        return null;
+      case "beta_only":
+        return "NeoForge n'a que des versions bêta pour cette version : choisissez Vanilla.";
+      case "unavailable":
+        return "NeoForge ne couvre pas cette version : choisissez Vanilla.";
+      case "unknown":
+        return "NeoForge est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
     }
   }
   switch (detail.paper.availability) {

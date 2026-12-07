@@ -58,7 +58,7 @@ class PluginResponse(BaseModel):
     soft_depend: list[str]
     problem: PluginProblem | None = Field(
         description="invalid_jar, no_descriptor (a library?), invalid_descriptor, "
-        "other_loader (a Forge, NeoForge or Quilt mod)"
+        "other_loader (a mod for another loader)"
     )
     missing_dependencies: list[str] = Field(description="Required, and not enabled")
     duplicate: bool = Field(description="Another enabled jar has the same plugin name or mod id")

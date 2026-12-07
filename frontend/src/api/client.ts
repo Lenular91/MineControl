@@ -177,6 +177,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   msmp_unreachable: "Le serveur ne répond pas à la demande d'arrêt : l'arrêt forcé est maintenant possible.",
   fabric_version_not_found: "Fabric ne couvre pas cette version de Minecraft.",
   fabric_loader_not_found: "Fabric ne publie pas la version du loader que demande ce modpack.",
+  neoforge_version_not_found: "NeoForge ne couvre pas cette version de Minecraft.",
+  neoforge_build_not_available: "NeoForge n'a que des versions bêta pour cette version de Minecraft : elles ne sont pas installées.",
+  neoforge_installer_not_found: "NeoForge ne publie pas d'installateur pour cette version.",
+  neoforge_install_failed: "L'installateur de NeoForge a échoué : son journal est dans le dossier du serveur.",
   modpack_invalid: "Ce fichier n'est pas un modpack Modrinth (.mrpack) valide.",
   modpack_unsafe_path: "Ce modpack veut écrire hors du dossier du serveur : il est refusé.",
   modpack_untrusted_host:

@@ -22,6 +22,7 @@ from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler
+from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.processes import ProcessManager
@@ -80,6 +81,10 @@ def get_paper_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> Pap
 
 def get_fabric_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> FabricCatalog:
     return FabricCatalog(remote)
+
+
+def get_neoforge_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> NeoForgeCatalog:
+    return NeoForgeCatalog(remote)
 
 
 def get_runtime_store(request: Request) -> RuntimeStore:

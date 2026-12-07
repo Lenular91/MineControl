@@ -97,6 +97,7 @@ def test_paper_jar_is_the_latest_stable_build(resolver: ServerJarResolver) -> No
     jar = resolver.resolve(ServerSoftware.PAPER, "26.3")
 
     assert jar.build == 271
+    assert jar.file is not None
     assert jar.file.algorithm == "sha256"
     assert jar.file.digest == f"{271:064x}"
     assert jar.file.url.startswith("https://fill-data.papermc.io/")
@@ -215,6 +216,7 @@ def test_a_locked_jar_means_the_server_is_running(
 def test_fabric_is_mojangs_jar_plus_the_loaders_libraries(resolver: ServerJarResolver) -> None:
     jar = resolver.resolve(ServerSoftware.FABRIC, "26.3")
 
+    assert jar.file is not None
     assert jar.file.url == "https://piston-data.mojang.com/v1/objects/aaaa/server.jar"
     assert jar.fabric is not None
     assert jar.fabric.loader_version == LOADER
