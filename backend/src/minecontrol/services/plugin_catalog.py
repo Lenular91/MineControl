@@ -1,5 +1,5 @@
 """The plugin catalogue: Modrinth and Hangar, for Paper (ADR 0020); Modrinth's mods
-for Fabric (ADR 0024).
+for Fabric (ADR 0024) and NeoForge (ADR 0026).
 
 - Modrinth (``api.modrinth.com/v2``): projects of type ``plugin`` for the
   ``paper``, ``spigot`` or ``bukkit`` loaders (Paper runs all three), for the
@@ -17,9 +17,10 @@ for Fabric (ADR 0024).
 - A plugin published on both sources is shown once (``merge``): projects are
   matched by their name, letters and digits only, case ignored. Each keeps its
   source and id, so versions are still read and installed from one source.
-- Mods (``FABRIC_CATALOG``): Modrinth only, projects of type ``mod`` for the
-  ``fabric`` loader. A mod Modrinth marks ``server_side: unsupported`` only
-  runs in the players' game: it is never listed. What players need is read
+- Mods (``FABRIC_CATALOG``, ``NEOFORGE_CATALOG``): Modrinth only, projects of
+  type ``mod`` for the ``fabric`` or the ``neoforge`` loader. A mod Modrinth
+  marks ``server_side: unsupported`` only runs in the players' game: it is
+  never listed. What players need is read
   from both of Modrinth's sides (``players_side``): nothing (server only),
   optional, required by every player to join, or mostly a mod for the
   players' game.
@@ -93,7 +94,7 @@ CATEGORY_TAGS: dict[PluginCategory, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 @dataclass(frozen=True, slots=True)
 class CatalogTarget:
-    """What the catalogue searches: plugins for Paper, or mods for Fabric."""
+    """What the catalogue searches: plugins for Paper, or mods for Fabric or NeoForge."""
 
     noun: str  # in error codes: plugin_project_not_found, mod_project_not_found…
     software: str  # in messages
@@ -109,6 +110,9 @@ PAPER_CATALOG = CatalogTarget(
 FABRIC_CATALOG = CatalogTarget(
     "mod", "Fabric", "mod", ("fabric",), (PluginSource.MODRINTH,), server_side_only=True
 )
+NEOFORGE_CATALOG = CatalogTarget(
+    "mod", "NeoForge", "mod", ("neoforge",), (PluginSource.MODRINTH,), server_side_only=True
+)
 
 
 def _tags(source: PluginSource, category: PluginCategory) -> tuple[str, ...]:
@@ -122,7 +126,7 @@ def _categories(source: PluginSource, tags: list[str]) -> list[PluginCategory]:
 
 
 class PlayersSide(StrEnum):
-    """What a Fabric mod asks of the players, from Modrinth's client and server sides."""
+    """What a mod asks of the players, from Modrinth's client and server sides."""
 
     SERVER_ONLY = "server_only"  # client: unsupported
     OPTIONAL = "optional"  # client: optional; players choose

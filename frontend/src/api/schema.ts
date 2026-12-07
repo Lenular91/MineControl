@@ -754,7 +754,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mods of a Fabric server, enabled or not, with what their jar says */
+        /** Mods of a Fabric or NeoForge server, enabled or not, with what their jar says */
         get: operations["list_mods_api_v1_servers__server_id__mods_get"];
         put?: never;
         post?: never;
@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search Modrinth for Fabric mods a server runs, for this server's version */
+        /** Search Modrinth for mods a server runs, for its loader and version */
         get: operations["search_mods_api_v1_servers__server_id__mods_catalog_get"];
         put?: never;
         post?: never;
@@ -823,7 +823,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Versions of a Modrinth mod for Fabric and this server's version, newest first */
+        /** Versions of a Modrinth mod for this server's loader and version, newest first */
         get: operations["mod_versions_api_v1_servers__server_id__mods_catalog__project_id__versions_get"];
         put?: never;
         post?: never;
@@ -2456,7 +2456,7 @@ export interface components {
         };
         /**
          * PlayersSide
-         * @description What a Fabric mod asks of the players, from Modrinth's client and server sides.
+         * @description What a mod asks of the players, from Modrinth's client and server sides.
          * @enum {string}
          */
         PlayersSide: "server_only" | "optional" | "required" | "players_first" | "unknown";
