@@ -99,7 +99,7 @@ function UpdatesBar({
   );
 }
 
-/** A Paper server's plugins, or a Fabric server's mods (and its modpack): installed ones, updates, the catalogue. */
+/** A Paper server's plugins, or a Fabric or NeoForge server's mods (and a Fabric server's modpack): installed ones, updates, the catalogue. */
 export function ServerPlugins({ server }: { server: ServerItem }) {
   const addon = addonFor(server);
   if (server.software !== addon.software) {
@@ -112,7 +112,7 @@ export function ServerPlugins({ server }: { server: ServerItem }) {
       </Section>
     );
   }
-  if (addon.kind !== "mods") return <Addons server={server} addon={addon} />;
+  if (server.software !== "fabric") return <Addons server={server} addon={addon} />; // modpacks: Fabric only
   return (
     <div className="space-y-4">
       <ModpackCard server={server} />

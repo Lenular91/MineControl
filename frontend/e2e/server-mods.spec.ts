@@ -96,8 +96,13 @@ interface Call {
   body: unknown;
 }
 
-async function mockBackend(page: Page, server: Record<string, unknown> = SERVER) {
+async function mockBackend(
+  page: Page,
+  server: Record<string, unknown> = SERVER,
+  extra: ReturnType<typeof mod>[] = [],
+) {
   const mods = [
+    ...extra,
     mod("fabric-api-0.119.0.jar", { name: "Fabric API", mod_id: "fabric-api", version: "0.119.0" }),
     mod("waystones.jar", { name: "Waystones", mod_id: "waystones", missing_dependencies: ["cloth-config"] }),
     mod("minimap.jar", { name: "Minimap", mod_id: "minimap", client_only: true }),
@@ -199,6 +204,22 @@ test("a Paper server keeps its Plugins tab and has no Mods", async ({ page }) =>
   await expect(page.getByRole("tab", { name: "Plugins" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Mods" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a NeoForge server has a Mods tab, for NeoForge's mods", async ({ page }) => {
+  const neoforge = { ...SERVER, software: "neoforge", minecraft_version: "1.21.1", loader_version: "21.1.77" };
+  const calls = await mockBackend(page, neoforge, [
+    mod("sodium.jar", { name: null, problem: "other_loader" }),
+  ]);
+  await page.goto(`/servers/${ID}?onglet=mods`);
+
+  await expect(page.getByRole("tab", { name: "Mods" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Plugins" })).toHaveCount(0);
+  await expect(page.getByText("Ce fichier est fait pour Fabric, Quilt ou Forge : NeoForge ne le chargera pas.")).toBeVisible();
+  expect(calls.some((call) => call.path === "/players")).toBe(true);
+
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  await expect(page.getByText("Compatibles avec NeoForge 1.21.4.")).toBeVisible();
 });
 
 test("installs a mod from Modrinth", async ({ page }) => {

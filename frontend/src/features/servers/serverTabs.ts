@@ -26,9 +26,9 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]["id"];
 
-/** A Fabric server has mods instead of plugins; the others never show mods. */
+/** A Fabric or NeoForge server has mods instead of plugins; the others never show mods. */
 export function tabsFor(software: string): readonly (typeof TABS)[number][] {
-  const hidden: TabId = software === "fabric" ? "plugins" : "mods";
+  const hidden: TabId = software === "fabric" || software === "neoforge" ? "plugins" : "mods";
   return TABS.filter((tab) => tab.id !== hidden);
 }
 
