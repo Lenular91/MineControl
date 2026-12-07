@@ -25,6 +25,7 @@ import { VersionStep } from "@/features/servers/create/VersionStep";
 import {
   initialForm,
   javaFor,
+  javaNeededToInstall,
   toRequest,
   unavailableReason,
   validateSettings,
@@ -53,10 +54,12 @@ function Wizard({ catalog, context }: WizardProps) {
 
   const errors = validateSettings(form, context);
   const settingsValid = Object.keys(errors).length === 0;
+  const java = detail.data ? javaFor(detail.data, form.software) : null;
   const versionReady =
     detail.data !== undefined &&
     unavailableReason(detail.data, form.software) === null &&
-    javaFor(detail.data, form.software)?.recommended != null;
+    java?.recommended != null &&
+    (!javaNeededToInstall(form.software) || java.runtime_id !== null);
 
   const change = (changes: Partial<ServerForm>) => {
     setForm((current) => ({ ...current, ...changes }));

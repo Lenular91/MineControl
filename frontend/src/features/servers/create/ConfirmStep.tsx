@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 
+import { useCatalogVersion } from "@/api/queries";
 import { Label } from "@/components/ui/label";
 import { EULA_URL, type ServerForm } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
@@ -14,6 +15,8 @@ interface ConfirmStepProps {
 
 /** Summary, and the EULA: accepted only by the user's own explicit action. */
 export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
+  const detail = useCatalogVersion(form.minecraftVersion);
+  const neoforge = form.software === "neoforge" && !modpack ? detail.data?.neoforge.version : null;
   const rows: [string, string][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -31,6 +34,8 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
     ]);
   } else if (form.software === "fabric") {
     rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);
+  } else if (neoforge) {
+    rows.splice(2, 0, ["Version de NeoForge", neoforge]);
   }
   return (
     <div className="space-y-6">
