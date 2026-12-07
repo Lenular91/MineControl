@@ -1902,7 +1902,7 @@ export interface components {
          * InstallPhase
          * @enum {string}
          */
-        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "backing_up" | "done" | "failed" | "cancelled";
+        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "backing_up" | "running_installer" | "done" | "failed" | "cancelled";
         /** InstallRequest */
         InstallRequest: {
             /**
@@ -3254,7 +3254,7 @@ export interface components {
          * ServerSoftware
          * @enum {string}
          */
-        ServerSoftware: "vanilla" | "paper" | "fabric";
+        ServerSoftware: "vanilla" | "paper" | "fabric" | "neoforge";
         /**
          * ServerStatus
          * @enum {string}
@@ -4340,7 +4340,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description version_not_found, server_jar_not_available, paper_version_not_found, paper_build_not_available */
+            /** @description version_not_found, server_jar_not_available, paper_version_not_found, paper_build_not_available, neoforge_version_not_found, neoforge_build_not_available */
             404: {
                 headers: {
                     [name: string]: unknown;

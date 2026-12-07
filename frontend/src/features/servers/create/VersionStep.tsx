@@ -23,6 +23,7 @@ const SOFTWARE_TEXT: Record<Software, string> = {
   vanilla: "Le serveur officiel de Mojang, sans modification.",
   paper: "Serveur optimisé, compatible avec les plugins Bukkit/Spigot.",
   fabric: "Le serveur officiel avec le loader Fabric, pour ajouter des mods.",
+  neoforge: "Le serveur officiel préparé par l'installateur de NeoForge, pour ajouter des mods.",
 };
 
 const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric"];

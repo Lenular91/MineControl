@@ -34,6 +34,7 @@ from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
+from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.players import ConsolePlayers, PlayerProbe
@@ -93,9 +94,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             MojangCatalog(app.state.remote),
             PaperCatalog(app.state.remote),
             FabricCatalog(app.state.remote),
+            NeoForgeCatalog(app.state.remote),
         ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         mods=lambda: PluginCatalog(app.state.remote, FABRIC_CATALOG),
+        runtimes=app.state.runtimes,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions

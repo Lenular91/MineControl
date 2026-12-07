@@ -10,6 +10,10 @@ A new Fabric server may also get Fabric API (``services/fabric_api.py``),
 before it is marked installed. Its failure is recorded as a warning and
 never fails the server's installation.
 
+A NeoForge server (ADR 0026) is set up by NeoForge's own installer, run with
+the managed Java the server will use (``services/neoforge_install.py``): that
+Java must be installed first.
+
 A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
 when it is installed again; the pack's files are put on the server once, by
 the first installation that succeeds (``services/modpack_installs.py``).
@@ -37,13 +41,19 @@ from minecontrol.db.models import (
     PluginSource,
     Server,
     ServerModpack,
+    ServerSoftware,
 )
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError, rename_with_retry
-from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
+from minecontrol.services.errors import (
+    ConflictError,
+    NotFoundError,
+    RuleViolationError,
+    ServiceError,
+)
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
-from minecontrol.services.java_runtimes import InstallPhase
+from minecontrol.services.java_runtimes import InstallPhase, RuntimeStore
 from minecontrol.services.modpack_installs import (
     ModpackUploads,
     PackProgress,
@@ -52,6 +62,7 @@ from minecontrol.services.modpack_installs import (
 )
 from minecontrol.services.modpack_updates import apply_update, check_same_pack, plan_update
 from minecontrol.services.modpacks import read_modpack
+from minecontrol.services.neoforge_install import Popen, install_neoforge
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
@@ -69,6 +80,12 @@ logger = logging.getLogger(__name__)
 
 MAX_PARALLEL_INSTALLS = 2
 FINISHED = frozenset({InstallPhase.DONE, InstallPhase.FAILED, InstallPhase.CANCELLED})
+SOFTWARE_NAMES = {
+    ServerSoftware.VANILLA: "Vanilla",
+    ServerSoftware.PAPER: "Paper",
+    ServerSoftware.FABRIC: "Fabric",
+    ServerSoftware.NEOFORGE: "NeoForge",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +113,8 @@ class ServerInstaller:
         *,
         system_memory_mb: int,
         mods: Callable[[], PluginCatalog] | None = None,
+        runtimes: RuntimeStore | None = None,
+        popen: Popen | None = None,
         max_workers: int = MAX_PARALLEL_INSTALLS,
     ) -> None:
         self.database = database
@@ -103,6 +122,8 @@ class ServerInstaller:
         self.client = client
         self.resolver = resolver
         self.mods = mods  # Modrinth's mods for Fabric, for Fabric API
+        self.runtimes = runtimes  # NeoForge's installer runs on a managed Java
+        self.popen = popen  # tests replace the installer's process
         self.system_memory_mb = system_memory_mb
         self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="server-install")
         self._lock = threading.Lock()
@@ -227,12 +248,16 @@ class ServerInstaller:
             with self.database.session() as session:
                 server = self._servers(session).get(server_id)
                 software, version = server.software, server.minecraft_version
+                java_major = server.java_major
                 modpack = session.get(ServerModpack, server_id)
                 loader = modpack.loader_version if modpack is not None else None
                 apply_pack = modpack is not None and modpack.applied_at is None
             jar = self.resolver().resolve(software, version, loader=loader)
             directory = self._directory(server_id)
-            install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
+            if jar.neoforge is not None:
+                self._install_neoforge(server_id, jar.neoforge, java_major, progress, cancel)
+            else:
+                install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
             with self._lock:
                 wants_fabric_api = server_id in self._fabric_api and modpack is None
                 self._fabric_api.discard(server_id)
@@ -258,12 +283,12 @@ class ServerInstaller:
                     server_id,
                     InstallState.INSTALLED,
                     build=jar.build,
-                    loader_version=jar.fabric.loader_version if jar.fabric else None,
+                    loader_version=jar.fabric.loader_version if jar.fabric else jar.neoforge,
                 )
                 EventService(session).record(
                     EventLevel.INFO,
                     "server.installed",
-                    f"Serveur « {server.name} » installé ({software.value.capitalize()} {version})",
+                    f"Serveur « {server.name} » installé ({SOFTWARE_NAMES[software]} {version})",
                     server,
                 )
                 session.commit()
@@ -282,6 +307,42 @@ class ServerInstaller:
             )
         else:
             self._update(server_id, phase=InstallPhase.DONE)
+
+    def _java(self, major: int) -> Path:
+        matching = [
+            runtime
+            for runtime in (self.runtimes.list() if self.runtimes else [])
+            if runtime.major == major
+        ]
+        if not matching:
+            raise RuleViolationError(
+                "java_not_installed",
+                f"Install Java {major} first: NeoForge's installer runs on it.",
+            )
+        return max(matching, key=lambda runtime: runtime.installed_at).java_exe
+
+    def _install_neoforge(
+        self,
+        server_id: str,
+        version: str,
+        java_major: int,
+        progress: Callable[[int, int], None],
+        cancel: threading.Event,
+    ) -> None:
+        def installing() -> None:
+            self._update(server_id, phase=InstallPhase.RUNNING_INSTALLER)
+
+        install_neoforge(
+            self.client,
+            version,
+            self._directory(server_id),
+            self._java(java_major),
+            self.layout.cache_dir,
+            progress=progress,
+            installing=installing,
+            cancel=cancel,
+            popen=self.popen,
+        )
 
     def _run_update(self, server_id: str, upload_id: str) -> None:
         cancel = self._cancel[server_id]
