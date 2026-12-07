@@ -111,10 +111,10 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/plugins/install` | `{source, project_id, version_id}` : téléchargement vérifié par l'empreinte publiée (409 `plugin_already_installed`, `plugin_already_present` ; 422 `plugin_not_installable` ; 503 `checksum_mismatch`) |
 | `GET /api/v1/servers/{id}/plugins/updates` | versions plus récentes des plugins installés par MineControl, sans rien changer |
 | `POST /api/v1/servers/{id}/plugins/update` | `{file_name, version_id}` : remplace le jar, garde son état (409 `plugin_up_to_date`, `plugin_mismatch` ; 422 `plugin_not_from_catalogue`) |
-| `GET`, `PUT /state`, `DELETE /api/v1/servers/{id}/mods` | mods d'un serveur Fabric, lus dans `fabric.mod.json` : comme les plugins, dans `mods/` (422 `mods_not_supported`, `not_a_mod`) ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
-| `GET /api/v1/servers/{id}/mods/catalog?query=&offset=&category=&sort=` | mods Fabric de Modrinth pour la version du serveur, sans ceux qui ne tournent que chez les joueurs ; `players` : serveur seulement, facultatif, obligatoire ou surtout chez les joueurs |
+| `GET`, `PUT /state`, `DELETE /api/v1/servers/{id}/mods` | mods d'un serveur Fabric ou NeoForge, lus dans `fabric.mod.json` ou `neoforge.mods.toml` ([ADR 0026](adr/0026-serveurs-neoforge.md)) : comme les plugins, dans `mods/` (422 `mods_not_supported`, `not_a_mod`) ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
+| `GET /api/v1/servers/{id}/mods/catalog?query=&offset=&category=&sort=` | mods de Modrinth pour le loader (Fabric ou NeoForge) et la version du serveur, sans ceux qui ne tournent que chez les joueurs ; `players` : serveur seulement, facultatif, obligatoire ou surtout chez les joueurs |
 | `GET /api/v1/servers/{id}/mods/players` | ce que chaque mod installé demande aux joueurs (Modrinth interrogé une fois, `environment: server` du jar) ; `error_code` si Modrinth ne répond pas |
-| `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions Fabric compatibles (404 `mod_project_not_found`) |
+| `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions compatibles avec le loader du serveur (404 `mod_project_not_found`) |
 | `POST /api/v1/servers/{id}/mods/install`, `GET /mods/updates`, `POST /mods/update` | comme les plugins, codes `mod_*` ; un mod réservé aux joueurs est refusé (422 `mod_client_only`) |
 | `GET /api/v1/modpacks/catalog?query=&offset=&sort=` | modpacks Fabric de Modrinth, sans ceux réservés aux joueurs ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
 | `GET /api/v1/modpacks/catalog/{projet}/versions` | versions Fabric d'un modpack ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
@@ -125,8 +125,8 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/modpack/plan`, `POST /modpack/update` | ce que changerait une mise à jour, sans rien écrire ; mise à jour en arrière-plan après une sauvegarde, suivie comme une installation (422 `modpack_other_pack`, `modpack_minecraft_change` ; 409 `server_running`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
-| `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `fabric_only`, `search` ; `refresh` ignore le cache |
-| `GET /api/v1/catalog/versions/{id}` | Java requis et Java utilisé (installé ou non), serveurs Vanilla, Paper (dernier build stable) et Fabric (dernier loader stable), avertissements |
+| `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `fabric_only`, `neoforge_only`, `search` ; `refresh` ignore le cache |
+| `GET /api/v1/catalog/versions/{id}` | Java requis et Java utilisé (installé ou non), serveurs Vanilla, Paper (dernier build stable), Fabric (dernier loader stable) et NeoForge (dernier build stable, dernière bêta), avertissements |
 | `GET /api/v1/java` | Java installés par MineControl, LTS installables, Java détectés sur la machine, installations récentes |
 | `POST /api/v1/java/installs` | installe en arrière-plan le JRE Temurin d'une LTS (202 ; 422 `java_not_lts`) |
 | `GET`, `DELETE /api/v1/java/installs/{id}` | progression d'une installation ; annulation |
@@ -146,13 +146,13 @@ Tables (révision `0010`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 
 | Table | Contenu |
 |---|---|
-| `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) ; fiabilité (`restart_on_crash`, `daily_restart_minute`, `start_with_app`, révision `0008`) ; logiciel `fabric` et `loader_version` (révision `0009`) |
+| `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) ; fiabilité (`restart_on_crash`, `daily_restart_minute`, `start_with_app`, révision `0008`) ; logiciel `fabric` et `loader_version` (révision `0009`) ; logiciel `neoforge`, `loader_version` = build NeoForge (révision `0011`) |
 | `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
 | `events` | journal des événements ; conservé quand le serveur est supprimé |
 | `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
 | `backups` | sauvegardes terminées : type, libellé, version, taille, nombre de fichiers, sha256 ([ADR 0018](adr/0018-sauvegardes.md)) |
 | `backup_schedules` | sauvegardes automatiques d'un serveur : intervalle et nombre gardé ; pas de ligne = désactivées |
-| `installed_plugins` | plugins (Paper) ou mods (Fabric) installés depuis Modrinth ou Hangar : projet, version, fichier, taille, empreinte ([ADR 0020](adr/0020-plugins-paper.md), [ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
+| `installed_plugins` | plugins (Paper) ou mods (Fabric, NeoForge) installés depuis Modrinth ou Hangar : projet, version, fichier, taille, empreinte ([ADR 0020](adr/0020-plugins-paper.md), [ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
 | `server_modpacks` | modpack d'un serveur (révision `0010`) : origine, projet et version Modrinth, Minecraft, loader, fichier, `contents` (fichiers écrits avec leurs empreintes) ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
 
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
@@ -168,6 +168,8 @@ doublent les règles vérifiées par `ServerService` et `EventService`.
 | `services/catalog.py` | manifeste Mojang : versions avec serveur, release ou snapshot, historique, Log4Shell, Java requis |
 | `services/paper.py` | Paper (Fill v3) : versions couvertes, support, dernier build stable et son sha256 |
 | `services/fabric.py` | Fabric (`meta.fabricmc.net`) : versions couvertes, dernier loader stable, profil serveur (classe principale, bibliothèques Maven) ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
+| `services/neoforge.py` | NeoForge (`maven.neoforged.net`) : builds publiés, version de Minecraft lue dans le numéro, dernier build stable ([ADR 0026](adr/0026-serveurs-neoforge.md)) |
+| `services/neoforge_install.py` | installateur officiel de NeoForge : téléchargé et vérifié (sha512), exécuté avec un Java géré, arguments fixes, sans shell, 15 min au plus ; réussite vérifiée par `win_args.txt` |
 
 Le client HTTP est créé au démarrage et fermé à l'arrêt. Les routes du
 catalogue sont synchrones (pool de threads) car elles peuvent attendre le
@@ -197,9 +199,9 @@ fermeture du client HTTP.
 | Module | Rôle |
 |---|---|
 | `services/downloads.py` | téléchargement vérifié commun (hôtes autorisés, taille, sha1/sha256/sha512, annulation) et renommage avec reprise |
-| `services/server_files.py` | jar à installer (Mojang, dernier build stable de Paper, ou Fabric : jar de Mojang, bibliothèques et `server.jar` de lancement écrit par MineControl) et son installation atomique dans le dossier du serveur |
+| `services/server_files.py` | jar à installer (Mojang, dernier build stable de Paper, ou Fabric : jar de Mojang, bibliothèques et `server.jar` de lancement écrit par MineControl ; NeoForge : build stable vérifié, installé par son installateur) et son installation atomique dans le dossier du serveur |
 | `services/server_creation.py` | vérifie une création auprès du catalogue et choisit la LTS Java |
-| `services/server_installs.py` | `ServerInstaller` : installations en arrière-plan (2 au plus), progression en mémoire ; Fabric API pour un nouveau serveur Fabric |
+| `services/server_installs.py` | `ServerInstaller` : installations en arrière-plan (2 au plus), progression en mémoire ; Fabric API pour un nouveau serveur Fabric ; installateur de NeoForge (phase `running_installer`) |
 | `services/fabric_api.py` | Fabric API depuis Modrinth, vérifiée, pendant l'installation d'un serveur Fabric ; un échec ne bloque pas le serveur |
 | `services/modpacks.py` | lecture et vérification d'un `.mrpack` sans rien écrire : Fabric seul, hôtes autorisés, chemins sûrs, fichiers de MineControl protégés, tailles bornées ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
 | `services/modpack_catalog.py` | `ModpackCatalog` : modpacks Fabric de Modrinth, versions, `.mrpack` vérifiable ; rien en cache |
@@ -208,10 +210,10 @@ fermeture du client HTTP.
 | `services/server_properties.py` | `server.properties` (clés de MineControl seulement, ASCII) et `eula.txt` |
 | `services/server_management.py` | modification, acceptation de l'EULA, suppression confirmée |
 | `services/log4shell.py` | protections Log4Shell de Mojang pour les versions Vanilla vulnérables |
-| `services/processes.py` | `ProcessManager` : lancement isolé, lecture de la sortie, `Done (…)!`, commandes sur l'entrée standard, arrêt, redémarrage, arrêt forcé, fermeture |
+| `services/processes.py` | `ProcessManager` : lancement isolé, lecture de la sortie, `Done (…)!`, commandes sur l'entrée standard, arrêt, redémarrage, arrêt forcé, fermeture ; NeoForge lancé par `@libraries/…/win_args.txt` |
 | `services/console.py` | `ConsoleHub` : 2 000 dernières lignes nettoyées et numérotées par serveur, réveil des lecteurs ; `ConsoleReader` : sortie en mémoire, sinon fin de `logs/latest.log` |
 | `services/console_commands.py` | validation d'une commande (une ligne, 1 000 caractères) et historique (200 par serveur) |
-| `services/orphans.py` | `OrphanManager` : orphelins trouvés au démarrage (PID + heure de création + `server.jar` + dossier), arrêt par MSMP ou forcé |
+| `services/orphans.py` | `OrphanManager` : orphelins trouvés au démarrage (PID + heure de création + `server.jar` ou fichier d'arguments NeoForge + dossier), arrêt par MSMP ou forcé |
 | `services/msmp.py` | client MSMP : adresse et secret lus dans `server.properties`, vérification que le processus du serveur écoute bien sur le port, connexion gardée ouverte (`MsmpSession`), arrêt, liste des joueurs |
 | `services/metrics.py` | `MetricsSampler` : CPU et mémoire de chaque processus en marche toutes les 5 s, dernière heure en mémoire ([ADR 0016](adr/0016-monitoring-des-serveurs.md)) |
 | `services/players.py` | joueurs connectés : MSMP (1.21.9+), sinon estimés d'après les lignes « joined/left the game » de la console |
@@ -227,7 +229,8 @@ fermeture du client HTTP.
 | `services/file_manager.py` | `FileManager` : écriture sur la version lue, envoi, dossiers, renommage, suppression sans suivre les liens ; fichiers protégés, mondes en lecture seule serveur en marche |
 | `services/plugins.py` | `PluginManager` : jars de `plugins/` (ou de `mods/`, selon l'`AddonKind`), descripteur lu en YAML `BaseLoader`, activation par renommage, suppression confirmée ([ADR 0020](adr/0020-plugins-paper.md)) |
 | `services/mods.py` | `FABRIC_MODS` : lecture de `fabric.mod.json` et des jars imbriqués, mods réservés aux joueurs, jars d'un autre loader ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
-| `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar (catégories traduites, tri, fusion des doublons), versions compatibles, adresses de téléchargement et d'icônes vérifiées ; rien en cache ; cible `FABRIC_CATALOG` pour les mods (Modrinth, `server_side!=unsupported`) |
+| `services/neoforge_mods.py` | `NEOFORGE_MODS` : lecture de `neoforge.mods.toml` (ou `mods.toml` de NeoForge 20.2 à 20.4) et des jars imbriqués, dépendances côté serveur, jars d'un autre loader ([ADR 0026](adr/0026-serveurs-neoforge.md)) |
+| `services/plugin_catalog.py` | `PluginCatalog` : recherche Modrinth et Hangar (catégories traduites, tri, fusion des doublons), versions compatibles, adresses de téléchargement et d'icônes vérifiées ; rien en cache ; cibles `FABRIC_CATALOG` et `NEOFORGE_CATALOG` pour les mods (Modrinth, `server_side!=unsupported`) |
 | `services/plugin_installer.py` | `PluginInstaller` : installation et mise à jour vérifiées par l'empreinte publiée, vérification des mises à jour, table `installed_plugins` |
 | `services/diagnostics.py` | `Diagnostics` : causes probables lues dans la sortie de la dernière exécution et son rapport de plantage, règles écrites à la main ([ADR 0021](adr/0021-diagnostic-et-performances.md)) |
 | `services/tps.py` | `TpsProbe` : commande `tps` ou `tick query`, lecture de la réponse du serveur seulement ; `TpsReadings` : dernière mesure en mémoire |
@@ -275,10 +278,11 @@ puis vérifiés par l'empreinte publiée avant d'entrer dans `plugins/`. Les
 mises à jour sont seulement proposées : l'utilisateur choisit de les
 appliquer.
 
-Les mods ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) ne concernent
-que Fabric. Ils passent par le même code, sur `mods/`, avec Modrinth pour
-seule source. Un serveur Fabric a l'onglet Mods à la place de l'onglet
-Plugins.
+Les mods ([ADR 0024](adr/0024-serveurs-fabric-et-mods.md),
+[ADR 0026](adr/0026-serveurs-neoforge.md)) concernent Fabric et NeoForge.
+Ils passent par le même code, sur `mods/`, avec Modrinth pour seule source ;
+seule la lecture des jars change (`FABRIC_MODS`, `NEOFORGE_MODS`). Un
+serveur Fabric ou NeoForge a l'onglet Mods à la place de l'onglet Plugins.
 
 Un serveur peut aussi être créé depuis un modpack Modrinth
 ([ADR 0025](adr/0025-modpacks-modrinth.md)) : le `.mrpack` est lu et vérifié
@@ -297,9 +301,12 @@ MineControl/
   servers/<id>/               un dossier par serveur, nommé par son identifiant :
                               server.jar, server.properties, eula.txt (si acceptée),
                               Fabric : minecraft-server.jar, libraries/, mods/,
+                              NeoForge : libraries/ (dont win_args.txt), mods/,
+                              journal de l'installateur,
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
   cache/uploads/              envois, plugins et modpacks en cours de téléchargement (vidé au démarrage)
+  cache/installers/           installateur NeoForge, le temps de son exécution
   runtimes/<id>/              Java Temurin installés par MineControl
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
   modpacks/<id>.mrpack        modpack d'un serveur, donné aux joueurs (supprimé avec lui)
@@ -318,7 +325,7 @@ pointent hors du dossier autorisé.
   - en-tête `Host` hors adresses locales → 400 (contre le DNS rebinding) ;
   - `Origin` différente de MineControl ou de Vite → 403 (contre les requêtes
     d'autres sites, WebSockets compris).
-- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Fabric, Adoptium, Modrinth et Hangar (liste
+- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Fabric, NeoForge, Adoptium, Modrinth et Hangar (liste
   fermée, redirections comprises), réponses limitées à 16 Mo et validées par
   Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec
   vérification de la taille et du sha256 ; leur extraction est protégée contre
@@ -326,19 +333,24 @@ pointent hors du dossier autorisé.
   viennent que de `piston-data.mojang.com`, `launcher.mojang.com` et
   `fill-data.papermc.io`, vérifiés par sha1 ou sha256 ; ceux de Fabric de
   `meta.fabricmc.net` (profil) et `maven.fabricmc.net`, vérifiés par
-  l'empreinte du profil ou le `.sha512` de Maven.
+  l'empreinte du profil ou le `.sha512` de Maven. L'installateur de NeoForge
+  ne vient que de `maven.neoforged.net`, vérifié par son `.sha512` ; il
+  télécharge lui-même, en les vérifiant, le jar de Mojang et les
+  bibliothèques (`libraries.minecraft.net`, `maven.neoforged.net`).
 - Plugins : recherche sur `api.modrinth.com` et `hangar.papermc.io` ; fichiers
   seulement depuis `cdn.modrinth.com` et `hangarcdn.papermc.io`, vérifiés par
   le sha512 ou le sha256 publié. Une version sans empreinte (hébergée
   ailleurs) n'est jamais installée. Le descripteur d'un jar est lu sans rien
-  exécuter (YAML `BaseLoader`, ou JSON pour `fabric.mod.json`, 256 Kio au
+  exécuter (YAML `BaseLoader`, JSON pour `fabric.mod.json`, TOML pour `neoforge.mods.toml`, 256 Kio au
   plus). Les mods suivent les mêmes règles, avec Modrinth seul. Un modpack
   ne télécharge que depuis les hôtes du format `.mrpack` (`cdn.modrinth.com`,
   GitHub, GitLab), chaque fichier vérifié par son sha512 ; il n'écrit jamais
   les fichiers de MineControl ni les clés réseau de `server.properties`. L'interface
   ne charge d'images que depuis ces CDN, sans dire quelle page les demande.
 - Rien de ce qui est téléchargé ou détecté n'est exécuté par MineControl à
-  l'installation. Les serveurs ne sont lancés qu'à la demande de
+  l'installation, sauf l'installateur officiel de NeoForge : vérifié par
+  sha512, lancé avec un Java géré, des arguments fixes, sans shell et 15 min
+  au plus ([ADR 0026](adr/0026-serveurs-neoforge.md)). Les serveurs ne sont lancés qu'à la demande de
   l'utilisateur, avec un Java géré, et seulement après qu'il a accepté l'EULA.
 - MSMP (gestion des serveurs 1.21.9+) n'écoute que sur 127.0.0.1, avec un
   secret aléatoire par serveur. Ce secret n'est envoyé que si c'est bien le
