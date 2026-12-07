@@ -74,9 +74,12 @@ def installer_url(version: str) -> str:
     return f"{MAVEN_URL}/{version}/neoforge-{version}-installer.jar"
 
 
+ARGS_FOLDER = "libraries/net/neoforged/neoforge/"
+
+
 def args_file(version: str) -> str:
     """The launch arguments the installer writes, relative to the server folder."""
-    return f"libraries/net/neoforged/neoforge/{_check_version(version)}/win_args.txt"
+    return f"{ARGS_FOLDER}{_check_version(version)}/win_args.txt"
 
 
 def installer_log(version: str) -> str:

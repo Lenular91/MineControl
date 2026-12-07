@@ -18,7 +18,7 @@ from minecontrol.db.models import ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.msmp import MsmpEndpoint, msmp_endpoint, msmp_stop
-from minecontrol.services.orphans import OrphanManager
+from minecontrol.services.orphans import OrphanManager, is_server_command
 from minecontrol.services.server_properties import update_properties
 
 SECRET = "s" * 40
@@ -370,3 +370,16 @@ def test_msmp_error_answer() -> None:
 def test_msmp_nobody_listening() -> None:
     with pytest.raises(UnavailableError):
         msmp_stop(MsmpEndpoint(1, SECRET))
+
+
+@pytest.mark.parametrize(
+    ("command", "server"),
+    [
+        (["java.exe", "-Xmx2G", "-jar", "server.jar", "nogui"], True),
+        (["java.exe", "-Xmx2G", "@libraries/net/neoforged/neoforge/26.3.0.118/win_args.txt"], True),
+        (["java.exe", "-jar", "other.jar"], False),
+        (["java.exe", "@libraries/elsewhere/args.txt"], False),
+    ],
+)
+def test_server_commands(command: list[str], server: bool) -> None:
+    assert is_server_command(command) is server
