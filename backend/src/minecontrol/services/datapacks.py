@@ -24,8 +24,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import select
+
 from minecontrol.core.paths import UnsafePathError, validate_component
-from minecontrol.db.models import EventLevel, Server
+from minecontrol.db.models import EventLevel, InstalledDatapack, Server
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link
@@ -312,8 +314,24 @@ class DatapackManager:
             datapacks=self.with_origins(server_id, list_datapacks(server_dir)),
         )
 
+    def installed(self, server_id: str) -> list[InstalledDatapack]:
+        """Packs MineControl installed on this server, whether they are still there."""
+        statement = select(InstalledDatapack).where(InstalledDatapack.server_id == server_id)
+        return list(self.servers.session.scalars(statement))
+
     def with_origins(self, server_id: str, packs: list[DatapackInfo]) -> list[DatapackInfo]:
-        return packs  # the installed_datapacks table is read here once it exists
+        origins = {
+            row.file_name.casefold(): DatapackOrigin(
+                row.project_id, row.project_name, row.version_id, row.version_name
+            )
+            for row in self.installed(server_id)
+        }
+        return [
+            replace(pack, origin=origins.get(enabled_name(pack.file_name).casefold()))
+            if not pack.is_folder
+            else pack
+            for pack in packs
+        ]
 
     def _relative(self, server_dir: Path, path: Path) -> str:
         return path.relative_to(server_dir).as_posix()
@@ -367,7 +385,10 @@ class DatapackManager:
         return self.view(server_id)
 
     def forget(self, server_id: str, file_name: str) -> None:
-        """Drop what MineControl remembered about an installed pack (installed_datapacks)."""
+        """Drop what MineControl remembered about an installed pack."""
+        for row in self.installed(server_id):
+            if row.file_name.casefold() == enabled_name(file_name).casefold():
+                self.servers.session.delete(row)
 
     def record(self, server: Server, action: str, message: str) -> None:
         self.servers.events.record(

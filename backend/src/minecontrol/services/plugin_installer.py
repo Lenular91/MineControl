@@ -94,15 +94,15 @@ class UpdateCheck:
 _STABILITY = {VersionChannel.RELEASE: 0, VersionChannel.BETA: 1, VersionChannel.ALPHA: 2}
 
 
-def _newer(row: InstalledPlugin, versions: list[CatalogVersion]) -> CatalogVersion | None:
+def _newer(version_id: str, versions: list[CatalogVersion]) -> CatalogVersion | None:
     """The newest installable version, no less stable than the installed one (a release
     if it is no longer listed), and published after it."""
-    installed = next((item for item in versions if item.version_id == row.version_id), None)
+    installed = next((item for item in versions if item.version_id == version_id), None)
     allowed = _STABILITY[installed.channel] if installed is not None else 0
     for version in versions:  # newest first
         if version.file is None or _STABILITY[version.channel] > allowed:
             continue
-        if version.version_id == row.version_id:
+        if version.version_id == version_id:
             return None
         if installed is not None and version.published <= installed.published:
             return None
@@ -236,7 +236,7 @@ class PluginInstaller:
                 logger.warning("Update check of %s failed: %s", row.project_id, exc.code)
                 checks.append(UpdateCheck(current.name, row, None, exc.code))
                 continue
-            checks.append(UpdateCheck(current.name, row, _newer(row, versions), None))
+            checks.append(UpdateCheck(current.name, row, _newer(row.version_id, versions), None))
         return checks
 
     def update(self, server_id: str, file_name: str, version_id: str) -> InstallResult:

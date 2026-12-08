@@ -1158,6 +1158,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/datapacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datapacks of the server's world, enabled or not, and changes waiting for a reload */
+        get: operations["list_server_datapacks_api_v1_servers__server_id__datapacks_get"];
+        put?: never;
+        post?: never;
+        /** Delete a datapack, confirmed by its name */
+        delete: operations["delete_datapack_api_v1_servers__server_id__datapacks_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable or disable a datapack (.zip.disabled, or moved to datapacks-disabled/) */
+        put: operations["set_datapack_state_api_v1_servers__server_id__datapacks_state_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply datapack changes to the running server (reload) */
+        post: operations["reload_datapacks_api_v1_servers__server_id__datapacks_reload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Modrinth for datapacks of this server's Minecraft version */
+        get: operations["search_datapacks_api_v1_servers__server_id__datapacks_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/catalog/{project_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datapack versions of a Modrinth project for this Minecraft version, newest first */
+        get: operations["datapack_versions_api_v1_servers__server_id__datapacks_catalog__project_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a Modrinth datapack, verify its checksum and put it in datapacks/ */
+        post: operations["install_datapack_api_v1_servers__server_id__datapacks_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check the datapacks MineControl installed for newer versions; nothing is changed */
+        get: operations["check_datapack_updates_api_v1_servers__server_id__datapacks_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/datapacks/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a datapack MineControl installed by another verified version */
+        post: operations["update_datapack_api_v1_servers__server_id__datapacks_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/versions": {
         parameters: {
             query?: never;
@@ -1467,6 +1604,11 @@ export interface components {
             projects: components["schemas"]["CatalogProjectResponse"][];
             /** @description Mods: what the players need, from Modrinth */
             players: components["schemas"]["PlayersSide"];
+            /**
+             * Worldgen
+             * @description Datapacks: changes how the world is generated
+             */
+            worldgen: boolean;
         };
         /** CatalogFileResponse */
         CatalogFileResponse: {
@@ -1516,6 +1658,11 @@ export interface components {
             created: string | null;
             /** @description Mods: what the players need, from Modrinth */
             players: components["schemas"]["PlayersSide"];
+            /**
+             * Worldgen
+             * @description Datapacks: changes how the world is generated
+             */
+            worldgen: boolean;
         };
         /** CatalogResponse */
         CatalogResponse: {
@@ -1754,6 +1901,135 @@ export interface components {
              * @description Schema revision (Alembic)
              */
             revision: string | null;
+        };
+        /** DatapackInstallRequest */
+        DatapackInstallRequest: {
+            /** @description Modrinth only */
+            source: components["schemas"]["PluginSource"];
+            /** Project Id */
+            project_id: string;
+            /**
+             * Version Id
+             * @description From the versions list
+             */
+            version_id: string;
+        };
+        /** DatapackInstallResponse */
+        DatapackInstallResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Supported
+             * @description False before Minecraft 1.13
+             */
+            supported: boolean;
+            /**
+             * World Exists
+             * @description False: the world is created at the next start
+             */
+            world_exists: boolean;
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Items
+             * @description By name
+             */
+            items: components["schemas"]["DatapackResponse"][];
+            /** @description Changes made while the server runs, not applied yet */
+            pending: components["schemas"]["PendingResponse"] | null;
+            /**
+             * Installed
+             * @description The new archive's name in datapacks/
+             */
+            installed: string;
+            /**
+             * Missing Dependencies
+             * @description Required by this version and not installed: install them too
+             */
+            missing_dependencies: components["schemas"]["CatalogDependencyResponse"][];
+        };
+        /** DatapackOriginResponse */
+        DatapackOriginResponse: {
+            /**
+             * Project Id
+             * @description Modrinth id
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Version Id */
+            version_id: string;
+            /** Version Name */
+            version_name: string;
+        };
+        /**
+         * DatapackProblem
+         * @enum {string}
+         */
+        DatapackProblem: "invalid_zip" | "no_pack_mcmeta" | "invalid_pack_mcmeta";
+        /** DatapackResponse */
+        DatapackResponse: {
+            /**
+             * File Name
+             * @description An archive (.zip, .zip.disabled) or a folder
+             */
+            file_name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Is Folder */
+            is_folder: boolean;
+            /**
+             * Size Bytes
+             * @description 0 for a folder
+             */
+            size_bytes: number;
+            /**
+             * Description
+             * @description From pack.mcmeta, plain text
+             */
+            description: string | null;
+            /** Pack Format */
+            pack_format: number | null;
+            /**
+             * Worldgen
+             * @description Changes how the world is generated
+             */
+            worldgen: boolean;
+            /** @description Minecraft will not load it */
+            problem: components["schemas"]["DatapackProblem"] | null;
+            /** @description None: added by hand */
+            origin: components["schemas"]["DatapackOriginResponse"] | null;
+        };
+        /** DatapackStateRequest */
+        DatapackStateRequest: {
+            /** File Name */
+            file_name: string;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** DatapackUpdateRequest */
+        DatapackUpdateRequest: {
+            /**
+             * File Name
+             * @description The archive in datapacks/
+             */
+            file_name: string;
+            /**
+             * Version Id
+             * @description The version to install
+             */
+            version_id: string;
+        };
+        /** DatapackUpdatesResponse */
+        DatapackUpdatesResponse: {
+            /** Server Id */
+            server_id: string;
+            /** Minecraft Version */
+            minecraft_version: string;
+            /**
+             * Items
+             * @description Datapacks installed by MineControl
+             */
+            items: components["schemas"]["PluginUpdateResponse"][];
         };
         /**
          * DetectedJavaResponse
@@ -2700,6 +2976,14 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** PendingResponse */
+        PendingResponse: {
+            /**
+             * Worldgen
+             * @description True: a restart is needed, reload is not enough
+             */
+            worldgen: boolean;
+        };
         /**
          * Period
          * @enum {string}
@@ -3346,6 +3630,29 @@ export interface components {
              * @default true
              */
             fabric_api: boolean;
+        };
+        /** ServerDatapacksResponse */
+        ServerDatapacksResponse: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Supported
+             * @description False before Minecraft 1.13
+             */
+            supported: boolean;
+            /**
+             * World Exists
+             * @description False: the world is created at the next start
+             */
+            world_exists: boolean;
+            status: components["schemas"]["ServerStatus"];
+            /**
+             * Items
+             * @description By name
+             */
+            items: components["schemas"]["DatapackResponse"][];
+            /** @description Changes made while the server runs, not applied yet */
+            pending: components["schemas"]["PendingResponse"] | null;
         };
         /**
          * ServerInstallResponse
@@ -9688,6 +9995,715 @@ export interface operations {
             };
             /** @description Unexpected error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_server_datapacks_api_v1_servers__server_id__datapacks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDatapacksResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_datapack_api_v1_servers__server_id__datapacks_delete: {
+        parameters: {
+            query: {
+                /** @description The pack's name */
+                file: string;
+                /** @description The same name, to confirm */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDatapacksResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, datapack_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported, invalid_path, confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_datapack_state_api_v1_servers__server_id__datapacks_state_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatapackStateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDatapacksResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, datapack_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported, invalid_path, server_not_installed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reload_datapacks_api_v1_servers__server_id__datapacks_reload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDatapacksResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, server_stopping, datapacks_need_restart */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_datapacks_api_v1_servers__server_id__datapacks_catalog_get: {
+        parameters: {
+            query?: {
+                query?: string;
+                offset?: number;
+                /** @description All when omitted */
+                category?: components["schemas"]["PluginCategory"] | null;
+                /** @description Relevance with a query, downloads without */
+                sort?: components["schemas"]["PluginSort"] | null;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSearchResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    datapack_versions_api_v1_servers__server_id__datapacks_catalog__project_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersionsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, datapack_project_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    install_datapack_api_v1_servers__server_id__datapacks_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatapackInstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatapackInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, datapack_project_not_found, datapack_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, file_exists, datapack_already_installed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported, datapack_not_installable, datapack_too_large, not_a_datapack, server_not_installed, insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_datapack_updates_api_v1_servers__server_id__datapacks_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatapackUpdatesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_datapack_api_v1_servers__server_id__datapacks_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatapackUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatapackInstallResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, datapack_not_found, datapack_version_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_running, backup_running, server_files_in_use, file_exists, datapack_up_to_date */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description datapacks_not_supported, datapack_not_from_catalogue, datapack_not_installable, datapack_too_large, not_a_datapack */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description source_unreachable, source_invalid, checksum_mismatch */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

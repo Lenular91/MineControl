@@ -6,6 +6,7 @@ from minecontrol.api.v1 import (
     backups,
     catalog,
     console,
+    datapacks,
     diagnostics,
     files,
     friends,
@@ -50,5 +51,6 @@ router.include_router(mods.router)
 router.include_router(backups.router)
 router.include_router(friends.router)
 router.include_router(stats.router)
+router.include_router(datapacks.router)
 router.include_router(catalog.router)
 router.include_router(java.router)
