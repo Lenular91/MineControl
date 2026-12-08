@@ -6,6 +6,7 @@ import {
   Puzzle,
   SlidersHorizontal,
   SquareTerminal,
+  Trophy,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -16,6 +17,7 @@ export const TAB_PARAM = "onglet";
 export const TABS = [
   { id: "console", label: "Console", icon: SquareTerminal },
   { id: "joueurs", label: "Joueurs", icon: Users },
+  { id: "statistiques", label: "Statistiques", icon: Trophy },
   { id: "sauvegardes", label: "Sauvegardes", icon: Archive },
   { id: "reglages", label: "Réglages", icon: SlidersHorizontal },
   { id: "plugins", label: "Plugins", icon: Puzzle },
