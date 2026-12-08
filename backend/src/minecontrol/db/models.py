@@ -422,3 +422,31 @@ class ServerModpack(Base):
         super().__init__(**kwargs)
         self.contents = kwargs.get("contents", {})  # type: ignore[assignment]
         self.created_at = kwargs.get("created_at", utc_now())  # type: ignore[assignment]
+
+
+class RemoteAccess(Base):
+    """Remote access settings (ADR 0031): a single row, ``id = 1``."""
+
+    __tablename__ = "remote_access"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("failed_attempts >= 0", name="failed_attempts_not_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    password_hash: Mapped[str | None] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # This PC's Tailscale name (pc.tailnet.ts.net), accepted as Host while enabled
+    host: Mapped[str | None] = mapped_column(String(253))
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class RemoteSession(Base):
+    """A device signed in remotely; only the SHA-256 of its token is kept."""
+
+    __tablename__ = "remote_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
