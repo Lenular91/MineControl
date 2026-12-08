@@ -81,7 +81,7 @@ Playwright restent sur le navigateur.
 
 `pywebview` 6.2, avec `pythonnet`, `clr-loader`, `proxy-tools`, `bottle` et
 `cffi`, toutes figées et vérifiées par empreinte dans `uv.lock`. Le dossier
-d'application passe de 64 à environ 80 Mio.
+d'application passe de 64 à 71 Mio.
 
 ## Vérification
 
