@@ -4,18 +4,21 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_java_selection import install_fake_runtime
+from test_mod_install import LITHIUM, Modrinth
 from test_mods import _mod
 from test_neoforge_install import FakeInstaller
 from test_neoforge_mods import MANIFEST, _toml
-from test_plugins import _jar
+from test_plugins import _code, _jar
 from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.forge_install import launch_file
 from minecontrol.services.forge_mods import FORGE_MODS, read_forge_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
+from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
 DESCRIPTOR = "META-INF/mods.toml"
 
@@ -173,3 +176,87 @@ def test_a_forge_server_has_no_plugins(client: TestClient, forge: dict[str, Any]
     body = client.get(f"/api/v1/servers/{forge['id']}/plugins").json()
 
     assert body["supported"] is False
+
+
+# --------------------------------------------------------------------------- Modrinth
+
+
+def _forge_jar(mod_id: str, version: str = "1.0") -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(DESCRIPTOR, _toml(mod_id).replace('"1.0"', f'"{version}"'))
+    return buffer.getvalue()
+
+
+def _neoforge_jar(mod_id: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("META-INF/neoforge.mods.toml", _toml(mod_id))
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def modrinth() -> Modrinth:
+    fake = Modrinth()
+    fake.publish(_forge_jar("lithium"))
+    return fake
+
+
+@pytest.fixture
+def online(client: TestClient, forge: dict[str, Any], modrinth: Modrinth, tmp_path: Path) -> str:
+    app: Any = client.app
+    http = build_http_client(transport=httpx2.MockTransport(modrinth))
+    app.state.remote = RemoteJson(http, JsonCache(tmp_path / "mod-cache"))
+    return str(forge["id"])
+
+
+def _install(client: TestClient, server_id: str) -> httpx2.Response:
+    body = {"source": "modrinth", "project_id": LITHIUM, "version_id": "lith0001"}
+    return client.post(f"/api/v1/servers/{server_id}/mods/install", json=body)
+
+
+def test_the_catalogue_searches_forge_mods(
+    client: TestClient, online: str, modrinth: Modrinth
+) -> None:
+    body = client.get(f"/api/v1/servers/{online}/mods/catalog").json()
+    client.get(f"/api/v1/servers/{online}/mods/catalog/{LITHIUM}/versions")
+
+    assert [item["name"] for item in body["items"]] == ["Lithium", "Simple Voice Chat"]
+    facets = json.loads(modrinth.params("/v2/search")["facets"])
+    assert ["categories:forge"] in facets
+    assert ["server_side!=unsupported"] in facets
+    loaders = modrinth.params(f"/v2/project/{LITHIUM}/version")["loaders"]
+    assert json.loads(loaders) == ["forge"]
+
+
+def test_install_and_update_a_forge_mod(
+    client: TestClient, setup: Setup, online: str, modrinth: Modrinth
+) -> None:
+    mods = setup.servers_dir / online / "mods"
+
+    installed = _install(client, online)
+    modrinth.publish(_forge_jar("lithium"), newer=_forge_jar("lithium", "0.15.2"))
+    (check,) = client.get(f"/api/v1/servers/{online}/mods/updates").json()["items"]
+    updated = client.post(
+        f"/api/v1/servers/{online}/mods/update",
+        json={"file_name": "lithium-fabric-0.15.1.jar", "version_id": "lith0002"},
+    )
+
+    assert installed.status_code == 200
+    item = next(i for i in installed.json()["items"] if i["file_name"].startswith("lithium"))
+    assert (item["mod_id"], item["origin"]["project_id"]) == ("lithium", LITHIUM)
+    assert check["latest"]["version_id"] == "lith0002"
+    assert updated.status_code == 200
+    assert (mods / "lithium-fabric-0.15.2.jar").is_file()
+    assert not (mods / "lithium-fabric-0.15.1.jar").exists()
+
+
+def test_a_neoforge_jar_is_never_installed_on_forge(
+    client: TestClient, setup: Setup, online: str, modrinth: Modrinth
+) -> None:
+    modrinth.publish(_neoforge_jar("lithium"))
+
+    response = _install(client, online)
+
+    assert (response.status_code, _code(response)) == (503, "package_invalid")
+    assert not (setup.servers_dir / online / "mods" / "lithium-fabric-0.15.1.jar").exists()

@@ -3,8 +3,8 @@ install, update (ADR 0024, 0026, 0027).
 
 The plugins' code and responses, on ``mods/``: each jar is read as the
 server's loader reads it (``FABRIC_MODS``, ``NEOFORGE_MODS`` or ``FORGE_MODS``), with
-Modrinth's mods for that loader as the only catalogue (``FABRIC_CATALOG`` or
-``NEOFORGE_CATALOG``).
+Modrinth's mods for that loader as the only catalogue (``FABRIC_CATALOG``,
+``NEOFORGE_CATALOG`` or ``FORGE_CATALOG``).
 """
 
 from typing import Annotated, Any
@@ -35,6 +35,7 @@ from minecontrol.services.mods import FABRIC_MODS, players_of
 from minecontrol.services.neoforge_mods import NEOFORGE_MODS
 from minecontrol.services.plugin_catalog import (
     FABRIC_CATALOG,
+    FORGE_CATALOG,
     MAX_QUERY_LENGTH,
     NEOFORGE_CATALOG,
     CatalogTarget,
@@ -68,9 +69,12 @@ def get_mod_manager(
     return PluginManager(service, files, mods_kind(service.get(server_id)))
 
 
+_MOD_CATALOGS = {ServerSoftware.NEOFORGE: NEOFORGE_CATALOG, ServerSoftware.FORGE: FORGE_CATALOG}
+
+
 def mods_catalog(server: Server) -> CatalogTarget:
-    """Modrinth's mods for this server's loader: NeoForge's, or Fabric's."""
-    return NEOFORGE_CATALOG if server.software is ServerSoftware.NEOFORGE else FABRIC_CATALOG
+    """Modrinth's mods for this server's loader: NeoForge's, Forge's, or Fabric's."""
+    return _MOD_CATALOGS.get(server.software, FABRIC_CATALOG)
 
 
 def get_mod_catalog(

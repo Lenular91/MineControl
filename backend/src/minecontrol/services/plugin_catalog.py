@@ -1,5 +1,5 @@
 """The plugin catalogue: Modrinth and Hangar, for Paper (ADR 0020); Modrinth's mods
-for Fabric (ADR 0024) and NeoForge (ADR 0026).
+for Fabric (ADR 0024), NeoForge (ADR 0026) and Forge (ADR 0027).
 
 - Modrinth (``api.modrinth.com/v2``): projects of type ``plugin`` for the
   ``paper``, ``spigot`` or ``bukkit`` loaders (Paper runs all three), for the
@@ -17,8 +17,9 @@ for Fabric (ADR 0024) and NeoForge (ADR 0026).
 - A plugin published on both sources is shown once (``merge``): projects are
   matched by their name, letters and digits only, case ignored. Each keeps its
   source and id, so versions are still read and installed from one source.
-- Mods (``FABRIC_CATALOG``, ``NEOFORGE_CATALOG``): Modrinth only, projects of
-  type ``mod`` for the ``fabric`` or the ``neoforge`` loader. A mod Modrinth
+- Mods (``FABRIC_CATALOG``, ``NEOFORGE_CATALOG``, ``FORGE_CATALOG``): Modrinth
+  only, projects of type ``mod`` for the ``fabric``, ``neoforge`` or ``forge``
+  loader. A mod Modrinth
   marks ``server_side: unsupported`` only runs in the players' game: it is
   never listed. What players need is read
   from both of Modrinth's sides (``players_side``): nothing (server only),
@@ -94,7 +95,7 @@ CATEGORY_TAGS: dict[PluginCategory, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 @dataclass(frozen=True, slots=True)
 class CatalogTarget:
-    """What the catalogue searches: plugins for Paper, or mods for Fabric or NeoForge."""
+    """What the catalogue searches: plugins for Paper, or mods for a mod loader."""
 
     noun: str  # in error codes: plugin_project_not_found, mod_project_not_found…
     software: str  # in messages
@@ -112,6 +113,9 @@ FABRIC_CATALOG = CatalogTarget(
 )
 NEOFORGE_CATALOG = CatalogTarget(
     "mod", "NeoForge", "mod", ("neoforge",), (PluginSource.MODRINTH,), server_side_only=True
+)
+FORGE_CATALOG = CatalogTarget(
+    "mod", "Forge", "mod", ("forge",), (PluginSource.MODRINTH,), server_side_only=True
 )
 
 
