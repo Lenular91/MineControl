@@ -2049,7 +2049,7 @@ export interface components {
             external_port: number | null;
             /**
              * Error Code
-             * @description upnp_not_found, upnp_no_public_address, upnp_port_unavailable, upnp_failed
+             * @description upnp_not_found, upnp_no_public_address, upnp_port_unavailable, upnp_port_refused, upnp_failed
              */
             error_code: string | null;
             /** Error Message */

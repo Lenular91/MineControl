@@ -25,6 +25,8 @@ const HELP: Record<string, string> = {
     "Votre connexion n'a pas d'adresse publique (connexion partagée, 4G/5G) : vos amis ne peuvent pas vous rejoindre directement.",
   upnp_port_unavailable:
     "Les ports proches sont déjà utilisés sur la box : libérez-en un ou changez le port du serveur, puis redémarrez-le.",
+  upnp_port_refused:
+    "Chez Free, demandez une « IP fullstack » (gratuite) dans votre espace abonné, redémarrez la box, puis redémarrez le serveur. Ailleurs, vérifiez que l'UPnP de la box autorise ce port.",
   upnp_failed: "La box a refusé l'ouverture. Redémarrez le serveur pour réessayer.",
 };
 

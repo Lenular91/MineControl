@@ -366,18 +366,30 @@ class Igd:
 
     def open_port(self, internal_port: int, description: str) -> int:
         """Map the first usable external port from ``internal_port`` on; returns it."""
+        taken = False  # by another device: the next ports are worth trying
         for external in range(internal_port, min(internal_port + PORT_ATTEMPTS, 65536)):
             owner = self.mapping_owner(external)
             if owner is not None and not (
                 owner.internal_client == self.gateway.local_ip
                 and owner.internal_port == internal_port
             ):
+                taken = True
                 continue  # another device, or another of this PC's ports
             try:
                 self.add(external, internal_port, description, LEASE_SECONDS)
             except _SoapFaultError:
-                continue  # taken in the meantime
+                continue  # taken in the meantime, or refused (see below)
             return external
+        if not taken:
+            # Free ports refused one after another: the box only allows some
+            # ports, as a Freebox does on a shared IPv4 (a range per line).
+            raise UpnpError(
+                "upnp_port_refused",
+                "La box refuse d'ouvrir ces ports alors qu'ils sont libres. Chez Free, "
+                "une adresse IPv4 partagée n'autorise qu'une plage de ports : demandez "
+                "une « IP fullstack » (gratuite) dans votre espace abonné, puis "
+                "redémarrez la box.",
+            )
         raise UpnpError(
             "upnp_port_unavailable",
             "Les ports proches de celui du serveur sont déjà utilisés sur la box.",

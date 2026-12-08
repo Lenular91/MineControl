@@ -62,6 +62,7 @@ class FakeBox:
         self.external_ip = external_ip
         self.mappings: dict[int, dict[str, object]] = {}
         self.requests: list[tuple[str, dict[str, str]]] = []
+        self.allowed: range | None = None  # ports this line may use (shared IPv4)
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         action = request.headers["SOAPAction"].strip('"').split("#")[1]
@@ -73,6 +74,8 @@ class FakeBox:
             )
         if action == "AddPortMapping":
             port = int(args["NewExternalPort"])
+            if self.allowed is not None and port not in self.allowed:
+                return _fault(718)  # what a Freebox answers outside its port range
             current = self.mappings.get(port)
             if current and current["NewInternalClient"] != args["NewInternalClient"]:
                 return _fault(718)
@@ -211,6 +214,33 @@ def test_no_free_port() -> None:
         }
     with pytest.raises(UpnpError) as raised:
         box.igd().open_port(25565, "MineControl abcdef12")
+    assert raised.value.code == "upnp_port_unavailable"
+
+
+def test_free_port_refused_by_the_box() -> None:
+    """Shared IPv4 (Free): free ports outside the line's range are refused with 718."""
+    box = FakeBox()
+    box.allowed = range(40000, 50000)
+
+    with pytest.raises(UpnpError) as raised:
+        box.igd().open_port(25565, "MineControl abcdef12")
+
+    assert raised.value.code == "upnp_port_refused"
+    assert "IP fullstack" in raised.value.message
+
+
+def test_refused_and_taken_ports_mean_taken() -> None:
+    box = FakeBox()
+    box.allowed = range(25565, 25566)
+    box.mappings[25565] = {
+        "NewInternalClient": "192.168.1.50",
+        "NewInternalPort": "25565",
+        "NewPortMappingDescription": "Console",
+    }
+
+    with pytest.raises(UpnpError) as raised:
+        box.igd().open_port(25565, "MineControl abcdef12")
+
     assert raised.value.code == "upnp_port_unavailable"
 
 

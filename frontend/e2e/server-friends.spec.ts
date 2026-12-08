@@ -156,6 +156,15 @@ test("no public address: friends cannot join directly", async ({ page }) => {
   await expect(card(page).getByText(/vos amis ne peuvent pas vous rejoindre directement/)).toBeVisible();
 });
 
+test("free ports refused by the box: the Free fullstack IP is suggested", async ({ page }) => {
+  await mockBackend(page, {
+    friends: [{ ...OPEN, state: "failed", address: null, external_port: null, error_code: "upnp_port_refused", error_message: "La box refuse d'ouvrir ces ports alors qu'ils sont libres." }],
+  });
+  await page.goto(`/servers/${ID}`);
+
+  await expect(card(page).getByText(/demandez une « IP fullstack » \(gratuite\) dans votre espace abonné, redémarrez la box/)).toBeVisible();
+});
+
 test("stopped server: the address comes at its start", async ({ page }) => {
   await mockBackend(page, { friends: [{ ...CLOSED, open_to_friends: true }], server: { running: false, status: "stopped", process: null } });
   await page.goto(`/servers/${ID}`);

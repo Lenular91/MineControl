@@ -20,7 +20,10 @@ class FriendsResponse(BaseModel):
     )
     external_port: int | None
     error_code: str | None = Field(
-        description="upnp_not_found, upnp_no_public_address, upnp_port_unavailable, upnp_failed"
+        description=(
+            "upnp_not_found, upnp_no_public_address, upnp_port_unavailable, "
+            "upnp_port_refused, upnp_failed"
+        )
     )
     error_message: str | None
 
