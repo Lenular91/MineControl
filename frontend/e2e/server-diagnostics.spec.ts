@@ -229,7 +229,7 @@ test("on a phone, the server page fits: state first, every tab in sight", async 
   expect(cardBox && tilesBox && cardBox.y < tilesBox.y).toBe(true);
 
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
-  await expect(tabs).toHaveCount(8);
+  await expect(tabs).toHaveCount(9);
   for (const tab of await tabs.all()) {
     const box = await tab.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);

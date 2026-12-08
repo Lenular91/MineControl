@@ -42,10 +42,13 @@ function entryKey(entry: CatalogEntry): string {
 function PluginCard({
   entry,
   installed,
+  worldgen,
   onVersions,
 }: {
   entry: CatalogEntry;
   installed: boolean;
+  /** Datapacks: whether it changes how the world is generated. */
+  worldgen: boolean;
   onVersions: () => void;
 }) {
   return (
@@ -64,6 +67,11 @@ function PluginCard({
           </div>
           {entry.author && <p className="truncate text-xs text-muted-foreground">par {entry.author}</p>}
           <PlayersBadge side={entry.players} className="mt-1" />
+          {worldgen && (
+            <Badge variant="outline" className="mt-1 border-primary/40 text-primary">
+              Génération du monde
+            </Badge>
+          )}
         </div>
       </div>
       <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">
@@ -199,6 +207,7 @@ export function PluginCatalog({ addon, serverId, installed, pending, onInstall }
                 key={entryKey(entry)}
                 entry={entry}
                 installed={isInstalled(entry)}
+                worldgen={addon.kind === "datapacks" && entry.worldgen}
                 onVersions={() => {
                   setOpened(entry);
                 }}
