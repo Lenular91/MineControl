@@ -1124,6 +1124,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Records, totals and ranking of the server's players for a period */
+        get: operations["server_stats_api_v1_servers__server_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/stats/players/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every statistic of one player for a period, with French names */
+        get: operations["player_stats_api_v1_servers__server_id__stats_players__uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/versions": {
         parameters: {
             query?: never;
@@ -1694,6 +1728,19 @@ export interface components {
              * @description Restarts allowed in 10 min before giving up
              */
             max_attempts: number;
+        };
+        /** DailyPlayModel */
+        DailyPlayModel: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Ticks
+             * @description Time played that day, in ticks
+             */
+            ticks: number;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -2573,6 +2620,11 @@ export interface components {
              */
             builds: number;
         };
+        /**
+         * NoStatsReason
+         * @enum {string}
+         */
+        NoStatsReason: "no_players" | "version_too_old";
         /** OperatingSystemInfo */
         OperatingSystemInfo: {
             /**
@@ -2649,6 +2701,11 @@ export interface components {
             password: string;
         };
         /**
+         * Period
+         * @enum {string}
+         */
+        Period: "total" | "month" | "week";
+        /**
          * PlayerAction
          * @enum {string}
          */
@@ -2681,11 +2738,51 @@ export interface components {
             applied: boolean;
             players: components["schemas"]["ServerPlayersResponse"];
         };
+        /** PlayerLineModel */
+        PlayerLineModel: {
+            /** Uuid */
+            uuid: string;
+            /** Name */
+            name: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             * @description Last time Minecraft wrote the player's figures
+             */
+            last_seen: string;
+            summary: components["schemas"]["SummaryModel"];
+        };
         /**
          * PlayerSource
          * @enum {string}
          */
         PlayerSource: "msmp" | "console";
+        /** PlayerStatsResponse */
+        PlayerStatsResponse: {
+            /** Uuid */
+            uuid: string;
+            /** Name */
+            name: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             * @description Last time Minecraft wrote the player's figures
+             */
+            last_seen: string;
+            summary: components["schemas"]["SummaryModel"];
+            period: components["schemas"]["Period"];
+            /** History Since */
+            history_since: string | null;
+            /** Names Ready */
+            names_ready: boolean;
+            /** Categories */
+            categories: components["schemas"]["StatCategoryModel"][];
+            /**
+             * Daily Play
+             * @description The last 30 days of history
+             */
+            daily_play: components["schemas"]["DailyPlayModel"][];
+        };
         /** PlayersResponse */
         PlayersResponse: {
             /** @description msmp: exact; console: estimated from the console */
@@ -3088,6 +3185,21 @@ export interface components {
             lagging: boolean;
             /** Items */
             items: components["schemas"]["RecommendationResponse"][];
+        };
+        /**
+         * RecordKind
+         * @enum {string}
+         */
+        RecordKind: "play_time" | "deaths" | "blocks_mined" | "mobs_killed" | "distance" | "diamonds";
+        /** RecordModel */
+        RecordModel: {
+            kind: components["schemas"]["RecordKind"];
+            /** Player Uuid */
+            player_uuid: string;
+            /** Player Name */
+            player_name: string;
+            /** Value */
+            value: number;
         };
         /**
          * ReliabilityRequest
@@ -3537,6 +3649,35 @@ export interface components {
          * @enum {string}
          */
         ServerSoftware: "vanilla" | "paper" | "fabric" | "neoforge" | "forge";
+        /** ServerStatsResponse */
+        ServerStatsResponse: {
+            period: components["schemas"]["Period"];
+            /**
+             * History Since
+             * @description The period counts only from then: MineControl's history is shorter
+             */
+            history_since: string | null;
+            /**
+             * Names Ready
+             * @description French names loaded (else readable ids)
+             */
+            names_ready: boolean;
+            /**
+             * Skipped
+             * @description Statistics files that could not be read
+             */
+            skipped: number;
+            /** @description Why there is nothing to show */
+            reason: components["schemas"]["NoStatsReason"] | null;
+            totals: components["schemas"]["SummaryModel"];
+            /**
+             * Records
+             * @description Never awarded at zero
+             */
+            records: components["schemas"]["RecordModel"][];
+            /** Players */
+            players: components["schemas"]["PlayerLineModel"][];
+        };
         /**
          * ServerStatus
          * @enum {string}
@@ -3586,11 +3727,69 @@ export interface components {
              */
             stale: boolean;
         };
+        /** StatCategoryModel */
+        StatCategoryModel: {
+            /**
+             * Category
+             * @example minecraft:mined
+             */
+            category: string;
+            /**
+             * Items
+             * @description Largest first
+             */
+            items: components["schemas"]["StatItemModel"][];
+        };
+        /** StatItemModel */
+        StatItemModel: {
+            /**
+             * Id
+             * @example minecraft:stone
+             */
+            id: string;
+            /**
+             * Label
+             * @example Pierre
+             */
+            label: string;
+            /**
+             * Translated
+             * @description false: name made from the id
+             */
+            translated: boolean;
+            /** Value */
+            value: number;
+            unit: components["schemas"]["Unit"];
+        };
         /**
          * StopReason
          * @enum {string}
          */
         StopReason: "requested" | "backend_shutdown" | "crashed" | "killed" | "orphan_stopped" | "lost";
+        /** SummaryModel */
+        SummaryModel: {
+            /**
+             * Play Ticks
+             * @description Time played, in ticks (20 a second)
+             */
+            play_ticks: number;
+            /** Deaths */
+            deaths: number;
+            /** Mobs Killed */
+            mobs_killed: number;
+            /** Blocks Mined */
+            blocks_mined: number;
+            /**
+             * Distance Cm
+             * @description All the ways of moving, in centimetres
+             */
+            distance_cm: number;
+            /**
+             * Diamonds
+             * @description Diamond ore mined (deepslate included)
+             */
+            diamonds: number;
+        };
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -3673,6 +3872,11 @@ export interface components {
              */
             measured_at: string;
         };
+        /**
+         * Unit
+         * @enum {string}
+         */
+        Unit: "count" | "ticks" | "cm";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -9340,6 +9544,150 @@ export interface operations {
             };
             /** @description firewall_failed */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_stats_api_v1_servers__server_id__stats_get: {
+        parameters: {
+            query?: {
+                /** @description total, month (since the 1st) or week (since Monday) */
+                period?: components["schemas"]["Period"];
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    player_stats_api_v1_servers__server_id__stats_players__uuid__get: {
+        parameters: {
+            query?: {
+                /** @description total, month (since the 1st) or week (since Monday) */
+                period?: components["schemas"]["Period"];
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Player UUID */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerStatsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, player_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

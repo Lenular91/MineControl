@@ -49,6 +49,7 @@ from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
 from minecontrol.services.stat_history import StatHistory
+from minecontrol.services.stat_names import StatNames
 from minecontrol.services.system_info import SystemInfoService
 from minecontrol.services.tps import TpsReadings
 
@@ -148,6 +149,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.processes.exit_listeners.append(app.state.stat_history.on_exit)
     app.state.stat_history.start()  # snapshots what was played since the last launch
+    # French names of statistics, loaded in the background when first asked.
+    app.state.stat_names = StatNames(
+        app.state.remote,
+        lambda version_id: MojangCatalog(app.state.remote).version(version_id).asset_index,
+    )
     player_probe = PlayerProbe(layout, console_players)
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
