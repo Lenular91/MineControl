@@ -296,3 +296,20 @@ test("filters the catalogue by loader and shows each pack's loaders", async ({ p
   await expect(forge).toBeVisible();
   await expect.poll(() => mocks.searchedLoaders.at(-1)).toBe("forge");
 });
+
+test("a Forge modpack waits for its Java, which Forge's installer runs on", async ({ page }) => {
+  await mockBackend(page);
+  await page.route("**/api/v1/catalog/versions/*", (route) =>
+    route.fulfill({ json: { ...DETAIL, java: { required: 25, recommended: 25, runtime_id: null } } }),
+  );
+  await page.route("**/api/v1/modpacks/catalog/*/versions/*/download", (route) =>
+    route.fulfill({ status: 201, json: preview({ loader: "forge", loader_version: "66.1.10" }) }),
+  );
+  await page.goto("/servers/new/modpack");
+  await page.getByRole("listitem", { name: "Fabulously Optimized" }).getByRole("button", { name: "Versions" }).click();
+  await page.getByRole("button", { name: "Choisir la version 15.0.0" }).click();
+
+  await expect(page.getByLabel("Contenu du modpack")).toContainText("Forge 66.1.10");
+  await expect(page.getByText(/installateur de Forge/)).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+});

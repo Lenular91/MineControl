@@ -878,11 +878,16 @@ export function useModpackSearch(params: ModpackSearchParams) {
   });
 }
 
-export function useModpackVersions(projectId: string | null) {
+/** A pack's versions; ``loader`` keeps only that loader's (a server's update). */
+export function useModpackVersions(projectId: string | null, loader: ModpackLoader | null = null) {
+  const query = loader ? `?loader=${loader}` : "";
   return useQuery({
-    queryKey: ["modpack-versions", projectId],
+    queryKey: ["modpack-versions", projectId, loader],
     queryFn: ({ signal }) =>
-      getJson<ModpackVersions>(`/api/v1/modpacks/catalog/${encodeURIComponent(projectId ?? "")}/versions`, signal),
+      getJson<ModpackVersions>(
+        `/api/v1/modpacks/catalog/${encodeURIComponent(projectId ?? "")}/versions${query}`,
+        signal,
+      ),
     enabled: projectId !== null,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,

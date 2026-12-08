@@ -5,14 +5,16 @@ import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { JavaStatus } from "@/features/servers/create/JavaStatus";
+import { javaNeededToInstall } from "@/features/servers/create/form";
 import { formatBytes } from "@/lib/format";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 /** What the chosen pack holds, before anything is created. */
 export function ModpackSummary({ preview, onChange }: { preview: ModpackPreview; onChange: () => void }) {
   const detail = useCatalogVersion(preview.minecraft_version);
   const rows: [string, string][] = [
     ["Minecraft", preview.minecraft_version],
-    ["Loader", `Fabric ${preview.loader_version}`],
+    ["Loader", `${SOFTWARE_LABELS[preview.loader]} ${preview.loader_version}`],
     ["Mods et fichiers téléchargés", `${String(preview.files)} (${formatBytes(preview.download_bytes)})`],
     ["Réglages du pack", `${String(preview.overrides)} fichier${preview.overrides > 1 ? "s" : ""}`],
   ];
@@ -76,7 +78,10 @@ export function ModpackSummary({ preview, onChange }: { preview: ModpackPreview;
       </Notice>
 
       {detail.data ? (
-        <JavaStatus java={detail.data.java} />
+        <JavaStatus
+          java={detail.data.java}
+          installerOf={javaNeededToInstall(preview.loader) ? SOFTWARE_LABELS[preview.loader] : undefined}
+        />
       ) : detail.isPending ? (
         <Skeleton className="h-10" aria-label="Chargement" />
       ) : null}

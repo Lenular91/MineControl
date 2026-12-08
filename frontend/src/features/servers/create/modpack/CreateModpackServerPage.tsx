@@ -32,7 +32,9 @@ import {
   type Context,
   type ServerForm,
   type SettingsField,
+  javaNeededToInstall,
 } from "@/features/servers/create/form";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 const STEPS = ["Modpack", "Réglages", "Confirmation", "Installation"] as const;
 type Step = 0 | 1 | 2;
@@ -46,7 +48,7 @@ function packForm(preview: ModpackPreview, context: Context): ServerForm {
   const max = Math.max(form.memoryMaxMb, Math.min(PACK_MEMORY_MB, half));
   return {
     ...form,
-    software: "fabric",
+    software: preview.loader, // Fabric, NeoForge or Forge: the pack's
     fabricApi: false, // the pack brings its own
     memoryMinMb: Math.max(MIN_MEMORY_MB, Math.min(2048, max)),
     memoryMaxMb: max,
@@ -98,7 +100,10 @@ function Wizard({ context }: { context: Context }) {
 
   const errors = form ? validateSettings(form, context) : {};
   const settingsValid = Object.keys(errors).length === 0;
-  const javaReady = detail.data?.java.recommended != null;
+  // NeoForge's and Forge's installers run on the server's Java: it must be installed first.
+  const java = detail.data?.java;
+  const javaReady =
+    java?.recommended != null && !(preview && javaNeededToInstall(preview.loader) && java.runtime_id === null);
 
   const choose = (chosen: ModpackPreview | null) => {
     setPreview(chosen);
@@ -121,7 +126,8 @@ function Wizard({ context }: { context: Context }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            MineControl installe Fabric, puis télécharge et vérifie chaque mod du modpack.
+            MineControl installe {SOFTWARE_LABELS[created.software]}, puis télécharge et vérifie chaque mod du
+            modpack.
           </p>
           <InstallStep server={created} />
         </CardContent>
@@ -277,7 +283,7 @@ export function CreateModpackServerPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="Nouveau serveur"
-        description="Un serveur Fabric fait d'un modpack Modrinth : chaque fichier est vérifié par son empreinte."
+        description="Un serveur Fabric, NeoForge ou Forge fait d'un modpack Modrinth : chaque fichier est vérifié par son empreinte."
         back={{ to: "/servers", label: "Serveurs" }}
       />
       <CreateModeSwitch />

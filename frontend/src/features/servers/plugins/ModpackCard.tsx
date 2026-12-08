@@ -25,8 +25,9 @@ import { ModpackImport } from "@/features/servers/create/modpack/ModpackImport";
 import { ModpackVersionsDialog } from "@/features/servers/create/modpack/ModpackVersionsDialog";
 import { ModpackUpdateDialog } from "@/features/servers/plugins/ModpackUpdateDialog";
 import { formatBytes } from "@/lib/format";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
-function Facts({ modpack }: { modpack: ServerModpack }) {
+function Facts({ server, modpack }: { server: ServerItem; modpack: ServerModpack }) {
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -39,7 +40,7 @@ function Facts({ modpack }: { modpack: ServerModpack }) {
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Minecraft {modpack.minecraft_version} · Fabric loader {modpack.loader_version} · {String(modpack.files)}{" "}
+        Minecraft {modpack.minecraft_version} · {SOFTWARE_LABELS[server.software]} {modpack.loader_version} · {String(modpack.files)}{" "}
         fichier{modpack.files > 1 ? "s" : ""} téléchargé{modpack.files > 1 ? "s" : ""}
         {modpack.overrides > 0 && `, ${String(modpack.overrides)} fourni${modpack.overrides > 1 ? "s" : ""} par le pack`}
       </p>
@@ -100,7 +101,7 @@ function PlayersPack({ modpack }: { modpack: ServerModpack }) {
   );
 }
 
-/** The pack a Fabric server was made from: what it is, the players' copy, and its update. */
+/** The pack a Fabric, NeoForge or Forge server was made from: what it is, the players' copy, and its update. */
 export function ModpackCard({ server }: { server: ServerItem }) {
   const modpack = useServerModpack(server.id);
   if (modpack.isPending || modpack.data === null) return null;
@@ -226,12 +227,13 @@ function ModpackDetails({ server, modpack }: { server: ServerItem; modpack: Serv
 
   return (
     <div className="space-y-4">
-      <Facts modpack={modpack} />
+      <Facts server={server} modpack={modpack} />
       <PlayersPack modpack={modpack} />
       {updateArea}
       {choosing && modpack.origin === "modrinth" && modpack.project_id && (
         <ModpackVersionsDialog
           project={{ project_id: modpack.project_id, name: modpack.name, icon_url: null, page_url: modpack.page_url ?? "" }}
+          loader={server.software === "paper" || server.software === "vanilla" ? undefined : server.software}
           description="Les plus récentes d'abord. Choisissez la version vers laquelle mettre à jour ; rien n'est changé avant votre accord."
           currentVersion={modpack.version_id}
           pendingVersion={download.isPending ? download.variables.versionId : null}
@@ -247,6 +249,7 @@ function ModpackDetails({ server, modpack }: { server: ServerItem; modpack: Serv
       {preview && (
         <ModpackUpdateDialog
           name={modpack.name}
+          software={server.software}
           plan={plan.data}
           planError={plan.error}
           starting={update.isPending}

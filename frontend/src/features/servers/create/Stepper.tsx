@@ -35,7 +35,7 @@ export function Stepper({ steps, current }: { steps: readonly string[]; current:
 
 const MODES = [
   { to: "/servers/new", label: "Serveur classique", hint: "Vanilla, Paper, Fabric, NeoForge ou Forge", icon: Server },
-  { to: "/servers/new/modpack", label: "Depuis un modpack", hint: "Un pack Fabric de Modrinth", icon: Package },
+  { to: "/servers/new/modpack", label: "Depuis un modpack", hint: "Un pack Fabric, NeoForge ou Forge de Modrinth", icon: Package },
 ] as const;
 
 /** How the new server is made: chosen piece by piece, or from a ready-made modpack. */

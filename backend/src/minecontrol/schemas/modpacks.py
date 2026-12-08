@@ -14,6 +14,7 @@ from minecontrol.db.models import (
     JvmProfile,
     ModpackOrigin,
     ServerModpack,
+    ServerSoftware,
 )
 from minecontrol.services.modpack_catalog import (
     ModpackLoader,
@@ -39,7 +40,7 @@ class ModpackPreviewResponse(BaseModel):
     version: str
     summary: str | None
     minecraft_version: str
-    loader: str = Field(description="fabric, neoforge or forge: the server it makes")
+    loader: ServerSoftware = Field(description="fabric, neoforge or forge: the server it makes")
     loader_version: str
     files: int = Field(description="Files downloaded for the server")
     download_bytes: int
@@ -59,7 +60,7 @@ class ModpackPreviewResponse(BaseModel):
             version=pack.version,
             summary=pack.summary,
             minecraft_version=pack.minecraft,
-            loader=pack.software.value,
+            loader=pack.software,
             loader_version=pack.loader_version,
             files=len(pack.files),
             download_bytes=pack.download_bytes,

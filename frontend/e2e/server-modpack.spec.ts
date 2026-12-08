@@ -228,7 +228,7 @@ test("shows the server's modpack, its players' pack and the mods it put there", 
   await page.goto(`/servers/${ID}?onglet=mods`);
 
   await expect(page.getByText("Fabulously Optimized", { exact: true })).toBeVisible();
-  await expect(page.getByText("Minecraft 1.21.4 · Fabric loader 0.16.10", { exact: false })).toBeVisible();
+  await expect(page.getByText("Minecraft 1.21.4 · Fabric 0.16.10", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Page sur Modrinth" })).toHaveAttribute("href", MODPACK.page_url);
   await expect(page.getByRole("link", { name: "Cette version" })).toHaveAttribute("href", MODPACK.version_url);
   const pack = page.getByRole("link", { name: "Télécharger le pack (60,0 Ko)" });
@@ -249,7 +249,7 @@ test("updates the modpack after showing what changes", async ({ page }) => {
   await versions.getByRole("button", { name: "Choisir la version 6.5.0" }).click();
 
   const plan = page.getByRole("dialog", { name: "Mettre à jour Fabulously Optimized" });
-  await expect(plan.getByText("Fabric loader 0.16.10 → 0.16.14", { exact: false })).toBeVisible();
+  await expect(plan.getByText("Fabric 0.16.10 → 0.16.14", { exact: false })).toBeVisible();
   await expect(plan.getByRole("list", { name: "Ajoutés" })).toContainText("mods/entityculling.jar");
   await expect(plan.getByRole("list", { name: "Mis à jour" })).toContainText("mods/sodium-0.6.jar");
   await expect(plan.getByRole("list", { name: "Retirés" })).toContainText("mods/old.jar");
@@ -297,4 +297,22 @@ test("a server made without a modpack has no modpack card", async ({ page }) => 
   await expect(page.getByRole("list", { name: "Mods installés" })).toBeVisible();
   await expect(page.getByText("Pour les joueurs")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mettre à jour le modpack…" })).toHaveCount(0);
+});
+
+test("a Forge server shows its modpack, and its update runs Forge's installer again", async ({ page }) => {
+  await mockBackend(page, { ...SERVER, software: "forge", loader_version: "0.16.10" });
+  await page.goto(`/servers/${ID}?onglet=mods`);
+
+  await expect(page.getByText("Minecraft 1.21.4 · Forge 0.16.10", { exact: false })).toBeVisible();
+  const versionsRequest = page.waitForRequest((request) => request.url().includes("/versions?loader=forge"));
+  await page.getByRole("button", { name: "Mettre à jour le modpack…" }).click();
+  await versionsRequest;
+  await page
+    .getByRole("dialog", { name: "Versions de Fabulously Optimized" })
+    .getByRole("button", { name: "Choisir la version 6.5.0" })
+    .click();
+
+  const plan = page.getByRole("dialog", { name: "Mettre à jour Fabulously Optimized" });
+  await expect(plan.getByText("Forge 0.16.10 → 0.16.14", { exact: false })).toBeVisible();
+  await expect(plan.getByText("L'installateur officiel de Forge sera relancé pour la version 0.16.14")).toBeVisible();
 });

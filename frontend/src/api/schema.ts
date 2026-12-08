@@ -2165,11 +2165,8 @@ export interface components {
             summary: string | null;
             /** Minecraft Version */
             minecraft_version: string;
-            /**
-             * Loader
-             * @description fabric, neoforge or forge: the server it makes
-             */
-            loader: string;
+            /** @description fabric, neoforge or forge: the server it makes */
+            loader: components["schemas"]["ServerSoftware"];
             /** Loader Version */
             loader_version: string;
             /**
