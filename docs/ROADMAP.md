@@ -149,4 +149,11 @@
   - [x] 6. Forge dans l'assistant de création, Java installé d'abord
   - [x] 7. Onglet Mods des serveurs Forge
   - [x] 8. Documentation et ADR 0027
-- [ ] Plus tard : modpacks NeoForge et Forge, Forge avant 1.13
+- [x] **Phase 21 : Modpacks NeoForge et Forge** (branche `phase-21/loader-modpacks`) ([ADR 0028](adr/0028-modpacks-neoforge-et-forge.md))
+  - [x] 1. Lecture des packs NeoForge et Forge, fichiers des installateurs protégés
+  - [x] 2. Création et installation au loader exact du pack, publié et vérifié
+  - [x] 3. Mises à jour : changement de loader refusé, installateur relancé pour une nouvelle version
+  - [x] 4. Catalogue Modrinth des modpacks Fabric, NeoForge et Forge, filtre par loader
+  - [x] 5. Interface : loader du pack, Java attendu, carte Modpack sur les serveurs NeoForge et Forge
+  - [x] 6. Essai réel, documentation et ADR 0028
+- [ ] Plus tard : Forge avant 1.13

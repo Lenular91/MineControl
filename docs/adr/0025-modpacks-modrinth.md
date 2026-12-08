@@ -4,6 +4,8 @@
 - **Précise** : [ADR 0024](0024-serveurs-fabric-et-mods.md) (serveurs Fabric
   et mods), [ADR 0014](0014-creation-et-cycle-de-vie-des-serveurs.md)
   (création et installation) et [ADR 0018](0018-sauvegardes.md) (sauvegardes)
+- **Précisée par** : [ADR 0028](0028-modpacks-neoforge-et-forge.md) (modpacks
+  NeoForge et Forge)
 
 ## Contexte
 

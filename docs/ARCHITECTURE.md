@@ -116,13 +116,13 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/mods/players` | ce que chaque mod installé demande aux joueurs (Modrinth interrogé une fois, `environment: server` du jar) ; `error_code` si Modrinth ne répond pas |
 | `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions compatibles avec le loader du serveur (404 `mod_project_not_found`) |
 | `POST /api/v1/servers/{id}/mods/install`, `GET /mods/updates`, `POST /mods/update` | comme les plugins, codes `mod_*` ; un mod réservé aux joueurs est refusé (422 `mod_client_only`) |
-| `GET /api/v1/modpacks/catalog?query=&offset=&sort=` | modpacks Fabric de Modrinth, sans ceux réservés aux joueurs ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
-| `GET /api/v1/modpacks/catalog/{projet}/versions` | versions Fabric d'un modpack ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
+| `GET /api/v1/modpacks/catalog?query=&loader=&offset=&sort=` | modpacks Fabric, NeoForge et Forge de Modrinth (ou d'un `loader`), sans ceux réservés aux joueurs ; `loaders` de chaque projet ([ADR 0025](adr/0025-modpacks-modrinth.md), [ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)) |
+| `GET /api/v1/modpacks/catalog/{projet}/versions?loader=` | versions d'un modpack, avec leurs `loaders` ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
 | `POST /api/v1/modpacks/catalog/{projet}/versions/{version}/download` | télécharge la version (sha512), la lit et montre ce qu'elle contient |
-| `POST /api/v1/modpacks/uploads?name=`, `DELETE /modpacks/uploads/{id}` | envoi d'un `.mrpack` (corps brut) lu et vérifié ; oubli d'un pack non utilisé |
-| `POST /api/v1/servers/modpack` | crée un serveur Fabric depuis un pack reçu, au loader exact du pack ; `accept_eula` jamais vrai par défaut |
+| `POST /api/v1/modpacks/uploads?name=`, `DELETE /modpacks/uploads/{id}` | envoi d'un `.mrpack` (corps brut) lu et vérifié, version du loader publiée (404 `*_build_not_found`) ; oubli d'un pack non utilisé |
+| `POST /api/v1/servers/modpack` | crée un serveur Fabric, NeoForge ou Forge depuis un pack reçu, à la version exacte du loader du pack ; `accept_eula` jamais vrai par défaut |
 | `GET /api/v1/servers/{id}/modpack`, `GET /modpack/file` | le modpack du serveur (404 `server_has_no_modpack`) et son `.mrpack` pour les joueurs |
-| `POST /api/v1/servers/{id}/modpack/plan`, `POST /modpack/update` | ce que changerait une mise à jour, sans rien écrire ; mise à jour en arrière-plan après une sauvegarde, suivie comme une installation (422 `modpack_other_pack`, `modpack_minecraft_change` ; 409 `server_running`) |
+| `POST /api/v1/servers/{id}/modpack/plan`, `POST /modpack/update` | ce que changerait une mise à jour, sans rien écrire ; mise à jour en arrière-plan après une sauvegarde, suivie comme une installation (422 `modpack_other_pack`, `modpack_minecraft_change`, `modpack_loader_change`, `java_not_installed` ; 409 `server_running`) |
 | `WS /ws/servers/{id}/console?run=&after=` | sortie du serveur en direct, en lecture seule ; `run` et `after` pour reprendre après une coupure |
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `fabric_only`, `neoforge_only`, `forge_only`, `search` ; `refresh` ignore le cache |
@@ -206,10 +206,10 @@ fermeture du client HTTP.
 | `services/server_creation.py` | vérifie une création auprès du catalogue et choisit la LTS Java |
 | `services/server_installs.py` | `ServerInstaller` : installations en arrière-plan (2 au plus), progression en mémoire ; Fabric API pour un nouveau serveur Fabric ; installateur de NeoForge ou de Forge (phase `running_installer`) |
 | `services/fabric_api.py` | Fabric API depuis Modrinth, vérifiée, pendant l'installation d'un serveur Fabric ; un échec ne bloque pas le serveur |
-| `services/modpacks.py` | lecture et vérification d'un `.mrpack` sans rien écrire : Fabric seul, hôtes autorisés, chemins sûrs, fichiers de MineControl protégés, tailles bornées ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
-| `services/modpack_catalog.py` | `ModpackCatalog` : modpacks Fabric de Modrinth, versions, `.mrpack` vérifiable ; rien en cache |
-| `services/modpack_installs.py` | packs reçus (`cache/uploads`, provenance notée), création d'un serveur depuis un pack, pose des fichiers vérifiés, fusion prudente de `server.properties` |
-| `services/modpack_updates.py` | plan de mise à jour (pack installé, nouveau pack, disque) et application après vérification de tous les nouveaux fichiers ; changements de l'utilisateur gardés |
+| `services/modpacks.py` | lecture et vérification d'un `.mrpack` sans rien écrire : loader (Fabric, NeoForge, Forge 1.13+) et sa version, hôtes autorisés, chemins sûrs, fichiers de MineControl et des installateurs protégés, tailles bornées ([ADR 0025](adr/0025-modpacks-modrinth.md), [ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)) |
+| `services/modpack_catalog.py` | `ModpackCatalog` : modpacks Fabric, NeoForge et Forge de Modrinth (filtre par loader), versions, `.mrpack` vérifiable ; rien en cache |
+| `services/modpack_installs.py` | packs reçus (`cache/uploads`, provenance notée), version du loader publiée (`check_pack_loader`), création d'un serveur depuis un pack, pose des fichiers vérifiés, fusion prudente de `server.properties` |
+| `services/modpack_updates.py` | plan de mise à jour (pack installé, nouveau pack, disque), même loader exigé, et application après vérification de tous les nouveaux fichiers ; changements de l'utilisateur gardés |
 | `services/server_properties.py` | `server.properties` (clés de MineControl seulement, ASCII) et `eula.txt` |
 | `services/server_management.py` | modification, acceptation de l'EULA, suppression confirmée |
 | `services/log4shell.py` | protections Log4Shell de Mojang pour les versions Vanilla vulnérables |
@@ -292,9 +292,13 @@ loaders a l'onglet Mods à la place de l'onglet Plugins.
 
 Un serveur peut aussi être créé depuis un modpack Modrinth
 ([ADR 0025](adr/0025-modpacks-modrinth.md)) : le `.mrpack` est lu et vérifié
-avant tout, puis gardé dans `modpacks/`. Sa mise à jour passe par
+avant tout, puis gardé dans `modpacks/`. Le pack donne le loader du serveur
+(Fabric, NeoForge ou Forge) et sa version exacte
+([ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)). Sa mise à jour passe par
 l'installeur : sauvegarde, téléchargement vérifié de tout le nouveau pack,
-puis écriture des seuls fichiers que l'utilisateur n'a pas changés.
+nouvelle version du loader si besoin (installateur officiel relancé pour
+NeoForge et Forge), puis écriture des seuls fichiers que l'utilisateur n'a pas
+changés.
 
 ## Données utilisateur
 
@@ -354,7 +358,9 @@ pointent hors du dossier autorisé.
   plus). Les mods suivent les mêmes règles, avec Modrinth seul. Un modpack
   ne télécharge que depuis les hôtes du format `.mrpack` (`cdn.modrinth.com`,
   GitHub, GitLab), chaque fichier vérifié par son sha512 ; il n'écrit jamais
-  les fichiers de MineControl ni les clés réseau de `server.properties`. L'interface
+  les fichiers de MineControl, ni ceux des installateurs (`run.bat`,
+  `user_jvm_args.txt`, jars de Forge et NeoForge), ni les clés réseau de
+  `server.properties`. L'interface
   ne charge d'images que depuis ces CDN, sans dire quelle page les demande.
 - Rien de ce qui est téléchargé ou détecté n'est exécuté par MineControl à
   l'installation, sauf l'installateur officiel de NeoForge ou de Forge :
@@ -403,8 +409,9 @@ pointent hors du dossier autorisé.
 - **Serveurs** : assistant de création en trois étapes (`/servers/new` :
   version, réglages, confirmation avec l'EULA), ou depuis un modpack
   (`/servers/new/modpack` : catalogue ou fichier `.mrpack`), puis suivi de
-  l'installation. L'onglet Mods d'un serveur de modpack commence par sa
-  carte Modpack (pack des joueurs, mise à jour avec son plan).
+  l'installation ; pour un pack NeoForge ou Forge, l'assistant attend le Java
+  du serveur. L'onglet Mods d'un serveur de modpack (Fabric, NeoForge ou Forge)
+  commence par sa carte Modpack (pack des joueurs, mise à jour avec son plan).
   Chaque carte de `/servers` montre l'état réel et les seules actions possibles
   à ce moment. La page d'un serveur (`/servers/{id}`) montre sa console en
   direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une
