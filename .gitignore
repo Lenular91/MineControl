@@ -20,6 +20,8 @@ htmlcov/
 *.egg-info/
 /backend/build/
 /backend/dist/
+/installer/cache/
+/installer/build/
 # uv.lock and .python-version ARE committed (reproducible environment).
 
 # --- Node / frontend ---------------------------------------------------------

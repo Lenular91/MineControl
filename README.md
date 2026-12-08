@@ -3,7 +3,33 @@
 Application web locale pour créer, lancer, administrer et surveiller des
 serveurs Minecraft sur Windows 11, depuis une interface centralisée.
 
-## Démarrer
+## Installer MineControl
+
+Téléchargez `MineControl-Setup-<version>.exe` et lancez-le. L'installateur
+n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur »,
+cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
+
+MineControl tourne ensuite en arrière-plan, avec une icône près de l'horloge :
+« Ouvrir MineControl », « Démarrer avec Windows » (désactivé par défaut) et
+« Quitter », qui arrête d'abord proprement vos serveurs. Vos serveurs, mondes
+et sauvegardes restent dans `%LOCALAPPDATA%\MineControl` : une mise à jour ne
+les touche pas, et la désinstallation les garde sauf si vous demandez de les
+effacer.
+
+## Fabriquer l'installateur
+
+Prérequis : ceux du développement ci-dessous, et Inno Setup
+(`winget install JRSoftware.InnoSetup`).
+
+```bat
+scripts\build-installer.cmd
+```
+
+Le résultat est `dist\MineControl-Setup-<version>.exe` (la version vient de
+`backend/pyproject.toml`). `--skip-installer` s'arrête au dossier
+`installer\build\MineControl`.
+
+## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)
 et Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
@@ -29,7 +55,7 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 à 21 terminées : fondations, tableau de bord des ressources
+Phases 1 à 22 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
 (Vanilla, Paper, Fabric, NeoForge et Forge), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
@@ -67,5 +93,7 @@ catalogue Modrinth du loader. L'**interface** suit un design system commun : blo
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.
+MineControl s'**installe** comme un programme Windows, avec une icône près de
+l'horloge.
 
 Fermer MineControl arrête proprement les serveurs en marche.

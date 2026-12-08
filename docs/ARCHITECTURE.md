@@ -19,6 +19,9 @@ Les décisions structurantes sont dans [docs/adr/](adr/README.md).
 backend/                     Python 3.12, géré par uv
   src/minecontrol/
     __main__.py              point d'entrée : 127.0.0.1 uniquement, 1 worker
+    tray.py                  point d'entrée de bureau (pythonw, icône, ADR 0029)
+    desktop/                 instance unique, Démarrer avec Windows, backend
+                             dans un fil, icône pystray, journaux
     main.py                  create_app() + lifespan (démarrage / arrêt)
     core/config.py           Settings (variables MINECONTROL_*)
     core/paths.py            DataLayout, resolve_within (anti-traversée)
@@ -39,7 +42,8 @@ frontend/                    React 19, TypeScript 6 strict, Vite 8
   src/features/              une page fonctionnelle par dossier
   e2e/                       tests Playwright
   scripts/                   contrôle des contrastes du thème
-scripts/                     dev.cmd et utilitaires
+installer/                   build_installer.py et MineControl.iss (Inno Setup)
+scripts/                     dev.cmd, build-installer.cmd et utilitaires
 start.cmd                    lancement utilisateur
 ```
 

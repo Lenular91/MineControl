@@ -156,4 +156,12 @@
   - [x] 4. Catalogue Modrinth des modpacks Fabric, NeoForge et Forge, filtre par loader
   - [x] 5. Interface : loader du pack, Java attendu, carte Modpack sur les serveurs NeoForge et Forge
   - [x] 6. Essai réel, documentation et ADR 0028
+- [x] **Phase 22 : Installation sur Windows** (branche `phase-22/installer`) ([ADR 0029](adr/0029-installation-windows.md))
+  - [x] 1. Une seule instance par session, « Démarrer avec Windows »
+  - [x] 2. Backend dans un fil d'exécution, arrêt propre, journaux dans le dossier de données
+  - [x] 3. Icône près de l'horloge et point d'entrée `minecontrol.tray`
+  - [x] 4. Fabrication du dossier d'application : Python vérifié, dépendances de `uv.lock`
+  - [x] 5. Installateur Inno Setup et essai réel
+  - [x] 6. Documentation et ADR 0029
+- [ ] Plus tard : accès à distance par un réseau privé
 - [ ] Plus tard : Forge avant 1.13
