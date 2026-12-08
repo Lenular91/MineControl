@@ -51,14 +51,14 @@ from minecontrol.services.modpack_installs import (
     kept_pack,
 )
 from minecontrol.services.modpack_updates import plan_for_server, server_modpack
-from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack, loader_name
+from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.plugin_catalog import PluginSort
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_files import ServerJarResolver
-from minecontrol.services.server_installs import ServerInstaller
+from minecontrol.services.server_installs import INSTALLER_LOADERS, ServerInstaller
 from minecontrol.services.servers import NewServer, ServerService
 
 router = APIRouter(tags=["modpacks"])
@@ -91,16 +91,6 @@ _LOADER_NOT_FOUND = (
     "fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, "
     "neoforge_build_not_found, forge_version_not_found, forge_build_not_found"
 )
-
-
-def _fabric_only(pack: Modpack) -> None:
-    # A NeoForge or Forge pack is not updated yet (phase 21, step 3).
-    if pack.software is not ServerSoftware.FABRIC:
-        raise RuleViolationError(
-            "modpack_loader_unsupported",
-            f"This modpack runs on {loader_name(pack.software)}; MineControl does not "
-            "install it yet.",
-        )
 
 
 async def _preview(
@@ -349,7 +339,8 @@ def download_server_modpack(
 
 _UPDATE_RULES = (
     "modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, "
-    "modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported"
+    "modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, "
+    "modpack_loader_change"
 )
 
 
@@ -361,10 +352,10 @@ _UPDATE_RULES = (
         404: {
             "model": ErrorResponse,
             "description": "server_not_found, server_has_no_modpack, modpack_upload_not_found, "
-            "fabric_loader_not_found",
+            f"{_LOADER_NOT_FOUND}",
         },
         409: {"model": ErrorResponse, "description": "modpack_not_installed"},
-        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+        422: {"model": ErrorResponse, "description": f"{_UPDATE_RULES}, java_not_installed"},
     },
 )
 def plan_modpack_update(
@@ -373,13 +364,15 @@ def plan_modpack_update(
     uploads: UploadsDep,
     layout: Annotated[DataLayout, Depends(get_layout)],
     service: Annotated[ServerService, Depends(get_server_service)],
-    fabric: FabricDep,
+    resolver: ResolverDep,
+    installer: InstallerDep,
 ) -> ModpackUpdatePlanResponse:
     server = service.get(server_id)
     plan, pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
-    _fabric_only(pack)
     if plan.loader_to != plan.loader_from:
-        fabric.server(pack.minecraft, pack.loader_version)  # Fabric must publish it
+        check_pack_loader(resolver, installer.client, pack)  # it must be published
+        if server.software in INSTALLER_LOADERS:
+            installer.installer_java(server.java_major)  # its installer runs on it
     return ModpackUpdatePlanResponse.build(plan)
 
 
@@ -398,7 +391,7 @@ def plan_modpack_update(
             "model": ErrorResponse,
             "description": "server_running, install_running, backup_running, modpack_not_installed",
         },
-        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+        422: {"model": ErrorResponse, "description": f"{_UPDATE_RULES}, java_not_installed"},
     },
 )
 def update_server_modpack(
@@ -416,7 +409,9 @@ def update_server_modpack(
     if backups.busy(server.id):
         raise ConflictError("backup_running", "Wait for the backup of this server to finish.")
     # Checked now, so that a refused update says why at once; checked again in the job.
-    plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    plan, _pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    if plan.loader_to != plan.loader_from and server.software in INSTALLER_LOADERS:
+        installer.installer_java(server.java_major)
     job = installer.start_update(server.id, request.upload_id)
     return ServerInstallResponse(
         server_id=job.server_id,

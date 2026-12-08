@@ -4160,7 +4160,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found, fabric_loader_not_found */
+            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4178,7 +4178,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, modpack_loader_change, java_not_installed */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4259,7 +4259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, modpack_loader_change, java_not_installed */
             422: {
                 headers: {
                     [name: string]: unknown;

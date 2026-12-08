@@ -201,6 +201,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   modpack_missing: "Le fichier du modpack de ce serveur est introuvable.",
   modpack_minecraft_change:
     "Cette version du modpack est pour une autre version de Minecraft : créez un nouveau serveur pour elle.",
+  modpack_loader_change: "Cette version du modpack tourne sur un autre loader que le serveur : créez un nouveau serveur pour elle.",
   modpack_other_pack: "C'est un autre modpack : créez un nouveau serveur pour lui.",
   server_has_no_modpack: "Ce serveur n'a pas été créé depuis un modpack.",
   modpack_not_installed: "Installez d'abord le serveur : son modpack n'y est pas encore.",

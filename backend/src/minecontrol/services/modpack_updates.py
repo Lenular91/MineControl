@@ -11,8 +11,11 @@ The pack's ``server.properties`` is never written whole: only the keys whose
 value changed between the old and the new pack are set (still without the
 keys MineControl manages, nor the network ones).
 
-A pack for another Minecraft version is refused: that is not an update of
-the server, the worlds would be converted. Nothing is written by the plan;
+A pack for another Minecraft version, or another loader, is refused: that
+is not an update of the server, the worlds would be converted and the mods
+would not load. A new version of the same loader is put in place before the
+pack's files: Fabric's jars, or NeoForge's or Forge's installer run again
+(it leaves the old build's libraries, unused). Nothing is written by the plan;
 ``apply_update`` downloads and checks every new file before any change, so
 a failed download leaves the server as it was. A backup is made before
 (``server_installs.py``).
@@ -32,7 +35,7 @@ import httpx2
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout, UnsafePathError, resolve_within
-from minecontrol.db.models import Server, ServerModpack
+from minecontrol.db.models import Server, ServerModpack, ServerSoftware
 from minecontrol.services.downloads import DownloadCancelledError
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.modpack_installs import (
@@ -48,7 +51,7 @@ from minecontrol.services.modpack_installs import (
     put_file,
     writable_target,
 )
-from minecontrol.services.modpacks import Modpack, PackFile, read_modpack
+from minecontrol.services.modpacks import Modpack, PackFile, loader_name, read_modpack
 from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
     is_managed,
@@ -176,13 +179,22 @@ def plan_update(
     new_archive: Path,
     *,
     minecraft_version: str,
+    software: ServerSoftware,
 ) -> UpdatePlan:
-    """What updating to ``new_pack`` would change; nothing is written."""
+    """What updating to ``new_pack`` would change; nothing is written. The pack
+    keeps the server's Minecraft version and loader (its loader's version may
+    change)."""
     if new_pack.minecraft != minecraft_version:
         raise RuleViolationError(
             "modpack_minecraft_change",
             f"This version of the modpack is for Minecraft {new_pack.minecraft}, "
             f"the server runs {minecraft_version}: create a new server for it.",
+        )
+    if new_pack.software is not software:
+        raise RuleViolationError(
+            "modpack_loader_change",
+            f"This version of the modpack runs on {loader_name(new_pack.software)}, "
+            f"the server on {loader_name(software)}: create a new server for it.",
         )
     old = _old_entries(contents)
     old.pop(PROPERTIES_FILE, None)
@@ -301,7 +313,8 @@ def apply_update(
     """Download and check every new file, then change the server's folder.
 
     ``before_changes`` runs once everything is ready, before the first change
-    (the new Fabric loader goes there).
+    (the new loader goes there: Fabric's jars, or NeoForge's or Forge's
+    installer run again).
     """
     stop = cancel or threading.Event()
     files = {file.path.casefold(): file for file in new_pack.files}
@@ -390,5 +403,6 @@ def plan_for_server(
         pack,
         archive,
         minecraft_version=server.minecraft_version,
+        software=server.software,
     )
     return plan, pack
