@@ -48,6 +48,7 @@ from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
+from minecontrol.services.stat_history import StatHistory
 from minecontrol.services.system_info import SystemInfoService
 from minecontrol.services.tps import TpsReadings
 
@@ -139,6 +140,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.processes.exit_listeners.append(app.state.friends.on_exit)
     app.state.friends.cleanup(set(app.state.orphans.all_info()))  # in the background
     app.state.friends.start()
+    # Daily snapshots of players' statistics (ADR 0033).
+    app.state.stat_history = StatHistory(
+        database,
+        layout,
+        running=lambda: [*app.state.processes.all_info(), *app.state.orphans.all_info()],
+    )
+    app.state.processes.exit_listeners.append(app.state.stat_history.on_exit)
+    app.state.stat_history.start()  # snapshots what was played since the last launch
     player_probe = PlayerProbe(layout, console_players)
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
@@ -202,6 +211,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.friends.shutdown)  # closes the box's ports
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
         await run_in_threadpool(app.state.processes.shutdown)
+        app.state.stat_history.shutdown()
+        await run_in_threadpool(app.state.stat_history.snapshot_all)  # the runs just ended
         app.state.orphans.shutdown()  # left as they are, found again next time
         await run_in_threadpool(app.state.server_installer.shutdown)  # cancels downloads
         await run_in_threadpool(app.state.java_installer.shutdown)
