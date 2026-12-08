@@ -234,6 +234,24 @@ def test_already_running(world: World) -> None:
     assert error.value.code == "server_running"
 
 
+def test_start_listeners_hear_only_successful_launches(world: World) -> None:
+    heard: list[str] = []
+    world.manager.start_listeners.append(heard.append)
+
+    def failing(server_id: str) -> None:
+        raise RuntimeError(server_id)
+
+    world.manager.start_listeners.insert(0, failing)  # logged; the others still hear
+    server_id = world.server()
+    refused = world.server(accept_eula=False, name="Refusé", port=25570)
+
+    world.manager.start(server_id)
+    with pytest.raises(RuleViolationError):
+        world.manager.start(refused)
+
+    assert heard == [server_id]
+
+
 def _low_memory(world: World) -> str:
     world.memory_mb = 100
     return world.server()

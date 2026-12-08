@@ -30,6 +30,12 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Pat
     return local_app_data
 
 
+@pytest.fixture(autouse=True)
+def no_box_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never search the real network for a UPnP box (ADR 0032): none answers."""
+    monkeypatch.setattr("minecontrol.services.upnp._search", lambda timeout: [])
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(data_dir=tmp_path / "Data")

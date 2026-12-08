@@ -32,6 +32,7 @@ from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.forge import ForgeCatalog
+from minecontrol.services.friends import FriendsAccess
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.lifecycle import Lifecycle
@@ -126,6 +127,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         console=app.state.console,
     )
+    # Ports opened on the box for friends while servers run (ADR 0032).
+    app.state.friends = FriendsAccess(
+        database,
+        is_running=lambda server_id: (
+            app.state.processes.info(server_id) is not None
+            or app.state.orphans.info(server_id) is not None
+        ),
+    )
+    app.state.processes.start_listeners.append(app.state.friends.on_start)
+    app.state.processes.exit_listeners.append(app.state.friends.on_exit)
+    app.state.friends.cleanup(set(app.state.orphans.all_info()))  # in the background
+    app.state.friends.start()
     player_probe = PlayerProbe(layout, console_players)
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
@@ -186,6 +199,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
         player_probe.close()
+        await run_in_threadpool(app.state.friends.shutdown)  # closes the box's ports
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
         await run_in_threadpool(app.state.processes.shutdown)
         app.state.orphans.shutdown()  # left as they are, found again next time
