@@ -52,8 +52,8 @@ from minecontrol.services.errors import (
     UnavailableError,
 )
 from minecontrol.services.fabric import FabricCatalog, FabricLibrary
-from minecontrol.services.forge import ForgeCatalog
-from minecontrol.services.neoforge import NeoForgeCatalog
+from minecontrol.services.forge import ForgeCatalog, is_forge_build
+from minecontrol.services.neoforge import NeoForgeCatalog, parse_build
 from minecontrol.services.paper import PaperCatalog
 
 logger = logging.getLogger(__name__)
@@ -125,7 +125,9 @@ class ServerJarResolver:
         self, software: ServerSoftware, minecraft_version: str, *, loader: str | None = None
     ) -> ServerJar:
         """The jar to install; NotFoundError if this software has none for the version.
-        ``loader`` asks Fabric for that loader rather than its latest stable one."""
+        ``loader`` (a modpack's own) asks for that exact loader rather than the
+        one MineControl would pick: Fabric's latest stable loader, NeoForge's
+        latest stable build, Forge's recommended build."""
         if software is ServerSoftware.VANILLA:
             return ServerJar(software, minecraft_version, None, self._vanilla(minecraft_version))
         if software is ServerSoftware.FABRIC:
@@ -140,6 +142,15 @@ class ServerJarResolver:
         if software is ServerSoftware.NEOFORGE:
             if self.neoforge is None:
                 raise UnavailableError("source_unreachable", "NeoForge is not configured.")
+            if loader is not None:
+                pinned = parse_build(loader)
+                if pinned is None or pinned.minecraft_version != minecraft_version:
+                    raise NotFoundError(
+                        "neoforge_build_not_found",
+                        f"NeoForge {loader} is not a build for Minecraft {minecraft_version}.",
+                    )
+                self._vanilla(minecraft_version)
+                return ServerJar(software, minecraft_version, None, None, neoforge=loader)
             line = self.neoforge.line(minecraft_version)
             if line.stable is None:
                 raise NotFoundError(
@@ -151,6 +162,14 @@ class ServerJarResolver:
         if software is ServerSoftware.FORGE:
             if self.forge is None:
                 raise UnavailableError("source_unreachable", "Forge is not configured.")
+            if loader is not None:
+                if not is_forge_build(loader):
+                    raise NotFoundError(
+                        "forge_build_not_found", f"{loader!r} is not a Forge build number."
+                    )
+                self.forge.line(minecraft_version)  # Forge must cover the version
+                self._vanilla(minecraft_version)
+                return ServerJar(software, minecraft_version, None, None, forge=loader)
             forge = self.forge.line(minecraft_version)
             if forge.recommended is None:
                 raise NotFoundError(

@@ -58,6 +58,11 @@ class ForgeVersions:
         return frozenset(minecraft for minecraft, line in self.lines.items() if line.supported)
 
 
+def is_forge_build(build: str) -> bool:
+    """Whether ``build`` has the shape of a Forge build number (``47.3.0``)."""
+    return _BUILD.fullmatch(build) is not None
+
+
 def is_supported(minecraft_version: str) -> bool:
     """Forge from 1.13 on, and every year version (26.1…)."""
     parts = tuple(int(part) for part in minecraft_version.split("."))

@@ -15,9 +15,10 @@ the managed Java the server will use (``services/neoforge_install.py``): that
 Java must be installed first. A Forge server (ADR 0027) likewise, with
 Forge's installer (``services/forge_install.py``).
 
-A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
-when it is installed again; the pack's files are put on the server once, by
-the first installation that succeeds (``services/modpack_installs.py``).
+A server made from a modpack (ADR 0025) keeps the pack's exact loader
+(Fabric, NeoForge or Forge), also when it is installed again; the pack's
+files are put on the server once, by the first installation that succeeds
+(``services/modpack_installs.py``).
 """
 
 import logging

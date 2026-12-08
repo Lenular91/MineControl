@@ -212,9 +212,10 @@ def test_the_plan_keeps_what_the_user_changed(
 def test_another_minecraft_version_is_refused(
     client: TestClient, server: str, pack_setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from minecontrol.services import fabric
+    from minecontrol.api.v1 import modpacks
 
-    monkeypatch.setattr(fabric.FabricCatalog, "server", lambda *args: None)
+    # A pack for a version this catalogue does not hold: only its update is tested.
+    monkeypatch.setattr(modpacks, "check_pack_loader", lambda *args: None)
     upload_id = _upload(client, _pack("2.0.0", minecraft="26.4"))
 
     response = _plan(client, server, upload_id)

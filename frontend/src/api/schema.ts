@@ -135,7 +135,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a Fabric server from a received .mrpack and install it (background) */
+        /** Create a server from a received .mrpack (Fabric, NeoForge or Forge, as the pack says) and install it (background) */
         post: operations["create_modpack_server_api_v1_servers_modpack_post"];
         delete?: never;
         options?: never;
@@ -2161,7 +2161,7 @@ export interface components {
             minecraft_version: string;
             /**
              * Loader
-             * @description Always fabric
+             * @description fabric, neoforge or forge: the server it makes
              */
             loader: string;
             /** Loader Version */
@@ -2225,7 +2225,7 @@ export interface components {
         /**
          * ModpackServerCreateRequest
          * @description A new server made of a received pack: its software, Minecraft version and
-         *     Fabric loader are the pack's.
+         *     loader version are the pack's.
          */
         ModpackServerCreateRequest: {
             /** Upload Id */
@@ -3724,7 +3724,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_not_found, fabric_version_not_found, fabric_loader_not_found */
+            /** @description modpack_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3801,7 +3801,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description fabric_version_not_found, fabric_loader_not_found */
+            /** @description fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3936,7 +3936,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_upload_not_found, version_not_found, fabric_version_not_found, fabric_loader_not_found */
+            /** @description modpack_upload_not_found, version_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -34,7 +34,7 @@ class ModpackPreviewResponse(BaseModel):
     version: str
     summary: str | None
     minecraft_version: str
-    loader: str = Field(description="Always fabric")
+    loader: str = Field(description="fabric, neoforge or forge: the server it makes")
     loader_version: str
     files: int = Field(description="Files downloaded for the server")
     download_bytes: int
@@ -54,7 +54,7 @@ class ModpackPreviewResponse(BaseModel):
             version=pack.version,
             summary=pack.summary,
             minecraft_version=pack.minecraft,
-            loader="fabric",
+            loader=pack.software.value,
             loader_version=pack.loader_version,
             files=len(pack.files),
             download_bytes=pack.download_bytes,
@@ -66,7 +66,7 @@ class ModpackPreviewResponse(BaseModel):
 
 class ModpackServerCreateRequest(BaseModel):
     """A new server made of a received pack: its software, Minecraft version and
-    Fabric loader are the pack's."""
+    loader version are the pack's."""
 
     upload_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     name: str = Field(min_length=1, max_length=64, examples=["Survie moddée"])

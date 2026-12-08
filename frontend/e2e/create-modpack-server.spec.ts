@@ -249,17 +249,17 @@ test("imports a .mrpack file, and forgets it when another is chosen", async ({ p
 
 test("explains why a modpack is refused", async ({ page }) => {
   await mockBackend(page, {
-    uploadError: { error: { code: "modpack_loader_unsupported", message: "This modpack runs on Forge." } },
+    uploadError: { error: { code: "modpack_loader_unsupported", message: "This modpack runs on Quilt." } },
   });
   await page.goto("/servers/new/modpack");
   await page.getByRole("tab", { name: "Importer un fichier" }).click();
 
   await page.locator('input[type="file"]').setInputFiles({
-    name: "forge.mrpack",
+    name: "quilt.mrpack",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("PK"),
   });
 
-  await expect(page.getByText(/MineControl n'installe que les modpacks Fabric/)).toBeVisible();
+  await expect(page.getByText(/MineControl n'installe pas le loader de ce modpack/)).toBeVisible();
   await expect(next(page)).toBeDisabled();
 });
