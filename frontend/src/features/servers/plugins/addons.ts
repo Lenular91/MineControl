@@ -109,6 +109,23 @@ export const FORGE_MODS: Addon = {
   },
 };
 
+/** Datapacks of any server from 1.13 (ADR 0034): only the catalogue is shared with plugins and mods. */
+export const DATAPACKS: Addon = {
+  ...FABRIC_MODS,
+  kind: "datapacks",
+  software: "vanilla",
+  softwareLabel: "Minecraft",
+  title: "Datapacks",
+  noun: "datapack",
+  plural: "datapacks",
+  categories: ["gameplay", "world", "utility"],
+  description:
+    "Datapacks depuis Modrinth : ils changent les règles du jeu (recettes, mobs, objets…) sur tous les serveurs, vérifiés avant d'être installés.",
+  folder: "world/datapacks",
+  settingsKept: "",
+  searchExample: "Rechercher un datapack (ex. : terralith, graves, more mob heads…)",
+};
+
 const MOD_ADDONS: Partial<Record<ServerItem["software"], Addon>> = {
   fabric: FABRIC_MODS,
   neoforge: NEOFORGE_MODS,

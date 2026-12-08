@@ -3,6 +3,7 @@ import {
   Blocks,
   FolderOpen,
   LineChart,
+  Package,
   Puzzle,
   SlidersHorizontal,
   SquareTerminal,
@@ -22,6 +23,7 @@ export const TABS = [
   { id: "reglages", label: "Réglages", icon: SlidersHorizontal },
   { id: "plugins", label: "Plugins", icon: Puzzle },
   { id: "mods", label: "Mods", icon: Blocks },
+  { id: "datapacks", label: "Datapacks", icon: Package },
   { id: "fichiers", label: "Fichiers", icon: FolderOpen },
   { id: "graphiques", label: "Graphiques", icon: LineChart },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];

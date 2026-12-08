@@ -138,6 +138,7 @@ class CatalogProjectResponse(BaseModel):
     categories: list[PluginCategory] = Field(description="MineControl's categories")
     created: datetime | None
     players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
+    worldgen: bool = Field(description="Datapacks: changes how the world is generated")
 
     @classmethod
     def build(cls, project: CatalogProject) -> "CatalogProjectResponse":
@@ -154,6 +155,7 @@ class CatalogProjectResponse(BaseModel):
             categories=project.categories,
             created=project.created,
             players=project.players,
+            worldgen=project.worldgen,
         )
 
 
@@ -171,6 +173,7 @@ class CatalogEntryResponse(BaseModel):
         description="One per source, most downloaded first: versions are read from one of them"
     )
     players: PlayersSide = Field(description="Mods: what the players need, from Modrinth")
+    worldgen: bool = Field(description="Datapacks: changes how the world is generated")
 
     @classmethod
     def build(cls, entry: CatalogEntry) -> "CatalogEntryResponse":
@@ -184,6 +187,7 @@ class CatalogEntryResponse(BaseModel):
             updated=entry.updated,
             projects=[CatalogProjectResponse.build(project) for project in entry.projects],
             players=entry.main.players,
+            worldgen=any(project.worldgen for project in entry.projects),
         )
 
 

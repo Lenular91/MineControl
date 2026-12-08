@@ -186,5 +186,10 @@
   - [x] 4. API des statistiques
   - [x] 5. Onglet « Statistiques » : records, classement et fiche du joueur
   - [x] 6. Essai réel, documentation et ADR 0033
-- [ ] Phase 27 : Datapacks depuis Modrinth
+- [x] **Phase 27 : Datapacks depuis Modrinth** (branche `phase-27/datapacks`) ([ADR 0034](adr/0034-datapacks.md))
+  - [x] 1. Lecture et gestion du dossier des datapacks du monde
+  - [x] 2. Catalogue Modrinth et installation vérifiée (migration `0016`)
+  - [x] 3. API et « Appliquer maintenant » (`reload`)
+  - [x] 4. Onglet « Datapacks » sur tous les serveurs
+  - [x] 5. Essai réel, documentation et ADR 0034
 - [ ] Plus tard : Forge avant 1.13

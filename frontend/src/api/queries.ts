@@ -690,7 +690,7 @@ export type PlayersSide = components["schemas"]["PlayersSide"];
 export type ModPlayers = components["schemas"]["ModPlayersResponse"];
 
 /** A Paper server's plugins, or a Fabric server's mods: the same API under another path (ADR 0024). */
-export type AddonKind = "plugins" | "mods";
+export type AddonKind = "plugins" | "mods" | "datapacks";
 
 function pluginsUrl(
   serverId: string,
@@ -744,8 +744,8 @@ export function usePluginVersions(
   kind: AddonKind = "plugins",
 ) {
   const id = encodeURIComponent(project?.project_id ?? "");
-  // Mods come from Modrinth only: their path names no source.
-  const path = kind === "mods" ? `/catalog/${id}/versions` : `/catalog/${project?.source ?? "modrinth"}/${id}/versions`;
+  // Mods and datapacks come from Modrinth only: their path names no source.
+  const path = kind !== "plugins" ? `/catalog/${id}/versions` : `/catalog/${project?.source ?? "modrinth"}/${id}/versions`;
   return useQuery({
     queryKey: [`${kind}-versions`, serverId, project?.source, project?.project_id],
     queryFn: ({ signal }) => getJson<PluginVersions>(pluginsUrl(serverId, path, {}, kind), signal),
@@ -829,6 +829,83 @@ export function useUpdatePlugin(serverId: string, kind: AddonKind = "plugins") {
   return useMutation({
     mutationFn: (request: { file_name: string; version_id: string }) =>
       sendJson<PluginInstalled>("POST", pluginsUrl(serverId, "/update", {}, kind), request),
+    onSuccess: changed,
+  });
+}
+
+export type ServerDatapacks = components["schemas"]["ServerDatapacksResponse"];
+export type DatapackItem = components["schemas"]["DatapackResponse"];
+export type DatapackInstalled = components["schemas"]["DatapackInstallResponse"];
+
+const DATAPACKS_PENDING_REFRESH_MS = 10_000; // a restart elsewhere clears what waits
+
+function serverDatapacksKey(serverId: string) {
+  return ["server-datapacks", serverId];
+}
+
+/** A world's datapacks, and the changes waiting for a reload (ADR 0034). */
+export function useServerDatapacks(serverId: string) {
+  return useQuery({
+    queryKey: serverDatapacksKey(serverId),
+    queryFn: ({ signal }) => getJson<ServerDatapacks>(pluginsUrl(serverId, "", {}, "datapacks"), signal),
+    refetchInterval: (query) => (query.state.data?.pending ? DATAPACKS_PENDING_REFRESH_MS : false),
+  });
+}
+
+function useDatapacksChanged(serverId: string) {
+  const queryClient = useQueryClient();
+  return (list: ServerDatapacks) => {
+    queryClient.setQueryData(serverDatapacksKey(serverId), list);
+    void queryClient.invalidateQueries({ queryKey: updatesKey(serverId, "datapacks") });
+    void queryClient.invalidateQueries({ queryKey: ["events"] });
+  };
+}
+
+export function useSetDatapackEnabled(serverId: string) {
+  const changed = useDatapacksChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { file_name: string; enabled: boolean }) =>
+      sendJson<ServerDatapacks>("PUT", pluginsUrl(serverId, "/state", {}, "datapacks"), request),
+    onSuccess: changed,
+  });
+}
+
+/** Destructive: confirmed by the pack's name. */
+export function useDeleteDatapack(serverId: string) {
+  const changed = useDatapacksChanged(serverId);
+  return useMutation({
+    mutationFn: (fileName: string) =>
+      sendJson<ServerDatapacks>(
+        "DELETE",
+        pluginsUrl(serverId, "", { file: fileName, confirm: fileName }, "datapacks"),
+      ),
+    onSuccess: changed,
+  });
+}
+
+export function useInstallDatapack(serverId: string) {
+  const changed = useDatapacksChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { source: PluginSource; project_id: string; version_id: string }) =>
+      sendJson<DatapackInstalled>("POST", pluginsUrl(serverId, "/install", {}, "datapacks"), request),
+    onSuccess: changed,
+  });
+}
+
+export function useUpdateDatapack(serverId: string) {
+  const changed = useDatapacksChanged(serverId);
+  return useMutation({
+    mutationFn: (request: { file_name: string; version_id: string }) =>
+      sendJson<DatapackInstalled>("POST", pluginsUrl(serverId, "/update", {}, "datapacks"), request),
+    onSuccess: changed,
+  });
+}
+
+/** "Appliquer maintenant": the server reloads its datapacks. */
+export function useApplyDatapacks(serverId: string) {
+  const changed = useDatapacksChanged(serverId);
+  return useMutation({
+    mutationFn: () => sendJson<ServerDatapacks>("POST", pluginsUrl(serverId, "/reload", {}, "datapacks")),
     onSuccess: changed,
   });
 }

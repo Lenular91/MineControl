@@ -1,4 +1,4 @@
-import { Blocks, CheckCircle2, Puzzle, RefreshCw } from "lucide-react";
+import { Blocks, CheckCircle2, Package, Puzzle, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
@@ -30,8 +30,8 @@ type Tab = "installed" | "catalog";
 
 const TAB_LABELS: Record<Tab, string> = { installed: "Installés", catalog: "Catalogue" };
 
-function Section({ addon, children }: { addon: Addon; children: ReactNode }) {
-  const Icon = addon.kind === "mods" ? Blocks : Puzzle;
+export function Section({ addon, children }: { addon: Addon; children: ReactNode }) {
+  const Icon = addon.kind === "mods" ? Blocks : addon.kind === "datapacks" ? Package : Puzzle;
   return (
     <Card className="min-w-0">
       <CardHeader>
@@ -64,7 +64,7 @@ function Done({ result, verb }: { result: PluginInstalled; verb: string }) {
   );
 }
 
-function UpdatesBar({
+export function UpdatesBar({
   addon,
   checking,
   checked,

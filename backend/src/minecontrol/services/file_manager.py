@@ -92,6 +92,10 @@ def _check_name(name: str) -> str:
         raise RuleViolationError("invalid_path", str(exc)) from exc
 
 
+# Folders of a world that can change while the server runs.
+LIVE_WORLD_FOLDERS = frozenset({"datapacks", "datapacks-disabled"})
+
+
 def world_folders(server_dir: Path) -> set[str]:
     """Top-level folders holding worlds (case ignored): level-name and its dimensions,
     and any folder with a level.dat."""
@@ -337,8 +341,12 @@ class FileManager:
                 "protected_file",
                 f"{parts[0]} is managed by MineControl: it cannot be changed here.",
             )
-        if self.lifecycle.status(server_id).status is not ServerStatus.STOPPED and (
-            top in world_folders(server_dir)
+        # Minecraft reads a world's datapacks only when it starts or reloads (ADR 0034).
+        datapacks = len(parts) >= 3 and parts[1].casefold() in LIVE_WORLD_FOLDERS
+        if (
+            not datapacks
+            and self.lifecycle.status(server_id).status is not ServerStatus.STOPPED
+            and top in world_folders(server_dir)
         ):
             raise ConflictError(
                 "world_in_use", "The server is running and writes its worlds: stop it first."

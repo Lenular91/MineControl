@@ -103,6 +103,7 @@ class CatalogTarget:
     loaders: tuple[str, ...]  # Modrinth's
     sources: tuple[PluginSource, ...]
     server_side_only: bool = False  # hide what only runs in the players' game
+    file_suffix: str = ".jar"  # the file installed: a jar, or a datapack's .zip
 
 
 PAPER_CATALOG = CatalogTarget(
@@ -117,6 +118,12 @@ NEOFORGE_CATALOG = CatalogTarget(
 FORGE_CATALOG = CatalogTarget(
     "mod", "Forge", "mod", ("forge",), (PluginSource.MODRINTH,), server_side_only=True
 )
+# Datapacks (ADR 0034): any server from 1.13. Many projects also publish mod
+# versions; only their datapack versions are offered.
+DATAPACK_CATALOG = CatalogTarget(
+    "datapack", "Minecraft", "datapack", ("datapack",), (PluginSource.MODRINTH,), file_suffix=".zip"
+)
+WORLDGEN_TAG = "worldgen"
 
 
 def _tags(source: PluginSource, category: PluginCategory) -> tuple[str, ...]:
@@ -193,6 +200,7 @@ class CatalogProject:
     categories: list[PluginCategory] = field(default_factory=list)
     created: datetime | None = None
     players: PlayersSide = PlayersSide.UNKNOWN  # mods only
+    worldgen: bool = False  # Modrinth's worldgen tag: changes how the world is generated
 
 
 @dataclass(frozen=True, slots=True)
@@ -589,6 +597,7 @@ class PluginCatalog:
                     if target.server_side_only
                     else PlayersSide.UNKNOWN
                 ),
+                worldgen=WORLDGEN_TAG in hit.categories,
             )
             for hit in data.hits
             if PROJECT_ID.fullmatch(hit.project_id)
@@ -695,9 +704,9 @@ class PluginCatalog:
             for project in self._modrinth_projects(project_ids)
         }
 
-    @staticmethod
-    def _modrinth_version(item: _ModrinthVersion, names: dict[str, str]) -> CatalogVersion:
-        jars = [file for file in item.files if file.filename.casefold().endswith(".jar")]
+    def _modrinth_version(self, item: _ModrinthVersion, names: dict[str, str]) -> CatalogVersion:
+        suffix = self.target.file_suffix
+        jars = [file for file in item.files if file.filename.casefold().endswith(suffix)]
         chosen = next((file for file in jars if file.primary), jars[0] if jars else None)
         file = (
             _file(chosen.filename, chosen.url, chosen.size, "sha512", chosen.hashes.sha512)

@@ -15,6 +15,7 @@ import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
 import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
+import { ServerDatapacks } from "@/features/servers/datapacks/ServerDatapacks";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
@@ -71,6 +72,9 @@ function ServerTabs({ server }: { server: ServerItem }) {
       </TabsContent>
       <TabsContent value="mods" className="min-w-0">
         <ServerPlugins server={server} />
+      </TabsContent>
+      <TabsContent value="datapacks" className="min-w-0">
+        <ServerDatapacks server={server} />
       </TabsContent>
       <TabsContent value="fichiers" className="min-w-0">
         <ServerFiles server={server} />

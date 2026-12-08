@@ -28,6 +28,7 @@ from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.daily_restarts import DailyRestarts
+from minecontrol.services.datapack_changes import DatapackChanges
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.file_manager import FileManager
@@ -138,6 +139,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.processes.start_listeners.append(app.state.friends.on_start)
+    # Datapack changes waiting for a reload (ADR 0034).
+    app.state.datapack_changes = DatapackChanges()
+    app.state.processes.start_listeners.append(app.state.datapack_changes.clear)
     app.state.processes.exit_listeners.append(app.state.friends.on_exit)
     app.state.friends.cleanup(set(app.state.orphans.all_info()))  # in the background
     app.state.friends.start()

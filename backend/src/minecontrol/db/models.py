@@ -209,6 +209,9 @@ class Server(Base):
     stat_snapshots: Mapped[list["PlayerStatSnapshot"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
+    installed_datapacks: Mapped[list["InstalledDatapack"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
@@ -475,3 +478,39 @@ class PlayerStatSnapshot(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
 
     server: Mapped[Server] = relationship(back_populates="stat_snapshots")
+
+
+class InstalledDatapack(Base):
+    """A datapack MineControl downloaded from Modrinth and verified (ADR 0034).
+
+    Its archive is ``<level-name>/datapacks/<file_name>``, or
+    ``<file_name>.disabled``; a pack added by hand has no row. The SHA-512 is
+    the one Modrinth published, and the archive matched it when installed.
+    """
+
+    __tablename__ = "installed_datapacks"
+    __table_args__ = (
+        # Column order gives distinct constraint names (uq_<table>_<first column>).
+        UniqueConstraint("project_id", "server_id"),
+        UniqueConstraint("file_name", "server_id"),
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str] = mapped_column(String(64))  # Modrinth id
+    project_name: Mapped[str] = mapped_column(String(200))
+    version_id: Mapped[str] = mapped_column(String(100))
+    version_name: Mapped[str] = mapped_column(String(100))
+    # NOCASE: Windows file names ignore case.
+    file_name: Mapped[str] = mapped_column(String(255, collation="NOCASE"))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha512: Mapped[str] = mapped_column(String(128))
+    installed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="installed_datapacks")
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.id = kwargs.get("id", _new_id())  # type: ignore[assignment]
+        self.installed_at = kwargs.get("installed_at", utc_now())  # type: ignore[assignment]

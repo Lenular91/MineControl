@@ -82,7 +82,7 @@ function DeletePanel({
   );
 }
 
-function UpdateLine({
+export function UpdateLine({
   update,
   pending,
   onUpdate,
