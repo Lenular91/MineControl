@@ -75,6 +75,16 @@ statistiques en français et son temps de jeu jour après jour. Les périodes
 jour ; elles se remplissent à partir de l'installation de cette version.
 Minecraft met ses chiffres à jour environ toutes les 5 minutes.
 
+## Datapacks
+
+L'onglet « Datapacks » de chaque serveur (Minecraft 1.13 ou plus, Vanilla
+compris) cherche des datapacks sur Modrinth et les installe dans le dossier
+du monde, après vérification. Serveur lancé, « Appliquer maintenant »
+recharge les datapacks sans déconnecter les joueurs. Ceux qui changent la
+génération du monde sont signalés : ils ne touchent que les zones jamais
+explorées et demandent un redémarrage. Installés avant le premier démarrage,
+ils s'appliquent à tout le monde.
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)

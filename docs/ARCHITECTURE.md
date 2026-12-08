@@ -122,6 +122,9 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/servers/{id}/mods/players` | ce que chaque mod installé demande aux joueurs (Modrinth interrogé une fois, `environment: server` du jar) ; `error_code` si Modrinth ne répond pas |
 | `GET /api/v1/servers/{id}/mods/catalog/{projet}/versions` | versions compatibles avec le loader du serveur (404 `mod_project_not_found`) |
 | `POST /api/v1/servers/{id}/mods/install`, `GET /mods/updates`, `POST /mods/update` | comme les plugins, codes `mod_*` ; un mod réservé aux joueurs est refusé (422 `mod_client_only`) |
+| `GET`, `PUT /state`, `DELETE /api/v1/servers/{id}/datapacks` | datapacks du monde (`.zip` et dossiers, actifs ou non), `world_exists`, `pending` (changements à appliquer) ; 422 `datapacks_not_supported` avant la 1.13 ([ADR 0034](adr/0034-datapacks.md)) |
+| `GET /datapacks/catalog`, `GET /datapacks/catalog/{projet}/versions`, `POST /datapacks/install`, `GET /datapacks/updates`, `POST /datapacks/update` | comme les mods, chargeur Modrinth `datapack`, fichier `.zip` ; `worldgen` sur chaque projet |
+| `POST /api/v1/servers/{id}/datapacks/reload` | envoie `reload` au serveur lancé ; 409 `datapacks_need_restart` si la génération du monde a changé |
 | `GET /api/v1/modpacks/catalog?query=&loader=&offset=&sort=` | modpacks Fabric, NeoForge et Forge de Modrinth (ou d'un `loader`), sans ceux réservés aux joueurs ; `loaders` de chaque projet ([ADR 0025](adr/0025-modpacks-modrinth.md), [ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)) |
 | `GET /api/v1/modpacks/catalog/{projet}/versions?loader=` | versions d'un modpack, avec leurs `loaders` ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
 | `POST /api/v1/modpacks/catalog/{projet}/versions/{version}/download` | télécharge la version (sha512), la lit et montre ce qu'elle contient |
@@ -159,6 +162,7 @@ Tables (révision `0010`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 | `backups` | sauvegardes terminées : type, libellé, version, taille, nombre de fichiers, sha256 ([ADR 0018](adr/0018-sauvegardes.md)) |
 | `backup_schedules` | sauvegardes automatiques d'un serveur : intervalle et nombre gardé ; pas de ligne = désactivées |
 | `installed_plugins` | plugins (Paper) ou mods (Fabric, NeoForge, Forge) installés depuis Modrinth ou Hangar : projet, version, fichier, taille, empreinte ([ADR 0020](adr/0020-plugins-paper.md), [ADR 0024](adr/0024-serveurs-fabric-et-mods.md)) |
+| `installed_datapacks` | datapacks installés depuis Modrinth (révision `0016`) : projet, version, fichier, taille, SHA-512 ([ADR 0034](adr/0034-datapacks.md)) |
 | `server_modpacks` | modpack d'un serveur (révision `0010`) : origine, projet et version Modrinth, Minecraft, loader, fichier, `contents` (fichiers écrits avec leurs empreintes) ([ADR 0025](adr/0025-modpacks-modrinth.md)) |
 
 Les dates sont stockées en UTC (`db/types.py`). Les contraintes de la base
@@ -258,6 +262,9 @@ fermeture du client HTTP.
 | `services/stat_history.py` | `StatHistory` : photos quotidiennes, à l'arrêt et au lancement (table `player_stat_snapshots`), base d'une période |
 | `services/stat_names.py` | `StatNames` : noms français de la traduction officielle (sha1 vérifié, en cache) et des jars de mods |
 | `services/stats_report.py` | `StatsReport` : records, totaux, classement et fiche d'un joueur pour une période |
+| `services/datapacks.py` | `DatapackManager` : datapacks du monde, désactivation (`.zip.disabled` ou `datapacks-disabled/`), suppression, génération repérée ([ADR 0034](adr/0034-datapacks.md)) |
+| `services/datapack_installer.py` | `DatapackInstaller` : installation et mise à jour vérifiées depuis Modrinth, table `installed_datapacks` |
+| `services/datapack_changes.py` | `DatapackChanges` : changements à appliquer par `reload`, effacés au démarrage |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul
