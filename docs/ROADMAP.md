@@ -140,4 +140,13 @@
   - [x] 6. NeoForge dans l'assistant de création, Java installé d'abord
   - [x] 7. Onglet Mods des serveurs NeoForge
   - [x] 8. Documentation et ADR 0026
-- [ ] Plus tard : Forge, modpacks NeoForge
+- [x] **Phase 20 : Serveurs Forge** (branche `phase-20/forge`) ([ADR 0027](adr/0027-serveurs-forge.md))
+  - [x] 1. Versions couvertes par Forge dans le catalogue, builds recommandés seulement, 1.13 et plus
+  - [x] 2. Installation par l'installateur officiel vérifié (code commun avec NeoForge), migration `0012`
+  - [x] 3. Lancement par le fichier d'arguments (1.17+) ou le jar de Forge (1.13 à 1.16.5), orphelins reconnus
+  - [x] 4. Mods installés : `mods.toml` et jars imbriqués (lecteur commun avec NeoForge)
+  - [x] 5. Catalogue Modrinth des mods Forge, installation vérifiée, mises à jour proposées
+  - [x] 6. Forge dans l'assistant de création, Java installé d'abord
+  - [x] 7. Onglet Mods des serveurs Forge
+  - [x] 8. Documentation et ADR 0027
+- [ ] Plus tard : modpacks NeoForge et Forge, Forge avant 1.13
