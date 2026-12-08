@@ -84,6 +84,7 @@ def test_server_defaults(session: Session) -> None:
         None,
         False,
     )
+    assert server.open_to_friends is False  # ADR 0032
 
 
 def test_server_values_round_trip(session: Session) -> None:

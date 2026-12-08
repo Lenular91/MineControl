@@ -174,6 +174,8 @@ class Server(Base):
     # Minutes after local midnight, on the PC's clock; None: no daily restart.
     daily_restart_minute: Mapped[int | None] = mapped_column(Integer)
     start_with_app: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Port opened on the box by UPnP while it runs (ADR 0032); off until asked.
+    open_to_friends: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(

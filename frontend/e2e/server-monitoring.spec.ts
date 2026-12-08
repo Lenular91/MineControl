@@ -176,8 +176,9 @@ test("an error while loading the measures can be retried", async ({ page }) => {
   await mockBackend(page, "error");
   await page.goto(`/servers/${ID}?onglet=graphiques`);
 
-  await expect(page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+  const alert = page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" });
+  await expect(alert).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Réessayer" })).toBeVisible();
 });
 
 const VANILLA_TPS = {

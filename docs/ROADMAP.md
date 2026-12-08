@@ -173,4 +173,10 @@
   - [x] 3. Requêtes à distance derrière une session, réglages depuis le PC seulement
   - [x] 4. Page « Accès à distance » guidée et page de connexion
   - [x] 5. Essai réel, documentation et ADR 0031
+- [x] **Phase 25 : Jouer avec des amis** (branche `phase-25/friends`) ([ADR 0032](adr/0032-jouer-avec-des-amis.md))
+  - [x] 1. Client UPnP minimal : recherche de la box, adresse publique, redirections
+  - [x] 2. Option par serveur (migration `0014`) : port ouvert et fermé avec le serveur
+  - [x] 3. API et bouton pare-feu par la confirmation de Windows
+  - [x] 4. Carte « Jouer avec des amis » sur la page du serveur
+  - [x] 5. Essai réel, documentation et ADR 0032
 - [ ] Plus tard : Forge avant 1.13

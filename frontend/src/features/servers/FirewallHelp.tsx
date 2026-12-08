@@ -43,8 +43,8 @@ function CommandLine({ label, command }: { label: string; command: string }) {
 }
 
 /**
- * MineControl never changes the firewall (no elevation): it explains the
- * Windows prompt and gives the commands to run as an administrator.
+ * Explains the Windows prompt and gives the commands to run as an administrator;
+ * the friends card can also add the rule, after Windows asks the user (ADR 0032).
  */
 export function FirewallHelp({ servers }: { servers: readonly ServerItem[] }) {
   return (
@@ -57,7 +57,8 @@ export function FirewallHelp({ servers }: { servers: readonly ServerItem[] }) {
       <div className="mt-4 space-y-4 text-muted-foreground">
         <p>
           Au premier démarrage d'un serveur, Windows peut demander d'autoriser <strong>« OpenJDK Platform
-          binary »</strong> (Java) sur le réseau. MineControl ne modifie jamais le pare-feu lui-même.
+          binary »</strong> (Java) sur le réseau. MineControl ne modifie le pare-feu que si vous le lui demandez
+          (bouton de la carte « Jouer avec des amis », après la confirmation de Windows).
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
@@ -70,7 +71,7 @@ export function FirewallHelp({ servers }: { servers: readonly ServerItem[] }) {
           </li>
           <li>
             <strong className="text-foreground">Jouer par Internet</strong> demande en plus d'ouvrir le port sur votre
-            box : MineControl ne le fait pas, et cela expose votre machine.
+            box : cochez « Ouvert aux amis » dans la page du serveur, et protégez-le par une liste blanche.
           </li>
         </ul>
         {servers.length > 0 && (

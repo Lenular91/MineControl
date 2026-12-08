@@ -215,6 +215,8 @@ class ProcessManager:
         self._closing = False
         # Called after an exit is recorded, from the waiting thread.
         self.exit_listeners: list[Callable[[str, StopReason], None]] = []
+        # Called after a successful launch, from the starting thread.
+        self.start_listeners: list[Callable[[str], None]] = []
 
     # ------------------------------------------------------------------ queries
 
@@ -245,6 +247,11 @@ class ProcessManager:
         finally:
             with self._lock:
                 self._starting.discard(server_id)
+        for listener in self.start_listeners:
+            try:
+                listener(server_id)
+            except Exception:
+                logger.exception("A start listener failed for server %s", server_id)
         with self._lock:
             return self._info(managed)
 
