@@ -54,6 +54,8 @@ un compte) et Tailscale pour les amis (trop contraignant pour eux).
   visible) donnent `upnp_port_refused` : c'est ce que fait une Freebox avec
   une IPv4 partagée, qui n'autorise qu'une plage de ports par ligne (essai
   réel). L'aide propose de demander une « IP fullstack » à Free.
+  Après le passage en IP fullstack, l'essai réel a ouvert, vu puis refermé
+  le port 25599 sur la box.
 - Bail d'une heure, renouvelé toutes les 30 minutes : si MineControl
   disparaît, la box ferme le port d'elle-même. Au lancement suivant, les
   redirections `MineControl …` **de ce PC** des serveurs arrêtés sont
