@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from minecontrol.db.models import ServerSoftware
 from minecontrol.services import modpacks
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.modpacks import read_modpack, safe_target
@@ -71,7 +72,11 @@ def test_reads_a_fabric_pack(tmp_path: Path) -> None:
         )
     )
     assert (pack.name, pack.version, pack.summary) == ("Cosy Pack", "1.4.0", "A small pack.")
-    assert (pack.minecraft, pack.loader_version) == ("1.21.4", "0.16.10")
+    assert (pack.minecraft, pack.software, pack.loader_version) == (
+        "1.21.4",
+        ServerSoftware.FABRIC,
+        "0.16.10",
+    )
     assert [file.path for file in pack.files] == ["mods/lithium.jar"]
     assert pack.files[0].sha512 == SHA512
     assert pack.download_bytes == 1024
@@ -122,10 +127,13 @@ def test_server_overrides_win_and_client_overrides_are_ignored(tmp_path: Path) -
 @pytest.mark.parametrize(
     ("dependencies", "code"),
     [
-        ({"minecraft": "1.20.1", "forge": "47.2.0"}, "modpack_loader_unsupported"),
-        ({"minecraft": "1.21.1", "neoforge": "21.1.1"}, "modpack_loader_unsupported"),
+        ({"minecraft": "1.12.2", "forge": "14.23.5.2860"}, "modpack_loader_unsupported"),
+        ({"minecraft": "1.20.5-rc1", "forge": "50.0.0"}, "modpack_loader_unsupported"),
         ({"minecraft": "1.21.1", "quilt-loader": "0.26.0"}, "modpack_loader_unsupported"),
         ({"minecraft": "1.21.1"}, "modpack_loader_unsupported"),
+        ({"minecraft": "1.21.1", "neoforge": "21.1.1", "forge": "52.0.1"}, "modpack_invalid"),
+        ({"minecraft": "1.21.1", "neoforge": "21.1 1"}, "modpack_invalid"),
+        ({"minecraft": "1.20.1", "forge": "../47.2.0"}, "modpack_invalid"),
         ({"fabric-loader": "0.16.10"}, "modpack_invalid"),
         ({"minecraft": "../1.21", "fabric-loader": "0.16.10"}, "modpack_invalid"),
         ({"minecraft": "1.21.4", "fabric-loader": "0.16 10"}, "modpack_invalid"),
@@ -135,9 +143,35 @@ def test_loader_and_versions(tmp_path: Path, dependencies: dict[str, str], code:
     assert _code(_pack(tmp_path, _index(dependencies=dependencies))) == code
 
 
+@pytest.mark.parametrize(
+    ("dependencies", "software", "loader"),
+    [
+        ({"minecraft": "1.21.1", "neoforge": "21.1.77"}, ServerSoftware.NEOFORGE, "21.1.77"),
+        ({"minecraft": "1.20.1", "forge": "47.3.0"}, ServerSoftware.FORGE, "47.3.0"),
+        ({"minecraft": "1.16.5", "forge": "36.2.34"}, ServerSoftware.FORGE, "36.2.34"),
+        ({"minecraft": "26.3", "forge": "66.1.9"}, ServerSoftware.FORGE, "66.1.9"),
+    ],
+)
+def test_reads_neoforge_and_forge_packs(
+    tmp_path: Path, dependencies: dict[str, str], software: ServerSoftware, loader: str
+) -> None:
+    pack = read_modpack(_pack(tmp_path, _index(dependencies=dependencies)))
+    assert (pack.minecraft, pack.software, pack.loader_version) == (
+        dependencies["minecraft"],
+        software,
+        loader,
+    )
+
+
 def test_the_refused_loader_is_named(tmp_path: Path) -> None:
-    deps = {"minecraft": "1.21.1", "neoforge": "21.1.1"}
-    with pytest.raises(RuleViolationError, match="NeoForge"):
+    deps = {"minecraft": "1.21.1", "quilt-loader": "0.26.0"}
+    with pytest.raises(RuleViolationError, match="Quilt"):
+        read_modpack(_pack(tmp_path, _index(dependencies=deps)))
+
+
+def test_forge_before_1_13_is_named(tmp_path: Path) -> None:
+    deps = {"minecraft": "1.12.2", "forge": "14.23.5.2860"}
+    with pytest.raises(RuleViolationError, match=r"1\.13"):
         read_modpack(_pack(tmp_path, _index(dependencies=deps)))
 
 
@@ -224,6 +258,13 @@ def test_an_unsafe_override_refuses_the_pack(tmp_path: Path) -> None:
         "server.jar",
         "minecraft-server.jar",
         "fabric-server-launcher.properties",
+        "run.bat",
+        "RUN.sh",
+        "user_jvm_args.txt",
+        "forge-1.16.5-36.2.34.jar",
+        "forge-1.20.1-47.3.0-shim.jar",
+        "neoforge-21.1.77-shim.jar",
+        "minecraft_server.1.16.5.jar",
         "libraries/net/x.jar",
         ".fabric/remapped/x.jar",
         "mods/.minecontrol-upload",
@@ -236,6 +277,12 @@ def test_minecontrol_files_are_never_written(tmp_path: Path, target: str) -> Non
     assert [file.path for file in pack.files] == ["mods/lithium.jar"]
     assert dict(pack.overrides) == {}
     assert pack.protected == (target,)
+
+
+@pytest.mark.parametrize("target", ["mods/forge-config-api.jar", "config/run.bat"])
+def test_loader_names_elsewhere_are_written(tmp_path: Path, target: str) -> None:
+    pack = read_modpack(_pack(tmp_path, _index(files=[_file(target)])))
+    assert ([file.path for file in pack.files], pack.protected) == ([target], ())
 
 
 def test_a_file_listed_twice_is_refused(tmp_path: Path) -> None:

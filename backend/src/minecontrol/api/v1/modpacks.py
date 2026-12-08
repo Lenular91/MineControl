@@ -46,7 +46,7 @@ from minecontrol.services.modpack_installs import (
     kept_pack,
 )
 from minecontrol.services.modpack_updates import plan_for_server, server_modpack
-from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
+from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack, loader_name
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.plugin_catalog import PluginSort
 from minecontrol.services.remote import RemoteJson
@@ -80,12 +80,23 @@ CatalogDep = Annotated[ModpackCatalog, Depends(get_modpack_catalog)]
 FabricDep = Annotated[FabricCatalog, Depends(get_fabric_catalog)]
 
 
+def _fabric_only(pack: Modpack) -> None:
+    # NeoForge and Forge packs are read, but not installed yet (phase 21).
+    if pack.software is not ServerSoftware.FABRIC:
+        raise RuleViolationError(
+            "modpack_loader_unsupported",
+            f"This modpack runs on {loader_name(pack.software)}; MineControl does not "
+            "install it yet.",
+        )
+
+
 async def _preview(
     uploads: ModpackUploads, fabric: FabricCatalog, upload_id: str, pack: Modpack
 ) -> ModpackPreviewResponse:
     """What a received pack holds; Fabric must publish its game version and exact
     loader, or the pack is forgotten at once."""
     try:
+        _fabric_only(pack)
         await run_in_threadpool(fabric.server, pack.minecraft, pack.loader_version)
     except BaseException:
         uploads.discard(upload_id)
@@ -346,6 +357,7 @@ def plan_modpack_update(
 ) -> ModpackUpdatePlanResponse:
     server = service.get(server_id)
     plan, pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    _fabric_only(pack)
     if plan.loader_to != plan.loader_from:
         fabric.server(pack.minecraft, pack.loader_version)  # Fabric must publish it
     return ModpackUpdatePlanResponse.build(plan)
