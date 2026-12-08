@@ -163,5 +163,9 @@
   - [x] 4. Fabrication du dossier d'application : Python vérifié, dépendances de `uv.lock`
   - [x] 5. Installateur Inno Setup et essai réel
   - [x] 6. Documentation et ADR 0029
+- [x] **Phase 23 : Fenêtre d'application** (branche `phase-23/app-window`) ([ADR 0030](adr/0030-fenetre-application.md))
+  - [x] 1. Taille et position retenues, second lancement qui réaffiche la fenêtre
+  - [x] 2. Fenêtre pywebview : la croix la cache, menu de l'icône, téléchargements et liens externes, repli sur le navigateur
+  - [x] 3. `scripts\app.cmd`, installateur, essai réel et ADR 0030
 - [ ] Plus tard : accès à distance par un réseau privé
 - [ ] Plus tard : Forge avant 1.13

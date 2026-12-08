@@ -2,6 +2,8 @@
 
 - **Statut** : acceptée, implémentée (phase 22) — 2026-12-08
 - **Conception** : [installation Windows](../superpowers/specs/2026-12-08-installation-windows-design.md)
+- **Précisée par** : [ADR 0030](0030-fenetre-application.md) (fenêtre
+  d'application au lieu du navigateur)
 
 ## Contexte
 
