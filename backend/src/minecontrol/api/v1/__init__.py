@@ -8,6 +8,7 @@ from minecontrol.api.v1 import (
     console,
     diagnostics,
     files,
+    friends,
     health,
     java,
     metrics,
@@ -46,5 +47,6 @@ router.include_router(files.router)
 router.include_router(plugins.router)
 router.include_router(mods.router)
 router.include_router(backups.router)
+router.include_router(friends.router)
 router.include_router(catalog.router)
 router.include_router(java.router)

@@ -141,6 +141,7 @@ class ServerResponse(BaseModel):
     status: ServerStatus
     process: ProcessResponse | None
     reliability: ReliabilityResponse
+    open_to_friends: bool = Field(description="Port opened on the box while it runs (ADR 0032)")
     crash_restart: CrashRestartResponse | None = Field(
         description="Set while a crashed server waits to be started again"
     )
@@ -193,6 +194,7 @@ class ServerResponse(BaseModel):
                 else None
             ),
             reliability=ReliabilityResponse.build(server),
+            open_to_friends=server.open_to_friends,
             crash_restart=(
                 CrashRestartResponse(
                     at=view.crash_restart.at,
