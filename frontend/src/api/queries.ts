@@ -1054,3 +1054,54 @@ export function useDisableRemote() {
     },
   });
 }
+
+// --------------------------------------------------------------------------- friends (ADR 0032)
+
+export type Friends = components["schemas"]["FriendsResponse"];
+
+export const FRIENDS_OPENING_REFRESH_MS = 3_000;
+
+function friendsKey(serverId: string) {
+  return ["friends", serverId];
+}
+
+/** The server's port on the box; asked again when the server's status changes. */
+export function useFriends(server: ServerItem) {
+  return useQuery({
+    queryKey: [...friendsKey(server.id), server.status],
+    queryFn: ({ signal }) => getJson<Friends>(`/api/v1/servers/${server.id}/friends`, signal),
+    refetchInterval: (query) => (query.state.data?.state === "opening" ? FRIENDS_OPENING_REFRESH_MS : false),
+  });
+}
+
+export function useSetFriends(serverId: string) {
+  const queryClient = useQueryClient();
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (open: boolean) => sendJson<Friends>("PUT", `/api/v1/servers/${serverId}/friends`, { open }),
+    onSuccess: (friends) => {
+      queryClient.setQueriesData({ queryKey: friendsKey(serverId) }, friends); // no flicker back
+      void queryClient.invalidateQueries({ queryKey: friendsKey(serverId) });
+      changed();
+    },
+  });
+}
+
+/** Windows asks the user first (UAC); only from this PC. */
+export function useAllowFirewall(serverId: string) {
+  return useMutation({
+    mutationFn: () => sendJson("POST", `/api/v1/servers/${serverId}/friends/firewall`),
+    onSuccess: () => {
+      notify({ title: "Pare-feu Windows", description: "Le port du serveur est autorisé sur les réseaux privés." });
+    },
+  });
+}
+
+/** server.properties only if already loaded elsewhere (the Players or Settings tab): no request. */
+export function useLoadedServerProperties(serverId: string) {
+  return useQuery({
+    queryKey: serverPropertiesKey(serverId),
+    queryFn: ({ signal }) => getJson<ServerProperties>(`/api/v1/servers/${serverId}/properties`, signal),
+    enabled: false,
+  });
+}

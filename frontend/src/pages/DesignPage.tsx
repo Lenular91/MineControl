@@ -67,6 +67,7 @@ const SAMPLE_SERVER: ServerItem = {
   status: "stopped",
   process: null,
   reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
+  open_to_friends: false,
   crash_restart: null,
   crash_restart_abandoned: false,
   scheduled_restart_at: null,
