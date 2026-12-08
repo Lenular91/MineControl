@@ -30,7 +30,10 @@ L'utilisateur a écarté deux solutions :
   - **pas d'adresse publique** (connexion partagée, CGNAT : la box reçoit
     elle-même une adresse privée) : impossible sans service extérieur,
     expliqué simplement ;
-  - **port déjà utilisé sur la box** par un autre appareil.
+  - **port déjà utilisé sur la box** par un autre appareil : MineControl prend
+    automatiquement le port externe libre suivant (voir plus bas).
+- **Plusieurs serveurs** ouverts en même temps, sur ce PC ou sur d'autres PC
+  de la maison : chacun a sa propre redirection et sa propre adresse.
 - Pare-feu Windows :
   - un bouton « Autoriser dans le pare-feu Windows » lance la règle
     existante (la même que l'aide actuelle) ;
@@ -84,6 +87,10 @@ Petit client UPnP IGD, sans nouvelle dépendance :
   - `DeletePortMapping` ;
   - `GetSpecificPortMappingEntry`, pour voir si le port est déjà pris par un
     autre appareil.
+- **Port externe** : d'abord le port du serveur. S'il est pris par un autre
+  appareil (ou une autre redirection), MineControl essaie les ports
+  suivants, jusqu'à 20 essais, et l'adresse affichée contient le port
+  obtenu. Le port externe obtenu est réutilisé tant que le serveur tourne.
 - **Description** de chaque redirection : `MineControl <id court du
   serveur>`. Elle sert à reconnaître les siennes.
 - **Bail** : une heure, renouvelé toutes les 30 minutes tant que le serveur
