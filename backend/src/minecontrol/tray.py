@@ -5,6 +5,7 @@ launch only opens the interface of the one already running.
 """
 
 import argparse
+import os
 import sys
 import webbrowser
 from collections.abc import Sequence
@@ -29,8 +30,20 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def use_bundled_frontend(executable: Path) -> None:
+    """Installed copy: serve the interface shipped next to the embedded Python.
+
+    ``<install>\\python\\pythonw.exe`` and ``<install>\frontend``; an explicit
+    MINECONTROL_FRONTEND_DIR still wins.
+    """
+    bundled = executable.resolve().parent.parent / "frontend"
+    if bundled.is_dir():
+        os.environ.setdefault("MINECONTROL_FRONTEND_DIR", str(bundled))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    use_bundled_frontend(Path(sys.executable))
     try:
         settings = Settings()
     except ValidationError as exc:

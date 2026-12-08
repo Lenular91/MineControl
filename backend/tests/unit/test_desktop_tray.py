@@ -1,5 +1,6 @@
 """The tray icon's menu and the desktop entry point (desktop/tray_icon.py, tray.py)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -109,3 +110,21 @@ def test_main_shows_launch_errors(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
         configure_logging(None)
     assert errors == [("MineControl", "Le port 8000 est déjà utilisé.")]
     assert released == [True]
+
+
+def test_installed_copy_serves_its_bundled_frontend(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "python").mkdir()
+    (tmp_path / "frontend").mkdir()
+    monkeypatch.delenv("MINECONTROL_FRONTEND_DIR")
+    tray.use_bundled_frontend(tmp_path / "python" / "pythonw.exe")
+    assert os.environ["MINECONTROL_FRONTEND_DIR"] == str((tmp_path / "frontend").resolve())
+
+
+def test_development_copy_keeps_the_default_frontend(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("MINECONTROL_FRONTEND_DIR")
+    tray.use_bundled_frontend(tmp_path / ".venv" / "Scripts" / "pythonw.exe")
+    assert "MINECONTROL_FRONTEND_DIR" not in os.environ
