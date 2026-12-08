@@ -11,6 +11,7 @@ dependencies = [
     "psutil>=7.2.2,<7.3",
     "pydantic-settings>=2.16.4,<2.17",
     "pystray>=0.19.5,<0.20",
+    "pywebview>=6.2,<6.3",
     "pyyaml>=6.0.4,<6.1",  # plugin.yml of Paper plugins (safe_load only)
     "sqlalchemy>=2.1.9,<2.2",
     "uvicorn[standard]>=0.55.0,<0.56",
