@@ -17,6 +17,7 @@ ou l'invite de commandes.
 | Commande | Usage |
 |---|---|
 | `start.cmd` | utilisation normale : construit l'interface, lance le backend, ouvre le navigateur sur http://127.0.0.1:8000 |
+| `scripts\app.cmd` | comme `start.cmd`, mais dans la fenêtre MineControl, comme la version installée (même données) |
 | `scripts\dev.cmd` | développement : backend avec rechargement automatique (fenêtre séparée) et Vite sur http://127.0.0.1:5173 |
 
 `dev.cmd` utilise `%LOCALAPPDATA%\MineControl-dev` pour ne pas toucher aux

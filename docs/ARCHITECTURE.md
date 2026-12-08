@@ -19,9 +19,10 @@ Les décisions structurantes sont dans [docs/adr/](adr/README.md).
 backend/                     Python 3.12, géré par uv
   src/minecontrol/
     __main__.py              point d'entrée : 127.0.0.1 uniquement, 1 worker
-    tray.py                  point d'entrée de bureau (pythonw, icône, ADR 0029)
+    tray.py                  point d'entrée de bureau (pythonw, ADR 0029 et 0030)
     desktop/                 instance unique, Démarrer avec Windows, backend
-                             dans un fil, icône pystray, journaux
+                             dans un fil, icône pystray, journaux, fenêtre
+                             pywebview, taille retenue, signal de relance
     main.py                  create_app() + lifespan (démarrage / arrêt)
     core/config.py           Settings (variables MINECONTROL_*)
     core/paths.py            DataLayout, resolve_within (anti-traversée)
