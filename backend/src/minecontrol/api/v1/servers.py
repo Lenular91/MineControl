@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 from minecontrol.api.deps import (
     get_event_service,
     get_fabric_catalog,
+    get_forge_catalog,
     get_java_selector,
     get_lifecycle,
     get_mojang_catalog,
@@ -32,6 +33,7 @@ from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, EventService
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle
 from minecontrol.services.neoforge import NeoForgeCatalog
@@ -95,7 +97,8 @@ def _install(job: ServerInstallJob) -> ServerInstallResponse:
             "model": ErrorResponse,
             "description": "version_not_found, server_jar_not_available, "
             "paper_version_not_found, paper_build_not_available, "
-            "neoforge_version_not_found, neoforge_build_not_available",
+            "neoforge_version_not_found, neoforge_build_not_available, "
+            "forge_version_not_found, forge_build_not_available",
         },
         409: {"model": ErrorResponse, "description": "name_taken, port_taken"},
         422: {
@@ -112,10 +115,11 @@ def create_server(
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
     fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
     neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
+    forge: Annotated[ForgeCatalog, Depends(get_forge_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
-    server = ServerCreation(service, mojang, paper, fabric, java, neoforge).create(
+    server = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge).create(
         NewServer(
             name=request.name,
             software=request.software,

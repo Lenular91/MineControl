@@ -19,6 +19,7 @@ An orphan's standard input is gone, so ``stop`` cannot be sent. Two ways out:
 
 import contextlib
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -34,6 +35,7 @@ from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
+from minecontrol.services.forge_install import ARGS_FOLDER as FORGE_ARGS_FOLDER
 from minecontrol.services.msmp import MsmpEndpoint, listening_endpoint, msmp_stop
 from minecontrol.services.neoforge_install import ARGS_FOLDER
 from minecontrol.services.server_files import SERVER_JAR
@@ -46,10 +48,18 @@ CREATE_TIME_TOLERANCE = 0.01  # seconds: the value is stored as a float
 WATCH_INTERVAL = 1.0
 
 
+_FORGE_JAR = re.compile(r"forge-1\.1[3-6](?:\.[0-9]{1,2})?-[0-9.]{5,30}\.jar")
+
+
 def is_server_command(command: list[str]) -> bool:
-    """A Minecraft server as MineControl launches it: ``-jar server.jar``, or
-    NeoForge's argument file (ADR 0026)."""
-    return SERVER_JAR in command or any(arg.startswith(f"@{ARGS_FOLDER}") for arg in command)
+    """A Minecraft server as MineControl launches it: ``-jar server.jar``,
+    NeoForge's or Forge's argument file (ADR 0026, 0027), or Forge's own jar
+    before Minecraft 1.17."""
+    return SERVER_JAR in command or any(
+        arg.startswith((f"@{ARGS_FOLDER}", f"@{FORGE_ARGS_FOLDER}"))
+        or _FORGE_JAR.fullmatch(arg) is not None
+        for arg in command
+    )
 
 
 def identify(run: ServerRun, directory: Path) -> psutil.Process | None:

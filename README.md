@@ -29,9 +29,9 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 à 19 terminées : fondations, tableau de bord des ressources
+Phases 1 à 20 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
-(Vanilla, Paper, Fabric et NeoForge), gestion de Java (Temurin depuis Adoptium, vérifié, en un
+(Vanilla, Paper, Fabric, NeoForge et Forge), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
 téléchargement vérifié, EULA acceptée explicitement, démarrage, arrêt propre,
 redémarrage, arrêt forcé confirmé, reprise des serveurs orphelins, et
@@ -59,9 +59,10 @@ catalogue Modrinth (sans les mods réservés aux joueurs), dépendances
 signalées et mises à jour proposées, et **modpacks Modrinth** : serveur créé
 depuis le catalogue ou un fichier `.mrpack` (Fabric), fichiers vérifiés,
 mise à jour après une sauvegarde qui garde vos changements, et pack exact à
-donner aux joueurs, et **serveurs NeoForge** : installateur officiel vérifié
-puis exécuté avec un Java géré, builds stables seulement, onglet Mods avec le
-catalogue Modrinth NeoForge. L'**interface** suit un design system commun : bloc
+donner aux joueurs, et **serveurs NeoForge et Forge** : installateur officiel
+vérifié puis exécuté avec un Java géré, builds stables (NeoForge) ou
+recommandés (Forge, Minecraft 1.13 et plus) seulement, onglet Mods avec le
+catalogue Modrinth du loader. L'**interface** suit un design system commun : bloc
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.

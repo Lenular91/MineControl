@@ -2,7 +2,7 @@
 
 Before anything is written, the version must exist with a server, the chosen
 software must publish a jar for it (Paper: a stable build; Fabric: a profile
-for the version; NeoForge: a stable build), and a Java LTS
+for the version; NeoForge: a stable build; Forge: a recommended build), and a Java LTS
 must be recent enough. The server then runs on that LTS (ADR 0013); the Java
 runtime itself is installed separately, from the Java page.
 """
@@ -13,6 +13,7 @@ from minecontrol.db.models import Server, ServerSoftware
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector, required_major
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
@@ -29,6 +30,7 @@ class ServerCreation:
         fabric: FabricCatalog,
         java: JavaSelector,
         neoforge: NeoForgeCatalog | None = None,
+        forge: ForgeCatalog | None = None,
     ) -> None:
         self.servers = servers
         self.mojang = mojang
@@ -36,6 +38,7 @@ class ServerCreation:
         self.fabric = fabric
         self.java = java
         self.neoforge = neoforge
+        self.forge = forge
 
     def create(self, new: NewServer, *, loader: str | None = None) -> Server:
         """Validate against the catalogue, pick the Java LTS, then record the server.
@@ -45,7 +48,9 @@ class ServerCreation:
         loader that must exist (a modpack's own).
         """
         version = new.minecraft_version.strip()
-        resolver = ServerJarResolver(self.mojang, self.paper, self.fabric, self.neoforge)
+        resolver = ServerJarResolver(
+            self.mojang, self.paper, self.fabric, self.neoforge, self.forge
+        )
         jar = resolver.resolve(new.software, version, loader=loader)
         mojang_java = self.mojang.version(version).java_major
         paper_minimum = (

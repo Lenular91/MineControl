@@ -1,6 +1,6 @@
 import type { AddonKind, PluginCategory, PluginItem, PluginSource, ServerItem } from "@/api/queries";
 
-/** What differs between a Paper server's plugins and a Fabric or NeoForge server's mods (ADR 0024, 0026). */
+/** What differs between a Paper server's plugins and a mod loader's mods (ADR 0024, 0026, 0027). */
 export interface Addon {
   kind: AddonKind;
   software: ServerItem["software"];
@@ -20,6 +20,7 @@ export interface Addon {
 
 const OTHER_LOADER = "Ce fichier est fait pour Forge, NeoForge ou Quilt : il ne sera pas chargé.";
 const NOT_FOR_NEOFORGE = "Ce fichier est fait pour Fabric, Quilt ou Forge : NeoForge ne le chargera pas.";
+const NOT_FOR_FORGE = "Ce fichier est fait pour NeoForge, Fabric ou Quilt : Forge ne le chargera pas.";
 
 const ALL_CATEGORIES: PluginCategory[] = [
   "admin",
@@ -93,9 +94,28 @@ export const NEOFORGE_MODS: Addon = {
   },
 };
 
-/** The section a server shows: mods on Fabric and NeoForge, plugins otherwise. */
+export const FORGE_MODS: Addon = {
+  ...FABRIC_MODS,
+  software: "forge",
+  softwareLabel: "Forge",
+  description:
+    "Mods Forge depuis Modrinth, vérifiés avant d'être installés. Ceux qui ne tournent que chez les joueurs ne sont pas proposés.",
+  searchExample: "Rechercher un mod (ex. : ferritecore, waystones…)",
+  problems: {
+    invalid_jar: "Ce fichier n'est pas une archive .jar valide.",
+    no_descriptor: "Pas de mods.toml : ce n'est pas un mod Forge.",
+    invalid_descriptor: "Son mods.toml est illisible.",
+    other_loader: NOT_FOR_FORGE,
+  },
+};
+
+const MOD_ADDONS: Partial<Record<ServerItem["software"], Addon>> = {
+  fabric: FABRIC_MODS,
+  neoforge: NEOFORGE_MODS,
+  forge: FORGE_MODS,
+};
+
+/** The section a server shows: mods with a mod loader, plugins otherwise. */
 export function addonFor(server: Pick<ServerItem, "software">): Addon {
-  if (server.software === "fabric") return FABRIC_MODS;
-  if (server.software === "neoforge") return NEOFORGE_MODS;
-  return PLUGINS;
+  return MOD_ADDONS[server.software] ?? PLUGINS;
 }

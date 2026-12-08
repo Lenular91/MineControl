@@ -12,15 +12,15 @@ import { InstallFailure, InstallProgress } from "@/features/java/InstallProgress
 
 interface JavaStatusProps {
   java: JavaRequirement;
-  /** NeoForge: its installer runs on this Java, so the creation waits for it. */
-  neededToInstall?: boolean;
+  /** NeoForge, Forge: their installer runs on this Java, so the creation waits for it. */
+  installerOf?: string | undefined;
 }
 
 /**
  * The Java a server will run on: installed, or offered for installation.
  * Java is usually only needed to start the server, so the creation does not wait for it.
  */
-export function JavaStatus({ java, neededToInstall = false }: JavaStatusProps) {
+export function JavaStatus({ java, installerOf }: JavaStatusProps) {
   const overview = useJava();
   const start = useStartJavaInstall();
   const major = java.recommended;
@@ -49,8 +49,8 @@ export function JavaStatus({ java, neededToInstall = false }: JavaStatusProps) {
     <div className="space-y-3 rounded-md border border-dashed p-3" role="region" aria-label={`Java ${String(major)}`}>
       <p className="text-sm">
         Ce serveur utilisera <strong>Java {major}</strong>, qui n'est pas encore installé.{" "}
-        {neededToInstall
-          ? "L'installateur de NeoForge en a besoin : installez-le avant de créer le serveur."
+        {installerOf
+          ? `L'installateur de ${installerOf} en a besoin : installez-le avant de créer le serveur.`
           : "Il ne sera nécessaire qu'au démarrage du serveur."}
       </p>
       {running ? (

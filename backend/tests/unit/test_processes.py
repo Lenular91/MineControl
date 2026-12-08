@@ -12,14 +12,16 @@ from test_neoforge_install import VERSION as NEOFORGE
 from test_neoforge_install import FakeInstaller
 from test_server_create_api import Setup, _create, _events, _wait
 
-from minecontrol.db.models import ServerRun, StopReason
+from minecontrol.db.models import Server, ServerRun, ServerSoftware, StopReason
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.forge_install import launch_file as forge_launch_file
 from minecontrol.services.processes import (
     LaunchSpec,
     ProcessManager,
     ProcessState,
     java_command,
+    launch_arguments,
     port_available,
 )
 
@@ -298,6 +300,57 @@ def test_neoforge_without_its_argument_file_is_not_installed(world: World) -> No
 
     with pytest.raises(RuleViolationError) as error:
         world.manager.start(server_id)
+
+    assert error.value.code == "server_not_installed"
+
+
+def test_forge_starts_from_its_argument_file(world: World) -> None:
+    world.client.app.state.server_installer.popen = FakeInstaller(  # type: ignore[attr-defined]
+        launch=forge_launch_file("26.3", "66.1.9")
+    )
+    server_id = world.server(software="forge")
+    folder = world.folder(server_id)
+
+    world.manager.start(server_id)
+    until(lambda: (folder / "launch.txt").exists())
+
+    arguments = (folder / "launch.txt").read_text(encoding="utf-8").splitlines()
+    assert arguments[-2:] == [
+        "@libraries/net/minecraftforge/forge/26.3-66.1.9/win_args.txt",
+        "nogui",
+    ]
+    assert "-jar" not in arguments
+
+
+@pytest.mark.parametrize(
+    ("minecraft", "build", "expected"),
+    [
+        ("1.16.5", "36.2.34", ("-jar", "forge-1.16.5-36.2.34.jar", "nogui")),
+        (
+            "1.20.1",
+            "47.4.28",
+            ("@libraries/net/minecraftforge/forge/1.20.1-47.4.28/win_args.txt", "nogui"),
+        ),
+    ],
+)
+def test_forge_launch_before_and_after_1_17(
+    minecraft: str, build: str, expected: tuple[str, ...]
+) -> None:
+    server = Server(
+        name="Forge",
+        software=ServerSoftware.FORGE,
+        minecraft_version=minecraft,
+        loader_version=build,
+    )
+
+    assert launch_arguments(server) == expected
+
+
+def test_a_forge_server_without_its_build_is_not_installed() -> None:
+    server = Server(name="Forge", software=ServerSoftware.FORGE, minecraft_version="1.20.1")
+
+    with pytest.raises(RuleViolationError) as error:
+        launch_arguments(server)
 
     assert error.value.code == "server_not_installed"
 

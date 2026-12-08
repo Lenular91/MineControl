@@ -15,6 +15,7 @@ function version(id: string, overrides: Record<string, unknown> = {}) {
     paper: true,
     fabric: true,
     neoforge: true,
+    forge: true,
     ...overrides,
   };
 }
@@ -24,7 +25,7 @@ const CATALOG = {
     version("26.4-rc-1", { channel: "snapshot", paper: false }),
     version("26.3"),
     version("1.18", { log4shell: true, paper: false, neoforge: false }),
-    version("1.12.2", { paper: false, fabric: false, neoforge: false }),
+    version("1.12.2", { paper: false, fabric: false, neoforge: false, forge: false }),
   ],
   total: 4,
   latest_release: "26.3",
@@ -33,6 +34,7 @@ const CATALOG = {
   paper: source,
   fabric: source,
   neoforge: source,
+  forge: source,
 };
 
 function detail(id: string, javaInstalled: boolean) {
@@ -57,6 +59,11 @@ function detail(id: string, javaInstalled: boolean) {
     neoforge: entry.neoforge
       ? { availability: "available", version: "26.3.0.118", latest_beta: null, builds: 12 }
       : { availability: "unavailable", version: null, latest_beta: null, builds: 0 },
+    forge: entry.forge
+      ? id === "1.18"
+        ? { availability: "latest_only", version: null, latest: "38.0.17" }
+        : { availability: "available", version: "66.1.9", latest: null }
+      : { availability: "not_supported", version: null, latest: null },
     java: { required: 25, recommended: 25, runtime_id: runtime },
     paper_java: entry.paper ? { required: 25, recommended: 25, runtime_id: runtime } : null,
     warnings: entry.log4shell ? ["log4shell"] : [],
@@ -391,4 +398,42 @@ test("NeoForge is offered only where it exists", async ({ page }) => {
 
   await expect(page.getByRole("radio", { name: /Vanilla/ })).toBeChecked();
   await expect(neoforge).toBeDisabled();
+});
+
+test("Forge waits for its Java, then is created with its recommended build", async ({ page }) => {
+  const mocks = await mockBackend(page);
+  await page.goto("/servers/new");
+  await page.getByRole("radio", { name: /^Forge/ }).check();
+
+  await expect(page.getByText("L'installateur de Forge en a besoin")).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+
+  mocks.javaInstalled = true;
+  await page.reload();
+  await page.getByRole("radio", { name: /^Forge/ }).check();
+  await expect(page.getByText("Java 25 est installé.")).toBeVisible();
+  await next(page).click();
+  await page.getByLabel("Nom du serveur").fill("Forgé");
+  await next(page).click();
+  await expect(page.getByRole("term").filter({ hasText: "Version de Forge" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "66.1.9" })).toBeVisible();
+  await page.getByRole("button", { name: "Créer le serveur" }).click();
+  await expect(page.getByText("Le serveur « Forgé » est installé.")).toBeVisible();
+  expect(mocks.created[0]).toMatchObject({ software: "forge", fabric_api: false });
+});
+
+test("Forge explains why a version is not offered", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/servers/new");
+  await page.getByRole("button", { name: "Toutes" }).click();
+  const forge = page.getByRole("radio", { name: /^Forge/ });
+
+  await page.getByLabel("Version", { exact: true }).selectOption("1.18");
+  await forge.check();
+  await expect(page.getByText("Forge n'a pas encore de version recommandée")).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+
+  await page.getByLabel("Version", { exact: true }).selectOption("1.12.2");
+  await expect(page.getByRole("radio", { name: /Vanilla/ })).toBeChecked();
+  await expect(forge).toBeDisabled();
 });

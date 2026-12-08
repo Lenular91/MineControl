@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 
-import { useCatalogVersion } from "@/api/queries";
+import { useCatalogVersion, type CatalogVersionDetail } from "@/api/queries";
 import { Label } from "@/components/ui/label";
 import { EULA_URL, type ServerForm } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
@@ -13,10 +13,17 @@ interface ConfirmStepProps {
   modpack?: { name: string; version: string; loaderVersion: string } | undefined;
 }
 
+function loaderBuild(software: ServerForm["software"], detail: CatalogVersionDetail | undefined) {
+  if (software === "neoforge") return detail?.neoforge.version ?? null;
+  if (software === "forge") return detail?.forge.version ?? null;
+  return null;
+}
+
 /** Summary, and the EULA: accepted only by the user's own explicit action. */
 export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   const detail = useCatalogVersion(form.minecraftVersion);
-  const neoforge = form.software === "neoforge" && !modpack ? detail.data?.neoforge.version : null;
+  // The loader's build the installer will set up: NeoForge's stable one, Forge's recommended one.
+  const loader = modpack ? null : loaderBuild(form.software, detail.data);
   const rows: [string, string][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -34,8 +41,8 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
     ]);
   } else if (form.software === "fabric") {
     rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);
-  } else if (neoforge) {
-    rows.splice(2, 0, ["Version de NeoForge", neoforge]);
+  } else if (loader) {
+    rows.splice(2, 0, [`Version de ${SOFTWARE_LABELS[form.software]}`, loader]);
   }
   return (
     <div className="space-y-6">

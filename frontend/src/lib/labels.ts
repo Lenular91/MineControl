@@ -7,6 +7,7 @@ export const SOFTWARE_LABELS: Record<Schemas["ServerSoftware"], string> = {
   paper: "Paper",
   fabric: "Fabric",
   neoforge: "NeoForge",
+  forge: "Forge",
 };
 
 export const GAMEMODE_LABELS: Record<Schemas["GameMode"], string> = {
@@ -84,7 +85,7 @@ export const INSTALL_PHASE_LABELS: Record<Schemas["InstallPhase"], string> = {
   verifying: "Vérification",
   extracting: "Extraction",
   backing_up: "Sauvegarde",
-  running_installer: "Installation de NeoForge",
+  running_installer: "Exécution de l'installateur officiel",
   done: "Installé",
   failed: "Échec",
   cancelled: "Annulé",

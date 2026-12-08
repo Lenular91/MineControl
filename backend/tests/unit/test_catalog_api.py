@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_catalog import Mojang
 from test_fabric import Fabric
+from test_forge import Forge
 from test_java_selection import install_fake_runtime
 from test_neoforge import NeoForge
 from test_paper import Paper, _build
@@ -14,7 +15,7 @@ from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 
 
 class Sources:
-    """Mojang, Paper, Fabric and NeoForge behind one fake transport."""
+    """Mojang, Paper, Fabric, NeoForge and Forge behind one fake transport."""
 
     def __init__(self) -> None:
         self.mojang = Mojang()
@@ -22,6 +23,15 @@ class Sources:
         self.fabric = Fabric()
         self.neoforge = NeoForge()
         self.neoforge.document = {"versions": ["26.3.0.118", "26.3.0.119-beta", "21.1.200"]}
+        self.forge = Forge()
+        self.forge.document = {
+            "promos": {
+                "26.3-recommended": "66.1.9",
+                "26.3-latest": "66.1.10",
+                "1.18-latest": "38.0.17",
+                "1.8-recommended": "11.14.4.1563",
+            }
+        }
         # The Paper fake lists versions that also exist in the Mojang fake.
         self.paper.documents[API_URL] = {"versions": {"26.3": ["26.3"], "1.18": ["1.18"]}}
         self.paper.documents[f"{API_URL}/versions/1.18"] = {
@@ -44,6 +54,8 @@ class Sources:
             return self.fabric(request)
         if request.url.host == "maven.neoforged.net":
             return self.neoforge(request)
+        if request.url.host == "files.minecraftforge.net":
+            return self.forge(request)
         return self.mojang(request)
 
 
@@ -69,6 +81,7 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
     assert body["paper"]["available"]
     assert body["fabric"]["available"]
     assert body["neoforge"]["available"]
+    assert body["forge"]["available"]
     first = body["versions"][0]
     assert first == {
         "id": "26.4-rc-1",
@@ -79,6 +92,7 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
         "paper": False,
         "fabric": True,
         "neoforge": False,
+        "forge": False,
     }
     paper = {version["id"] for version in body["versions"] if version["paper"]}
     assert paper == {"26.3", "1.18"}
@@ -86,6 +100,8 @@ def test_list_versions(client: TestClient, sources: Sources) -> None:
     assert fabric == {"26.4-rc-1", "26.3", "1.18"}
     neoforge = {version["id"] for version in body["versions"] if version["neoforge"]}
     assert neoforge == {"26.3"}  # 1.21.1 is not in the Mojang fake
+    forge = {version["id"] for version in body["versions"] if version["forge"]}
+    assert forge == {"26.3", "1.18"}  # 1.8: Forge covers it, MineControl does not
 
 
 @pytest.mark.parametrize(
@@ -306,3 +322,41 @@ def test_neoforge_down_keeps_everything_else(client: TestClient, sources: Source
     assert {version["neoforge"] for version in listed["versions"]} == {None}
     assert detail["neoforge"]["availability"] == "unknown"
     assert detail["fabric"]["availability"] == "available"
+
+
+# --------------------------------------------------------------------------- Forge
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("26.3", {"availability": "available", "version": "66.1.9", "latest": "66.1.10"}),
+        ("1.18", {"availability": "latest_only", "version": None, "latest": "38.0.17"}),
+        ("1.8", {"availability": "not_supported", "version": None, "latest": None}),
+        ("1.2.5", {"availability": "unavailable", "version": None, "latest": None}),
+    ],
+)
+def test_forge_of_a_version(
+    client: TestClient, sources: Sources, version: str, expected: dict[str, object]
+) -> None:
+    body = client.get(f"/api/v1/catalog/versions/{version}").json()
+
+    assert body["forge"] == expected
+
+
+def test_forge_only_filter(client: TestClient, sources: Sources) -> None:
+    body = client.get("/api/v1/catalog/versions", params={"forge_only": True}).json()
+
+    assert [version["id"] for version in body["versions"]] == ["26.3", "1.18"]
+
+
+def test_forge_down_keeps_everything_else(client: TestClient, sources: Sources) -> None:
+    sources.forge.online = False
+
+    listed = client.get("/api/v1/catalog/versions").json()
+    detail = client.get("/api/v1/catalog/versions/26.3").json()
+
+    assert listed["forge"] == {"available": False, "fetched_at": None, "stale": False}
+    assert {version["forge"] for version in listed["versions"]} == {None}
+    assert detail["forge"]["availability"] == "unknown"
+    assert detail["paper"]["availability"] == "available"

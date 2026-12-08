@@ -126,9 +126,9 @@ export function javaFor(detail: CatalogVersionDetail, software: Software): JavaR
   return software === "paper" ? detail.paper_java : detail.java;
 }
 
-/** NeoForge's installer runs on the server's Java: it must be installed before the creation. */
+/** NeoForge's and Forge's installers run on the server's Java: it must be installed before the creation. */
 export function javaNeededToInstall(software: Software): boolean {
-  return software === "neoforge";
+  return software === "neoforge" || software === "forge";
 }
 
 /** Why this software cannot be installed for this version; null when it can. */
@@ -156,6 +156,20 @@ export function unavailableReason(detail: CatalogVersionDetail, software: Softwa
         return "NeoForge ne couvre pas cette version : choisissez Vanilla.";
       case "unknown":
         return "NeoForge est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
+    }
+  }
+  if (software === "forge") {
+    switch (detail.forge.availability) {
+      case "available":
+        return null;
+      case "latest_only":
+        return "Forge n'a pas encore de version recommandée pour cette version : choisissez Vanilla.";
+      case "not_supported":
+        return "MineControl installe Forge à partir de Minecraft 1.13 : choisissez Vanilla.";
+      case "unavailable":
+        return "Forge ne couvre pas cette version : choisissez Vanilla.";
+      case "unknown":
+        return "Forge est injoignable pour le moment : choisissez Vanilla ou réessayez plus tard.";
     }
   }
   switch (detail.paper.availability) {

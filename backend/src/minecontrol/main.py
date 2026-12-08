@@ -30,6 +30,7 @@ from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.file_manager import FileManager
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.lifecycle import Lifecycle
@@ -95,6 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             PaperCatalog(app.state.remote),
             FabricCatalog(app.state.remote),
             NeoForgeCatalog(app.state.remote),
+            ForgeCatalog(app.state.remote),
         ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         mods=lambda: PluginCatalog(app.state.remote, FABRIC_CATALOG),

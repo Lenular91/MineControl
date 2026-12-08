@@ -47,11 +47,20 @@ class Maven:
 
 
 class FakeInstaller:
-    """Stands for ``java -jar installer --installServer``: writes what NeoForge's does."""
+    """Stands for ``java -jar installer --installServer``: writes what NeoForge's does
+    (or Forge's: ``launch``, the file the server starts from)."""
 
-    def __init__(self, *, code: int = 0, writes_args: bool = True, runs_for: int = 1) -> None:
+    def __init__(
+        self,
+        *,
+        code: int = 0,
+        writes_args: bool = True,
+        runs_for: int = 1,
+        launch: str | None = None,
+    ) -> None:
         self.code = code
         self.writes_args = writes_args
+        self.launch = launch
         self.runs_for = runs_for  # polls before it exits
         self.calls: list[tuple[list[str], dict[str, Any]]] = []
         self.killed = False
@@ -64,8 +73,8 @@ class FakeInstaller:
         directory = Path(command[4])
         (directory / f"{installer.name}.log").write_text("Checksum validated.\n", encoding="utf-8")
         if self.writes_args:
-            args = directory / args_file(VERSION)
-            args.parent.mkdir(parents=True)
+            args = directory / (self.launch or args_file(VERSION))
+            args.parent.mkdir(parents=True, exist_ok=True)
             args.write_text("-classpath x\nnet.neoforged.fml.startup.Server\n", encoding="utf-8")
         return self
 

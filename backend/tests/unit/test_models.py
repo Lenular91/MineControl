@@ -421,3 +421,40 @@ def test_migration_0011_allows_neoforge_and_keeps_everything(tmp_path: Path) -> 
         session.commit()  # its runs go with it: the foreign key still cascades
         assert session.scalars(select(ServerRun)).all() == []
     engine.dispose()
+
+
+def test_migration_0012_allows_forge(tmp_path: Path) -> None:
+    database_file = tmp_path / "old.db"
+    engine = build_engine(database_file, enforce_foreign_keys=False)
+    with engine.connect() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0011")
+        connection.exec_driver_sql(
+            "INSERT INTO servers (id, name, software, minecraft_version, loader_version, "
+            "java_major, memory_min_mb, memory_max_mb, port, max_players, gamemode, difficulty, "
+            "motd, install_state, created_at, updated_at) VALUES (?, 'Neo', 'neoforge', '26.3', "
+            "'26.3.0.118', 25, 1024, 2048, 25565, 10, 'survival', 'normal', 'x', 'installed', "
+            "'2026-12-07 10:00:00.000000', '2026-12-07 10:00:00.000000')",
+            ("c" * 32,),
+        )
+        connection.commit()
+    engine.dispose()
+
+    migrate_database(database_file, tmp_path / "backups")
+
+    engine = build_engine(database_file)
+    with Session(engine) as session:
+        neoforge = session.scalars(select(Server)).one()
+        assert (neoforge.software, neoforge.loader_version) == (
+            ServerSoftware.NEOFORGE,
+            "26.3.0.118",
+        )
+        forge = _server(name="Forge", port=25566, software=ServerSoftware.FORGE)
+        forge.loader_version = "66.1.9"
+        session.add(forge)
+        session.commit()
+        session.add(_server(name="NEO", port=25567))  # names stay case-insensitive
+        with pytest.raises(IntegrityError):
+            session.commit()
+    engine.dispose()

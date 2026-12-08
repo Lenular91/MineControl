@@ -181,6 +181,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   neoforge_build_not_available: "NeoForge n'a que des versions bêta pour cette version de Minecraft : elles ne sont pas installées.",
   neoforge_installer_not_found: "NeoForge ne publie pas d'installateur pour cette version.",
   neoforge_install_failed: "L'installateur de NeoForge a échoué : son journal est dans le dossier du serveur.",
+  forge_version_not_found: "MineControl n'installe pas Forge pour cette version de Minecraft (Forge 1.13 et plus seulement).",
+  forge_build_not_available: "Forge n'a pas encore de version recommandée pour cette version de Minecraft.",
+  forge_installer_not_found: "Forge ne publie pas d'installateur pour cette version.",
+  forge_install_failed: "L'installateur de Forge a échoué : son journal est dans le dossier du serveur.",
   modpack_invalid: "Ce fichier n'est pas un modpack Modrinth (.mrpack) valide.",
   modpack_unsafe_path: "Ce modpack veut écrire hors du dossier du serveur : il est refusé.",
   modpack_untrusted_host:

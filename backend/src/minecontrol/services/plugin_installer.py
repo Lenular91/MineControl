@@ -14,9 +14,10 @@
 - Updates are checked on demand and only proposed: an update is the user's
   choice, downloaded and verified like an install, and replaces the jar
   without touching the plugin's settings.
-- The same installer puts Modrinth's mods in ``mods/`` of a Fabric or NeoForge
-  server (ADR 0024, 0026): the manager's ``AddonKind`` gives the folder, how a jar is read
-  and the nouns of the error codes (``mod_already_installed``…). A jar is
+- The same installer puts Modrinth's mods in ``mods/`` of a Fabric, NeoForge or
+  Forge server (ADR 0024, 0026, 0027): the manager's ``AddonKind`` gives the
+  folder, how a jar is read and the nouns of the error codes
+  (``mod_already_installed``…). A jar is
   known by its mod id there, by its plugin name on Paper. A mod only for the
   players' game (``environment: client``) is refused, and so is a jar made for
   another loader.

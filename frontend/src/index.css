@@ -37,6 +37,7 @@
   --block-paper: oklch(0.72 0.09 240); /* paper plane blue */
   --block-fabric: oklch(0.74 0.07 70); /* linen */
   --block-neoforge: oklch(0.7 0.13 45); /* anvil-heated copper */
+  --block-forge: oklch(0.7 0.09 200); /* tempered steel */
   --block-brand: oklch(0.62 0.2 293); /* MineControl violet */
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%); /* fills of fields and outline buttons */

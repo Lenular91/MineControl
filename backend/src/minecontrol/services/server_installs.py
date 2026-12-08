@@ -12,7 +12,8 @@ never fails the server's installation.
 
 A NeoForge server (ADR 0026) is set up by NeoForge's own installer, run with
 the managed Java the server will use (``services/neoforge_install.py``): that
-Java must be installed first.
+Java must be installed first. A Forge server (ADR 0027) likewise, with
+Forge's installer (``services/forge_install.py``).
 
 A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
 when it is installed again; the pack's files are put on the server once, by
@@ -52,7 +53,9 @@ from minecontrol.services.errors import (
 )
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
+from minecontrol.services.forge_install import install_forge
 from minecontrol.services.java_runtimes import InstallPhase, RuntimeStore
+from minecontrol.services.loader_install import Popen
 from minecontrol.services.modpack_installs import (
     ModpackUploads,
     PackProgress,
@@ -61,7 +64,7 @@ from minecontrol.services.modpack_installs import (
 )
 from minecontrol.services.modpack_updates import apply_update, check_same_pack, plan_update
 from minecontrol.services.modpacks import read_modpack
-from minecontrol.services.neoforge_install import Popen, install_neoforge
+from minecontrol.services.neoforge_install import install_neoforge
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT, SOFTWARE_NAMES
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
@@ -115,7 +118,7 @@ class ServerInstaller:
         self.client = client
         self.resolver = resolver
         self.mods = mods  # Modrinth's mods for Fabric, for Fabric API
-        self.runtimes = runtimes  # NeoForge's installer runs on a managed Java
+        self.runtimes = runtimes  # NeoForge's and Forge's installers run on a managed Java
         self.popen = popen  # tests replace the installer's process
         self.system_memory_mb = system_memory_mb
         self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="server-install")
@@ -249,6 +252,8 @@ class ServerInstaller:
             directory = self._directory(server_id)
             if jar.neoforge is not None:
                 self._install_neoforge(server_id, jar.neoforge, java_major, progress, cancel)
+            elif jar.forge is not None:
+                self._install_forge(server_id, version, jar.forge, java_major, progress, cancel)
             else:
                 install_server_jar(self.client, jar, directory, progress=progress, cancel=cancel)
             with self._lock:
@@ -276,7 +281,9 @@ class ServerInstaller:
                     server_id,
                     InstallState.INSTALLED,
                     build=jar.build,
-                    loader_version=jar.fabric.loader_version if jar.fabric else jar.neoforge,
+                    loader_version=(
+                        jar.fabric.loader_version if jar.fabric else jar.neoforge or jar.forge
+                    ),
                 )
                 EventService(session).record(
                     EventLevel.INFO,
@@ -310,7 +317,7 @@ class ServerInstaller:
         if not matching:
             raise RuleViolationError(
                 "java_not_installed",
-                f"Install Java {major} first: NeoForge's installer runs on it.",
+                f"Install Java {major} first: the loader's installer runs on it.",
             )
         return max(matching, key=lambda runtime: runtime.installed_at).java_exe
 
@@ -328,6 +335,31 @@ class ServerInstaller:
         install_neoforge(
             self.client,
             version,
+            self._directory(server_id),
+            self._java(java_major),
+            self.layout.cache_dir,
+            progress=progress,
+            installing=installing,
+            cancel=cancel,
+            popen=self.popen,
+        )
+
+    def _install_forge(
+        self,
+        server_id: str,
+        minecraft_version: str,
+        build: str,
+        java_major: int,
+        progress: Callable[[int, int], None],
+        cancel: threading.Event,
+    ) -> None:
+        def installing() -> None:
+            self._update(server_id, phase=InstallPhase.RUNNING_INSTALLER)
+
+        install_forge(
+            self.client,
+            minecraft_version,
+            build,
             self._directory(server_id),
             self._java(java_major),
             self.layout.cache_dir,
