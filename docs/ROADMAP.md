@@ -179,4 +179,12 @@
   - [x] 3. API et bouton pare-feu par la confirmation de Windows
   - [x] 4. Carte « Jouer avec des amis » sur la page du serveur
   - [x] 5. Essai réel, documentation et ADR 0032
+- [x] **Phase 26 : Statistiques des joueurs** (branche `phase-26/player-stats`) ([ADR 0033](adr/0033-statistiques-des-joueurs.md))
+  - [x] 1. Lecture des fichiers de statistiques (formats 1.7.2 à aujourd'hui)
+  - [x] 2. Photos quotidiennes (migration `0015`) et périodes semaine et mois
+  - [x] 3. Noms français tirés de la traduction officielle
+  - [x] 4. API des statistiques
+  - [x] 5. Onglet « Statistiques » : records, classement et fiche du joueur
+  - [x] 6. Essai réel, documentation et ADR 0033
+- [ ] Phase 27 : Datapacks depuis Modrinth
 - [ ] Plus tard : Forge avant 1.13

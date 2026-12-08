@@ -254,6 +254,10 @@ fermeture du client HTTP.
 | `services/upnp.py` | client UPnP IGD minimal : recherche SSDP sur chaque carte du réseau local, adresse publique, redirections TCP ([ADR 0032](adr/0032-jouer-avec-des-amis.md)) |
 | `services/friends.py` | `FriendsAccess` : port d'un serveur « Ouvert aux amis » ouvert à son démarrage, fermé à son arrêt, bail renouvelé, restes retirés au lancement |
 | `services/firewall.py` | règle du pare-feu Windows par `netsh`, après la confirmation de Windows |
+| `services/player_stats.py` | lecture des statistiques des joueurs (`<monde>/stats/<uuid>.json`, formats 1.7.2 à aujourd'hui, 5 Mo au plus) ([ADR 0033](adr/0033-statistiques-des-joueurs.md)) |
+| `services/stat_history.py` | `StatHistory` : photos quotidiennes, à l'arrêt et au lancement (table `player_stat_snapshots`), base d'une période |
+| `services/stat_names.py` | `StatNames` : noms français de la traduction officielle (sha1 vérifié, en cache) et des jars de mods |
+| `services/stats_report.py` | `StatsReport` : records, totaux, classement et fiche d'un joueur pour une période |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul
@@ -360,7 +364,7 @@ pointent hors du dossier autorisé.
   (XML limité à 64 Kio). Le bouton pare-feu lance `netsh` avec des arguments
   fixes, après la confirmation de Windows, et seulement depuis le PC
   (`services/firewall.py`).
-- Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Fabric, NeoForge, Forge, Adoptium, Modrinth et Hangar (liste
+- Requêtes sortantes : HTTPS seulement, vers Mojang (traductions comprises, `resources.download.minecraft.net`), Paper, Fabric, NeoForge, Forge, Adoptium, Modrinth et Hangar (liste
   fermée, redirections comprises), réponses limitées à 16 Mo et validées par
   Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec
   vérification de la taille et du sha256 ; leur extraction est protégée contre
