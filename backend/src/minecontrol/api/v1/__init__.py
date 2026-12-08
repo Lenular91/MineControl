@@ -17,6 +17,7 @@ from minecontrol.api.v1 import (
     plugins,
     properties,
     recommendations,
+    remote,
     servers,
     system,
 )
@@ -31,6 +32,7 @@ router = APIRouter(
     },
 )
 router.include_router(health.router)
+router.include_router(remote.router)
 router.include_router(system.router)
 router.include_router(modpacks.router)  # before /servers/{server_id}
 router.include_router(servers.router)

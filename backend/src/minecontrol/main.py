@@ -12,13 +12,14 @@ from minecontrol import __version__
 from minecontrol.api import console_ws, v1
 from minecontrol.api.errors import install_error_handlers
 from minecontrol.api.frontend import install_frontend
+from minecontrol.api.remote_auth import RemoteSessionMiddleware
 from minecontrol.api.security import LocalOnlyMiddleware, allowed_origins
 from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
-from minecontrol.db.models import EventLevel
+from minecontrol.db.models import EventLevel, RemoteAccess
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.autostart import AutoStart
 from minecontrol.services.backup_schedule import BackupScheduler
@@ -65,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     database = Database(build_engine(layout.database_file), expected_revision=revision)
     app.state.database = database
+    app.state.remote_host = await run_in_threadpool(_remote_host, database)
     app.state.started_at = time.monotonic()
     app.state.system_info = SystemInfoService(layout.root)
     http_client = build_http_client()
@@ -193,6 +195,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database.dispose()
 
 
+def _remote_host(database: Database) -> str | None:
+    """The Tailscale name accepted as Host, if remote access is enabled (ADR 0031)."""
+    with database.session() as session:
+        settings = session.get(RemoteAccess, 1)
+        return settings.host if settings is not None and settings.enabled else None
+
+
 def running_processes(app: FastAPI) -> list[Target]:
     """Every server process to measure: started by MineControl, or orphaned."""
     processes = app.state.processes.all_info()
@@ -210,9 +219,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.layout = DataLayout(settings.data_dir)
 
+    # Remote access (ADR 0031): this PC's Tailscale name while enabled, else None.
+    app.state.remote_host = None
+    # Starlette runs the last added middleware first: Host/Origin, then session.
+    app.add_middleware(RemoteSessionMiddleware)
     app.add_middleware(
         LocalOnlyMiddleware,
         allowed_origins=allowed_origins({settings.port, settings.dev_frontend_port}),
+        remote_host=lambda: app.state.remote_host,
     )
     install_error_handlers(app)
     app.include_router(v1.router)

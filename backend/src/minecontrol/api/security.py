@@ -11,10 +11,15 @@ user's browser can still reach 127.0.0.1:
 
 Requests without ``Origin`` (curl, scripts, same-origin GET) are accepted: they
 do not come from a foreign web page.
+
+Remote access (ADR 0031): while the user has enabled it, Tailscale Serve
+forwards the user's own devices to 127.0.0.1 with ``Host: <this PC>.ts.net``.
+That one name, and its ``https://`` origin, are accepted too; such requests are
+marked ``remote`` and must then carry a session (``api/remote_auth.py``).
 """
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers
@@ -40,26 +45,49 @@ def allowed_origins(ports: Iterable[int]) -> frozenset[str]:
     return frozenset(origins)
 
 
-def is_allowed_host(host: str | None) -> bool:
-    """True for a loopback ``Host`` header (any port)."""
+def host_name(host: str | None) -> str | None:
+    """The name of a well-formed ``Host`` header (lower case, port removed), else None."""
     if not host or any(char.isspace() for char in host):
-        return False
+        return None
     try:
         parts = urlsplit(f"//{host}")
         _ = parts.port  # raises ValueError on a malformed port
     except ValueError:
-        return False
+        return None
     if parts.username is not None or parts.path or parts.query or parts.fragment:
-        return False
-    return parts.hostname in LOOPBACK_HOSTNAMES
+        return None
+    return parts.hostname
+
+
+def is_allowed_host(host: str | None) -> bool:
+    """True for a loopback ``Host`` header (any port)."""
+    return host_name(host) in LOOPBACK_HOSTNAMES
+
+
+def is_remote(scope: Scope) -> bool:
+    """True for a request that came through remote access (marked by the middleware)."""
+    state = scope.get("state")
+    return bool(state and state.get("remote"))
+
+
+def _no_remote_host() -> str | None:
+    return None
 
 
 class LocalOnlyMiddleware:
     """ASGI middleware checking ``Host`` and ``Origin`` on HTTP and WebSocket requests."""
 
-    def __init__(self, app: ASGIApp, *, allowed_origins: Iterable[str]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        allowed_origins: Iterable[str],
+        remote_host: Callable[[], str | None] = _no_remote_host,
+    ) -> None:
         self.app = app
         self.allowed_origins = frozenset(origin.lower() for origin in allowed_origins)
+        # This PC's Tailscale name while remote access is enabled, else None
+        self.remote_host = remote_host
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -68,13 +96,20 @@ class LocalOnlyMiddleware:
 
         headers = Headers(scope=scope)
         hosts = headers.getlist("host")
-        if len(hosts) != 1 or not is_allowed_host(hosts[0]):
+        name = host_name(hosts[0]) if len(hosts) == 1 else None
+        remote_host = self.remote_host()
+        remote = remote_host is not None and name == remote_host.lower()
+        if name not in LOOPBACK_HOSTNAMES and not remote:
             logger.warning("Rejected request with Host header %r", hosts)
             await self._reject(scope, receive, send, 400, "invalid_host", "Invalid Host header.")
             return
 
+        allowed = self.allowed_origins
+        if remote:
+            scope.setdefault("state", {})["remote"] = True
+            allowed = frozenset({f"https://{remote_host}".lower()})
         origins = headers.getlist("origin")
-        if origins and (len(origins) != 1 or origins[0].lower() not in self.allowed_origins):
+        if origins and (len(origins) != 1 or origins[0].lower() not in allowed):
             logger.warning("Rejected request from Origin %r", origins)
             await self._reject(
                 scope, receive, send, 403, "origin_not_allowed", "Origin not allowed."
