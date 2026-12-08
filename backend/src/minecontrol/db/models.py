@@ -20,6 +20,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
     text,
@@ -203,6 +204,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     modpack: Mapped["ServerModpack | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    stat_snapshots: Mapped[list["PlayerStatSnapshot"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -452,3 +456,22 @@ class RemoteSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+
+
+class PlayerStatSnapshot(Base):
+    """A player's statistics on a given day (ADR 0033), for "this week" and "this month".
+
+    ``data`` is the normalized statistics (category -> id -> value) as JSON,
+    compressed with zlib. Taken only when the player's file changed.
+    """
+
+    __tablename__ = "player_stat_snapshots"
+    __table_args__ = (UniqueConstraint("server_id", "uuid", "taken_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    uuid: Mapped[str] = mapped_column(String(36))
+    taken_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+    server: Mapped[Server] = relationship(back_populates="stat_snapshots")

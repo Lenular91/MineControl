@@ -114,6 +114,8 @@ export function FriendsCard({ server }: { server: ServerItem }) {
   const setFriends = useSetFriends(server.id);
   const firewall = useAllowFirewall(server.id);
   const session = useRemoteSession();
+  // What the user just ticked, shown at once (a controlled box would flick back meanwhile).
+  const [ticked, setTicked] = useState<boolean | null>(null);
   const local = session.data?.remote === false;
 
   return (
@@ -135,10 +137,16 @@ export function FriendsCard({ server }: { server: ServerItem }) {
               <input
                 type="checkbox"
                 className="mt-0.5 size-4 accent-primary"
-                checked={setFriends.isPending ? setFriends.variables : friends.data.open_to_friends}
+                checked={ticked ?? friends.data.open_to_friends}
                 disabled={setFriends.isPending}
                 onChange={(event) => {
-                  setFriends.mutate(event.target.checked);
+                  const open = event.target.checked;
+                  setTicked(open);
+                  setFriends.mutate(open, {
+                    onSettled: () => {
+                      setTicked(null);
+                    },
+                  });
                 }}
               />
               <span>

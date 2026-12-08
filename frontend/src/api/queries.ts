@@ -1105,3 +1105,37 @@ export function useLoadedServerProperties(serverId: string) {
     enabled: false,
   });
 }
+
+// --------------------------------------------------------------------------- players' statistics (ADR 0033)
+
+export type ServerStats = components["schemas"]["ServerStatsResponse"];
+export type PlayerStats = components["schemas"]["PlayerStatsResponse"];
+export type StatsPeriod = components["schemas"]["Period"];
+export type StatUnit = components["schemas"]["Unit"];
+export type RecordKind = components["schemas"]["RecordKind"];
+
+export const STATS_REFRESH_MS = 60_000; // Minecraft writes them about every 5 minutes
+export const STATS_NAMES_REFRESH_MS = 5_000; // until the French names are loaded
+
+function statsRefresh(server: ServerItem, data: { names_ready: boolean } | undefined): number | false {
+  if (data && !data.names_ready) return STATS_NAMES_REFRESH_MS;
+  return server.running ? STATS_REFRESH_MS : false;
+}
+
+export function useServerStats(server: ServerItem, period: StatsPeriod) {
+  return useQuery({
+    queryKey: ["server-stats", server.id, period],
+    queryFn: ({ signal }) =>
+      getJson<ServerStats>(`/api/v1/servers/${server.id}/stats?period=${period}`, signal),
+    refetchInterval: (query) => statsRefresh(server, query.state.data),
+  });
+}
+
+export function usePlayerStats(server: ServerItem, uuid: string, period: StatsPeriod) {
+  return useQuery({
+    queryKey: ["server-stats", server.id, period, uuid],
+    queryFn: ({ signal }) =>
+      getJson<PlayerStats>(`/api/v1/servers/${server.id}/stats/players/${uuid}?period=${period}`, signal),
+    refetchInterval: (query) => statsRefresh(server, query.state.data),
+  });
+}

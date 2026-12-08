@@ -18,6 +18,7 @@ import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
 import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
+import { ServerStats } from "@/features/servers/stats/ServerStats";
 import { ServerBlock } from "@/features/servers/ServerBlock";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
@@ -55,6 +56,9 @@ function ServerTabs({ server }: { server: ServerItem }) {
       </TabsContent>
       <TabsContent value="joueurs" className="min-w-0">
         <ServerPlayers server={server} />
+      </TabsContent>
+      <TabsContent value="statistiques" className="min-w-0">
+        <ServerStats server={server} />
       </TabsContent>
       <TabsContent value="sauvegardes" className="min-w-0">
         <ServerBackups server={server} />

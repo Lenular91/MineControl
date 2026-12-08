@@ -65,6 +65,16 @@ Ajouter un serveur). Le port est refermé à l'arrêt du serveur.
   serveur, après la confirmation de Windows.
 - Activez la liste blanche (onglet Joueurs) pour que seuls vos amis entrent.
 
+## Statistiques des joueurs
+
+L'onglet « Statistiques » d'un serveur montre ce que Minecraft compte pour
+chaque joueur : records (le plus présent, le mineur, le chasseur…),
+classement trié par colonne, et la fiche de chaque joueur avec toutes ses
+statistiques en français et son temps de jeu jour après jour. Les périodes
+« Ce mois-ci » et « Cette semaine » s'appuient sur une photo prise chaque
+jour ; elles se remplissent à partir de l'installation de cette version.
+Minecraft met ses chiffres à jour environ toutes les 5 minutes.
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)

@@ -40,6 +40,7 @@ TRUSTED_HOSTS = frozenset(
         "meta.fabricmc.net",  # Fabric versions and server profiles (ADR 0024)
         "maven.neoforged.net",  # NeoForge versions (ADR 0026)
         "files.minecraftforge.net",  # Forge promotions (ADR 0027)
+        "resources.download.minecraft.net",  # game translations, by sha1 (ADR 0033)
     }
 )
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024

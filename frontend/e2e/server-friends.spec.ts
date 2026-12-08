@@ -178,7 +178,8 @@ test("firewall button on this PC", async ({ page }) => {
 
   await card(page).getByRole("button", { name: "Autoriser dans le pare-feu Windows" }).click();
 
-  await expect(page.getByText("Le port du serveur est autorisé sur les réseaux privés.")).toBeVisible();
+  const said = page.getByRole("region", { name: /Notifications/ }).getByRole("listitem");
+  await expect(said.filter({ hasText: "Le port du serveur est autorisé sur les réseaux privés." })).toHaveCount(1);
   expect(firewall).toEqual(["POST"]);
 });
 

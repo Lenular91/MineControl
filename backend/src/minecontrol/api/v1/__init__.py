@@ -20,6 +20,7 @@ from minecontrol.api.v1 import (
     recommendations,
     remote,
     servers,
+    stats,
     system,
 )
 from minecontrol.schemas.errors import ErrorResponse
@@ -48,5 +49,6 @@ router.include_router(plugins.router)
 router.include_router(mods.router)
 router.include_router(backups.router)
 router.include_router(friends.router)
+router.include_router(stats.router)
 router.include_router(catalog.router)
 router.include_router(java.router)
