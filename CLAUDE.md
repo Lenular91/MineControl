@@ -63,7 +63,10 @@ The main priority is to build a fully functional product, not a static dashboard
 ## Security rules
 
 - Bind the backend to 127.0.0.1 by default.
-- Never expose the administration API publicly in the MVP.
+- Never expose the administration API publicly. The only remote access allowed
+  is through Tailscale Serve to 127.0.0.1 on the user's own private network,
+  password-protected and disabled by default (ADR 0031); remote requests can
+  never change the remote access settings.
 - Validate all incoming API data.
 - Prevent path traversal.
 - Restrict file operations to authorized MineControl directories.

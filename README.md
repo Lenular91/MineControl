@@ -31,6 +31,24 @@ Le résultat est `dist\MineControl-Setup-<version>.exe` (la version vient de
 `backend/pyproject.toml`). `--skip-installer` s'arrête au dossier
 `installer\build\MineControl`.
 
+## Accès à distance
+
+Pour utiliser MineControl depuis votre téléphone ou un autre PC, ouvrez la
+page « Accès à distance » et suivez les 5 étapes :
+
+1. choisissez un mot de passe ;
+2. installez [Tailscale](https://tailscale.com/download/windows) sur ce PC
+   et sur l'autre appareil ;
+3. connectez-vous à Tailscale, avec le même compte sur les deux ;
+4. cliquez sur « Activer l'accès à distance » ;
+5. ouvrez l'adresse affichée sur l'autre appareil, puis entrez le mot de
+   passe.
+
+MineControl n'est jamais ouvert à tout Internet : seuls vos appareils
+Tailscale y accèdent, en HTTPS, avec le mot de passe. L'accès est désactivé
+par défaut, et ses réglages ne se changent que depuis ce PC. Le PC doit
+rester allumé avec MineControl lancé.
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)
@@ -57,7 +75,7 @@ cette machine. Les données sont stockées dans `%LOCALAPPDATA%\MineControl`.
 
 ## Statut
 
-Phases 1 à 23 terminées : fondations, tableau de bord des ressources
+Phases 1 à 24 terminées : fondations, tableau de bord des ressources
 de la machine, journal des événements, catalogue des versions Minecraft
 (Vanilla, Paper, Fabric, NeoForge et Forge), gestion de Java (Temurin depuis Adoptium, vérifié, en un
 clic) et **création et lancement des serveurs** : assistant de création,
@@ -96,6 +114,7 @@ coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.
 MineControl s'**installe** comme un programme Windows et s'ouvre dans sa
-propre fenêtre, avec une icône près de l'horloge.
+propre fenêtre, avec une icône près de l'horloge, et s'utilise **à distance**
+depuis un téléphone ou un autre PC par un réseau privé Tailscale.
 
 Fermer MineControl arrête proprement les serveurs en marche.

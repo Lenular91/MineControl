@@ -167,5 +167,10 @@
   - [x] 1. Taille et position retenues, second lancement qui réaffiche la fenêtre
   - [x] 2. Fenêtre pywebview : la croix la cache, menu de l'icône, téléchargements et liens externes, repli sur le navigateur
   - [x] 3. `scripts\app.cmd`, installateur, essai réel et ADR 0030
-- [ ] Plus tard : accès à distance par un réseau privé
+- [x] **Phase 24 : Accès à distance par réseau privé** (branche `phase-24/remote-access`) ([ADR 0031](adr/0031-acces-a-distance.md))
+  - [x] 1. Mot de passe, sessions et essais limités (migration `0013`)
+  - [x] 2. Pilotage de Tailscale Serve par des commandes fixes
+  - [x] 3. Requêtes à distance derrière une session, réglages depuis le PC seulement
+  - [x] 4. Page « Accès à distance » guidée et page de connexion
+  - [x] 5. Essai réel, documentation et ADR 0031
 - [ ] Plus tard : Forge avant 1.13
