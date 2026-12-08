@@ -1,4 +1,4 @@
-import { Boxes, Coffee, LayoutDashboard, Menu, Server, X, type LucideIcon } from "lucide-react";
+import { Boxes, Coffee, Globe, LayoutDashboard, Menu, Server, X, type LucideIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
@@ -20,6 +20,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: "/servers", label: "Serveurs", icon: Server },
   { to: "/versions", label: "Versions", icon: Boxes },
   { to: "/java", label: "Java", icon: Coffee },
+  { to: "/remote", label: "Accès à distance", icon: Globe },
 ];
 
 function Logo() {

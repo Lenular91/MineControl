@@ -78,6 +78,11 @@ async function readBody<T>(response: Response): Promise<T> {
 
 /** French messages for backend error codes whose message is meant for developers. */
 const MESSAGES: Readonly<Record<string, string>> = {
+  remote_login_required: "Connectez-vous pour utiliser MineControl à distance.",
+  remote_bad_password: "Mot de passe incorrect.",
+  remote_local_only: "Ce réglage ne se change que depuis le PC où MineControl est installé.",
+  tailscale_not_ready: "Tailscale doit être installé, lancé et connecté sur ce PC.",
+  tailscale_timeout: "Tailscale ne répond pas. Réessayez.",
   source_unreachable: "La source distante (Mojang, Paper, Adoptium, Modrinth ou Hangar) est injoignable. Vérifiez la connexion.",
   source_invalid: "Une source distante a envoyé une réponse inattendue.",
   version_not_found: "Cette version de Minecraft n'existe pas ou n'a pas de serveur.",
