@@ -76,9 +76,15 @@ class _JavaVersion(BaseModel):
     majorVersion: int = Field(ge=8)  # noqa: N815 - Mojang's field name
 
 
+class _AssetIndex(BaseModel):
+    url: str
+    sha1: str = Field(pattern=r"^[0-9a-f]{40}$")
+
+
 class _VersionDocument(BaseModel):
     id: str
     downloads: _Downloads = Field(default_factory=_Downloads)
+    assetIndex: _AssetIndex | None = None  # noqa: N815 - Mojang's field name
     javaVersion: _JavaVersion | None = None  # noqa: N815 - Mojang's field name
 
 
@@ -102,10 +108,17 @@ class ServerDownload:
 
 
 @dataclass(frozen=True, slots=True)
+class AssetIndex:
+    url: str
+    sha1: str
+
+
+@dataclass(frozen=True, slots=True)
 class VersionDetail:
     version: VersionSummary
     java_major: int
     server: ServerDownload | None  # None: Mojang publishes no server for it
+    asset_index: "AssetIndex | None" = None  # game assets, translations included (ADR 0033)
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +180,11 @@ class MojangCatalog:
                 document.javaVersion.majorVersion if document.javaVersion else DEFAULT_JAVA_MAJOR
             ),
             server=ServerDownload(server.url, server.sha1, server.size) if server else None,
+            asset_index=(
+                AssetIndex(document.assetIndex.url, document.assetIndex.sha1)
+                if document.assetIndex
+                else None
+            ),
         )
 
 
