@@ -15,7 +15,12 @@ from minecontrol.db.models import (
     ModpackOrigin,
     ServerModpack,
 )
-from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion, page_url
+from minecontrol.services.modpack_catalog import (
+    ModpackLoader,
+    ModpackProject,
+    ModpackVersion,
+    page_url,
+)
 from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import ChangeKind, KeptReason, UpdatePlan
 from minecontrol.services.modpacks import Modpack
@@ -95,6 +100,7 @@ class ModpackProjectResponse(BaseModel):
     page_url: str
     updated: datetime | None
     game_versions: list[str] = Field(description="Minecraft versions, oldest first")
+    loaders: list[ModpackLoader] = Field(description="Loaders MineControl installs it for")
 
     @classmethod
     def build(cls, project: ModpackProject) -> "ModpackProjectResponse":
@@ -108,6 +114,7 @@ class ModpackProjectResponse(BaseModel):
             page_url=project.page_url,
             updated=project.updated,
             game_versions=project.game_versions,
+            loaders=project.loaders,
         )
 
 
@@ -124,6 +131,7 @@ class ModpackVersionResponse(BaseModel):
     channel: VersionChannel
     published: datetime
     game_versions: list[str]
+    loaders: list[ModpackLoader]
     installable: bool = Field(description="false: no .mrpack MineControl can verify")
     size_bytes: int | None
 
@@ -136,6 +144,7 @@ class ModpackVersionResponse(BaseModel):
             channel=version.channel,
             published=version.published,
             game_versions=version.game_versions,
+            loaders=version.loaders,
             installable=version.file is not None,
             size_bytes=version.file.size if version.file is not None else None,
         )

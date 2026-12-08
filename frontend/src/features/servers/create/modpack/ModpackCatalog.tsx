@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   useDownloadModpack,
   useModpackSearch,
+  type ModpackLoader,
   type ModpackPreview,
   type ModpackProject,
   type ModpackSearchParams,
@@ -20,8 +21,10 @@ import { ModpackVersionsDialog } from "@/features/servers/create/modpack/Modpack
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { SORT_LABELS, formatDownloads } from "@/features/servers/plugins/pluginLabels";
 import { formatDate } from "@/lib/format";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 const SORTS = Object.keys(SORT_LABELS) as PluginSort[];
+const LOADERS: readonly ModpackLoader[] = ["fabric", "neoforge", "forge"];
 const PAGE_SIZE = 20; // the backend's page
 const VERSIONS_SHOWN = 3;
 
@@ -45,9 +48,14 @@ function ModpackCard({ project, onVersions }: { project: ModpackProject; onVersi
             {project.name}
           </h3>
           {project.author && <p className="truncate text-xs text-muted-foreground">par {project.author}</p>}
-          <Badge variant="secondary" className="mt-1">
-            Minecraft {gameVersions(project.game_versions)}
-          </Badge>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <Badge variant="secondary">Minecraft {gameVersions(project.game_versions)}</Badge>
+            {project.loaders.map((loader) => (
+              <Badge key={loader} variant="outline">
+                {SOFTWARE_LABELS[loader]}
+              </Badge>
+            ))}
+          </div>
         </div>
       </div>
       <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">{project.description || "Pas de description."}</p>
@@ -73,12 +81,13 @@ function ModpackCard({ project, onVersions }: { project: ModpackProject; onVersi
   );
 }
 
-/** Modrinth's Fabric modpacks for servers; choosing a version downloads and reads it. */
+/** Modrinth's modpacks for servers (Fabric, NeoForge, Forge); choosing a version downloads and reads it. */
 export function ModpackCatalog({ onChosen }: { onChosen: (preview: ModpackPreview) => void }) {
   const inputId = useId();
   const sortId = useId();
+  const loaderId = useId();
   const [text, setText] = useState("");
-  const [search, setSearch] = useState<ModpackSearchParams>({ query: "", offset: 0, sort: null });
+  const [search, setSearch] = useState<ModpackSearchParams>({ query: "", offset: 0, sort: null, loader: null });
   const [opened, setOpened] = useState<ModpackProject | null>(null);
   const results = useModpackSearch(search);
   const download = useDownloadModpack();
@@ -201,7 +210,30 @@ export function ModpackCatalog({ onChosen }: { onChosen: (preview: ModpackPrevie
             ))}
           </NativeSelect>
         </div>
-        <p className="text-xs text-muted-foreground">Modpacks Fabric de Modrinth qui tournent sur un serveur.</p>
+        <div className="flex items-center gap-2">
+          <Label htmlFor={loaderId} className="text-sm whitespace-nowrap text-muted-foreground">
+            Loader
+          </Label>
+          <NativeSelect
+            id={loaderId}
+            className="w-auto"
+            value={search.loader ?? ""}
+            onChange={(event) => {
+              const value = event.target.value;
+              run({ ...search, loader: value ? (value as ModpackLoader) : null, offset: 0 });
+            }}
+          >
+            <option value="">Tous</option>
+            {LOADERS.map((loader) => (
+              <option key={loader} value={loader}>
+                {SOFTWARE_LABELS[loader]}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Modpacks Fabric, NeoForge et Forge de Modrinth qui tournent sur un serveur.
+        </p>
       </div>
       {body}
       {opened && (

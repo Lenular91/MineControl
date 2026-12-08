@@ -42,7 +42,7 @@ from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED
-from minecontrol.services.modpack_catalog import ModpackCatalog
+from minecontrol.services.modpack_catalog import ModpackCatalog, ModpackLoader
 from minecontrol.services.modpack_installs import (
     ModpackServers,
     ModpackUploads,
@@ -115,17 +115,20 @@ async def _preview(
 
 @router.get(
     "/modpacks/catalog",
-    summary="Search Modrinth's Fabric modpacks",
+    summary="Search Modrinth's modpacks for Fabric, NeoForge and Forge",
     responses={503: {"model": ErrorResponse, "description": "source_unreachable"}},
 )
 def search_modpacks(
     catalog: CatalogDep,
     query: Annotated[str, Query(max_length=100)] = "",
     minecraft_version: Annotated[str | None, Query(pattern=r"^[0-9][0-9A-Za-z._-]{0,63}$")] = None,
+    loader: Annotated[ModpackLoader | None, Query(description="Only this loader's")] = None,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
     sort: PluginSort | None = None,
 ) -> ModpackSearchResponse:
-    result = catalog.search(query, minecraft_version=minecraft_version, offset=offset, sort=sort)
+    result = catalog.search(
+        query, minecraft_version=minecraft_version, loader=loader, offset=offset, sort=sort
+    )
     return ModpackSearchResponse(
         items=[ModpackProjectResponse.build(project) for project in result.projects],
         total=result.total,
@@ -135,14 +138,18 @@ def search_modpacks(
 
 @router.get(
     "/modpacks/catalog/{project_id}/versions",
-    summary="A modpack's Fabric versions, newest first",
+    summary="A modpack's versions for Fabric, NeoForge and Forge (or one loader), newest first",
     responses={
         404: {"model": ErrorResponse, "description": "modpack_not_found"},
         503: {"model": ErrorResponse, "description": "source_unreachable"},
     },
 )
-def modpack_versions(project_id: ProjectId, catalog: CatalogDep) -> ModpackVersionListResponse:
-    versions = catalog.versions(project_id)
+def modpack_versions(
+    project_id: ProjectId,
+    catalog: CatalogDep,
+    loader: Annotated[ModpackLoader | None, Query(description="Only this loader's")] = None,
+) -> ModpackVersionListResponse:
+    versions = catalog.versions(project_id, loader=loader)
     return ModpackVersionListResponse(
         project_id=project_id, items=[ModpackVersionResponse.build(item) for item in versions]
     )

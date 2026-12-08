@@ -48,7 +48,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search Modrinth's Fabric modpacks */
+        /** Search Modrinth's modpacks for Fabric, NeoForge and Forge */
         get: operations["search_modpacks_api_v1_modpacks_catalog_get"];
         put?: never;
         post?: never;
@@ -65,7 +65,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A modpack's Fabric versions, newest first */
+        /** A modpack's versions for Fabric, NeoForge and Forge (or one loader), newest first */
         get: operations["modpack_versions_api_v1_modpacks_catalog__project_id__versions_get"];
         put?: never;
         post?: never;
@@ -2121,6 +2121,12 @@ export interface components {
             reason: components["schemas"]["KeptReason"];
         };
         /**
+         * ModpackLoader
+         * @description Modrinth's names of the loaders MineControl installs packs for.
+         * @enum {string}
+         */
+        ModpackLoader: "fabric" | "neoforge" | "forge";
+        /**
          * ModpackOrigin
          * @enum {string}
          */
@@ -2212,6 +2218,11 @@ export interface components {
              * @description Minecraft versions, oldest first
              */
             game_versions: string[];
+            /**
+             * Loaders
+             * @description Loaders MineControl installs it for
+             */
+            loaders: components["schemas"]["ModpackLoader"][];
         };
         /** ModpackSearchResponse */
         ModpackSearchResponse: {
@@ -2331,6 +2342,8 @@ export interface components {
             published: string;
             /** Game Versions */
             game_versions: string[];
+            /** Loaders */
+            loaders: components["schemas"]["ModpackLoader"][];
             /**
              * Installable
              * @description false: no .mrpack MineControl can verify
@@ -3541,6 +3554,8 @@ export interface operations {
             query?: {
                 query?: string;
                 minecraft_version?: string | null;
+                /** @description Only this loader's */
+                loader?: components["schemas"]["ModpackLoader"] | null;
                 offset?: number;
                 sort?: components["schemas"]["PluginSort"] | null;
             };
@@ -3608,7 +3623,10 @@ export interface operations {
     };
     modpack_versions_api_v1_modpacks_catalog__project_id__versions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this loader's */
+                loader?: components["schemas"]["ModpackLoader"] | null;
+            };
             header?: never;
             path: {
                 /** @description Modrinth project */

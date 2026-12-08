@@ -856,16 +856,19 @@ export type ModpackVersions = components["schemas"]["ModpackVersionListResponse"
 export type ModpackVersion = components["schemas"]["ModpackVersionResponse"];
 export type ModpackPreview = components["schemas"]["ModpackPreviewResponse"];
 export type ModpackServerCreate = components["schemas"]["ModpackServerCreateRequest"];
+export type ModpackLoader = components["schemas"]["ModpackLoader"];
 
 export interface ModpackSearchParams {
   query: string;
   offset: number;
   sort: PluginSort | null;
+  loader: ModpackLoader | null;
 }
 
 export function useModpackSearch(params: ModpackSearchParams) {
   const query = new URLSearchParams({ query: params.query, offset: String(params.offset) });
   if (params.sort) query.set("sort", params.sort);
+  if (params.loader) query.set("loader", params.loader);
   return useQuery({
     queryKey: ["modpack-search", params],
     queryFn: ({ signal }) => getJson<ModpackSearch>(`/api/v1/modpacks/catalog?${query.toString()}`, signal),
