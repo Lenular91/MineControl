@@ -251,6 +251,9 @@ fermeture du client HTTP.
 | `services/crash_restarts.py` | `CrashRestarter` : relance d'un serveur planté, 3 fois en 10 min au plus, puis abandon signalé ([ADR 0023](adr/0023-fiabilite-en-marche.md)) |
 | `services/daily_restarts.py` | `DailyRestarts` : redémarrage quotidien à l'heure du PC, joueurs prévenus par `say` 5 min, 1 min, 30 s et 10 s avant |
 | `services/autostart.py` | `AutoStart` : au lancement, les serveurs choisis démarrent un par un, jamais sans EULA acceptée |
+| `services/upnp.py` | client UPnP IGD minimal : recherche SSDP sur chaque carte du réseau local, adresse publique, redirections TCP ([ADR 0032](adr/0032-jouer-avec-des-amis.md)) |
+| `services/friends.py` | `FriendsAccess` : port d'un serveur « Ouvert aux amis » ouvert à son démarrage, fermé à son arrêt, bail renouvelé, restes retirés au lancement |
+| `services/firewall.py` | règle du pare-feu Windows par `netsh`, après la confirmation de Windows |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul
@@ -350,6 +353,13 @@ pointent hors du dossier autorisé.
   - `RemoteSessionMiddleware` exige une session, ouverte par mot de passe
     (`scrypt`, essais limités, cookie `HttpOnly`, `Secure`, `SameSite=Strict`) ;
   - les réglages de l'accès ne se changent que depuis le PC.
+- Jouer avec des amis ([ADR 0032](adr/0032-jouer-avec-des-amis.md)) : seul le
+  port Minecraft d'un serveur avec l'option « Ouvert aux amis » est ouvert sur
+  la box, par UPnP, tant qu'il tourne (`services/upnp.py`,
+  `services/friends.py`). La box n'est contactée que sur le réseau local
+  (XML limité à 64 Kio). Le bouton pare-feu lance `netsh` avec des arguments
+  fixes, après la confirmation de Windows, et seulement depuis le PC
+  (`services/firewall.py`).
 - Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Fabric, NeoForge, Forge, Adoptium, Modrinth et Hangar (liste
   fermée, redirections comprises), réponses limitées à 16 Mo et validées par
   Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec

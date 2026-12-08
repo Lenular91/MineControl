@@ -49,6 +49,22 @@ Tailscale y accèdent, en HTTPS, avec le mot de passe. L'accès est désactivé
 par défaut, et ses réglages ne se changent que depuis ce PC. Le PC doit
 rester allumé avec MineControl lancé.
 
+## Jouer avec des amis
+
+Pour inviter des amis par Internet, ouvrez la page du serveur et cochez
+« Ouvert aux amis » dans la carte « Jouer avec des amis ». Au démarrage du
+serveur, MineControl ouvre son port sur votre box (UPnP) et affiche
+l'adresse à leur envoyer ; ils l'ajoutent dans Minecraft (Multijoueur, puis
+Ajouter un serveur). Le port est refermé à l'arrêt du serveur.
+
+- L'UPnP doit être activé dans l'interface de la box (souvent dans Réseau
+  ou NAT).
+- Une connexion sans adresse publique (connexion partagée, 4G/5G) ne permet
+  pas à vos amis de vous rejoindre directement : la carte le signale.
+- Le bouton « Autoriser dans le pare-feu Windows » ajoute la règle du
+  serveur, après la confirmation de Windows.
+- Activez la liste blanche (onglet Joueurs) pour que seuls vos amis entrent.
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)
