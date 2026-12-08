@@ -33,7 +33,7 @@ const SOFTWARE_TEXT: Record<Software, string> = {
   forge: "Le serveur officiel préparé par l'installateur de Forge, pour ajouter des mods.",
 };
 
-const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric", "neoforge"];
+const SOFTWARES: readonly Software[] = ["vanilla", "paper", "fabric", "neoforge", "forge"];
 
 /** Whether the version list says this software exists for the version (Vanilla always). */
 function offered(version: CatalogVersion | undefined, software: Software): boolean {
@@ -108,7 +108,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
           value={form.minecraftVersion}
           onChange={(event) => {
             const version = catalog.versions.find((item) => item.id === event.target.value);
-            // Paper, Fabric and NeoForge do not cover every version: fall back to Vanilla rather than fail later.
+            // Paper and the mod loaders do not cover every version: fall back to Vanilla rather than fail later.
             onChange({
               minecraftVersion: event.target.value,
               ...(offered(version, form.software) ? {} : { software: "vanilla" }),
@@ -128,7 +128,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Logiciel serveur</legend>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SOFTWARES.map((software) => {
             const disabled = !offered(chosen, software);
             return (
@@ -228,7 +228,12 @@ function VersionCheckBody({ detail, software }: { detail: CatalogVersionDetail; 
           {reason}
         </p>
       ) : (
-        java && <JavaStatus java={java} neededToInstall={javaNeededToInstall(software)} />
+        java && (
+          <JavaStatus
+            java={java}
+            installerOf={javaNeededToInstall(software) ? SOFTWARE_LABELS[software] : undefined}
+          />
+        )
       )}
     </div>
   );
