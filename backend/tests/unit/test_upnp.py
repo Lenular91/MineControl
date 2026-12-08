@@ -1,6 +1,8 @@
 """Minimal UPnP IGD client (services/upnp.py), against a fake box."""
 
 import re
+import socket
+from types import SimpleNamespace
 from xml.sax.saxutils import escape
 
 import httpx2
@@ -12,6 +14,7 @@ from minecontrol.services.upnp import (
     Igd,
     UpnpError,
     gateway_from_location,
+    lan_addresses,
     parse_description,
     parse_ssdp,
 )
@@ -257,3 +260,21 @@ def test_gateway_from_location_in_lan() -> None:
     )
     gateway = gateway_from_location("http://192.168.1.1:5000/rootDesc.xml", client, local_ip=LOCAL)
     assert gateway == Gateway(CONTROL, SERVICE, LOCAL)
+
+
+def test_search_uses_each_lan_interface_only() -> None:
+    """Windows sends multicast through one card, often a VPN's: each LAN card is asked."""
+    ipv4, ipv6 = socket.AF_INET, socket.AF_INET6
+    interfaces = {
+        "Tailscale": [_address(ipv4, "169.254.83.107"), _address(ipv4, "100.72.1.2")],
+        "Ethernet": [_address(ipv6, "fe80::1"), _address(ipv4, "192.168.1.172")],
+        "Radmin VPN": [_address(ipv4, "26.117.89.112")],
+        "Wi-Fi": [_address(ipv4, "10.0.0.5")],
+        "Loopback": [_address(ipv4, "127.0.0.1")],
+    }
+
+    assert lan_addresses(interfaces) == ["192.168.1.172", "10.0.0.5"]
+
+
+def _address(family: socket.AddressFamily, address: str) -> SimpleNamespace:
+    return SimpleNamespace(family=family, address=address)

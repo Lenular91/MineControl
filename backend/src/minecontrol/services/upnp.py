@@ -7,14 +7,17 @@ parsed with the standard library.
 """
 
 import ipaddress
+import select
 import socket
 import time
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 import httpx2
+import psutil
 
 from minecontrol.services.errors import ServiceError
 
@@ -84,7 +87,12 @@ def _is_lan_address(host: str | None) -> bool:
         address = ipaddress.ip_address(host or "")
     except ValueError:
         return False
-    return address.version == 4 and address.is_private and not address.is_loopback
+    return (
+        address.version == 4
+        and address.is_private
+        and not address.is_loopback
+        and not address.is_link_local
+    )
 
 
 def parse_ssdp(response: bytes) -> str | None:
@@ -147,32 +155,61 @@ def gateway_from_location(
     return Gateway(control_url, service_type, local_ip or _local_ip_towards(box))
 
 
-def _search(timeout: float) -> list[str]:
-    locations: list[str] = []
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as sock:
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        sock.settimeout(0.3)
-        for target in SEARCH_TARGETS:
-            message = (
-                "M-SEARCH * HTTP/1.1\r\n"
-                f"HOST: {SSDP_ADDRESS[0]}:{SSDP_ADDRESS[1]}\r\n"
-                'MAN: "ssdp:discover"\r\n'
-                "MX: 2\r\n"
-                f"ST: {target}\r\n\r\n"
-            )
-            sock.sendto(message.encode("ascii"), SSDP_ADDRESS)
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+def lan_addresses(interfaces: dict[str, list[Any]] | None = None) -> list[str]:
+    """This PC's IPv4 addresses on a local network (no VPN, no link-local)."""
+    found: list[str] = []
+    cards = psutil.net_if_addrs() if interfaces is None else interfaces
+    for addresses in cards.values():
+        for item in addresses:
+            if item.family == socket.AF_INET and _is_lan_address(item.address):
+                found.append(item.address)
+    return found
+
+
+def _search(timeout: float) -> list[tuple[str, str]]:
+    """(LOCATION, local address) of the boxes answering, asked on each LAN card.
+
+    Windows sends multicast through a single card, often a VPN's (Tailscale,
+    Radmin): the search is sent from each local address instead.
+    """
+    sockets: list[tuple[socket.socket, str]] = []
+    found: list[tuple[str, str]] = []
+    try:
+        for local in lan_addresses():
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            sockets.append((sock, local))
             try:
-                data, _ = sock.recvfrom(4096)
-            except TimeoutError:
-                continue
+                sock.bind((local, 0))
+                sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(local))
+                sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+                for target in SEARCH_TARGETS:
+                    message = (
+                        "M-SEARCH * HTTP/1.1\r\n"
+                        f"HOST: {SSDP_ADDRESS[0]}:{SSDP_ADDRESS[1]}\r\n"
+                        'MAN: "ssdp:discover"\r\n'
+                        "MX: 2\r\n"
+                        f"ST: {target}\r\n\r\n"
+                    )
+                    sock.sendto(message.encode("ascii"), SSDP_ADDRESS)
             except OSError:
-                break
-            location = parse_ssdp(data)
-            if location and location not in locations:
-                locations.append(location)
-    return locations
+                continue  # card down or refusing multicast: the others may answer
+        locals_by_socket = dict(sockets)
+        deadline = time.monotonic() + timeout
+        while sockets and (left := deadline - time.monotonic()) > 0:
+            ready, _, _ = select.select([sock for sock, _ in sockets], [], [], min(left, 0.3))
+            for sock in ready:
+                try:
+                    data, _ = sock.recvfrom(4096)
+                except OSError:
+                    continue
+                location = parse_ssdp(data)
+                answer = (location, locals_by_socket[sock]) if location else None
+                if answer and answer not in found:
+                    found.append(answer)
+    finally:
+        for sock, _ in sockets:
+            sock.close()
+    return found
 
 
 def discover(client: httpx2.Client, timeout: float = 2.0) -> Gateway:
@@ -181,8 +218,8 @@ def discover(client: httpx2.Client, timeout: float = 2.0) -> Gateway:
         locations = _search(timeout)
     except OSError:
         locations = []
-    for location in locations:
-        gateway = gateway_from_location(location, client)
+    for location, local_ip in locations:
+        gateway = gateway_from_location(location, client, local_ip)
         if gateway is not None:
             return gateway
     raise UpnpError(
