@@ -222,6 +222,19 @@ test("a NeoForge server has a Mods tab, for NeoForge's mods", async ({ page }) =
   await expect(page.getByText("Compatibles avec NeoForge 1.21.4.")).toBeVisible();
 });
 
+test("a Forge server has a Mods tab, for Forge's mods", async ({ page }) => {
+  const forge = { ...SERVER, software: "forge", minecraft_version: "1.20.1", loader_version: "47.4.28" };
+  await mockBackend(page, forge, [mod("neo.jar", { name: null, problem: "other_loader" })]);
+  await page.goto(`/servers/${ID}?onglet=mods`);
+
+  await expect(page.getByRole("tab", { name: "Mods" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Plugins" })).toHaveCount(0);
+  await expect(page.getByText("Ce fichier est fait pour NeoForge, Fabric ou Quilt : Forge ne le chargera pas.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  await expect(page.getByText("Compatibles avec Forge 1.21.4.")).toBeVisible();
+});
+
 test("installs a mod from Modrinth", async ({ page }) => {
   const calls = await mockBackend(page);
   await page.goto(`/servers/${ID}?onglet=mods`);
