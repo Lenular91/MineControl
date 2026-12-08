@@ -26,7 +26,8 @@ backend/                     Python 3.12, géré par uv
     main.py                  create_app() + lifespan (démarrage / arrêt)
     core/config.py           Settings (variables MINECONTROL_*)
     core/paths.py            DataLayout, resolve_within (anti-traversée)
-    api/security.py          LocalOnlyMiddleware (Host, Origin)
+    api/security.py          LocalOnlyMiddleware (Host, Origin, nom Tailscale)
+    api/remote_auth.py       session exigée pour les requêtes à distance
     api/errors.py            format d'erreur unique
     api/frontend.py          service de frontend/dist (routes React)
     api/v1/                  routes REST
@@ -341,6 +342,14 @@ pointent hors du dossier autorisé.
   - en-tête `Host` hors adresses locales → 400 (contre le DNS rebinding) ;
   - `Origin` différente de MineControl ou de Vite → 403 (contre les requêtes
     d'autres sites, WebSockets compris).
+- Accès à distance ([ADR 0031](adr/0031-acces-a-distance.md)) : désactivé par
+  défaut. Une fois activé, Tailscale Serve transmet les appareils du réseau
+  privé à 127.0.0.1 :
+  - leur `Host` (le nom Tailscale) est accepté seulement tant que l'accès est
+    activé ;
+  - `RemoteSessionMiddleware` exige une session, ouverte par mot de passe
+    (`scrypt`, essais limités, cookie `HttpOnly`, `Secure`, `SameSite=Strict`) ;
+  - les réglages de l'accès ne se changent que depuis le PC.
 - Requêtes sortantes : HTTPS seulement, vers Mojang, Paper, Fabric, NeoForge, Forge, Adoptium, Modrinth et Hangar (liste
   fermée, redirections comprises), réponses limitées à 16 Mo et validées par
   Pydantic. Les paquets Java ne sont téléchargés que depuis GitHub, avec
