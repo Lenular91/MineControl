@@ -7,11 +7,14 @@ module only reads and checks a pack; nothing is downloaded or written here.
 
 What a pack may do is narrow:
 
-- Fabric only: a Forge, NeoForge or Quilt pack is refused with its loader name.
+- Fabric, NeoForge and Forge (from Minecraft 1.13): the pack names its loader
+  and the exact loader version it was made with; a Quilt pack, or one asking
+  for two loaders, is refused.
 - Downloads come from the hosts the format allows, over HTTPS, and each file
   carries a sha512 checked after download.
 - Every target is a safe relative path inside the server folder; the files
-  MineControl owns (``eula.txt``, the server jars, Fabric's libraries...) are
+  MineControl owns (``eula.txt``, the server jars, the loaders' libraries and
+  launch scripts...) are
   never written from a pack: they are skipped and reported.
 - Files the pack marks as unsupported on the server (client-only mods) and
   ``client-overrides/`` are skipped.
@@ -32,12 +35,13 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from minecontrol.core.paths import UnsafePathError, validate_component
+from minecontrol.db.models import ServerSoftware
+from minecontrol.services import forge
 from minecontrol.services.errors import RuleViolationError
 
 INDEX_FILE = "modrinth.index.json"
 OVERRIDES = "overrides/"
 SERVER_OVERRIDES = "server-overrides/"
-LOADER = "fabric"
 
 MAX_ARCHIVE_BYTES = 1024**3
 MAX_INDEX_BYTES = 8 * 1024 * 1024
@@ -69,13 +73,34 @@ PROTECTED_FILES = frozenset(
         "server.jar",
         "minecraft-server.jar",
         "fabric-server-launcher.properties",
+        # Written by the NeoForge and Forge installers; MineControl launches
+        # the server itself and gives it its own Java options.
+        "run.bat",
+        "run.sh",
+        "user_jvm_args.txt",
     }
 )
+# The jars the NeoForge and Forge installers put at the server's root
+# (Forge 1.13-1.16.5 launches one of them, the others are shims).
+_PROTECTED_JAR = re.compile(r"(?:neoforge|forge|minecraft_server)[-.][^/]*\.jar")
 PROTECTED_FOLDERS = frozenset({"libraries", ".fabric"})
 _TEMPORARY_PREFIX = ".minecontrol-"
 
-_UNSUPPORTED_LOADERS = {"forge": "Forge", "neoforge": "NeoForge", "quilt-loader": "Quilt"}
-# Same shapes as Fabric's own catalogue (services/fabric.py).
+# The pack's loader dependency (Modrinth's names) and the server it makes.
+LOADERS = MappingProxyType(
+    {
+        "fabric-loader": ServerSoftware.FABRIC,
+        "neoforge": ServerSoftware.NEOFORGE,
+        "forge": ServerSoftware.FORGE,
+    }
+)
+_LOADER_NAMES = {
+    ServerSoftware.FABRIC: "Fabric",
+    ServerSoftware.NEOFORGE: "NeoForge",
+    ServerSoftware.FORGE: "Forge",
+}
+_UNSUPPORTED_LOADERS = {"quilt-loader": "Quilt"}
+# Shapes of Minecraft versions and of the loaders' own versions.
 _VERSION_ID = re.compile(r"[0-9][0-9A-Za-z._-]{0,63}")
 _LOADER_ID = re.compile(r"[0-9][0-9A-Za-z.+-]{0,63}")
 _SHA1 = re.compile(r"[0-9a-f]{40}")
@@ -133,6 +158,7 @@ class Modpack:
     version: str
     summary: str | None
     minecraft: str
+    software: ServerSoftware  # FABRIC, NEOFORGE or FORGE
     loader_version: str
     files: tuple[PackFile, ...]
     # Target path -> zip entry, server-overrides already winning over overrides.
@@ -172,6 +198,7 @@ def is_protected(target: str) -> bool:
     parts = target.casefold().split("/")
     return (
         target.casefold() in PROTECTED_FILES
+        or bool(_PROTECTED_JAR.fullmatch(target.casefold()))
         or parts[0] in PROTECTED_FOLDERS
         or any(part.startswith(_TEMPORARY_PREFIX) for part in parts)
     )
@@ -197,25 +224,47 @@ def _check_url(url: str) -> str:
     return url
 
 
-def _check_dependencies(dependencies: dict[str, str]) -> tuple[str, str]:
+def loader_name(software: ServerSoftware) -> str:
+    return _LOADER_NAMES[software]
+
+
+def _forge_supported(minecraft: str) -> bool:
+    try:
+        return forge.is_supported(minecraft)
+    except ValueError:  # a snapshot or pre-release: Forge has none
+        return False
+
+
+def _check_dependencies(dependencies: dict[str, str]) -> tuple[str, ServerSoftware, str]:
     for key, label in _UNSUPPORTED_LOADERS.items():
         if key in dependencies:
             raise RuleViolationError(
                 "modpack_loader_unsupported",
-                f"This modpack runs on {label}; MineControl only installs Fabric modpacks.",
+                f"This modpack runs on {label}; MineControl installs Fabric, NeoForge "
+                "and Forge modpacks.",
             )
     minecraft = dependencies.get("minecraft")
     if minecraft is None or not _VERSION_ID.fullmatch(minecraft):
         raise _invalid("The modpack does not give a valid Minecraft version.")
-    loader = dependencies.get("fabric-loader")
-    if loader is None:
+    found = [(key, software) for key, software in LOADERS.items() if key in dependencies]
+    if not found:
         raise RuleViolationError(
             "modpack_loader_unsupported",
-            "This modpack does not run on Fabric; MineControl only installs Fabric modpacks.",
+            "This modpack names no loader MineControl installs (Fabric, NeoForge or Forge).",
         )
+    if len(found) > 1:
+        raise _invalid("The modpack asks for more than one loader.")
+    key, software = found[0]
+    loader = dependencies[key]
     if not _LOADER_ID.fullmatch(loader):
-        raise _invalid("The modpack does not give a valid Fabric loader version.")
-    return minecraft, loader
+        raise _invalid(f"The modpack does not give a valid {_LOADER_NAMES[software]} version.")
+    if software is ServerSoftware.FORGE and not _forge_supported(minecraft):
+        raise RuleViolationError(
+            "modpack_loader_unsupported",
+            f"This modpack runs on Forge for Minecraft {minecraft}; MineControl installs "
+            "Forge from Minecraft 1.13 on.",
+        )
+    return minecraft, software, loader
 
 
 def _check_file(file: _File) -> PackFile:
@@ -318,7 +367,7 @@ def read_modpack(path: Path) -> Modpack:
     if not version or len(version) > MAX_VERSION_LENGTH:
         raise _invalid("The modpack's version is missing or too long.")
     summary = (index.summary or "").strip()[:MAX_SUMMARY_LENGTH] or None
-    minecraft, loader = _check_dependencies(index.dependencies)
+    minecraft, software, loader = _check_dependencies(index.dependencies)
 
     files: list[PackFile] = []
     seen: set[str] = set()
@@ -343,6 +392,7 @@ def read_modpack(path: Path) -> Modpack:
         version=version,
         summary=summary,
         minecraft=minecraft,
+        software=software,
         loader_version=loader,
         files=tuple(files),
         overrides=MappingProxyType(overrides),

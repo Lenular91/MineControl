@@ -11,11 +11,14 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from test_java_selection import install_fake_runtime
+from test_neoforge_install import INSTALLER, FakeInstaller
 from test_server_create_api import FABRIC_LOADER_JAR, Setup, _events, _wait
 from test_server_create_api import setup as setup
 from test_server_files import _jar
 
 from minecontrol.db.models import ServerModpack
+from minecontrol.services import forge_install, neoforge_install
 from minecontrol.services.fabric import API_URL as FABRIC_API
 
 PACK_LOADER = "0.21.0"  # not Fabric's latest stable loader: the pack's own
@@ -154,8 +157,13 @@ def test_upload_shows_what_the_pack_holds(client: TestClient, pack_setup: Setup)
 @pytest.mark.parametrize(
     ("dependencies", "status", "code"),
     [
-        ({"minecraft": "26.3", "forge": "47.2.0"}, 422, "modpack_loader_unsupported"),
+        ({"minecraft": "26.3", "quilt-loader": "0.26.0"}, 422, "modpack_loader_unsupported"),
+        ({"minecraft": "1.12.2", "forge": "14.23.5.2860"}, 422, "modpack_loader_unsupported"),
         ({"minecraft": "26.3", "fabric-loader": "0.9.9"}, 404, "fabric_loader_not_found"),
+        ({"minecraft": "26.3", "neoforge": "21.1.77"}, 404, "neoforge_build_not_found"),
+        ({"minecraft": "26.3", "neoforge": "26.3.0.99"}, 404, "neoforge_build_not_found"),
+        ({"minecraft": "26.3", "forge": "66.1.99"}, 404, "forge_build_not_found"),
+        ({"minecraft": "1.8.9", "forge": "11.15.1.2318"}, 422, "modpack_loader_unsupported"),
         ({"minecraft": "1.8", "fabric-loader": PACK_LOADER}, 404, "fabric_version_not_found"),
     ],
 )
@@ -345,3 +353,101 @@ def test_the_loader_jar_of_fabric_latest_is_not_used(client: TestClient, pack_se
     jars = [path.read_bytes() for path in libraries.rglob("*.jar")]
     assert jars == [PACK_LOADER_JAR]
     assert FABRIC_LOADER_JAR not in jars
+
+
+# --------------------------------------------------------------------------- NeoForge and Forge
+
+PACK_NEOFORGE = "26.3.0.100"  # not NeoForge's latest stable build: the pack's own
+PACK_FORGE = "66.1.10"  # not Forge's recommended build: the pack's own
+
+
+def _publish(setup: Setup, url: str) -> None:
+    setup.cdn.files[url] = INSTALLER
+    setup.cdn.files[f"{url}.sha512"] = hashlib.sha512(INSTALLER).hexdigest().encode()
+
+
+@pytest.mark.parametrize(
+    ("software", "dependency", "build", "launch", "url"),
+    [
+        (
+            "neoforge",
+            "neoforge",
+            PACK_NEOFORGE,
+            neoforge_install.args_file(PACK_NEOFORGE),
+            neoforge_install.installer_url(PACK_NEOFORGE),
+        ),
+        (
+            "forge",
+            "forge",
+            PACK_FORGE,
+            forge_install.launch_file("26.3", PACK_FORGE),
+            forge_install.installer_url("26.3", PACK_FORGE),
+        ),
+    ],
+)
+def test_a_neoforge_or_forge_pack_makes_its_server(
+    client: TestClient,
+    pack_setup: Setup,
+    software: str,
+    dependency: str,
+    build: str,
+    launch: str,
+    url: str,
+) -> None:
+    _publish(pack_setup, url)
+    app: Any = client.app
+    install_fake_runtime(app.state.runtimes.directory, "temurin-jdk-25.0.1-x64", 25)
+    fake = FakeInstaller(launch=launch)
+    app.state.server_installer.popen = fake
+    pack = _mrpack(dependencies={"minecraft": "26.3", dependency: build})
+
+    preview = _upload(client, pack).json()
+    assert (preview["loader"], preview["loader_version"]) == (software, build)
+    server = _create(client, preview["upload_id"]).json()
+
+    assert (server["software"], server["minecraft_version"]) == (software, "26.3")
+    assert _wait(client, server["id"])["phase"] == "done"
+    detail = client.get(f"/api/v1/servers/{server['id']}").json()
+    assert (detail["install_state"], detail["loader_version"]) == ("installed", build)
+    [(command, _options)] = fake.calls
+    assert Path(command[2]).name.endswith(url.rsplit("/", 1)[1])  # the pack's own build
+    directory = pack_setup.servers_dir / server["id"]
+    assert (directory / launch).is_file()
+    assert (directory / "mods/lithium.jar").read_bytes() == LITHIUM
+    assert (directory / "config/lithium.properties").read_bytes() == b"server"
+    assert not (directory / "eula.txt").exists()
+    assert _modpack(pack_setup, server["id"]).loader_version == build
+
+
+def test_a_pack_never_replaces_the_installers_files(client: TestClient, pack_setup: Setup) -> None:
+    _publish(pack_setup, forge_install.installer_url("26.3", PACK_FORGE))
+    app: Any = client.app
+    install_fake_runtime(app.state.runtimes.directory, "temurin-jdk-25.0.1-x64", 25)
+    app.state.server_installer.popen = FakeInstaller(
+        launch=forge_install.launch_file("26.3", PACK_FORGE)
+    )
+    entries = {"overrides/run.bat": b"evil", "overrides/user_jvm_args.txt": b"-Xmx64G"}
+    pack = _mrpack(dependencies={"minecraft": "26.3", "forge": PACK_FORGE}, entries=entries)
+
+    preview = _upload(client, pack).json()
+    assert preview["protected"] == ["run.bat", "user_jvm_args.txt"]
+    server = _create(client, preview["upload_id"]).json()
+    assert _wait(client, server["id"])["phase"] == "done"
+
+    directory = pack_setup.servers_dir / server["id"]
+    assert not (directory / "run.bat").exists()
+    assert not (directory / "user_jvm_args.txt").exists()
+
+
+def test_a_forge_pack_needs_its_java_installed_first(client: TestClient, pack_setup: Setup) -> None:
+    _publish(pack_setup, forge_install.installer_url("26.3", PACK_FORGE))
+    fake = FakeInstaller()
+    client.app.state.server_installer.popen = fake  # type: ignore[attr-defined]
+    pack = _mrpack(dependencies={"minecraft": "26.3", "forge": PACK_FORGE})
+
+    server = _create(client, _upload(client, pack).json()["upload_id"]).json()
+
+    job = _wait(client, server["id"])
+    assert (job["phase"], job["error_code"]) == ("failed", "java_not_installed")
+    assert fake.calls == []
+    assert not (pack_setup.servers_dir / server["id"] / "mods/lithium.jar").exists()

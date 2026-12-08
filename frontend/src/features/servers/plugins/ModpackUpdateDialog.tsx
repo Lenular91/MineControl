@@ -2,11 +2,13 @@ import { ArrowRight, LoaderCircle, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useState } from "react";
 
-import type { ModpackUpdatePlan } from "@/api/queries";
+import type { ModpackUpdatePlan, ServerItem } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
+import { javaNeededToInstall } from "@/features/servers/create/form";
 import { formatBytes } from "@/lib/format";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 type Change = ModpackUpdatePlan["changes"][number];
 type Kept = ModpackUpdatePlan["kept"][number];
@@ -56,7 +58,8 @@ function Paths({ label, paths }: { label: string; paths: string[] }) {
   );
 }
 
-function PlanDetails({ plan }: { plan: ModpackUpdatePlan }) {
+function PlanDetails({ plan, software }: { plan: ModpackUpdatePlan; software: ServerItem["software"] }) {
+  const newLoader = plan.loader_to !== plan.loader_from;
   const groups = CHANGE_GROUPS.map((group) => ({
     ...group,
     paths: plan.changes.filter((change) => change.kind === group.kind).map((change) => change.path),
@@ -67,15 +70,21 @@ function PlanDetails({ plan }: { plan: ModpackUpdatePlan }) {
         <span className="font-medium">{plan.version_from}</span>
         <ArrowRight className="size-4 text-muted-foreground" aria-label="vers" />
         <span className="font-medium">{plan.version_to}</span>
-        {plan.loader_to !== plan.loader_from && (
+        {newLoader && (
           <span className="text-muted-foreground">
-            · Fabric loader {plan.loader_from} → {plan.loader_to}
+            · {SOFTWARE_LABELS[software]} {plan.loader_from} → {plan.loader_to}
           </span>
         )}
         {plan.download_bytes > 0 && (
           <span className="text-muted-foreground">· {formatBytes(plan.download_bytes)} à télécharger</span>
         )}
       </div>
+      {newLoader && javaNeededToInstall(software) && (
+        <p className="text-sm text-muted-foreground">
+          L'installateur officiel de {SOFTWARE_LABELS[software]} sera relancé pour la version {plan.loader_to}, avant les
+          fichiers du pack.
+        </p>
+      )}
       {groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun fichier ne change.</p>
       ) : (
@@ -104,6 +113,8 @@ function PlanDetails({ plan }: { plan: ModpackUpdatePlan }) {
 
 interface ModpackUpdateDialogProps {
   name: string;
+  /** The server's loader: its new version comes with the update. */
+  software: ServerItem["software"];
   plan: ModpackUpdatePlan | undefined;
   /** Why the plan could not be made, if it could not. */
   planError: unknown;
@@ -116,6 +127,7 @@ interface ModpackUpdateDialogProps {
 /** What the update would change, then the user's go-ahead (a backup is made first). */
 export function ModpackUpdateDialog({
   name,
+  software,
   plan,
   planError,
   starting,
@@ -137,7 +149,7 @@ export function ModpackUpdateDialog({
   } else {
     body = (
       <>
-        <PlanDetails plan={plan} />
+        <PlanDetails plan={plan} software={software} />
         <Notice>
           Une sauvegarde du serveur est faite d'abord : vous pourrez y revenir depuis l'onglet Sauvegardes. Les joueurs
           devront prendre la nouvelle version du pack.

@@ -44,8 +44,8 @@ class ServerCreation:
         """Validate against the catalogue, pick the Java LTS, then record the server.
 
         ``new.java_major`` and ``new.software_build`` are ignored: they come
-        from the catalogue, never from the caller. ``loader`` is a Fabric
-        loader that must exist (a modpack's own).
+        from the catalogue, never from the caller. ``loader`` is a modpack's
+        own loader version (Fabric, NeoForge or Forge), installed as is.
         """
         version = new.minecraft_version.strip()
         resolver = ServerJarResolver(

@@ -1,11 +1,14 @@
-"""Modrinth's catalogue of Fabric modpacks (ADR 0025).
+"""Modrinth's catalogue of modpacks for Fabric, NeoForge and Forge (ADR 0025).
 
-- Search: projects of type ``modpack`` for the ``fabric`` loader, never one
-  Modrinth marks ``server_side: unsupported`` (a pack only for the players'
-  game). The Minecraft version is optional: a new server takes the pack's.
-- Versions: the pack's versions for Fabric, newest first, each with its game
-  versions and its ``.mrpack`` file (on ``cdn.modrinth.com``, with a sha512).
-  A version without such a file is listed but cannot be installed.
+- Search: projects of type ``modpack`` for one of these loaders (or the one
+  asked for), never one Modrinth marks ``server_side: unsupported`` (a pack
+  only for the players' game). The Minecraft version is optional: a new
+  server takes the pack's. Each project tells its loaders.
+- Versions: the pack's versions for these loaders (or the one asked for),
+  newest first, each with its loaders, its game versions and its ``.mrpack``
+  file (on ``cdn.modrinth.com``, with a sha512). A version without such a
+  file is listed but cannot be installed. Which loader a version really runs
+  on is read from the pack itself once downloaded (``services/modpacks.py``).
 - A version to install is read again from Modrinth by its id, and must belong
   to the project the user chose: nothing the browser sends is trusted but ids.
 - Nothing is cached: like the mods' catalogue, every search is made on demand.
@@ -15,6 +18,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -35,7 +39,17 @@ from minecontrol.services.plugin_catalog import (
 from minecontrol.services.remote import RemoteJson
 
 FILE_HOSTS = frozenset({"cdn.modrinth.com"})
-LOADER = "fabric"
+
+
+class ModpackLoader(StrEnum):
+    """Modrinth's names of the loaders MineControl installs packs for."""
+
+    FABRIC = "fabric"
+    NEOFORGE = "neoforge"
+    FORGE = "forge"
+
+
+LOADERS = tuple(ModpackLoader)
 _SHA512 = re.compile(r"[0-9a-f]{128}")
 _VERSION_ID = re.compile(r"[A-Za-z0-9]{1,64}")
 MAX_GAME_VERSIONS = 100
@@ -54,6 +68,7 @@ class _Hit(BaseModel):
     icon_url: str | None = None
     date_modified: datetime | None = None
     versions: list[str] = []  # game versions
+    categories: list[str] = []  # loaders among them
     server_side: str | None = None
 
 
@@ -101,6 +116,7 @@ class ModpackProject:
     page_url: str
     updated: datetime | None
     game_versions: list[str]
+    loaders: list[ModpackLoader]
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +141,17 @@ class ModpackVersion:
     channel: VersionChannel
     published: datetime
     game_versions: list[str]
+    loaders: list[ModpackLoader]
     file: ModpackFile | None  # None: no .mrpack MineControl can verify
+
+
+def _loaders(names: list[str]) -> list[ModpackLoader]:
+    """The loaders MineControl installs among Modrinth's names, in a fixed order."""
+    return [loader for loader in LOADERS if loader.value in names]
+
+
+def _wanted(loader: ModpackLoader | None) -> tuple[ModpackLoader, ...]:
+    return (loader,) if loader is not None else LOADERS
 
 
 def _parse[M: BaseModel](model: type[M], data: Any) -> M:
@@ -186,6 +212,7 @@ def _version(item: _Version) -> ModpackVersion:
         channel=_channel(item.version_type),
         published=item.date_published,
         game_versions=item.game_versions[:MAX_GAME_VERSIONS],
+        loaders=_loaders(item.loaders),
         file=_mrpack(item.files),
     )
 
@@ -203,13 +230,14 @@ class ModpackCatalog:
         query: str,
         *,
         minecraft_version: str | None = None,
+        loader: ModpackLoader | None = None,
         offset: int = 0,
         sort: PluginSort | None = None,
     ) -> ModpackSearch:
         query = query.strip()[:MAX_QUERY_LENGTH]
         facets = [
             ["project_type:modpack"],
-            [f"categories:{LOADER}"],
+            [f"categories:{name.value}" for name in _wanted(loader)],  # any of them
             ["server_side!=unsupported"],
         ]
         if minecraft_version:
@@ -233,23 +261,33 @@ class ModpackCatalog:
                 page_url=page_url(hit.slug or hit.project_id),
                 updated=hit.date_modified,
                 game_versions=hit.versions[-MAX_GAME_VERSIONS:],
+                loaders=_loaders(hit.categories),
             )
             for hit in data.hits
-            if PROJECT_ID.fullmatch(hit.project_id) and hit.server_side != "unsupported"
+            if PROJECT_ID.fullmatch(hit.project_id)
+            and hit.server_side != "unsupported"
+            and _loaders(hit.categories)
         ]
         return ModpackSearch(projects, data.total_hits)
 
-    def versions(self, project_id: str) -> list[ModpackVersion]:
-        """The pack's Fabric versions, newest first."""
+    def versions(
+        self, project_id: str, *, loader: ModpackLoader | None = None
+    ) -> list[ModpackVersion]:
+        """The pack's versions for ``loader`` (or any loader MineControl
+        installs), newest first."""
         check_ids(project_id)
-        params = {"loaders": json.dumps([LOADER]), "include_changelog": "false"}
+        wanted = _wanted(loader)
+        params = {
+            "loaders": json.dumps([name.value for name in wanted]),
+            "include_changelog": "false",
+        }
         raw = self._get(f"{MODRINTH_API}/project/{quote(project_id)}/version?{urlencode(params)}")
         if not isinstance(raw, list):
             raise UnavailableError("source_invalid", "modrinth sent an unexpected response.")
         listed = [
             item
             for item in (_parse(_Version, entry) for entry in raw)
-            if item.status == "listed" and LOADER in item.loaders
+            if item.status == "listed" and any(name.value in item.loaders for name in wanted)
         ]
         versions = [_version(item) for item in listed]
         return sorted(versions, key=lambda item: item.published, reverse=True)
@@ -258,7 +296,7 @@ class ModpackCatalog:
         """One version to install, read again from Modrinth; it must be installable."""
         check_ids(project_id, version_id)
         item = _parse(_Version, self._get(f"{MODRINTH_API}/version/{quote(version_id)}"))
-        if item.project_id != project_id or LOADER not in item.loaders:
+        if item.project_id != project_id or not _loaders(item.loaders):
             raise NotFoundError("modpack_not_found", "This version is not one of this modpack.")
         version = _version(item)
         if version.file is None:

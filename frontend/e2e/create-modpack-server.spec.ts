@@ -15,6 +15,16 @@ const PROJECT = {
   page_url: "https://modrinth.com/modpack/fabulously-optimized",
   updated: "2026-11-20T10:00:00Z",
   game_versions: ["1.21.4", "26.3"],
+  loaders: ["fabric"],
+};
+
+const FORGE_PROJECT = {
+  ...PROJECT,
+  project_id: "BMCforge",
+  name: "Better MC [FORGE]",
+  page_url: "https://modrinth.com/modpack/better-mc-forge",
+  game_versions: ["1.20.1"],
+  loaders: ["neoforge", "forge"],
 };
 
 const VERSIONS = {
@@ -27,6 +37,7 @@ const VERSIONS = {
       channel: "release",
       published: "2026-11-28T10:00:00Z",
       game_versions: ["26.3"],
+      loaders: ["fabric"],
       installable: true,
       size_bytes: 412_000,
     },
@@ -37,6 +48,7 @@ const VERSIONS = {
       channel: "release",
       published: "2026-08-12T10:00:00Z",
       game_versions: ["1.21.4"],
+      loaders: ["fabric"],
       installable: false,
       size_bytes: null,
     },
@@ -117,10 +129,11 @@ interface Mocks {
   created: Record<string, unknown>[];
   discarded: string[];
   uploadNames: string[];
+  searchedLoaders: (string | null)[];
 }
 
 async function mockBackend(page: Page, options: { uploadError?: unknown } = {}): Promise<Mocks> {
-  const mocks: Mocks = { created: [], discarded: [], uploadNames: [] };
+  const mocks: Mocks = { created: [], discarded: [], uploadNames: [], searchedLoaders: [] };
   await page.route("**/api/v1/catalog/versions/*", (route) => route.fulfill({ json: DETAIL }));
   await page.route("**/api/v1/system", async (route) => {
     const response = await route.fetch();
@@ -132,9 +145,12 @@ async function mockBackend(page: Page, options: { uploadError?: unknown } = {}):
     route.fulfill({ json: { runtimes: [], available: [], adoptium_available: true, detected: [], installs: [] } }),
   );
   await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [], total: 0, running: 0 } }));
-  await page.route("**/api/v1/modpacks/catalog?*", (route) =>
-    route.fulfill({ json: { items: [PROJECT], total: 1, offset: 0 } }),
-  );
+  await page.route("**/api/v1/modpacks/catalog?*", (route) => {
+    const loader = new URL(route.request().url()).searchParams.get("loader");
+    mocks.searchedLoaders.push(loader);
+    const items = loader === "forge" ? [FORGE_PROJECT] : [PROJECT, FORGE_PROJECT];
+    return route.fulfill({ json: { items, total: items.length, offset: 0 } });
+  });
   await page.route("**/api/v1/modpacks/catalog/*/versions", (route) => route.fulfill({ json: VERSIONS }));
   await page.route("**/api/v1/modpacks/catalog/*/versions/*/download", (route) =>
     route.fulfill({ status: 201, json: preview() }),
@@ -249,17 +265,51 @@ test("imports a .mrpack file, and forgets it when another is chosen", async ({ p
 
 test("explains why a modpack is refused", async ({ page }) => {
   await mockBackend(page, {
-    uploadError: { error: { code: "modpack_loader_unsupported", message: "This modpack runs on Forge." } },
+    uploadError: { error: { code: "modpack_loader_unsupported", message: "This modpack runs on Quilt." } },
   });
   await page.goto("/servers/new/modpack");
   await page.getByRole("tab", { name: "Importer un fichier" }).click();
 
   await page.locator('input[type="file"]').setInputFiles({
-    name: "forge.mrpack",
+    name: "quilt.mrpack",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("PK"),
   });
 
-  await expect(page.getByText(/MineControl n'installe que les modpacks Fabric/)).toBeVisible();
+  await expect(page.getByText(/MineControl n'installe pas le loader de ce modpack/)).toBeVisible();
+  await expect(next(page)).toBeDisabled();
+});
+
+test("filters the catalogue by loader and shows each pack's loaders", async ({ page }) => {
+  const mocks = await mockBackend(page);
+  await page.goto("/servers/new/modpack");
+
+  await expect(page.getByRole("listitem", { name: "Fabulously Optimized" })).toContainText("Fabric");
+  const forge = page.getByRole("listitem", { name: "Better MC [FORGE]" });
+  await expect(forge).toContainText("NeoForge");
+  await expect(forge).toContainText("Forge");
+  await expect.poll(() => mocks.searchedLoaders.at(-1)).toBeNull();
+
+  await page.getByLabel("Loader").selectOption("forge");
+
+  await expect(page.getByRole("listitem", { name: "Fabulously Optimized" })).toBeHidden();
+  await expect(forge).toBeVisible();
+  await expect.poll(() => mocks.searchedLoaders.at(-1)).toBe("forge");
+});
+
+test("a Forge modpack waits for its Java, which Forge's installer runs on", async ({ page }) => {
+  await mockBackend(page);
+  await page.route("**/api/v1/catalog/versions/*", (route) =>
+    route.fulfill({ json: { ...DETAIL, java: { required: 25, recommended: 25, runtime_id: null } } }),
+  );
+  await page.route("**/api/v1/modpacks/catalog/*/versions/*/download", (route) =>
+    route.fulfill({ status: 201, json: preview({ loader: "forge", loader_version: "66.1.10" }) }),
+  );
+  await page.goto("/servers/new/modpack");
+  await page.getByRole("listitem", { name: "Fabulously Optimized" }).getByRole("button", { name: "Versions" }).click();
+  await page.getByRole("button", { name: "Choisir la version 15.0.0" }).click();
+
+  await expect(page.getByLabel("Contenu du modpack")).toContainText("Forge 66.1.10");
+  await expect(page.getByText(/installateur de Forge/)).toBeVisible();
   await expect(next(page)).toBeDisabled();
 });

@@ -28,6 +28,7 @@ from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import RemoteJson
+from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
@@ -90,6 +91,16 @@ def get_neoforge_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> 
 
 def get_forge_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> ForgeCatalog:
     return ForgeCatalog(remote)
+
+
+def get_jar_resolver(
+    mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
+    paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
+    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
+    neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
+    forge: Annotated[ForgeCatalog, Depends(get_forge_catalog)],
+) -> ServerJarResolver:
+    return ServerJarResolver(mojang, paper, fabric, neoforge, forge)
 
 
 def get_runtime_store(request: Request) -> RuntimeStore:

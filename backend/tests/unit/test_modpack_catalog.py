@@ -61,6 +61,13 @@ class Modrinth:
             ),
             _version("Hidden12", status="draft"),
             _version("NoPack12", files=[], date_published="2026-09-01T10:00:00Z"),
+            _version(
+                "NeoOne12",
+                loaders=["neoforge"],
+                version_number="1.4.0-neoforge",
+                date_published="2026-11-01T10:00:00Z",
+            ),
+            _version("Quilt123", loaders=["quilt"]),
         ]
         self.pack = PACK
 
@@ -85,16 +92,26 @@ class Modrinth:
                     "icon_url": "https://cdn.modrinth.com/data/AANobbMI/icon.png",
                     "date_modified": "2026-11-20T10:00:00Z",
                     "versions": ["26.2", "26.3"],
+                    "categories": ["adventure", "fabric"],
                     "server_side": "required",
                 },
+                {
+                    "project_id": "ForgePk1",
+                    "title": "Forged",
+                    "versions": ["1.20.1"],
+                    "categories": ["neoforge", "forge", "tech"],
+                    "server_side": "optional",
+                },
+                {"project_id": "QuiltPk1", "title": "Quilted", "categories": ["quilt"]},
                 {
                     "project_id": "ClientPk",
                     "title": "Shaders only",
                     "icon_url": "https://evil.example/icon.png",
+                    "categories": ["fabric"],
                     "server_side": "unsupported",
                 },
             ]
-            return httpx2.Response(200, json={"hits": hits, "total_hits": 2})
+            return httpx2.Response(200, json={"hits": hits, "total_hits": 4})
         if url.path == f"/v2/project/{PROJECT}/version":
             return httpx2.Response(200, json=self.versions)
         if url.path.startswith("/v2/version/"):
@@ -122,12 +139,12 @@ def _download(client: TestClient, version_id: str = VERSION) -> httpx2.Response:
 # --------------------------------------------------------------------------- search
 
 
-def test_search_lists_fabric_packs_for_servers(client: TestClient, modrinth: Modrinth) -> None:
+def test_search_lists_packs_for_servers(client: TestClient, modrinth: Modrinth) -> None:
     response = client.get("/api/v1/modpacks/catalog", params={"query": "cosy"})
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["total"], body["offset"]) == (2, 0)
+    assert (body["total"], body["offset"]) == (4, 0)
     assert body["items"] == [
         {
             "project_id": PROJECT,
@@ -139,12 +156,25 @@ def test_search_lists_fabric_packs_for_servers(client: TestClient, modrinth: Mod
             "page_url": "https://modrinth.com/modpack/cosy-pack",
             "updated": "2026-11-20T10:00:00Z",
             "game_versions": ["26.2", "26.3"],
-        }
+            "loaders": ["fabric"],
+        },
+        {
+            "project_id": "ForgePk1",
+            "name": "Forged",
+            "description": "",
+            "author": "",
+            "downloads": 0,
+            "icon_url": None,
+            "page_url": "https://modrinth.com/modpack/ForgePk1",
+            "updated": None,
+            "game_versions": ["1.20.1"],
+            "loaders": ["neoforge", "forge"],
+        },
     ]
     facets = json.loads(modrinth.requests[0].params["facets"])
     assert facets == [
         ["project_type:modpack"],
-        ["categories:fabric"],
+        ["categories:fabric", "categories:neoforge", "categories:forge"],
         ["server_side!=unsupported"],
     ]
     assert modrinth.requests[0].params["index"] == "relevance"
@@ -163,15 +193,40 @@ def test_versions_are_listed_newest_first(client: TestClient, modrinth: Modrinth
 
     assert response.status_code == 200
     items = response.json()["items"]
-    assert [(item["version_id"], item["installable"]) for item in items] == [
-        (VERSION, True),
-        ("OldOne12", True),
-        ("NoPack12", False),
+    assert [(item["version_id"], item["installable"], item["loaders"]) for item in items] == [
+        (VERSION, True, ["fabric"]),
+        ("NeoOne12", True, ["neoforge"]),
+        ("OldOne12", True, ["fabric"]),
+        ("NoPack12", False, ["fabric"]),
     ]
     assert items[0]["size_bytes"] == len(PACK)
-    assert items[1]["channel"] == "beta"
+    assert items[2]["channel"] == "beta"
     loaders = json.loads(modrinth.requests[0].params["loaders"])
-    assert loaders == ["fabric"]
+    assert loaders == ["fabric", "neoforge", "forge"]
+
+
+def test_search_can_ask_for_one_loader(client: TestClient, modrinth: Modrinth) -> None:
+    client.get("/api/v1/modpacks/catalog", params={"loader": "forge"})
+
+    facets = json.loads(modrinth.requests[0].params["facets"])
+    assert ["categories:forge"] in facets
+    response = client.get("/api/v1/modpacks/catalog", params={"loader": "quilt"})
+    assert response.status_code == 422
+
+
+def test_versions_can_ask_for_one_loader(client: TestClient, modrinth: Modrinth) -> None:
+    response = client.get(
+        f"/api/v1/modpacks/catalog/{PROJECT}/versions", params={"loader": "neoforge"}
+    )
+
+    assert [item["version_id"] for item in response.json()["items"]] == ["NeoOne12"]
+    assert json.loads(modrinth.requests[0].params["loaders"]) == ["neoforge"]
+
+
+def test_a_version_for_another_loader_is_refused(client: TestClient, modrinth: Modrinth) -> None:
+    response = _download(client, "Quilt123")
+
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "modpack_not_found")
 
 
 def test_an_unknown_project_is_not_found(client: TestClient, modrinth: Modrinth) -> None:

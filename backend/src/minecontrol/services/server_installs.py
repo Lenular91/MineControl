@@ -15,9 +15,10 @@ the managed Java the server will use (``services/neoforge_install.py``): that
 Java must be installed first. A Forge server (ADR 0027) likewise, with
 Forge's installer (``services/forge_install.py``).
 
-A server made from a modpack (ADR 0025) keeps the pack's Fabric loader, also
-when it is installed again; the pack's files are put on the server once, by
-the first installation that succeeds (``services/modpack_installs.py``).
+A server made from a modpack (ADR 0025) keeps the pack's exact loader
+(Fabric, NeoForge or Forge), also when it is installed again; the pack's
+files are put on the server once, by the first installation that succeeds
+(``services/modpack_installs.py``).
 """
 
 import logging
@@ -42,6 +43,7 @@ from minecontrol.db.models import (
     PluginSource,
     Server,
     ServerModpack,
+    ServerSoftware,
 )
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError, rename_with_retry
@@ -81,6 +83,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MAX_PARALLEL_INSTALLS = 2
+# Loaders put in place by their own installer, which runs on the server's Java.
+INSTALLER_LOADERS = frozenset({ServerSoftware.NEOFORGE, ServerSoftware.FORGE})
 FINISHED = frozenset({InstallPhase.DONE, InstallPhase.FAILED, InstallPhase.CANCELLED})
 
 
@@ -308,6 +312,10 @@ class ServerInstaller:
         else:
             self._update(server_id, phase=InstallPhase.DONE)
 
+    def installer_java(self, major: int) -> Path:
+        """The Java a loader's installer runs on; raise if it is not installed."""
+        return self._java(major)
+
     def _java(self, major: int) -> Path:
         matching = [
             runtime
@@ -391,6 +399,7 @@ class ServerInstaller:
                     raise ConflictError("server_has_no_modpack", "This server has no modpack.")
                 check_same_pack(modpack, source)
                 software, version = server.software, server.minecraft_version
+                java_major = server.java_major
                 old = (modpack.loader_version, modpack.version, dict(modpack.contents))
                 session.expunge(server)
             pack = read_modpack(archive)
@@ -405,7 +414,11 @@ class ServerInstaller:
                 pack,
                 archive,
                 minecraft_version=version,
+                software=software,
             )
+            new_loader = plan.loader_to != plan.loader_from
+            if new_loader and software in INSTALLER_LOADERS:
+                self._java(java_major)  # before anything is changed
             if self.backups is not None:
                 self._update(server_id, phase=InstallPhase.BACKING_UP)
                 label = (
@@ -415,10 +428,17 @@ class ServerInstaller:
 
             def before_changes() -> None:
                 nonlocal changing
-                if plan.loader_to != plan.loader_from:
-                    jar = self.resolver().resolve(software, version, loader=plan.loader_to)
-                    install_server_jar(self.client, jar, directory, cancel=cancel)
+                if not new_loader:
+                    changing = True
+                    return
+                jar = self.resolver().resolve(software, version, loader=plan.loader_to)
                 changing = True
+                if jar.neoforge is not None:
+                    self._install_neoforge(server_id, jar.neoforge, java_major, progress, cancel)
+                elif jar.forge is not None:
+                    self._install_forge(server_id, version, jar.forge, java_major, progress, cancel)
+                else:
+                    install_server_jar(self.client, jar, directory, cancel=cancel)
 
             apply_update(
                 self.client,

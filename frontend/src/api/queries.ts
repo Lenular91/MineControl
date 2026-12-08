@@ -856,16 +856,19 @@ export type ModpackVersions = components["schemas"]["ModpackVersionListResponse"
 export type ModpackVersion = components["schemas"]["ModpackVersionResponse"];
 export type ModpackPreview = components["schemas"]["ModpackPreviewResponse"];
 export type ModpackServerCreate = components["schemas"]["ModpackServerCreateRequest"];
+export type ModpackLoader = components["schemas"]["ModpackLoader"];
 
 export interface ModpackSearchParams {
   query: string;
   offset: number;
   sort: PluginSort | null;
+  loader: ModpackLoader | null;
 }
 
 export function useModpackSearch(params: ModpackSearchParams) {
   const query = new URLSearchParams({ query: params.query, offset: String(params.offset) });
   if (params.sort) query.set("sort", params.sort);
+  if (params.loader) query.set("loader", params.loader);
   return useQuery({
     queryKey: ["modpack-search", params],
     queryFn: ({ signal }) => getJson<ModpackSearch>(`/api/v1/modpacks/catalog?${query.toString()}`, signal),
@@ -875,11 +878,16 @@ export function useModpackSearch(params: ModpackSearchParams) {
   });
 }
 
-export function useModpackVersions(projectId: string | null) {
+/** A pack's versions; ``loader`` keeps only that loader's (a server's update). */
+export function useModpackVersions(projectId: string | null, loader: ModpackLoader | null = null) {
+  const query = loader ? `?loader=${loader}` : "";
   return useQuery({
-    queryKey: ["modpack-versions", projectId],
+    queryKey: ["modpack-versions", projectId, loader],
     queryFn: ({ signal }) =>
-      getJson<ModpackVersions>(`/api/v1/modpacks/catalog/${encodeURIComponent(projectId ?? "")}/versions`, signal),
+      getJson<ModpackVersions>(
+        `/api/v1/modpacks/catalog/${encodeURIComponent(projectId ?? "")}/versions${query}`,
+        signal,
+      ),
     enabled: projectId !== null,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,

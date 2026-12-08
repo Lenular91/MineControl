@@ -38,8 +38,8 @@ export function ModpackImport({ onChosen }: { onChosen: (preview: ModpackPreview
         <div className="space-y-1">
           <p className="text-sm font-medium">Un fichier .mrpack (format Modrinth)</p>
           <p className="text-xs text-muted-foreground">
-            Exporté depuis la Modrinth App, Prism Launcher ou téléchargé sur Modrinth. Seuls les modpacks Fabric sont
-            acceptés.
+            Exporté depuis la Modrinth App, Prism Launcher ou téléchargé sur Modrinth. Modpacks Fabric, NeoForge
+            et Forge (Minecraft 1.13 et plus pour Forge).
           </p>
         </div>
         <input

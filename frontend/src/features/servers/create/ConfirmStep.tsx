@@ -9,7 +9,7 @@ import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS
 interface ConfirmStepProps {
   form: ServerForm;
   onChange: (changes: Partial<ServerForm>) => void;
-  /** The server is made from this modpack: its name, version and Fabric loader. */
+  /** The server is made from this modpack: its name, version and loader's version. */
   modpack?: { name: string; version: string; loaderVersion: string } | undefined;
 }
 
@@ -37,7 +37,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   if (modpack) {
     rows.splice(1, 1, ["Modpack", `${modpack.name} ${modpack.version}`], [
       "Logiciel",
-      `Fabric ${form.minecraftVersion} · loader ${modpack.loaderVersion}`,
+      `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion} · loader ${modpack.loaderVersion}`,
     ]);
   } else if (form.software === "fabric") {
     rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);

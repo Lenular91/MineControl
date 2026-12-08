@@ -14,8 +14,14 @@ from minecontrol.db.models import (
     JvmProfile,
     ModpackOrigin,
     ServerModpack,
+    ServerSoftware,
 )
-from minecontrol.services.modpack_catalog import ModpackProject, ModpackVersion, page_url
+from minecontrol.services.modpack_catalog import (
+    ModpackLoader,
+    ModpackProject,
+    ModpackVersion,
+    page_url,
+)
 from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import ChangeKind, KeptReason, UpdatePlan
 from minecontrol.services.modpacks import Modpack
@@ -34,7 +40,7 @@ class ModpackPreviewResponse(BaseModel):
     version: str
     summary: str | None
     minecraft_version: str
-    loader: str = Field(description="Always fabric")
+    loader: ServerSoftware = Field(description="fabric, neoforge or forge: the server it makes")
     loader_version: str
     files: int = Field(description="Files downloaded for the server")
     download_bytes: int
@@ -54,7 +60,7 @@ class ModpackPreviewResponse(BaseModel):
             version=pack.version,
             summary=pack.summary,
             minecraft_version=pack.minecraft,
-            loader="fabric",
+            loader=pack.software,
             loader_version=pack.loader_version,
             files=len(pack.files),
             download_bytes=pack.download_bytes,
@@ -66,7 +72,7 @@ class ModpackPreviewResponse(BaseModel):
 
 class ModpackServerCreateRequest(BaseModel):
     """A new server made of a received pack: its software, Minecraft version and
-    Fabric loader are the pack's."""
+    loader version are the pack's."""
 
     upload_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     name: str = Field(min_length=1, max_length=64, examples=["Survie moddée"])
@@ -95,6 +101,7 @@ class ModpackProjectResponse(BaseModel):
     page_url: str
     updated: datetime | None
     game_versions: list[str] = Field(description="Minecraft versions, oldest first")
+    loaders: list[ModpackLoader] = Field(description="Loaders MineControl installs it for")
 
     @classmethod
     def build(cls, project: ModpackProject) -> "ModpackProjectResponse":
@@ -108,6 +115,7 @@ class ModpackProjectResponse(BaseModel):
             page_url=project.page_url,
             updated=project.updated,
             game_versions=project.game_versions,
+            loaders=project.loaders,
         )
 
 
@@ -124,6 +132,7 @@ class ModpackVersionResponse(BaseModel):
     channel: VersionChannel
     published: datetime
     game_versions: list[str]
+    loaders: list[ModpackLoader]
     installable: bool = Field(description="false: no .mrpack MineControl can verify")
     size_bytes: int | None
 
@@ -136,6 +145,7 @@ class ModpackVersionResponse(BaseModel):
             channel=version.channel,
             published=version.published,
             game_versions=version.game_versions,
+            loaders=version.loaders,
             installable=version.file is not None,
             size_bytes=version.file.size if version.file is not None else None,
         )

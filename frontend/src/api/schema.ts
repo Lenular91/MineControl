@@ -48,7 +48,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search Modrinth's Fabric modpacks */
+        /** Search Modrinth's modpacks for Fabric, NeoForge and Forge */
         get: operations["search_modpacks_api_v1_modpacks_catalog_get"];
         put?: never;
         post?: never;
@@ -65,7 +65,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A modpack's Fabric versions, newest first */
+        /** A modpack's versions for Fabric, NeoForge and Forge (or one loader), newest first */
         get: operations["modpack_versions_api_v1_modpacks_catalog__project_id__versions_get"];
         put?: never;
         post?: never;
@@ -135,7 +135,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a Fabric server from a received .mrpack and install it (background) */
+        /** Create a server from a received .mrpack (Fabric, NeoForge or Forge, as the pack says) and install it (background) */
         post: operations["create_modpack_server_api_v1_servers_modpack_post"];
         delete?: never;
         options?: never;
@@ -2121,6 +2121,12 @@ export interface components {
             reason: components["schemas"]["KeptReason"];
         };
         /**
+         * ModpackLoader
+         * @description Modrinth's names of the loaders MineControl installs packs for.
+         * @enum {string}
+         */
+        ModpackLoader: "fabric" | "neoforge" | "forge";
+        /**
          * ModpackOrigin
          * @enum {string}
          */
@@ -2159,11 +2165,8 @@ export interface components {
             summary: string | null;
             /** Minecraft Version */
             minecraft_version: string;
-            /**
-             * Loader
-             * @description Always fabric
-             */
-            loader: string;
+            /** @description fabric, neoforge or forge: the server it makes */
+            loader: components["schemas"]["ServerSoftware"];
             /** Loader Version */
             loader_version: string;
             /**
@@ -2212,6 +2215,11 @@ export interface components {
              * @description Minecraft versions, oldest first
              */
             game_versions: string[];
+            /**
+             * Loaders
+             * @description Loaders MineControl installs it for
+             */
+            loaders: components["schemas"]["ModpackLoader"][];
         };
         /** ModpackSearchResponse */
         ModpackSearchResponse: {
@@ -2225,7 +2233,7 @@ export interface components {
         /**
          * ModpackServerCreateRequest
          * @description A new server made of a received pack: its software, Minecraft version and
-         *     Fabric loader are the pack's.
+         *     loader version are the pack's.
          */
         ModpackServerCreateRequest: {
             /** Upload Id */
@@ -2331,6 +2339,8 @@ export interface components {
             published: string;
             /** Game Versions */
             game_versions: string[];
+            /** Loaders */
+            loaders: components["schemas"]["ModpackLoader"][];
             /**
              * Installable
              * @description false: no .mrpack MineControl can verify
@@ -3541,6 +3551,8 @@ export interface operations {
             query?: {
                 query?: string;
                 minecraft_version?: string | null;
+                /** @description Only this loader's */
+                loader?: components["schemas"]["ModpackLoader"] | null;
                 offset?: number;
                 sort?: components["schemas"]["PluginSort"] | null;
             };
@@ -3608,7 +3620,10 @@ export interface operations {
     };
     modpack_versions_api_v1_modpacks_catalog__project_id__versions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this loader's */
+                loader?: components["schemas"]["ModpackLoader"] | null;
+            };
             header?: never;
             path: {
                 /** @description Modrinth project */
@@ -3724,7 +3739,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_not_found, fabric_version_not_found, fabric_loader_not_found */
+            /** @description modpack_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3801,7 +3816,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description fabric_version_not_found, fabric_loader_not_found */
+            /** @description fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3936,7 +3951,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_upload_not_found, version_not_found, fabric_version_not_found, fabric_loader_not_found */
+            /** @description modpack_upload_not_found, version_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4160,7 +4175,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found, fabric_loader_not_found */
+            /** @description server_not_found, server_has_no_modpack, modpack_upload_not_found, fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, neoforge_build_not_found, forge_version_not_found, forge_build_not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4178,7 +4193,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, modpack_loader_change, java_not_installed */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4259,7 +4274,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported */
+            /** @description modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, modpack_loader_change, java_not_installed */
             422: {
                 headers: {
                     [name: string]: unknown;

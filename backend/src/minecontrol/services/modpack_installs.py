@@ -7,8 +7,9 @@
   from is noted next to it (``<id>.json``). Uploads are removed at the next
   start of MineControl.
 - Creating the server moves the pack to ``modpacks/<server id>.mrpack`` and
-  records it in ``server_modpacks``: the server is a Fabric server of the
-  pack's Minecraft version, with the pack's exact Fabric loader.
+  records it in ``server_modpacks``: the server is a Fabric, NeoForge or
+  Forge server of the pack's Minecraft version, with the pack's exact loader
+  version (not the one MineControl would pick), which must be published.
 - The installer (``server_installs.py``) puts the server's jar in place, then
   the pack's files: each download is checked against the pack's sha512, then
   ``overrides/`` and ``server-overrides/`` are written. The pack's
@@ -34,7 +35,7 @@ import httpx2
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout, resolve_within
-from minecontrol.db.models import ModpackOrigin, Server, ServerModpack, ServerSoftware
+from minecontrol.db.models import ModpackOrigin, Server, ServerModpack
 from minecontrol.services.downloads import (
     DownloadCancelledError,
     DownloadProgress,
@@ -48,6 +49,8 @@ from minecontrol.services.errors import (
     RuleViolationError,
     UnavailableError,
 )
+from minecontrol.services.forge_install import FORGE, maven_version
+from minecontrol.services.loader_install import LoaderInstaller, installer_file
 from minecontrol.services.modpack_catalog import FILE_HOSTS, ModpackVersion
 from minecontrol.services.modpacks import (
     DOWNLOAD_HOSTS,
@@ -56,7 +59,9 @@ from minecontrol.services.modpacks import (
     PackFile,
     read_modpack,
 )
+from minecontrol.services.neoforge_install import NEOFORGE
 from minecontrol.services.server_creation import ServerCreation
+from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_properties import PROPERTIES_FILE, is_managed, read_entries
 from minecontrol.services.server_properties import update_properties as merge_properties
 from minecontrol.services.servers import NewServer
@@ -212,6 +217,25 @@ class ModpackUploads:
 # ------------------------------------------------------------------ creation
 
 
+def _published(client: httpx2.Client, loader: LoaderInstaller, version: str) -> None:
+    try:
+        installer_file(client, loader, version)
+    except UnavailableError as exc:
+        if exc.code != f"{loader.code}_installer_not_found":
+            raise
+        raise NotFoundError(f"{loader.code}_build_not_found", exc.message) from None
+
+
+def check_pack_loader(resolver: ServerJarResolver, client: httpx2.Client, pack: Modpack) -> None:
+    """The pack's game version and exact loader must be published: Fabric's
+    loader by Fabric's API, NeoForge's and Forge's builds by their installer."""
+    jar = resolver.resolve(pack.software, pack.minecraft, loader=pack.loader_version)
+    if jar.neoforge is not None:
+        _published(client, NEOFORGE, jar.neoforge)
+    elif jar.forge is not None:
+        _published(client, FORGE, maven_version(pack.minecraft, jar.forge))
+
+
 class ModpackServers:
     """Create a server from a received pack."""
 
@@ -234,7 +258,7 @@ class ModpackServers:
         origin = self.uploads.source(upload_id)
         pack = read_modpack(source)
         server = self.creation.create(
-            replace(new, software=ServerSoftware.FABRIC, minecraft_version=pack.minecraft),
+            replace(new, software=pack.software, minecraft_version=pack.minecraft),
             loader=pack.loader_version,
         )
         target = kept_pack(self.layout, server.id)

@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import shutil
 import zipfile
 from typing import Any
 
@@ -10,14 +11,18 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_fabric import LOADER
-from test_modpack_servers import PACK_LOADER, _modpack
+from test_java_selection import install_fake_runtime
+from test_modpack_servers import PACK_FORGE, PACK_LOADER, _modpack, _publish
 from test_modpack_servers import pack_setup as pack_setup
+from test_neoforge_install import VERSION as NEOFORGE
+from test_neoforge_install import FakeInstaller
 from test_server_create_api import FABRIC_LOADER_JAR, Setup, _wait
 from test_server_create_api import _create as create_vanilla
 from test_server_create_api import setup as setup
 from test_server_files import _jar
 
 from minecontrol.db.models import ModpackOrigin, ServerModpack
+from minecontrol.services import forge_install
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import check_same_pack
@@ -47,7 +52,12 @@ def _file(path: str, url: str) -> dict[str, Any]:
     }
 
 
-def _pack(version: str, minecraft: str = "26.3", loader: str = PACK_LOADER) -> bytes:
+def _pack(
+    version: str,
+    minecraft: str = "26.3",
+    loader: str = PACK_LOADER,
+    kind: str = "fabric-loader",
+) -> bytes:
     first = version == "1.0.0"
     files = (
         [
@@ -66,7 +76,7 @@ def _pack(version: str, minecraft: str = "26.3", loader: str = PACK_LOADER) -> b
         "versionId": version,
         "name": "Cosy Pack",
         "files": files,
-        "dependencies": {"minecraft": minecraft, "fabric-loader": loader},
+        "dependencies": {"minecraft": minecraft, kind: loader},
     }
     number = "1" if first else "2"
     distance = "6" if first else "10"
@@ -212,9 +222,10 @@ def test_the_plan_keeps_what_the_user_changed(
 def test_another_minecraft_version_is_refused(
     client: TestClient, server: str, pack_setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from minecontrol.services import fabric
+    from minecontrol.api.v1 import modpacks
 
-    monkeypatch.setattr(fabric.FabricCatalog, "server", lambda *args: None)
+    # A pack for a version this catalogue does not hold: only its update is tested.
+    monkeypatch.setattr(modpacks, "check_pack_loader", lambda *args: None)
     upload_id = _upload(client, _pack("2.0.0", minecraft="26.4"))
 
     response = _plan(client, server, upload_id)
@@ -368,3 +379,95 @@ def test_the_mods_tab_tells_the_packs_mods(
         "lithium.jar": True,
         "old.jar.disabled": True,
     }
+
+
+# --------------------------------------------------------------------------- NeoForge and Forge
+
+
+def test_a_pack_cannot_change_the_servers_loader(client: TestClient, server: str) -> None:
+    upload_id = _upload(client, _pack("2.0.0", loader=NEOFORGE, kind="neoforge"))
+
+    response = _plan(client, server, upload_id)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        422,
+        "modpack_loader_change",
+    )
+    assert _update(client, server, upload_id).status_code == 422
+    assert client.get(f"/api/v1/servers/{server}").json()["install_state"] == "installed"
+
+
+@pytest.fixture
+def forge_server(client: TestClient, pack_setup: Setup) -> tuple[str, FakeInstaller]:
+    """A Forge 26.3 server made from a pack asking for Forge's recommended build."""
+    pack_setup.cdn.files.update(FILES)
+    app: Any = client.app
+    install_fake_runtime(app.state.runtimes.directory, "temurin-jdk-25.0.1-x64", 25)
+    fake = FakeInstaller(launch=forge_install.launch_file("26.3", "66.1.9"))
+    app.state.server_installer.popen = fake
+    upload_id = _upload(client, _pack("1.0.0", loader="66.1.9", kind="forge"))
+    created = client.post("/api/v1/servers/modpack", json={"upload_id": upload_id, "name": "Forgé"})
+    server_id: str = created.json()["id"]
+    assert _wait(client, server_id)["phase"] == "done"
+    return server_id, fake
+
+
+def test_a_new_forge_build_runs_its_installer_again(
+    client: TestClient, forge_server: tuple[str, FakeInstaller], pack_setup: Setup
+) -> None:
+    server, fake = forge_server
+    _publish(pack_setup, forge_install.installer_url("26.3", PACK_FORGE))
+    fake.launch = forge_install.launch_file("26.3", PACK_FORGE)
+    upload_id = _upload(client, _pack("2.0.0", loader=PACK_FORGE, kind="forge"))
+    plan = _plan(client, server, upload_id).json()
+    assert (plan["loader_from"], plan["loader_to"]) == ("66.1.9", PACK_FORGE)
+
+    _update(client, server, upload_id)
+
+    assert _wait(client, server)["phase"] == "done"
+    assert len(fake.calls) == 2
+    assert fake.calls[1][0][2].endswith(f"forge-26.3-{PACK_FORGE}-installer.jar")
+    directory = pack_setup.servers_dir / server
+    assert (directory / forge_install.launch_file("26.3", PACK_FORGE)).is_file()
+    assert (directory / "mods/new.jar").read_bytes() == NEW_MOD
+    detail = client.get(f"/api/v1/servers/{server}").json()
+    assert (detail["install_state"], detail["loader_version"]) == ("installed", PACK_FORGE)
+    assert _modpack(pack_setup, server).loader_version == PACK_FORGE
+
+
+def test_the_same_forge_build_is_not_installed_again(
+    client: TestClient, forge_server: tuple[str, FakeInstaller], pack_setup: Setup
+) -> None:
+    server, fake = forge_server
+    upload_id = _upload(client, _pack("2.0.0", loader="66.1.9", kind="forge"))
+
+    _update(client, server, upload_id)
+
+    assert _wait(client, server)["phase"] == "done"
+    assert len(fake.calls) == 1
+    assert (pack_setup.servers_dir / server / "mods/new.jar").read_bytes() == NEW_MOD
+
+
+def test_a_new_forge_build_needs_its_java_first(
+    client: TestClient, forge_server: tuple[str, FakeInstaller], pack_setup: Setup
+) -> None:
+    server, fake = forge_server
+    _publish(pack_setup, forge_install.installer_url("26.3", PACK_FORGE))
+    app: Any = client.app
+    shutil.rmtree(app.state.runtimes.directory / "temurin-jdk-25.0.1-x64")
+    upload_id = _upload(client, _pack("2.0.0", loader=PACK_FORGE, kind="forge"))
+
+    response = _plan(client, server, upload_id)
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        422,
+        "java_not_installed",
+    )
+    response = _update(client, server, upload_id)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        422,
+        "java_not_installed",
+    )
+    assert len(fake.calls) == 1
+    assert client.get(f"/api/v1/servers/{server}").json()["install_state"] == "installed"
+    assert (pack_setup.servers_dir / server / "mods/old.jar").read_bytes() == OLD_MOD

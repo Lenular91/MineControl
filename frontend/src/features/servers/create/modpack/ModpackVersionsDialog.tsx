@@ -3,7 +3,7 @@ import { Dialog } from "radix-ui";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
-import { useModpackVersions, type ModpackProject, type ModpackVersion } from "@/api/queries";
+import { useModpackVersions, type ModpackLoader, type ModpackProject, type ModpackVersion } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PluginIcon } from "@/features/servers/plugins/PluginIcon";
 import { CHANNEL_LABELS } from "@/features/servers/plugins/pluginLabels";
 import { formatBytes, formatDate } from "@/lib/format";
+import { SOFTWARE_LABELS } from "@/lib/labels";
 
 const VERSIONS_SHOWN = 10;
 
@@ -19,18 +20,25 @@ function VersionRow({
   pending,
   disabled,
   current,
+  showLoaders,
   onChoose,
 }: {
   version: ModpackVersion;
   pending: boolean;
   disabled: boolean;
   current: boolean;
+  showLoaders: boolean;
   onChoose: () => void;
 }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
       <span className="font-medium">{version.name}</span>
       <Badge variant={version.channel === "release" ? "outline" : "secondary"}>{CHANNEL_LABELS[version.channel]}</Badge>
+      {showLoaders && (
+        <span className="text-muted-foreground">
+          {version.loaders.map((loader) => SOFTWARE_LABELS[loader]).join(", ")}
+        </span>
+      )}
       <span className="text-muted-foreground">Minecraft {version.game_versions.join(", ") || "?"}</span>
       <span className="text-muted-foreground tabular-nums">{formatDate(new Date(version.published))}</span>
       {version.size_bytes !== null && (
@@ -62,6 +70,8 @@ interface ModpackVersionsDialogProps {
   project: Pick<ModpackProject, "project_id" | "name" | "icon_url" | "page_url">;
   /** Replaces the default text under the title. */
   description?: ReactNode;
+  /** Only this loader's versions (a server's update); every loader's otherwise, each one named. */
+  loader?: ModpackLoader | undefined;
   /** The version the server already has: shown, not offered. */
   currentVersion?: string | null | undefined;
   /** The version being downloaded and checked, if any. */
@@ -71,9 +81,10 @@ interface ModpackVersionsDialogProps {
   onClose: () => void;
 }
 
-/** A modpack's Fabric versions on Modrinth, the newest first; one is chosen for the new server. */
+/** A modpack's versions on Modrinth (Fabric, NeoForge, Forge), the newest first; one is chosen. */
 export function ModpackVersionsDialog({
   project,
+  loader,
   description,
   currentVersion,
   pendingVersion,
@@ -81,7 +92,7 @@ export function ModpackVersionsDialog({
   onChoose,
   onClose,
 }: ModpackVersionsDialogProps) {
-  const versions = useModpackVersions(project.project_id);
+  const versions = useModpackVersions(project.project_id, loader ?? null);
   // No Radix trigger here: give the focus back to what had it, if still there.
   const [returnTo] = useState(() => document.activeElement);
   const items = versions.data?.items ?? [];
@@ -101,7 +112,13 @@ export function ModpackVersionsDialog({
       </p>
     );
   } else if (items.length === 0) {
-    body = <p className="text-sm text-muted-foreground">Ce modpack n'a pas de version Fabric.</p>;
+    body = (
+      <p className="text-sm text-muted-foreground">
+        {loader
+          ? `Ce modpack n'a pas de version ${SOFTWARE_LABELS[loader]}.`
+          : "Ce modpack n'a pas de version Fabric, NeoForge ni Forge."}
+      </p>
+    );
   } else {
     body = (
       <div className="space-y-2">
@@ -113,6 +130,7 @@ export function ModpackVersionsDialog({
               pending={pendingVersion === version.version_id}
               disabled={pendingVersion !== null}
               current={version.version_id === currentVersion}
+              showLoaders={!loader}
               onChoose={() => {
                 onChoose(version);
               }}

@@ -9,9 +9,12 @@ from starlette.concurrency import run_in_threadpool
 from minecontrol.api.deps import (
     get_backups,
     get_fabric_catalog,
+    get_forge_catalog,
+    get_jar_resolver,
     get_java_selector,
     get_layout,
     get_mojang_catalog,
+    get_neoforge_catalog,
     get_paper_catalog,
     get_remote,
     get_server_installer,
@@ -36,22 +39,26 @@ from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED
-from minecontrol.services.modpack_catalog import ModpackCatalog
+from minecontrol.services.modpack_catalog import ModpackCatalog, ModpackLoader
 from minecontrol.services.modpack_installs import (
     ModpackServers,
     ModpackUploads,
     UploadSource,
+    check_pack_loader,
     kept_pack,
 )
 from minecontrol.services.modpack_updates import plan_for_server, server_modpack
 from minecontrol.services.modpacks import MAX_ARCHIVE_BYTES, Modpack
+from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.plugin_catalog import PluginSort
 from minecontrol.services.remote import RemoteJson
 from minecontrol.services.server_creation import ServerCreation
-from minecontrol.services.server_installs import ServerInstaller
+from minecontrol.services.server_files import ServerJarResolver
+from minecontrol.services.server_installs import INSTALLER_LOADERS, ServerInstaller
 from minecontrol.services.servers import NewServer, ServerService
 
 router = APIRouter(tags=["modpacks"])
@@ -78,15 +85,25 @@ def get_modpack_catalog(remote: Annotated[RemoteJson, Depends(get_remote)]) -> M
 
 CatalogDep = Annotated[ModpackCatalog, Depends(get_modpack_catalog)]
 FabricDep = Annotated[FabricCatalog, Depends(get_fabric_catalog)]
+ResolverDep = Annotated[ServerJarResolver, Depends(get_jar_resolver)]
+InstallerDep = Annotated[ServerInstaller, Depends(get_server_installer)]
+_LOADER_NOT_FOUND = (
+    "fabric_version_not_found, fabric_loader_not_found, neoforge_version_not_found, "
+    "neoforge_build_not_found, forge_version_not_found, forge_build_not_found"
+)
 
 
 async def _preview(
-    uploads: ModpackUploads, fabric: FabricCatalog, upload_id: str, pack: Modpack
+    uploads: ModpackUploads,
+    resolver: ServerJarResolver,
+    installer: ServerInstaller,
+    upload_id: str,
+    pack: Modpack,
 ) -> ModpackPreviewResponse:
-    """What a received pack holds; Fabric must publish its game version and exact
-    loader, or the pack is forgotten at once."""
+    """What a received pack holds; its game version and exact loader must be
+    published, or the pack is forgotten at once."""
     try:
-        await run_in_threadpool(fabric.server, pack.minecraft, pack.loader_version)
+        await run_in_threadpool(check_pack_loader, resolver, installer.client, pack)
     except BaseException:
         uploads.discard(upload_id)
         raise
@@ -98,17 +115,20 @@ async def _preview(
 
 @router.get(
     "/modpacks/catalog",
-    summary="Search Modrinth's Fabric modpacks",
+    summary="Search Modrinth's modpacks for Fabric, NeoForge and Forge",
     responses={503: {"model": ErrorResponse, "description": "source_unreachable"}},
 )
 def search_modpacks(
     catalog: CatalogDep,
     query: Annotated[str, Query(max_length=100)] = "",
     minecraft_version: Annotated[str | None, Query(pattern=r"^[0-9][0-9A-Za-z._-]{0,63}$")] = None,
+    loader: Annotated[ModpackLoader | None, Query(description="Only this loader's")] = None,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
     sort: PluginSort | None = None,
 ) -> ModpackSearchResponse:
-    result = catalog.search(query, minecraft_version=minecraft_version, offset=offset, sort=sort)
+    result = catalog.search(
+        query, minecraft_version=minecraft_version, loader=loader, offset=offset, sort=sort
+    )
     return ModpackSearchResponse(
         items=[ModpackProjectResponse.build(project) for project in result.projects],
         total=result.total,
@@ -118,14 +138,18 @@ def search_modpacks(
 
 @router.get(
     "/modpacks/catalog/{project_id}/versions",
-    summary="A modpack's Fabric versions, newest first",
+    summary="A modpack's versions for Fabric, NeoForge and Forge (or one loader), newest first",
     responses={
         404: {"model": ErrorResponse, "description": "modpack_not_found"},
         503: {"model": ErrorResponse, "description": "source_unreachable"},
     },
 )
-def modpack_versions(project_id: ProjectId, catalog: CatalogDep) -> ModpackVersionListResponse:
-    versions = catalog.versions(project_id)
+def modpack_versions(
+    project_id: ProjectId,
+    catalog: CatalogDep,
+    loader: Annotated[ModpackLoader | None, Query(description="Only this loader's")] = None,
+) -> ModpackVersionListResponse:
+    versions = catalog.versions(project_id, loader=loader)
     return ModpackVersionListResponse(
         project_id=project_id, items=[ModpackVersionResponse.build(item) for item in versions]
     )
@@ -138,7 +162,7 @@ def modpack_versions(project_id: ProjectId, catalog: CatalogDep) -> ModpackVersi
     responses={
         404: {
             "model": ErrorResponse,
-            "description": "modpack_not_found, fabric_version_not_found, fabric_loader_not_found",
+            "description": f"modpack_not_found, {_LOADER_NOT_FOUND}",
         },
         422: {
             "model": ErrorResponse,
@@ -152,11 +176,12 @@ async def download_modpack(
     version_id: VersionId,
     catalog: CatalogDep,
     uploads: UploadsDep,
-    fabric: FabricDep,
+    resolver: ResolverDep,
+    installer: InstallerDep,
 ) -> ModpackPreviewResponse:
     version = await run_in_threadpool(catalog.version, project_id, version_id)
     upload_id, pack = await run_in_threadpool(uploads.download, catalog.remote.client, version)
-    return await _preview(uploads, fabric, upload_id, pack)
+    return await _preview(uploads, resolver, installer, upload_id, pack)
 
 
 # ------------------------------------------------------------------ files
@@ -169,7 +194,7 @@ async def download_modpack(
     responses={
         404: {
             "model": ErrorResponse,
-            "description": "fabric_version_not_found, fabric_loader_not_found",
+            "description": _LOADER_NOT_FOUND,
         },
         422: {"model": ErrorResponse, "description": f"{_PACK_RULES}, insufficient_disk_space"},
         503: {"model": ErrorResponse, "description": "source_unreachable"},
@@ -178,7 +203,8 @@ async def download_modpack(
 async def upload_modpack(
     request: Request,
     uploads: UploadsDep,
-    fabric: FabricDep,
+    resolver: ResolverDep,
+    installer: InstallerDep,
     name: Annotated[str, Query(max_length=255, description="The file's name")] = "",
 ) -> ModpackPreviewResponse:
     length = request.headers.get("content-length", "")
@@ -198,7 +224,7 @@ async def upload_modpack(
         raise
     source = UploadSource(ModpackOrigin.FILE, name)
     pack = await run_in_threadpool(uploads.finish, upload, source)
-    return await _preview(uploads, fabric, upload.upload_id, pack)
+    return await _preview(uploads, resolver, installer, upload.upload_id, pack)
 
 
 @router.delete(
@@ -215,12 +241,12 @@ def discard_modpack(upload_id: UploadId, uploads: UploadsDep) -> Response:
     "/servers/modpack",
     status_code=status.HTTP_201_CREATED,
     tags=["servers"],
-    summary="Create a Fabric server from a received .mrpack and install it (background)",
+    summary="Create a server from a received .mrpack (Fabric, NeoForge or Forge, as the "
+    "pack says) and install it (background)",
     responses={
         404: {
             "model": ErrorResponse,
-            "description": "modpack_upload_not_found, version_not_found, "
-            "fabric_version_not_found, fabric_loader_not_found",
+            "description": f"modpack_upload_not_found, version_not_found, {_LOADER_NOT_FOUND}",
         },
         409: {"model": ErrorResponse, "description": "name_taken, port_taken"},
         422: {
@@ -238,15 +264,17 @@ def create_modpack_server(
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
     paper: Annotated[PaperCatalog, Depends(get_paper_catalog)],
     fabric: FabricDep,
+    neoforge: Annotated[NeoForgeCatalog, Depends(get_neoforge_catalog)],
+    forge: Annotated[ForgeCatalog, Depends(get_forge_catalog)],
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
-    creation = ServerCreation(service, mojang, paper, fabric, java)
+    creation = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge)
     server = ModpackServers(service.session, layout, creation, uploads).create(
         request.upload_id,
         NewServer(
             name=request.name,
-            software=ServerSoftware.FABRIC,
+            software=ServerSoftware.FABRIC,  # the pack's
             minecraft_version="",  # the pack's
             java_major=0,  # chosen from the catalogue
             memory_min_mb=request.memory_min_mb,
@@ -318,7 +346,8 @@ def download_server_modpack(
 
 _UPDATE_RULES = (
     "modpack_minecraft_change, modpack_other_pack, modpack_invalid, modpack_unsafe_path, "
-    "modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported"
+    "modpack_untrusted_host, modpack_too_large, modpack_loader_unsupported, "
+    "modpack_loader_change"
 )
 
 
@@ -330,10 +359,10 @@ _UPDATE_RULES = (
         404: {
             "model": ErrorResponse,
             "description": "server_not_found, server_has_no_modpack, modpack_upload_not_found, "
-            "fabric_loader_not_found",
+            f"{_LOADER_NOT_FOUND}",
         },
         409: {"model": ErrorResponse, "description": "modpack_not_installed"},
-        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+        422: {"model": ErrorResponse, "description": f"{_UPDATE_RULES}, java_not_installed"},
     },
 )
 def plan_modpack_update(
@@ -342,12 +371,15 @@ def plan_modpack_update(
     uploads: UploadsDep,
     layout: Annotated[DataLayout, Depends(get_layout)],
     service: Annotated[ServerService, Depends(get_server_service)],
-    fabric: FabricDep,
+    resolver: ResolverDep,
+    installer: InstallerDep,
 ) -> ModpackUpdatePlanResponse:
     server = service.get(server_id)
     plan, pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
     if plan.loader_to != plan.loader_from:
-        fabric.server(pack.minecraft, pack.loader_version)  # Fabric must publish it
+        check_pack_loader(resolver, installer.client, pack)  # it must be published
+        if server.software in INSTALLER_LOADERS:
+            installer.installer_java(server.java_major)  # its installer runs on it
     return ModpackUpdatePlanResponse.build(plan)
 
 
@@ -366,7 +398,7 @@ def plan_modpack_update(
             "model": ErrorResponse,
             "description": "server_running, install_running, backup_running, modpack_not_installed",
         },
-        422: {"model": ErrorResponse, "description": _UPDATE_RULES},
+        422: {"model": ErrorResponse, "description": f"{_UPDATE_RULES}, java_not_installed"},
     },
 )
 def update_server_modpack(
@@ -384,7 +416,9 @@ def update_server_modpack(
     if backups.busy(server.id):
         raise ConflictError("backup_running", "Wait for the backup of this server to finish.")
     # Checked now, so that a refused update says why at once; checked again in the job.
-    plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    plan, _pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
+    if plan.loader_to != plan.loader_from and server.software in INSTALLER_LOADERS:
+        installer.installer_java(server.java_major)
     job = installer.start_update(server.id, request.upload_id)
     return ServerInstallResponse(
         server_id=job.server_id,
