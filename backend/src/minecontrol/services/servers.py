@@ -36,7 +36,8 @@ from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolat
 from minecontrol.services.events import EventService
 
 MAX_NAME_LENGTH = 64
-MAX_MOTD_LENGTH = 150
+MAX_MOTD_LENGTH = 256  # colour codes count (ADR 0040)
+MAX_MOTD_LINES = 2
 MAX_VERSION_LENGTH = 64
 MIN_PLAYERS = 1
 MAX_PLAYERS = 1000
@@ -103,6 +104,22 @@ def _clean_text(field: str, value: str, max_length: int, *, allow_empty: bool = 
     return value
 
 
+def clean_motd(value: str) -> str:
+    """Two lines at most, as Minecraft's list shows them; the spaces in front
+    are kept (they centre a line), the ones at the end are not."""
+    lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if len(lines) > MAX_MOTD_LINES:
+        raise RuleViolationError("invalid_motd", "motd has at most 2 lines.")
+    cleaned = "\n".join(line.rstrip() for line in lines).rstrip("\n")
+    if len(cleaned) > MAX_MOTD_LENGTH:
+        raise RuleViolationError(
+            "invalid_motd", f"motd must be at most {MAX_MOTD_LENGTH} characters."
+        )
+    if any(not character.isprintable() for character in cleaned.replace("\n", "")):
+        raise RuleViolationError("invalid_motd", "motd must not contain control characters.")
+    return cleaned
+
+
 def _check_range(field: str, value: int, low: int, high: int) -> None:
     if not low <= value <= high:
         raise RuleViolationError(f"invalid_{field}", f"{field} must be between {low} and {high}.")
@@ -143,7 +160,7 @@ class ServerService:
     def create(self, new: NewServer) -> Server:
         name = _clean_text("name", new.name, MAX_NAME_LENGTH)
         version = _clean_text("minecraft_version", new.minecraft_version, MAX_VERSION_LENGTH)
-        motd = _clean_text("motd", new.motd, MAX_MOTD_LENGTH, allow_empty=True)
+        motd = clean_motd(new.motd)
         if new.software_build is not None and new.software_build < 1:
             raise RuleViolationError("invalid_software_build", "software_build must be positive.")
         if new.java_major < MIN_JAVA_MAJOR:
@@ -186,11 +203,7 @@ class ServerService:
             if changes.name is None
             else _clean_text("name", changes.name, MAX_NAME_LENGTH)
         )
-        motd = (
-            server.motd
-            if changes.motd is None
-            else _clean_text("motd", changes.motd, MAX_MOTD_LENGTH, allow_empty=True)
-        )
+        motd = server.motd if changes.motd is None else clean_motd(changes.motd)
         memory_min = _pick(changes.memory_min_mb, server.memory_min_mb)
         memory_max = _pick(changes.memory_max_mb, server.memory_max_mb)
         port = _pick(changes.port, server.port)

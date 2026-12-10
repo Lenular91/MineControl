@@ -84,7 +84,7 @@ def test_create_saves_the_server_and_an_event(service: ServerService, session: S
 
     saved = service.get(server.id)
     assert saved.name == "Survie"
-    assert saved.motd == "Bienvenue"
+    assert saved.motd == " Bienvenue"  # spaces in front centre a line
     assert saved.eula_accepted_at is None  # never accepted implicitly
     event = session.scalars(select(Event)).one()
     assert (event.kind, event.level, event.server_id) == (
@@ -118,7 +118,7 @@ def test_create_refuses_a_taken_port(service: ServerService) -> None:
         ({"name": "x" * 65}, "invalid_name"),
         ({"name": "Sur\nvie"}, "invalid_name"),
         ({"minecraft_version": ""}, "invalid_minecraft_version"),
-        ({"motd": "m" * 151}, "invalid_motd"),
+        ({"motd": "m" * 257}, "invalid_motd"),
         ({"software_build": 0}, "invalid_software_build"),
         ({"java_major": 7}, "invalid_java_major"),
         ({"port": 1023}, "invalid_port"),

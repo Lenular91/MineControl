@@ -252,7 +252,7 @@ class ServerCreateRequest(BaseModel):
     max_players: int = Field(default=20, ge=1, le=1000)
     gamemode: GameMode = GameMode.SURVIVAL
     difficulty: Difficulty = Difficulty.NORMAL
-    motd: str = Field(default="A Minecraft Server", max_length=150)
+    motd: str = Field(default="A Minecraft Server", max_length=256)
     jvm_profile: JvmProfile = Field(
         default=JvmProfile.OPTIMIZED,
         description="Java options: optimized (G1 tuned for Minecraft) or standard (memory only)",
@@ -304,7 +304,7 @@ class ServerUpdateRequest(BaseModel):
     max_players: int | None = Field(default=None, ge=1, le=1000)
     gamemode: GameMode | None = None
     difficulty: Difficulty | None = None
-    motd: str | None = Field(default=None, max_length=150)
+    motd: str | None = Field(default=None, max_length=256)
     jvm_profile: JvmProfile | None = None
 
 
