@@ -151,10 +151,26 @@ class RemoteJson:
         """A fresh download, never cached (search results); ``missing`` is raised on 404."""
         return self._download(url, None, missing=missing)
 
-    def _download(self, url: str, sha1: str | None, *, missing: ServiceError | None = None) -> Any:
+    def post(self, url: str, payload: object) -> Any:
+        """A fresh answer to a JSON request (lookups by hash), never cached."""
+        return self._download(url, None, payload=payload)
+
+    def _download(
+        self,
+        url: str,
+        sha1: str | None,
+        *,
+        missing: ServiceError | None = None,
+        payload: object = None,
+    ) -> Any:
         check_trusted_url(url)
         try:
-            with self.client.stream("GET", url) as response:
+            request = (
+                self.client.stream("GET", url)
+                if payload is None
+                else self.client.stream("POST", url, json=payload)
+            )
+            with request as response:
                 if missing is not None and response.status_code == 404:
                     raise missing
                 response.raise_for_status()

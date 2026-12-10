@@ -42,6 +42,7 @@ from minecontrol.services.errors import RuleViolationError
 INDEX_FILE = "modrinth.index.json"
 OVERRIDES = "overrides/"
 SERVER_OVERRIDES = "server-overrides/"
+CLIENT_OVERRIDES = "client-overrides/"
 
 MAX_ARCHIVE_BYTES = 1024**3
 MAX_INDEX_BYTES = 8 * 1024 * 1024
@@ -306,14 +307,18 @@ def _read_index(archive: zipfile.ZipFile) -> _Index:
         raise _invalid(f"The modpack's {INDEX_FILE} is not valid.") from None
 
 
-def _overrides(archive: zipfile.ZipFile, protected: list[str]) -> dict[str, str]:
+def _overrides(
+    archive: zipfile.ZipFile,
+    protected: list[str],
+    prefixes: tuple[str, ...] = (OVERRIDES, SERVER_OVERRIDES),
+) -> dict[str, str]:
     entries = archive.infolist()
     if len(entries) > MAX_ENTRIES:
         raise RuleViolationError("modpack_too_large", "The modpack holds too many files.")
-    # Keyed case-insensitively (Windows): the last entry wins, server-overrides last.
+    # Keyed case-insensitively (Windows): the last entry wins, the last prefix last.
     found: dict[str, tuple[str, str]] = {}
     total = 0
-    for prefix in (OVERRIDES, SERVER_OVERRIDES):
+    for prefix in prefixes:
         for info in entries:
             name = info.filename.replace("\\", "/")
             if not name.startswith(prefix) or info.is_dir() or name == prefix:
@@ -398,4 +403,46 @@ def read_modpack(path: Path) -> Modpack:
         overrides=MappingProxyType(overrides),
         client_only=client_only,
         protected=tuple(sorted(set(protected))),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PlayersPack:
+    """What a pack gives the players beyond the server (ADR 0037)."""
+
+    files: tuple[PackFile, ...]  # downloads the server does not use
+    # Target path -> zip entry, client-overrides winning; nothing under mods/.
+    overrides: Mapping[str, str]
+    optional: frozenset[str]  # paths of the files the players may leave out
+
+
+def players_files(path: Path) -> PlayersPack:
+    """The players' side of the ``.mrpack`` at ``path``, checked like :func:`read_modpack`."""
+    try:
+        if path.stat().st_size > MAX_ARCHIVE_BYTES:
+            raise RuleViolationError("modpack_too_large", "The modpack is larger than 1 GiB.")
+        with zipfile.ZipFile(path) as archive:
+            index = _read_index(archive)
+            overrides = _overrides(archive, [], (OVERRIDES, CLIENT_OVERRIDES))
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError):
+        raise _invalid("This file is not a modpack: it is not a valid archive.") from None
+    except OSError as error:
+        raise _invalid(f"The modpack cannot be read: {error.strerror or error}.") from None
+
+    files: list[PackFile] = []
+    optional: set[str] = set()
+    for raw in index.files:
+        file = _check_file(raw)
+        if raw.env is None or raw.env.server != "unsupported" or raw.env.client == "unsupported":
+            continue
+        files.append(file)
+        if raw.env.client == "optional":
+            optional.add(file.path)
+    kept = {
+        target: entry
+        for target, entry in overrides.items()
+        if not target.casefold().startswith("mods/")
+    }
+    return PlayersPack(
+        files=tuple(files), overrides=MappingProxyType(kept), optional=frozenset(optional)
     )
