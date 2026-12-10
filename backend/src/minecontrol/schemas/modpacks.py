@@ -82,7 +82,7 @@ class ModpackServerCreateRequest(BaseModel):
     max_players: int = Field(default=20, ge=1, le=1000)
     gamemode: GameMode = GameMode.SURVIVAL
     difficulty: Difficulty = Difficulty.NORMAL
-    motd: str = Field(default="A Minecraft Server", max_length=150)
+    motd: str = Field(default="A Minecraft Server", max_length=256)
     jvm_profile: JvmProfile = JvmProfile.OPTIMIZED
     accept_eula: bool = Field(
         default=False,

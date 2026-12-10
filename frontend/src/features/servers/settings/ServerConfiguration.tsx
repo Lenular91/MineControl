@@ -2,7 +2,7 @@ import { CheckCircle2, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
-import { useServers, useSystem, useUpdateServer, type ServerItem } from "@/api/queries";
+import { serverIconUrl, useServers, useSystem, useUpdateServer, type ServerItem } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,7 @@ function ConfigurationForm({ server, others, systemMemoryMb }: ConfigurationForm
           errors={errors}
           shown={ALL_FIELDS}
           systemMemoryMb={systemMemoryMb}
+          iconUrl={serverIconUrl(server)}
           onChange={(changes) => {
             setSaved(false);
             update.reset();

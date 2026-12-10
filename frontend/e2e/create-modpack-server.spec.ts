@@ -250,7 +250,7 @@ test("imports a .mrpack file, and forgets it when another is chosen", async ({ p
   await page.goto("/servers/new/modpack");
   await page.getByRole("tab", { name: "Importer un fichier" }).click();
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[accept=".mrpack"]').setInputFiles({
     name: "Mon pack.mrpack",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("PK fake pack"),
@@ -270,7 +270,7 @@ test("explains why a modpack is refused", async ({ page }) => {
   await page.goto("/servers/new/modpack");
   await page.getByRole("tab", { name: "Importer un fichier" }).click();
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[accept=".mrpack"]').setInputFiles({
     name: "quilt.mrpack",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("PK"),

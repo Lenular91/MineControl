@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import (
     MAX_SERVER_PORT,
     MIN_MEMORY_MB,
@@ -18,6 +19,7 @@ from minecontrol.db.models import (
 from minecontrol.services.java_runtimes import InstallPhase
 from minecontrol.services.lifecycle import LiveMetrics, ServerStatus, StatusView
 from minecontrol.services.players import PlayerSource
+from minecontrol.services.server_icon import icon_version
 
 
 class ProcessMetricsResponse(BaseModel):
@@ -154,13 +156,17 @@ class ServerResponse(BaseModel):
     scheduled_restart_at: datetime | None = Field(
         description="Set during a daily restart's countdown: players were warned"
     )
+    icon_version: int | None = Field(
+        description="When server-icon.png last changed (ns), to reload it; null: no icon (ADR 0040)"
+    )
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def build(cls, server: Server, view: StatusView) -> "ServerResponse":
+    def build(cls, server: Server, view: StatusView, layout: DataLayout) -> "ServerResponse":
         return cls(
             id=server.id,
+            icon_version=icon_version(layout.server_dir(server.id)),
             name=server.name,
             software=server.software,
             minecraft_version=server.minecraft_version,
@@ -246,7 +252,7 @@ class ServerCreateRequest(BaseModel):
     max_players: int = Field(default=20, ge=1, le=1000)
     gamemode: GameMode = GameMode.SURVIVAL
     difficulty: Difficulty = Difficulty.NORMAL
-    motd: str = Field(default="A Minecraft Server", max_length=150)
+    motd: str = Field(default="A Minecraft Server", max_length=256)
     jvm_profile: JvmProfile = Field(
         default=JvmProfile.OPTIMIZED,
         description="Java options: optimized (G1 tuned for Minecraft) or standard (memory only)",
@@ -298,7 +304,7 @@ class ServerUpdateRequest(BaseModel):
     max_players: int | None = Field(default=None, ge=1, le=1000)
     gamemode: GameMode | None = None
     difficulty: Difficulty | None = None
-    motd: str | None = Field(default=None, max_length=150)
+    motd: str | None = Field(default=None, max_length=256)
     jvm_profile: JvmProfile | None = None
 
 

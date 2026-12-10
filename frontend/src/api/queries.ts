@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, getJson, sendJson, uploadFile } from "@/api/client";
+import { ApiError, getJson, putBlob, sendJson, uploadFile } from "@/api/client";
 import type { components } from "@/api/schema";
 import { transitions } from "@/api/transitions";
 import { notify } from "@/lib/notify";
@@ -226,6 +226,29 @@ export function useCreateServer() {
   const changed = useServersChanged();
   return useMutation({
     mutationFn: (request: ServerCreate) => sendJson<ServerItem>("POST", "/api/v1/servers", request),
+    onSuccess: changed,
+  });
+}
+
+/** The server's icon, reloaded when it changes (ADR 0040); null without one. */
+export function serverIconUrl(server: Pick<ServerItem, "id" | "icon_version">): string | null {
+  // `== null`: a payload without the field (an older backend, a test mock) has no icon either.
+  return server.icon_version == null ? null : `/api/v1/servers/${server.id}/icon?v=${String(server.icon_version)}`;
+}
+
+/** Sets the server's icon from a picture; MineControl makes it 64 x 64. */
+export function useUploadIcon(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (picture: Blob) => putBlob<ServerItem>(`/api/v1/servers/${serverId}/icon`, picture),
+    onSuccess: changed,
+  });
+}
+
+export function useDeleteIcon(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: () => sendJson("DELETE", `/api/v1/servers/${serverId}/icon`),
     onSuccess: changed,
   });
 }

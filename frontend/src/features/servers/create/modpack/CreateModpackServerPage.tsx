@@ -23,6 +23,10 @@ import { ModpackCatalog } from "@/features/servers/create/modpack/ModpackCatalog
 import { ModpackImport } from "@/features/servers/create/modpack/ModpackImport";
 import { ModpackSummary } from "@/features/servers/create/modpack/ModpackSummary";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
+import { IconPicker } from "@/features/servers/identity/IconPicker";
+import { PendingIcon } from "@/features/servers/identity/ServerIconCard";
+import { useObjectUrl } from "@/features/servers/identity/useObjectUrl";
+import { toSection } from "@/lib/motd";
 import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import {
   MEMORY_STEP_MB,
@@ -85,6 +89,8 @@ function Wizard({ context }: { context: Context }) {
   const [preview, setPreview] = useState<ModpackPreview | null>(null);
   const [form, setForm] = useState<ServerForm | null>(null);
   const [shown, setShown] = useState<ReadonlySet<SettingsField>>(new Set());
+  const [icon, setIcon] = useState<Blob | null>(null);
+  const iconUrl = useObjectUrl(icon);
   const create = useCreateModpackServer();
   const detail = useCatalogVersion(preview?.minecraft_version ?? null);
   const consumed = useRef(false);
@@ -130,6 +136,7 @@ function Wizard({ context }: { context: Context }) {
             modpack.
           </p>
           <InstallStep server={created} />
+          {icon && <PendingIcon server={created} picture={icon} />}
         </CardContent>
       </Card>
     );
@@ -152,7 +159,7 @@ function Wizard({ context }: { context: Context }) {
           max_players: form.maxPlayers,
           gamemode: form.gamemode,
           difficulty: form.difficulty,
-          motd: form.motd,
+          motd: toSection(form.motd),
           jvm_profile: form.jvmProfile,
           accept_eula: form.acceptEula,
         },
@@ -197,12 +204,20 @@ function Wizard({ context }: { context: Context }) {
               errors={errors}
               shown={shown}
               systemMemoryMb={context.systemMemoryMb}
+              iconUrl={iconUrl}
               onChange={change}
               onBlur={(field) => {
                 setShown((current) => new Set(current).add(field));
               }}
             />
           )}
+          <div hidden={step !== 1} className="space-y-2">
+            <p className="text-sm font-medium">Icône du serveur</p>
+            <p className="text-xs text-muted-foreground">
+              Facultative : affichée à côté du nom dans la liste Multijoueur. Vous pourrez la changer plus tard.
+            </p>
+            <IconPicker onChange={setIcon} />
+          </div>
           {step === 2 && form && preview && (
             <ConfirmStep
               form={form}

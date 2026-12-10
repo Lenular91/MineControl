@@ -459,3 +459,34 @@ def test_migration_0012_allows_forge(tmp_path: Path) -> None:
         with pytest.raises(IntegrityError):
             session.commit()
     engine.dispose()
+
+
+def test_migration_0019_keeps_servers_and_their_case_rule(tmp_path: Path) -> None:
+    database_file = tmp_path / "old.db"
+    engine = build_engine(database_file, enforce_foreign_keys=False)
+    with engine.connect() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0018")
+        connection.exec_driver_sql(
+            "INSERT INTO servers (id, name, software, minecraft_version, java_major, "
+            "memory_min_mb, memory_max_mb, port, max_players, gamemode, difficulty, motd, "
+            "install_state, created_at, updated_at) VALUES (?, 'Survie', 'vanilla', '26.3', 25, "
+            "1024, 2048, 25565, 10, 'survival', 'normal', 'Salut', 'installed', "
+            "'2026-12-10 10:00:00.000000', '2026-12-10 10:00:00.000000')",
+            ("d" * 32,),
+        )
+        connection.commit()
+    engine.dispose()
+
+    migrate_database(database_file, tmp_path / "backups")
+
+    engine = build_engine(database_file)
+    with Session(engine) as session:
+        server = session.scalars(select(Server)).one()
+        assert server.motd == "Salut"
+        server.motd = "§6" + "m" * 254
+        session.commit()
+        session.add(_server(name="SURVIE", port=25566))
+        with pytest.raises(IntegrityError):
+            session.commit()

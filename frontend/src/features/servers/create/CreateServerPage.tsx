@@ -22,6 +22,9 @@ import { ConfirmStep } from "@/features/servers/create/ConfirmStep";
 import { InstallStep } from "@/features/servers/create/InstallStep";
 import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
+import { IconPicker } from "@/features/servers/identity/IconPicker";
+import { PendingIcon } from "@/features/servers/identity/ServerIconCard";
+import { useObjectUrl } from "@/features/servers/identity/useObjectUrl";
 import { VersionStep } from "@/features/servers/create/VersionStep";
 import {
   canOptimize,
@@ -51,6 +54,8 @@ function Wizard({ catalog, context }: WizardProps) {
     initialForm(catalog.latest_release ?? catalog.versions[0]?.id ?? "", context),
   );
   const [shown, setShown] = useState<ReadonlySet<SettingsField>>(new Set());
+  const [icon, setIcon] = useState<Blob | null>(null);
+  const iconUrl = useObjectUrl(icon);
   const create = useCreateServer();
   const detail = useCatalogVersion(form.minecraftVersion);
   const performance = usePerformanceAvailability(form.software, form.minecraftVersion);
@@ -79,6 +84,7 @@ function Wizard({ catalog, context }: WizardProps) {
         </CardHeader>
         <CardContent>
           <InstallStep server={created} />
+          {icon && <PendingIcon server={created} picture={icon} />}
         </CardContent>
       </Card>
     );
@@ -114,12 +120,20 @@ function Wizard({ catalog, context }: WizardProps) {
               errors={errors}
               shown={shown}
               systemMemoryMb={context.systemMemoryMb}
+              iconUrl={iconUrl}
               onChange={change}
               onBlur={(field) => {
                 setShown((current) => new Set(current).add(field));
               }}
             />
           )}
+          <div hidden={step !== 1} className="space-y-2">
+            <p className="text-sm font-medium">Icône du serveur</p>
+            <p className="text-xs text-muted-foreground">
+              Facultative : affichée à côté du nom dans la liste Multijoueur. Vous pourrez la changer plus tard.
+            </p>
+            <IconPicker onChange={setIcon} />
+          </div>
           {step === 2 && <ConfirmStep form={form} onChange={change} />}
 
           {create.isError && <ErrorState title="Création impossible" error={create.error} />}

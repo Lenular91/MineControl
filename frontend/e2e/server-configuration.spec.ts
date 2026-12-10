@@ -167,3 +167,56 @@ test("the Java options can be set back to standard", async ({ page }) => {
   expect(mocks.patches).toEqual([{ jvm_profile: "standard" }]);
   await expect(page.getByText("25 · options standard")).toBeVisible();
 });
+
+test("the MOTD is edited with & codes and saved with Minecraft's", async ({ page }) => {
+  const mocks = await open(page, { ...SERVER, motd: "§6Or\n§aVert" });
+  const configuration = form(page);
+
+  await expect(configuration.getByLabel("Ligne 1 du message")).toHaveValue("&6Or");
+  await expect(configuration.getByLabel("Ligne 2 du message")).toHaveValue("&aVert");
+  await expect(configuration.getByText("Aucun changement.")).toBeVisible();
+  await configuration.getByLabel("Ligne 2 du message").fill("&bBleu");
+  await configuration.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(configuration.getByRole("status")).toContainText("Configuration enregistrée");
+  expect(mocks.patches).toEqual([{ motd: "§6Or\n§bBleu" }]);
+});
+
+test("the icon card sends a new icon and removes it", async ({ page }) => {
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGM8ISfHgA0wYRWlkwQAmxQBECiKgAAAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const mocks = await open(page, { ...SERVER, icon_version: null });
+  const methods: string[] = [];
+  await page.route(`**/api/v1/servers/${ID}/icon**`, (route) => {
+    const method = route.request().method();
+    if (method === "GET") return route.fulfill({ body: PNG, contentType: "image/png" });
+    methods.push(method);
+    if (method === "DELETE") {
+      mocks.server = { ...mocks.server, icon_version: null };
+      return route.fulfill({ status: 204 });
+    }
+    mocks.server = { ...mocks.server, icon_version: 7 };
+    return route.fulfill({ json: mocks.server });
+  });
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Icône du serveur" });
+
+  await card.getByLabel("Image de l'icône").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await card.getByRole("button", { name: "Enregistrer l'icône" }).click();
+  await expect(card.getByRole("button", { name: "Retirer l'icône" })).toBeVisible();
+  await card.getByRole("button", { name: "Retirer l'icône" }).click();
+
+  await expect(card.getByRole("button", { name: "Retirer l'icône" })).toHaveCount(0);
+  expect(methods).toEqual(["PUT", "DELETE"]);
+  // The icon change refreshes the queries: the real /system call may still be on its way.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a running server's new icon shows at the next start", async ({ page }) => {
+  await open(page, RUNNING);
+
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "Icône du serveur" });
+  await expect(card.getByText(/visible dans Minecraft au prochain démarrage/)).toBeVisible();
+  await expect(form(page)).toBeVisible(); // the mocked /system has answered before the test ends
+});

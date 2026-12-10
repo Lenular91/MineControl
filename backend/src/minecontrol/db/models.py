@@ -163,7 +163,7 @@ class Server(Base):
     max_players: Mapped[int] = mapped_column(Integer)
     gamemode: Mapped[GameMode] = mapped_column(_enum(GameMode, "gamemode"))
     difficulty: Mapped[Difficulty] = mapped_column(_enum(Difficulty, "difficulty"))
-    motd: Mapped[str] = mapped_column(String(150), default="A Minecraft Server")
+    motd: Mapped[str] = mapped_column(String(256), default="A Minecraft Server")
     # Rows made before migration 0007 keep the standard options.
     jvm_profile: Mapped[JvmProfile] = mapped_column(
         _enum(JvmProfile, "jvm_profile"),
