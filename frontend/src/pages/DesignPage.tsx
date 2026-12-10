@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 
 import { ApiError } from "@/api/client";
 import type { ServerItem } from "@/api/queries";
-import { Block } from "@/components/brand/Block";
+import { MineControlLogo } from "@/components/brand/MineControlLogo";
+import { VanillaLogo } from "@/components/brand/VanillaLogo";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/states/EmptyState";
@@ -18,7 +19,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResourceCard } from "@/features/dashboard/ResourceCard";
-import { ServerBlock } from "@/features/servers/ServerBlock";
+import { ServerLogo } from "@/features/servers/ServerLogo";
 import { notify } from "@/lib/notify";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 
@@ -36,11 +37,6 @@ const COLORS: { name: string; className: string; role: string }[] = [
   { name: "destructive", className: "bg-destructive", role: "État : erreur, action destructrice" },
   { name: "chart-1", className: "bg-chart-1", role: "Série 1 des graphiques" },
   { name: "chart-2", className: "bg-chart-2", role: "Série 2 des graphiques" },
-  { name: "block-vanilla", className: "bg-(--block-vanilla)", role: "Bloc d'un serveur Vanilla" },
-  { name: "block-paper", className: "bg-(--block-paper)", role: "Bloc d'un serveur Paper" },
-  { name: "block-fabric", className: "bg-(--block-fabric)", role: "Bloc d'un serveur Fabric" },
-  { name: "block-neoforge", className: "bg-(--block-neoforge)", role: "Bloc d'un serveur NeoForge" },
-  { name: "block-forge", className: "bg-(--block-forge)", role: "Bloc d'un serveur Forge" },
 ];
 
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
@@ -155,19 +151,21 @@ export function DesignPage() {
         </div>
       </Section>
 
-      <Section title="Blocs">
+      <Section title="Logos">
         <div className="flex flex-wrap items-center gap-6 rounded-lg border p-4 text-sm">
           <span className="flex items-center gap-2">
-            <Block color="--block-brand" /> Marque
+            <MineControlLogo /> MineControl
           </span>
           <span className="flex items-center gap-2">
-            <ServerBlock server={{ ...SAMPLE_SERVER, software: "vanilla" }} /> Vanilla
+            <VanillaLogo className="size-8" /> Icône Vanilla
           </span>
+          {(["vanilla", "paper", "fabric", "neoforge", "forge"] as const).map((software) => (
+            <span key={software} className="flex items-center gap-2">
+              <ServerLogo server={{ ...SAMPLE_SERVER, software }} /> {software}
+            </span>
+          ))}
           <span className="flex items-center gap-2">
-            <ServerBlock server={SAMPLE_SERVER} /> Paper
-          </span>
-          <span className="flex items-center gap-2">
-            <ServerBlock server={{ ...SAMPLE_SERVER, status: "running", running: true }} /> En marche (halo)
+            <ServerLogo server={{ ...SAMPLE_SERVER, status: "running", running: true }} /> En marche (halo)
           </span>
         </div>
       </Section>

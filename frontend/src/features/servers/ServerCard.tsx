@@ -7,7 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Progressing } from "@/features/servers/create/InstallStep";
 import { ReliabilityStatus } from "@/features/servers/ReliabilityStatus";
 import { ServerActions } from "@/features/servers/ServerActions";
-import { ServerBlock } from "@/features/servers/ServerBlock";
+import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatMegabytes, formatTime } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
@@ -57,7 +57,7 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
     >
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
-          <ServerBlock server={server} />
+          <ServerLogo server={server} />
           <CardTitle className="min-w-0 truncate" title={server.name}>
             {linked ? (
               <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
