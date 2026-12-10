@@ -516,10 +516,11 @@ class ModSharer:
         download: Download | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
+        self._stop = threading.Event()  # downloads stop when MineControl closes
         if download is None:
             if client is None:
                 raise ValueError("ModSharer needs an HTTP client or a download function")
-            download = _verified(client)
+            download = _verified(client, self._stop)
         self.layout = layout
         self.download = download
         self.clock = clock
@@ -610,6 +611,7 @@ class ModSharer:
                     child.unlink(missing_ok=True)
 
     def shutdown(self) -> None:
+        self._stop.set()
         self._executor.shutdown(wait=True, cancel_futures=True)
 
     # ------------------------------------------------------------------ worker
@@ -686,11 +688,11 @@ class ModSharer:
         )
 
 
-def _verified(client: httpx2.Client) -> Download:
+def _verified(client: httpx2.Client, stop: threading.Event) -> Download:
     def download(item: ShareItem, target: Path) -> None:
         if item.url is None:
             raise UnavailableError("share_failed", f"{item.file_name} has no download.")
         expected = ExpectedFile(item.url, item.size, "sha512", item.sha512)
-        download_verified(client, expected, target, DOWNLOAD_HOSTS)
+        download_verified(client, expected, target, DOWNLOAD_HOSTS, cancel=stop)
 
     return download

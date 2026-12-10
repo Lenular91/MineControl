@@ -21,6 +21,7 @@ from minecontrol.api.v1 import (
     recommendations,
     remote,
     servers,
+    share,
     stats,
     system,
     transfer,
@@ -41,6 +42,7 @@ router.include_router(system.router)
 router.include_router(modpacks.router)  # before /servers/{server_id}
 router.include_router(transfer.router)  # /servers/import: before /servers/{server_id}
 router.include_router(servers.router)
+router.include_router(share.router)
 router.include_router(console.router)
 router.include_router(metrics.router)
 router.include_router(diagnostics.router)
