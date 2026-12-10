@@ -85,6 +85,15 @@ génération du monde sont signalés : ils ne touchent que les zones jamais
 explorées et demandent un redémarrage. Installés avant le premier démarrage,
 ils s'appliquent à tout le monde.
 
+## Serveur optimisé
+
+À la création, « Serveur optimisé (recommandé) » est coché : MineControl
+installe des mods de performance (Lithium, FerriteCore, Krypton, ModernFix
+selon le logiciel) qui rendent le serveur plus fluide et plus léger sans
+changer le jeu, et règle une distance d'affichage de 12. Un serveur Vanilla
+devient « Vanilla optimisé » : il tourne sur Fabric, mais vos amis se
+connectent avec le launcher officiel, sans rien installer.
+
 ## Changer de PC
 
 Sur l'ancien PC, ouvrez le serveur puis « Exporter » : MineControl fait une

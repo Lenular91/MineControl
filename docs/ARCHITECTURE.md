@@ -79,7 +79,7 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/system` | OS, CPU, mémoire, disque du dossier de données (mesures psutil) |
 | `GET /api/v1/servers` | serveurs configurés avec leur état réel (`status`, `process` avec sa dernière mesure), leur nombre et combien tournent |
 | `GET /api/v1/servers/{id}` | un serveur (404 `server_not_found`) ; le secret MSMP n'est jamais exposé |
-| `POST /api/v1/servers` | crée un serveur (201) puis installe ses fichiers en arrière-plan ; `accept_eula` n'est jamais vrai par défaut |
+| `POST /api/v1/servers` | crée un serveur (201) puis installe ses fichiers en arrière-plan ; `accept_eula` n'est jamais vrai par défaut ; `optimized` ajoute les mods de performance et fait d'un Vanilla un Vanilla optimisé sur Fabric ([ADR 0038](adr/0038-serveur-optimise.md)) |
 | `GET`, `POST /api/v1/servers/{id}/install` | progression de l'installation ; nouvelle installation après un échec (202) |
 | `PATCH /api/v1/servers/{id}` | modifie les réglages d'un serveur arrêté, options Java (`jvm_profile`) comprises |
 | `PUT /api/v1/servers/{id}/reliability` | `{restart_on_crash, daily_restart_time, start_with_app}` : relance après un plantage, redémarrage quotidien (`HH:MM` ou `null`), démarrage avec MineControl ; arrêté ou en marche ([ADR 0023](adr/0023-fiabilite-en-marche.md)) |
@@ -142,6 +142,7 @@ start.cmd                    lancement utilisateur
 | `GET /api/v1/events?limit=&server_id=` | événements récents, du plus récent au plus ancien (20 par défaut, 200 au plus) |
 | `GET /api/v1/catalog/versions` | versions Minecraft avec serveur ; filtres `channel`, `historical`, `paper_only`, `fabric_only`, `neoforge_only`, `forge_only`, `search` ; `refresh` ignore le cache |
 | `GET /api/v1/catalog/versions/{id}` | Java requis et Java utilisé (installé ou non), serveurs Vanilla, Paper (dernier build stable), Fabric (dernier loader stable), NeoForge (dernier build stable, dernière bêta) et Forge (build recommandé, dernier build), avertissements |
+| `GET /api/v1/catalog/performance` | mods de performance qu'aurait un serveur optimisé (`software`, `minecraft_version`) : loader utilisé, disponibilité de chaque mod, `reachable` ([ADR 0038](adr/0038-serveur-optimise.md)) |
 | `GET /api/v1/java` | Java installés par MineControl, LTS installables, Java détectés sur la machine, installations récentes |
 | `POST /api/v1/java/installs` | installe en arrière-plan le JRE Temurin d'une LTS (202 ; 422 `java_not_lts`) |
 | `GET`, `DELETE /api/v1/java/installs/{id}` | progression d'une installation ; annulation |
@@ -274,6 +275,7 @@ fermeture du client HTTP.
 | `services/server_package.py` | format `.minecontrol.zip` : écriture, lecture vérifiée (noms attendus seulement), extraction d'une sauvegarde avec son sha256 ([ADR 0035](adr/0035-export-import-serveur.md)) |
 | `services/server_export.py` | `ServerExporter` : sauvegarde fraîche par `BackupManager` puis fichier dans `cache/exports`, gardé 24 h |
 | `services/mod_share.py` | `share_view` (mods activés reconnus sur Modrinth par sha512, côté joueurs, mods des joueurs d'un modpack) et `ModSharer` (`.mrpack` relu, `.zip` avec LISEZMOI, dans `cache/shares`, gardés 24 h) ([ADR 0037](adr/0037-partage-des-mods.md)) |
+| `services/performance_mods.py` | table des mods de performance par loader, `install_performance_mods` (version la plus récente, SHA-512, dépendances requises, échecs notés), disponibilité pour l'assistant ([ADR 0038](adr/0038-serveur-optimise.md)) |
 | `services/server_import.py` | `ServerImporter` : vérifications, création ajustée (nom, port, mémoire), installation, sauvegardes et restauration ; rien ne reste après un échec |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
