@@ -101,10 +101,13 @@ rien et se connectent avec le launcher officiel de Minecraft.
 - `sync-chunk-writes=false` : les chunks sont écrits sans bloquer le tick
   (réglage de Paper par défaut). Contrepartie : en cas de coupure de courant,
   les toutes dernières secondes peuvent être perdues ; les sauvegardes de
-  MineControl couvrent ce risque. *(appel du concepteur, à confirmer)*
-- Distances laissées par défaut : les baisser change le jeu (fermes, pousse
-  des cultures) ; les recommandations existantes les proposent si le serveur
-  rame.
+  MineControl couvrent ce risque. Validé par l'utilisateur.
+- `view-distance=12` (au lieu de 10) : les joueurs voient plus loin, coût
+  surtout en mémoire et réseau, absorbé par les mods de performance.
+  `simulation-distance` reste à 10 (valeur de Vanilla) : les fermes et les
+  cultures se comportent comme d'habitude. Choix de l'utilisateur
+  (2026-12-10). Si le serveur rame, les recommandations existantes proposent
+  de baisser la simulation à 6–8.
 
 ### Assistant de création
 
