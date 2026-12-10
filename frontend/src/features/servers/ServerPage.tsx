@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
+import { PregenCard } from "@/features/servers/PregenCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
 import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
@@ -156,6 +157,7 @@ export function ServerPage() {
         <div className="order-1 space-y-4 lg:sticky lg:top-6 lg:order-none">
           <ServerCard server={server} linked={false} />
           <FriendsCard key={`friends-${server.id}`} server={server} />
+          <PregenCard key={`pregen-${server.id}`} server={server} />
         </div>
       </div>
     </div>

@@ -4,6 +4,8 @@
 - **Précise** : [ADR 0021](0021-diagnostic-et-performances.md) (réglages de
   performance) et [ADR 0024](0024-serveurs-fabric-et-mods.md) (mods installés
   par le job d'installation, comme Fabric API)
+- **Précisée par** : [ADR 0039](0039-pre-generation.md) (Chunky installé par
+  le même job)
 - **Conception** : [serveur optimisé](../superpowers/specs/2026-12-10-serveur-optimise-design.md)
 
 ## Contexte

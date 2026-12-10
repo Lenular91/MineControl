@@ -245,6 +245,7 @@ test("creates a server through the three steps", async ({ page }) => {
       accept_eula: true,
       fabric_api: false, // only for Fabric
       optimized: true, // checked by default
+      pregen: true, // checked by default
     },
   ]);
   await page.getByRole("link", { name: "Voir mes serveurs" }).click();

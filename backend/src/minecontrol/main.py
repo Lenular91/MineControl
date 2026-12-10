@@ -43,9 +43,10 @@ from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
-from minecontrol.services.performance_mods import MOD_CATALOGS
+from minecontrol.services.performance_mods import ADDON_CATALOGS
 from minecontrol.services.players import ConsolePlayers, PlayerProbe
 from minecontrol.services.plugin_catalog import PluginCatalog
+from minecontrol.services.pregen import PregenController
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_creation import ServerCreation
@@ -111,7 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ForgeCatalog(app.state.remote),
         ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
-        mods=lambda software: PluginCatalog(app.state.remote, MOD_CATALOGS[software]),
+        mods=lambda software: PluginCatalog(app.state.remote, ADDON_CATALOGS[software]),
         runtimes=app.state.runtimes,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
@@ -146,7 +147,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await run_in_threadpool(app.state.orphans.scan)
     console_players = ConsolePlayers()  # estimate for versions without MSMP
-    app.state.console = ConsoleHub(listeners=[console_players])
+    memory_mb = psutil.virtual_memory().total // 2**20
+
+    def players_count(server_id: str) -> int | None:
+        players = app.state.metrics.players(server_id)
+        return None if players is None else len(players.names)
+
+    # Pre-generation of worlds with Chunky while nobody plays (ADR 0039).
+    app.state.pregen = PregenController(
+        database,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+        players_count,
+    )
+    app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen])
+    app.state.server_installer.world_prep = app.state.pregen.prepare
     app.state.processes = ProcessManager(
         database,
         layout,
@@ -188,7 +207,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
-    memory_mb = psutil.virtual_memory().total // 2**20
     app.state.backup_scheduler = BackupScheduler(
         database,
         app.state.backups,
@@ -234,10 +252,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.autostart.start()
+    app.state.pregen.start()
     try:
         yield
     finally:
         await run_in_threadpool(app.state.autostart.shutdown)  # no start while closing
+        await run_in_threadpool(app.state.pregen.shutdown)
         app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)

@@ -402,6 +402,33 @@ class InstalledPlugin(Base):
         self.installed_at = kwargs.get("installed_at", utc_now())  # type: ignore[assignment]
 
 
+class PregenState(StrEnum):
+    WAITING = "waiting"  # for the server to run, empty
+    RUNNING = "running"
+    PAUSED_PLAYERS = "paused_players"  # someone is playing
+    PAUSED_USER = "paused_user"  # paused by the user: no automatic resume
+    DONE = "done"
+
+
+class WorldPregen(Base):
+    """Pre-generation of a server's world by Chunky (ADR 0039); no row: off."""
+
+    __tablename__ = "world_pregens"
+    __table_args__ = (CheckConstraint("radius_blocks > 0", name="radius_positive"),)
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    radius_blocks: Mapped[int] = mapped_column(Integer)
+    chunks: Mapped[int] = mapped_column(Integer, default=0)  # last count Chunky printed
+    percent: Mapped[float] = mapped_column(Float, default=0.0)
+    state: Mapped[PregenState] = mapped_column(
+        _enum(PregenState, "pregen_state"), default=PregenState.WAITING
+    )
+    started: Mapped[bool] = mapped_column(Boolean, default=False)  # Chunky has the task
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
 class ServerModpack(Base):
     """The Modrinth modpack a server was made from (ADR 0025); no row: none.
 

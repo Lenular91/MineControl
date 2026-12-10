@@ -214,5 +214,10 @@
   - [x] 2. Création optimisée et Vanilla optimisé sur Fabric
   - [x] 3. Case « Serveur optimisé » dans l'assistant
   - [x] 4. Essai réel et documentation
-- [ ] **Phase 32 : Pré-génération du monde**
+- [x] **Phase 32 : Pré-génération du monde** (branche `phase-32/world-pregen`) ([ADR 0039](adr/0039-pre-generation.md))
+  - [x] 1. Chunky et état de la pré-génération
+  - [x] 2. Génération automatique quand le serveur est vide
+  - [x] 3. Courte préparation à la création
+  - [x] 4. Assistant et carte sur la page du serveur
+  - [x] 5. Essai réel et documentation
 - [ ] Plus tard : Forge avant 1.13

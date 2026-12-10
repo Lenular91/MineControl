@@ -94,6 +94,17 @@ changer le jeu, et règle une distance d'affichage de 12. Un serveur Vanilla
 devient « Vanilla optimisé » : il tourne sur Fabric, mais vos amis se
 connectent avec le launcher officiel, sans rien installer.
 
+## Pré-générer le monde
+
+À la création, « Pré-générer le monde (recommandé) » est coché (sauf Vanilla
+pur) : MineControl installe Chunky et, si vous avez accepté le CLUF, démarre
+le serveur environ une minute pour générer le monde autour du spawn (bouton
+« Passer » pour écourter). Ensuite, le reste de la zone (2 000 blocs par
+défaut, environ 0,7 Go) est généré quand personne ne joue, et se met en
+pause dès qu'un joueur se connecte. La carte « Pré-génération du monde » de
+la page du serveur montre la progression et permet de changer la zone ou de
+mettre en pause.
+
 ## Changer de PC
 
 Sur l'ancien PC, ouvrez le serveur puis « Exporter » : MineControl fait une
@@ -179,7 +190,9 @@ mise à jour après une sauvegarde qui garde vos changements, et pack exact à
 donner aux joueurs, et **serveurs NeoForge et Forge** : installateur officiel
 vérifié puis exécuté avec un Java géré, builds stables (NeoForge) ou
 recommandés (Forge, Minecraft 1.13 et plus) seulement, onglet Mods avec le
-catalogue Modrinth du loader. L'**interface** suit un design system commun : bloc
+catalogue Modrinth du loader, et **serveur optimisé et monde pré-généré** :
+mods de performance dès la création et monde généré à l'avance quand
+personne ne joue. L'**interface** suit un design system commun : bloc
 coloré par serveur, notifications quand un serveur est prêt ou s'arrête,
 confirmations destructrices dans une boîte de dialogue, affichage adapté aux
 téléphones, contrastes vérifiés par calcul et navigation au clavier.

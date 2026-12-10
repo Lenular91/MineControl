@@ -267,6 +267,11 @@ class ServerCreateRequest(BaseModel):
         "and Forge get their loader's mods; Vanilla runs on Fabric when Fabric covers the "
         "version, otherwise stays plain Vanilla; ignored for Paper",
     )
+    pregen: bool = Field(
+        default=False,
+        description="Install Chunky and pre-generate the world around the spawn (ADR 0039); "
+        "ignored for plain Vanilla",
+    )
 
 
 class ServerInstallResponse(BaseModel):

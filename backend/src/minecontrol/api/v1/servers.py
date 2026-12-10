@@ -39,6 +39,7 @@ from minecontrol.services.lifecycle import STOPPED, Lifecycle
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.performance_mods import fabric_covers
+from minecontrol.services.pregen import pregen_available
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller, ServerInstallJob
 from minecontrol.services.server_management import ServerManagement
@@ -147,6 +148,7 @@ def create_server(
             and not vanilla_optimized
         ),
         performance=performance,
+        pregen=request.pregen and pregen_available(server.software),
     )
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED)
@@ -177,6 +179,20 @@ def get_server_install(
     server_id: ServerId, installer: Annotated[ServerInstaller, Depends(get_server_installer)]
 ) -> ServerInstallResponse:
     return _install(installer.get(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/install/skip-world",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["servers"],
+    summary="Skip the world's preparation at the end of an installation",
+    responses={404: {"model": ErrorResponse, "description": "install_not_found"}},
+)
+def skip_world(
+    server_id: ServerId, installer: Annotated[ServerInstaller, Depends(get_server_installer)]
+) -> Response:
+    installer.skip_world(server_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

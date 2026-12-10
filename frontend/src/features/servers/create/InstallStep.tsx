@@ -1,4 +1,4 @@
-import { CheckCircle2, RefreshCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, SkipForward, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 
 import { codeMessage } from "@/api/client";
@@ -7,6 +7,7 @@ import {
   useCatalogVersion,
   useReinstallServer,
   useServerInstall,
+  useSkipWorld,
   type ServerInstall,
   type ServerItem,
 } from "@/api/queries";
@@ -36,6 +37,35 @@ export function Progressing({ job }: { job: ServerInstall }) {
       <p className="text-xs text-muted-foreground">
         Vous pouvez quitter cette page : l'installation continue en arrière-plan.
       </p>
+    </div>
+  );
+}
+
+/** The new server runs for about a minute to generate the world around its spawn (ADR 0039). */
+function PreparingWorld({ job }: { job: ServerInstall }) {
+  const skip = useSkipWorld();
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-2 text-sm font-medium" role="status">
+        <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
+        {INSTALL_PHASE_LABELS.preparing_world}…
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Le serveur génère le monde autour du spawn pendant environ une minute, puis s'arrête. Le reste sera
+        généré plus tard, quand personne ne joue.
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={skip.isPending || skip.isSuccess}
+        onClick={() => {
+          skip.mutate(job.server_id);
+        }}
+      >
+        <SkipForward />
+        Passer
+      </Button>
+      {skip.isError && <ErrorState title="Impossible de passer la préparation" error={skip.error} />}
     </div>
   );
 }
@@ -97,6 +127,8 @@ export function InstallStep({ server }: { server: ServerItem }) {
         </p>
       ) : isFinished(job) ? (
         <Failed job={job} />
+      ) : job.phase === "preparing_world" ? (
+        <PreparingWorld job={job} />
       ) : (
         <Progressing job={job} />
       )}

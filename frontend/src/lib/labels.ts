@@ -91,9 +91,18 @@ export const INSTALL_PHASE_LABELS: Record<Schemas["InstallPhase"], string> = {
   extracting: "Extraction",
   backing_up: "Sauvegarde",
   running_installer: "Exécution de l'installateur officiel",
+  preparing_world: "Préparation du monde",
   done: "Installé",
   failed: "Échec",
   cancelled: "Annulé",
+};
+
+export const PREGEN_STATE_LABELS: Record<Schemas["PregenState"], string> = {
+  waiting: "En attente du lancement",
+  running: "En cours",
+  paused_players: "En pause (joueurs connectés)",
+  paused_user: "En pause",
+  done: "Terminée",
 };
 
 export const DETECTION_SOURCE_LABELS: Record<Schemas["DetectionSource"], string> = {
