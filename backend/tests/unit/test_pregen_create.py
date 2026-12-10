@@ -14,6 +14,7 @@ from test_server_create_api import setup as setup
 
 from minecontrol.db.models import PregenState, WorldPregen
 from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.server_installs import ServerInstaller
 
 
@@ -162,6 +163,19 @@ def test_chunky_failure_is_a_warning(client: TestClient, setup: Setup, created: 
     assert _wait(client, server_id)["phase"] == "done"
     assert _row(client, server_id) is None
     assert "pregen.chunky_failed" in _events(client)
+
+
+def test_chunky_not_released_says_so(client: TestClient, setup: Setup, created: Any) -> None:
+    created.documents[f"/v2/project/{CHUNKY.project_id}/version"] = []
+    server_id = _create(client, software="fabric", pregen=True).json()["id"]
+
+    assert _wait(client, server_id)["phase"] == "done"
+    messages = [
+        event["message"]
+        for event in client.get("/api/v1/events").json()["items"]
+        if event["kind"] == "pregen.chunky_failed"
+    ]
+    assert messages == ["« Survie » : Chunky n'existe pas encore pour Minecraft 26.3"]
 
 
 # --------------------------------------------------------------------------- prepare

@@ -227,6 +227,12 @@ const MESSAGES: Readonly<Record<string, string>> = {
   modpack_not_installed: "Installez d'abord le serveur : son modpack n'y est pas encore.",
   modpack_file_missing: "Le fichier du modpack de ce serveur est introuvable.",
   update_failed: "La mise à jour a échoué de façon inattendue.",
+  chunky_not_released:
+    "Chunky n'existe pas encore pour cette version de Minecraft : réessayez quand une version sera publiée.",
+  chunky_unavailable: "Chunky n'a pas pu être installé : réessayez plus tard.",
+  pregen_not_supported: "La pré-génération demande Fabric, NeoForge, Forge ou Paper.",
+  pregen_not_enabled: "La pré-génération n'est pas activée sur ce serveur.",
+  invalid_radius: "Choisissez une zone de 1 000, 2 000, 3 000 ou 5 000 blocs.",
 };
 
 /** French message for a backend error code, or the backend's own message. */

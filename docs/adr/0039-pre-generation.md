@@ -36,7 +36,11 @@ prenne plus d'une grosse minute.
 - Progression lue dans la console : `Task running|finished for <monde>.
   Processed: N chunks (P%)`. Chunky formate les nombres selon la langue du
   système : « 4,48% » et « 63 001 » en français sont acceptés (constaté sur
-  un vrai serveur).
+  un vrai serveur). Minecraft 26.x les précède de « System chat: », accepté
+  aussi.
+- Tant que Chunky n'est pas installé, la page demande à Modrinth s'il existe
+  pour la version du serveur (`released`) : sinon le bouton est grisé avec
+  l'explication, et l'activation répond `chunky_not_released` (422).
 
 ### Données (migration `0018`)
 

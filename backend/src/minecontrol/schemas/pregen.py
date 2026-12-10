@@ -12,6 +12,10 @@ class PregenResponse(BaseModel):
 
     available: bool = Field(description="false on plain Vanilla: Chunky needs a loader or Paper")
     installed: bool = Field(description="Chunky is on the server")
+    released: bool | None = Field(
+        description="Chunky has a version for the server's game version; asked only while "
+        "it is not installed (null then, or when Modrinth could not be asked)"
+    )
     radius_blocks: int | None = Field(description="null: not enabled")
     chunks: int = Field(description="Chunks Chunky reported as processed")
     percent: float

@@ -17,6 +17,7 @@ from minecontrol.services.pregen import (
     RADII,
     PregenController,
     chunky_installed,
+    chunky_released,
     estimated_bytes,
     install_chunky,
     pregen_available,
@@ -37,14 +38,23 @@ ServiceDep = Annotated[ServerService, Depends(get_server_service)]
 PregenDep = Annotated[PregenController, Depends(get_pregen)]
 
 
-def _response(service: ServerService, server_id: str) -> PregenResponse:
+def _response(
+    service: ServerService, server_id: str, remote: RemoteJson | None = None
+) -> PregenResponse:
     server = service.get(server_id)
     session = service.session
     session.commit()  # a fresh read: the controller writes from its own sessions
     row = session.get(WorldPregen, server_id)
+    available = pregen_available(server.software)
+    installed = chunky_installed(session, server_id)
+    released = None
+    if remote is not None and available and not installed:
+        catalog = PluginCatalog(remote, ADDON_CATALOGS[server.software])
+        released = chunky_released(catalog, server.minecraft_version)
     return PregenResponse(
-        available=pregen_available(server.software),
-        installed=chunky_installed(session, server_id),
+        available=available,
+        installed=installed,
+        released=released,
         radius_blocks=row.radius_blocks if row else None,
         chunks=row.chunks if row else 0,
         percent=row.percent if row else 0.0,
@@ -59,8 +69,12 @@ def _response(service: ServerService, server_id: str) -> PregenResponse:
     summary="Pre-generation of the server's world: target area and progress",
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
-def get_server_pregen(server_id: ServerId, service: ServiceDep) -> PregenResponse:
-    return _response(service, server_id)
+def get_server_pregen(
+    server_id: ServerId,
+    service: ServiceDep,
+    remote: Annotated[RemoteJson, Depends(get_remote)],
+) -> PregenResponse:
+    return _response(service, server_id, remote)
 
 
 @router.put(
@@ -69,7 +83,10 @@ def get_server_pregen(server_id: ServerId, service: ServiceDep) -> PregenRespons
     responses={
         404: {"model": ErrorResponse, "description": "server_not_found"},
         409: {"model": ErrorResponse, "description": "server_running, install_running"},
-        422: {"model": ErrorResponse, "description": "invalid_radius, pregen_not_supported"},
+        422: {
+            "model": ErrorResponse,
+            "description": "invalid_radius, pregen_not_supported, chunky_not_released",
+        },
         503: {"model": ErrorResponse, "description": "chunky_unavailable, source_unreachable"},
     },
 )
