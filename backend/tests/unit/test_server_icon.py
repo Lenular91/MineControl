@@ -1,6 +1,7 @@
 import io
 import struct
 import zlib
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from minecontrol.services.server_icon import (
     MAX_ICON_BYTES,
     icon_version,
     make_icon,
+    save_icon,
 )
 from minecontrol.services.servers import ServerService
 
@@ -179,3 +181,13 @@ def test_icon_in_export(client: TestClient, setup: Setup) -> None:
     names = [file.name for file in source_files(setup.servers_dir / server_id)]
 
     assert ICON_NAME in names
+
+
+def test_icon_before_install_made_the_folder(tmp_path: Path) -> None:
+    """The wizard sends the icon right after the creation: the install job may
+    not have made the server's folder yet."""
+    folder = tmp_path / "server"
+
+    save_icon(folder, _image((128, 128)))
+
+    assert _open((folder / ICON_NAME).read_bytes()).size == (64, 64)

@@ -82,6 +82,8 @@ def icon_version(server_dir: Path) -> int | None:
 def save_icon(server_dir: Path, data: bytes) -> None:
     """Write the icon made from ``data``, all at once."""
     icon = make_icon(data)
+    # Right after the creation, the install job may not have made it yet.
+    server_dir.mkdir(parents=True, exist_ok=True)
     partial = server_dir / PARTIAL
     partial.write_bytes(icon)
     try:
