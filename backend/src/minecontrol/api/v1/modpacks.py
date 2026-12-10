@@ -290,7 +290,7 @@ def create_modpack_server(
     )
     installer.start(server.id)
     service.session.refresh(server)
-    return ServerResponse.build(server, STOPPED)
+    return ServerResponse.build(server, STOPPED, layout)
 
 
 # ------------------------------------------------------------------ a server's pack

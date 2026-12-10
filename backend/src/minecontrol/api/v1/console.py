@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from minecontrol.api.deps import SessionDep, get_lifecycle, get_server_service
-from minecontrol.api.v1.servers import ServerId
+from minecontrol.api.v1.servers import LayoutDep, ServerId
 from minecontrol.schemas.console import (
     ConsoleCommandRequest,
     ConsoleCommandResponse,
@@ -34,6 +34,7 @@ router = APIRouter(tags=["console"])
     },
 )
 def send_command(
+    layout: LayoutDep,
     server_id: ServerId,
     request: ConsoleCommandRequest,
     service: Annotated[ServerService, Depends(get_server_service)],
@@ -43,7 +44,7 @@ def send_command(
     return ConsoleCommandResult(
         command=ConsoleCommandResponse.build(outcome.command),
         stopping=outcome.stopping,
-        server=ServerResponse.build(service.get(server_id), outcome.view),
+        server=ServerResponse.build(service.get(server_id), outcome.view, layout),
     )
 
 

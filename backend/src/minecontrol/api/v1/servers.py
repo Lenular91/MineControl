@@ -7,6 +7,7 @@ from minecontrol.api.deps import (
     get_fabric_catalog,
     get_forge_catalog,
     get_java_selector,
+    get_layout,
     get_lifecycle,
     get_mojang_catalog,
     get_neoforge_catalog,
@@ -15,6 +16,7 @@ from minecontrol.api.deps import (
     get_server_management,
     get_server_service,
 )
+from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
@@ -48,15 +50,19 @@ from minecontrol.services.servers import NewServer, Reliability, ServerChanges, 
 router = APIRouter()
 
 ServerId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$", description="Server id")]
+LayoutDep = Annotated[DataLayout, Depends(get_layout)]
 
 
 @router.get("/servers", tags=["servers"], summary="Configured servers")
 def list_servers(
+    layout: LayoutDep,
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerListResponse:
     servers = service.list()
-    items = [ServerResponse.build(server, lifecycle.status(server.id)) for server in servers]
+    items = [
+        ServerResponse.build(server, lifecycle.status(server.id), layout) for server in servers
+    ]
     return ServerListResponse(
         items=items, total=len(items), running=sum(item.running for item in items)
     )
@@ -69,12 +75,13 @@ def list_servers(
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
 def get_server(
+    layout: LayoutDep,
     server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     server = service.get(server_id)
-    return ServerResponse.build(server, lifecycle.status(server.id))
+    return ServerResponse.build(server, lifecycle.status(server.id), layout)
 
 
 def _install(job: ServerInstallJob) -> ServerInstallResponse:
@@ -111,6 +118,7 @@ def _install(job: ServerInstallJob) -> ServerInstallResponse:
     },
 )
 def create_server(
+    layout: LayoutDep,
     request: ServerCreateRequest,
     service: Annotated[ServerService, Depends(get_server_service)],
     mojang: Annotated[MojangCatalog, Depends(get_mojang_catalog)],
@@ -151,7 +159,7 @@ def create_server(
         pregen=request.pregen and pregen_available(server.software),
     )
     service.session.refresh(server)
-    return ServerResponse.build(server, STOPPED)
+    return ServerResponse.build(server, STOPPED, layout)
 
 
 def _optimization(
@@ -230,12 +238,13 @@ def reinstall_server(
     },
 )
 def update_server(
+    layout: LayoutDep,
     server_id: ServerId,
     request: ServerUpdateRequest,
     management: Annotated[ServerManagement, Depends(get_server_management)],
 ) -> ServerResponse:
     server = management.update(server_id, ServerChanges(**request.model_dump(exclude_unset=True)))
-    return ServerResponse.build(server, STOPPED)  # only stopped servers can change
+    return ServerResponse.build(server, STOPPED, layout)  # only stopped servers can change
 
 
 @router.put(
@@ -248,6 +257,7 @@ def update_server(
     },
 )
 def set_server_reliability(
+    layout: LayoutDep,
     server_id: ServerId,
     request: ReliabilityRequest,
     service: Annotated[ServerService, Depends(get_server_service)],
@@ -261,7 +271,7 @@ def set_server_reliability(
             start_with_app=request.start_with_app,
         ),
     )
-    return ServerResponse.build(server, lifecycle.status(server.id))
+    return ServerResponse.build(server, lifecycle.status(server.id), layout)
 
 
 @router.post(
@@ -271,13 +281,14 @@ def set_server_reliability(
     responses={404: {"model": ErrorResponse, "description": "server_not_found"}},
 )
 def accept_server_eula(
+    layout: LayoutDep,
     server_id: ServerId,
     request: EulaRequest,
     management: Annotated[ServerManagement, Depends(get_server_management)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     server = management.accept_eula(server_id)
-    return ServerResponse.build(server, lifecycle.status(server.id))
+    return ServerResponse.build(server, lifecycle.status(server.id), layout)
 
 
 @router.delete(
@@ -328,12 +339,13 @@ _LIFECYCLE_ERRORS: dict[int | str, dict[str, Any]] = {
     },
 )
 def start_server(
+    layout: LayoutDep,
     server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     view = lifecycle.start(server_id)
-    return ServerResponse.build(service.get(server_id), view)
+    return ServerResponse.build(service.get(server_id), view, layout)
 
 
 @router.post(
@@ -348,12 +360,13 @@ def start_server(
     },
 )
 def stop_server(
+    layout: LayoutDep,
     server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     view = lifecycle.stop(server_id)
-    return ServerResponse.build(service.get(server_id), view)
+    return ServerResponse.build(service.get(server_id), view, layout)
 
 
 @router.post(
@@ -367,12 +380,13 @@ def stop_server(
     },
 )
 def restart_server(
+    layout: LayoutDep,
     server_id: ServerId,
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     view = lifecycle.restart(server_id)
-    return ServerResponse.build(service.get(server_id), view)
+    return ServerResponse.build(service.get(server_id), view, layout)
 
 
 @router.post(
@@ -386,13 +400,14 @@ def restart_server(
     },
 )
 def force_stop_server(
+    layout: LayoutDep,
     server_id: ServerId,
     confirm: Annotated[str, Query(description="Repeat the server name to confirm", max_length=64)],
     service: Annotated[ServerService, Depends(get_server_service)],
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
 ) -> ServerResponse:
     view = lifecycle.force_stop(server_id, confirm_name=confirm)
-    return ServerResponse.build(service.get(server_id), view)
+    return ServerResponse.build(service.get(server_id), view, layout)
 
 
 @router.get("/events", tags=["events"], summary="Recent events, newest first")
