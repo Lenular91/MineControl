@@ -45,6 +45,7 @@ from minecontrol.services.players import ConsolePlayers, PlayerProbe
 from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from minecontrol.services.server_export import ServerExporter
 from minecontrol.services.server_files import ServerJarResolver
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
@@ -114,6 +115,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.backups = BackupManager(database, layout)
     app.state.server_installer.backups = app.state.backups  # modpack updates
     await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
+    app.state.exporter = ServerExporter(database, layout, app.state.backups)
+    await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
     # Runs left open by a crash: orphans still running, or lost (ADR 0002).
     app.state.orphans = OrphanManager(
         database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
@@ -215,6 +218,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
+        await run_in_threadpool(app.state.exporter.shutdown)  # cancels files in progress
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
         player_probe.close()

@@ -8,7 +8,8 @@ Content:
 - ``backups/<id>.zip``: each backup's archive, stored as is (no recompression);
 - ``stats.json``: the player statistics snapshots (ADR 0033);
 - ``catalog.json``: what was installed from a catalogue (plugins, datapacks)
-  and the modpack the server was made from.
+  and the modpack the server was made from;
+- ``modpack.mrpack``: for a modpack server, the pack it was made from.
 
 Reading checks everything before anything is written: the manifest, the
 format, and that each name in the file is one of the expected ones (so no
@@ -48,6 +49,7 @@ PACKAGE_FORMAT = 1
 MANIFEST_NAME = "minecontrol-export.json"
 STATS_NAME = "stats.json"
 CATALOG_NAME = "catalog.json"
+MODPACK_NAME = "modpack.mrpack"  # a modpack server's pack, for its players
 SUFFIX = ".minecontrol.zip"
 MAX_MANIFEST_BYTES = 1024 * 1024
 MAX_JSON_BYTES = 512 * 1024 * 1024  # stats.json of a server played for years
@@ -113,6 +115,7 @@ class OpenedPackage:
     stats: list[dict[str, Any]]
     catalog: dict[str, Any]
     backups: dict[str, zipfile.ZipInfo]  # by backup id
+    modpack: zipfile.ZipInfo | None
 
 
 def _invalid(detail: str) -> RuleViolationError:
@@ -134,6 +137,7 @@ def write_package(
     stats: list[dict[str, Any]],
     catalog: dict[str, Any],
     *,
+    modpack: Path | None = None,
     progress: Callable[[int], None],
 ) -> None:
     """Write ``target`` (via ``target.partial``), reporting the archive bytes copied."""
@@ -152,11 +156,16 @@ def write_package(
                 json.dumps(catalog, ensure_ascii=False),
                 compress_type=zipfile.ZIP_DEFLATED,
             )
-            for backup in manifest.backups:
-                info = zipfile.ZipInfo(f"backups/{backup.id}.zip")
+            copies = [
+                (f"backups/{backup.id}.zip", archives[backup.id]) for backup in manifest.backups
+            ]
+            if modpack is not None:
+                copies.append((MODPACK_NAME, modpack))
+            for name, path in copies:
+                info = zipfile.ZipInfo(name)
                 info.compress_type = zipfile.ZIP_STORED  # already compressed
                 with (
-                    archives[backup.id].open("rb") as source,
+                    path.open("rb") as source,
                     package.open(info, "w", force_zip64=True) as sink,
                 ):
                     while chunk := source.read(CHUNK):
@@ -198,7 +207,7 @@ def _read(package: zipfile.ZipFile) -> OpenedPackage:
         match = _BACKUP_ENTRY.match(name)
         if match is not None:
             backups[match.group(1)] = info
-        elif name not in {MANIFEST_NAME, STATS_NAME, CATALOG_NAME}:
+        elif name not in {MANIFEST_NAME, STATS_NAME, CATALOG_NAME, MODPACK_NAME}:
             raise _invalid(f"unexpected entry {name!r}.")
     for required in (MANIFEST_NAME, STATS_NAME, CATALOG_NAME):
         if required not in entries:
@@ -226,18 +235,18 @@ def _read(package: zipfile.ZipFile) -> OpenedPackage:
         raise _invalid("stats.json is not valid.")
     if not isinstance(catalog, dict):
         raise _invalid("catalog.json is not valid.")
-    return OpenedPackage(manifest, stats, catalog, backups)
+    return OpenedPackage(manifest, stats, catalog, backups, entries.get(MODPACK_NAME))
 
 
 def extract_backup(
     path: Path,
     info: zipfile.ZipInfo,
     target: Path,
-    sha256: str,
+    sha256: str | None,
     *,
     cancel: threading.Event,
 ) -> None:
-    """Copy one backup's archive out of the package to ``target``, checking its sha256."""
+    """Copy one entry (a backup, or the modpack) to ``target``; ``sha256`` checked if given."""
     partial = target.with_name(target.name + PARTIAL_SUFFIX)
     digest = hashlib.sha256()
     try:
@@ -254,7 +263,7 @@ def extract_backup(
                     sink.write(chunk)
         except zipfile.BadZipFile as exc:  # e.g. a CRC error
             raise ConflictError("backup_corrupted", "A backup in this file is damaged.") from exc
-        if digest.hexdigest() != sha256:
+        if sha256 is not None and digest.hexdigest() != sha256:
             raise ConflictError("backup_corrupted", "A backup in this file is damaged.")
         rename_with_retry(partial, target)
     except BaseException:

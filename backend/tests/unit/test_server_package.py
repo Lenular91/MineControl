@@ -209,3 +209,18 @@ def test_package_name() -> None:
         package_name("Survie: été/2", date(2026, 12, 10))
         == "Survie- été-2-2026-12-10.minecontrol.zip"
     )
+
+
+def test_modpack_travels_with_the_server(tmp_path: Path) -> None:
+    target, manifest, archives = _package(tmp_path)
+    pack = tmp_path / "pack.mrpack"
+    pack.write_bytes(b"the pack")
+    with_pack = tmp_path / "out" / "pack.minecontrol.zip"
+    write_package(with_pack, manifest, archives, [], {}, modpack=pack, progress=lambda done: None)
+
+    assert read_package(target).modpack is None
+    opened = read_package(with_pack)
+    assert opened.modpack is not None
+    copy = tmp_path / "copy.mrpack"
+    extract_backup(with_pack, opened.modpack, copy, None, cancel=threading.Event())
+    assert copy.read_bytes() == b"the pack"
