@@ -1,4 +1,5 @@
-import { Info, Plus, Server } from "lucide-react";
+import { FileUp, Info, Plus, Server } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FirewallHelp } from "@/features/servers/FirewallHelp";
 import { ServerCard } from "@/features/servers/ServerCard";
+import { ImportDialog } from "@/features/servers/transfer/ImportDialog";
 
 function ServerList() {
   const servers = useServers();
@@ -67,20 +69,40 @@ function ServerList() {
 }
 
 export function ServersPage() {
+  const [importing, setImporting] = useState(false);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Serveurs"
         description="Vos serveurs Minecraft locaux."
         actions={
-          <Button asChild>
-            <Link to="/servers/new">
-              <Plus />
-              Nouveau serveur
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              aria-expanded={importing}
+              onClick={() => {
+                setImporting(true);
+              }}
+            >
+              <FileUp />
+              Importer un serveur
+            </Button>
+            <Button asChild>
+              <Link to="/servers/new">
+                <Plus />
+                Nouveau serveur
+              </Link>
+            </Button>
+          </div>
         }
       />
+      {importing && (
+        <ImportDialog
+          onClose={() => {
+            setImporting(false);
+          }}
+        />
+      )}
       <ServerList />
     </div>
   );

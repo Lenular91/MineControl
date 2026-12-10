@@ -152,7 +152,7 @@ def test_unknown_format_refused(tmp_path: Path) -> None:
 
     with pytest.raises(ServiceError) as error:
         read_package(newer)
-    assert _code(error) == "package_format_unsupported"
+    assert _code(error) == "export_file_too_new"
 
 
 @pytest.mark.parametrize("name", ["../x", "C:/x", "/x", "backups/../a.zip", "autre.txt"])
@@ -163,7 +163,7 @@ def test_unexpected_entry_refused(tmp_path: Path, name: str) -> None:
 
     with pytest.raises(ServiceError) as error:
         read_package(trapped)
-    assert _code(error) == "package_invalid"
+    assert _code(error) == "export_file_invalid"
 
 
 def test_missing_current_backup_refused(tmp_path: Path) -> None:
@@ -173,7 +173,7 @@ def test_missing_current_backup_refused(tmp_path: Path) -> None:
 
     with pytest.raises(ServiceError) as error:
         read_package(missing)
-    assert _code(error) == "package_invalid"
+    assert _code(error) == "export_file_invalid"
 
 
 def test_not_a_zip_refused(tmp_path: Path) -> None:
@@ -182,7 +182,7 @@ def test_not_a_zip_refused(tmp_path: Path) -> None:
 
     with pytest.raises(ServiceError) as error:
         read_package(bogus)
-    assert _code(error) == "package_invalid"
+    assert _code(error) == "export_file_invalid"
 
 
 def test_corrupted_backup_detected(tmp_path: Path) -> None:

@@ -128,7 +128,7 @@ def test_import_not_a_package(world: World) -> None:
     assert started.status_code == 202, started.text
     job = _finished_import(world, started.json()["job_id"])
     assert job["phase"] == "failed"
-    assert job["error_code"] == "package_invalid"
+    assert job["error_code"] == "export_file_invalid"
     assert job["server_id"] is None
     assert _uploads(world) == []
 

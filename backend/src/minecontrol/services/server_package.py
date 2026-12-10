@@ -120,7 +120,7 @@ class OpenedPackage:
 
 def _invalid(detail: str) -> RuleViolationError:
     return RuleViolationError(
-        "package_invalid", f"This file is not a server exported by MineControl: {detail}"
+        "export_file_invalid", f"This file is not a server exported by MineControl: {detail}"
     )
 
 
@@ -217,7 +217,7 @@ def _read(package: zipfile.ZipFile) -> OpenedPackage:
         raise _invalid("its manifest is unreadable.")
     if raw["format"] != PACKAGE_FORMAT:
         raise RuleViolationError(
-            "package_format_unsupported",
+            "export_file_too_new",
             "This file was exported by a newer version of MineControl: update MineControl.",
         )
     try:

@@ -118,7 +118,7 @@ class _Rows:
 
 def _invalid(detail: str) -> RuleViolationError:
     return RuleViolationError(
-        "package_invalid", f"This file is not a server exported by MineControl: {detail}"
+        "export_file_invalid", f"This file is not a server exported by MineControl: {detail}"
     )
 
 
