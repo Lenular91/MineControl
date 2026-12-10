@@ -105,6 +105,15 @@ pause dès qu'un joueur se connecte. La carte « Pré-génération du monde » d
 la page du serveur montre la progression et permet de changer la zone ou de
 mettre en pause.
 
+## Icône et message d'accueil
+
+À la création (étape Réglages) ou dans l'onglet Réglages, choisissez une
+image : recadrez-la en carré, MineControl en fait l'icône 64 × 64 affichée
+dans la liste Multijoueur de Minecraft et dans MineControl. Le message
+d'accueil s'écrit sur deux lignes avec les codes `&` (boutons de couleurs et
+de styles, « Centrer ») ; l'aperçu montre le résultat. Un serveur en marche
+affiche sa nouvelle icône au prochain démarrage.
+
 ## Changer de PC
 
 Sur l'ancien PC, ouvrez le serveur puis « Exporter » : MineControl fait une

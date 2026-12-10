@@ -1,6 +1,7 @@
 # 0036 – Logos de MineControl et des serveurs
 
 - **Statut** : acceptée, implémentée (phase 29) — 2026-12-10
+- **Précisée par** : [ADR 0040](0040-identite-du-serveur.md) (icône choisie par l'utilisateur)
 - **Conception** : [logos](../superpowers/specs/2026-12-10-logos-design.md)
 
 ## Contexte

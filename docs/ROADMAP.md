@@ -220,4 +220,11 @@
   - [x] 3. Courte préparation à la création
   - [x] 4. Assistant et carte sur la page du serveur
   - [x] 5. Essai réel et documentation
+- [x] **Phase 33 : Identité du serveur** (branche `phase-33/server-identity`) ([ADR 0040](adr/0040-identite-du-serveur.md))
+  - [x] 1. Icône du serveur (conversion par Pillow, routes)
+  - [x] 2. MOTD sur deux lignes avec codes couleur
+  - [x] 3. Lecture du MOTD, largeurs et centrage
+  - [x] 4. Éditeur de MOTD avec aperçu
+  - [x] 5. Icône dans l'assistant et les Réglages
+  - [x] 6. Essai réel et documentation
 - [ ] Plus tard : Forge avant 1.13
