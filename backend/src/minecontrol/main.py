@@ -36,6 +36,7 @@ from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.friends import FriendsAccess
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
+from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.neoforge import NeoForgeCatalog
@@ -45,8 +46,10 @@ from minecontrol.services.players import ConsolePlayers, PlayerProbe
 from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_export import ServerExporter
 from minecontrol.services.server_files import ServerJarResolver
+from minecontrol.services.server_import import ServerImporter
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_management import ServerManagement
 from minecontrol.services.servers import ServerService
@@ -117,6 +120,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
     app.state.exporter = ServerExporter(database, layout, app.state.backups)
     await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
+    app.state.importer = ServerImporter(
+        database,
+        layout,
+        lambda session: ServerCreation(
+            ServerService(session, system_memory_mb=psutil.virtual_memory().total // 2**20),
+            MojangCatalog(app.state.remote),
+            PaperCatalog(app.state.remote),
+            FabricCatalog(app.state.remote),
+            JavaSelector(app.state.runtimes, AdoptiumCatalog(app.state.remote)),
+            NeoForgeCatalog(app.state.remote),
+            ForgeCatalog(app.state.remote),
+        ),
+        app.state.server_installer,
+        system_memory_mb=psutil.virtual_memory().total // 2**20,
+    )
+    await run_in_threadpool(app.state.importer.cleanup)  # imports cut short
     # Runs left open by a crash: orphans still running, or lost (ADR 0002).
     app.state.orphans = OrphanManager(
         database, layout, system_memory_mb=psutil.virtual_memory().total // 2**20
@@ -218,6 +237,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.daily_restarts.shutdown)
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
+        await run_in_threadpool(app.state.importer.shutdown)  # before the installer's
         await run_in_threadpool(app.state.exporter.shutdown)  # cancels files in progress
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
