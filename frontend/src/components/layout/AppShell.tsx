@@ -3,7 +3,7 @@ import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 
-import { Block } from "@/components/brand/Block";
+import { MineControlLogo } from "@/components/brand/MineControlLogo";
 import { Toaster } from "@/components/feedback/Toaster";
 import { BackendStatus } from "@/components/layout/BackendStatus";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 function Logo() {
   return (
     <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-      <Block color="--block-brand" className="size-6" />
+      <MineControlLogo className="size-7" />
       <span>
         Mine<span className="text-primary">Control</span>
       </span>

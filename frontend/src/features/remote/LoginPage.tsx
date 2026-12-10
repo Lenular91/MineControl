@@ -3,7 +3,7 @@ import { useState, type SyntheticEvent } from "react";
 
 import { ApiError } from "@/api/client";
 import { useRemoteLogin } from "@/api/queries";
-import { Block } from "@/components/brand/Block";
+import { MineControlLogo } from "@/components/brand/MineControlLogo";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,7 @@ export function LoginPage() {
     <main className="flex min-h-svh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <Block color="--block-brand" className="mx-auto size-10" />
+          <MineControlLogo className="mx-auto size-12" />
           <CardTitle>
             <h1 className="text-xl font-bold">
               Mine<span className="text-primary">Control</span>
