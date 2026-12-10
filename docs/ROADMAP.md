@@ -199,4 +199,8 @@
   - [x] 4. API d'export et d'import
   - [x] 5. Interface : « Exporter » et « Importer un serveur »
   - [x] 6. Essai réel, documentation et ADR 0035
+- [x] **Phase 29 : Nouveaux logos** (branche `phase-29/logos`) ([ADR 0036](adr/0036-logos.md))
+  - [x] 1. Logo de MineControl (menu, connexion, favicon)
+  - [x] 2. Logos officiels des logiciels et icône Vanilla
+  - [x] 3. Icône Windows et documentation
 - [ ] Plus tard : Forge avant 1.13
