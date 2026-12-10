@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to MineControl are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and MineControl uses [Semantic Versioning](https://semver.org/)
+([ADR 0041](docs/adr/0041-versions-et-releases.md)).
+
+## [1.0.0] - 2026-12-10
+
+First public release.
+
+### Added
+
+- **Servers**: Vanilla, Paper, Fabric, NeoForge and Forge servers for every
+  Minecraft version their makers support, downloaded from official sources
+  and checked against published checksums; creation wizard; start, graceful
+  stop, restart, confirmed force stop; orphan servers picked up again.
+- **Java**: detection of installed runtimes and one-click Temurin installs
+  from Adoptium, verified, with the right Java chosen for each version.
+- **Console**: live, coloured output with search, and commands with history.
+- **Monitoring**: CPU, memory, players and uptime per server, last hour in
+  charts, totals on the dashboard; crash diagnosis and on-demand TPS.
+- **Players**: whitelist, operators, player and IP bans, kicks; player
+  statistics with records, rankings and history.
+- **Backups**: manual or scheduled, running server included; download and
+  verified restore.
+- **Configuration and files**: checked `server.properties` settings and a
+  file manager restricted to the server's folder.
+- **Plugins, mods, modpacks and datapacks**: Modrinth and Hangar plugins for
+  Paper, Modrinth mods for Fabric, NeoForge and Forge, Modrinth modpacks
+  (catalogue or `.mrpack`), datapacks; installs verified by checksum, updates
+  offered, dependencies flagged; mod packs prepared for players.
+- **Reliability**: restart after a crash, daily restart with an in-game
+  countdown, start with MineControl.
+- **Performance**: optimised server out of the box (performance mods,
+  tuned Java options) and world pre-generation while nobody plays.
+- **Server identity**: server icon cropped in the app and a two-line coloured
+  MOTD with a live preview of Minecraft's multiplayer list.
+- **Friends**: port opened on the router by UPnP while the server runs and
+  an address to share; export and import of a server to move it to another PC.
+- **Windows app**: installer, its own window, tray icon, optional start with
+  Windows; data kept in `%LOCALAPPDATA%\MineControl`.
+- **Remote access**: from a phone or another PC through a private Tailscale
+  network, password protected and off by default.
+
+[1.0.0]: https://github.com/Lenular91/MineControl/releases/tag/v1.0.0
