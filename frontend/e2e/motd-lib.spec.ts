@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 import {
   MOTD_COLORS,
   MOTD_WIDTH,
+  applyCode,
   centerMotd,
+  charWidth,
   fromSection,
   lineWidth,
   parseMotdLine,
@@ -71,4 +73,30 @@ test("centring leaves a wide line and re-centres", () => {
   const wide = "W".repeat(60);
   expect(centerMotd(wide)).toBe(wide);
   expect(centerMotd(centerMotd("Salut"))).toBe(centerMotd("Salut"));
+});
+
+test("a code on a selection applies to it only", () => {
+  expect(applyCode("Bienvenue sur le serveur", 0, 9, "c")).toEqual({
+    line: "&cBienvenue&r sur le serveur",
+    start: 2,
+    end: 11,
+  });
+});
+
+test("a code on a selection gives back the format around it", () => {
+  const line = "&6&lOr et argent";
+  const start = line.indexOf("argent");
+  expect(applyCode(line, start, line.length, "b").line).toBe("&6&lOr et &b&largent&r&6&l");
+  expect(applyCode("&6Or", 2, 4, "l").line).toBe("&6&lOr&r&6");
+});
+
+test("a code without a selection goes at the cursor", () => {
+  expect(applyCode("abc", 1, 1, "c")).toEqual({ line: "a&cbc", start: 3, end: 3 });
+});
+
+test("characters have Minecraft's widths", () => {
+  expect(charWidth("i", false)).toBe(2);
+  expect(charWidth("W", false)).toBe(6);
+  expect(charWidth("W", true)).toBe(7);
+  expect(charWidth(" ", false)).toBe(4);
 });

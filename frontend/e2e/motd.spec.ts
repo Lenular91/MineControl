@@ -159,6 +159,21 @@ test("two coloured lines are sent with Minecraft's codes", async ({ page }) => {
   expect(created[0]).toMatchObject({ motd: "§c§lSalut\n§aSurvie" });
 });
 
+test("a colour chosen with text selected applies to that text", async ({ page }) => {
+  await mockWizard(page);
+  await toSettings(page);
+
+  const first = page.getByLabel("Ligne 1 du message");
+  await first.fill("Salut les amis");
+  await first.evaluate((input: HTMLInputElement) => {
+    input.setSelectionRange(0, 5);
+  });
+  await page.getByRole("button", { name: "Or", exact: true }).click();
+
+  await expect(first).toHaveValue("&6Salut&r les amis");
+  await expect(preview(page).getByText("Salut", { exact: true })).toHaveCSS("color", "rgb(255, 170, 0)");
+});
+
 test("centring adds spaces in front of each line", async ({ page }) => {
   await mockWizard(page);
   await toSettings(page);

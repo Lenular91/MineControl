@@ -122,17 +122,62 @@ for (const [width, characters] of [
 const DEFAULT_WIDTH = 6;
 const SPACE_WIDTH = 4;
 
-/** Width of one line in the font's pixels; bold adds one per character. */
+/** Advance of one character in the font's pixels; bold adds one. */
+export function charWidth(character: string, bold: boolean): number {
+  return (WIDTHS[character] ?? DEFAULT_WIDTH) + (bold ? 1 : 0);
+}
+
+/** Width of one line in the font's pixels. */
 export function lineWidth(line: string): number {
   return parseMotdLine(line).reduce(
     (total, segment) =>
-      total +
-      Array.from(segment.text).reduce(
-        (sum, character) => sum + (WIDTHS[character] ?? DEFAULT_WIDTH) + (segment.bold ? 1 : 0),
-        0,
-      ),
+      total + Array.from(segment.text).reduce((sum, character) => sum + charWidth(character, segment.bold), 0),
     0,
   );
+}
+
+/** The « & » codes that give back the format in force at the end of ``typed``. */
+function formatAt(typed: string): { color: string | null; styles: string } {
+  let color: string | null = null;
+  let styles = "";
+  for (const [, found] of typed.matchAll(/&([0-9a-fk-or])/gi)) {
+    const code = (found ?? "").toLowerCase();
+    if (COLORS.has(code)) {
+      color = code;
+      styles = "";
+    } else if (code === "r") {
+      color = null;
+      styles = "";
+    } else if (!styles.includes(code)) styles += code;
+  }
+  return { color, styles: Array.from(styles, (code) => `&${code}`).join("") };
+}
+
+/**
+ * A toolbar code in a line typed with « & »: on a selection, it applies to
+ * the selected text only and the format around it comes back after; with no
+ * selection, it goes at the cursor. Returns the line and what to select next.
+ */
+export function applyCode(
+  line: string,
+  start: number,
+  end: number,
+  code: string,
+): { line: string; start: number; end: number } {
+  if (start >= end) {
+    const next = line.slice(0, start) + `&${code}` + line.slice(end);
+    return { line: next, start: start + 2, end: start + 2 };
+  }
+  const before = formatAt(line.slice(0, start));
+  // A colour resets the styles in Minecraft: the ones in force are put back.
+  const open = COLORS.has(code.toLowerCase()) ? `&${code}${before.styles}` : `&${code}`;
+  const close = `&r${before.color ? `&${before.color}` : ""}${before.styles}`;
+  const selected = line.slice(start, end);
+  return {
+    line: line.slice(0, start) + open + selected + close + line.slice(end),
+    start: start + open.length,
+    end: start + open.length + selected.length,
+  };
 }
 
 /** Spaces in front of each line put it in the middle of the list. */

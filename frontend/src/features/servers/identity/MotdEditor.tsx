@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MotdPreview } from "@/features/servers/identity/MotdPreview";
-import { MOTD_COLORS, MOTD_STYLES, centerMotd, toSection, tooWideLines } from "@/lib/motd";
+import { MOTD_COLORS, MOTD_STYLES, applyCode, centerMotd, toSection, tooWideLines } from "@/lib/motd";
 import { cn } from "@/lib/utils";
 
 const STYLE_LOOK: Record<(typeof MOTD_STYLES)[number]["code"], { label: string; className: string }> = {
@@ -42,17 +42,16 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
     onChange(join(next));
   };
 
-  /** Puts a code where the cursor was, then gives the focus back after it. */
+  /** Applies a code to the selected text, or puts it at the cursor; the focus goes back to the line. */
   const insert = (code: string) => {
     const index = focused.current;
     const input = inputs[index]?.current;
     const line = lines[index] ?? "";
-    const start = input?.selectionStart ?? line.length;
-    const end = input?.selectionEnd ?? line.length;
-    setLine(index, line.slice(0, start) + code + line.slice(end));
+    const result = applyCode(line, input?.selectionStart ?? line.length, input?.selectionEnd ?? line.length, code);
+    setLine(index, result.line);
     requestAnimationFrame(() => {
       input?.focus();
-      input?.setSelectionRange(start + code.length, start + code.length);
+      input?.setSelectionRange(result.start, result.end);
     });
   };
 
@@ -72,7 +71,7 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
               event.preventDefault(); // keep the cursor in the line
             }}
             onClick={() => {
-              insert(`&${color.code}`);
+              insert(color.code);
             }}
           />
         ))}
@@ -90,7 +89,7 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
               event.preventDefault();
             }}
             onClick={() => {
-              insert(`&${style.code}`);
+              insert(style.code);
             }}
           >
             {STYLE_LOOK[style.code].label}
@@ -136,7 +135,8 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Codes « &amp; » de Minecraft : une couleur annule le gras et les autres styles, « R » revient au texte gris.
+        Sélectionnez du texte puis choisissez une couleur ou un style ; sans sélection, ils s'appliquent à ce que vous
+        tapez ensuite. Codes « &amp; » de Minecraft : « R » revient au texte gris.
       </p>
     </div>
   );
