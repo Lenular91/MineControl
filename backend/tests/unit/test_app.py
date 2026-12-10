@@ -27,4 +27,4 @@ def test_openapi_schema_and_docs_are_served(client: TestClient) -> None:
 
 
 def test_version_matches_package_metadata() -> None:
-    assert __version__ == "0.1.0"
+    assert __version__ == "1.0.0"

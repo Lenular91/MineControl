@@ -1,6 +1,6 @@
 [project]
 name = "minecontrol"
-version = "0.1.0"
+version = "1.0.0"
 description = "Local web application to create, run and monitor Minecraft servers on Windows."
 requires-python = ">=3.12,<3.13"
 dependencies = [
