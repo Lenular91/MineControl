@@ -20,7 +20,7 @@ couleur (`Block`, `ServerBlock`), peu lisibles et peu soignés.
 ## Décision
 
 - **MineControl** (`components/brand/MineControlLogo.tsx`) : un « M » en
-  pixels dans le contour d'un bloc hexagonal, violet sur anthracite. Même
+  pixels dans le contour d'un bloc hexagonal, violet, sans fond. Même
   dessin pour `public/favicon.svg`, l'icône de la barre des tâches
   (`desktop/MineControl.png`, rendue par `npm run icon:app`) et
   `MineControl.ico` (16 à 256 px).

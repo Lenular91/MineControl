@@ -8,6 +8,13 @@ test("the menu shows the MineControl logo", async ({ page }) => {
   await expect(page.locator('[data-logo="minecontrol"]').first()).toBeVisible();
 });
 
+test("the MineControl logo has no background tile", async ({ page, request }) => {
+  await page.goto("/");
+
+  await expect(page.locator('[data-logo="minecontrol"] rect[width="32"]')).toHaveCount(0);
+  expect(await (await request.get("/favicon.svg")).text()).not.toContain('width="32"');
+});
+
 test("the favicon is the MineControl logo", async ({ request }) => {
   const response = await request.get("/favicon.svg");
 
@@ -78,6 +85,24 @@ test("official logos are never distorted", async ({ page }) => {
   );
   expect(styles.length).toBe(4);
   for (const style of styles) expect(style).toEqual({ fit: "contain", filter: "none" });
+});
+
+test("every logo fills its square tile", async ({ page }) => {
+  await servers(page);
+
+  const boxes = await page.locator("[data-logo]:not([data-logo=minecontrol])").evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const outer = tile.getBoundingClientRect();
+      const inner = tile.querySelector("img, svg")?.getBoundingClientRect().width ?? 0;
+      return { logo: tile.getAttribute("data-logo"), width: outer.width, height: outer.height, fill: inner / outer.width };
+    }),
+  );
+  expect(boxes.length).toBe(6);
+  for (const box of boxes) {
+    expect(box.width, box.logo ?? "").toBe(32);
+    expect(box.height, box.logo ?? "").toBe(32);
+    expect(box.fill, box.logo ?? "").toBeGreaterThanOrEqual(0.75);
+  }
 });
 
 test("a running server's logo glows", async ({ page }) => {

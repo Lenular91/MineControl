@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * MineControl's logo (ADR 0036): a pixel "M" inside the outline of a block
- * seen from an angle, on an anthracite tile. Decorative: the name is next to it.
+ * seen from an angle, with no background. Decorative: the name is next to it.
  */
 export function MineControlLogo({ className }: { className?: string }) {
   const id = useSvgId();
@@ -16,10 +16,6 @@ export function MineControlLogo({ className }: { className?: string }) {
       focusable="false"
     >
       <defs>
-        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#23202c" />
-          <stop offset="1" stopColor="#121116" />
-        </linearGradient>
         <linearGradient id={`${id}-vi`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#c4b5fd" />
           <stop offset="1" stopColor="#7c3aed" />
@@ -29,7 +25,6 @@ export function MineControlLogo({ className }: { className?: string }) {
           <stop offset="1" stopColor="#6d28d9" />
         </linearGradient>
       </defs>
-      <rect width="32" height="32" rx="8" fill={`url(#${id}-bg)`} />
       <path
         d="M16 2.8 27.5 9.4v13.2L16 29.2 4.5 22.6V9.4Z"
         fill="none"

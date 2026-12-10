@@ -23,9 +23,8 @@ export function ServerLogo({ server, className }: { server: ServerItem; classNam
       data-logo={software}
       data-running={running ? "" : undefined}
       className={cn(
-        "inline-flex size-8 shrink-0 overflow-hidden rounded-[25%]",
+        "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[25%]",
         software !== "vanilla" && "bg-zinc-900",
-        software !== "vanilla" && FILES[software].padded && "p-[10%]",
         running && "shadow-[0_0_10px_2px_oklch(0.62_0.2_293/55%)]",
         className,
       )}
@@ -37,7 +36,12 @@ export function ServerLogo({ server, className }: { server: ServerItem; classNam
           src={FILES[software].src}
           alt=""
           draggable={false}
-          className={cn("size-full object-contain", FILES[software].pixelated && "[image-rendering:pixelated]")}
+          className={cn(
+            // A margin as a share of the tile: padding in % would follow the parent's width.
+            FILES[software].padded ? "size-[80%]" : "size-full",
+            "object-contain",
+            FILES[software].pixelated && "[image-rendering:pixelated]",
+          )}
         />
       )}
     </span>
