@@ -22,6 +22,8 @@ téléchargeait ni ce qui avait changé.
   `vX.Y.Z` est posé sur le commit de fusion, puis une release GitHub publie
   l'installateur avec son SHA-256 et les notes de la version.
 - **`CHANGELOG.md`** (Keep a Changelog) tenu à chaque version.
+- **Badge « release »** des deux README : statique, mis à jour à chaque
+  version. Le badge dynamique de shields.io ne lit pas un dépôt privé.
 - Pas de mise à jour automatique (refusée) ni de signature de
   l'installateur (certificat payant) : Windows SmartScreen l'annonce, le
   README explique comment passer.

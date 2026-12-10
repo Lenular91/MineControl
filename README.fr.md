@@ -7,7 +7,7 @@
 **Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application claire, sur Windows.**
 
 [![CI](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg)](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Lenular91/MineControl?color=8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.0-8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-8b5cf6)](LICENSE)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 
@@ -27,7 +27,7 @@ tutoriel de redirection de ports.
 
 ## Fonctionnalités
 
-| | |
+| Fonction | Ce qu'elle fait |
 |---|---|
 | **Tous les serveurs** | Vanilla, Paper, Fabric, NeoForge et Forge, pour toutes les versions de Minecraft qu'ils prennent en charge. Versions stables, snapshots et anciennes versions sont bien distinguées. |
 | **Téléchargements vérifiés** | Sources officielles uniquement, empreintes publiées contrôlées. Le bon Java (Temurin) s'installe en un clic. |
@@ -71,8 +71,11 @@ vous demandez de les effacer.
 4. MineControl installe tout, le serveur est prêt à démarrer.
 
 <div align="center">
-<img src="docs/images/create-server.png" alt="Assistant de création d'un serveur" width="440">
-<img src="docs/images/identity.png" alt="Icône et message d'accueil en couleurs avec leur aperçu" width="440">
+<img src="docs/images/create-server.png" alt="Assistant de création d'un serveur" width="900">
+</div>
+
+<div align="center">
+<img src="docs/images/identity.png" alt="Icône et message d'accueil en couleurs avec leur aperçu" width="900">
 </div>
 
 Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
