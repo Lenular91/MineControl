@@ -29,6 +29,7 @@ from minecontrol.services.downloads import (
     rename_with_retry,
 )
 from minecontrol.services.errors import ConflictError, ServiceError, UnavailableError
+from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.fabric_api import MAX_BYTES, choose, jar_name
 from minecontrol.services.file_browser import is_link
 from minecontrol.services.forge_mods import FORGE_MODS
@@ -82,6 +83,48 @@ _READERS: dict[ServerSoftware, Callable[[Path], PluginInfo]] = {
 
 def mods_for(software: ServerSoftware) -> tuple[PerformanceMod, ...]:
     return tuple(mod for mod in PERFORMANCE_MODS if software in mod.loaders)
+
+
+def fabric_covers(fabric: FabricCatalog, minecraft_version: str) -> bool:
+    """Fabric publishes a server for this version; False if Fabric is unreachable."""
+    try:
+        return minecraft_version in fabric.versions().ids
+    except UnavailableError:
+        logger.warning("Fabric catalogue unavailable", exc_info=True)
+        return False
+
+
+def performance_loader(
+    software: ServerSoftware, minecraft_version: str, fabric: FabricCatalog
+) -> ServerSoftware | None:
+    """The loader whose mods an optimized server of this software gets: Vanilla
+    runs on Fabric when Fabric covers the version; None: nothing to install."""
+    if software is ServerSoftware.VANILLA:
+        return _FABRIC if fabric_covers(fabric, minecraft_version) else None
+    return software if mods_for(software) else None
+
+
+def availability(
+    catalog: PluginCatalog, software: ServerSoftware, minecraft_version: str
+) -> tuple[list[tuple[PerformanceMod, bool]], bool]:
+    """Each mod of the loader and whether it has a version for this game
+    version; False as second value: Modrinth could not be asked."""
+    found: list[tuple[PerformanceMod, bool]] = []
+    reachable = True
+    for mod in mods_for(software):
+        available = False
+        if reachable:
+            try:
+                versions = catalog.versions(
+                    PluginSource.MODRINTH, mod.project_id, minecraft_version
+                )
+                available = choose(versions) is not None
+            except UnavailableError:
+                reachable = False
+            except ServiceError as exc:
+                logger.warning("No versions for %s: %s", mod.name, exc.code)
+        found.append((mod, available))
+    return found, reachable
 
 
 @dataclass(frozen=True, slots=True)

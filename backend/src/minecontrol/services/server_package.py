@@ -82,6 +82,7 @@ class PackageSettings(BaseModel):
     daily_restart_minute: int | None = Field(ge=0, lt=24 * 60)
     backup_interval_hours: int | None
     backup_keep: int | None
+    vanilla_optimized: bool = False  # absent from files exported before ADR 0038
 
 
 class PackageBackup(BaseModel):

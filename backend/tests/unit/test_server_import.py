@@ -307,3 +307,20 @@ def test_unsafe_file_names_are_refused(
     assert job.phase is ImportPhase.FAILED
     assert job.error_code == "export_file_invalid"
     _nothing_left(world, {server_id})
+
+
+def test_vanilla_optimized_is_kept(world: World, tmp_path: Path) -> None:
+    server_id = world.server()
+    with world.setup.database.session() as session:
+        server = session.get(Server, server_id)
+        assert server is not None
+        server.vanilla_optimized = True
+        session.commit()
+    package = _package(world, server_id, tmp_path)
+    _delete(world, server_id)
+
+    job = _import(world, package)
+
+    assert job.phase is ImportPhase.DONE, job.error_code
+    (server,) = _servers(world)
+    assert server.vanilla_optimized is True

@@ -283,6 +283,7 @@ class ServerExporter:
                 daily_restart_minute=server.daily_restart_minute,
                 backup_interval_hours=schedule.interval_hours if schedule else None,
                 backup_keep=schedule.keep if schedule else None,
+                vanilla_optimized=server.vanilla_optimized,
             )
             manifest = PackageManifest(
                 format=PACKAGE_FORMAT,

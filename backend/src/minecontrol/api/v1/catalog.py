@@ -18,7 +18,9 @@ from minecontrol.api.deps import (
     get_mojang_catalog,
     get_neoforge_catalog,
     get_paper_catalog,
+    get_remote,
 )
+from minecontrol.db.models import ServerSoftware
 from minecontrol.schemas.catalog import (
     CatalogResponse,
     CatalogVersion,
@@ -33,6 +35,8 @@ from minecontrol.schemas.catalog import (
     PaperAvailability,
     PaperBuildInfo,
     PaperServer,
+    PerformanceAvailability,
+    PerformanceModInfo,
     SourceStatus,
     VanillaServer,
     VersionWarning,
@@ -45,6 +49,9 @@ from minecontrol.services.forge import ForgeCatalog, ForgeVersions
 from minecontrol.services.java_selection import JavaSelector, required_major
 from minecontrol.services.neoforge import NeoForgeCatalog, NeoForgeVersions
 from minecontrol.services.paper import PaperCatalog, PaperVersions
+from minecontrol.services.performance_mods import MOD_CATALOGS, availability, performance_loader
+from minecontrol.services.plugin_catalog import PluginCatalog
+from minecontrol.services.remote import RemoteJson
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +180,34 @@ def list_versions(
         fabric=_status(fabric_versions),
         neoforge=_status(neoforge_versions),
         forge=_status(forge_versions),
+    )
+
+
+@router.get(
+    "/performance",
+    summary="Performance mods an optimized server of this software and version would get",
+)
+def get_performance(
+    software: Annotated[ServerSoftware, Query(description="The software chosen in the wizard")],
+    minecraft_version: Annotated[
+        str, Query(pattern=r"^[0-9A-Za-z][0-9A-Za-z .\-_]{0,63}$", description="Minecraft version")
+    ],
+    fabric: Annotated[FabricCatalog, Depends(get_fabric_catalog)],
+    remote: Annotated[RemoteJson, Depends(get_remote)],
+) -> PerformanceAvailability:
+    loader = performance_loader(software, minecraft_version, fabric)
+    if loader is None:
+        return PerformanceAvailability(loader=None, mods=[], reachable=True)
+    found, reachable = availability(
+        PluginCatalog(remote, MOD_CATALOGS[loader]), loader, minecraft_version
+    )
+    return PerformanceAvailability(
+        loader=loader,
+        mods=[
+            PerformanceModInfo(project_id=mod.project_id, name=mod.name, available=available)
+            for mod, available in found
+        ],
+        reachable=reachable,
     )
 
 

@@ -1433,6 +1433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Performance mods an optimized server of this software and version would get */
+        get: operations["get_performance_api_v1_catalog_performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/versions/{version_id}": {
         parameters: {
             query?: never;
@@ -3181,6 +3198,36 @@ export interface components {
             worldgen: boolean;
         };
         /**
+         * PerformanceAvailability
+         * @description The performance mods an optimized server would get (ADR 0038).
+         */
+        PerformanceAvailability: {
+            /** @description Whose mods: fabric for Vanilla when Fabric covers the version; null: nothing to optimize with */
+            loader: components["schemas"]["ServerSoftware"] | null;
+            /** Mods */
+            mods: components["schemas"]["PerformanceModInfo"][];
+            /**
+             * Reachable
+             * @description false: Modrinth could not be asked, checked at install
+             */
+            reachable: boolean;
+        };
+        /** PerformanceModInfo */
+        PerformanceModInfo: {
+            /**
+             * Project Id
+             * @description On Modrinth
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Available
+             * @description Has a version for this loader and game version
+             */
+            available: boolean;
+        };
+        /**
          * Period
          * @enum {string}
          */
@@ -3826,6 +3873,12 @@ export interface components {
              * @default true
              */
             fabric_api: boolean;
+            /**
+             * Optimized
+             * @description Performance mods and smoother settings (ADR 0038): Fabric, NeoForge and Forge get their loader's mods; Vanilla runs on Fabric when Fabric covers the version, otherwise stays plain Vanilla; ignored for Paper
+             * @default false
+             */
+            optimized: boolean;
         };
         /** ServerDatapacksResponse */
         ServerDatapacksResponse: {
@@ -4124,6 +4177,11 @@ export interface components {
              * @description Port opened on the box while it runs (ADR 0032)
              */
             open_to_friends: boolean;
+            /**
+             * Vanilla Optimized
+             * @description A Fabric server with performance mods, shown as Vanilla (ADR 0038)
+             */
+            vanilla_optimized: boolean;
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
@@ -11634,6 +11692,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Mojang unreachable, nothing cached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_performance_api_v1_catalog_performance_get: {
+        parameters: {
+            query: {
+                /** @description The software chosen in the wizard */
+                software: components["schemas"]["ServerSoftware"];
+                /** @description Minecraft version */
+                minecraft_version: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceAvailability"];
                 };
             };
             /** @description Invalid Host header */

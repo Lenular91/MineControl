@@ -199,6 +199,7 @@ export function toRequest(form: ServerForm): ServerCreate {
     jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
+    optimized: false,
   };
 }
 

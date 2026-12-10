@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
+from minecontrol.db.models import ServerSoftware
 from minecontrol.services.catalog import Channel
 from minecontrol.services.paper import PaperSupport
 
@@ -145,3 +146,20 @@ class CatalogVersionDetail(BaseModel):
         description="For a Paper server, when Paper is available"
     )
     warnings: list[VersionWarning]
+
+
+class PerformanceModInfo(BaseModel):
+    project_id: str = Field(description="On Modrinth")
+    name: str
+    available: bool = Field(description="Has a version for this loader and game version")
+
+
+class PerformanceAvailability(BaseModel):
+    """The performance mods an optimized server would get (ADR 0038)."""
+
+    loader: ServerSoftware | None = Field(
+        description="Whose mods: fabric for Vanilla when Fabric covers the version; "
+        "null: nothing to optimize with"
+    )
+    mods: list[PerformanceModInfo]
+    reachable: bool = Field(description="false: Modrinth could not be asked, checked at install")

@@ -304,6 +304,7 @@ class ServerImporter:
                     motd=settings.motd,
                     jvm_profile=settings.jvm_profile,
                     accept_eula=False,
+                    vanilla_optimized=settings.vanilla_optimized,
                 ),
                 loader=settings.loader_version,
             )

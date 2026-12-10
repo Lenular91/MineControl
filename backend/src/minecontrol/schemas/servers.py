@@ -142,6 +142,9 @@ class ServerResponse(BaseModel):
     process: ProcessResponse | None
     reliability: ReliabilityResponse
     open_to_friends: bool = Field(description="Port opened on the box while it runs (ADR 0032)")
+    vanilla_optimized: bool = Field(
+        description="A Fabric server with performance mods, shown as Vanilla (ADR 0038)"
+    )
     crash_restart: CrashRestartResponse | None = Field(
         description="Set while a crashed server waits to be started again"
     )
@@ -195,6 +198,7 @@ class ServerResponse(BaseModel):
             ),
             reliability=ReliabilityResponse.build(server),
             open_to_friends=server.open_to_friends,
+            vanilla_optimized=server.vanilla_optimized,
             crash_restart=(
                 CrashRestartResponse(
                     at=view.crash_restart.at,
@@ -256,6 +260,12 @@ class ServerCreateRequest(BaseModel):
         default=True,
         description="Fabric only: also install Fabric API from Modrinth; ignored otherwise. "
         "A failure does not fail the server's installation",
+    )
+    optimized: bool = Field(
+        default=False,
+        description="Performance mods and smoother settings (ADR 0038): Fabric, NeoForge "
+        "and Forge get their loader's mods; Vanilla runs on Fabric when Fabric covers the "
+        "version, otherwise stays plain Vanilla; ignored for Paper",
     )
 
 
