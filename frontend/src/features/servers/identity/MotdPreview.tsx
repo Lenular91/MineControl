@@ -72,6 +72,26 @@ function Segment({ segment }: { segment: MotdSegment }) {
   );
 }
 
+/** The message in its colours, without codes, each line cut to its box (for summaries). */
+export function MotdText({ motd }: { motd: string }) {
+  return motd
+    .split("\n")
+    .slice(0, MOTD_LINES)
+    .map((line, index) => (
+      <span key={index} className="block truncate">
+        {parseMotdLine(line.replace(/^ +/, "")).map((segment, part) => (
+          <span
+            key={part}
+            style={{ color: segment.color }}
+            className={cn(segment.bold && "font-bold", segment.italic && "italic")}
+          >
+            {segment.text}
+          </span>
+        ))}
+      </span>
+    ));
+}
+
 interface MotdPreviewProps {
   /** With Minecraft's « § » codes. */
   motd: string;

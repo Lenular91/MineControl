@@ -174,6 +174,23 @@ test("a colour chosen with text selected applies to that text", async ({ page })
   await expect(preview(page).getByText("Salut", { exact: true })).toHaveCSS("color", "rgb(255, 170, 0)");
 });
 
+test("the summary shows the message in colour, inside the card", async ({ page }) => {
+  await mockWizard(page);
+  await toSettings(page);
+
+  await page.getByLabel("Ligne 1 du message").fill(`&cSalut ${"azeaze".repeat(30)}`);
+  await page.getByLabel("Ligne 2 du message").fill("&aSurvie");
+  await page.getByRole("button", { name: "Suivant" }).click();
+
+  const summary = page.getByLabel("Récapitulatif");
+  await expect(summary).not.toContainText("&c");
+  await expect(summary.getByText(/^Salut/)).toHaveCSS("color", "rgb(255, 85, 85)");
+  const card = await summary.boundingBox();
+  const message = await summary.locator("dd").filter({ hasText: /^Salut/ }).boundingBox();
+  expect(card && message && message.x + message.width <= card.x + card.width + 1).toBe(true);
+  expect(card && message && message.x >= card.x).toBe(true);
+});
+
 test("centring adds spaces in front of each line", async ({ page }) => {
   await mockWizard(page);
   await toSettings(page);

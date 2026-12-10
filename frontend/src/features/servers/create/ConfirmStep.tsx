@@ -1,10 +1,13 @@
 import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useCatalogVersion, usePerformanceAvailability, type CatalogVersionDetail } from "@/api/queries";
 import { Label } from "@/components/ui/label";
 import { availableMods, canOptimize, canPregen, EULA_URL, type ServerForm } from "@/features/servers/create/form";
+import { MotdText } from "@/features/servers/identity/MotdPreview";
 import { formatMegabytes } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import { toSection } from "@/lib/motd";
 
 interface ConfirmStepProps {
   form: ServerForm;
@@ -26,14 +29,14 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   const loader = modpack ? null : loaderBuild(form.software, detail.data);
   const availability = usePerformanceAvailability(form.software, form.minecraftVersion, !modpack);
   const pregen = !modpack && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
-  const rows: [string, string][] = [
+  const rows: [string, ReactNode][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
     ["Mémoire", `${formatMegabytes(form.memoryMinMb)} – ${formatMegabytes(form.memoryMaxMb)}`],
     ["Port", String(form.port)],
     ["Joueurs maximum", String(form.maxPlayers)],
     ["Mode", `${GAMEMODE_LABELS[form.gamemode]} · ${DIFFICULTY_LABELS[form.difficulty]}`],
-    ["Message d'accueil", form.motd || "—"],
+    ["Message d'accueil", form.motd.trim() ? <MotdText motd={toSection(form.motd)} /> : "—"],
     ["Options Java", JVM_PROFILE_LABELS[form.jvmProfile]],
   ];
   if (modpack) {
@@ -56,11 +59,12 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   }
   return (
     <div className="space-y-6">
-      <dl className="grid gap-2 text-sm" aria-label="Récapitulatif">
+      <dl className="grid min-w-0 gap-2 text-sm" aria-label="Récapitulatif">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="truncate text-right font-medium">{value}</dd>
+          <div key={label} className="flex min-w-0 justify-between gap-4">
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
+            {/* min-w-0: a long value is cut inside the card instead of widening it */}
+            <dd className="min-w-0 truncate text-right font-medium">{value}</dd>
           </div>
         ))}
       </dl>
