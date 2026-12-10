@@ -10,7 +10,7 @@ import { ServerActions } from "@/features/servers/ServerActions";
 import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatMegabytes, formatTime } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, softwareLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 function InstallInProgress({ serverId }: { serverId: string }) {
@@ -24,7 +24,7 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
   const rows: [string, string][] = [
     [
       "Logiciel",
-      `${SOFTWARE_LABELS[server.software]} ${server.minecraft_version}${
+      `${softwareLabel(server)} ${server.minecraft_version}${
         server.software_build ? ` (build ${String(server.software_build)})` : ""
       }`,
     ],

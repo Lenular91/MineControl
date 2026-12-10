@@ -209,4 +209,10 @@
   - [x] 3. API de partage
   - [x] 4. Panneau « Partager avec les joueurs » dans l'onglet Mods
   - [x] 5. Essai réel et documentation
+- [x] **Phase 31 : Serveur optimisé dès la création** (branche `phase-31/optimized-server`) ([ADR 0038](adr/0038-serveur-optimise.md))
+  - [x] 1. Mods de performance installés avec le serveur
+  - [x] 2. Création optimisée et Vanilla optimisé sur Fabric
+  - [x] 3. Case « Serveur optimisé » dans l'assistant
+  - [x] 4. Essai réel et documentation
+- [ ] **Phase 32 : Pré-génération du monde**
 - [ ] Plus tard : Forge avant 1.13

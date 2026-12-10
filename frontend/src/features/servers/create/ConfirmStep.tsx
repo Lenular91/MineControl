@@ -1,8 +1,8 @@
 import { ExternalLink } from "lucide-react";
 
-import { useCatalogVersion, type CatalogVersionDetail } from "@/api/queries";
+import { useCatalogVersion, usePerformanceAvailability, type CatalogVersionDetail } from "@/api/queries";
 import { Label } from "@/components/ui/label";
-import { EULA_URL, type ServerForm } from "@/features/servers/create/form";
+import { availableMods, canOptimize, EULA_URL, type ServerForm } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
 
@@ -24,6 +24,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   const detail = useCatalogVersion(form.minecraftVersion);
   // The loader's build the installer will set up: NeoForge's stable one, Forge's recommended one.
   const loader = modpack ? null : loaderBuild(form.software, detail.data);
+  const availability = usePerformanceAvailability(form.software, form.minecraftVersion, !modpack);
   const rows: [string, string][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -39,10 +40,18 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
       "Logiciel",
       `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion} · loader ${modpack.loaderVersion}`,
     ]);
-  } else if (form.software === "fabric") {
-    rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);
-  } else if (loader) {
-    rows.splice(2, 0, [`Version de ${SOFTWARE_LABELS[form.software]}`, loader]);
+  } else {
+    if (form.software === "fabric") {
+      rows.splice(2, 0, ["Fabric API", form.fabricApi ? "Installée avec le serveur" : "Non installée"]);
+    } else if (loader) {
+      rows.splice(2, 0, [`Version de ${SOFTWARE_LABELS[form.software]}`, loader]);
+    }
+    if (form.software !== "paper") {
+      const names = availableMods(availability.data);
+      const optimized = form.optimized && canOptimize(form.software, availability.data);
+      const mods = names.length > 0 ? names.join(", ") : "mods vérifiés à l'installation";
+      rows.splice(2, 0, ["Optimisation", optimized ? `${mods} · vue 12` : "Non"]);
+    }
   }
   return (
     <div className="space-y-6">

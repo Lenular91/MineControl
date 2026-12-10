@@ -6,6 +6,7 @@ import {
   useCatalog,
   useCatalogVersion,
   useCreateServer,
+  usePerformanceAvailability,
   useServers,
   useSystem,
   type Catalog,
@@ -23,6 +24,7 @@ import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
 import { VersionStep } from "@/features/servers/create/VersionStep";
 import {
+  canOptimize,
   initialForm,
   javaFor,
   javaNeededToInstall,
@@ -51,6 +53,7 @@ function Wizard({ catalog, context }: WizardProps) {
   const [shown, setShown] = useState<ReadonlySet<SettingsField>>(new Set());
   const create = useCreateServer();
   const detail = useCatalogVersion(form.minecraftVersion);
+  const performance = usePerformanceAvailability(form.software, form.minecraftVersion);
 
   const errors = validateSettings(form, context);
   const settingsValid = Object.keys(errors).length === 0;
@@ -86,7 +89,7 @@ function Wizard({ catalog, context }: WizardProps) {
     else if (step === 1) {
       if (settingsValid) setStep(2);
       else setShown(new Set(ALL_FIELDS));
-    } else if (step === 2 && settingsValid && versionReady) create.mutate(toRequest(form));
+    } else if (step === 2 && settingsValid && versionReady) create.mutate(toRequest(form, canOptimize(form.software, performance.data)));
   };
 
   return (

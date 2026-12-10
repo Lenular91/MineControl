@@ -10,6 +10,11 @@ export const SOFTWARE_LABELS: Record<Schemas["ServerSoftware"], string> = {
   forge: "Forge",
 };
 
+/** The software as the user knows it: a Fabric server made from Vanilla stays « Vanilla optimisé ». */
+export function softwareLabel(server: { software: Schemas["ServerSoftware"]; vanilla_optimized: boolean }): string {
+  return server.vanilla_optimized ? "Vanilla optimisé" : SOFTWARE_LABELS[server.software];
+}
+
 export const GAMEMODE_LABELS: Record<Schemas["GameMode"], string> = {
   survival: "Survie",
   creative: "Créatif",

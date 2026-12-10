@@ -96,6 +96,26 @@ export function useRefreshCatalog() {
   });
 }
 
+export type PerformanceAvailability = components["schemas"]["PerformanceAvailability"];
+
+/** The performance mods an optimized server would get (ADR 0038); none asked for Paper. */
+export function usePerformanceAvailability(
+  software: components["schemas"]["ServerSoftware"],
+  versionId: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["catalog", "performance", software, versionId],
+    queryFn: ({ signal }) =>
+      getJson<PerformanceAvailability>(
+        `/api/v1/catalog/performance?${new URLSearchParams({ software, minecraft_version: versionId }).toString()}`,
+        signal,
+      ),
+    enabled: enabled && software !== "paper" && versionId !== "",
+    staleTime: CATALOG_STALE_MS,
+  });
+}
+
 export function useCatalogVersion(versionId: string | null) {
   return useQuery({
     queryKey: ["catalog", "version", versionId],

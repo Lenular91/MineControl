@@ -38,6 +38,7 @@ from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.performance_mods import fabric_covers
 from minecontrol.services.server_creation import ServerCreation
 from minecontrol.services.server_installs import ServerInstaller, ServerInstallJob
 from minecontrol.services.server_management import ServerManagement
@@ -119,10 +120,11 @@ def create_server(
     java: Annotated[JavaSelector, Depends(get_java_selector)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
+    software, vanilla_optimized, performance = _optimization(request, fabric)
     server = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge).create(
         NewServer(
             name=request.name,
-            software=request.software,
+            software=software,
             minecraft_version=request.minecraft_version,
             java_major=0,  # chosen from the catalogue
             memory_min_mb=request.memory_min_mb,
@@ -134,13 +136,35 @@ def create_server(
             motd=request.motd,
             jvm_profile=request.jvm_profile,
             accept_eula=request.accept_eula,
+            vanilla_optimized=vanilla_optimized,
         )
     )
     installer.start(
-        server.id, fabric_api=request.fabric_api and server.software is ServerSoftware.FABRIC
+        server.id,
+        fabric_api=(
+            request.fabric_api
+            and server.software is ServerSoftware.FABRIC
+            and not vanilla_optimized
+        ),
+        performance=performance,
     )
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED)
+
+
+def _optimization(
+    request: ServerCreateRequest, fabric: FabricCatalog
+) -> tuple[ServerSoftware, bool, bool]:
+    """The software to create, whether it is a Vanilla optimisé, whether the
+    installation adds the performance mods (ADR 0038)."""
+    software = request.software
+    if not request.optimized or software is ServerSoftware.PAPER:
+        return software, False, False
+    if software is not ServerSoftware.VANILLA:
+        return software, False, True
+    if fabric_covers(fabric, request.minecraft_version.strip()):
+        return ServerSoftware.FABRIC, True, True
+    return software, False, False  # plain Vanilla: nothing to optimize it with
 
 
 @router.get(

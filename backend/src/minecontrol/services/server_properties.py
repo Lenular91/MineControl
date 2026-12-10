@@ -39,6 +39,9 @@ _SPECIAL = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\f": "\\f"}
 _UNESCAPED = {"n": "\n", "r": "\r", "t": "\t", "f": "\f"}
 
 
+# An optimized server (ADR 0038): chunks saved without blocking the tick, and
+# players see further. Written only where the file has no such key yet.
+OPTIMIZED_PROPERTIES = {"sync-chunk-writes": "false", "view-distance": "12"}
 MANAGED_KEYS = ("server-port", "max-players", "gamemode", "difficulty", "motd")
 # Set at each start so that MineControl can reach the server (see processes.py).
 MANAGEMENT_PREFIX = "management-server-"
@@ -153,6 +156,15 @@ def _entries(lines: list[str]) -> list[tuple[str, str]]:
 def read_properties(path: Path) -> dict[str, str]:
     """Key/value pairs of a properties file (last one wins); empty if missing."""
     return dict(read_entries(path))
+
+
+def add_missing_properties(directory: Path, values: Mapping[str, str]) -> None:
+    """Set the ``values`` whose key is not in ``server.properties`` yet: a value
+    the user chose stays."""
+    present = read_properties(directory / PROPERTIES_FILE)
+    missing = {key: value for key, value in values.items() if key not in present}
+    if missing:
+        update_properties(directory, missing)
 
 
 def _write_atomically(path: Path, text: str) -> None:

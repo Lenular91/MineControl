@@ -74,7 +74,7 @@ def install_fabric_api(
             "mod_version_not_found", f"No Fabric API for Minecraft {minecraft_version}."
         )
     file = version.file
-    file_name = _jar_name(file.name)
+    file_name = jar_name(file.name)
     if file.size > MAX_BYTES:
         raise UnavailableError("source_invalid", "Fabric API is unexpectedly large.")
     mods = server_dir / MODS_DIR
@@ -103,7 +103,7 @@ def install_fabric_api(
     return FabricApiInstalled(version, file, file_name, info.name or "Fabric API")
 
 
-def _jar_name(name: str) -> str:
+def jar_name(name: str) -> str:
     try:
         validate_component(name)
     except UnsafePathError as exc:

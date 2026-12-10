@@ -43,8 +43,9 @@ from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
+from minecontrol.services.performance_mods import MOD_CATALOGS
 from minecontrol.services.players import ConsolePlayers, PlayerProbe
-from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
+from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.processes import ProcessManager
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_creation import ServerCreation
@@ -110,7 +111,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ForgeCatalog(app.state.remote),
         ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
-        mods=lambda: PluginCatalog(app.state.remote, FABRIC_CATALOG),
+        mods=lambda software: PluginCatalog(app.state.remote, MOD_CATALOGS[software]),
         runtimes=app.state.runtimes,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs

@@ -1,0 +1,244 @@
+"""Performance mods, installed with a new optimized server (ADR 0038).
+
+A server created « optimisé » gets, from its own installation job, the mods
+of a fixed table that exist for its loader and Minecraft version: they make
+the server faster or lighter without changing the game, and every one of
+them is optional in the players' game, so nobody has to install anything.
+
+Each mod follows Fabric API's rules (``services/fabric_api.py``): the newest
+version for the loader and the game version (a release, then a beta, then an
+alpha), downloaded from Modrinth's CDN, checked against its SHA-512, read by
+the loader's own reader before it goes to ``mods/``. A required dependency the
+server does not have yet is installed the same way. A mod without a version
+is skipped, a failure is noted: neither ever fails the server's installation.
+"""
+
+import logging
+import threading
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx2
+
+from minecontrol.db.models import PluginSource, ServerSoftware
+from minecontrol.services.downloads import (
+    DownloadCancelledError,
+    ExpectedFile,
+    download_verified,
+    rename_with_retry,
+)
+from minecontrol.services.errors import ConflictError, ServiceError, UnavailableError
+from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.fabric_api import MAX_BYTES, choose, jar_name
+from minecontrol.services.file_browser import is_link
+from minecontrol.services.forge_mods import FORGE_MODS
+from minecontrol.services.mods import FABRIC_MODS, MODS_DIR
+from minecontrol.services.neoforge_mods import NEOFORGE_MODS
+from minecontrol.services.plugin_catalog import (
+    DOWNLOAD_HOSTS,
+    FABRIC_CATALOG,
+    FORGE_CATALOG,
+    NEOFORGE_CATALOG,
+    CatalogFile,
+    CatalogTarget,
+    CatalogVersion,
+    PluginCatalog,
+)
+from minecontrol.services.plugins import DISABLED_SUFFIX, PluginInfo
+
+logger = logging.getLogger(__name__)
+
+PART = ".performance-mod.jar.part"  # at the top of the server folder: cleaned by recover()
+
+_FABRIC, _NEOFORGE, _FORGE = ServerSoftware.FABRIC, ServerSoftware.NEOFORGE, ServerSoftware.FORGE
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceMod:
+    project_id: str  # on Modrinth
+    name: str
+    loaders: frozenset[ServerSoftware]
+
+
+PERFORMANCE_MODS: tuple[PerformanceMod, ...] = (
+    PerformanceMod("gvQqBUqZ", "Lithium", frozenset({_FABRIC, _NEOFORGE})),
+    PerformanceMod("uXXizFIs", "FerriteCore", frozenset({_FABRIC, _NEOFORGE, _FORGE})),
+    PerformanceMod("fQEb0iXm", "Krypton", frozenset({_FABRIC})),
+    PerformanceMod("nmDcB62a", "ModernFix", frozenset({_FABRIC, _NEOFORGE, _FORGE})),
+)
+
+# Modrinth's mods for each loader, and the reader its jars must pass.
+MOD_CATALOGS: dict[ServerSoftware, CatalogTarget] = {
+    _FABRIC: FABRIC_CATALOG,
+    _NEOFORGE: NEOFORGE_CATALOG,
+    _FORGE: FORGE_CATALOG,
+}
+_READERS: dict[ServerSoftware, Callable[[Path], PluginInfo]] = {
+    _FABRIC: FABRIC_MODS.read,
+    _NEOFORGE: NEOFORGE_MODS.read,
+    _FORGE: FORGE_MODS.read,
+}
+
+
+def mods_for(software: ServerSoftware) -> tuple[PerformanceMod, ...]:
+    return tuple(mod for mod in PERFORMANCE_MODS if software in mod.loaders)
+
+
+def fabric_covers(fabric: FabricCatalog, minecraft_version: str) -> bool:
+    """Fabric publishes a server for this version; False if Fabric is unreachable."""
+    try:
+        return minecraft_version in fabric.versions().ids
+    except UnavailableError:
+        logger.warning("Fabric catalogue unavailable", exc_info=True)
+        return False
+
+
+def performance_loader(
+    software: ServerSoftware, minecraft_version: str, fabric: FabricCatalog
+) -> ServerSoftware | None:
+    """The loader whose mods an optimized server of this software gets: Vanilla
+    runs on Fabric when Fabric covers the version; None: nothing to install."""
+    if software is ServerSoftware.VANILLA:
+        return _FABRIC if fabric_covers(fabric, minecraft_version) else None
+    return software if mods_for(software) else None
+
+
+def availability(
+    catalog: PluginCatalog, software: ServerSoftware, minecraft_version: str
+) -> tuple[list[tuple[PerformanceMod, bool]], bool]:
+    """Each mod of the loader and whether it has a version for this game
+    version; False as second value: Modrinth could not be asked."""
+    found: list[tuple[PerformanceMod, bool]] = []
+    reachable = True
+    for mod in mods_for(software):
+        available = False
+        if reachable:
+            try:
+                versions = catalog.versions(
+                    PluginSource.MODRINTH, mod.project_id, minecraft_version
+                )
+                available = choose(versions) is not None
+            except UnavailableError:
+                reachable = False
+            except ServiceError as exc:
+                logger.warning("No versions for %s: %s", mod.name, exc.code)
+        found.append((mod, available))
+    return found, reachable
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceInstall:
+    project_id: str
+    name: str  # the table's, or the dependency's as Modrinth names it
+    version: CatalogVersion
+    file: CatalogFile
+    file_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceResult:
+    installed: list[PerformanceInstall] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # no version for this game version
+    failed: list[str] = field(default_factory=list)  # download, check or catalogue failed
+
+
+class _NoVersionError(Exception):
+    pass
+
+
+def install_performance_mods(
+    catalog: PluginCatalog,
+    client: httpx2.Client,
+    server_dir: Path,
+    software: ServerSoftware,
+    minecraft_version: str,
+    *,
+    cancel: threading.Event | None = None,
+    present: Collection[str] = frozenset(),
+) -> PerformanceResult:
+    """The table's mods for this loader in ``mods/``; ``present`` are the project
+    ids the server already has (not installed again). Cancelling raises."""
+    result = PerformanceResult()
+    read = _READERS.get(software)
+    if read is None:
+        return result
+    done = set(present)
+
+    def install(project_id: str, name: str) -> CatalogVersion:
+        version = choose(catalog.versions(PluginSource.MODRINTH, project_id, minecraft_version))
+        if version is None or version.file is None:
+            raise _NoVersionError
+        file_name = _download(client, server_dir, version.file, read, cancel)
+        done.add(project_id)
+        result.installed.append(
+            PerformanceInstall(project_id, name, version, version.file, file_name)
+        )
+        return version
+
+    for mod in mods_for(software):
+        if mod.project_id in done:
+            continue
+        try:
+            version = install(mod.project_id, mod.name)
+        except _NoVersionError:
+            result.missing.append(mod.name)
+            continue
+        except DownloadCancelledError:
+            raise
+        except ServiceError as exc:
+            logger.warning("%s was not installed: %s", mod.name, exc.code)
+            result.failed.append(mod.name)
+            continue
+        except Exception:
+            logger.exception("%s was not installed", mod.name)
+            result.failed.append(mod.name)
+            continue
+        for dependency in version.dependencies:
+            if dependency.project_id is None or dependency.project_id in done:
+                continue
+            try:
+                install(dependency.project_id, dependency.name)
+            except DownloadCancelledError:
+                raise
+            except _NoVersionError:
+                result.missing.append(dependency.name)
+            except Exception:
+                logger.warning("Dependency %s was not installed", dependency.name, exc_info=True)
+                result.failed.append(dependency.name)
+    return result
+
+
+def _download(
+    client: httpx2.Client,
+    server_dir: Path,
+    file: CatalogFile,
+    read: Callable[[Path], PluginInfo],
+    cancel: threading.Event | None,
+) -> str:
+    file_name = jar_name(file.name)
+    if file.size > MAX_BYTES:
+        raise UnavailableError("source_invalid", f"{file_name} is unexpectedly large.")
+    mods = server_dir / MODS_DIR
+    if is_link(mods):
+        raise ConflictError("link_not_followed", "mods/ is a link: MineControl does not follow it.")
+    target = mods / file_name
+    for path in (target, mods / (file_name + DISABLED_SUFFIX)):
+        if path.exists() or is_link(path):
+            raise ConflictError("file_exists", f"{path.name} already exists in mods/.")
+    part = server_dir / PART
+    try:
+        download_verified(
+            client,
+            ExpectedFile(file.url, file.size, file.algorithm, file.digest),
+            part,
+            DOWNLOAD_HOSTS,
+            cancel=cancel,
+        )
+        if read(part).problem is not None:
+            raise UnavailableError("package_invalid", f"{file_name} is not a mod for this server.")
+        mods.mkdir(exist_ok=True)
+        rename_with_retry(part, target)
+    finally:
+        part.unlink(missing_ok=True)
+    return file_name

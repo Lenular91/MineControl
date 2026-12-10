@@ -7,8 +7,10 @@ follows it (installing, then installed or failed), so the state survives a
 restart; the progress itself lives in memory (single backend worker).
 
 A new Fabric server may also get Fabric API (``services/fabric_api.py``),
-before it is marked installed. Its failure is recorded as a warning and
-never fails the server's installation.
+and a new optimized server its loader's performance mods
+(``services/performance_mods.py``) and smoother ``server.properties``
+values, before it is marked installed. Their failure is recorded as a
+warning and never fails the server's installation.
 
 A NeoForge server (ADR 0026) is set up by NeoForge's own installer, run with
 the managed Java the server will use (``services/neoforge_install.py``): that
@@ -31,6 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx2
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
@@ -67,10 +70,17 @@ from minecontrol.services.modpack_installs import (
 from minecontrol.services.modpack_updates import apply_update, check_same_pack, plan_update
 from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.neoforge_install import install_neoforge
+from minecontrol.services.performance_mods import (
+    PerformanceResult,
+    install_performance_mods,
+    mods_for,
+)
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT, SOFTWARE_NAMES
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
 from minecontrol.services.server_properties import (
+    OPTIMIZED_PROPERTIES,
+    add_missing_properties,
     managed_properties,
     update_properties,
     write_eula,
@@ -112,7 +122,7 @@ class ServerInstaller:
         resolver: Callable[[], ServerJarResolver],
         *,
         system_memory_mb: int,
-        mods: Callable[[], PluginCatalog] | None = None,
+        mods: Callable[[ServerSoftware], PluginCatalog] | None = None,
         runtimes: RuntimeStore | None = None,
         popen: Popen | None = None,
         max_workers: int = MAX_PARALLEL_INSTALLS,
@@ -121,7 +131,7 @@ class ServerInstaller:
         self.layout = layout
         self.client = client
         self.resolver = resolver
-        self.mods = mods  # Modrinth's mods for Fabric, for Fabric API
+        self.mods = mods  # Modrinth's mods for a loader: Fabric API, performance mods
         self.runtimes = runtimes  # NeoForge's and Forge's installers run on a managed Java
         self.popen = popen  # tests replace the installer's process
         self.system_memory_mb = system_memory_mb
@@ -130,14 +140,23 @@ class ServerInstaller:
         self._jobs: dict[str, ServerInstallJob] = {}
         self._cancel: dict[str, threading.Event] = {}
         self._fabric_api: set[str] = set()
+        self._performance: set[str] = set()
         self.backups: BackupManager | None = None  # set once built: modpack updates back up
 
     # ------------------------------------------------------------------ public
 
-    def start(self, server_id: str, *, fabric_api: bool = False) -> ServerInstallJob:
+    def start(
+        self, server_id: str, *, fabric_api: bool = False, performance: bool = False
+    ) -> ServerInstallJob:
         """Install (or reinstall) the server's files in the background; with
-        ``fabric_api``, a Fabric server also gets Fabric API."""
-        return self._begin(server_id, lambda: self._run(server_id), fabric_api=fabric_api)
+        ``fabric_api``, a Fabric server also gets Fabric API; with ``performance``,
+        a modded server gets its loader's performance mods and optimized settings."""
+        return self._begin(
+            server_id,
+            lambda: self._run(server_id),
+            fabric_api=fabric_api,
+            performance=performance,
+        )
 
     def start_update(self, server_id: str, upload_id: str) -> ServerInstallJob:
         """Update a stopped server's modpack to a received pack, in the background:
@@ -147,7 +166,12 @@ class ServerInstaller:
         return self._begin(server_id, lambda: self._run_update(server_id, upload_id))
 
     def _begin(
-        self, server_id: str, worker: Callable[[], None], *, fabric_api: bool = False
+        self,
+        server_id: str,
+        worker: Callable[[], None],
+        *,
+        fabric_api: bool = False,
+        performance: bool = False,
     ) -> ServerInstallJob:
         with self._lock:
             current = self._jobs.get(server_id)
@@ -168,6 +192,10 @@ class ServerInstaller:
                 self._fabric_api.add(server_id)
             else:
                 self._fabric_api.discard(server_id)
+            if performance:
+                self._performance.add(server_id)
+            else:
+                self._performance.discard(server_id)
         try:
             with self.database.session() as session:
                 self._servers(session).set_install_state(server_id, InstallState.INSTALLING)
@@ -175,6 +203,7 @@ class ServerInstaller:
             with self._lock:
                 del self._jobs[server_id]
                 self._fabric_api.discard(server_id)
+                self._performance.discard(server_id)
             raise
         self._executor.submit(worker)
         return job
@@ -263,9 +292,19 @@ class ServerInstaller:
             with self._lock:
                 wants_fabric_api = server_id in self._fabric_api and modpack is None
                 self._fabric_api.discard(server_id)
+                optimized = server_id in self._performance and modpack is None
+                self._performance.discard(server_id)
             fabric_api: FabricApiInstalled | ServiceError | None = None
             if jar.fabric is not None and wants_fabric_api:
                 fabric_api = self._install_fabric_api(directory, version, cancel)
+            performance: PerformanceResult | None = None
+            if optimized and mods_for(software):
+                present = self._present_mods(server_id)
+                if isinstance(fabric_api, FabricApiInstalled):
+                    present.add(PROJECT_ID)
+                performance = self._install_performance(
+                    directory, software, version, cancel, present
+                )
             contents = (
                 self._install_modpack(server_id, directory, progress, cancel)
                 if apply_pack
@@ -276,9 +315,13 @@ class ServerInstaller:
                 server = service.get(server_id)
                 if fabric_api is not None:
                     self._record_fabric_api(session, server, fabric_api)
+                if performance is not None:
+                    self._record_performance(session, server, version, performance)
                 if contents is not None:
                     self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
+                if optimized and software is not ServerSoftware.PAPER:
+                    add_missing_properties(directory, OPTIMIZED_PROPERTIES)
                 if server.eula_accepted_at is not None:
                     write_eula(directory)
                 service.set_install_state(
@@ -581,7 +624,9 @@ class ServerInstaller:
         if self.mods is None:
             return ServiceError("mods_catalog_unavailable", "No mod catalogue configured.")
         try:
-            return install_fabric_api(self.mods(), self.client, directory, version, cancel=cancel)
+            return install_fabric_api(
+                self.mods(ServerSoftware.FABRIC), self.client, directory, version, cancel=cancel
+            )
         except DownloadCancelledError:
             raise
         except ServiceError as exc:
@@ -590,6 +635,81 @@ class ServerInstaller:
         except Exception:
             logger.exception("Fabric API was not installed")
             return ServiceError("install_failed", "The installation failed unexpectedly.")
+
+    def _present_mods(self, server_id: str) -> set[str]:
+        """The Modrinth projects the server already has from the catalogue."""
+        with self.database.session() as session:
+            rows = session.scalars(
+                select(InstalledPlugin.project_id).where(
+                    InstalledPlugin.server_id == server_id,
+                    InstalledPlugin.source == PluginSource.MODRINTH,
+                )
+            )
+            return set(rows)
+
+    def _install_performance(
+        self,
+        directory: Path,
+        software: ServerSoftware,
+        version: str,
+        cancel: threading.Event,
+        present: set[str],
+    ) -> PerformanceResult:
+        """The loader's performance mods; failures are in the result, never raised."""
+        names = [mod.name for mod in mods_for(software) if mod.project_id not in present]
+        if self.mods is None:
+            return PerformanceResult(failed=names)
+        try:
+            return install_performance_mods(
+                self.mods(software),
+                self.client,
+                directory,
+                software,
+                version,
+                cancel=cancel,
+                present=present,
+            )
+        except DownloadCancelledError:
+            raise
+        except Exception:
+            logger.exception("The performance mods were not installed")
+            return PerformanceResult(failed=names)
+
+    @staticmethod
+    def _record_performance(
+        session: Session, server: Server, minecraft_version: str, result: PerformanceResult
+    ) -> None:
+        for item in result.installed:
+            file = item.file
+            session.add(
+                InstalledPlugin(
+                    server_id=server.id,
+                    source=PluginSource.MODRINTH,
+                    project_id=item.project_id,
+                    project_name=item.name[:MAX_PROJECT_NAME],
+                    version_id=item.version.version_id[:MAX_VERSION_TEXT],
+                    version_name=item.version.name[:MAX_VERSION_TEXT],
+                    file_name=item.file_name,
+                    size_bytes=file.size,
+                    algorithm=file.algorithm,
+                    digest=file.digest,
+                )
+            )
+        events = EventService(session)
+        if result.installed or result.missing:
+            installed = ", ".join(item.name for item in result.installed) or "aucun"
+            message = f"{server.name} : mods de performance installés : {installed}"
+            if result.missing:
+                message += f" (sans version pour {minecraft_version} : {', '.join(result.missing)})"
+            events.record(EventLevel.INFO, "mods.performance_installed", message, server)
+        if result.failed:
+            events.record(
+                EventLevel.WARNING,
+                "mods.performance_failed",
+                f"{server.name} : mods de performance non installés : "
+                f"{', '.join(result.failed)}, installez-les depuis l'onglet Mods",
+                server,
+            )
 
     @staticmethod
     def _record_fabric_api(
