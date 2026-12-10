@@ -39,7 +39,7 @@ guides.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
-| **Play with friends** | The router port is opened automatically while the server runs, with an address to share. |
+| **Play with friends** | Turn on “open to friends” and the router port is opened by UPnP while the server runs, with an address to share. |
 | **Reliability** | Restart after a crash, daily restart with an in-game countdown, start with MineControl. |
 | **Remote access** | Manage your servers from your phone through a private Tailscale network, password protected and off by default. |
 
