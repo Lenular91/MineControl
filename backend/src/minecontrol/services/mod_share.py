@@ -14,19 +14,41 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
+import threading
 import zipfile
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
+import httpx2
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from minecontrol.core.paths import DataLayout, UnsafePathError, validate_component
 from minecontrol.db.models import ServerSoftware
-from minecontrol.services.errors import NotFoundError, UnavailableError
+from minecontrol.db.types import utc_now
+from minecontrol.services.downloads import ExpectedFile, download_verified
+from minecontrol.services.errors import (
+    ConflictError,
+    NotFoundError,
+    RuleViolationError,
+    ServiceError,
+    UnavailableError,
+)
 from minecontrol.services.forge_mods import FORGE_MODS
-from minecontrol.services.modpacks import PACK_HOSTS, PlayersPack, players_files
+from minecontrol.services.modpacks import (
+    DOWNLOAD_HOSTS,
+    INDEX_FILE,
+    MAX_NAME_LENGTH,
+    PACK_HOSTS,
+    PlayersPack,
+    players_files,
+    read_modpack,
+)
 from minecontrol.services.mods import FABRIC_MODS
 from minecontrol.services.neoforge_mods import NEOFORGE_MODS
 from minecontrol.services.plugin_catalog import (
@@ -77,6 +99,7 @@ class ShareView:
     items: list[ShareItem]  # included first, then by name
     overrides_bytes: int  # the modpack's own files for the players
     pack: PlayersPack | None = None  # the modpack's players' side, if any
+    pack_path: Path | None = None  # the kept .mrpack the overrides are read from
 
 
 class _Hashes(BaseModel):
@@ -285,9 +308,389 @@ def share_view(
         items=items,
         overrides_bytes=overrides_bytes,
         pack=players,
+        pack_path=pack if players is not None else None,
     )
 
 
 def _overrides_size(pack: Path, players: PlayersPack) -> int:
     with zipfile.ZipFile(pack) as archive:
         return sum(archive.getinfo(entry).file_size for entry in players.overrides.values())
+
+
+# ----------------------------------------------------------------- the files
+
+KEPT_FOR = timedelta(hours=24)
+PARTIAL = ".partial"
+_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+# The loader's key in a pack's ``dependencies`` (Modrinth's format).
+DEPENDENCY_KEYS: Mapping[ServerSoftware, str] = {
+    ServerSoftware.FABRIC: "fabric-loader",
+    ServerSoftware.NEOFORGE: "neoforge",
+    ServerSoftware.FORGE: "forge",
+}
+INSTALLERS: Mapping[ServerSoftware, tuple[str, str]] = {
+    ServerSoftware.FABRIC: ("Fabric", "https://fabricmc.net/use/installer/"),
+    ServerSoftware.NEOFORGE: ("NeoForge", "https://neoforged.net/"),
+    ServerSoftware.FORGE: ("Forge", "https://files.minecraftforge.net/"),
+}
+
+
+class ShareFormat(StrEnum):
+    MRPACK = "mrpack"  # for launchers that import modpacks
+    ZIP = "zip"  # for the official launcher
+
+
+class SharePhase(StrEnum):
+    PREPARING = "preparing"
+    DONE = "done"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class ShareJob:
+    server_id: str
+    format: ShareFormat
+    phase: SharePhase
+    done_bytes: int
+    total_bytes: int
+    file_name: str | None  # offered to the browser once done
+    error_code: str | None
+    error_message: str | None
+    started_at: datetime
+    finished_at: datetime | None = None
+
+    @property
+    def finished(self) -> bool:
+        return self.phase in {SharePhase.DONE, SharePhase.FAILED}
+
+
+Download = Callable[[ShareItem, Path], None]
+Progress = Callable[[int], None]  # bytes written since the last call
+
+
+def share_name(server_name: str, format: ShareFormat) -> str:
+    """``<name>-mods.mrpack`` or ``.zip``, valid as a Windows file name."""
+    name = _FORBIDDEN.sub("-", server_name).strip(" .") or "serveur"
+    return f"{name}-mods.{format.value}"
+
+
+def readme_text(view: ShareView) -> str:
+    """The LISEZMOI.txt of the .zip, for players of the official launcher."""
+    loader, url = INSTALLERS[view.software]
+    return "\n".join(
+        [
+            "Mods du serveur — à installer dans votre jeu",
+            "",
+            f"Ce serveur utilise Minecraft {view.minecraft} avec {loader} {view.loader_version}.",
+            "",
+            f"1. Installez {loader} {view.loader_version} pour Minecraft {view.minecraft}",
+            f"   avec l'installateur officiel : {url}",
+            "   (choisissez « Client » si l'installateur le demande).",
+            f"2. Lancez une fois le jeu avec le profil {loader} depuis le launcher, puis",
+            "   quittez-le.",
+            "3. Copiez le dossier « mods » de ce fichier (et les autres dossiers, s'il y",
+            "   en a) dans %APPDATA%\\.minecraft, en remplaçant les fichiers existants.",
+            f"4. Relancez le jeu avec le profil {loader} et rejoignez le serveur.",
+            "",
+            "Gardez les mêmes versions que le serveur : un mod d'une autre version peut",
+            "vous empêcher de vous connecter.",
+            "",
+        ]
+    )
+
+
+def _entry_name(file_name: str) -> str:
+    try:
+        return validate_component(file_name)
+    except UnsafePathError:
+        raise RuleViolationError(
+            "share_invalid", f"A mod has an unusable file name: {file_name!r}."
+        ) from None
+
+
+def _copy_into(archive: zipfile.ZipFile, source: Path, name: str, progress: Progress) -> None:
+    with source.open("rb") as stream, archive.open(name, "w", force_zip64=True) as target:
+        while chunk := stream.read(_CHUNK):
+            target.write(chunk)
+            progress(len(chunk))
+
+
+def _write_overrides(
+    archive: zipfile.ZipFile, view: ShareView, prefix: str, progress: Progress
+) -> None:
+    if view.pack is None or view.pack_path is None:
+        return
+    with zipfile.ZipFile(view.pack_path) as pack:
+        for target, entry in sorted(view.pack.overrides.items()):
+            with pack.open(entry) as stream, archive.open(prefix + target, "w") as out:
+                while chunk := stream.read(_CHUNK):
+                    out.write(chunk)
+                    progress(len(chunk))
+
+
+def write_mrpack(
+    view: ShareView,
+    items: list[ShareItem],
+    server_name: str,
+    server_dir: Path,
+    target: Path,
+    progress: Progress,
+) -> None:
+    """The players' pack: links to Modrinth, unknown jars joined in overrides."""
+    kind = MOD_KINDS[view.software]
+    files = [
+        {
+            "path": f"mods/{_entry_name(item.file_name)}",
+            "hashes": {"sha1": item.sha1, "sha512": item.sha512},
+            "env": {
+                "client": "optional" if item.side is PlayersSide.OPTIONAL else "required",
+                "server": "unsupported",
+            },
+            "downloads": [item.url],
+            "fileSize": item.size,
+        }
+        for item in items
+        if item.url is not None
+    ]
+    index = {
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": date.today().isoformat(),
+        "name": f"{server_name} — mods des joueurs"[:MAX_NAME_LENGTH],
+        "summary": "Les mods du serveur, préparés par MineControl.",
+        "files": files,
+        "dependencies": {
+            "minecraft": view.minecraft,
+            DEPENDENCY_KEYS[view.software]: view.loader_version,
+        },
+    }
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(INDEX_FILE, json.dumps(index, ensure_ascii=False, indent=2))
+        for item in items:
+            if item.url is None:
+                name = _entry_name(item.file_name)
+                _copy_into(
+                    archive, server_dir / kind.folder / name, f"overrides/mods/{name}", progress
+                )
+            else:
+                progress(item.size)
+        _write_overrides(archive, view, "overrides/", progress)
+
+
+def write_zip(
+    view: ShareView,
+    items: list[ShareItem],
+    server_dir: Path,
+    target: Path,
+    download: Download,
+    progress: Progress,
+) -> None:
+    """The mods themselves and a LISEZMOI.txt, for the official launcher."""
+    kind = MOD_KINDS[view.software]
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("LISEZMOI.txt", readme_text(view).replace("\n", "\r\n"))
+        for item in items:
+            name = _entry_name(item.file_name)
+            if item.source is not ShareSource.PACK:
+                _copy_into(archive, server_dir / kind.folder / name, f"mods/{name}", progress)
+                continue
+            fetched = target.with_name(f"{target.name}.{item.sha1}{PARTIAL}")
+            try:
+                download(item, fetched)
+                _copy_into(archive, fetched, f"mods/{name}", lambda _: None)
+                progress(item.size)
+            finally:
+                fetched.unlink(missing_ok=True)
+        _write_overrides(archive, view, "", progress)
+
+
+class ModSharer:
+    """Prepares the players' files in ``cache/shares/``, one server at a time."""
+
+    def __init__(
+        self,
+        layout: DataLayout,
+        *,
+        client: httpx2.Client | None = None,
+        download: Download | None = None,
+        clock: Callable[[], datetime] = utc_now,
+    ) -> None:
+        if download is None:
+            if client is None:
+                raise ValueError("ModSharer needs an HTTP client or a download function")
+            download = _verified(client)
+        self.layout = layout
+        self.download = download
+        self.clock = clock
+        self._executor = ThreadPoolExecutor(1, thread_name_prefix="share")
+        self._lock = threading.RLock()
+        self._jobs: dict[str, ShareJob] = {}
+
+    # ------------------------------------------------------------------ public
+
+    def start(
+        self,
+        server_id: str,
+        server_name: str,
+        server_dir: Path,
+        view: ShareView,
+        format: ShareFormat,
+        excluded: set[str],
+    ) -> ShareJob:
+        """Prepare ``format`` with the included mods, less ``excluded`` (file names)."""
+        self.cleanup()
+        left_out = {name.casefold() for name in excluded}
+        locked = [
+            item.file_name
+            for item in view.items
+            if item.locked and item.file_name.casefold() in left_out
+        ]
+        if locked:
+            raise RuleViolationError(
+                "share_locked_mod", f"Every player needs {locked[0]}: it cannot be left out."
+            )
+        items = [
+            item
+            for item in view.items
+            if item.included and item.file_name.casefold() not in left_out
+        ]
+        total = view.overrides_bytes + sum(item.size for item in items)
+        with self._lock:
+            current = self._jobs.get(server_id)
+            if current is not None and not current.finished:
+                raise ConflictError("share_running", "The mods of this server are being prepared.")
+            self._remove_files(server_id)
+            job = ShareJob(
+                server_id=server_id,
+                format=format,
+                phase=SharePhase.PREPARING,
+                done_bytes=0,
+                total_bytes=total,
+                file_name=None,
+                error_code=None,
+                error_message=None,
+                started_at=self.clock(),
+            )
+            self._jobs[server_id] = job
+        self._executor.submit(self._run, job, server_name, server_dir, view, items)
+        return job
+
+    def job(self, server_id: str) -> ShareJob | None:
+        with self._lock:
+            return self._jobs.get(server_id)
+
+    def file(self, server_id: str) -> Path:
+        """The finished file; ``share_not_ready`` otherwise."""
+        self.cleanup()
+        job = self.job(server_id)
+        if job is None or job.phase is not SharePhase.DONE:
+            raise ConflictError("share_not_ready", "Prepare the mods first.")
+        path = self._path(server_id, job.format)
+        if not path.is_file():
+            raise ConflictError("share_not_ready", "Prepare the mods first.")
+        return path
+
+    def cleanup(self) -> None:
+        """Files older than 24 hours go, and any file no share knows (at startup: all)."""
+        directory = self.layout.shares_dir
+        with self._lock:
+            now = self.clock()
+            for server_id, job in list(self._jobs.items()):
+                if job.finished_at is not None and now - job.finished_at > KEPT_FOR:
+                    del self._jobs[server_id]
+            known = {
+                self._path(server_id, job.format).name for server_id, job in self._jobs.items()
+            }
+            busy = {sid for sid, job in self._jobs.items() if not job.finished}
+            if directory.is_dir():
+                for child in directory.iterdir():
+                    if child.name in known or child.name.split(".", 1)[0] in busy:
+                        continue
+                    child.unlink(missing_ok=True)
+
+    def shutdown(self) -> None:
+        self._executor.shutdown(wait=True, cancel_futures=True)
+
+    # ------------------------------------------------------------------ worker
+
+    def _path(self, server_id: str, format: ShareFormat) -> Path:
+        return self.layout.shares_dir / f"{server_id}.{format.value}"
+
+    def _remove_files(self, server_id: str) -> None:
+        for format in ShareFormat:
+            path = self._path(server_id, format)
+            path.unlink(missing_ok=True)
+            path.with_name(path.name + PARTIAL).unlink(missing_ok=True)
+
+    def _update(self, server_id: str, **changes: object) -> None:
+        with self._lock:
+            self._jobs[server_id] = replace(self._jobs[server_id], **changes)  # type: ignore[arg-type]
+
+    def _advance(self, server_id: str, count: int) -> None:
+        with self._lock:
+            job = self._jobs[server_id]
+            done = min(job.done_bytes + count, job.total_bytes)
+            self._jobs[server_id] = replace(job, done_bytes=done)
+
+    def _run(
+        self,
+        job: ShareJob,
+        server_name: str,
+        server_dir: Path,
+        view: ShareView,
+        items: list[ShareItem],
+    ) -> None:
+        server_id = job.server_id
+        target = self._path(server_id, job.format)
+        partial = target.with_name(target.name + PARTIAL)
+        progress: Progress = lambda count: self._advance(server_id, count)  # noqa: E731
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if job.format is ShareFormat.MRPACK:
+                write_mrpack(view, items, server_name, server_dir, partial, progress)
+                try:
+                    read_modpack(partial)
+                except RuleViolationError as exc:
+                    raise RuleViolationError(
+                        "share_invalid", f"The prepared pack is not valid: {exc.message}"
+                    ) from exc
+            else:
+                write_zip(view, items, server_dir, partial, self.download, progress)
+            partial.replace(target)
+            self._update(
+                server_id,
+                phase=SharePhase.DONE,
+                done_bytes=job.total_bytes,
+                file_name=share_name(server_name, job.format),
+                finished_at=self.clock(),
+            )
+        except ServiceError as exc:
+            logger.warning("Sharing the mods of %s failed: %s", server_id, exc.code)
+            self._fail(server_id, partial, exc.code, exc.message)
+        except OSError as exc:
+            logger.warning("Sharing the mods of %s failed: %s", server_id, exc)
+            self._fail(server_id, partial, "share_failed", "The mods could not be prepared.")
+        except Exception:
+            logger.exception("Sharing the mods of %s failed", server_id)
+            self._fail(server_id, partial, "share_failed", "The mods could not be prepared.")
+
+    def _fail(self, server_id: str, partial: Path, code: str, message: str) -> None:
+        partial.unlink(missing_ok=True)
+        self._update(
+            server_id,
+            phase=SharePhase.FAILED,
+            error_code=code,
+            error_message=message,
+            finished_at=self.clock(),
+        )
+
+
+def _verified(client: httpx2.Client) -> Download:
+    def download(item: ShareItem, target: Path) -> None:
+        if item.url is None:
+            raise UnavailableError("share_failed", f"{item.file_name} has no download.")
+        expected = ExpectedFile(item.url, item.size, "sha512", item.sha512)
+        download_verified(client, expected, target, DOWNLOAD_HOSTS)
+
+    return download
