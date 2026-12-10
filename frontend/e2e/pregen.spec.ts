@@ -224,7 +224,7 @@ const RUNNING: PregenBody = {
   chunks: 12_345,
   percent: 19.6,
   state: "running",
-  estimated_bytes: 516_104_192,
+  estimated_bytes: 774_156_288,
   radii: RADII,
 };
 
@@ -277,7 +277,7 @@ test("the card shows the progress, pauses and resumes", async ({ page }) => {
   await expect(pregenCard.getByText("En cours")).toBeVisible();
   await expect(pregenCard.getByText(/19,6 %/)).toBeVisible();
   await expect(pregenCard.getByText(/12\s345 chunks/)).toBeVisible();
-  await expect(pregenCard.getByText(/≈ 0,5 Go/)).toBeVisible();
+  await expect(pregenCard.getByText(/≈ 0,7 Go/)).toBeVisible();
 
   await pregenCard.getByRole("button", { name: "Mettre en pause" }).click();
   await expect(pregenCard.getByText("En pause", { exact: true })).toBeVisible();

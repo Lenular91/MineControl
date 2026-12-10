@@ -58,6 +58,28 @@ def test_parse_thousands() -> None:
     assert progress.chunks == 12345
 
 
+def test_parse_french_locale() -> None:
+    """As seen on a real server (Windows in French): a decimal comma."""
+    line = (
+        "[15:58:10] [Server thread/INFO]: [Chunky] Task running for minecraft:overworld. "
+        "Processed: 2823 chunks (4,48%), ETA: 0:13:27, Rate: 74,5 cps, Current: 60, -18"
+    )
+
+    progress = parse_chunky(line)
+
+    assert progress is not None
+    assert (progress.chunks, progress.percent) == (2823, 4.48)
+
+
+def test_parse_french_thousands() -> None:
+    progress = parse_chunky(
+        "[Chunky] Task finished for minecraft:overworld. Processed: 63\u202f001 chunks (100,00%)"
+    )
+
+    assert progress is not None
+    assert (progress.chunks, progress.percent, progress.finished) == (63001, 100.0, True)
+
+
 @pytest.mark.parametrize(
     "line",
     [
@@ -74,7 +96,7 @@ def test_other_lines_are_ignored(line: str) -> None:
 def test_radii_and_estimate() -> None:
     assert RADII == (1000, 2000, 3000, 5000)
     assert DEFAULT_RADIUS == 2000
-    assert estimated_bytes(2000) == 251 * 251 * 8192
+    assert estimated_bytes(2000) == 251 * 251 * 12 * 1024
 
 
 def test_available() -> None:

@@ -53,14 +53,16 @@ STOP_SECONDS = 120.0
 
 RADII = (1000, 2000, 3000, 5000)  # blocks around the spawn
 DEFAULT_RADIUS = 2000
-BYTES_PER_CHUNK = 8 * 1024  # a generated chunk on disk, roughly
+BYTES_PER_CHUNK = 12 * 1024  # a generated chunk on disk: ~12.5 KB measured on 1.21.4
 
 # "[...]: [Chunky] Task running for minecraft:overworld. Processed: 1,234 chunks (12.34%), ..."
 # Only the server's own line: a chat message ("<Bob> [Chunky] ...") does not match.
 _PROGRESS = re.compile(
     r"^(?:\[[^\]]*\] ?)*(?:: )?\[Chunky\] Task (?P<kind>running|finished) for \S+\. "
-    r"Processed: (?P<chunks>[\d,]+) chunks \((?P<percent>[\d.]+)%\)"
+    r"Processed: (?P<chunks>\d[\d,.\u00a0\u202f]*) chunks \((?P<percent>[\d.,]+)%\)"
 )
+# Chunky formats numbers in the server's locale: « 63 001 » and « 4,48 » in French.
+_NOT_DIGIT = re.compile(r"\D")
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,8 +77,8 @@ def parse_chunky(line: str) -> ChunkyProgress | None:
     if match is None:
         return None
     return ChunkyProgress(
-        chunks=int(match["chunks"].replace(",", "")),
-        percent=float(match["percent"]),
+        chunks=int(_NOT_DIGIT.sub("", match["chunks"])),
+        percent=float(match["percent"].replace(",", ".")),
         finished=match["kind"] == "finished",
     )
 

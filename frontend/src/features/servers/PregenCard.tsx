@@ -23,7 +23,7 @@ function number(value: number, digits = 0): string {
   return value.toLocaleString(LOCALE, { maximumFractionDigits: digits });
 }
 
-/** « ≈ 0,5 Go »: the order of magnitude, not a promise. */
+/** « ≈ 0,7 Go »: the order of magnitude, not a promise. */
 function gigabytes(bytes: number): string {
   return `≈ ${number(bytes / 2 ** 30, 1)} Go`;
 }
