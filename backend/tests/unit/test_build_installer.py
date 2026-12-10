@@ -60,7 +60,7 @@ def test_runtime_requirements_have_no_dev_tools() -> None:
 
 
 def test_project_version() -> None:
-    assert build.project_version(BACKEND) == "0.1.0"
+    assert build.project_version(BACKEND) == "1.0.0"
 
 
 def test_missing_inno_setup_says_how_to_install(
