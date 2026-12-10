@@ -1,0 +1,123 @@
+<div align="center">
+
+<img src="frontend/public/favicon.svg" alt="Logo de MineControl" width="96" height="96">
+
+# MineControl
+
+**Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application claire, sur Windows.**
+
+[![CI](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg)](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Lenular91/MineControl?color=8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
+[![Licence : MIT](https://img.shields.io/badge/licence-MIT-8b5cf6)](LICENSE)
+![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
+
+[English](README.md) · Français
+
+<img src="docs/images/dashboard.png" alt="Tableau de bord de MineControl" width="900">
+
+</div>
+
+MineControl tourne sur votre PC et réunit en un seul endroit tout ce qu'il
+faut pour héberger des serveurs Minecraft Java, pour vous et vos amis :
+choisissez une version, cliquez sur « Créer », et MineControl télécharge le
+serveur depuis sa source officielle, le vérifie, trouve le bon Java et le
+démarre. Suivez-le ensuite en direct, gérez les joueurs, sauvegardez,
+ajoutez des mods et partagez-le avec vos amis — sans ligne de commande ni
+tutoriel de redirection de ports.
+
+## Fonctionnalités
+
+| | |
+|---|---|
+| **Tous les serveurs** | Vanilla, Paper, Fabric, NeoForge et Forge, pour toutes les versions de Minecraft qu'ils prennent en charge — versions stables, snapshots et anciennes versions, bien distinguées. |
+| **Téléchargements vérifiés** | Sources officielles uniquement, empreintes publiées contrôlées. Le bon Java (Temurin) s'installe en un clic. |
+| **Console en direct** | Sortie colorée, recherche, commandes avec historique. |
+| **Surveillance** | Processeur, mémoire, joueurs, durée et TPS de chaque serveur, graphiques de la dernière heure, diagnostic des plantages. |
+| **Joueurs** | Whitelist, opérateurs, bannissements, expulsions — et statistiques des joueurs avec records et classements. |
+| **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
+| **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
+| **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
+| **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
+| **Jouer avec des amis** | Le port de la box s'ouvre tout seul tant que le serveur tourne, avec une adresse à partager. |
+| **Fiabilité** | Relance après un plantage, redémarrage quotidien avec compte à rebours en jeu, démarrage avec MineControl. |
+| **Accès à distance** | Gérez vos serveurs depuis votre téléphone par un réseau privé Tailscale, protégé par mot de passe et désactivé par défaut. |
+
+<div align="center">
+<img src="docs/images/server.png" alt="Page d'un serveur : console en direct et mesures" width="900">
+</div>
+
+## Installer
+
+1. Téléchargez **`MineControl-Setup-<version>.exe`** depuis la
+   [dernière release](https://github.com/Lenular91/MineControl/releases/latest).
+2. Lancez-le. L'installateur n'est pas signé : si Windows affiche
+   « Windows a protégé votre ordinateur », cliquez sur **Informations
+   complémentaires**, puis **Exécuter quand même**.
+3. MineControl s'ouvre dans sa propre fenêtre. La fermer le laisse tourner en
+   arrière-plan, avec une icône près de l'horloge.
+
+Vos serveurs, mondes et sauvegardes sont dans `%LOCALAPPDATA%\MineControl`.
+Une mise à jour ne les touche pas, et la désinstallation les garde sauf si
+vous demandez de les effacer.
+
+## Votre premier serveur
+
+**Serveurs → Nouveau serveur**, puis :
+
+1. choisissez le logiciel et la version de Minecraft ;
+2. réglez le nom, la mémoire, le port, les joueurs, le message et l'icône ;
+3. lisez et acceptez le [CLUF de Minecraft](https://aka.ms/MinecraftEULA) —
+   MineControl ne l'accepte jamais à votre place ;
+4. MineControl installe tout, le serveur est prêt à démarrer.
+
+<div align="center">
+<img src="docs/images/create-server.png" alt="Assistant de création d'un serveur" width="440">
+<img src="docs/images/identity.png" alt="Icône et message d'accueil en couleurs avec leur aperçu" width="440">
+</div>
+
+Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
+
+## Sécurité
+
+- MineControl n'écoute que sur `127.0.0.1` : l'interface d'administration
+  n'est jamais accessible depuis Internet.
+- L'accès à distance passe par votre propre réseau privé Tailscale, avec un
+  mot de passe, et reste désactivé tant que vous ne l'activez pas.
+- Le CLUF de Minecraft n'est jamais accepté par quelqu'un d'autre que vous.
+- Les serveurs sont lancés directement, jamais par un interpréteur de
+  commandes ; les fichiers restent dans les dossiers de MineControl.
+- Les actions destructrices demandent une confirmation, et un serveur est
+  toujours d'abord arrêté proprement.
+
+## Depuis les sources
+
+Prérequis : Windows 11, [uv](https://docs.astral.sh/uv/)
+(`winget install astral-sh.uv`) et Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
+
+```bat
+start.cmd
+```
+
+MineControl s'ouvre sur http://127.0.0.1:8000. Pour fabriquer
+l'installateur, ajoutez [Inno Setup](https://jrsoftware.org/isinfo.php) et
+lancez `scripts\build-installer.cmd`. Les vérifications à lancer sont dans
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+**Technologies :** React, TypeScript, Vite, Tailwind CSS, shadcn/ui et
+Recharts pour l'interface ; Python, FastAPI, Pydantic, SQLAlchemy, SQLite et
+psutil pour le backend.
+
+## Documentation
+
+- [Guide d'utilisation](docs/GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md) et [décisions (ADR)](docs/adr/README.md)
+- [Développement](docs/DEVELOPMENT.md) et [feuille de route](docs/ROADMAP.md)
+- [Spécifications](docs/SPECIFICATIONS.md)
+- [Journal des versions](CHANGELOG.md) (en anglais)
+
+## Licence
+
+[MIT](LICENSE) © 2026 Lenular91.
+
+MineControl n'est pas affilié à Mojang Studios ni à Microsoft. Minecraft est
+une marque de Mojang Synergies AB.
