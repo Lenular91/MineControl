@@ -203,4 +203,10 @@
   - [x] 1. Logo de MineControl (menu, connexion, favicon)
   - [x] 2. Logos officiels des logiciels et icône Vanilla
   - [x] 3. Icône Windows et documentation
+- [x] **Phase 30 : Partager les mods avec les joueurs** (branche `phase-30/mod-share`) ([ADR 0037](adr/0037-partage-des-mods.md))
+  - [x] 1. Liste des mods utiles aux joueurs (Modrinth par empreinte, modpack d'origine)
+  - [x] 2. Préparation du `.mrpack` et du `.zip` avec LISEZMOI
+  - [x] 3. API de partage
+  - [x] 4. Panneau « Partager avec les joueurs » dans l'onglet Mods
+  - [x] 5. Essai réel et documentation
 - [ ] Plus tard : Forge avant 1.13

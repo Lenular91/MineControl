@@ -127,6 +127,8 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/datapacks/reload` | envoie `reload` au serveur lancé ; 409 `datapacks_need_restart` si la génération du monde a changé |
 | `POST`, `GET /api/v1/servers/{id}/export` | export en arrière-plan (202) : sauvegarde fraîche puis fichier ; dernier export ou `null` (409 `export_running`, `backup_running`) ([ADR 0035](adr/0035-export-import-serveur.md)) |
 | `GET /api/v1/servers/{id}/export/file` | le `.minecontrol.zip` (409 `export_not_ready`) |
+| `GET`, `POST /api/v1/servers/{id}/share` | mods utiles aux joueurs ; préparation d'un `.mrpack` ou d'un `.zip` en arrière-plan (202 ; 409 `share_running`, 422 `share_locked_mod`) ([ADR 0037](adr/0037-partage-des-mods.md)) |
+| `GET /api/v1/servers/{id}/share/job`, `/share/file` | dernière préparation ou `null` ; le fichier (409 `share_not_ready`) |
 | `POST /api/v1/servers/import?size=` | envoi du fichier (corps brut, via `cache/uploads`), import en arrière-plan (202 ; 422 `insufficient_disk_space`) |
 | `GET /api/v1/servers/import/{import}` | avancement : `checking`, `installing`, `restoring`, `done` ou `failed`, ajustements, nouveau serveur (404 `import_not_found`) |
 | `GET /api/v1/modpacks/catalog?query=&loader=&offset=&sort=` | modpacks Fabric, NeoForge et Forge de Modrinth (ou d'un `loader`), sans ceux réservés aux joueurs ; `loaders` de chaque projet ([ADR 0025](adr/0025-modpacks-modrinth.md), [ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)) |
@@ -271,6 +273,7 @@ fermeture du client HTTP.
 | `services/datapack_changes.py` | `DatapackChanges` : changements à appliquer par `reload`, effacés au démarrage |
 | `services/server_package.py` | format `.minecontrol.zip` : écriture, lecture vérifiée (noms attendus seulement), extraction d'une sauvegarde avec son sha256 ([ADR 0035](adr/0035-export-import-serveur.md)) |
 | `services/server_export.py` | `ServerExporter` : sauvegarde fraîche par `BackupManager` puis fichier dans `cache/exports`, gardé 24 h |
+| `services/mod_share.py` | `share_view` (mods activés reconnus sur Modrinth par sha512, côté joueurs, mods des joueurs d'un modpack) et `ModSharer` (`.mrpack` relu, `.zip` avec LISEZMOI, dans `cache/shares`, gardés 24 h) ([ADR 0037](adr/0037-partage-des-mods.md)) |
 | `services/server_import.py` | `ServerImporter` : vérifications, création ajustée (nom, port, mémoire), installation, sauvegardes et restauration ; rien ne reste après un échec |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
@@ -345,6 +348,7 @@ MineControl/
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
   cache/uploads/              envois, plugins et modpacks en cours de téléchargement (vidé au démarrage)
   cache/exports/              serveurs exportés, gardés 24 h (vidé au démarrage)
+  cache/shares/               mods préparés pour les joueurs, gardés 24 h (vidé au démarrage)
   cache/imports/              sauvegardes d'un import vérifiées, avant leur serveur (vidé au démarrage)
   cache/installers/           installateur NeoForge ou Forge, le temps de son exécution
   runtimes/<id>/              Java Temurin installés par MineControl

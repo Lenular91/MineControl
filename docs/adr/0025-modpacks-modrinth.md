@@ -5,7 +5,8 @@
   et mods), [ADR 0014](0014-creation-et-cycle-de-vie-des-serveurs.md)
   (création et installation) et [ADR 0018](0018-sauvegardes.md) (sauvegardes)
 - **Précisée par** : [ADR 0028](0028-modpacks-neoforge-et-forge.md) (modpacks
-  NeoForge et Forge)
+  NeoForge et Forge), [ADR 0037](0037-partage-des-mods.md) (le pack des
+  joueurs devient le partage des mods actuels)
 
 ## Contexte
 
