@@ -42,6 +42,8 @@ export interface ServerForm {
   fabricApi: boolean;
   /** Performance mods and smoother settings (ADR 0038); not for Paper. */
   optimized: boolean;
+  /** Chunky pre-generates the world around the spawn (ADR 0039); not for plain Vanilla. */
+  pregen: boolean;
 }
 
 export type SettingsField =
@@ -85,6 +87,7 @@ export function initialForm(version: string, context: Context): ServerForm {
     acceptEula: false, // never accepted on the user's behalf
     fabricApi: true, // most Fabric mods need it
     optimized: true, // the players install nothing: every mod is optional for them
+    pregen: true, // friends join a world that is already there
   };
 }
 
@@ -210,6 +213,11 @@ export function canOptimize(software: Software, availability: PerformanceAvailab
   return availability.loader !== null && availableMods(availability).length > 0;
 }
 
+/** Pre-generation needs Chunky: a loader or Paper, so never plain Vanilla. */
+export function canPregen(software: Software, optimized: boolean): boolean {
+  return software !== "vanilla" || optimized;
+}
+
 /** « Lithium, FerriteCore et ModernFix ». */
 export function joinNames(names: readonly string[]): string {
   if (names.length < 2) return names.join("");
@@ -232,6 +240,7 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
     optimized: form.optimized && optimizable,
+    pregen: form.pregen && canPregen(form.software, form.optimized && optimizable),
   };
 }
 
@@ -252,6 +261,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     acceptEula: server.eula_accepted_at !== null,
     fabricApi: false, // only offered at creation
     optimized: false, // only offered at creation
+    pregen: false, // turned on from the server page
   };
 }
 

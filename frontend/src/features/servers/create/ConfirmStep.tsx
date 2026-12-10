@@ -2,7 +2,7 @@ import { ExternalLink } from "lucide-react";
 
 import { useCatalogVersion, usePerformanceAvailability, type CatalogVersionDetail } from "@/api/queries";
 import { Label } from "@/components/ui/label";
-import { availableMods, canOptimize, EULA_URL, type ServerForm } from "@/features/servers/create/form";
+import { availableMods, canOptimize, canPregen, EULA_URL, type ServerForm } from "@/features/servers/create/form";
 import { formatMegabytes } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
 
@@ -25,6 +25,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   // The loader's build the installer will set up: NeoForge's stable one, Forge's recommended one.
   const loader = modpack ? null : loaderBuild(form.software, detail.data);
   const availability = usePerformanceAvailability(form.software, form.minecraftVersion, !modpack);
+  const pregen = !modpack && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
   const rows: [string, string][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -63,6 +64,28 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
           </div>
         ))}
       </dl>
+
+      {pregen && (
+        <div className="space-y-1 rounded-lg border p-4">
+          <Label className="items-start leading-normal font-normal">
+            <input
+              type="checkbox"
+              className="mt-1 accent-primary"
+              checked={form.pregen}
+              onChange={(event) => {
+                onChange({ pregen: event.target.checked });
+              }}
+            />
+            <span>Pré-générer le monde (recommandé)</span>
+          </Label>
+          <p className="pl-6 text-xs text-muted-foreground">
+            {form.acceptEula
+              ? "Le serveur démarrera environ une minute pour préparer le monde autour du spawn."
+              : "Le monde sera préparé automatiquement au premier lancement, tant que personne ne joue."}{" "}
+            Vos amis arrivent dans un monde déjà prêt.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2 rounded-lg border p-4">
         <Label className="items-start leading-normal font-normal">

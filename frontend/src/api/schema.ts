@@ -454,6 +454,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/install/skip-world": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip the world's preparation at the end of an installation */
+        post: operations["skip_world_api_v1_servers__server_id__install_skip_world_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/reliability": {
         parameters: {
             query?: never;
@@ -2705,7 +2722,7 @@ export interface components {
          * InstallPhase
          * @enum {string}
          */
-        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "backing_up" | "running_installer" | "done" | "failed" | "cancelled";
+        InstallPhase: "queued" | "downloading" | "verifying" | "extracting" | "backing_up" | "running_installer" | "preparing_world" | "done" | "failed" | "cancelled";
         /** InstallRequest */
         InstallRequest: {
             /**
@@ -3980,6 +3997,12 @@ export interface components {
              * @default false
              */
             optimized: boolean;
+            /**
+             * Pregen
+             * @description Install Chunky and pre-generate the world around the spawn (ADR 0039); ignored for plain Vanilla
+             * @default false
+             */
+            pregen: boolean;
         };
         /** ServerDatapacksResponse */
         ServerDatapacksResponse: {
@@ -6673,6 +6696,72 @@ export interface operations {
             };
             /** @description server_running, install_running */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    skip_world_api_v1_servers__server_id__install_skip_world_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description install_not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

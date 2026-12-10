@@ -282,6 +282,60 @@ export function useReinstallServer() {
   });
 }
 
+/** Ends the world's preparation at the end of an installation (ADR 0039). */
+export function useSkipWorld() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (serverId: string) => sendJson("POST", `/api/v1/servers/${serverId}/install/skip-world`),
+    onSuccess: (_, serverId) => {
+      void queryClient.invalidateQueries({ queryKey: serverInstallKey(serverId) });
+    },
+  });
+}
+
+export type Pregen = components["schemas"]["PregenResponse"];
+export const PREGEN_REFRESH_MS = 5_000;
+
+function pregenKey(serverId: string) {
+  return ["pregen", serverId];
+}
+
+/** The world's pre-generation; followed while the server runs, asked again when its status changes. */
+export function usePregen(server: ServerItem) {
+  return useQuery({
+    queryKey: [...pregenKey(server.id), server.status],
+    queryFn: ({ signal }) => getJson<Pregen>(`/api/v1/servers/${server.id}/pregen`, signal),
+    refetchInterval: (query) =>
+      server.running && query.state.data?.installed && query.state.data.state !== "done" ? PREGEN_REFRESH_MS : false,
+  });
+}
+
+function usePregenMutation<T>(serverId: string, send: (value: T) => Promise<Pregen>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: (pregen) => {
+      queryClient.setQueriesData({ queryKey: pregenKey(serverId) }, pregen);
+      void queryClient.invalidateQueries({ queryKey: pregenKey(serverId) });
+    },
+  });
+}
+
+/** Sets the zone to pre-generate; installs Chunky first if needed (server stopped). */
+export function useSetPregen(serverId: string) {
+  return usePregenMutation(serverId, (radius: number) =>
+    sendJson<Pregen>("PUT", `/api/v1/servers/${serverId}/pregen`, { radius_blocks: radius }),
+  );
+}
+
+export function usePausePregen(serverId: string) {
+  return usePregenMutation(serverId, () => sendJson<Pregen>("POST", `/api/v1/servers/${serverId}/pregen/pause`));
+}
+
+export function useResumePregen(serverId: string) {
+  return usePregenMutation(serverId, () => sendJson<Pregen>("POST", `/api/v1/servers/${serverId}/pregen/resume`));
+}
+
 export type ServerAction = "start" | "stop" | "restart";
 
 /** Replaces one server in the cached list, then refreshes it from the backend. */
