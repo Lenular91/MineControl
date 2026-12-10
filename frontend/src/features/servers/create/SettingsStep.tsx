@@ -3,7 +3,6 @@ import { useId } from "react";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  MAX_MOTD,
   MAX_NAME,
   MAX_PLAYERS,
   MAX_PORT,
@@ -17,6 +16,7 @@ import {
   type SettingsErrors,
   type SettingsField,
 } from "@/features/servers/create/form";
+import { MotdEditor } from "@/features/servers/identity/MotdEditor";
 import { formatMegabytes } from "@/lib/format";
 import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_HINTS, JVM_PROFILE_LABELS } from "@/lib/labels";
 
@@ -56,9 +56,11 @@ interface SettingsStepProps {
   systemMemoryMb: number;
   onChange: (changes: Partial<ServerForm>) => void;
   onBlur: (field: SettingsField) => void;
+  /** The server's icon, shown in the MOTD's preview. */
+  iconUrl?: string | null | undefined;
 }
 
-export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, onBlur }: SettingsStepProps) {
+export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, onBlur, iconUrl }: SettingsStepProps) {
   const error = (field: SettingsField) => (shown.has(field) ? errors[field] : undefined);
   const number = (field: "memoryMinMb" | "memoryMaxMb" | "port" | "maxPlayers") => ({
     type: "number",
@@ -176,16 +178,18 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
       <Field
         label="Message d'accueil (MOTD)"
         error={error("motd")}
-        hint="Affiché dans la liste des serveurs du jeu."
+        hint="Affiché sous le nom du serveur dans la liste Multijoueur du jeu."
         className="sm:col-span-2"
       >
         {(props) => (
-          <Input
-            {...props}
+          <MotdEditor
+            inputProps={props}
             value={form.motd}
-            maxLength={MAX_MOTD}
-            onChange={(event) => {
-              onChange({ motd: event.target.value });
+            serverName={form.name}
+            maxPlayers={form.maxPlayers}
+            iconUrl={iconUrl}
+            onChange={(motd) => {
+              onChange({ motd });
             }}
             onBlur={() => {
               onBlur("motd");

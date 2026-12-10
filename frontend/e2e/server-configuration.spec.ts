@@ -167,3 +167,17 @@ test("the Java options can be set back to standard", async ({ page }) => {
   expect(mocks.patches).toEqual([{ jvm_profile: "standard" }]);
   await expect(page.getByText("25 · options standard")).toBeVisible();
 });
+
+test("the MOTD is edited with & codes and saved with Minecraft's", async ({ page }) => {
+  const mocks = await open(page, { ...SERVER, motd: "§6Or\n§aVert" });
+  const configuration = form(page);
+
+  await expect(configuration.getByLabel("Ligne 1 du message")).toHaveValue("&6Or");
+  await expect(configuration.getByLabel("Ligne 2 du message")).toHaveValue("&aVert");
+  await expect(configuration.getByText("Aucun changement.")).toBeVisible();
+  await configuration.getByLabel("Ligne 2 du message").fill("&bBleu");
+  await configuration.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(configuration.getByRole("status")).toContainText("Configuration enregistrée");
+  expect(mocks.patches).toEqual([{ motd: "§6Or\n§bBleu" }]);
+});

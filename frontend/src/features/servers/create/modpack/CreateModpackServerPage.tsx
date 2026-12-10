@@ -23,6 +23,7 @@ import { ModpackCatalog } from "@/features/servers/create/modpack/ModpackCatalog
 import { ModpackImport } from "@/features/servers/create/modpack/ModpackImport";
 import { ModpackSummary } from "@/features/servers/create/modpack/ModpackSummary";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
+import { toSection } from "@/lib/motd";
 import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import {
   MEMORY_STEP_MB,
@@ -152,7 +153,7 @@ function Wizard({ context }: { context: Context }) {
           max_players: form.maxPlayers,
           gamemode: form.gamemode,
           difficulty: form.difficulty,
-          motd: form.motd,
+          motd: toSection(form.motd),
           jvm_profile: form.jvmProfile,
           accept_eula: form.acceptEula,
         },

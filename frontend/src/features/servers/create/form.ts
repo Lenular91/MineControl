@@ -7,6 +7,7 @@ import type {
   ServerUpdate,
 } from "@/api/queries";
 import type { components } from "@/api/schema";
+import { MOTD_LINES, fromSection, toSection } from "@/lib/motd";
 
 type Schemas = components["schemas"];
 export type Software = Schemas["ServerSoftware"];
@@ -21,7 +22,7 @@ export const MAX_PORT = 65535;
 export const DEFAULT_PORT = 25565;
 export const MAX_PLAYERS = 1000;
 export const MAX_NAME = 64;
-export const MAX_MOTD = 150;
+export const MAX_MOTD = 256; // with Minecraft's codes (ADR 0040)
 export const MEMORY_STEP_MB = 512;
 export const EULA_URL = "https://aka.ms/MinecraftEULA";
 
@@ -130,7 +131,8 @@ export function validateSettings(form: ServerForm, context: Context): SettingsEr
   if (!between(form.maxPlayers, 1, MAX_PLAYERS)) {
     errors.maxPlayers = `Entre 1 et ${String(MAX_PLAYERS)}.`;
   }
-  if (form.motd.length > MAX_MOTD) errors.motd = `${String(MAX_MOTD)} caractères maximum.`;
+  if (form.motd.split("\n").length > MOTD_LINES) errors.motd = "2 lignes maximum.";
+  else if (toSection(form.motd).length > MAX_MOTD) errors.motd = `${String(MAX_MOTD)} caractères maximum, codes compris.`;
   return errors;
 }
 
@@ -235,7 +237,7 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     max_players: form.maxPlayers,
     gamemode: form.gamemode,
     difficulty: form.difficulty,
-    motd: form.motd,
+    motd: toSection(form.motd),
     jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
@@ -256,7 +258,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     maxPlayers: server.max_players,
     gamemode: server.gamemode,
     difficulty: server.difficulty,
-    motd: server.motd,
+    motd: fromSection(server.motd), // edited with « & » codes
     jvmProfile: server.jvm_profile,
     acceptEula: server.eula_accepted_at !== null,
     fabricApi: false, // only offered at creation
@@ -275,7 +277,7 @@ export function toUpdate(form: ServerForm, server: ServerItem): ServerUpdate {
     max_players: form.maxPlayers,
     gamemode: form.gamemode,
     difficulty: form.difficulty,
-    motd: form.motd,
+    motd: toSection(form.motd),
     jvm_profile: form.jvmProfile,
   };
   const current: Record<string, unknown> = { ...server };

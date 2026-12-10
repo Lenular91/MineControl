@@ -147,3 +147,8 @@ export function centerMotd(text: string): string {
     })
     .join("\n");
 }
+
+/** Lines (from 1) wider than the list, which Minecraft cuts. */
+export function tooWideLines(motd: string): number[] {
+  return motd.split("\n").flatMap((line, index) => (lineWidth(line) > MOTD_WIDTH ? [index + 1] : []));
+}
