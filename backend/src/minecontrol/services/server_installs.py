@@ -72,6 +72,7 @@ from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.neoforge_install import install_neoforge
 from minecontrol.services.performance_mods import (
     PerformanceResult,
+    addon_rows,
     install_performance_mods,
     mods_for,
 )
@@ -679,22 +680,7 @@ class ServerInstaller:
     def _record_performance(
         session: Session, server: Server, minecraft_version: str, result: PerformanceResult
     ) -> None:
-        for item in result.installed:
-            file = item.file
-            session.add(
-                InstalledPlugin(
-                    server_id=server.id,
-                    source=PluginSource.MODRINTH,
-                    project_id=item.project_id,
-                    project_name=item.name[:MAX_PROJECT_NAME],
-                    version_id=item.version.version_id[:MAX_VERSION_TEXT],
-                    version_name=item.version.name[:MAX_VERSION_TEXT],
-                    file_name=item.file_name,
-                    size_bytes=file.size,
-                    algorithm=file.algorithm,
-                    digest=file.digest,
-                )
-            )
+        session.add_all(addon_rows(server.id, result))
         events = EventService(session)
         if result.installed or result.missing:
             installed = ", ".join(item.name for item in result.installed) or "aucun"

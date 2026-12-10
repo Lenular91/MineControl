@@ -17,6 +17,7 @@ from minecontrol.api.v1 import (
     mods,
     players,
     plugins,
+    pregen,
     properties,
     recommendations,
     remote,
@@ -56,5 +57,6 @@ router.include_router(backups.router)
 router.include_router(friends.router)
 router.include_router(stats.router)
 router.include_router(datapacks.router)
+router.include_router(pregen.router)
 router.include_router(catalog.router)
 router.include_router(java.router)

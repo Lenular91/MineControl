@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx2
 
-from minecontrol.db.models import PluginSource, ServerSoftware
+from minecontrol.db.models import InstalledPlugin, PluginSource, ServerSoftware
 from minecontrol.services.downloads import (
     DownloadCancelledError,
     ExpectedFile,
@@ -46,7 +46,13 @@ from minecontrol.services.plugin_catalog import (
     CatalogVersion,
     PluginCatalog,
 )
-from minecontrol.services.plugins import DISABLED_SUFFIX, PAPER_PLUGINS, AddonKind
+from minecontrol.services.plugins import (
+    DISABLED_SUFFIX,
+    MAX_PROJECT_NAME,
+    MAX_VERSION_TEXT,
+    PAPER_PLUGINS,
+    AddonKind,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +158,25 @@ class PerformanceResult:
     installed: list[PerformanceInstall] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)  # no version for this game version
     failed: list[str] = field(default_factory=list)  # download, check or catalogue failed
+
+
+def addon_rows(server_id: str, result: PerformanceResult) -> list[InstalledPlugin]:
+    """What was installed, remembered like a mod from the catalogue."""
+    return [
+        InstalledPlugin(
+            server_id=server_id,
+            source=PluginSource.MODRINTH,
+            project_id=item.project_id,
+            project_name=item.name[:MAX_PROJECT_NAME],
+            version_id=item.version.version_id[:MAX_VERSION_TEXT],
+            version_name=item.version.name[:MAX_VERSION_TEXT],
+            file_name=item.file_name,
+            size_bytes=item.file.size,
+            algorithm=item.file.algorithm,
+            digest=item.file.digest,
+        )
+        for item in result.installed
+    ]
 
 
 class _NoVersionError(Exception):
