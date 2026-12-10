@@ -85,6 +85,17 @@ génération du monde sont signalés : ils ne touchent que les zones jamais
 explorées et demandent un redémarrage. Installés avant le premier démarrage,
 ils s'appliquent à tout le monde.
 
+## Changer de PC
+
+Sur l'ancien PC, ouvrez le serveur puis « Exporter » : MineControl fait une
+sauvegarde fraîche (même serveur lancé) et prépare un fichier
+`.minecontrol.zip` avec le monde, les réglages, toutes les sauvegardes et
+l'historique des statistiques. Sur le nouveau PC, « Importer un serveur »
+dans la liste des serveurs : le fichier est vérifié, le serveur recréé et
+installé, puis son monde remis en place. Si le nom ou le port est déjà pris,
+ou si le PC a moins de mémoire, MineControl l'ajuste et vous le dit.
+Acceptez ensuite le CLUF Minecraft avant le premier démarrage.
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)

@@ -125,6 +125,10 @@ start.cmd                    lancement utilisateur
 | `GET`, `PUT /state`, `DELETE /api/v1/servers/{id}/datapacks` | datapacks du monde (`.zip` et dossiers, actifs ou non), `world_exists`, `pending` (changements à appliquer) ; 422 `datapacks_not_supported` avant la 1.13 ([ADR 0034](adr/0034-datapacks.md)) |
 | `GET /datapacks/catalog`, `GET /datapacks/catalog/{projet}/versions`, `POST /datapacks/install`, `GET /datapacks/updates`, `POST /datapacks/update` | comme les mods, chargeur Modrinth `datapack`, fichier `.zip` ; `worldgen` sur chaque projet |
 | `POST /api/v1/servers/{id}/datapacks/reload` | envoie `reload` au serveur lancé ; 409 `datapacks_need_restart` si la génération du monde a changé |
+| `POST`, `GET /api/v1/servers/{id}/export` | export en arrière-plan (202) : sauvegarde fraîche puis fichier ; dernier export ou `null` (409 `export_running`, `backup_running`) ([ADR 0035](adr/0035-export-import-serveur.md)) |
+| `GET /api/v1/servers/{id}/export/file` | le `.minecontrol.zip` (409 `export_not_ready`) |
+| `POST /api/v1/servers/import?size=` | envoi du fichier (corps brut, via `cache/uploads`), import en arrière-plan (202 ; 422 `insufficient_disk_space`) |
+| `GET /api/v1/servers/import/{import}` | avancement : `checking`, `installing`, `restoring`, `done` ou `failed`, ajustements, nouveau serveur (404 `import_not_found`) |
 | `GET /api/v1/modpacks/catalog?query=&loader=&offset=&sort=` | modpacks Fabric, NeoForge et Forge de Modrinth (ou d'un `loader`), sans ceux réservés aux joueurs ; `loaders` de chaque projet ([ADR 0025](adr/0025-modpacks-modrinth.md), [ADR 0028](adr/0028-modpacks-neoforge-et-forge.md)) |
 | `GET /api/v1/modpacks/catalog/{projet}/versions?loader=` | versions d'un modpack, avec leurs `loaders` ; `installable` : `.mrpack` vérifiable sur `cdn.modrinth.com` |
 | `POST /api/v1/modpacks/catalog/{projet}/versions/{version}/download` | télécharge la version (sha512), la lit et montre ce qu'elle contient |
@@ -265,6 +269,9 @@ fermeture du client HTTP.
 | `services/datapacks.py` | `DatapackManager` : datapacks du monde, désactivation (`.zip.disabled` ou `datapacks-disabled/`), suppression, génération repérée ([ADR 0034](adr/0034-datapacks.md)) |
 | `services/datapack_installer.py` | `DatapackInstaller` : installation et mise à jour vérifiées depuis Modrinth, table `installed_datapacks` |
 | `services/datapack_changes.py` | `DatapackChanges` : changements à appliquer par `reload`, effacés au démarrage |
+| `services/server_package.py` | format `.minecontrol.zip` : écriture, lecture vérifiée (noms attendus seulement), extraction d'une sauvegarde avec son sha256 ([ADR 0035](adr/0035-export-import-serveur.md)) |
+| `services/server_export.py` | `ServerExporter` : sauvegarde fraîche par `BackupManager` puis fichier dans `cache/exports`, gardé 24 h |
+| `services/server_import.py` | `ServerImporter` : vérifications, création ajustée (nom, port, mémoire), installation, sauvegardes et restauration ; rien ne reste après un échec |
 | `api/console_ws.py` | WebSocket de la console : instantané, lignes regroupées (100 ms, 500 au plus), reprise ([ADR 0015](adr/0015-console-temps-reel.md)) |
 
 Les processus en marche ne sont connus que du backend, en mémoire (un seul
@@ -337,6 +344,8 @@ MineControl/
                               monde et fichiers créés par Minecraft
   cache/                      catalogue Mojang, Paper et Adoptium (JSON, régénérable)
   cache/uploads/              envois, plugins et modpacks en cours de téléchargement (vidé au démarrage)
+  cache/exports/              serveurs exportés, gardés 24 h (vidé au démarrage)
+  cache/imports/              sauvegardes d'un import vérifiées, avant leur serveur (vidé au démarrage)
   cache/installers/           installateur NeoForge ou Forge, le temps de son exécution
   runtimes/<id>/              Java Temurin installés par MineControl
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)

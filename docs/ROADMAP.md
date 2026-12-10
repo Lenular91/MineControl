@@ -192,4 +192,11 @@
   - [x] 3. API et « Appliquer maintenant » (`reload`)
   - [x] 4. Onglet « Datapacks » sur tous les serveurs
   - [x] 5. Essai réel, documentation et ADR 0034
+- [x] **Phase 28 : Exporter et importer un serveur** (branche `phase-28/server-transfer`) ([ADR 0035](adr/0035-export-import-serveur.md))
+  - [x] 1. Format du fichier `.minecontrol.zip`
+  - [x] 2. Export : sauvegarde fraîche puis fichier
+  - [x] 3. Import : vérifications, création, installation, restauration
+  - [x] 4. API d'export et d'import
+  - [x] 5. Interface : « Exporter » et « Importer un serveur »
+  - [x] 6. Essai réel, documentation et ADR 0035
 - [ ] Plus tard : Forge avant 1.13
