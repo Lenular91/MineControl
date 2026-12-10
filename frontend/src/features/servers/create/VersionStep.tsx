@@ -1,7 +1,13 @@
 import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 
-import { useCatalogVersion, type Catalog, type CatalogVersion, type CatalogVersionDetail } from "@/api/queries";
+import {
+  useCatalogVersion,
+  usePerformanceAvailability,
+  type Catalog,
+  type CatalogVersion,
+  type CatalogVersionDetail,
+} from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
@@ -10,8 +16,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { filterVersions, type ChannelFilter } from "@/features/catalog/filters";
 import { JavaStatus } from "@/features/servers/create/JavaStatus";
 import {
+  availableMods,
+  canOptimize,
   javaFor,
   javaNeededToInstall,
+  joinNames,
   unavailableReason,
   type ServerForm,
   type Software,
@@ -161,6 +170,7 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
             );
           })}
         </div>
+        {form.software !== "paper" && <OptimizedOption form={form} onChange={onChange} />}
         {form.software === "fabric" && (
           <div className="space-y-1 rounded-lg border p-3">
             <Label className="items-start leading-normal font-normal">
@@ -183,6 +193,42 @@ export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
       </fieldset>
 
       <VersionCheck form={form} />
+    </div>
+  );
+}
+
+/** « Serveur optimisé » (ADR 0038): the performance mods the server would get, or why none. */
+function OptimizedOption({ form, onChange }: Omit<VersionStepProps, "catalog">) {
+  const availability = usePerformanceAvailability(form.software, form.minecraftVersion);
+  const data = availability.data;
+  const possible = canOptimize(form.software, data);
+  const names = availableMods(data);
+  let text: string;
+  if (availability.isPending) text = "Recherche des mods de performance…";
+  else if (!possible)
+    text = `Aucun mod de performance n'existe encore pour ${form.minecraftVersion} : le serveur sera ${SOFTWARE_LABELS[form.software]} standard.`;
+  else if (!data?.reachable) text = "Liste vérifiée à l'installation.";
+  else text = `Installe ${joinNames(names)} : le serveur est plus fluide et consomme moins de mémoire.`;
+  return (
+    <div className="space-y-1 rounded-lg border p-3">
+      <Label className={cn("items-start leading-normal font-normal", !possible && "opacity-60")}>
+        <input
+          type="checkbox"
+          className="mt-1 accent-primary"
+          checked={possible && form.optimized}
+          disabled={!possible}
+          onChange={(event) => {
+            onChange({ optimized: event.target.checked });
+          }}
+        />
+        <span>Serveur optimisé (recommandé)</span>
+      </Label>
+      <p className="pl-6 text-xs text-muted-foreground">{text}</p>
+      {possible && form.software === "vanilla" && (
+        <p className="pl-6 text-xs text-muted-foreground">
+          Le serveur tourne sur Fabric ; vos amis se connectent avec le launcher officiel, sans rien installer.
+        </p>
+      )}
     </div>
   );
 }

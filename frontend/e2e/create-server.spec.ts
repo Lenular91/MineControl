@@ -139,6 +139,11 @@ async function mockBackend(page: Page, options: { createError?: unknown } = {}):
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
     return route.fulfill({ json: detail(id, mocks.javaInstalled) });
   });
+  await page.route("**/api/v1/catalog/performance?**", (route) =>
+    route.fulfill({
+      json: { loader: "fabric", mods: [{ project_id: "gvQqBUqZ", name: "Lithium", available: true }], reachable: true },
+    }),
+  );
   await page.route("**/api/v1/system", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { memory: Record<string, number> };
@@ -239,6 +244,7 @@ test("creates a server through the three steps", async ({ page }) => {
       jvm_profile: "optimized",
       accept_eula: true,
       fabric_api: false, // only for Fabric
+      optimized: true, // checked by default
     },
   ]);
   await page.getByRole("link", { name: "Voir mes serveurs" }).click();

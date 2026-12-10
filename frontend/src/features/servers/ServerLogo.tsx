@@ -17,7 +17,8 @@ const FILES: Record<Exclude<ServerItem["software"], "vanilla">, { src: string; p
  */
 export function ServerLogo({ server, className }: { server: ServerItem; className?: string }) {
   const running = server.status === "running";
-  const software = server.software;
+  // A Vanilla optimisé runs on Fabric but is Vanilla for its players (ADR 0038).
+  const software = server.vanilla_optimized ? "vanilla" : server.software;
   return (
     <span
       data-logo={software}

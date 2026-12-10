@@ -1,4 +1,11 @@
-import type { CatalogVersionDetail, JavaRequirement, ServerCreate, ServerItem, ServerUpdate } from "@/api/queries";
+import type {
+  CatalogVersionDetail,
+  JavaRequirement,
+  PerformanceAvailability,
+  ServerCreate,
+  ServerItem,
+  ServerUpdate,
+} from "@/api/queries";
 import type { components } from "@/api/schema";
 
 type Schemas = components["schemas"];
@@ -33,6 +40,8 @@ export interface ServerForm {
   acceptEula: boolean;
   /** Fabric only: install Fabric API with the server. */
   fabricApi: boolean;
+  /** Performance mods and smoother settings (ADR 0038); not for Paper. */
+  optimized: boolean;
 }
 
 export type SettingsField =
@@ -75,6 +84,7 @@ export function initialForm(version: string, context: Context): ServerForm {
     jvmProfile: "optimized",
     acceptEula: false, // never accepted on the user's behalf
     fabricApi: true, // most Fabric mods need it
+    optimized: true, // the players install nothing: every mod is optional for them
   };
 }
 
@@ -184,7 +194,29 @@ export function unavailableReason(detail: CatalogVersionDetail, software: Softwa
   }
 }
 
-export function toRequest(form: ServerForm): ServerCreate {
+/** The mods the catalogue says exist for the software and version. */
+export function availableMods(availability: PerformanceAvailability | undefined): string[] {
+  return availability?.mods.filter((mod) => mod.available).map((mod) => mod.name) ?? [];
+}
+
+/**
+ * Whether « Serveur optimisé » applies: never for Paper; not when the catalogue
+ * says there is nothing to install. Unknown (loading, Modrinth unreachable):
+ * yes, the list is checked at install.
+ */
+export function canOptimize(software: Software, availability: PerformanceAvailability | undefined): boolean {
+  if (software === "paper") return false;
+  if (!availability?.reachable) return true;
+  return availability.loader !== null && availableMods(availability).length > 0;
+}
+
+/** « Lithium, FerriteCore et ModernFix ». */
+export function joinNames(names: readonly string[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1] ?? ""}`;
+}
+
+export function toRequest(form: ServerForm, optimizable = form.software !== "paper"): ServerCreate {
   return {
     name: form.name.trim(),
     software: form.software,
@@ -199,7 +231,7 @@ export function toRequest(form: ServerForm): ServerCreate {
     jvm_profile: form.jvmProfile,
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
-    optimized: false,
+    optimized: form.optimized && optimizable,
   };
 }
 
@@ -219,6 +251,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     jvmProfile: server.jvm_profile,
     acceptEula: server.eula_accepted_at !== null,
     fabricApi: false, // only offered at creation
+    optimized: false, // only offered at creation
   };
 }
 

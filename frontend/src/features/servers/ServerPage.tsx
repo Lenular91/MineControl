@@ -24,7 +24,7 @@ import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
 import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
-import { SOFTWARE_LABELS } from "@/lib/labels";
+import { softwareLabel } from "@/lib/labels";
 
 /** The server's sections, one at a time; only the open one loads its data. */
 function ServerTabs({ server }: { server: ServerItem }) {
@@ -141,7 +141,7 @@ export function ServerPage() {
         title={server.name}
         badge={<ServerStatusBadge server={server} />}
         icon={<ServerLogo server={server} className="size-11" />}
-        description={`${SOFTWARE_LABELS[server.software]} ${server.minecraft_version} · port ${String(server.port)}`}
+        description={`${softwareLabel(server)} ${server.minecraft_version} · port ${String(server.port)}`}
         back={BACK}
       />
       {/* Small screens: the state and its actions first, then the figures. */}
