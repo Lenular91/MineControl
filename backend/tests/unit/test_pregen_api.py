@@ -94,6 +94,29 @@ def test_chunky_unavailable(client: TestClient, setup: Setup, created: Any) -> N
     assert client.get(_url(server_id)).json()["state"] is None
 
 
+def test_chunky_not_released(client: TestClient, setup: Setup, created: Any) -> None:
+    created.documents[f"/v2/project/{CHUNKY.project_id}/version"] = []  # none for this version
+    server_id = _server(client, "fabric")
+
+    assert client.get(_url(server_id)).json()["released"] is False
+    response = client.put(_url(server_id), json={"radius_blocks": 2000})
+
+    assert (response.status_code, _code(response)) == (422, "chunky_not_released")
+
+
+def test_chunky_released(client: TestClient, setup: Setup, chunky: Any) -> None:
+    server_id = _server(client, "fabric")
+
+    assert client.get(_url(server_id)).json()["released"] is True
+
+
+def test_released_not_asked_once_installed(client: TestClient, setup: Setup, chunky: Any) -> None:
+    server_id = _server(client, "fabric")
+    client.put(_url(server_id), json={"radius_blocks": 2000})
+
+    assert client.get(_url(server_id)).json()["released"] is None
+
+
 def test_pause_and_resume(client: TestClient, setup: Setup, chunky: Any) -> None:
     server_id = _server(client, "fabric")
     response = client.post(_url(server_id, "/pause"))

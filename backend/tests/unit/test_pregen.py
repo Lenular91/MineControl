@@ -71,6 +71,29 @@ def test_parse_french_locale() -> None:
     assert (progress.chunks, progress.percent) == (2823, 4.48)
 
 
+def test_parse_system_chat() -> None:
+    """Minecraft 26.x prefixes the messages of commands with « System chat: »."""
+    line = (
+        "[16:28:11] [Server thread/INFO]: System chat: [Chunky] Task running for "
+        "minecraft:overworld. Processed: 8541 chunks (13,56%), ETA: 0:04:29, Rate: 201,9 cps"
+    )
+
+    progress = parse_chunky(line)
+
+    assert progress is not None
+    assert (progress.chunks, progress.percent) == (8541, 13.56)
+
+
+def test_parse_system_chat_from_a_thread() -> None:
+    progress = parse_chunky(
+        "[16:30:00] [Chunky-minecraft:overworld Thread/INFO]: System chat: [Chunky] Task "
+        "finished for minecraft:overworld. Processed: 63001 chunks (100,00%), Total time: 0:05:00"
+    )
+
+    assert progress is not None
+    assert progress.finished
+
+
 def test_parse_french_thousands() -> None:
     progress = parse_chunky(
         "[Chunky] Task finished for minecraft:overworld. Processed: 63\u202f001 chunks (100,00%)"

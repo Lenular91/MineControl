@@ -38,6 +38,7 @@ from minecontrol.services.errors import (
     UnavailableError,
 )
 from minecontrol.services.events import EventService
+from minecontrol.services.fabric_api import choose
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
 from minecontrol.services.performance_mods import CHUNKY, addon_rows, install_addons
 from minecontrol.services.plugin_catalog import PluginCatalog
@@ -56,9 +57,11 @@ DEFAULT_RADIUS = 2000
 BYTES_PER_CHUNK = 12 * 1024  # a generated chunk on disk: ~12.5 KB measured on 1.21.4
 
 # "[...]: [Chunky] Task running for minecraft:overworld. Processed: 1,234 chunks (12.34%), ..."
+# Minecraft 26.x writes « System chat: » before a command's message.
 # Only the server's own line: a chat message ("<Bob> [Chunky] ...") does not match.
 _PROGRESS = re.compile(
-    r"^(?:\[[^\]]*\] ?)*(?:: )?\[Chunky\] Task (?P<kind>running|finished) for \S+\. "
+    r"^(?:\[[^\]]*\] ?)*(?:: )?(?:System chat: )?"
+    r"\[Chunky\] Task (?P<kind>running|finished) for \S+\. "
     r"Processed: (?P<chunks>\d[\d,.\u00a0\u202f]*) chunks \((?P<percent>[\d.,]+)%\)"
 )
 # Chunky formats numbers in the server's locale: « 63 001 » and « 4,48 » in French.
@@ -401,6 +404,19 @@ def chunky_installed(session: Session, server_id: str) -> bool:
     )
 
 
+def chunky_released(catalog: PluginCatalog, minecraft_version: str) -> bool | None:
+    """Whether Chunky has a version for this game version; None: Modrinth could
+    not be asked."""
+    try:
+        versions = catalog.versions(PluginSource.MODRINTH, CHUNKY.project_id, minecraft_version)
+    except UnavailableError:
+        return None
+    except ServiceError as exc:
+        logger.warning("No versions for Chunky: %s", exc.code)
+        return False
+    return choose(versions) is not None
+
+
 def install_chunky(
     session: Session,
     server: Server,
@@ -435,6 +451,11 @@ def install_chunky(
     session.add_all(addon_rows(server.id, result))
     if not any(item.project_id == CHUNKY.project_id for item in result.installed):
         session.commit()  # a dependency that did install stays remembered
+        if CHUNKY.name in result.missing:
+            raise RuleViolationError(
+                "chunky_not_released",
+                f"Chunky has no version for Minecraft {server.minecraft_version} yet.",
+            )
         raise UnavailableError(
             "chunky_unavailable",
             f"Chunky could not be installed for {server.software.value} "

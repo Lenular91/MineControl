@@ -3660,6 +3660,11 @@ export interface components {
              */
             installed: boolean;
             /**
+             * Released
+             * @description Chunky has a version for the server's game version; asked only while it is not installed (null then, or when Modrinth could not be asked)
+             */
+            released: boolean | null;
+            /**
              * Radius Blocks
              * @description null: not enabled
              */
@@ -11980,7 +11985,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_radius, pregen_not_supported */
+            /** @description invalid_radius, pregen_not_supported, chunky_not_released */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -29,9 +29,10 @@ function gigabytes(bytes: number): string {
 }
 
 /** Chunky missing: installed by the backend, the server stopped like any mod install. */
-function TurnOn({ server, installed }: { server: ServerItem; installed: boolean }) {
+function TurnOn({ server, pregen }: { server: ServerItem; pregen: Pregen }) {
   const set = useSetPregen(server.id);
-  const blocked = !installed && server.running;
+  const unreleased = !pregen.installed && pregen.released === false;
+  const blocked = unreleased || (!pregen.installed && server.running);
   return (
     <div className="space-y-2">
       <p>
@@ -49,7 +50,14 @@ function TurnOn({ server, installed }: { server: ServerItem; installed: boolean 
         <MapIcon />
         Activer la pré-génération
       </Button>
-      {blocked && <p className="text-xs">Arrêtez le serveur pour installer Chunky.</p>}
+      {unreleased ? (
+        <p className="text-xs">
+          Chunky n'existe pas encore pour Minecraft {server.minecraft_version} : le bouton fonctionnera dès qu'une
+          version sera publiée.
+        </p>
+      ) : (
+        blocked && <p className="text-xs">Arrêtez le serveur pour installer Chunky.</p>
+      )}
       {set.isError && <ErrorState title="Pré-génération non activée" error={set.error} />}
     </div>
   );
@@ -137,7 +145,7 @@ export function PregenCard({ server }: { server: ServerItem }) {
           ) : pregen.data.installed && pregen.data.state !== null ? (
             <Progressing server={server} pregen={pregen.data} />
           ) : (
-            <TurnOn server={server} installed={pregen.data.installed} />
+            <TurnOn server={server} pregen={pregen.data} />
           ))}
       </CardContent>
     </Card>

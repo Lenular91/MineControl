@@ -436,11 +436,13 @@ class ServerInstaller:
             if session.get(WorldPregen, server.id) is None:
                 session.add(WorldPregen(server_id=server.id, radius_blocks=DEFAULT_RADIUS))
             return
+        message = (
+            f"Chunky n'existe pas encore pour Minecraft {server.minecraft_version}"
+            if isinstance(result, PerformanceResult) and CHUNKY.name in result.missing
+            else "Chunky n'a pas pu être installé, pas de pré-génération"
+        )
         EventService(session).record(
-            EventLevel.WARNING,
-            "pregen.chunky_failed",
-            f"« {server.name} » : Chunky n'a pas pu être installé, pas de pré-génération",
-            server,
+            EventLevel.WARNING, "pregen.chunky_failed", f"« {server.name} » : {message}", server
         )
 
     def _prepares(self, session: Session, server: Server, java_major: int) -> bool:

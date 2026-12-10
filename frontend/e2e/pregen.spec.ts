@@ -209,6 +209,7 @@ test("the world's preparation can be skipped", async ({ page }) => {
 interface PregenBody {
   available: boolean;
   installed: boolean;
+  released: boolean | null;
   radius_blocks: number | null;
   chunks: number;
   percent: number;
@@ -220,6 +221,7 @@ interface PregenBody {
 const RUNNING: PregenBody = {
   available: true,
   installed: true,
+  released: null,
   radius_blocks: 2000,
   chunks: 12_345,
   percent: 19.6,
@@ -315,6 +317,22 @@ test("a server without Chunky can turn it on, stopped only", async ({ page }) =>
   expect(calls).toEqual([{ method: "PUT", path: `/api/v1/servers/${ID}/pregen`, body: { radius_blocks: 2000 } }]);
 });
 
+test("no Chunky yet for the version: the button waits", async ({ page }) => {
+  const off: PregenBody = {
+    ...RUNNING,
+    installed: false,
+    released: false,
+    radius_blocks: null,
+    state: null,
+    estimated_bytes: null,
+  };
+  await mockServerPage(page, off);
+  await page.goto(`/servers/${ID}`);
+
+  await expect(card(page).getByRole("button", { name: "Activer la pré-génération" })).toBeDisabled();
+  await expect(card(page).getByText(/Chunky n'existe pas encore pour Minecraft 26\.3/)).toBeVisible();
+});
+
 test("turning it on waits for the server to stop", async ({ page }) => {
   const off: PregenBody = { ...RUNNING, installed: false, radius_blocks: null, state: null, estimated_bytes: null };
   await mockServerPage(page, off, { running: true, status: "running" });
@@ -328,6 +346,7 @@ test("plain Vanilla explains why there is none", async ({ page }) => {
   const none: PregenBody = {
     available: false,
     installed: false,
+    released: null,
     radius_blocks: null,
     chunks: 0,
     percent: 0,
