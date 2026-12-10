@@ -142,7 +142,7 @@ def write_icon(png: Path, ico: Path) -> None:
     from PIL import Image
 
     with Image.open(png) as image:
-        image.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64)])
+        image.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
 
 
 def build_app_folder(repo: Path, out: Path) -> Path:

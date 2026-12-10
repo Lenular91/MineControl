@@ -482,7 +482,7 @@ pointent hors du dossier autorisé.
   daltonisme) ; ajouter une série demande de relancer la validation.
   Composants communs : `PageHeader`, `Notice`, `ConfirmDialog` (toute action
   destructrice), `Toaster` et `notify` (ce qui se termine en arrière-plan,
-  jamais les erreurs), `ServerBlock`. Sur un téléphone, la navigation est un
+  jamais les erreurs), `ServerLogo` et `MineControlLogo` ([ADR 0036](adr/0036-logos.md)). Sur un téléphone, la navigation est un
   tiroir. La vitrine `/design` n'existe qu'en développement.
 - **Production** : une seule origine, car le backend sert `frontend/dist`
   ([ADR 0007](adr/0007-origine-unique-en-production.md)). En développement,

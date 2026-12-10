@@ -4,6 +4,8 @@
 - **Précise** : [ADR 0026](0026-serveurs-neoforge.md) (serveurs NeoForge),
   dont elle reprend le principe, et [ADR 0024](0024-serveurs-fabric-et-mods.md)
   (mods)
+- **Remplacée en partie par** : [ADR 0036](0036-logos.md) (logo officiel
+  de Forge au lieu du bloc « acier trempé »)
 
 ## Contexte
 

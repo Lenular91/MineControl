@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { serverTotals, type ServerTotals } from "@/features/dashboard/serverTotals";
-import { ServerBlock } from "@/features/servers/ServerBlock";
+import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatBytes, formatPercent } from "@/lib/format";
 
@@ -72,7 +72,7 @@ function Instances({ servers }: { servers: ServerItem[] }) {
     <ul className="divide-y" aria-label="État des serveurs">
       {servers.map((server) => (
         <li key={server.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-          <ServerBlock server={server} className="size-6" />
+          <ServerLogo server={server} className="size-6" />
           <div className="min-w-0 flex-1">
             <Link
               to={`/servers/${server.id}`}

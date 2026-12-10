@@ -20,7 +20,7 @@ import { ServerBackups } from "@/features/servers/backups/ServerBackups";
 import { ServerFiles } from "@/features/servers/files/ServerFiles";
 import { ServerSettings } from "@/features/servers/settings/ServerSettings";
 import { ServerStats } from "@/features/servers/stats/ServerStats";
-import { ServerBlock } from "@/features/servers/ServerBlock";
+import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
 import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
@@ -140,7 +140,7 @@ export function ServerPage() {
       <PageHeader
         title={server.name}
         badge={<ServerStatusBadge server={server} />}
-        icon={<ServerBlock server={server} className="size-11" />}
+        icon={<ServerLogo server={server} className="size-11" />}
         description={`${SOFTWARE_LABELS[server.software]} ${server.minecraft_version} · port ${String(server.port)}`}
         back={BACK}
       />

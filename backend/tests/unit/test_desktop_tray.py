@@ -58,7 +58,7 @@ def test_menu_labels_and_default() -> None:
         "Démarrer avec Windows",
         "Quitter",
     ]
-    assert load_image().size == (64, 64)
+    assert load_image().size == (256, 256)
 
 
 class FakeWindow:
