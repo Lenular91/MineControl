@@ -29,7 +29,7 @@ from sqlalchemy import Enum as SqlEnum
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
-from minecontrol.core.paths import DataLayout, resolve_within
+from minecontrol.core.paths import DataLayout, resolve_within, validate_component
 from minecontrol.db.database import Database
 from minecontrol.db.models import (
     MAX_SERVER_PORT,
@@ -137,6 +137,8 @@ def _columns(model: type[Any], data: object) -> dict[str, Any]:
                 value = datetime.fromisoformat(value)
             elif value is not None and isinstance(column.type, SqlEnum):
                 value = column.type.enum_class(value)  # type: ignore[misc]
+            elif key == "file_name":  # later joined to the server's folders
+                validate_component(value)
         except (TypeError, ValueError) as exc:
             raise _invalid(f"field {key!r} of catalog.json is not valid.") from exc
         values[key] = value

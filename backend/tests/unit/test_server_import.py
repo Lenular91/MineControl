@@ -1,5 +1,6 @@
 """Importing a server exported by MineControl (ADR 0035)."""
 
+import json
 import shutil
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from test_processes import World, until
 from test_server_create_api import VANILLA_URL, Setup
 from test_server_export import _backup, _export
+from test_server_package import _rewrite
 
 from minecontrol.db.models import (
     Backup,
@@ -258,4 +260,50 @@ def test_corrupted_backup_leaves_nothing(world: World, tmp_path: Path) -> None:
 
     assert job.phase is ImportPhase.FAILED
     assert job.error_code == "backup_corrupted"
+    _nothing_left(world, {server_id})
+
+
+@pytest.mark.parametrize(
+    ("table", "file_name"),
+    [("plugins", "../../evil.jar"), ("datapacks", "C:evil.zip"), ("plugins", "sub/evil.jar")],
+)
+def test_unsafe_file_names_are_refused(
+    world: World,
+    tmp_path: Path,
+    table: str,
+    file_name: str,
+) -> None:
+    server_id = world.server()
+    package = _package(world, server_id, tmp_path)
+    trapped = tmp_path / "trapped.minecontrol.zip"
+    row = {
+        "project_id": "p",
+        "project_name": "P",
+        "version_id": "v",
+        "version_name": "1",
+        "file_name": file_name,
+        "size_bytes": 1,
+        "installed_at": "2026-12-01T00:00:00+00:00",
+    }
+    row |= (
+        {"sha512": "a" * 128}
+        if table == "datapacks"
+        else {
+            "source": "modrinth",
+            "algorithm": "sha512",
+            "digest": "a" * 128,
+        }
+    )
+
+    def trap(entries: dict[str, bytes]) -> None:
+        catalog = json.loads(entries["catalog.json"])
+        catalog[table] = [row]
+        entries["catalog.json"] = json.dumps(catalog).encode()
+
+    _rewrite(package, trapped, trap)
+
+    job = _import(world, trapped)
+
+    assert job.phase is ImportPhase.FAILED
+    assert job.error_code == "export_file_invalid"
     _nothing_left(world, {server_id})
