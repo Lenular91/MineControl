@@ -21,7 +21,7 @@ MineControl runs on your PC and gives you a single place to host Minecraft
 Java servers for you and your friends: pick a version, click create, and
 MineControl downloads the server from its official source, checks it, finds
 the right Java and starts it. Then follow it live, manage players, back it up,
-add mods and share it with friends — no command line, no port forwarding
+add mods and share it with friends. No command line, no port forwarding
 guides.
 
 > The app itself is in French.
@@ -30,11 +30,11 @@ guides.
 
 | | |
 |---|---|
-| **Every server type** | Vanilla, Paper, Fabric, NeoForge and Forge, for every Minecraft version they support — releases, snapshots and old versions, told apart. |
+| **Every server type** | Vanilla, Paper, Fabric, NeoForge and Forge, for every Minecraft version they support. Releases, snapshots and old versions are told apart. |
 | **Verified downloads** | Official sources only, checked against published checksums. The right Java (Temurin) is installed in one click. |
 | **Live console** | Coloured output, search, commands with history. |
 | **Monitoring** | CPU, memory, players, uptime and TPS per server, charts of the last hour, crash diagnosis. |
-| **Players** | Whitelist, operators, bans, kicks — and player statistics with records and rankings. |
+| **Players** | Whitelist, operators, bans, kicks, and player statistics with records and rankings. |
 | **Backups** | Manual or scheduled, even while the server runs; verified restore. |
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
@@ -66,8 +66,8 @@ you ask to delete them.
 
 1. choose the software and the Minecraft version;
 2. set the name, memory, port, players, message and icon;
-3. read and accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) —
-   MineControl never accepts it for you;
+3. read and accept the [Minecraft EULA](https://aka.ms/MinecraftEULA)
+   (MineControl never accepts it for you);
 4. MineControl installs everything and the server is ready to start.
 
 <div align="center">

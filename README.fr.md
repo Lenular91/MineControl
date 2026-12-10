@@ -22,18 +22,18 @@ faut pour héberger des serveurs Minecraft Java, pour vous et vos amis :
 choisissez une version, cliquez sur « Créer », et MineControl télécharge le
 serveur depuis sa source officielle, le vérifie, trouve le bon Java et le
 démarre. Suivez-le ensuite en direct, gérez les joueurs, sauvegardez,
-ajoutez des mods et partagez-le avec vos amis — sans ligne de commande ni
+ajoutez des mods et partagez-le avec vos amis, sans ligne de commande ni
 tutoriel de redirection de ports.
 
 ## Fonctionnalités
 
 | | |
 |---|---|
-| **Tous les serveurs** | Vanilla, Paper, Fabric, NeoForge et Forge, pour toutes les versions de Minecraft qu'ils prennent en charge — versions stables, snapshots et anciennes versions, bien distinguées. |
+| **Tous les serveurs** | Vanilla, Paper, Fabric, NeoForge et Forge, pour toutes les versions de Minecraft qu'ils prennent en charge. Versions stables, snapshots et anciennes versions sont bien distinguées. |
 | **Téléchargements vérifiés** | Sources officielles uniquement, empreintes publiées contrôlées. Le bon Java (Temurin) s'installe en un clic. |
 | **Console en direct** | Sortie colorée, recherche, commandes avec historique. |
 | **Surveillance** | Processeur, mémoire, joueurs, durée et TPS de chaque serveur, graphiques de la dernière heure, diagnostic des plantages. |
-| **Joueurs** | Whitelist, opérateurs, bannissements, expulsions — et statistiques des joueurs avec records et classements. |
+| **Joueurs** | Whitelist, opérateurs, bannissements, expulsions, et statistiques des joueurs avec records et classements. |
 | **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
@@ -66,8 +66,8 @@ vous demandez de les effacer.
 
 1. choisissez le logiciel et la version de Minecraft ;
 2. réglez le nom, la mémoire, le port, les joueurs, le message et l'icône ;
-3. lisez et acceptez le [CLUF de Minecraft](https://aka.ms/MinecraftEULA) —
-   MineControl ne l'accepte jamais à votre place ;
+3. lisez et acceptez le [CLUF de Minecraft](https://aka.ms/MinecraftEULA)
+   (MineControl ne l'accepte jamais à votre place) ;
 4. MineControl installe tout, le serveur est prêt à démarrer.
 
 <div align="center">
