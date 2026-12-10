@@ -44,6 +44,16 @@ class FakeLifecycle:
     def send_internal(self, server_id: str, command: str) -> None:
         self.world.sent.append(command)
 
+    def start(self, server_id: str) -> StatusView:
+        self.world.sent.append("<start>")
+        self.world.statuses[server_id] = self.world.on_start
+        return self.status(server_id)
+
+    def stop(self, server_id: str) -> StatusView:
+        self.world.sent.append("<stop>")
+        self.world.statuses[server_id] = ServerStatus.STOPPED
+        return self.status(server_id)
+
 
 class World:
     def __init__(self, database: Database) -> None:
@@ -52,6 +62,7 @@ class World:
         self.players: dict[str, int | None] = {}
         self.sent: list[str] = []
         self.now = T0
+        self.on_start = ServerStatus.RUNNING  # what a start leads to
         self.controller = PregenController(
             database,
             lambda _session: FakeLifecycle(self),  # type: ignore[arg-type, return-value]

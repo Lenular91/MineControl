@@ -47,6 +47,7 @@ from minecontrol.db.models import (
     Server,
     ServerModpack,
     ServerSoftware,
+    WorldPregen,
 )
 from minecontrol.db.types import utc_now
 from minecontrol.services.downloads import DownloadCancelledError, rename_with_retry
@@ -71,13 +72,16 @@ from minecontrol.services.modpack_updates import apply_update, check_same_pack, 
 from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.neoforge_install import install_neoforge
 from minecontrol.services.performance_mods import (
+    CHUNKY,
     PerformanceResult,
     addon_rows,
+    install_addons,
     install_performance_mods,
     mods_for,
 )
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.plugins import MAX_PROJECT_NAME, MAX_VERSION_TEXT, SOFTWARE_NAMES
+from minecontrol.services.pregen import DEFAULT_RADIUS, pregen_available
 from minecontrol.services.server_files import ServerJarResolver, install_server_jar
 from minecontrol.services.server_properties import (
     OPTIMIZED_PROPERTIES,
@@ -142,21 +146,34 @@ class ServerInstaller:
         self._cancel: dict[str, threading.Event] = {}
         self._fabric_api: set[str] = set()
         self._performance: set[str] = set()
+        self._pregen: set[str] = set()
+        self._skip: dict[str, threading.Event] = {}
+        # Starts a just-installed server for a short world generation, then stops it
+        # (PregenController.prepare); set once built
+        self.world_prep: Callable[[str, threading.Event], None] | None = None
         self.backups: BackupManager | None = None  # set once built: modpack updates back up
 
     # ------------------------------------------------------------------ public
 
     def start(
-        self, server_id: str, *, fabric_api: bool = False, performance: bool = False
+        self,
+        server_id: str,
+        *,
+        fabric_api: bool = False,
+        performance: bool = False,
+        pregen: bool = False,
     ) -> ServerInstallJob:
         """Install (or reinstall) the server's files in the background; with
         ``fabric_api``, a Fabric server also gets Fabric API; with ``performance``,
-        a modded server gets its loader's performance mods and optimized settings."""
+        a modded server gets its loader's performance mods and optimized settings;
+        with ``pregen``, Chunky and, once the EULA is accepted, a short world
+        preparation."""
         return self._begin(
             server_id,
             lambda: self._run(server_id),
             fabric_api=fabric_api,
             performance=performance,
+            pregen=pregen,
         )
 
     def start_update(self, server_id: str, upload_id: str) -> ServerInstallJob:
@@ -173,6 +190,7 @@ class ServerInstaller:
         *,
         fabric_api: bool = False,
         performance: bool = False,
+        pregen: bool = False,
     ) -> ServerInstallJob:
         with self._lock:
             current = self._jobs.get(server_id)
@@ -189,6 +207,11 @@ class ServerInstaller:
             )
             self._jobs[server_id] = job
             self._cancel[server_id] = threading.Event()
+            self._skip[server_id] = threading.Event()
+            if pregen:
+                self._pregen.add(server_id)
+            else:
+                self._pregen.discard(server_id)
             if fabric_api:
                 self._fabric_api.add(server_id)
             else:
@@ -205,6 +228,7 @@ class ServerInstaller:
                 del self._jobs[server_id]
                 self._fabric_api.discard(server_id)
                 self._performance.discard(server_id)
+                self._pregen.discard(server_id)
             raise
         self._executor.submit(worker)
         return job
@@ -215,6 +239,16 @@ class ServerInstaller:
         if job is None:
             raise NotFoundError("install_not_found", "No installation for this server.")
         return job
+
+    def skip_world(self, server_id: str) -> None:
+        """End the world's preparation now: the server stops, the rest of the world
+        is generated later, while it is empty."""
+        with self._lock:
+            job = self._jobs.get(server_id)
+            skip = self._skip.get(server_id)
+            if job is None or job.finished or skip is None:
+                raise NotFoundError("install_not_found", "No installation for this server.")
+            skip.set()
 
     def is_installing(self, server_id: str) -> bool:
         with self._lock:
@@ -228,6 +262,7 @@ class ServerInstaller:
             if job is not None and job.finished:
                 del self._jobs[server_id]
                 self._cancel.pop(server_id, None)
+                self._skip.pop(server_id, None)
 
     def recover(self) -> None:
         """At startup: installs cut by a stop of MineControl are marked as failed."""
@@ -249,7 +284,7 @@ class ServerInstaller:
 
     def shutdown(self) -> None:
         with self._lock:
-            for event in self._cancel.values():
+            for event in (*self._cancel.values(), *self._skip.values()):
                 event.set()
         self._executor.shutdown(wait=True, cancel_futures=True)
 
@@ -295,6 +330,8 @@ class ServerInstaller:
                 self._fabric_api.discard(server_id)
                 optimized = server_id in self._performance and modpack is None
                 self._performance.discard(server_id)
+                pregen = server_id in self._pregen and modpack is None
+                self._pregen.discard(server_id)
             fabric_api: FabricApiInstalled | ServiceError | None = None
             if jar.fabric is not None and wants_fabric_api:
                 fabric_api = self._install_fabric_api(directory, version, cancel)
@@ -306,6 +343,9 @@ class ServerInstaller:
                 performance = self._install_performance(
                     directory, software, version, cancel, present
                 )
+            chunky: PerformanceResult | ServiceError | None = None
+            if pregen and pregen_available(software):
+                chunky = self._install_chunky(server_id, directory, software, version, cancel)
             contents = (
                 self._install_modpack(server_id, directory, progress, cancel)
                 if apply_pack
@@ -318,6 +358,8 @@ class ServerInstaller:
                     self._record_fabric_api(session, server, fabric_api)
                 if performance is not None:
                     self._record_performance(session, server, version, performance)
+                if chunky is not None:
+                    self._record_chunky(session, server, chunky)
                 if contents is not None:
                     self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
@@ -340,6 +382,9 @@ class ServerInstaller:
                     server,
                 )
                 session.commit()
+                prepare = self._prepares(session, server, java_major)
+            if prepare:
+                self._prepare_world(server_id)
         except DownloadCancelledError:
             self._finish(server_id, InstallPhase.CANCELLED, None, None)
         except ServiceError as exc:
@@ -355,6 +400,81 @@ class ServerInstaller:
             )
         else:
             self._update(server_id, phase=InstallPhase.DONE)
+
+    def _install_chunky(
+        self,
+        server_id: str,
+        directory: Path,
+        software: ServerSoftware,
+        version: str,
+        cancel: threading.Event,
+    ) -> PerformanceResult | ServiceError:
+        """Chunky, for the world's pre-generation; a failure is reported, not fatal."""
+        if self.mods is None:
+            return ServiceError("mods_catalog_unavailable", "No mod catalogue configured.")
+        try:
+            return install_addons(
+                self.mods(software),
+                self.client,
+                directory,
+                software,
+                version,
+                (CHUNKY,),
+                cancel=cancel,
+                present=self._present_mods(server_id),
+            )
+        except DownloadCancelledError:
+            raise
+        except ServiceError as exc:
+            return exc
+
+    def _record_chunky(
+        self, session: Session, server: Server, result: PerformanceResult | ServiceError
+    ) -> None:
+        if isinstance(result, PerformanceResult) and not (result.missing or result.failed):
+            session.add_all(addon_rows(server.id, result))  # none when already there
+            if session.get(WorldPregen, server.id) is None:
+                session.add(WorldPregen(server_id=server.id, radius_blocks=DEFAULT_RADIUS))
+            return
+        EventService(session).record(
+            EventLevel.WARNING,
+            "pregen.chunky_failed",
+            f"« {server.name} » : Chunky n'a pas pu être installé, pas de pré-génération",
+            server,
+        )
+
+    def _prepares(self, session: Session, server: Server, java_major: int) -> bool:
+        """Whether the world's preparation runs: pre-generation on, EULA accepted,
+        the server's Java installed, the preparation wired in."""
+        if self.world_prep is None or server.eula_accepted_at is None:
+            return False
+        if session.get(WorldPregen, server.id) is None:
+            return False
+        try:
+            self._java(java_major)
+        except RuleViolationError:
+            return False
+        return True
+
+    def _prepare_world(self, server_id: str) -> None:
+        world_prep = self.world_prep
+        if world_prep is None:
+            return
+        self._update(server_id, phase=InstallPhase.PREPARING_WORLD)
+        try:
+            world_prep(server_id, self._skip[server_id])
+        except Exception:
+            logger.exception("World preparation of server %s failed", server_id)
+            with self.database.session() as session:
+                server = self._servers(session).get(server_id)
+                EventService(session).record(
+                    EventLevel.WARNING,
+                    "pregen.prepare_failed",
+                    f"« {server.name} » : la préparation du monde a échoué, "
+                    "elle reprendra quand le serveur sera vide",
+                    server,
+                )
+                session.commit()
 
     def installer_java(self, major: int) -> Path:
         """The Java a loader's installer runs on; raise if it is not installed."""

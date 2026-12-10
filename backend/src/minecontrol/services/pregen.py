@@ -47,6 +47,9 @@ logger = logging.getLogger(__name__)
 TICK_SECONDS = 5.0
 EMPTY_DELAY = timedelta(seconds=60)  # empty this long after players left: resume
 SAVE_EVERY = timedelta(seconds=5)  # progress written to the database at most this often
+PREPARE_SECONDS = 45.0  # generation right after the creation, at most
+READY_SECONDS = 180.0  # a first start makes the world: it may take a while
+STOP_SECONDS = 120.0
 
 RADII = (1000, 2000, 3000, 5000)  # blocks around the spawn
 DEFAULT_RADIUS = 2000
@@ -192,6 +195,76 @@ class PregenController:
             lifecycle.send_internal(row.server_id, command)
         row.started = True
         row.state = PregenState.RUNNING
+
+    # ------------------------------------------------------------------ creation
+
+    def prepare(
+        self,
+        server_id: str,
+        skip: threading.Event,
+        budget: float = PREPARE_SECONDS,
+        *,
+        poll: float = 0.5,
+    ) -> None:
+        """Right after its installation: start the server, generate for ``budget``
+        seconds at most (or until ``skip``), pause Chunky, stop gracefully. Raise
+        if the server never got ready; it is stopped all the same."""
+        with self.preparing(server_id):
+            self._call(server_id, lambda lifecycle: lifecycle.start(server_id))
+            try:
+                if not self._wait(server_id, skip, READY_SECONDS, poll, ServerStatus.RUNNING):
+                    if not skip.is_set():
+                        raise TimeoutError(f"{server_id} did not get ready")
+                    return
+                if skip.is_set():
+                    return
+                self._generate(server_id, skip, budget, poll)
+            finally:
+                self._call(server_id, lambda lifecycle: lifecycle.stop(server_id))
+                self._wait(server_id, threading.Event(), STOP_SECONDS, poll, ServerStatus.STOPPED)
+                with self.database.session() as session:
+                    row = session.get(WorldPregen, server_id)
+                    if row is not None and row.state is not PregenState.DONE:
+                        row.state = PregenState.WAITING
+                        session.commit()
+
+    def _generate(self, server_id: str, skip: threading.Event, budget: float, poll: float) -> None:
+        with self.database.session() as session:
+            row = _row(session, server_id)
+            if row.state is PregenState.DONE:
+                return
+            self._run(self.lifecycle(session), row)
+            session.commit()
+        deadline = self.clock() + timedelta(seconds=budget)
+        while not skip.is_set() and self.clock() < deadline:
+            with self.database.session() as session:
+                current = session.get(WorldPregen, server_id)
+                if current is None or current.state is PregenState.DONE:
+                    return
+            skip.wait(poll)
+        self._call(server_id, lambda lifecycle: lifecycle.send_internal(server_id, "chunky pause"))
+
+    def _call(self, server_id: str, action: Callable[[Lifecycle], object]) -> None:
+        with self.database.session() as session:
+            action(self.lifecycle(session))
+            session.commit()
+
+    def _wait(
+        self,
+        server_id: str,
+        skip: threading.Event,
+        seconds: float,
+        poll: float,
+        status: ServerStatus,
+    ) -> bool:
+        deadline = self.clock() + timedelta(seconds=seconds)
+        while self.clock() < deadline:
+            with self.database.session() as session:
+                if self.lifecycle(session).status(server_id).status is status:
+                    return True
+            if skip.wait(poll):
+                return False
+        return False
 
     # ------------------------------------------------------------------ user
 

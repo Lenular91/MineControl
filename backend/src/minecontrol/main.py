@@ -43,7 +43,7 @@ from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
-from minecontrol.services.performance_mods import MOD_CATALOGS
+from minecontrol.services.performance_mods import ADDON_CATALOGS
 from minecontrol.services.players import ConsolePlayers, PlayerProbe
 from minecontrol.services.plugin_catalog import PluginCatalog
 from minecontrol.services.pregen import PregenController
@@ -112,7 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ForgeCatalog(app.state.remote),
         ),
         system_memory_mb=psutil.virtual_memory().total // 2**20,
-        mods=lambda software: PluginCatalog(app.state.remote, MOD_CATALOGS[software]),
+        mods=lambda software: PluginCatalog(app.state.remote, ADDON_CATALOGS[software]),
         runtimes=app.state.runtimes,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
@@ -165,6 +165,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         players_count,
     )
     app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen])
+    app.state.server_installer.world_prep = app.state.pregen.prepare
     app.state.processes = ProcessManager(
         database,
         layout,

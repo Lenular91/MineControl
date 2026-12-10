@@ -66,6 +66,7 @@ class InstallPhase(StrEnum):
     EXTRACTING = "extracting"
     BACKING_UP = "backing_up"  # a modpack update backs the server up first
     RUNNING_INSTALLER = "running_installer"  # NeoForge's installer sets the server up
+    PREPARING_WORLD = "preparing_world"  # a first, short world pre-generation (ADR 0039)
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"
