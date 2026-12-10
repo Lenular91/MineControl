@@ -7,7 +7,7 @@
 **Create, run and watch over your Minecraft servers from one clean app on Windows.**
 
 [![CI](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg)](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Lenular91/MineControl?color=8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.0-8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8b5cf6)](LICENSE)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 
@@ -28,7 +28,7 @@ guides.
 
 ## Features
 
-| | |
+| Feature | What it does |
 |---|---|
 | **Every server type** | Vanilla, Paper, Fabric, NeoForge and Forge, for every Minecraft version they support. Releases, snapshots and old versions are told apart. |
 | **Verified downloads** | Official sources only, checked against published checksums. The right Java (Temurin) is installed in one click. |
@@ -71,8 +71,11 @@ you ask to delete them.
 4. MineControl installs everything and the server is ready to start.
 
 <div align="center">
-<img src="docs/images/create-server.png" alt="Server creation wizard" width="440">
-<img src="docs/images/identity.png" alt="Server icon and coloured message with its preview" width="440">
+<img src="docs/images/create-server.png" alt="Server creation wizard" width="900">
+</div>
+
+<div align="center">
+<img src="docs/images/identity.png" alt="Server icon and coloured message with its preview" width="900">
 </div>
 
 The full user guide (in French) is in [docs/GUIDE.md](docs/GUIDE.md).
