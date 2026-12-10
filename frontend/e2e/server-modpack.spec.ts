@@ -223,7 +223,7 @@ async function mockBackend(page: Page, server: Record<string, unknown> = SERVER,
   return calls;
 }
 
-test("shows the server's modpack, its players' pack and the mods it put there", async ({ page }) => {
+test("shows the server's modpack, the players' share and the mods it put there", async ({ page }) => {
   await mockBackend(page);
   await page.goto(`/servers/${ID}?onglet=mods`);
 
@@ -231,9 +231,8 @@ test("shows the server's modpack, its players' pack and the mods it put there", 
   await expect(page.getByText("Minecraft 1.21.4 · Fabric 0.16.10", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Page sur Modrinth" })).toHaveAttribute("href", MODPACK.page_url);
   await expect(page.getByRole("link", { name: "Cette version" })).toHaveAttribute("href", MODPACK.version_url);
-  const pack = page.getByRole("link", { name: "Télécharger le pack (60,0 Ko)" });
-  await expect(pack).toHaveAttribute("href", MODPACK.download_url);
-  await expect(pack).toHaveAttribute("download", MODPACK.file_name);
+  const players = page.getByRole("region", { name: "Pack des joueurs" });
+  await expect(players.getByRole("button", { name: "Préparer les mods des joueurs" })).toBeVisible();
   const list = page.getByRole("list", { name: "Mods installés" });
   await expect(list.getByRole("listitem", { name: "Sodium" }).getByText("Du modpack")).toBeVisible();
   await expect(list.getByRole("listitem", { name: "Handmade" }).getByText("Ajouté à la main")).toBeVisible();
