@@ -61,6 +61,16 @@ export async function sendJson<T = undefined>(
   return readBody<T>(response);
 }
 
+/** Sends a picture or any small file as the raw request body. */
+export async function putBlob<T>(path: ApiPath, blob: Blob): Promise<T> {
+  const response = await request(path, {
+    method: "PUT",
+    headers: { Accept: "application/json", "Content-Type": blob.type || "application/octet-stream" },
+    body: blob,
+  });
+  return readBody<T>(response);
+}
+
 async function readBody<T>(response: Response): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {

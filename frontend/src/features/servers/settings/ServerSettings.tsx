@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OtherProperties } from "@/features/servers/settings/OtherProperties";
 import { PropertyField } from "@/features/servers/settings/PropertyField";
 import { ReliabilitySettings } from "@/features/servers/settings/ReliabilitySettings";
+import { ServerIconCard } from "@/features/servers/identity/ServerIconCard";
 import { ServerConfiguration } from "@/features/servers/settings/ServerConfiguration";
 import { ServerRecommendations } from "@/features/servers/settings/ServerRecommendations";
 import { CATEGORIES, CATEGORY_LABELS } from "@/features/servers/settings/propertyLabels";
@@ -228,6 +229,7 @@ export function ServerSettings({ server }: { server: ServerItem }) {
   return (
     <div className="min-w-0 space-y-4">
       <ServerRecommendations server={server} />
+      <ServerIconCard server={server} />
       <ServerConfiguration server={server} />
       <ReliabilitySettings server={server} />
       <PropertiesCard server={server} />
