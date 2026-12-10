@@ -92,6 +92,11 @@ class DataLayout:
         return self.root / "cache"
 
     @property
+    def exports_dir(self) -> Path:
+        """Servers exported to a file, until downloaded (ADR 0035); made on demand."""
+        return self.cache_dir / "exports"
+
+    @property
     def logs_dir(self) -> Path:
         return self.root / "logs"
 

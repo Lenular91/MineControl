@@ -1,4 +1,15 @@
-import { ExternalLink, FileCheck, OctagonX, Play, RefreshCw, RotateCcw, Square, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ExternalLink,
+  FileArchive,
+  FileCheck,
+  OctagonX,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -14,8 +25,9 @@ import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { EULA_URL } from "@/features/servers/create/form";
+import { ExportDialog } from "@/features/servers/transfer/ExportDialog";
 
-type Panel = "force" | "delete" | "eula" | null;
+type Panel = "force" | "delete" | "eula" | "export" | null;
 
 function EulaPanel({ server, onClose }: { server: ServerItem; onClose: () => void }) {
   const accept = useAcceptEula();
@@ -88,6 +100,12 @@ export function ServerActions({ server }: { server: ServerItem }) {
     remove.reset();
   };
 
+  const exportButton = (
+    <Button key="export" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("export"); }}>
+      <FileArchive />
+      Exporter
+    </Button>
+  );
   const buttons: React.ReactNode[] = [];
   switch (server.status) {
     case "stopped":
@@ -105,6 +123,9 @@ export function ServerActions({ server }: { server: ServerItem }) {
             Réinstaller
           </Button>,
         );
+      }
+      if (installed) {
+        buttons.push(exportButton);
       }
       if (eulaMissing) {
         buttons.push(
@@ -140,6 +161,7 @@ export function ServerActions({ server }: { server: ServerItem }) {
           <RefreshCw />
           Redémarrer
         </Button>,
+        exportButton,
       );
       break;
     case "starting":
@@ -201,6 +223,7 @@ export function ServerActions({ server }: { server: ServerItem }) {
       {buttons.length > 0 && panel !== "eula" && <div className="flex flex-wrap gap-2">{buttons}</div>}
 
       {panel === "eula" && <EulaPanel server={server} onClose={close} />}
+      {panel === "export" && <ExportDialog serverId={server.id} onClose={close} />}
       {panel === "force" && (
         <ConfirmByName
           title="Confirmer l'arrêt forcé"

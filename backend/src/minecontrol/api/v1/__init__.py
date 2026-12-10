@@ -23,6 +23,7 @@ from minecontrol.api.v1 import (
     servers,
     stats,
     system,
+    transfer,
 )
 from minecontrol.schemas.errors import ErrorResponse
 
@@ -38,6 +39,7 @@ router.include_router(health.router)
 router.include_router(remote.router)
 router.include_router(system.router)
 router.include_router(modpacks.router)  # before /servers/{server_id}
+router.include_router(transfer.router)  # /servers/import: before /servers/{server_id}
 router.include_router(servers.router)
 router.include_router(console.router)
 router.include_router(metrics.router)
