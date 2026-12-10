@@ -39,6 +39,7 @@ from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
+from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
 from minecontrol.services.paper import PaperCatalog
@@ -120,6 +121,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
     app.state.exporter = ServerExporter(database, layout, app.state.backups)
     await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
+    app.state.sharer = ModSharer(layout, client=http_client)
+    await run_in_threadpool(app.state.sharer.cleanup)  # players' mods of last time
     app.state.importer = ServerImporter(
         database,
         layout,
@@ -239,6 +242,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.backup_scheduler.shutdown)
         await run_in_threadpool(app.state.importer.shutdown)  # before the installer's
         await run_in_threadpool(app.state.exporter.shutdown)  # cancels files in progress
+        await run_in_threadpool(app.state.sharer.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
         player_probe.close()

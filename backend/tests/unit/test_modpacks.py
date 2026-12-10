@@ -370,3 +370,32 @@ def test_zip_entries_are_bounded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 def test_the_archive_size_is_bounded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(modpacks, "MAX_ARCHIVE_BYTES", 10)
     assert _code(_pack(tmp_path, _index())) == "modpack_too_large"
+
+
+# ------------------------------------------------------------- players' files
+
+
+def test_players_files(tmp_path: Path) -> None:
+    files = [
+        _file("mods/minimap.jar", env={"client": "required", "server": "unsupported"}),
+        _file("mods/lithium.jar", env={"client": "unsupported", "server": "required"}),
+        _file("mods/both.jar"),
+    ]
+    entries = {
+        "overrides/config/a.toml": b"both",
+        "client-overrides/config/A.toml": b"client",
+        "overrides/mods/extra.jar": b"jar",
+        "server-overrides/config/b.toml": b"server",
+    }
+
+    pack = modpacks.players_files(_pack(tmp_path, _index(files=files), entries))
+
+    assert [file.path for file in pack.files] == ["mods/minimap.jar"]
+    assert dict(pack.overrides) == {"config/A.toml": "client-overrides/config/A.toml"}
+
+
+def test_players_files_refuse_unsafe_paths(tmp_path: Path) -> None:
+    entries = {"client-overrides/../evil.txt": b"x"}
+    with pytest.raises(RuleViolationError) as caught:
+        modpacks.players_files(_pack(tmp_path, _index(), entries))
+    assert caught.value.code == "modpack_unsafe_path"

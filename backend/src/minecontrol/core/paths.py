@@ -97,6 +97,11 @@ class DataLayout:
         return self.cache_dir / "exports"
 
     @property
+    def shares_dir(self) -> Path:
+        """Mods prepared for the players, until downloaded (ADR 0037); made on demand."""
+        return self.cache_dir / "shares"
+
+    @property
     def logs_dir(self) -> Path:
         return self.root / "logs"
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, ExternalLink, Package, RefreshCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ExternalLink, Package, RefreshCw, Share2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { codeMessage } from "@/api/client";
@@ -24,7 +24,6 @@ import { Progressing } from "@/features/servers/create/InstallStep";
 import { ModpackImport } from "@/features/servers/create/modpack/ModpackImport";
 import { ModpackVersionsDialog } from "@/features/servers/create/modpack/ModpackVersionsDialog";
 import { ModpackUpdateDialog } from "@/features/servers/plugins/ModpackUpdateDialog";
-import { formatBytes } from "@/lib/format";
 import { SOFTWARE_LABELS } from "@/lib/labels";
 
 function Facts({ server, modpack }: { server: ServerItem; modpack: ServerModpack }) {
@@ -72,37 +71,26 @@ function Facts({ server, modpack }: { server: ServerItem; modpack: ServerModpack
   );
 }
 
-function PlayersPack({ modpack }: { modpack: ServerModpack }) {
+function PlayersPack({ onShare }: { onShare: (() => void) | undefined }) {
   return (
     <section aria-label="Pack des joueurs" className="space-y-2 rounded-lg border p-3">
       <p className="text-sm font-medium">Pour les joueurs</p>
       <p className="text-sm text-muted-foreground">
-        Les joueurs importent ce fichier dans leur launcher (Modrinth App, Prism Launcher…) pour avoir exactement les
-        mêmes mods que le serveur.
+        Les joueurs ont besoin des mêmes mods que le serveur, y compris ceux ajoutés depuis la création : préparez un
+        pack pour leur launcher ou un dossier de mods à jour.
       </p>
-      {modpack.file_size === null ? (
-        <p className="text-sm text-destructive" role="alert">
-          Le fichier du modpack est introuvable : mettez le pack à jour pour le retrouver.
-        </p>
-      ) : (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <Button asChild variant="outline" size="sm">
-            <a href={modpack.download_url} download={modpack.file_name}>
-              <Download />
-              Télécharger le pack ({formatBytes(modpack.file_size)})
-            </a>
-          </Button>
-          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={modpack.file_name}>
-            {modpack.file_name}
-          </span>
-        </div>
+      {onShare && (
+        <Button type="button" variant="outline" size="sm" onClick={onShare}>
+          <Share2 />
+          Préparer les mods des joueurs
+        </Button>
       )}
     </section>
   );
 }
 
 /** The pack a Fabric, NeoForge or Forge server was made from: what it is, the players' copy, and its update. */
-export function ModpackCard({ server }: { server: ServerItem }) {
+export function ModpackCard({ server, onShare }: { server: ServerItem; onShare?: (() => void) | undefined }) {
   const modpack = useServerModpack(server.id);
   if (modpack.isPending || modpack.data === null) return null;
   return (
@@ -118,7 +106,7 @@ export function ModpackCard({ server }: { server: ServerItem }) {
       </CardHeader>
       <CardContent>
         {modpack.data ? (
-          <ModpackDetails server={server} modpack={modpack.data} />
+          <ModpackDetails server={server} modpack={modpack.data} onShare={onShare} />
         ) : (
           <ErrorState
             title="Impossible de charger le modpack"
@@ -131,7 +119,15 @@ export function ModpackCard({ server }: { server: ServerItem }) {
   );
 }
 
-function ModpackDetails({ server, modpack }: { server: ServerItem; modpack: ServerModpack }) {
+function ModpackDetails({
+  server,
+  modpack,
+  onShare,
+}: {
+  server: ServerItem;
+  modpack: ServerModpack;
+  onShare: (() => void) | undefined;
+}) {
   const queryClient = useQueryClient();
   const install = useServerInstall(server.id);
   const download = useDownloadModpack();
@@ -228,7 +224,7 @@ function ModpackDetails({ server, modpack }: { server: ServerItem; modpack: Serv
   return (
     <div className="space-y-4">
       <Facts server={server} modpack={modpack} />
-      <PlayersPack modpack={modpack} />
+      <PlayersPack onShare={onShare} />
       {updateArea}
       {choosing && modpack.origin === "modrinth" && modpack.project_id && (
         <ModpackVersionsDialog

@@ -96,6 +96,20 @@ installé, puis son monde remis en place. Si le nom ou le port est déjà pris,
 ou si le PC a moins de mémoire, MineControl l'ajuste et vous le dit.
 Acceptez ensuite le CLUF Minecraft avant le premier démarrage.
 
+## Donner les mods à ses amis
+
+Dans l'onglet Mods d'un serveur Fabric, NeoForge ou Forge, « Partager avec
+les joueurs » liste les mods dont les joueurs ont besoin (ceux qui ne servent
+qu'au serveur sont retirés) et prépare au choix :
+
+- un **pack pour launcher** (`.mrpack`), léger, à importer dans Modrinth App
+  ou Prism Launcher : le bon loader et les mods s'installent seuls ;
+- un **dossier de mods** (`.zip`) pour le launcher officiel, avec un
+  `LISEZMOI.txt` qui dit quel loader installer et où copier les mods.
+
+Envoyez le fichier vous-même : au-delà de 10 Mo, Discord le refuse, passez par
+un site d'envoi de gros fichiers (WeTransfer, Swisstransfer…).
+
 ## Démarrer depuis les sources
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`)

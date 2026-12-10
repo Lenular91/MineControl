@@ -1,4 +1,4 @@
-import { Blocks, CheckCircle2, Package, Puzzle, RefreshCw } from "lucide-react";
+import { Blocks, CheckCircle2, Package, Puzzle, RefreshCw, Share2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
@@ -24,6 +24,7 @@ import { InstalledPlugins, type PluginAction } from "@/features/servers/plugins/
 import { ModpackCard } from "@/features/servers/plugins/ModpackCard";
 import { PluginCatalog } from "@/features/servers/plugins/PluginCatalog";
 import { projectKey } from "@/features/servers/plugins/pluginLabels";
+import { ShareModsDialog } from "@/features/servers/plugins/ShareModsDialog";
 import { SOFTWARE_LABELS } from "@/lib/labels";
 
 type Tab = "installed" | "catalog";
@@ -113,9 +114,35 @@ export function ServerPlugins({ server }: { server: ServerItem }) {
     );
   }
   if (server.software === "paper") return <Addons server={server} addon={addon} />; // modpacks: mod loaders only
+  return <ModdedServer server={server} addon={addon} />;
+}
+
+/** A mod loader's server: its modpack, the players' share, its mods. */
+function ModdedServer({ server, addon }: { server: ServerItem; addon: Addon }) {
+  const [sharing, setSharing] = useState(false);
+  const installed = server.install_state === "installed";
+  const share = () => {
+    setSharing(true);
+  };
   return (
     <div className="space-y-4">
-      <ModpackCard server={server} />
+      <ModpackCard server={server} onShare={installed ? share : undefined} />
+      {installed &&
+        (sharing ? (
+          <ShareModsDialog
+            server={server}
+            onClose={() => {
+              setSharing(false);
+            }}
+          />
+        ) : (
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={share}>
+              <Share2 />
+              Partager avec les joueurs
+            </Button>
+          </div>
+        ))}
       <Addons server={server} addon={addon} />
     </div>
   );
