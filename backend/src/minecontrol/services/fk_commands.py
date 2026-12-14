@@ -1,0 +1,255 @@
+"""Fallen Kingdom: the commands MineControl sends to a server, and the plugin's
+rules (ADR 0042).
+
+Every command is built here from checked parts only: team names, player
+names, colours, rule names and values, coordinates, radii and wall blocks.
+Nothing typed by the user goes into a command unchecked, so one request can
+never carry a second command. The plugin (FallenKingdom by syldium) is driven
+through its console commands; its files are never written.
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+from minecontrol.services.errors import RuleViolationError
+
+_TEAM = re.compile(r"[A-Za-z0-9_]{1,16}")
+_PLAYER = re.compile(r"[A-Za-z0-9_]{3,16}")
+_BLOCK = re.compile(r"[a-z_]{1,40}")
+_OCM_DEFAULT = re.compile(r"^(\s+)__default__:.*$", re.MULTILINE)
+_OCM_OLD_ONLY = '[ "old" ]'
+
+MIN_BASE_RADIUS = 4  # the plugin refuses smaller bases
+MAX_BASE_RADIUS = 200
+DEFAULT_BASE_RADIUS = 15
+
+# The plugin's colour names (fkpi/util/Color.java).
+COLORS = frozenset(
+    {
+        "bleu",
+        "cyan",
+        "aqua",
+        "rouge",
+        "lime",
+        "vert",
+        "violet",
+        "magenta",
+        "rose",
+        "orange",
+        "jaune",
+        "blanc",
+        "noir",
+        "gris",
+    }
+)
+
+DEFAULT_TEAMS: list[tuple[str, str]] = [
+    ("Rouge", "rouge"),
+    ("Bleu", "bleu"),
+    ("Vert", "vert"),
+    ("Jaune", "jaune"),
+    ("Violet", "violet"),
+    ("Orange", "orange"),
+    ("Cyan", "cyan"),
+    ("Rose", "rose"),
+]
+
+RuleKind = Literal["day", "minutes", "bool", "int"]
+RuleGroup = Literal["calendrier", "assauts", "combat", "divers"]
+
+
+@dataclass(frozen=True)
+class RuleSpec:
+    name: str
+    kind: RuleKind
+    group: RuleGroup
+    label: str
+    minimum: int | None = None
+    maximum: int | None = None
+
+
+def _day(name: str, label: str) -> RuleSpec:
+    return RuleSpec(name, "day", "calendrier", label, 1, 99)
+
+
+def _flag(name: str, group: RuleGroup, label: str) -> RuleSpec:
+    return RuleSpec(name, "bool", group, label)
+
+
+RULES: dict[str, RuleSpec] = {
+    rule.name: rule
+    for rule in (
+        _day("pvpCap", "Jour du PvP"),
+        _day("netherCap", "Jour d'ouverture du Nether"),
+        _day("tntCap", "Jour des assauts"),
+        _day("endCap", "Jour d'ouverture de l'End"),
+        RuleSpec("dayDuration", "minutes", "calendrier", "Durée d'un jour (minutes)", 1, 120),
+        _flag("eternalDay", "calendrier", "Jour éternel"),
+        _flag("deepPause", "divers", "Pause complète (mobs figés)"),
+        _flag("tntJump", "assauts", "TNT jump autorisé"),
+        _flag("enderpearlAssault", "assauts", "Assaut à l'ender pearl"),
+        _flag("netherAssault", "assauts", "Assaut par le Nether"),
+        _flag("bucketAssault", "assauts", "Assaut au seau"),
+        _flag("blastProofBase", "assauts", "Bases résistantes aux explosions"),
+        RuleSpec("chestLimit", "int", "assauts", "Distance max des coffres (0 : aucune)", 0, 1000),
+        RuleSpec("captureRate", "int", "assauts", "Taux de capture (%)", 1, 100),
+        _flag("friendlyFire", "combat", "Tir ami"),
+        _flag("healthBelowName", "combat", "Vie sous le pseudo"),
+        RuleSpec("deathLimit", "int", "combat", "Morts avant élimination (0 : aucune)", 0, 99),
+        _flag("respawnAtHome", "divers", "Réapparition à la base"),
+        _flag("privateChests", "divers", "Coffres privés"),
+    )
+}
+
+PRESETS: dict[str, dict[str, int | bool]] = {
+    "classique": {"pvpCap": 2, "netherCap": 3, "tntCap": 4, "endCap": 5, "dayDuration": 20},
+    "rapide": {"pvpCap": 1, "netherCap": 2, "tntCap": 2, "endCap": 3, "dayDuration": 10},
+}
+
+GameAction = Literal["start", "pause", "resume", "stop"]
+
+
+def valid_team(name: str) -> str:
+    if not _TEAM.fullmatch(name):
+        raise RuleViolationError(
+            "invalid_team_name",
+            "A team name has 1 to 16 letters (A-Z), digits or underscores.",
+        )
+    return name
+
+
+def valid_player(name: str) -> str:
+    if not _PLAYER.fullmatch(name):
+        raise RuleViolationError(
+            "invalid_player_name",
+            "A player name has 3 to 16 letters (A-Z), digits or underscores.",
+        )
+    return name
+
+
+def valid_color(color: str) -> str:
+    if color not in COLORS:
+        raise RuleViolationError("invalid_team_color", f"Unknown team colour: {color[:20]!r}.")
+    return color
+
+
+def valid_rule(name: str, value: int | bool) -> int | bool:
+    spec = RULES.get(name)
+    if spec is None:
+        raise RuleViolationError("invalid_rule", f"Unknown rule: {name[:40]!r}.")
+    if spec.kind == "bool":
+        if not isinstance(value, bool):
+            raise RuleViolationError("invalid_rule_value", f"{name} is true or false.")
+        return value
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RuleViolationError("invalid_rule_value", f"{name} is a whole number.")
+    low = spec.minimum if spec.minimum is not None else value
+    high = spec.maximum if spec.maximum is not None else value
+    if not low <= value <= high:
+        raise RuleViolationError("invalid_rule_value", f"{name} goes from {low} to {high}.")
+    return value
+
+
+def _radius(radius: int) -> int:
+    if not MIN_BASE_RADIUS <= radius <= MAX_BASE_RADIUS:
+        raise RuleViolationError(
+            "invalid_base_radius",
+            f"A base radius goes from {MIN_BASE_RADIUS} to {MAX_BASE_RADIUS} blocks.",
+        )
+    return radius
+
+
+def _block(block: str | None) -> str | None:
+    if block is not None and not _BLOCK.fullmatch(block):
+        raise RuleViolationError("invalid_wall_block", "A wall block is a Minecraft block id.")
+    return block
+
+
+def rule_command(name: str, value: int | bool) -> str:
+    checked = valid_rule(name, value)
+    text = ("true" if checked else "false") if isinstance(checked, bool) else str(checked)
+    return f"fk rules {name} {text}"
+
+
+def team_create(team: str) -> str:
+    return f"fk team create {valid_team(team)}"
+
+
+def team_remove(team: str) -> str:
+    return f"fk team remove {valid_team(team)}"
+
+
+def team_color(team: str, color: str) -> str:
+    return f"fk team setColor {valid_team(team)} {valid_color(color)}"
+
+
+def add_player(player: str, team: str) -> str:
+    return f"fk team addPlayer {valid_player(player)} {valid_team(team)}"
+
+
+def op(player: str) -> str:
+    return f"op {valid_player(player)}"
+
+
+def whitelist_add(player: str) -> str:
+    return f"whitelist add {valid_player(player)}"
+
+
+def border(side: int) -> list[str]:
+    return ["worldborder center 0 0", f"worldborder set {int(side)}"]
+
+
+def spread(player: str, x: int, z: int) -> str:
+    """Puts the player on the ground at x, z (works from 1.8 on)."""
+    return f"spreadplayers {int(x)} {int(z)} 0 1 false {valid_player(player)}"
+
+
+def set_base_typed(team: str, radius: int, block: str | None) -> str:
+    """What the game master types (or clicks) in game: the plugin wants a player."""
+    command = f"/fk team setBase {valid_team(team)} {_radius(radius)}"
+    wall = _block(block)
+    return f"{command} {wall}" if wall else command
+
+
+def base_link(player: str, team: str, radius: int, block: str | None) -> str:
+    """A chat line for the game master: one click places the team's base where they stand.
+
+    Both click forms are given: ``click_event`` (1.21.5 and later) and
+    ``clickEvent`` (earlier versions)."""
+    command = set_base_typed(team, radius, block)
+    message = [
+        "",
+        {"text": "[MineControl] ", "color": "light_purple"},
+        {
+            "text": f"Cliquez ici pour poser la base de l'équipe {team}",
+            "color": "red",
+            "underlined": True,
+            "click_event": {"action": "run_command", "command": command},
+            "clickEvent": {"action": "run_command", "value": command},
+        },
+    ]
+    return f"tellraw {valid_player(player)} {json.dumps(message, ensure_ascii=False)}"
+
+
+def game(action: GameAction) -> str:
+    return f"fk game {action}"
+
+
+def lang_fr() -> str:
+    return "fk lang set fr"
+
+
+def ocm_reload() -> str:
+    return "ocm reload"
+
+
+def force_old_combat(config_text: str) -> str | None:
+    """OldCombatMechanics' config with only the « old » modeset for every world
+    (nobody can switch back to the new combat); None when nothing changes."""
+    match = _OCM_DEFAULT.search(config_text)
+    if match is None or match.group(0).strip() == f"__default__: {_OCM_OLD_ONLY}":
+        return None
+    line = f"{match.group(1)}__default__: {_OCM_OLD_ONLY}"
+    return config_text[: match.start()] + line + config_text[match.end() :]
