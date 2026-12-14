@@ -40,6 +40,8 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import (
     EventLevel,
+    FkCombat,
+    FkGame,
     InstalledPlugin,
     InstallState,
     ModpackOrigin,
@@ -56,9 +58,12 @@ from minecontrol.services.errors import (
     NotFoundError,
     RuleViolationError,
     ServiceError,
+    UnavailableError,
 )
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric_api import PROJECT_ID, FabricApiInstalled, install_fabric_api
+from minecontrol.services.fk_layout import pregen_radius
+from minecontrol.services.fk_setup import FK_PROPERTIES, fk_addons
 from minecontrol.services.forge_install import install_forge
 from minecontrol.services.java_runtimes import InstallPhase, RuntimeStore
 from minecontrol.services.loader_install import Popen
@@ -317,6 +322,8 @@ class ServerInstaller:
                 modpack = session.get(ServerModpack, server_id)
                 loader = modpack.loader_version if modpack is not None else None
                 apply_pack = modpack is not None and modpack.applied_at is None
+                fk_game = session.get(FkGame, server_id)
+                fk_combat = fk_game.combat if fk_game is not None else None
             jar = self.resolver().resolve(software, version, loader=loader)
             directory = self._directory(server_id)
             if jar.neoforge is not None:
@@ -346,6 +353,11 @@ class ServerInstaller:
             chunky: PerformanceResult | ServiceError | None = None
             if pregen and pregen_available(software):
                 chunky = self._install_chunky(server_id, directory, software, version, cancel)
+            fk_plugins = (
+                self._install_fk(server_id, directory, version, fk_combat, cancel)
+                if fk_combat is not None
+                else None
+            )
             contents = (
                 self._install_modpack(server_id, directory, progress, cancel)
                 if apply_pack
@@ -360,6 +372,9 @@ class ServerInstaller:
                     self._record_performance(session, server, version, performance)
                 if chunky is not None:
                     self._record_chunky(session, server, chunky)
+                if fk_plugins is not None:
+                    session.add_all(addon_rows(server.id, fk_plugins))
+                    update_properties(directory, FK_PROPERTIES)
                 if contents is not None:
                     self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
@@ -428,13 +443,45 @@ class ServerInstaller:
         except ServiceError as exc:
             return exc
 
+    def _install_fk(
+        self,
+        server_id: str,
+        directory: Path,
+        version: str,
+        combat: FkCombat,
+        cancel: threading.Event,
+    ) -> PerformanceResult:
+        """The Fallen Kingdom plugins (ADR 0042): without them the server is not one,
+        so a missing or failed plugin fails the installation."""
+        if self.mods is None:
+            raise UnavailableError("fk_plugin_unavailable", "No plugin catalogue configured.")
+        result = install_addons(
+            self.mods(ServerSoftware.PAPER),
+            self.client,
+            directory,
+            ServerSoftware.PAPER,
+            version,
+            fk_addons(combat),
+            cancel=cancel,
+            present=self._present_mods(server_id),
+        )
+        if result.missing or result.failed:
+            names = ", ".join([*result.missing, *result.failed])
+            raise UnavailableError(
+                "fk_plugin_unavailable",
+                f"{names} could not be installed for Minecraft {version}.",
+            )
+        return result
+
     def _record_chunky(
         self, session: Session, server: Server, result: PerformanceResult | ServiceError
     ) -> None:
         if isinstance(result, PerformanceResult) and not (result.missing or result.failed):
             session.add_all(addon_rows(server.id, result))  # none when already there
             if session.get(WorldPregen, server.id) is None:
-                session.add(WorldPregen(server_id=server.id, radius_blocks=DEFAULT_RADIUS))
+                game = session.get(FkGame, server.id)
+                radius = pregen_radius(game.border_side) if game is not None else DEFAULT_RADIUS
+                session.add(WorldPregen(server_id=server.id, radius_blocks=radius))
             return
         message = (
             f"Chunky n'existe pas encore pour Minecraft {server.minecraft_version}"
@@ -765,7 +812,6 @@ class ServerInstaller:
             rows = session.scalars(
                 select(InstalledPlugin.project_id).where(
                     InstalledPlugin.server_id == server_id,
-                    InstalledPlugin.source == PluginSource.MODRINTH,
                 )
             )
             return set(rows)

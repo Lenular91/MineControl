@@ -2591,6 +2591,35 @@ export interface components {
              */
             subjects: string[];
         };
+        /**
+         * FkCombat
+         * @enum {string}
+         */
+        FkCombat: "modern" | "modern_old_combat" | "legacy";
+        /**
+         * FkCreate
+         * @description A Fallen Kingdom server (ADR 0042): its combat and the players expected.
+         */
+        FkCreate: {
+            /** @description modern; modern_old_combat (OldCombatMechanics); legacy (Minecraft 1.8.8) */
+            combat: components["schemas"]["FkCombat"];
+            /**
+             * Expected Players
+             * @description Sets the map's size; changeable
+             */
+            expected_players: number;
+        };
+        /** FkSummary */
+        FkSummary: {
+            combat: components["schemas"]["FkCombat"];
+            /** Expected Players */
+            expected_players: number;
+            /**
+             * Border Side
+             * @description The world border's side, in blocks
+             */
+            border_side: number;
+        };
         /** FolderCreateRequest */
         FolderCreateRequest: {
             /** Path */
@@ -4027,6 +4056,8 @@ export interface components {
              * @default false
              */
             pregen: boolean;
+            /** @description Make a Fallen Kingdom server (Paper only); max_players becomes the expected players */
+            fallen_kingdom?: components["schemas"]["FkCreate"] | null;
         };
         /** ServerDatapacksResponse */
         ServerDatapacksResponse: {
@@ -4330,6 +4361,8 @@ export interface components {
              * @description A Fabric server with performance mods, shown as Vanilla (ADR 0038)
              */
             vanilla_optimized: boolean;
+            /** @description A server made for Fallen Kingdom (ADR 0042); None: a classic server */
+            fallen_kingdom: components["schemas"]["FkSummary"] | null;
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
@@ -6351,7 +6384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_*, memory_exceeds_system, java_not_available */
+            /** @description invalid_*, memory_exceeds_system, java_not_available, fk_needs_paper, fk_legacy_version */
             422: {
                 headers: {
                     [name: string]: unknown;

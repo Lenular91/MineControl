@@ -10,6 +10,8 @@ from minecontrol.db.models import (
     MIN_SERVER_PORT,
     Difficulty,
     EventLevel,
+    FkCombat,
+    FkGame,
     GameMode,
     InstallState,
     JvmProfile,
@@ -117,6 +119,31 @@ class ReliabilityRequest(BaseModel):
     start_with_app: bool
 
 
+class FkCreate(BaseModel):
+    """A Fallen Kingdom server (ADR 0042): its combat and the players expected."""
+
+    combat: FkCombat = Field(
+        description="modern; modern_old_combat (OldCombatMechanics); legacy (Minecraft 1.8.8)"
+    )
+    expected_players: int = Field(ge=2, le=40, description="Sets the map's size; changeable")
+
+
+class FkSummary(BaseModel):
+    combat: FkCombat
+    expected_players: int
+    border_side: int = Field(description="The world border's side, in blocks")
+
+    @classmethod
+    def build(cls, game: FkGame | None) -> "FkSummary | None":
+        if game is None:
+            return None
+        return cls(
+            combat=game.combat,
+            expected_players=game.expected_players,
+            border_side=game.border_side,
+        )
+
+
 class ServerResponse(BaseModel):
     """A configured server. Secrets (MSMP) are never exposed."""
 
@@ -146,6 +173,9 @@ class ServerResponse(BaseModel):
     open_to_friends: bool = Field(description="Port opened on the box while it runs (ADR 0032)")
     vanilla_optimized: bool = Field(
         description="A Fabric server with performance mods, shown as Vanilla (ADR 0038)"
+    )
+    fallen_kingdom: FkSummary | None = Field(
+        description="A server made for Fallen Kingdom (ADR 0042); None: a classic server"
     )
     crash_restart: CrashRestartResponse | None = Field(
         description="Set while a crashed server waits to be started again"
@@ -205,6 +235,7 @@ class ServerResponse(BaseModel):
             reliability=ReliabilityResponse.build(server),
             open_to_friends=server.open_to_friends,
             vanilla_optimized=server.vanilla_optimized,
+            fallen_kingdom=FkSummary.build(server.fk_game),
             crash_restart=(
                 CrashRestartResponse(
                     at=view.crash_restart.at,
@@ -277,6 +308,11 @@ class ServerCreateRequest(BaseModel):
         default=False,
         description="Install Chunky and pre-generate the world around the spawn (ADR 0039); "
         "ignored for plain Vanilla",
+    )
+    fallen_kingdom: FkCreate | None = Field(
+        default=None,
+        description="Make a Fallen Kingdom server (Paper only); max_players becomes the "
+        "expected players",
     )
 
 
