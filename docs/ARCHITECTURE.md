@@ -145,6 +145,9 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/install/skip-world` | écourte la préparation du monde en fin d'installation (204) ([ADR 0039](adr/0039-pre-generation.md)) |
 | `GET`, `PUT /api/v1/servers/{id}/pregen` | état de la pré-génération ; `PUT` choisit la zone (1 000 à 5 000 blocs) et installe Chunky si besoin, serveur arrêté ([ADR 0039](adr/0039-pre-generation.md)) |
 | `POST /api/v1/servers/{id}/pregen/pause`, `/resume` | pause manuelle (plus de reprise automatique) et reprise ([ADR 0039](adr/0039-pre-generation.md)) |
+| `GET /api/v1/servers/{id}/fk` | configuration du Fallen Kingdom, répartitions proposées, état de la partie lu en console (404 `not_fallen_kingdom` sur un autre serveur) ([ADR 0042](adr/0042-fallen-kingdom.md)) |
+| `PUT /api/v1/servers/{id}/fk/teams`, `/players`, `/rules` ; `POST /teams/split`, `/teams/shuffle`, `/rules/preset` | équipes, maître du jeu et bases ; joueurs prévus (2 à 40, carte et `max-players` suivent) ; règles (envoyées tout de suite, ou au démarrage) ; noms vérifiés (422) |
+| `POST /api/v1/servers/{id}/fk/prepare`, `/bases/{team}/go`, `/game/{action}`, `/replay` | envoie la configuration au plugin (étapes rendues) ; téléporte le maître du jeu et lui envoie le lien de la base ; `start` (après la sauvegarde « Avant la partie »), `pause`, `resume`, `stop` ; restaure la sauvegarde, serveur arrêté et nom confirmé |
 | `GET`, `PUT`, `DELETE /api/v1/servers/{id}/icon` | icône `server-icon.png` : `PUT` reçoit une image brute (5 Mo au plus) refaite en PNG 64 × 64, `icon_version` dans la réponse du serveur ([ADR 0040](adr/0040-identite-du-serveur.md)) |
 | `GET /api/v1/catalog/performance` | mods de performance qu'aurait un serveur optimisé (`software`, `minecraft_version`) : loader utilisé, disponibilité de chaque mod, `reachable` ([ADR 0038](adr/0038-serveur-optimise.md)) |
 | `GET /api/v1/java` | Java installés par MineControl, LTS installables, Java détectés sur la machine, installations récentes |
@@ -167,6 +170,7 @@ Tables (révision `0010`, [ADR 0011](adr/0011-modele-de-donnees-des-serveurs.md)
 | Table | Contenu |
 |---|---|
 | `servers` | configuration d'un serveur ; nom unique sans casse, port unique ; options Java (`jvm_profile`, révision `0007`) ; fiabilité (`restart_on_crash`, `daily_restart_minute`, `start_with_app`, révision `0008`) ; logiciel `fabric` et `loader_version` (révision `0009`) ; logiciel `neoforge`, `loader_version` = build NeoForge (révision `0011`) ; logiciel `forge`, `loader_version` = build Forge (révision `0012`) ; `motd` de 256 caractères sur deux lignes (révision `0019`, [ADR 0040](adr/0040-identite-du-serveur.md)) |
+| `fk_games` | un serveur Fallen Kingdom : combat, joueurs prévus (2 à 40), côté de la carte (500 à 2 000), maître du jeu, équipes et règles voulues, équipes créées par MineControl, sauvegarde « Avant la partie » ; supprimée avec le serveur (révision `0020`, [ADR 0042](adr/0042-fallen-kingdom.md)) |
 | `server_runs` | une ligne par exécution (PID, heure de création du processus, fin, raison) ; une seule ouverte par serveur |
 | `events` | journal des événements ; conservé quand le serveur est supprimé |
 | `console_commands` | commandes tapées dans la console (200 dernières par serveur, [ADR 0015](adr/0015-console-temps-reel.md)) |
@@ -280,6 +284,8 @@ fermeture du client HTTP.
 | `services/server_export.py` | `ServerExporter` : sauvegarde fraîche par `BackupManager` puis fichier dans `cache/exports`, gardé 24 h |
 | `services/mod_share.py` | `share_view` (mods activés reconnus sur Modrinth par sha512, côté joueurs, mods des joueurs d'un modpack) et `ModSharer` (`.mrpack` relu, `.zip` avec LISEZMOI, dans `cache/shares`, gardés 24 h) ([ADR 0037](adr/0037-partage-des-mods.md)) |
 | `services/pregen.py` | Chunky : lecture de sa progression dans la console, `PregenController` (génération quand le serveur est vide, pause dès qu'un joueur arrive, préparation à la création), installation de Chunky ([ADR 0039](adr/0039-pre-generation.md)) |
+| `services/fk_layout.py`, `fk_commands.py`, `fk_console.py` | Fallen Kingdom sans base ni réseau : taille de la carte, bases, répartitions ; commandes `/fk` construites de parts vérifiées, règles et modèles ; `FkTracker`, état de la partie lu en console ([ADR 0042](adr/0042-fallen-kingdom.md)) |
+| `services/fk_setup.py`, `fallen_kingdom.py` | plugins d'un serveur FK à la création ; `FallenKingdom` : équipes, joueurs prévus, règles en attente, « Préparer », bases, partie et sauvegarde « Avant la partie » |
 | `services/server_icon.py` | icône du serveur : décodage sûr par Pillow (limite de pixels, bombes refusées), recadrage et mise à 64 × 64, écriture atomique de `server-icon.png` ([ADR 0040](adr/0040-identite-du-serveur.md)) |
 | `services/performance_mods.py` | table des mods de performance par loader, `install_performance_mods` (version la plus récente, SHA-512, dépendances requises, échecs notés), disponibilité pour l'assistant ([ADR 0038](adr/0038-serveur-optimise.md)) |
 | `services/server_import.py` | `ServerImporter` : vérifications, création ajustée (nom, port, mémoire), installation, sauvegardes et restauration ; rien ne reste après un échec |

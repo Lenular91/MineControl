@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 // Catalogue and creation are mocked: tests never download anything.
 const source = { available: true, fetched_at: "2026-12-14T18:00:00Z", stale: false };
 const GIB = 2 ** 30;
-const SERVER_ID = "f".repeat(32);
 
 function version(id: string, overrides: Record<string, unknown> = {}) {
   return {

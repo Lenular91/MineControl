@@ -37,6 +37,7 @@ tutoriel de redirection de ports.
 | **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
+| **Fallen Kingdom** | Créez un serveur Fallen Kingdom et menez la partie en maître du jeu : carte à la taille du groupe, répartitions des équipes proposées, règles, bases posées d'un clic en jeu, état de la partie en direct, rejouer sur la même carte. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Jouer avec des amis** | Activez « Ouvert aux amis » : le port de la box s'ouvre par UPnP tant que le serveur tourne, avec une adresse à partager. |
 | **Fiabilité** | Relance après un plantage, redémarrage quotidien avec compte à rebours en jeu, démarrage avec MineControl. |

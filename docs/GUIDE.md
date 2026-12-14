@@ -133,6 +133,31 @@ pause dès qu'un joueur se connecte. La carte « Pré-génération du monde » d
 la page du serveur montre la progression et permet de changer la zone ou de
 mettre en pause.
 
+## Créer un Fallen Kingdom
+
+Dans « Nouveau serveur », choisissez la carte « Fallen Kingdom ». Choisissez
+le combat : « Récent », « Récent, combat 1.8 » (sans temps de recharge, pour
+tout le monde) ou « Ancien (1.8.8) ». Indiquez les joueurs prévus : la carte
+en dépend (1 300 × 1 300 blocs pour 10 joueurs). MineControl installe Paper,
+le plugin FallenKingdom et, si besoin, OldCombatMechanics.
+
+Dans l'onglet « Fallen Kingdom » du serveur :
+
+1. **Joueurs et équipes** : choisissez une répartition (« 5v5 »,
+   « 2v2v2v2v2 »…), ajoutez les pseudos ou « Répartir au hasard », puis
+   indiquez le maître du jeu (il ne joue dans aucune équipe). Le nombre de
+   joueurs prévus se change à tout moment.
+2. **Règles** : un modèle (Classique ou Rapide) ou vos valeurs, puis
+   « Appliquer ».
+3. Démarrez le serveur, connectez-vous en maître du jeu, puis **Préparer** :
+   langue, bordure, équipes, joueurs et règles sont envoyés au plugin.
+4. **Bases** : pour chaque équipe, « Aller à la base » vous téléporte à
+   l'emplacement et vous envoie un lien dans le chat. Cliquez-le pour poser
+   la base (ou tapez la commande affichée).
+5. **Lancer** : MineControl sauvegarde le serveur (« Avant la partie »),
+   puis la partie démarre. L'état (jour, PvP, assauts…) s'affiche en direct.
+   « Rejouer sur la même carte » remet cette sauvegarde, serveur arrêté.
+
 ## Icône et message d'accueil
 
 À la création (étape Réglages) ou dans l'onglet Réglages, choisissez une
