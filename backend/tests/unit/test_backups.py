@@ -337,6 +337,9 @@ def test_which_servers_can_be_backed_up(status: ServerStatus, result: bool | str
         ("[12:00:00] [Server thread/INFO]: Saved the game", True),
         ("[Server thread/INFO]: Saved the world", True),
         ("[12:00:00 INFO]: Save complete.", True),
+        # Minecraft 26.x prefixes the command's answers (seen on 26.3)
+        ("[21:45:43] [Server thread/INFO]: System chat: Saved the game", True),
+        ("[21:45:43] [Server thread/INFO]: System chat: <Steve> Saved the game", False),
         ("[12:00:00] [Server thread/INFO]: <Steve> Saved the game", False),  # chat
         ("[12:00:00] [Server thread/INFO]: Saving the game (this may take a moment!)", False),
     ],

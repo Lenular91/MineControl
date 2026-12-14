@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -29,7 +30,7 @@ from minecontrol.services.errors import (
     RuleViolationError,
     ServiceError,
 )
-from minecontrol.services.fk_console import FkLive, FkPhase, FkTracker
+from minecontrol.services.fk_console import FkLive, FkPhase, FkSaved, FkTracker, read_save
 from minecontrol.services.fk_layout import (
     MAX_TEAMS,
     TeamSplit,
@@ -47,6 +48,8 @@ logger = logging.getLogger(__name__)
 
 PREGAME_LABEL = "Avant la partie"
 OCM_CONFIG = Path("plugins") / "OldCombatMechanics" / "config.yml"
+FK_SAVE = Path("plugins") / "FallenKingdom" / "save.yml"
+_UNDERWAY = (FkPhase.STARTING, FkPhase.STARTED, FkPhase.PAUSED)
 _BACKUP_POLL_SECONDS = 0.5
 
 
@@ -84,7 +87,7 @@ class FkState:
     live: FkLive
     has_pregame_backup: bool
     launching: bool  # the backup before the game is being made
-    launch_error: str | None
+    launch_error: str | None  # an error code
 
 
 @dataclass
@@ -186,6 +189,17 @@ class FallenKingdom:
             raise NotFoundError("not_fallen_kingdom", "This server is not a Fallen Kingdom one.")
         return game
 
+    def live(self, server_id: str) -> FkLive:
+        """The game's state: the plugin's save file, then what the console said since."""
+        path = self.layout.server_dir(server_id) / FK_SAVE
+        saved: FkSaved | None = None
+        try:
+            at = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+            saved = read_save(path.read_text(encoding="utf-8"), at)
+        except (OSError, UnicodeDecodeError):
+            saved = None
+        return self.tracker.state(server_id, saved)
+
     def view(self, server_id: str) -> FkState:
         with self.database.session() as session:
             game = self._game(session, server_id)
@@ -202,7 +216,7 @@ class FallenKingdom:
                 rules=dict(game.rules),
                 rules_pending=game.rules_pending,
                 splits=team_splits(game.expected_players),
-                live=self.tracker.state(server_id),
+                live=self.live(server_id),
                 has_pregame_backup=has_backup,
                 launching=launching,
                 launch_error=launch_error,
@@ -334,7 +348,7 @@ class FallenKingdom:
             game = self._game(session, server_id)
             lifecycle = self.lifecycle(session)
             self._running(lifecycle, server_id)
-            if self.tracker.state(server_id).phase is not FkPhase.UNKNOWN:
+            if self.live(server_id).phase in _UNDERWAY:
                 raise ConflictError("game_started", "The game has already started.")
             teams = [_team(team) for team in game.teams]
             _check_teams(game.game_master, teams)
@@ -417,7 +431,9 @@ class FallenKingdom:
             if master.casefold() not in online:
                 raise ConflictError("game_master_offline", f"{master} is not on the server.")
             command = fk.set_base_typed(team.name, team.radius, team.block)
-            lifecycle.send_internal(server_id, fk.spread(master, team.x, team.z))
+            version = game.server.minecraft_version
+            for line in fk.spread(master, team.x, team.z, version):
+                lifecycle.send_internal(server_id, line)
             lifecycle.send_internal(
                 server_id, fk.base_link(master, team.name, team.radius, team.block)
             )
@@ -430,10 +446,13 @@ class FallenKingdom:
             self._running(lifecycle, server_id)
             if action != "start":
                 lifecycle.send_internal(server_id, fk.game(action))
+                self.tracker.sent(server_id, action)
                 return
             with self._lock:
                 if server_id in self._launches.running:
                     raise ConflictError("game_launching", "The game is being launched.")
+            if self.live(server_id).phase in _UNDERWAY:
+                raise ConflictError("game_started", "The game has already started.")
             self.backups.start(
                 game.server,
                 BackupKind.MANUAL,
@@ -454,17 +473,18 @@ class FallenKingdom:
                 time.sleep(_BACKUP_POLL_SECONDS)
                 job = self.backups.job(server_id)
             if job is None or job.phase is not BackupPhase.DONE or job.backup_id is None:
-                message = job.error_message if job and job.error_message else None
-                raise ConflictError("pregame_backup_failed", message or "The backup failed.")
+                code = job.error_code if job and job.error_code else "pregame_backup_failed"
+                raise ConflictError(code, "The backup before the game failed.")
             with self.database.session() as session:
                 game = self._game(session, server_id)
                 game.pregame_backup_id = job.backup_id
                 session.commit()
                 self.lifecycle(session).send_internal(server_id, fk.game("start"))
+                self.tracker.sent(server_id, "start")
         except ServiceError as exc:
             logger.warning("Fallen Kingdom game of %s not started: %s", server_id, exc.code)
             with self._lock:
-                self._launches.errors[server_id] = exc.message
+                self._launches.errors[server_id] = exc.code  # shown in French by the app
         finally:
             with self._lock:
                 self._launches.running.discard(server_id)

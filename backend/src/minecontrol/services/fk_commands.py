@@ -205,9 +205,31 @@ def border(side: int) -> list[str]:
     return ["worldborder center 0 0", f"worldborder set {int(side)}"]
 
 
-def spread(player: str, x: int, z: int) -> str:
-    """Puts the player on the ground at x, z (works from 1.8 on)."""
-    return f"spreadplayers {int(x)} {int(z)} 0 1 false {valid_player(player)}"
+_SURFACE_TP = (1, 19, 4)  # « execute positioned over »
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    """« 1.19.4 » -> (1, 19, 4); « 26.4-rc-1 » -> (26, 4)."""
+    head = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(part) for part in head.group(0).split(".")) if head else ()
+
+
+def spread(player: str, x: int, z: int, version: str) -> list[str]:
+    """Puts the player on the surface at x, z.
+
+    From 1.19.4, ``positioned over`` lands on the top block, water included
+    (``spreadplayers`` refuses water and fails over the ocean, seen on 26.3);
+    the chunk is force-loaded around it, an unloaded one being refused.
+    Before, ``spreadplayers`` is the only way."""
+    name = valid_player(player)
+    x, z = int(x), int(z)
+    if _numbers(version) >= _SURFACE_TP:
+        return [
+            f"forceload add {x} {z}",
+            f"execute positioned {x} 0 {z} positioned over motion_blocking run tp {name} ~ ~ ~",
+            f"forceload remove {x} {z}",
+        ]
+    return [f"spreadplayers {x} {z} 0 1 false {name}"]
 
 
 def set_base_typed(team: str, radius: int, block: str | None) -> str:

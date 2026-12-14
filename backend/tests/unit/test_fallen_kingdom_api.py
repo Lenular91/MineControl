@@ -151,7 +151,11 @@ def test_go_to_base(client: TestClient, game: Game) -> None:
     response = client.post(_url(server_id, "/bases/Rouge/go"))
 
     assert response.json() == {"command": "/fk team setBase Rouge 15"}
-    assert game.sent[0] == "spreadplayers 390 0 0 1 false Maitre"
+    assert game.sent[:3] == [
+        "forceload add 390 0",
+        "execute positioned 390 0 0 positioned over motion_blocking run tp Maitre ~ ~ ~",
+        "forceload remove 390 0",
+    ]
 
 
 def test_game_actions(client: TestClient, game: Game) -> None:

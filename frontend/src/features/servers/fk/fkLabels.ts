@@ -31,13 +31,6 @@ export const PRESETS: Record<"classique" | "rapide", { label: string; rules: Rec
   rapide: { label: "Rapide", rules: { pvpCap: 1, netherCap: 2, tntCap: 2, endCap: 3, dayDuration: 10 } },
 };
 
-export const OPENED_LABELS: Record<FkView["live"]["opened"][number], string> = {
-  pvp: "PvP actif",
-  assault: "Assauts actifs",
-  nether: "Nether ouvert",
-  end: "End ouvert",
-};
-
 /** The day each phase opens, from the rules MineControl sets (unset: the plugin's own). */
 export const TIMELINE: readonly { rule: string; label: string }[] = [
   { rule: "pvpCap", label: "PvP" },
@@ -46,18 +39,23 @@ export const TIMELINE: readonly { rule: string; label: string }[] = [
   { rule: "endCap", label: "End" },
 ];
 
-/** « Jour 2 · PvP actif · Nether ouvert », « Victoire : Rouge », « État inconnu ». */
+/** « Jour 2 », « En pause · jour 3 », « Partie pas encore lancée », « État inconnu ». */
 export function liveText(live: FkView["live"]): string {
   switch (live.phase) {
     case "unknown":
       return "État inconnu";
+    case "waiting":
+      return "Partie pas encore lancée";
     case "starting":
       return "Démarrage de la partie…";
-    case "finished":
-      return live.winners ? `Victoire : ${live.winners}` : "Partie terminée";
     case "started":
-      return [live.day === null ? "Partie en cours" : `Jour ${String(live.day)}`, ...live.opened.map((key) => OPENED_LABELS[key])].join(
-        " · ",
-      );
+      return live.day === null ? "Partie en cours" : `Jour ${String(live.day)}`;
+    case "paused":
+      return live.day === null ? "Partie en pause" : `En pause · jour ${String(live.day)}`;
   }
+}
+
+/** The game is set up or launched: « Préparer » and « Lancer » are over. */
+export function gameUnderway(live: FkView["live"]): boolean {
+  return live.phase === "starting" || live.phase === "started" || live.phase === "paused";
 }

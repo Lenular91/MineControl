@@ -1,6 +1,7 @@
 import { Check, Pause, Play, RotateCcw, Square, Swords, Wand2, X } from "lucide-react";
 import { useState } from "react";
 
+import { codeMessage } from "@/api/client";
 import {
   useFkGame,
   useFkPrepare,
@@ -15,13 +16,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
-import { TIMELINE, liveText } from "@/features/servers/fk/fkLabels";
+import { TIMELINE, gameUnderway, liveText } from "@/features/servers/fk/fkLabels";
 import { FK_COMBAT_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 type Dialog = "start" | "stop" | "replay" | null;
 
-/** The game: live state read from the console, « Préparer » and the game's controls. */
+/** The game: its state (plugin save file and console), « Préparer » and the game's controls. */
 export function FkGameCard({ server, view }: { server: ServerItem; view: FkView }) {
   const prepare = useFkPrepare(server.id);
   const game = useFkGame(server.id);
@@ -29,7 +30,8 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
   const [dialog, setDialog] = useState<Dialog>(null);
   const running = server.status === "running";
   const live = view.live;
-  const notStarted = live.phase === "unknown";
+  const notStarted = !gameUnderway(live);
+  const hint = liveHint(live, running);
 
   const act = (action: FkGameAction) => {
     game.mutate(action, {
@@ -54,21 +56,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
       <CardContent className="space-y-4">
         <div className="space-y-1" role="status" aria-label="État de la partie">
           <p className={cn("text-lg font-semibold", notStarted && "text-muted-foreground")}>{liveText(live)}</p>
-          {notStarted && (
-            <p className="text-xs text-muted-foreground">
-              {running
-                ? "Aucune annonce de la partie dans la console depuis le démarrage."
-                : "Le serveur est arrêté."}
-            </p>
-          )}
-          {live.eliminated.length > 0 && (
-            <p className="text-sm">Éliminés : {live.eliminated.join(", ")}</p>
-          )}
-          {live.captured.map((capture) => (
-            <p key={`${capture.by}-${capture.team}`} className="text-sm">
-              {capture.by} a capturé la salle des coffres de {capture.team}
-            </p>
-          ))}
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
 
         {timeline.length > 0 && (
@@ -88,7 +76,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
         )}
         {view.launch_error && (
           <p role="alert" className="text-sm text-destructive">
-            Partie non lancée : {view.launch_error}
+            Partie non lancée : {codeMessage(view.launch_error, "la sauvegarde « Avant la partie » a échoué.")}
           </p>
         )}
 
@@ -228,4 +216,16 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
       )}
     </Card>
   );
+}
+
+/** Where the state comes from, so a late day is not a surprise. */
+function liveHint(live: FkView["live"], running: boolean): string {
+  if (live.read_at !== null) {
+    const time = new Date(live.read_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return `Jour enregistré par le plugin à ${time}, il l'enregistre toutes les 5 minutes.`;
+  }
+  if (live.phase === "unknown") {
+    return running ? "Le plugin n'a pas encore enregistré de partie." : "Le serveur est arrêté.";
+  }
+  return running ? "" : "Le serveur est arrêté.";
 }

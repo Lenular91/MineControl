@@ -102,7 +102,18 @@ def test_default_teams_use_plugin_colors() -> None:
 
 
 def test_base_commands() -> None:
-    assert spread("Lenular91", 300, -12) == "spreadplayers 300 -12 0 1 false Lenular91"
+    # 1.19.4 and later: straight onto the surface, water included (spreadplayers refuses water).
+    # The chunk is loaded first: an unloaded one is refused (seen on 26.3).
+    surface = [
+        "forceload add 300 -12",
+        "execute positioned 300 0 -12 positioned over motion_blocking run tp Lenular91 ~ ~ ~",
+        "forceload remove 300 -12",
+    ]
+    assert spread("Lenular91", 300, -12, "26.3") == surface
+    assert spread("Lenular91", 300, -12, "1.19.4") == surface
+    assert spread("Lenular91", 300, -12, "1.19.3") == ["spreadplayers 300 -12 0 1 false Lenular91"]
+    assert spread("Lenular91", 300, -12, "1.8.8") == ["spreadplayers 300 -12 0 1 false Lenular91"]
+    assert spread("Lenular91", 300, -12, "26.4-rc-1")[0] == "forceload add 300 -12"
     assert set_base_typed("Rouge", 15, None) == "/fk team setBase Rouge 15"
     assert set_base_typed("Rouge", 15, "stone_bricks") == "/fk team setBase Rouge 15 stone_bricks"
     assert border(1300) == ["worldborder center 0 0", "worldborder set 1300"]

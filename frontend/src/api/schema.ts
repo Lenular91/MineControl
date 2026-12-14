@@ -2786,13 +2786,6 @@ export interface components {
              */
             command: string;
         };
-        /** FkCapture */
-        FkCapture: {
-            /** By */
-            by: string;
-            /** Team */
-            team: string;
-        };
         /**
          * FkCombat
          * @enum {string}
@@ -2813,26 +2806,26 @@ export interface components {
         };
         /**
          * FkLiveView
-         * @description Read from the console since the server started; « unknown » without a line.
+         * @description From the plugin's save file and the console; « unknown » without either.
          */
         FkLiveView: {
             phase: components["schemas"]["FkPhase"];
-            /** Day */
+            /**
+             * Day
+             * @description The game's day, as the plugin last saved it
+             */
             day: number | null;
-            /** Opened */
-            opened: ("pvp" | "assault" | "nether" | "end")[];
-            /** Eliminated */
-            eliminated: string[];
-            /** Captured */
-            captured: components["schemas"]["FkCapture"][];
-            /** Winners */
-            winners: string | null;
+            /**
+             * Read At
+             * @description When the plugin saved that day (every 5 minutes and at the stop)
+             */
+            read_at: string | null;
         };
         /**
          * FkPhase
          * @enum {string}
          */
-        FkPhase: "unknown" | "starting" | "started" | "finished";
+        FkPhase: "unknown" | "waiting" | "starting" | "started" | "paused";
         /** FkPlayersUpdate */
         FkPlayersUpdate: {
             /** Expected Players */
@@ -2997,7 +2990,10 @@ export interface components {
              * @description The backup before the game is being made
              */
             launching: boolean;
-            /** Launch Error */
+            /**
+             * Launch Error
+             * @description Why the last launch failed: an error code (save_not_confirmed…)
+             */
             launch_error: string | null;
             /** Rule Specs */
             rule_specs: components["schemas"]["FkRuleView"][];

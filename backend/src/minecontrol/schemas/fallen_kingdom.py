@@ -5,6 +5,7 @@ formats, colours, rules) and answers 422 with a precise code, so that nothing
 unchecked reaches a console command.
 """
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -88,32 +89,18 @@ class FkSplitView(BaseModel):
         return cls(sizes=list(split.sizes), label=split.label, even=split.even)
 
 
-class FkCapture(BaseModel):
-    by: str
-    team: str
-
-
 class FkLiveView(BaseModel):
-    """Read from the console since the server started; « unknown » without a line."""
+    """From the plugin's save file and the console; « unknown » without either."""
 
     phase: FkPhase
-    day: int | None
-    opened: list[Literal["pvp", "assault", "nether", "end"]]
-    eliminated: list[str]
-    captured: list[FkCapture]
-    winners: str | None
+    day: int | None = Field(description="The game's day, as the plugin last saved it")
+    read_at: datetime | None = Field(
+        description="When the plugin saved that day (every 5 minutes and at the stop)"
+    )
 
     @classmethod
     def build(cls, live: FkLive) -> "FkLiveView":
-        order = ["pvp", "assault", "nether", "end"]
-        return cls(
-            phase=live.phase,
-            day=live.day,
-            opened=[key for key in order if key in live.opened],  # type: ignore[misc]
-            eliminated=list(live.eliminated),
-            captured=[FkCapture(by=by, team=team) for by, team in live.captured],
-            winners=live.winners,
-        )
+        return cls(phase=live.phase, day=live.day, read_at=live.read_at)
 
 
 class FkRuleView(BaseModel):
@@ -137,7 +124,9 @@ class FkView(BaseModel):
     live: FkLiveView
     has_pregame_backup: bool
     launching: bool = Field(description="The backup before the game is being made")
-    launch_error: str | None
+    launch_error: str | None = Field(
+        description="Why the last launch failed: an error code (save_not_confirmed…)"
+    )
     rule_specs: list[FkRuleView]
     colors: list[str]
 

@@ -23,7 +23,7 @@ from minecontrol.db.models import (
 from minecontrol.services.backups import BackupJob, BackupOperation, BackupPhase
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.fallen_kingdom import FallenKingdom, FkTeam
-from minecontrol.services.fk_console import FkTracker
+from minecontrol.services.fk_console import FkPhase, FkTracker
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 
 OCM_DEFAULT = 'worlds:\n  __default__: [ "old", "new" ]\n  world: []\n'
@@ -166,6 +166,12 @@ class Game:
         self.statuses[server_id] = ServerStatus.RUNNING
         self.tracker.begin(server_id)
 
+    def save_file(self, server_id: str, state: str, day: int) -> None:
+        """What the plugin writes in plugins/FallenKingdom/save.yml."""
+        path = self.servers_dir / server_id / "plugins" / "FallenKingdom" / "save.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"Game:\n  State: {state}\n  Day: {day}\n  Time: 0\n", encoding="utf-8")
+
     def row(self, server_id: str) -> FkGame:
         with self.database.session() as session:
             game = session.get(FkGame, server_id)
@@ -240,7 +246,7 @@ def test_prepare_refused_when_stopped(game: Game) -> None:
 def test_prepare_refused_after_start(game: Game) -> None:
     server_id = game.server()
     game.run(server_id)
-    game.tracker.line(server_id, "[12:00:00] [Server thread/INFO]: Jour 1")
+    game.save_file(server_id, "STARTED", 1)
 
     with pytest.raises(ConflictError) as raised:
         game.service.prepare(server_id)
@@ -276,10 +282,14 @@ def test_go_to_base_sends_spread_then_link_and_returns_command(game: Game) -> No
     command = game.service.go_to_base(server_id, "Bleu")
 
     assert command == "/fk team setBase Bleu 20 stone_bricks"
-    assert game.sent[0] == "spreadplayers -390 0 0 1 false Maitre"
-    assert game.sent[1].startswith("tellraw Maitre ")
-    assert "/fk team setBase Bleu 20 stone_bricks" in game.sent[1]
-    assert len(game.sent) == 2
+    assert game.sent[:3] == [
+        "forceload add -390 0",
+        "execute positioned -390 0 0 positioned over motion_blocking run tp Maitre ~ ~ ~",
+        "forceload remove -390 0",
+    ]
+    assert game.sent[3].startswith("tellraw Maitre ")
+    assert "/fk team setBase Bleu 20 stone_bricks" in game.sent[3]
+    assert len(game.sent) == 4
 
 
 def test_prepare_forces_old_combat(game: Game) -> None:
@@ -355,7 +365,24 @@ def test_start_makes_pregame_backup_first(game: Game) -> None:
 
     assert game.sent == ["<backup Avant la partie>", "fk game start"]
     assert game.row(server_id).pregame_backup_id == game.backups.made[-1]
-    assert game.service.view(server_id).has_pregame_backup is True
+    view = game.service.view(server_id)
+    assert view.has_pregame_backup is True
+    assert view.live.phase is FkPhase.STARTING
+
+    with pytest.raises(ConflictError) as raised:
+        game.service.game(server_id, "start")
+    assert raised.value.code == "game_started"
+
+
+def test_state_read_from_the_plugin_save_file(game: Game) -> None:
+    server_id = game.server()
+    assert game.service.view(server_id).live.phase is FkPhase.UNKNOWN
+
+    game.save_file(server_id, "PAUSE", 3)
+
+    live = game.service.view(server_id).live
+    assert (live.phase, live.day) == (FkPhase.PAUSED, 3)
+    assert live.read_at is not None
 
 
 def test_failed_backup_does_not_start_the_game(game: Game) -> None:
@@ -367,7 +394,7 @@ def test_failed_backup_does_not_start_the_game(game: Game) -> None:
 
     assert "fk game start" not in game.sent
     view = game.service.view(server_id)
-    assert (view.launching, view.launch_error) == (False, "Disque plein.")
+    assert (view.launching, view.launch_error) == (False, "backup_failed")  # a code
     assert view.has_pregame_backup is False
 
 
@@ -379,6 +406,7 @@ def test_other_game_actions(game: Game) -> None:
         game.service.game(server_id, action)
 
     assert game.sent == ["fk game pause", "fk game resume", "fk game stop"]
+    assert game.service.view(server_id).live.phase is FkPhase.WAITING
 
 
 def test_replay_refused_when_running_or_without_backup(game: Game) -> None:

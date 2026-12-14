@@ -82,8 +82,9 @@ interface State {
   teams: Team[];
   rules: Record<string, number | boolean>;
   pending: boolean;
-  live: { phase: string; day: number | null; opened: string[]; eliminated: string[]; captured: unknown[]; winners: null };
+  live: { phase: string; day: number | null; read_at: string | null };
   backup: boolean;
+  launchError: string | null;
   requests: { method: string; path: string; body: unknown }[];
   refuse: Record<string, { status: number; code: string }>;
 }
@@ -105,7 +106,7 @@ function view(state: State) {
     live: state.live,
     has_pregame_backup: state.backup,
     launching: false,
-    launch_error: null,
+    launch_error: state.launchError,
     rule_specs: RULE_SPECS,
     colors: ["rouge", "bleu", "vert", "jaune", "violet", "orange", "cyan", "rose"],
   };
@@ -119,8 +120,9 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     teams: [],
     rules: {},
     pending: false,
-    live: { phase: "unknown", day: null, opened: [], eliminated: [], captured: [], winners: null },
+    live: { phase: "unknown", day: null, read_at: null },
     backup: false,
+    launchError: null,
     requests: [],
     refuse: {},
   };
@@ -363,10 +365,18 @@ test("the game: prepare, launch, pause, resume, stop, and its live state", async
     "fk/game/stop",
   ]);
 
-  state.live = { phase: "started", day: 2, opened: ["pvp"], eliminated: [], captured: [], winners: null };
+  state.live = { phase: "paused", day: 2, read_at: "2026-12-14T20:55:00Z" };
   await page.reload();
-  await expect(page.getByRole("status", { name: "État de la partie" })).toContainText("Jour 2 · PvP actif");
+  const status = page.getByRole("status", { name: "État de la partie" });
+  await expect(status).toContainText("En pause · jour 2");
+  await expect(status).toContainText(/Jour enregistré par le plugin à \d\d:\d\d, il l.enregistre toutes les 5 minutes/);
   await expect(page.getByRole("button", { name: "Préparer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Lancer" })).toBeDisabled();
+
+  state.live = { phase: "waiting", day: null, read_at: null };
+  await page.reload();
+  await expect(status).toContainText("Partie pas encore lancée");
+  await expect(page.getByRole("button", { name: "Préparer" })).toBeEnabled();
 });
 
 test("replay on the same map: server stopped, name typed", async ({ page }) => {
@@ -393,6 +403,16 @@ test("no pre-game backup: nothing to replay; a refused prepare shows in French",
   await page.getByRole("button", { name: "Préparer" }).click();
 
   await expect(page.getByText("La partie a déjà commencé : « Préparer » n'est plus possible.")).toBeVisible();
+});
+
+test("a failed launch is explained in French", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.launchError = "save_not_confirmed";
+  await open(page);
+
+  await expect(page.getByRole("alert").filter({ hasText: "Partie non lancée" })).toContainText(
+    "Le serveur n'a pas confirmé l'enregistrement de ses mondes",
+  );
 });
 
 test("loading failure offers a retry", async ({ page }) => {
