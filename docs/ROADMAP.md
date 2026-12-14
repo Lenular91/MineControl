@@ -237,6 +237,6 @@
   - [x] 7. Service et API du maître du jeu
   - [x] 8. Assistant de création
   - [x] 9. Onglet « Fallen Kingdom »
-  - [ ] 10. Essai réel de bout en bout et documentation
+  - [x] 10. Essai réel de bout en bout et documentation
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13
