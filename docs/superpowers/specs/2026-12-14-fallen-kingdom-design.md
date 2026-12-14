@@ -162,7 +162,9 @@ Visible seulement sur un serveur FK. Quatre cartes :
   défaut).
 - **Aller à la base** (serveur lancé, maître du jeu connecté et
   opérateur), équipe par équipe : MineControl téléporte le maître du jeu au
-  sol à l'emplacement (`spreadplayers <x> <z> 0 1 false <MJ>`) et lui
+  sol à l'emplacement (révisé après l'essai : `forceload` puis
+  `execute positioned … over motion_blocking run tp` à partir de 1.19.4,
+  `spreadplayers` avant ; voir ADR 0042) et lui
   envoie dans le chat un lien cliquable qui exécute `/fk team setBase
   <équipe> <rayon> [bloc]`. Un clic pose la base. L'onglet affiche aussi la
   commande, à copier, au cas où le lien ne s'afficherait pas (voir
@@ -192,10 +194,12 @@ Visible seulement sur un serveur FK. Quatre cartes :
   `fk game resume`, `fk game stop` (avec confirmation).
 - **Rejouer sur la même carte** : restaure la sauvegarde « Avant la partie »
   (restauration existante, serveur arrêté, confirmation).
-- **État en direct**, lu dans la console : en préparation, démarrage,
-  jour N, phases ouvertes (PvP, assauts, Nether, End), équipes éliminées,
-  victoire. Une frise des jours montre les phases prévues par les règles.
-  Sans ligne reconnue depuis le démarrage, l'état est « inconnu ».
+- **État de la partie** (révisé après l'essai réel : les annonces du
+  plugin ne vont qu'aux joueurs) : pas lancée, démarrage, en cours, en
+  pause, et le jour, lus dans `plugins/FallenKingdom/save.yml` (toutes les
+  5 minutes) et dans la console (pause, reprise, lancement, arrêt). Une
+  frise des jours montre les phases prévues par les règles. Sans source,
+  l'état est « inconnu ». Détail dans l'ADR 0042.
 
 ### Ce qui est laissé au constructeur
 

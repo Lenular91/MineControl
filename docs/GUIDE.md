@@ -155,7 +155,8 @@ Dans l'onglet « Fallen Kingdom » du serveur :
    l'emplacement et vous envoie un lien dans le chat. Cliquez-le pour poser
    la base (ou tapez la commande affichée).
 5. **Lancer** : MineControl sauvegarde le serveur (« Avant la partie »),
-   puis la partie démarre. L'état (jour, PvP, assauts…) s'affiche en direct.
+   puis la partie démarre. L'onglet montre l'état (en cours, en pause) et le
+   jour, que le plugin enregistre toutes les 5 minutes.
    « Rejouer sur la même carte » remet cette sauvegarde, serveur arrêté.
 
 ## Icône et message d'accueil

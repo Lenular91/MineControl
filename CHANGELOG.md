@@ -15,7 +15,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   and a map sized for the expected players. A "Fallen Kingdom" tab lets the
   game master split the players into teams, set the rules, send the set-up
   to the plugin, set each base with a link in the game chat, start, pause
-  and stop the game, follow it live and replay on the same map.
+  and stop the game, follow its state and day, and replay on the same map.
+
+### Fixed
+
+- **Backups**: live backups of Minecraft 26.x servers were never confirmed
+  ("save_not_confirmed"), because 26.x writes "System chat: Saved the game".
 
 ## [1.0.0] - 2026-12-10
 

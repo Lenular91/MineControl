@@ -77,11 +77,15 @@ Toutes passent par `Lifecycle.send_internal`, construites par
   règles. Chaque étape rend son résultat.
 - **Bases** : `fk team setBase` n'accepte qu'un joueur (essai du 14 décembre
   2026 ; `execute as … run fk …` est refusé). « Aller à la base » téléporte
-  le maître du jeu au sol (`spreadplayers x z 0 1 false <MJ>`) et lui envoie
+  le maître du jeu au sol et lui envoie
   un lien cliquable (`tellraw`, `click_event` et `clickEvent`) qui lance
   `/fk team setBase <équipe> <rayon> [bloc]`. La commande est aussi affichée,
   à copier. Le maître du jeu doit être connecté (`game_master_offline`) et
-  opérateur.
+  opérateur. Téléportation au sol : à partir de 1.19.4, `forceload add x z`,
+  `execute positioned x 0 z positioned over motion_blocking run tp <MJ> ~ ~ ~`
+  puis `forceload remove x z` (essai : `spreadplayers` échoue au-dessus de
+  l'eau, et `execute … over` demande un chunk chargé) ; avant 1.19.4,
+  `spreadplayers x z 0 1 false <MJ>`.
 - **Règles** : `fk rules <règle> <valeur>`, envoyées tout de suite serveur en
   marche ; sinon marquées « à appliquer » et envoyées quand la console dit
   `Done (…)!`.
@@ -92,10 +96,26 @@ Toutes passent par `Lifecycle.send_internal`, construites par
 
 ### État de la partie
 
-Lu dans la console (`FkTracker`, un écouteur de la console) à partir des
-annonces françaises du plugin : démarrage, jour N, PvP, assauts, Nether et
-End ouverts, captures, éliminations, gagnants. Sans annonce depuis le
-démarrage, l'état est « inconnu » : rien n'est deviné.
+Essai du 14 décembre 2026 : les annonces du plugin pendant la partie
+(compte à rebours, jour N, PvP, éliminations) ne vont qu'aux joueurs
+connectés, jamais à la console (`Fk.broadcast`). Le plugin ne désigne pas
+non plus de gagnant : c'est le maître du jeu. L'état vient donc de deux
+sources (`FkTracker`) :
+
+- le fichier `plugins/FallenKingdom/save.yml`, lu sans être modifié : phase
+  (`BEFORE_STARTING`, `STARTING`, `STARTED`, `PAUSE`) et jour, que le plugin
+  écrit toutes les 5 minutes et à l'arrêt du serveur. L'onglet dit à quelle
+  heure le jour a été enregistré ;
+- la console, tout de suite : les réponses à la pause et à la reprise (qui
+  vont aussi à la console, quel que soit l'auteur), les erreurs du plugin
+  aux commandes de MineControl, et le lancement ou l'arrêt envoyés par
+  MineControl.
+
+La plus récente des deux l'emporte. Seule déduction : la séquence de
+lancement du plugin dure environ 40 secondes, donc un lancement envoyé
+depuis une minute est une partie en cours. Sans aucune source, l'état est
+« inconnu ». « Préparer » et « Lancer » sont refusés pendant une partie
+(`game_started`).
 
 ### Interface
 
@@ -105,9 +125,14 @@ Rejouer), Joueurs et équipes, Bases, Règles (modèles Classique et Rapide).
 
 ## Conséquences
 
-- Le jeu dépend du plugin et de ses messages en français ; une nouvelle
-  version qui changerait ses messages laisserait l'état « inconnu » sans
-  rien casser.
+- Le jeu dépend du plugin, de son fichier `save.yml` et de ses messages en
+  français ; une nouvelle version qui les changerait laisserait l'état
+  « inconnu » ou en retard, sans rien casser.
+- Le jour affiché peut avoir jusqu'à 5 minutes de retard ; les phases du
+  calendrier se lisent sur la frise des règles.
+- Les sauvegardes à chaud attendaient « Saved the game » : Minecraft 26.x
+  écrit « System chat: Saved the game », d'où des sauvegardes jamais
+  confirmées (`save_not_confirmed`) en 26.x. Corrigé dans `backup_live.py`.
 - Les réponses du plugin à « Préparer » restent dans la console : une étape
   n'est en échec que si l'envoi échoue.
 - Paper n'a pas toujours de build stable pour la dernière version de
