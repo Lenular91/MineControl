@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
+import { FallenKingdomTab } from "@/features/servers/fk/FallenKingdomTab";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { PregenCard } from "@/features/servers/PregenCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
@@ -31,7 +32,8 @@ import { softwareLabel } from "@/lib/labels";
 function ServerTabs({ server }: { server: ServerItem }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get(TAB_PARAM);
-  const tab: TabId = isTab(requested, server.software) ? requested : "console";
+  const fallenKingdom = Boolean(server.fallen_kingdom);
+  const tab: TabId = isTab(requested, server.software, fallenKingdom) ? requested : "console";
   return (
     <Tabs
       value={tab}
@@ -45,7 +47,7 @@ function ServerTabs({ server }: { server: ServerItem }) {
         aria-label="Sections du serveur"
         className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
       >
-        {tabsFor(server.software).map(({ id, label, icon: Icon }) => (
+        {tabsFor(server.software, fallenKingdom).map(({ id, label, icon: Icon }) => (
           <TabsTrigger key={id} value={id} className="px-3">
             <Icon aria-hidden />
             {label}
@@ -56,6 +58,11 @@ function ServerTabs({ server }: { server: ServerItem }) {
       <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
         <ServerConsole server={server} />
       </TabsContent>
+      {fallenKingdom && (
+        <TabsContent value="fk" className="min-w-0">
+          <FallenKingdomTab server={server} />
+        </TabsContent>
+      )}
       <TabsContent value="joueurs" className="min-w-0">
         <ServerPlayers server={server} />
       </TabsContent>
