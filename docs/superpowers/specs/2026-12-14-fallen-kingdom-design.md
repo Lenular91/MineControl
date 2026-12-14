@@ -132,7 +132,7 @@ Visible seulement sur un serveur FK. Quatre cartes :
   un par son pseudo (il est ajouté à la whitelist).
 - **Propositions de répartition** pour N joueurs : pour chaque nombre
   d'équipes t de 2 à min(8, N), des équipes de tailles égales à un près,
-  affichées « 5v5 », « 4v3v3 », « 2v2v2v2 + 2 »… Les répartitions exactement
+  affichées « 5v5 », « 4v3v3 », « 2v2v2v2v2 »… Les répartitions exactement
   égales sont marquées.
 - Une proposition choisie crée les équipes avec des noms et couleurs par
   défaut (Rouge, Bleu, Vert, Jaune, Violet, Orange, Cyan, Rose), modifiables ;
