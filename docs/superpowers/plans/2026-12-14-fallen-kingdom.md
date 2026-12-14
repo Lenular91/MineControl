@@ -236,6 +236,7 @@ def test_ready_callback():
 - Produces, routes sous `/api/v1/servers/{server_id}/fk` :
   - `GET ""` → `FkView(summary, game_master, teams, rules, rules_pending, splits: list[TeamSplit], live: FkLive, placement: Literal["auto", "guided"], has_pregame_backup: bool)`
   - `PUT "/teams"` (`FkTeamsUpdate(game_master: str | None, teams: list[FkTeam])`), `POST "/teams/split"` (`{sizes: list[int]}` → équipes par défaut, joueurs non placés), `POST "/teams/shuffle"`
+  - `PUT "/players"` (`{expected_players: int}`, 2 à 40) → recalcule `border_side`, met `Server.max_players` et `max-players` à jour, garde les bases déplacées à la main, agrandit le rayon de pré-génération si `pregen_radius(border_side)` dépasse l'actuel
   - `PUT "/rules"` (`{rules: dict}`), `POST "/rules/preset"` (`{preset: "classique" | "rapide"}`)
   - `POST "/prepare"` → `list[FkStep(label: str, ok: bool, detail: str | None)]`
   - `POST "/bases/place"` (auto) ; `POST "/bases/{team}/guide"` → `{command: str}` après téléportation du MJ
@@ -252,6 +253,7 @@ def test_ready_callback():
   - `test_start_makes_pregame_backup_first`.
   - `test_replay_refused_when_running_or_without_backup`.
   - `test_invalid_names_rejected_422` (Review Focus 1).
+  - `test_expected_players_change_anytime` : 10 → 16 : `border_side` 1300 → 1900, `max_players` 16, propositions recalculées, base modifiée à la main conservée ; 1 ou 41 → 422.
   - `test_fk_routes_404_on_classic_server`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implémenter ; `placement` = `"auto"` si la version ≥ celle validée en tâche 1 et le registre le dit, sinon `"guided"`. **Step 4:** PASS + suite backend complète (voir tâche 10).
 - [ ] **Step 5:** `npm run api:types` puis commit `feat(fk): game master service and API [skip ci]`.
@@ -277,6 +279,7 @@ def test_ready_callback():
   - onglet absent sur un serveur classique, présent sur un serveur FK ;
   - 10 joueurs : propositions « 5v5 » et « 2v2v2v2v2 » ; choisir « 5v5 » crée Rouge et Bleu ; déplacer un joueur ;
   - maître du jeu choisi, exclu des équipes ;
+  - « Joueurs prévus » modifiable dans l'onglet : passer de 10 à 12 change les propositions (« 6v6 » apparaît) et la taille de carte affichée ;
   - bases : coordonnées proposées affichées, modifiables ; mode guidé affiche la commande et un bouton Copier ;
   - règles : modèle « Classique » remplit les champs, « Appliquer » envoie `PUT /rules` ; serveur arrêté : badge « À appliquer au démarrage » ;
   - partie : « Lancer » (confirmation), « Pause », « Reprendre », « Arrêter la partie » (confirmation), « Rejouer » (saisie du nom) ; état en direct « Jour 2 · PvP actif » ; « État inconnu » sans données ;

@@ -111,6 +111,17 @@ L'utilisateur a laissé le choix technique à Claude ; l'approche 1 est la sienn
 - Le serveur garde une ligne `fk_games` (nouvelle table) : combat, joueurs
   prévus, taille de la carte, maître du jeu, configuration voulue.
 
+### Nombre de joueurs prévus
+
+Il se change **à tout moment** dans l'onglet (2 à 40). Le changer recalcule
+tout de suite les propositions de répartition, la taille de la carte et les
+emplacements de bases proposés (ceux modifiés à la main sont gardés), et
+met `max-players` à jour (effet au prochain démarrage, comme tout réglage
+de `server.properties`). La bordure et les bases sont appliquées au
+prochain « Préparer » ; une fois la partie commencée, « Préparer » est
+refusé, donc la carte ne change plus en cours de partie. Si la nouvelle
+carte dépasse la zone pré-générée, le rayon de pré-génération est agrandi.
+
 ### Carte générée
 
 - Côté de la bordure : `clamp(300 + 100 × joueurs, 500, 2000)` blocs, centrée
