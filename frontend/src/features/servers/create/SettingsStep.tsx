@@ -3,6 +3,9 @@ import { useId } from "react";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  FK_MAX_PLAYERS,
+  FK_MIN_PLAYERS,
+  fkBorderSide,
   MAX_NAME,
   MAX_PLAYERS,
   MAX_PORT,
@@ -118,9 +121,13 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
       >
         {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
       </Field>
-      <Field label="Joueurs maximum" error={error("maxPlayers")}>
-        {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
-      </Field>
+      {form.fk ? (
+        <ExpectedPlayersField form={form} fk={form.fk} error={error("expectedPlayers")} onChange={onChange} onBlur={onBlur} />
+      ) : (
+        <Field label="Joueurs maximum" error={error("maxPlayers")}>
+          {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
+        </Field>
+      )}
 
       <Field label="Mode de jeu">
         {(props) => (
@@ -198,5 +205,45 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
         )}
       </Field>
     </div>
+  );
+}
+
+interface ExpectedPlayersProps {
+  form: ServerForm;
+  fk: NonNullable<ServerForm["fk"]>;
+  error: string | undefined;
+  onChange: (changes: Partial<ServerForm>) => void;
+  onBlur: (field: SettingsField) => void;
+}
+
+/** Fallen Kingdom: the expected players set the map's size and the server's slots. */
+function ExpectedPlayersField({ form, fk, error, onChange, onBlur }: ExpectedPlayersProps) {
+  const players = fk.expectedPlayers;
+  const valid = Number.isInteger(players) && players >= FK_MIN_PLAYERS && players <= FK_MAX_PLAYERS;
+  const side = fkBorderSide(players);
+  return (
+    <Field
+      label="Joueurs prévus"
+      error={error}
+      hint={valid ? `Carte de ${String(side)} × ${String(side)} blocs. Modifiable à tout moment.` : undefined}
+    >
+      {(props) => (
+        <Input
+          {...props}
+          type="number"
+          inputMode="numeric"
+          min={FK_MIN_PLAYERS}
+          max={FK_MAX_PLAYERS}
+          value={Number.isNaN(players) ? "" : String(players)}
+          onChange={(event) => {
+            const value = event.target.value === "" ? Number.NaN : Number(event.target.value);
+            onChange({ fk: { ...fk, expectedPlayers: value }, maxPlayers: Number.isNaN(value) ? form.maxPlayers : value });
+          }}
+          onBlur={() => {
+            onBlur("expectedPlayers");
+          }}
+        />
+      )}
+    </Field>
   );
 }

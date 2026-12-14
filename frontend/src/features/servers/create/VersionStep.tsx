@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { filterVersions, type ChannelFilter } from "@/features/catalog/filters";
+import { FkVersionStep } from "@/features/servers/create/FkVersionStep";
 import { JavaStatus } from "@/features/servers/create/JavaStatus";
 import {
   availableMods,
@@ -58,6 +59,11 @@ interface VersionStepProps {
 
 /** Choice of the Minecraft version and the server software. */
 export function VersionStep({ catalog, form, onChange }: VersionStepProps) {
+  if (form.fk) return <FkVersionStep catalog={catalog} form={form} fk={form.fk} onChange={onChange} />;
+  return <ClassicVersionStep catalog={catalog} form={form} onChange={onChange} />;
+}
+
+function ClassicVersionStep({ catalog, form, onChange }: VersionStepProps) {
   const selectId = useId();
   const [channel, setChannel] = useState<ChannelFilter>(() => {
     const current = catalog.versions.find((version) => version.id === form.minecraftVersion);
@@ -234,7 +240,7 @@ function OptimizedOption({ form, onChange }: Omit<VersionStepProps, "catalog">) 
 }
 
 /** Warnings and Java of the chosen version, from the catalogue's detail. */
-function VersionCheck({ form }: { form: ServerForm }) {
+export function VersionCheck({ form }: { form: ServerForm }) {
   const detail = useCatalogVersion(form.minecraftVersion);
 
   if (detail.isPending) {

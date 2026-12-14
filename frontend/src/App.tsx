@@ -41,6 +41,7 @@ const router = createBrowserRouter([
       { path: "servers", element: <ServersPage /> },
       { path: "servers/new", element: <CreateServerPage /> },
       { path: "servers/new/modpack", element: <CreateModpackServerPage /> },
+      { path: "servers/new/fallen-kingdom", element: <CreateServerPage fallenKingdom /> },
       { path: "servers/:serverId", element: <ServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },

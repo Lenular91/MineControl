@@ -1,4 +1,5 @@
 import type {
+  Catalog,
   CatalogVersionDetail,
   JavaRequirement,
   PerformanceAvailability,
@@ -7,6 +8,7 @@ import type {
   ServerUpdate,
 } from "@/api/queries";
 import type { components } from "@/api/schema";
+import { filterVersions } from "@/features/catalog/filters";
 import { MOTD_LINES, fromSection, toSection } from "@/lib/motd";
 
 type Schemas = components["schemas"];
@@ -14,6 +16,7 @@ export type Software = Schemas["ServerSoftware"];
 export type GameMode = Schemas["GameMode"];
 export type Difficulty = Schemas["Difficulty"];
 export type JvmProfile = Schemas["JvmProfile"];
+export type FkCombat = Schemas["FkCombat"];
 
 // Same limits as the backend (db/models.py, schemas/servers.py).
 export const MIN_MEMORY_MB = 512;
@@ -25,6 +28,29 @@ export const MAX_NAME = 64;
 export const MAX_MOTD = 256; // with Minecraft's codes (ADR 0040)
 export const MEMORY_STEP_MB = 512;
 export const EULA_URL = "https://aka.ms/MinecraftEULA";
+
+// Fallen Kingdom (ADR 0042): same limits as the backend (services/fk_layout.py).
+export const FK_MIN_PLAYERS = 2;
+export const FK_MAX_PLAYERS = 40;
+export const FK_DEFAULT_PLAYERS = 10;
+export const FK_LEGACY_VERSION = "1.8.8";
+
+/** The world border's side for the expected players, in blocks. */
+export function fkBorderSide(players: number): number {
+  return Math.max(500, Math.min(2000, 300 + 100 * players));
+}
+
+/** The newest release Paper publishes a stable build for: where a recent FK starts. */
+export function newestPaperRelease(catalog: Catalog): string | undefined {
+  return filterVersions(catalog.versions, { channel: "release", historical: false, paperOnly: true, search: "" })[0]
+    ?.id;
+}
+
+/** A Fallen Kingdom server: how the players fight and how many are expected. */
+export interface FkChoice {
+  combat: FkCombat;
+  expectedPlayers: number;
+}
 
 export interface ServerForm {
   minecraftVersion: string;
@@ -45,6 +71,8 @@ export interface ServerForm {
   optimized: boolean;
   /** Chunky pre-generates the world around the spawn (ADR 0039); not for plain Vanilla. */
   pregen: boolean;
+  /** A Fallen Kingdom server (Paper only); null for any other server. */
+  fk: FkChoice | null;
 }
 
 export type SettingsField =
@@ -53,6 +81,7 @@ export type SettingsField =
   | "memoryMaxMb"
   | "port"
   | "maxPlayers"
+  | "expectedPlayers"
   | "motd";
 export type SettingsErrors = Partial<Record<SettingsField, string>>;
 
@@ -70,25 +99,27 @@ export function freePort(servers: readonly ServerItem[]): number {
   return port;
 }
 
-export function initialForm(version: string, context: Context): ServerForm {
+export function initialForm(version: string, context: Context, fallenKingdom = false): ServerForm {
   // 1–2 Go by default, less on a very small machine.
   const max = Math.max(MIN_MEMORY_MB, Math.min(2048, floorToStep(context.systemMemoryMb / 2)));
+  const fk: FkChoice | null = fallenKingdom ? { combat: "modern", expectedPlayers: FK_DEFAULT_PLAYERS } : null;
   return {
     minecraftVersion: version,
-    software: "vanilla",
+    software: fk ? "paper" : "vanilla",
     name: "",
     memoryMinMb: Math.min(1024, max),
     memoryMaxMb: max,
     port: freePort(context.servers),
-    maxPlayers: 20,
+    maxPlayers: fk ? fk.expectedPlayers : 20,
     gamemode: "survival",
     difficulty: "normal",
-    motd: "Un serveur Minecraft",
+    motd: fk ? "Fallen Kingdom" : "Un serveur Minecraft",
     jvmProfile: "optimized",
     acceptEula: false, // never accepted on the user's behalf
     fabricApi: true, // most Fabric mods need it
     optimized: true, // the players install nothing: every mod is optional for them
     pregen: true, // friends join a world that is already there
+    fk,
   };
 }
 
@@ -128,7 +159,11 @@ export function validateSettings(form: ServerForm, context: Context): SettingsEr
     errors.port = "Un autre serveur utilise déjà ce port.";
   }
 
-  if (!between(form.maxPlayers, 1, MAX_PLAYERS)) {
+  if (form.fk) {
+    if (!between(form.fk.expectedPlayers, FK_MIN_PLAYERS, FK_MAX_PLAYERS)) {
+      errors.expectedPlayers = `Entre ${String(FK_MIN_PLAYERS)} et ${String(FK_MAX_PLAYERS)} joueurs.`;
+    }
+  } else if (!between(form.maxPlayers, 1, MAX_PLAYERS)) {
     errors.maxPlayers = `Entre 1 et ${String(MAX_PLAYERS)}.`;
   }
   if (form.motd.split("\n").length > MOTD_LINES) errors.motd = "2 lignes maximum.";
@@ -234,7 +269,7 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     memory_min_mb: form.memoryMinMb,
     memory_max_mb: form.memoryMaxMb,
     port: form.port,
-    max_players: form.maxPlayers,
+    max_players: form.fk ? form.fk.expectedPlayers : form.maxPlayers,
     gamemode: form.gamemode,
     difficulty: form.difficulty,
     motd: toSection(form.motd),
@@ -243,6 +278,7 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     fabric_api: form.software === "fabric" && form.fabricApi,
     optimized: form.optimized && optimizable,
     pregen: form.pregen && canPregen(form.software, form.optimized && optimizable),
+    ...(form.fk ? { fallen_kingdom: { combat: form.fk.combat, expected_players: form.fk.expectedPlayers } } : {}),
   };
 }
 
@@ -264,6 +300,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     fabricApi: false, // only offered at creation
     optimized: false, // only offered at creation
     pregen: false, // turned on from the server page
+    fk: null, // only chosen at creation
   };
 }
 

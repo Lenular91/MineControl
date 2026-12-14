@@ -3,10 +3,23 @@ import type { ReactNode } from "react";
 
 import { useCatalogVersion, usePerformanceAvailability, type CatalogVersionDetail } from "@/api/queries";
 import { Label } from "@/components/ui/label";
-import { availableMods, canOptimize, canPregen, EULA_URL, type ServerForm } from "@/features/servers/create/form";
+import {
+  availableMods,
+  canOptimize,
+  canPregen,
+  EULA_URL,
+  fkBorderSide,
+  type ServerForm,
+} from "@/features/servers/create/form";
 import { MotdText } from "@/features/servers/identity/MotdPreview";
 import { formatMegabytes } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, SOFTWARE_LABELS } from "@/lib/labels";
+import {
+  DIFFICULTY_LABELS,
+  FK_COMBAT_LABELS,
+  GAMEMODE_LABELS,
+  JVM_PROFILE_LABELS,
+  SOFTWARE_LABELS,
+} from "@/lib/labels";
 import { toSection } from "@/lib/motd";
 
 interface ConfirmStepProps {
@@ -39,6 +52,20 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
     ["Message d'accueil", form.motd.trim() ? <MotdText motd={toSection(form.motd)} /> : "—"],
     ["Options Java", JVM_PROFILE_LABELS[form.jvmProfile]],
   ];
+  if (form.fk) {
+    const side = fkBorderSide(form.fk.expectedPlayers);
+    rows.splice(
+      2,
+      0,
+      ["Type", "Fallen Kingdom"],
+      ["Combat", FK_COMBAT_LABELS[form.fk.combat]],
+      ["Carte", `${String(side)} × ${String(side)} blocs`],
+    );
+    rows.splice(rows.findIndex(([label]) => label === "Joueurs maximum"), 1, [
+      "Joueurs prévus",
+      String(form.fk.expectedPlayers),
+    ]);
+  }
   if (modpack) {
     rows.splice(1, 1, ["Modpack", `${modpack.name} ${modpack.version}`], [
       "Logiciel",

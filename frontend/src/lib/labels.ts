@@ -15,6 +15,13 @@ export function softwareLabel(server: { software: Schemas["ServerSoftware"]; van
   return server.vanilla_optimized ? "Vanilla optimisé" : SOFTWARE_LABELS[server.software];
 }
 
+/** Fallen Kingdom's three ways to fight (ADR 0042). */
+export const FK_COMBAT_LABELS: Record<Schemas["FkCombat"], string> = {
+  modern: "Récent",
+  modern_old_combat: "Récent, combat 1.8",
+  legacy: "Ancien (1.8.8)",
+};
+
 export const GAMEMODE_LABELS: Record<Schemas["GameMode"], string> = {
   survival: "Survie",
   creative: "Créatif",

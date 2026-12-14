@@ -1,4 +1,4 @@
-import { Check, Package, Server } from "lucide-react";
+import { Castle, Check, Package, Server } from "lucide-react";
 import { NavLink } from "react-router";
 
 import { cn } from "@/lib/utils";
@@ -36,12 +36,13 @@ export function Stepper({ steps, current }: { steps: readonly string[]; current:
 const MODES = [
   { to: "/servers/new", label: "Serveur classique", hint: "Vanilla, Paper, Fabric, NeoForge ou Forge", icon: Server },
   { to: "/servers/new/modpack", label: "Depuis un modpack", hint: "Un pack Fabric, NeoForge ou Forge de Modrinth", icon: Package },
+  { to: "/servers/new/fallen-kingdom", label: "Fallen Kingdom", hint: "Équipes, bases et assauts, en maître du jeu", icon: Castle },
 ] as const;
 
 /** How the new server is made: chosen piece by piece, or from a ready-made modpack. */
 export function CreateModeSwitch() {
   return (
-    <nav aria-label="Type de création" className="grid gap-2 sm:grid-cols-2">
+    <nav aria-label="Type de création" className="grid gap-2 sm:grid-cols-3">
       {MODES.map(({ to, label, hint, icon: Icon }) => (
         <NavLink
           key={to}
