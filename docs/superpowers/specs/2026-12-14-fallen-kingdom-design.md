@@ -160,15 +160,13 @@ Visible seulement sur un serveur FK. Quatre cartes :
 **Bases**
 - Pour chaque équipe : x, z, rayon (15 par défaut), bloc du mur (aucun par
   défaut).
-- **Placer les bases** (serveur lancé, maître du jeu connecté) : pour chaque
-  équipe, MineControl envoie `spreadplayers <x> <z> 0 1 false <MJ>` (le pose
-  au sol), puis exécute `fk team setBase` en son nom avec
-  `execute as <MJ> at <MJ> run fk team setBase <équipe> <rayon> [bloc]`.
-  Ce dernier point est **à vérifier en premier** (tâche d'essai du plan). Si
-  le serveur ne transmet pas le joueur au plugin, ou en 1.8.8 où `execute`
-  n'a pas cette forme, l'onglet passe en **mode guidé** : un bouton
-  téléporte le maître du jeu au bon endroit et affiche la commande exacte à
-  taper, à copier en un clic.
+- **Aller à la base** (serveur lancé, maître du jeu connecté et
+  opérateur), équipe par équipe : MineControl téléporte le maître du jeu au
+  sol à l'emplacement (`spreadplayers <x> <z> 0 1 false <MJ>`) et lui
+  envoie dans le chat un lien cliquable qui exécute `/fk team setBase
+  <équipe> <rayon> [bloc]`. Un clic pose la base. L'onglet affiche aussi la
+  commande, à copier, au cas où le lien ne s'afficherait pas (voir
+  « Résultats de l'essai »).
 
 **Règles**
 - Un formulaire avec toutes les règles listées plus haut, regroupées
@@ -210,8 +208,8 @@ Visible seulement sur un serveur FK. Quatre cartes :
 
 ## Risques
 
-- `execute as … run fk …` : non garanti. Mitigation : tâche d'essai avant
-  tout, mode guidé toujours disponible.
+- Le lien cliquable n'est pas essayé en 1.8.8 : la commande à copier reste
+  affichée dans l'onglet.
 - Paper 1.8.8 et Java 8 : jamais testés dans MineControl. L'essai crée un
   serveur 1.8.8 de test isolé.
 - La langue des annonces : si l'utilisateur change la langue du plugin,
@@ -228,3 +226,38 @@ Visible seulement sur un serveur FK. Quatre cartes :
   et 2v2v2v2 pour 10 joueurs, règles, boutons de partie.
 - Essai réel (serveur de test isolé, `MINECONTROL_DATA_DIR`) : plugin chargé
   en 26.4 et en 1.8.8, commandes console acceptées, test de `execute as`.
+
+## Résultats de l'essai (14 décembre 2026)
+
+Essai sur un MineControl isolé, serveurs de test Paper 26.3 et Paper 1.8.8
+(EULA acceptée par l'utilisateur pour ces deux serveurs), supprimés ensuite.
+
+- **Paper n'a pas de version stable pour la 26.4** (builds expérimentaux
+  seulement) : MineControl ne l'installe pas, le FK récent est en 26.3 pour
+  l'instant. Aucun changement : la règle existante (stable seulement)
+  s'applique et la 26.4 apparaîtra quand Paper la publiera.
+- FallenKingdom 2.24.10 se charge en 26.3 et en 1.8.8 (Java 8). Depuis la
+  console : `fk team create`, `fk team setColor Rouge red`, `fk rules pvpCap 2`,
+  `fk rules dayDuration 10`, `fk team list`, `worldborder set 1300` passent
+  sur les deux. Le plugin répond en français ; la langue se fixe par
+  `fk lang set fr`.
+- **`execute as <joueur> … run fk team setBase` ne marche pas** : le plugin
+  reçoit la console et répond « Commande inconnue ». Pas de placement
+  entièrement automatique.
+- **Ce qui marche : le lien cliquable.** MineControl téléporte le maître du
+  jeu (`spreadplayers <x> <z> 0 1 false <MJ>`), puis lui envoie un
+  `tellraw` avec un lien qui exécute `/fk team setBase <équipe> <rayon>` ; un
+  clic pose la base (« La base de l'équipe Rouge a été définie en : x > 100 ;
+  z > 100 », drapeau construit). Le maître du jeu **doit être opérateur**,
+  sinon le jeu répond « Argument incorrect ». Le JSON porte `click_event`
+  (1.21.5 et plus) et `clickEvent` (anciennes versions).
+- Le lien n'a pas été essayé en 1.8.8 (il faut un client 1.8.9) : l'onglet
+  affiche toujours la commande à taper, à copier, en plus du lien.
+- OldCombatMechanics 2.8.2 (Hangar) se charge en 26.3. Son `config.yml` est
+  créé au premier démarrage ; `worlds.__default__: [ "old", "new" ]` laisse
+  chaque joueur choisir. MineControl écrit `__default__: [ "old" ]` puis
+  envoie `ocm reload` (accepté) : tout le monde a le combat 1.8.
+
+**Conséquence sur la conception** : la partie « Placer les bases » devient,
+pour chaque équipe, « Aller à la base » : téléportation du maître du jeu et
+lien cliquable dans son chat, plus la commande affichée dans l'onglet.

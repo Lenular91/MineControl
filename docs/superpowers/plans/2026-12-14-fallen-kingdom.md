@@ -27,7 +27,7 @@
 
 1. Un pseudo ou un nom d'équipe avec espace, `;`, `/` ou retour à la ligne : refusé en 422, aucune commande envoyée (tâche 3 et tâche 7).
 2. « Préparer », « Placer les bases » ou une action de partie avec le serveur arrêté : erreur claire `server_not_running`, rien d'envoyé (tâche 7).
-3. Placement automatique sans maître du jeu connecté : erreur `game_master_offline`, rien d'envoyé (tâche 7).
+3. « Aller à la base » sans maître du jeu connecté : erreur `game_master_offline`, rien d'envoyé (tâche 7).
 4. « Préparer » après le début de la partie (état lu `started` ou plus) : refusé `game_started` (tâche 7).
 5. « Rejouer » serveur lancé, ou sans sauvegarde « Avant la partie » : refusé, rien restauré (tâche 7).
 
@@ -40,13 +40,15 @@ Pas de code produit. Il fixe deux décisions que les tâches suivantes lisent da
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-14-fallen-kingdom-design.md` (section « Résultats de l'essai » ajoutée à la fin)
 
-- [ ] **Step 1:** Demander à l'utilisateur l'accord pour accepter l'EULA de serveurs de test isolés (Paper 26.4 et Paper 1.8.8). Sans accord : s'arrêter.
-- [ ] **Step 2:** Avec un MineControl isolé (`MINECONTROL_DATA_DIR` dans le scratchpad, port libre), créer un Paper 26.4 et un Paper 1.8.8 (Java 8), y déposer le jar FallenKingdom 2.24.10 de Modrinth (et OldCombatMechanics sur le 26.4), démarrer.
-- [ ] **Step 3:** Envoyer depuis la console : `fk lang fr` (ou la forme que le plugin attend, voir `commands/lang`), `fk team create Rouge`, `fk team setColor Rouge red`, `fk rules pvpCap 2`, `fk team list`. Noter les réponses exactes et la syntaxe correcte des couleurs.
-- [ ] **Step 4:** Avec un client connecté (l'utilisateur, ou à défaut vérifier uniquement l'erreur renvoyée) : `spreadplayers 100 100 0 1 false <pseudo>` puis `execute as <pseudo> at <pseudo> run fk team setBase Rouge 15` sur 26.4. Noter si la base est créée.
-- [ ] **Step 5:** Lire la configuration générée d'OldCombatMechanics : clé qui donne le combat 1.8 à tous sans choix par joueur.
-- [ ] **Step 6:** Écrire les résultats dans la spec (section « Résultats de l'essai ») et dans le registre : `Ruling: placement auto = <oui/non par version>`, `Ruling: OCM config = <fichier, clés>`, `Ruling: langue = <commande ou config.yml>`. Supprimer le dossier de test.
-- [ ] **Step 7:** Commit de la spec.
+Fait le 14 décembre 2026 : voir « Résultats de l'essai » dans la spec.
+
+- [x] **Step 1:** Demander à l'utilisateur l'accord pour accepter l'EULA de serveurs de test isolés (Paper 26.4 et Paper 1.8.8). Sans accord : s'arrêter.
+- [x] **Step 2:** Avec un MineControl isolé (`MINECONTROL_DATA_DIR` dans le scratchpad, port libre), créer un Paper 26.4 et un Paper 1.8.8 (Java 8), y déposer le jar FallenKingdom 2.24.10 de Modrinth (et OldCombatMechanics sur le 26.4), démarrer.
+- [x] **Step 3:** Envoyer depuis la console : `fk lang fr` (ou la forme que le plugin attend, voir `commands/lang`), `fk team create Rouge`, `fk team setColor Rouge red`, `fk rules pvpCap 2`, `fk team list`. Noter les réponses exactes et la syntaxe correcte des couleurs.
+- [x] **Step 4:** Avec un client connecté (l'utilisateur, ou à défaut vérifier uniquement l'erreur renvoyée) : `spreadplayers 100 100 0 1 false <pseudo>` puis `execute as <pseudo> at <pseudo> run fk team setBase Rouge 15` sur 26.4. Noter si la base est créée.
+- [x] **Step 5:** Lire la configuration générée d'OldCombatMechanics : clé qui donne le combat 1.8 à tous sans choix par joueur.
+- [x] **Step 6:** Écrire les résultats dans la spec (section « Résultats de l'essai ») et dans le registre : `Ruling: placement auto = <oui/non par version>`, `Ruling: OCM config = <fichier, clés>`, `Ruling: langue = <commande ou config.yml>`. Supprimer le dossier de test.
+- [x] **Step 7:** Commit de la spec.
 
 ### Task 2: Carte et répartitions (`fk_layout`)
 
@@ -103,7 +105,8 @@ def test_no_split_below_two_players_or_above_eight_teams():
   - `RuleSpec(name: str, kind: Literal["day", "minutes", "bool", "int"], group: Literal["calendrier", "assauts", "combat", "divers"], label: str, minimum: int | None, maximum: int | None)` ; `RULES: dict[str, RuleSpec]` couvrant pvpCap, tntCap, netherCap, endCap, dayDuration, deepPause, friendlyFire, tntJump, enderpearlAssault, netherAssault, eternalDay, respawnAtHome, privateChests, bucketAssault, blastProofBase, healthBelowName, chestLimit, captureRate, deathLimit.
   - `PRESETS: dict[str, dict[str, int | bool]]` avec `"classique"` et `"rapide"` (valeurs des contraintes globales).
   - `rule_command(name: str, value: int | bool) -> str` (valide nom et bornes).
-  - Constructeurs (chaîne sans `/`) : `team_create(team)`, `team_remove(team)`, `team_color(team, color)`, `add_player(player, team)`, `op(player)`, `whitelist_add(player)`, `border(side)` → `list[str]` (`worldborder center 0 0`, `worldborder set <side>`), `spread(player, x, z)`, `set_base_as(player, team, radius, block: str | None)`, `set_base_typed(team, radius, block)` (ce que le MJ tape, avec `/`), `game(action: Literal["start", "pause", "resume", "stop"])`, `lang_fr()` (forme du registre, tâche 1).
+  - Constructeurs (chaîne sans `/`) : `team_create(team)`, `team_remove(team)`, `team_color(team, color)`, `add_player(player, team)`, `op(player)`, `whitelist_add(player)`, `border(side)` → `list[str]` (`worldborder center 0 0`, `worldborder set <side>`), `spread(player, x, z)`, `set_base_typed(team, radius, block)` (ce que le MJ tape, avec `/`), `base_link(player, team, radius, block) -> str` (`tellraw <player> <json>` : préfixe « [MineControl] » violet, texte « Cliquez ici pour poser la base de l'équipe <team> » souligné, `click_event` {action run_command, command} et `clickEvent` {action run_command, value} avec la commande typée), `ocm_reload()`, `game(action: Literal["start", "pause", "resume", "stop"])`, `lang_fr()` (= `fk lang set fr`).
+  - `force_old_combat(config_text: str) -> str | None` : remplace la ligne `__default__:` de `worlds` par `  __default__: [ "old" ]` ; `None` si déjà fait ou si la ligne manque.
   - `DEFAULT_TEAMS: list[tuple[str, str]]` : (nom, couleur plugin) dans l'ordre des contraintes globales.
 
 - [ ] **Step 1: Tests**
@@ -133,7 +136,11 @@ def test_presets_use_known_rules_only():
 
 def test_base_commands():
     assert spread("Lenular91", 300, -12) == "spreadplayers 300 -12 0 1 false Lenular91"
-    assert set_base_as("Lenular91", "Rouge", 15, None) == "execute as Lenular91 at Lenular91 run fk team setBase Rouge 15"
+    link = base_link("Lenular91", "Rouge", 15, None)
+    assert link.startswith("tellraw Lenular91 ") and "\n" not in link
+    payload = json.loads(link.removeprefix("tellraw Lenular91 "))
+    assert payload[-1]["click_event"] == {"action": "run_command", "command": "/fk team setBase Rouge 15"}
+    assert payload[-1]["clickEvent"] == {"action": "run_command", "value": "/fk team setBase Rouge 15"}
     assert set_base_typed("Rouge", 15, "stone_bricks") == "/fk team setBase Rouge 15 stone_bricks"
     assert border(1300) == ["worldborder center 0 0", "worldborder set 1300"]
 ```
@@ -234,28 +241,28 @@ def test_ready_callback():
 **Interfaces:**
 - Consumes: tâches 2, 3, 4, 5 ; `Lifecycle.send_internal` ; liste des joueurs connectés (service `players`) ; `BackupManager` (création « Avant la partie », restauration).
 - Produces, routes sous `/api/v1/servers/{server_id}/fk` :
-  - `GET ""` → `FkView(summary, game_master, teams, rules, rules_pending, splits: list[TeamSplit], live: FkLive, placement: Literal["auto", "guided"], has_pregame_backup: bool)`
+  - `GET ""` → `FkView(summary, game_master, teams, rules, rules_pending, splits: list[TeamSplit], live: FkLive, has_pregame_backup: bool)`
   - `PUT "/teams"` (`FkTeamsUpdate(game_master: str | None, teams: list[FkTeam])`), `POST "/teams/split"` (`{sizes: list[int]}` → équipes par défaut, joueurs non placés), `POST "/teams/shuffle"`
   - `PUT "/players"` (`{expected_players: int}`, 2 à 40) → recalcule `border_side`, met `Server.max_players` et `max-players` à jour, garde les bases déplacées à la main, agrandit le rayon de pré-génération si `pregen_radius(border_side)` dépasse l'actuel
   - `PUT "/rules"` (`{rules: dict}`), `POST "/rules/preset"` (`{preset: "classique" | "rapide"}`)
   - `POST "/prepare"` → `list[FkStep(label: str, ok: bool, detail: str | None)]`
-  - `POST "/bases/place"` (auto) ; `POST "/bases/{team}/guide"` → `{command: str}` après téléportation du MJ
+  - `POST "/bases/{team}/go"` → `{command: str}` : téléporte le MJ (`spread`), lui envoie le lien cliquable (`base_link`), renvoie la commande à taper
   - `POST "/game/{action}"` (`start` fait d'abord la sauvegarde), `POST "/replay"` (`{confirm: str}` = nom du serveur)
 
 - [ ] **Step 1: Tests** (lifecycle et sauvegardes simulés, comme `test_pregen_controller.py`)
   - `test_prepare_sends_commands_in_order` : langue, `worldborder`, `op`, `whitelist add`, `team remove` des `prepared_teams`, `team create`, `setColor`, `addPlayer`, règles.
   - `test_prepare_refused_when_stopped` → 409 `server_not_running`, aucune commande.
   - `test_prepare_refused_after_start` : tracker en `started` → 409 `game_started`.
-  - `test_auto_placement_needs_game_master_online` → 409 `game_master_offline`.
-  - `test_auto_placement_sends_spread_then_execute` pour chaque équipe.
-  - `test_guided_returns_typed_command`.
+  - `test_go_to_base_needs_game_master_online` → 409 `game_master_offline`, rien d'envoyé.
+  - `test_go_to_base_sends_spread_then_link_and_returns_command`.
+  - `test_prepare_forces_old_combat` : serveur `modern_old_combat`, `config.yml` d'OCM avec `__default__: [ "old", "new" ]` → réécrit `[ "old" ]`, `ocm reload` envoyé ; serveur `modern` : fichier non touché.
   - `test_rules_pending_applied_on_ready` : PUT règles serveur arrêté → `rules_pending`; `on_ready` → commandes envoyées, drapeau retiré.
   - `test_start_makes_pregame_backup_first`.
   - `test_replay_refused_when_running_or_without_backup`.
   - `test_invalid_names_rejected_422` (Review Focus 1).
   - `test_expected_players_change_anytime` : 10 → 16 : `border_side` 1300 → 1900, `max_players` 16, propositions recalculées, base modifiée à la main conservée ; 1 ou 41 → 422.
   - `test_fk_routes_404_on_classic_server`.
-- [ ] **Step 2:** FAIL. **Step 3:** Implémenter ; `placement` = `"auto"` si la version ≥ celle validée en tâche 1 et le registre le dit, sinon `"guided"`. **Step 4:** PASS + suite backend complète (voir tâche 10).
+- [ ] **Step 2:** FAIL. **Step 3:** Implémenter (pas de champ `placement` : le lien et la commande servent toutes les versions). **Step 4:** PASS + suite backend complète (voir tâche 10).
 - [ ] **Step 5:** `npm run api:types` puis commit `feat(fk): game master service and API [skip ci]`.
 
 ### Task 8: Création côté interface
@@ -280,7 +287,7 @@ def test_ready_callback():
   - 10 joueurs : propositions « 5v5 » et « 2v2v2v2v2 » ; choisir « 5v5 » crée Rouge et Bleu ; déplacer un joueur ;
   - maître du jeu choisi, exclu des équipes ;
   - « Joueurs prévus » modifiable dans l'onglet : passer de 10 à 12 change les propositions (« 6v6 » apparaît) et la taille de carte affichée ;
-  - bases : coordonnées proposées affichées, modifiables ; mode guidé affiche la commande et un bouton Copier ;
+  - bases : coordonnées proposées affichées, modifiables ; « Aller à la base » appelle `POST /bases/{team}/go`, affiche la consigne « Cliquez le lien dans votre chat », la commande et un bouton Copier ;
   - règles : modèle « Classique » remplit les champs, « Appliquer » envoie `PUT /rules` ; serveur arrêté : badge « À appliquer au démarrage » ;
   - partie : « Lancer » (confirmation), « Pause », « Reprendre », « Arrêter la partie » (confirmation), « Rejouer » (saisie du nom) ; état en direct « Jour 2 · PvP actif » ; « État inconnu » sans données ;
   - états chargement, vide, erreur (réponse 409 affichée en français).
