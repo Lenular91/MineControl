@@ -129,6 +129,10 @@ def valid_player(name: str) -> str:
     return name
 
 
+def is_player(name: str) -> bool:
+    return _PLAYER.fullmatch(name) is not None
+
+
 def valid_color(color: str) -> str:
     if color not in COLORS:
         raise RuleViolationError("invalid_team_color", f"Unknown team colour: {color[:20]!r}.")

@@ -31,7 +31,9 @@ from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.datapack_changes import DatapackChanges
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.file_manager import FileManager
+from minecontrol.services.fk_console import FkTracker
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.friends import FriendsAccess
 from minecontrol.services.java_installs import JavaInstaller
@@ -164,7 +166,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
         players_count,
     )
-    app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen])
+    # The game master's controls of Fallen Kingdom servers (ADR 0042).
+    fk_tracker = FkTracker()
+
+    def online_players(server_id: str) -> list[str] | None:
+        players = app.state.metrics.players(server_id)
+        return None if players is None else list(players.names)
+
+    app.state.fallen_kingdom = FallenKingdom(
+        database,
+        layout,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+        fk_tracker,
+        app.state.backups,
+        online_players,
+        app.state.pregen,
+    )
+    app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen, fk_tracker])
     app.state.server_installer.world_prep = app.state.pregen.prepare
     app.state.processes = ProcessManager(
         database,

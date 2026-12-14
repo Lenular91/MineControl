@@ -8,6 +8,7 @@ from minecontrol.api.v1 import (
     console,
     datapacks,
     diagnostics,
+    fallen_kingdom,
     files,
     friends,
     health,
@@ -59,6 +60,7 @@ router.include_router(friends.router)
 router.include_router(stats.router)
 router.include_router(datapacks.router)
 router.include_router(pregen.router)
+router.include_router(fallen_kingdom.router)
 router.include_router(server_icon.router)
 router.include_router(catalog.router)
 router.include_router(java.router)

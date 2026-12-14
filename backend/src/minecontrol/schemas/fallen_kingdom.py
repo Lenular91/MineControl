@@ -1,0 +1,186 @@
+"""The game master's tab of a Fallen Kingdom server (ADR 0042).
+
+Names are plain strings here: the service checks each one (team and player
+formats, colours, rules) and answers 422 with a precise code, so that nothing
+unchecked reaches a console command.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from minecontrol.db.models import FkCombat
+from minecontrol.services import fk_commands as fk
+from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
+from minecontrol.services.fk_console import FkLive, FkPhase
+from minecontrol.services.fk_layout import MAX_PLAYERS, MIN_PLAYERS, TeamSplit
+
+
+class FkTeamBody(BaseModel):
+    name: str = Field(max_length=16, description="1 to 16 letters (A-Z), digits or _")
+    color: str = Field(max_length=16, description="The plugin's colour name (rouge, bleu…)")
+    players: list[str] = Field(default_factory=list, max_length=40)
+    x: int = Field(ge=-30_000_000, le=30_000_000)
+    z: int = Field(ge=-30_000_000, le=30_000_000)
+    radius: int = Field(default=fk.DEFAULT_BASE_RADIUS)
+    block: str | None = Field(default=None, max_length=40, description="Wall block, or none")
+    manual: bool = Field(
+        default=False, description="Read only: the base was moved away from its proposed spot"
+    )
+
+    @classmethod
+    def build(cls, team: FkTeam) -> "FkTeamBody":
+        return cls(
+            name=team.name,
+            color=team.color,
+            players=list(team.players),
+            x=team.x,
+            z=team.z,
+            radius=team.radius,
+            block=team.block,
+            manual=team.manual,
+        )
+
+    def team(self) -> FkTeam:
+        return FkTeam(
+            name=self.name,
+            color=self.color,
+            players=tuple(self.players),
+            x=self.x,
+            z=self.z,
+            radius=self.radius,
+            block=self.block or None,
+        )
+
+
+class FkTeamsUpdate(BaseModel):
+    game_master: str | None = Field(default=None, max_length=16)
+    teams: list[FkTeamBody] = Field(max_length=8)
+
+
+class FkSplitRequest(BaseModel):
+    sizes: list[int] = Field(min_length=2, max_length=8, description="One entry per team")
+
+
+class FkPlayersUpdate(BaseModel):
+    expected_players: int = Field(ge=MIN_PLAYERS, le=MAX_PLAYERS)
+
+
+class FkRulesUpdate(BaseModel):
+    rules: dict[str, int | bool] = Field(max_length=40)
+
+
+class FkPresetRequest(BaseModel):
+    preset: Literal["classique", "rapide"]
+
+
+class FkReplayRequest(BaseModel):
+    confirm: str = Field(max_length=64, description="The server's name")
+
+
+class FkSplitView(BaseModel):
+    sizes: list[int]
+    label: str = Field(description="« 5v5 », « 4v3v3 »…")
+    even: bool
+
+    @classmethod
+    def build(cls, split: TeamSplit) -> "FkSplitView":
+        return cls(sizes=list(split.sizes), label=split.label, even=split.even)
+
+
+class FkCapture(BaseModel):
+    by: str
+    team: str
+
+
+class FkLiveView(BaseModel):
+    """Read from the console since the server started; « unknown » without a line."""
+
+    phase: FkPhase
+    day: int | None
+    opened: list[Literal["pvp", "assault", "nether", "end"]]
+    eliminated: list[str]
+    captured: list[FkCapture]
+    winners: str | None
+
+    @classmethod
+    def build(cls, live: FkLive) -> "FkLiveView":
+        order = ["pvp", "assault", "nether", "end"]
+        return cls(
+            phase=live.phase,
+            day=live.day,
+            opened=[key for key in order if key in live.opened],  # type: ignore[misc]
+            eliminated=list(live.eliminated),
+            captured=[FkCapture(by=by, team=team) for by, team in live.captured],
+            winners=live.winners,
+        )
+
+
+class FkRuleView(BaseModel):
+    name: str
+    kind: Literal["day", "minutes", "bool", "int"]
+    group: Literal["calendrier", "assauts", "combat", "divers"]
+    label: str
+    minimum: int | None
+    maximum: int | None
+
+
+class FkView(BaseModel):
+    combat: FkCombat
+    expected_players: int
+    border_side: int
+    game_master: str | None
+    teams: list[FkTeamBody]
+    rules: dict[str, int | bool] = Field(description="The values MineControl sets")
+    rules_pending: bool = Field(description="Saved while stopped: sent once the server is ready")
+    splits: list[FkSplitView]
+    live: FkLiveView
+    has_pregame_backup: bool
+    launching: bool = Field(description="The backup before the game is being made")
+    launch_error: str | None
+    rule_specs: list[FkRuleView]
+    colors: list[str]
+
+    @classmethod
+    def build(cls, state: FkState) -> "FkView":
+        return cls(
+            combat=state.combat,
+            expected_players=state.expected_players,
+            border_side=state.border_side,
+            game_master=state.game_master,
+            teams=[FkTeamBody.build(team) for team in state.teams],
+            rules=state.rules,
+            rules_pending=state.rules_pending,
+            splits=[FkSplitView.build(split) for split in state.splits],
+            live=FkLiveView.build(state.live),
+            has_pregame_backup=state.has_pregame_backup,
+            launching=state.launching,
+            launch_error=state.launch_error,
+            rule_specs=[
+                FkRuleView(
+                    name=spec.name,
+                    kind=spec.kind,
+                    group=spec.group,
+                    label=spec.label,
+                    minimum=spec.minimum,
+                    maximum=spec.maximum,
+                )
+                for spec in fk.RULES.values()
+            ],
+            colors=[color for _, color in fk.DEFAULT_TEAMS]
+            + sorted(fk.COLORS - {color for _, color in fk.DEFAULT_TEAMS}),
+        )
+
+
+class FkStepView(BaseModel):
+    label: str
+    ok: bool
+    detail: str | None
+
+    @classmethod
+    def build(cls, step: FkStep) -> "FkStepView":
+        return cls(label=step.label, ok=step.ok, detail=step.detail)
+
+
+class FkBaseCommand(BaseModel):
+    command: str = Field(description="What to type in game if the link does not show")

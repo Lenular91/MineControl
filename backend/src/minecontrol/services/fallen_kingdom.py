@@ -1,0 +1,504 @@
+"""Fallen Kingdom: the game master's controls (ADR 0042).
+
+MineControl keeps the wanted set-up of a game in its ``fk_games`` row (teams,
+bases, rules, expected players) and applies it with the plugin's console
+commands, built by ``fk_commands`` from checked parts only. The game's state
+comes from the console (``FkTracker``). Starting a game backs the server up
+first (« Avant la partie »), so the same map can be played again.
+"""
+
+import logging
+import random
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from minecontrol.core.paths import DataLayout
+from minecontrol.db.database import Database
+from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
+from minecontrol.services import fk_commands as fk
+from minecontrol.services.backup_live import ConsoleSaver
+from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
+from minecontrol.services.errors import (
+    ConflictError,
+    NotFoundError,
+    RuleViolationError,
+    ServiceError,
+)
+from minecontrol.services.fk_console import FkLive, FkPhase, FkTracker
+from minecontrol.services.fk_layout import (
+    MAX_TEAMS,
+    TeamSplit,
+    base_spots,
+    border_side,
+    pregen_radius,
+    team_splits,
+)
+from minecontrol.services.lifecycle import Lifecycle, ServerStatus
+from minecontrol.services.player_lists import read_player_lists
+from minecontrol.services.pregen import PregenController
+from minecontrol.services.server_properties import PROPERTIES_FILE, update_properties
+
+logger = logging.getLogger(__name__)
+
+PREGAME_LABEL = "Avant la partie"
+OCM_CONFIG = Path("plugins") / "OldCombatMechanics" / "config.yml"
+_BACKUP_POLL_SECONDS = 0.5
+
+
+@dataclass(frozen=True)
+class FkTeam:
+    name: str
+    color: str
+    players: tuple[str, ...] = ()
+    x: int = 0
+    z: int = 0
+    radius: int = fk.DEFAULT_BASE_RADIUS
+    block: str | None = None
+    manual: bool = False  # the base was moved by hand: kept when the map changes
+
+
+@dataclass(frozen=True)
+class FkStep:
+    label: str
+    ok: bool
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
+class FkState:
+    """Everything the game master's tab shows."""
+
+    combat: FkCombat
+    expected_players: int
+    border_side: int
+    game_master: str | None
+    teams: list[FkTeam]
+    rules: dict[str, int | bool]
+    rules_pending: bool
+    splits: list[TeamSplit]
+    live: FkLive
+    has_pregame_backup: bool
+    launching: bool  # the backup before the game is being made
+    launch_error: str | None
+
+
+@dataclass
+class _Launches:
+    running: set[str] = field(default_factory=set)
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+def _in_thread(task: Callable[[], None]) -> None:
+    threading.Thread(target=task, name="fk", daemon=True).start()
+
+
+def _team(data: dict[str, object]) -> FkTeam:
+    players = data.get("players") or []
+    block = data.get("block")
+    return FkTeam(
+        name=str(data["name"]),
+        color=str(data["color"]),
+        players=tuple(str(p) for p in players) if isinstance(players, list) else (),
+        x=int(str(data.get("x", 0))),
+        z=int(str(data.get("z", 0))),
+        radius=int(str(data.get("radius", fk.DEFAULT_BASE_RADIUS))),
+        block=str(block) if block else None,
+        manual=bool(data.get("manual", False)),
+    )
+
+
+def _row(team: FkTeam) -> dict[str, object]:
+    return {
+        "name": team.name,
+        "color": team.color,
+        "players": list(team.players),
+        "x": team.x,
+        "z": team.z,
+        "radius": team.radius,
+        "block": team.block,
+        "manual": team.manual,
+    }
+
+
+def _check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
+    """Every name checked before anything is saved: nothing unchecked can reach a command."""
+    if len(teams) > MAX_TEAMS:
+        raise RuleViolationError("too_many_teams", f"A game has at most {MAX_TEAMS} teams.")
+    if game_master is not None:
+        fk.valid_player(game_master)
+    names: set[str] = set()
+    players: set[str] = set()
+    for team in teams:
+        fk.valid_team(team.name)
+        fk.valid_color(team.color)
+        fk.set_base_typed(team.name, team.radius, team.block)  # radius and wall block
+        if team.name.casefold() in names:
+            raise RuleViolationError("duplicate_team", f"Two teams are named {team.name}.")
+        names.add(team.name.casefold())
+        for player in team.players:
+            fk.valid_player(player)
+            if player.casefold() in players:
+                raise RuleViolationError("duplicate_player", f"{player} is in two teams.")
+            players.add(player.casefold())
+    if game_master is not None and game_master.casefold() in players:
+        raise RuleViolationError("game_master_in_team", "The game master cannot play in a team.")
+
+
+class FallenKingdom:
+    def __init__(
+        self,
+        database: Database,
+        layout: DataLayout,
+        lifecycle: Callable[[Session], Lifecycle],
+        tracker: FkTracker,
+        backups: BackupManager,
+        online: Callable[[str], list[str] | None],
+        pregen: PregenController,
+        *,
+        run_later: Callable[[Callable[[], None]], None] = _in_thread,
+        rng: random.Random | None = None,
+    ) -> None:
+        self.database = database
+        self.layout = layout
+        self.lifecycle = lifecycle
+        self.tracker = tracker
+        self.backups = backups
+        self.online = online
+        self.pregen = pregen
+        self.run_later = run_later
+        self.rng = rng or random.Random()  # noqa: S311 - a team draw, not a secret
+        self._lock = threading.Lock()
+        self._launches = _Launches()
+        tracker.on_ready = self.on_ready
+
+    # ------------------------------------------------------------------ reading
+
+    def _game(self, session: Session, server_id: str) -> FkGame:
+        if session.get(Server, server_id) is None:
+            raise NotFoundError("server_not_found", "This server does not exist.")
+        game = session.get(FkGame, server_id)
+        if game is None:
+            raise NotFoundError("not_fallen_kingdom", "This server is not a Fallen Kingdom one.")
+        return game
+
+    def view(self, server_id: str) -> FkState:
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            with self._lock:
+                launching = server_id in self._launches.running
+                launch_error = self._launches.errors.get(server_id)
+            has_backup = game.pregame_backup_id is not None
+            return FkState(
+                combat=game.combat,
+                expected_players=game.expected_players,
+                border_side=game.border_side,
+                game_master=game.game_master,
+                teams=[_team(team) for team in game.teams],
+                rules=dict(game.rules),
+                rules_pending=game.rules_pending,
+                splits=team_splits(game.expected_players),
+                live=self.tracker.state(server_id),
+                has_pregame_backup=has_backup,
+                launching=launching,
+                launch_error=launch_error,
+            )
+
+    # ------------------------------------------------------------------ set-up
+
+    def set_teams(self, server_id: str, game_master: str | None, teams: list[FkTeam]) -> None:
+        _check_teams(game_master, teams)
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            spots = base_spots(game.border_side, len(teams))
+            game.game_master = game_master
+            game.teams = [
+                _row(_with_manual(team, spots[index])) for index, team in enumerate(teams)
+            ]
+            session.commit()
+
+    def split(self, server_id: str, sizes: list[int]) -> None:
+        """New teams for a proposed split: default names and colours, nobody placed."""
+        if not 2 <= len(sizes) <= MAX_TEAMS:
+            raise RuleViolationError("invalid_split", f"A game has 2 to {MAX_TEAMS} teams.")
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            spots = base_spots(game.border_side, len(sizes))
+            game.teams = [
+                _row(FkTeam(name=name, color=color, x=x, z=z))
+                for (name, color), (x, z) in zip(fk.DEFAULT_TEAMS, spots, strict=False)
+            ]
+            session.commit()
+
+    def shuffle(self, server_id: str) -> None:
+        """Every whitelisted player but the game master, spread at random over the teams."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            teams = [_team(team) for team in game.teams]
+            if not teams:
+                raise ConflictError("no_teams", "Choose a split first.")
+            master = (game.game_master or "").casefold()
+            names = {p.casefold(): p for team in teams for p in team.players}
+            lists = read_player_lists(self.layout.server_dir(server_id))
+            for listed in lists.whitelist:
+                names.setdefault(listed.name.casefold(), listed.name)
+            pool = sorted(
+                name for key, name in names.items() if key != master and fk.is_player(name)
+            )
+            self.rng.shuffle(pool)
+            placed: list[list[str]] = [[] for _ in teams]
+            for index, player in enumerate(pool):
+                placed[index % len(teams)].append(player)
+            game.teams = [
+                _row(_replace_players(team, tuple(players)))
+                for team, players in zip(teams, placed, strict=True)
+            ]
+            session.commit()
+
+    def set_players(self, server_id: str, expected: int) -> None:
+        """The expected players may change at any time: map, slots, proposed bases."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            server = game.server
+            side = border_side(expected)
+            game.expected_players = expected
+            game.border_side = side
+            teams = [_team(team) for team in game.teams]
+            spots = base_spots(side, len(teams))
+            game.teams = [
+                _row(team if team.manual else _moved(team, spots[index]))
+                for index, team in enumerate(teams)
+            ]
+            server.max_players = expected
+            directory = self.layout.server_dir(server_id)
+            if (directory / PROPERTIES_FILE).is_file():
+                update_properties(directory, {"max-players": str(expected)})
+            pregen = session.get(WorldPregen, server_id)
+            grow = pregen is not None and pregen_radius(side) > pregen.radius_blocks
+            session.commit()
+        if grow:
+            self.pregen.set_radius(server_id, pregen_radius(side))
+
+    def set_rules(self, server_id: str, rules: dict[str, int | bool]) -> None:
+        """Saved, then sent if the server is up; else sent as soon as it is ready."""
+        checked = {name: fk.valid_rule(name, value) for name, value in rules.items()}
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            game.rules = {**game.rules, **checked}
+            lifecycle = self.lifecycle(session)
+            if lifecycle.status(server_id).status is ServerStatus.RUNNING:
+                for name, value in checked.items():
+                    lifecycle.send_internal(server_id, fk.rule_command(name, value))
+            else:
+                game.rules_pending = game.rules_pending or bool(checked)
+            session.commit()
+
+    def preset(self, server_id: str, name: str) -> None:
+        values = fk.PRESETS.get(name)
+        if values is None:
+            raise RuleViolationError("invalid_preset", "The presets are classique and rapide.")
+        self.set_rules(server_id, dict(values))
+
+    def on_ready(self, server_id: str) -> None:
+        """The server is up (console listener): send the rules saved while it was stopped.
+
+        Off the console's thread: sending writes to the console too."""
+        self.run_later(lambda: self._send_pending(server_id))
+
+    def _send_pending(self, server_id: str) -> None:
+        try:
+            with self.database.session() as session:
+                game = session.get(FkGame, server_id)
+                if game is None or not game.rules_pending:
+                    return
+                lifecycle = self.lifecycle(session)
+                for name, value in game.rules.items():
+                    lifecycle.send_internal(server_id, fk.rule_command(name, value))
+                game.rules_pending = False
+                session.commit()
+        except ServiceError as exc:
+            logger.warning("Rules of server %s not sent: %s", server_id, exc.code)
+
+    # ------------------------------------------------------------------ game
+
+    def _running(self, lifecycle: Lifecycle, server_id: str) -> None:
+        if lifecycle.status(server_id).status is not ServerStatus.RUNNING:
+            raise ConflictError("server_not_running", "Start the server first.")
+
+    def prepare(self, server_id: str) -> list[FkStep]:
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, server_id)
+            if self.tracker.state(server_id).phase is not FkPhase.UNKNOWN:
+                raise ConflictError("game_started", "The game has already started.")
+            teams = [_team(team) for team in game.teams]
+            _check_teams(game.game_master, teams)
+
+            steps: list[FkStep] = []
+
+            def step(label: str, commands: list[str]) -> bool:
+                try:
+                    for command in commands:
+                        lifecycle.send_internal(server_id, command)
+                except ServiceError as exc:
+                    steps.append(FkStep(label, False, exc.message))
+                    return False
+                steps.append(FkStep(label, True))
+                return True
+
+            step("Langue du plugin en français", [fk.lang_fr()])
+            step(f"Bordure de {game.border_side} blocs", fk.border(game.border_side))
+            if game.game_master:
+                step(
+                    f"{game.game_master} maître du jeu et opérateur",
+                    [fk.whitelist_add(game.game_master), fk.op(game.game_master)],
+                )
+            players = [player for team in teams for player in team.players]
+            if players:
+                step("Joueurs dans la whitelist", [fk.whitelist_add(p) for p in players])
+            if game.prepared_teams:
+                step(
+                    "Anciennes équipes retirées",
+                    [fk.team_remove(name) for name in game.prepared_teams],
+                )
+            created: list[str] = []
+            for team in teams:
+                commands = [fk.team_create(team.name), fk.team_color(team.name, team.color)]
+                commands += [fk.add_player(player, team.name) for player in team.players]
+                if step(f"Équipe {team.name}", commands):
+                    created.append(team.name)
+            if game.rules:
+                rules = [fk.rule_command(name, value) for name, value in game.rules.items()]
+                if step("Règles", rules):
+                    game.rules_pending = False
+            if game.combat is FkCombat.MODERN_OLD_COMBAT:
+                steps.append(self._old_combat(lifecycle, server_id))
+            game.prepared_teams = created
+            session.commit()
+            return steps
+
+    def _old_combat(self, lifecycle: Lifecycle, server_id: str) -> FkStep:
+        label = "Combat 1.8 pour tous (OldCombatMechanics)"
+        path = self.layout.server_dir(server_id) / OCM_CONFIG
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            return FkStep(label, False, "La configuration d'OldCombatMechanics est introuvable.")
+        forced = fk.force_old_combat(text)
+        try:
+            if forced is not None:
+                path.write_text(forced, encoding="utf-8")
+                lifecycle.send_internal(server_id, fk.ocm_reload())
+        except OSError:
+            return FkStep(label, False, "La configuration n'a pas pu être écrite.")
+        except ServiceError as exc:
+            return FkStep(label, False, exc.message)
+        return FkStep(label, True)
+
+    def go_to_base(self, server_id: str, team_name: str) -> str:
+        """Takes the game master to the team's spot and sends them the clickable
+        link; returns the command to type if the link does not show."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, server_id)
+            team = next((_team(t) for t in game.teams if t["name"] == team_name), None)
+            if team is None:
+                raise NotFoundError("fk_team_not_found", "This team does not exist.")
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            online = {name.casefold() for name in self.online(server_id) or []}
+            if master.casefold() not in online:
+                raise ConflictError("game_master_offline", f"{master} is not on the server.")
+            command = fk.set_base_typed(team.name, team.radius, team.block)
+            lifecycle.send_internal(server_id, fk.spread(master, team.x, team.z))
+            lifecycle.send_internal(
+                server_id, fk.base_link(master, team.name, team.radius, team.block)
+            )
+            return command
+
+    def game(self, server_id: str, action: fk.GameAction) -> None:
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, server_id)
+            if action != "start":
+                lifecycle.send_internal(server_id, fk.game(action))
+                return
+            with self._lock:
+                if server_id in self._launches.running:
+                    raise ConflictError("game_launching", "The game is being launched.")
+            self.backups.start(
+                game.server,
+                BackupKind.MANUAL,
+                PREGAME_LABEL,
+                status=lambda: lifecycle.status(server_id).status,
+                saver=ConsoleSaver(lifecycle.processes),
+            )
+            with self._lock:
+                self._launches.running.add(server_id)
+                self._launches.errors.pop(server_id, None)
+        self.run_later(lambda: self._launch(server_id))
+
+    def _launch(self, server_id: str) -> None:
+        """Once the backup is made: remember it, then start the game."""
+        try:
+            job = self.backups.job(server_id)
+            while job is not None and not job.finished:
+                time.sleep(_BACKUP_POLL_SECONDS)
+                job = self.backups.job(server_id)
+            if job is None or job.phase is not BackupPhase.DONE or job.backup_id is None:
+                message = job.error_message if job and job.error_message else None
+                raise ConflictError("pregame_backup_failed", message or "The backup failed.")
+            with self.database.session() as session:
+                game = self._game(session, server_id)
+                game.pregame_backup_id = job.backup_id
+                session.commit()
+                self.lifecycle(session).send_internal(server_id, fk.game("start"))
+        except ServiceError as exc:
+            logger.warning("Fallen Kingdom game of %s not started: %s", server_id, exc.code)
+            with self._lock:
+                self._launches.errors[server_id] = exc.message
+        finally:
+            with self._lock:
+                self._launches.running.discard(server_id)
+
+    def replay(self, server_id: str, confirm: str) -> None:
+        """Destructive: the server's folder goes back to the backup made before the game."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            server = game.server
+            if confirm.strip().casefold() != server.name.casefold():
+                raise RuleViolationError(
+                    "confirmation_mismatch", "Type the server name to confirm."
+                )
+            lifecycle = self.lifecycle(session)
+            if lifecycle.status(server_id).status is not ServerStatus.STOPPED:
+                raise ConflictError("server_running", "Stop the server first.")
+            if game.pregame_backup_id is None:
+                raise ConflictError("no_pregame_backup", "No backup was made before a game.")
+            backup = BackupService(session).get(server_id, game.pregame_backup_id)
+            self.backups.restore(
+                server,
+                backup,
+                confirm_name=confirm,
+                status=lambda: lifecycle.status(server_id).status,
+            )
+
+
+def _with_manual(team: FkTeam, spot: tuple[int, int]) -> FkTeam:
+    return replace(team, manual=(team.x, team.z) != spot)
+
+
+def _moved(team: FkTeam, spot: tuple[int, int]) -> FkTeam:
+    return replace(team, x=spot[0], z=spot[1])
+
+
+def _replace_players(team: FkTeam, players: tuple[str, ...]) -> FkTeam:
+    return replace(team, players=players)
