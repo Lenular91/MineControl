@@ -27,6 +27,8 @@ const SERVER = {
   created_at: "2026-12-04T17:00:00Z",
   updated_at: "2026-12-04T17:00:00Z",
   reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
+  vanilla_optimized: false,
+  fallen_kingdom: null,
   crash_restart: null,
   crash_restart_abandoned: false,
   scheduled_restart_at: null,
@@ -81,6 +83,22 @@ test("a reload keeps the open section, and the server card stays beside it", asy
 
   await page.getByRole("tab", { name: "Console" }).click();
   await expect(page).toHaveURL(`/servers/${ID}`);
+});
+
+test("only a Fallen Kingdom server has the game master's tab", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto(`/servers/${ID}?onglet=fk`);
+
+  // A classic server: no such tab, the console opens instead.
+  await expect(page.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Fallen Kingdom" })).toHaveCount(0);
+
+  const fk = { ...SERVER, fallen_kingdom: { combat: "legacy", expected_players: 10, border_side: 1300 } };
+  await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [fk], total: 1, running: 0 } }));
+  await page.reload();
+  await page.getByRole("tab", { name: "Fallen Kingdom" }).click();
+  await expect(page).toHaveURL(`/servers/${ID}?onglet=fk`);
+  await expect(page.getByText("Impossible de charger le Fallen Kingdom")).toBeVisible();
 });
 
 test("an unknown section falls back to the console", async ({ page }) => {

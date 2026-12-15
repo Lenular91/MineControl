@@ -1485,6 +1485,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Fallen Kingdom set-up and the game's state read from the console */
+        get: operations["get_fk_api_v1_servers__server_id__fk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the teams, their players and bases, and the game master */
+        put: operations["put_fk_teams_api_v1_servers__server_id__fk_teams_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/teams/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New teams for a proposed split: default names and colours, nobody placed */
+        post: operations["split_fk_teams_api_v1_servers__server_id__fk_teams_split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/teams/shuffle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spread the whitelisted players, game master aside, over the teams at random */
+        post: operations["shuffle_fk_teams_api_v1_servers__server_id__fk_teams_shuffle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the expected players: map size, slots and proposed bases follow */
+        put: operations["put_fk_players_api_v1_servers__server_id__fk_players_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save rules; sent now if the server is up, else once it is ready */
+        put: operations["put_fk_rules_api_v1_servers__server_id__fk_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/rules/preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a preset: classique or rapide */
+        post: operations["preset_fk_rules_api_v1_servers__server_id__fk_rules_preset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the set-up to the plugin: language, border, game master, teams, rules */
+        post: operations["prepare_fk_api_v1_servers__server_id__fk_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/bases/{team}/go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the game master to the team's base spot and send them the link to set it */
+        post: operations["go_to_fk_base_api_v1_servers__server_id__fk_bases__team__go_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/game/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start (after a backup « Avant la partie »), pause, resume or stop the game */
+        post: operations["fk_game_action_api_v1_servers__server_id__fk_game__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the server back as it was before the game (stopped server, confirmed) */
+        post: operations["replay_fk_api_v1_servers__server_id__fk_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/icon": {
         parameters: {
             query?: never;
@@ -2590,6 +2777,228 @@ export interface components {
              * @description What is concerned: plugins, kind of memory, worst delay in ms…
              */
             subjects: string[];
+        };
+        /** FkBaseCommand */
+        FkBaseCommand: {
+            /**
+             * Command
+             * @description What to type in game if the link does not show
+             */
+            command: string;
+        };
+        /**
+         * FkCombat
+         * @enum {string}
+         */
+        FkCombat: "modern" | "modern_old_combat" | "legacy";
+        /**
+         * FkCreate
+         * @description A Fallen Kingdom server (ADR 0042): its combat and the players expected.
+         */
+        FkCreate: {
+            /** @description modern; modern_old_combat (OldCombatMechanics); legacy (Minecraft 1.8.8) */
+            combat: components["schemas"]["FkCombat"];
+            /**
+             * Expected Players
+             * @description Sets the map's size; changeable
+             */
+            expected_players: number;
+        };
+        /**
+         * FkLiveView
+         * @description From the plugin's save file and the console; « unknown » without either.
+         */
+        FkLiveView: {
+            phase: components["schemas"]["FkPhase"];
+            /**
+             * Day
+             * @description The game's day, as the plugin last saved it
+             */
+            day: number | null;
+            /**
+             * Read At
+             * @description When the plugin saved that day (every 5 minutes and at the stop)
+             */
+            read_at: string | null;
+        };
+        /**
+         * FkPhase
+         * @enum {string}
+         */
+        FkPhase: "unknown" | "waiting" | "starting" | "started" | "paused";
+        /** FkPlayersUpdate */
+        FkPlayersUpdate: {
+            /** Expected Players */
+            expected_players: number;
+        };
+        /** FkPresetRequest */
+        FkPresetRequest: {
+            /**
+             * Preset
+             * @enum {string}
+             */
+            preset: "classique" | "rapide";
+        };
+        /** FkReplayRequest */
+        FkReplayRequest: {
+            /**
+             * Confirm
+             * @description The server's name
+             */
+            confirm: string;
+        };
+        /** FkRuleView */
+        FkRuleView: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "day" | "minutes" | "bool" | "int";
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "calendrier" | "assauts" | "combat" | "divers";
+            /** Label */
+            label: string;
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
+        };
+        /** FkRulesUpdate */
+        FkRulesUpdate: {
+            /** Rules */
+            rules: {
+                [key: string]: number | boolean;
+            };
+        };
+        /** FkSplitRequest */
+        FkSplitRequest: {
+            /**
+             * Sizes
+             * @description One entry per team
+             */
+            sizes: number[];
+        };
+        /** FkSplitView */
+        FkSplitView: {
+            /** Sizes */
+            sizes: number[];
+            /**
+             * Label
+             * @description « 5v5 », « 4v3v3 »…
+             */
+            label: string;
+            /** Even */
+            even: boolean;
+        };
+        /** FkStepView */
+        FkStepView: {
+            /** Label */
+            label: string;
+            /** Ok */
+            ok: boolean;
+            /** Detail */
+            detail: string | null;
+        };
+        /** FkSummary */
+        FkSummary: {
+            combat: components["schemas"]["FkCombat"];
+            /** Expected Players */
+            expected_players: number;
+            /**
+             * Border Side
+             * @description The world border's side, in blocks
+             */
+            border_side: number;
+        };
+        /** FkTeamBody */
+        FkTeamBody: {
+            /**
+             * Name
+             * @description 1 to 16 letters (A-Z), digits or _
+             */
+            name: string;
+            /**
+             * Color
+             * @description The plugin's colour name (rouge, bleu…)
+             */
+            color: string;
+            /** Players */
+            players?: string[];
+            /** X */
+            x: number;
+            /** Z */
+            z: number;
+            /**
+             * Radius
+             * @default 15
+             */
+            radius: number;
+            /**
+             * Block
+             * @description Wall block, or none
+             */
+            block?: string | null;
+            /**
+             * Manual
+             * @description Read only: the base was moved away from its proposed spot
+             * @default false
+             */
+            manual: boolean;
+        };
+        /** FkTeamsUpdate */
+        FkTeamsUpdate: {
+            /** Game Master */
+            game_master?: string | null;
+            /** Teams */
+            teams: components["schemas"]["FkTeamBody"][];
+        };
+        /** FkView */
+        FkView: {
+            combat: components["schemas"]["FkCombat"];
+            /** Expected Players */
+            expected_players: number;
+            /** Border Side */
+            border_side: number;
+            /** Game Master */
+            game_master: string | null;
+            /** Teams */
+            teams: components["schemas"]["FkTeamBody"][];
+            /**
+             * Rules
+             * @description The values MineControl sets
+             */
+            rules: {
+                [key: string]: number | boolean;
+            };
+            /**
+             * Rules Pending
+             * @description Saved while stopped: sent once the server is ready
+             */
+            rules_pending: boolean;
+            /** Splits */
+            splits: components["schemas"]["FkSplitView"][];
+            live: components["schemas"]["FkLiveView"];
+            /** Has Pregame Backup */
+            has_pregame_backup: boolean;
+            /**
+             * Launching
+             * @description The backup before the game is being made
+             */
+            launching: boolean;
+            /**
+             * Launch Error
+             * @description Why the last launch failed: an error code (save_not_confirmed…)
+             */
+            launch_error: string | null;
+            /** Rule Specs */
+            rule_specs: components["schemas"]["FkRuleView"][];
+            /** Colors */
+            colors: string[];
         };
         /** FolderCreateRequest */
         FolderCreateRequest: {
@@ -4027,6 +4436,8 @@ export interface components {
              * @default false
              */
             pregen: boolean;
+            /** @description Make a Fallen Kingdom server (Paper only); max_players becomes the expected players */
+            fallen_kingdom?: components["schemas"]["FkCreate"] | null;
         };
         /** ServerDatapacksResponse */
         ServerDatapacksResponse: {
@@ -4330,6 +4741,8 @@ export interface components {
              * @description A Fabric server with performance mods, shown as Vanilla (ADR 0038)
              */
             vanilla_optimized: boolean;
+            /** @description A server made for Fallen Kingdom (ADR 0042); None: a classic server */
+            fallen_kingdom: components["schemas"]["FkSummary"] | null;
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
@@ -6351,7 +6764,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_*, memory_exceeds_system, java_not_available */
+            /** @description invalid_*, memory_exceeds_system, java_not_available, fk_needs_paper, fk_legacy_version */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12161,6 +12574,826 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_fk_api_v1_servers__server_id__fk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_fk_teams_api_v1_servers__server_id__fk_teams_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkTeamsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    split_fk_teams_api_v1_servers__server_id__fk_teams_split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkSplitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_split */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    shuffle_fk_teams_api_v1_servers__server_id__fk_teams_shuffle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description no_teams */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_fk_players_api_v1_servers__server_id__fk_players_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkPlayersUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_fk_rules_api_v1_servers__server_id__fk_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkRulesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_rule, invalid_rule_value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preset_fk_rules_api_v1_servers__server_id__fk_rules_preset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    prepare_fk_api_v1_servers__server_id__fk_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkStepView"][];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, game_started */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    go_to_fk_base_api_v1_servers__server_id__fk_bases__team__go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Team name */
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkBaseCommand"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom, fk_team_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, no_game_master, game_master_offline */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_game_action_api_v1_servers__server_id__fk_game__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                action: "start" | "pause" | "resume" | "stop";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, game_launching, backup_running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replay_fk_api_v1_servers__server_id__fk_replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkReplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom, backup_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, no_pregame_backup, backup_running, backup_version_mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description confirmation_mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

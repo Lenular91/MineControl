@@ -17,7 +17,7 @@ from minecontrol.api.deps import (
     get_server_service,
 )
 from minecontrol.core.paths import DataLayout
-from minecontrol.db.models import ServerSoftware
+from minecontrol.db.models import FkGame, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
     EulaRequest,
@@ -35,6 +35,8 @@ from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, EventService
 from minecontrol.services.fabric import FabricCatalog
+from minecontrol.services.fk_layout import border_side
+from minecontrol.services.fk_setup import check_fk_server
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle
@@ -112,7 +114,8 @@ def _install(job: ServerInstallJob) -> ServerInstallResponse:
         409: {"model": ErrorResponse, "description": "name_taken, port_taken"},
         422: {
             "model": ErrorResponse,
-            "description": "invalid_*, memory_exceeds_system, java_not_available",
+            "description": "invalid_*, memory_exceeds_system, java_not_available, "
+            "fk_needs_paper, fk_legacy_version",
         },
         503: {"model": ErrorResponse, "description": "source_unreachable"},
     },
@@ -130,6 +133,11 @@ def create_server(
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerResponse:
     software, vanilla_optimized, performance = _optimization(request, fabric)
+    fallen_kingdom = request.fallen_kingdom
+    max_players = request.max_players
+    if fallen_kingdom is not None:
+        check_fk_server(software, request.minecraft_version, fallen_kingdom.combat)
+        max_players = fallen_kingdom.expected_players
     server = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge).create(
         NewServer(
             name=request.name,
@@ -139,7 +147,7 @@ def create_server(
             memory_min_mb=request.memory_min_mb,
             memory_max_mb=request.memory_max_mb,
             port=request.port,
-            max_players=request.max_players,
+            max_players=max_players,
             gamemode=request.gamemode,
             difficulty=request.difficulty,
             motd=request.motd,
@@ -148,6 +156,16 @@ def create_server(
             vanilla_optimized=vanilla_optimized,
         )
     )
+    if fallen_kingdom is not None:
+        service.session.add(
+            FkGame(
+                server_id=server.id,
+                combat=fallen_kingdom.combat,
+                expected_players=fallen_kingdom.expected_players,
+                border_side=border_side(fallen_kingdom.expected_players),
+            )
+        )
+        service.session.commit()
     installer.start(
         server.id,
         fabric_api=(

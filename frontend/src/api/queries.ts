@@ -359,6 +359,98 @@ export function useResumePregen(serverId: string) {
   return usePregenMutation(serverId, () => sendJson<Pregen>("POST", `/api/v1/servers/${serverId}/pregen/resume`));
 }
 
+// ---------------------------------------------------------------- Fallen Kingdom (ADR 0042)
+
+export type FkView = components["schemas"]["FkView"];
+/** Every field is in the answers (the request may leave out those with a default). */
+export type FkTeam = Required<components["schemas"]["FkTeamBody"]>;
+export type FkStep = components["schemas"]["FkStepView"];
+export type FkGameAction = "start" | "pause" | "resume" | "stop";
+const FK_REFRESH_MS = 5_000;
+
+function fkKey(serverId: string) {
+  return ["fallen-kingdom", serverId];
+}
+
+/** The game's set-up and its state read from the console (refreshed while the server runs). */
+export function useFallenKingdom(server: ServerItem) {
+  return useQuery({
+    queryKey: [...fkKey(server.id), server.status],
+    queryFn: ({ signal }) => getJson<FkView>(`/api/v1/servers/${server.id}/fk`, signal),
+    refetchInterval: (query) => (server.running || query.state.data?.launching ? FK_REFRESH_MS : false),
+  });
+}
+
+function useFkMutation<T, R = FkView>(serverId: string, send: (value: T) => Promise<R>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: fkKey(serverId) });
+    },
+  });
+}
+
+function fkPath(serverId: string, path: string) {
+  return `/api/v1/servers/${serverId}/fk${path}` as const;
+}
+
+export function useFkTeams(serverId: string) {
+  return useFkMutation(serverId, (body: { game_master: string | null; teams: FkTeam[] }) =>
+    sendJson<FkView>("PUT", fkPath(serverId, "/teams"), body),
+  );
+}
+
+export function useFkSplit(serverId: string) {
+  return useFkMutation(serverId, (sizes: number[]) =>
+    sendJson<FkView>("POST", fkPath(serverId, "/teams/split"), { sizes }),
+  );
+}
+
+export function useFkShuffle(serverId: string) {
+  return useFkMutation(serverId, () => sendJson<FkView>("POST", fkPath(serverId, "/teams/shuffle")));
+}
+
+export function useFkPlayers(serverId: string) {
+  return useFkMutation(serverId, (expected: number) =>
+    sendJson<FkView>("PUT", fkPath(serverId, "/players"), { expected_players: expected }),
+  );
+}
+
+export function useFkRules(serverId: string) {
+  return useFkMutation(serverId, (rules: Record<string, number | boolean>) =>
+    sendJson<FkView>("PUT", fkPath(serverId, "/rules"), { rules }),
+  );
+}
+
+export function useFkPreset(serverId: string) {
+  return useFkMutation(serverId, (preset: "classique" | "rapide") =>
+    sendJson<FkView>("POST", fkPath(serverId, "/rules/preset"), { preset }),
+  );
+}
+
+export function useFkPrepare(serverId: string) {
+  return useFkMutation(serverId, () => sendJson<FkStep[]>("POST", fkPath(serverId, "/prepare")));
+}
+
+export function useFkGoToBase(serverId: string) {
+  return useFkMutation(serverId, (team: string) =>
+    sendJson<{ command: string }>("POST", fkPath(serverId, `/bases/${encodeURIComponent(team)}/go`)),
+  );
+}
+
+export function useFkGame(serverId: string) {
+  return useFkMutation(serverId, (action: FkGameAction) =>
+    sendJson<FkView>("POST", fkPath(serverId, `/game/${action}`)),
+  );
+}
+
+export function useFkReplay(serverId: string) {
+  return useFkMutation(serverId, (confirm: string) =>
+    sendJson<FkView>("POST", fkPath(serverId, "/replay"), { confirm }),
+  );
+}
+
 export type ServerAction = "start" | "stop" | "restart";
 
 /** Replaces one server in the cached list, then refreshes it from the backend. */

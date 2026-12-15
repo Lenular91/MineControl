@@ -227,4 +227,16 @@
   - [x] 4. Éditeur de MOTD avec aperçu
   - [x] 5. Icône dans l'assistant et les Réglages
   - [x] 6. Essai réel et documentation
+- [x] **Phase 34 : Fallen Kingdom** (branche `phase-34-fallen-kingdom`) ([ADR 0042](adr/0042-fallen-kingdom.md))
+  - [x] 1. Essai du plugin FallenKingdom sur des serveurs de test (26.3 et 1.8.8)
+  - [x] 2. Taille de la carte, bases et répartitions
+  - [x] 3. Commandes `/fk` et règles
+  - [x] 4. État de la partie lu en console
+  - [x] 5. Table `fk_games` (migration `0020`)
+  - [x] 6. Création d'un serveur FK
+  - [x] 7. Service et API du maître du jeu
+  - [x] 8. Assistant de création
+  - [x] 9. Onglet « Fallen Kingdom »
+  - [x] 10. Essai réel de bout en bout et documentation
+- [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13

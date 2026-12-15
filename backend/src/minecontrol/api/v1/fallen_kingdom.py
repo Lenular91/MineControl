@@ -1,0 +1,180 @@
+"""The game master's controls of a Fallen Kingdom server (ADR 0042)."""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Path, Request
+
+from minecontrol.api.v1.servers import ServerId
+from minecontrol.schemas.errors import ErrorResponse
+from minecontrol.schemas.fallen_kingdom import (
+    FkBaseCommand,
+    FkPlayersUpdate,
+    FkPresetRequest,
+    FkReplayRequest,
+    FkRulesUpdate,
+    FkSplitRequest,
+    FkStepView,
+    FkTeamsUpdate,
+    FkView,
+)
+from minecontrol.services.fallen_kingdom import FallenKingdom
+from minecontrol.services.fk_commands import GameAction
+
+router = APIRouter(tags=["fallen-kingdom"])
+
+
+def get_fallen_kingdom(request: Request) -> FallenKingdom:
+    service: FallenKingdom = request.app.state.fallen_kingdom
+    return service
+
+
+FkDep = Annotated[FallenKingdom, Depends(get_fallen_kingdom)]
+TeamName = Annotated[str, Path(pattern=r"^[A-Za-z0-9_]{1,16}$", description="Team name")]
+
+_NOT_FOUND: dict[int | str, dict[str, Any]] = {
+    404: {"model": ErrorResponse, "description": "server_not_found, not_fallen_kingdom"}
+}
+_NAMES = (
+    "invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, "
+    "invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams"
+)
+
+
+@router.get(
+    "/servers/{server_id}/fk",
+    summary="The Fallen Kingdom set-up and the game's state read from the console",
+    responses=_NOT_FOUND,
+)
+def get_fk(server_id: ServerId, service: FkDep) -> FkView:
+    return FkView.build(service.view(server_id))
+
+
+@router.put(
+    "/servers/{server_id}/fk/teams",
+    summary="Save the teams, their players and bases, and the game master",
+    responses={**_NOT_FOUND, 422: {"model": ErrorResponse, "description": _NAMES}},
+)
+def put_fk_teams(server_id: ServerId, body: FkTeamsUpdate, service: FkDep) -> FkView:
+    service.set_teams(server_id, body.game_master, [team.team() for team in body.teams])
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/teams/split",
+    summary="New teams for a proposed split: default names and colours, nobody placed",
+    responses={**_NOT_FOUND, 422: {"model": ErrorResponse, "description": "invalid_split"}},
+)
+def split_fk_teams(server_id: ServerId, body: FkSplitRequest, service: FkDep) -> FkView:
+    service.split(server_id, body.sizes)
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/teams/shuffle",
+    summary="Spread the whitelisted players, game master aside, over the teams at random",
+    responses={**_NOT_FOUND, 409: {"model": ErrorResponse, "description": "no_teams"}},
+)
+def shuffle_fk_teams(server_id: ServerId, service: FkDep) -> FkView:
+    service.shuffle(server_id)
+    return FkView.build(service.view(server_id))
+
+
+@router.put(
+    "/servers/{server_id}/fk/players",
+    summary="Change the expected players: map size, slots and proposed bases follow",
+    responses=_NOT_FOUND,
+)
+def put_fk_players(server_id: ServerId, body: FkPlayersUpdate, service: FkDep) -> FkView:
+    service.set_players(server_id, body.expected_players)
+    return FkView.build(service.view(server_id))
+
+
+@router.put(
+    "/servers/{server_id}/fk/rules",
+    summary="Save rules; sent now if the server is up, else once it is ready",
+    responses={
+        **_NOT_FOUND,
+        422: {"model": ErrorResponse, "description": "invalid_rule, invalid_rule_value"},
+    },
+)
+def put_fk_rules(server_id: ServerId, body: FkRulesUpdate, service: FkDep) -> FkView:
+    service.set_rules(server_id, body.rules)
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/rules/preset",
+    summary="Apply a preset: classique or rapide",
+    responses=_NOT_FOUND,
+)
+def preset_fk_rules(server_id: ServerId, body: FkPresetRequest, service: FkDep) -> FkView:
+    service.preset(server_id, body.preset)
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/prepare",
+    summary="Send the set-up to the plugin: language, border, game master, teams, rules",
+    responses={
+        **_NOT_FOUND,
+        409: {"model": ErrorResponse, "description": "server_not_running, game_started"},
+        422: {"model": ErrorResponse, "description": _NAMES},
+    },
+)
+def prepare_fk(server_id: ServerId, service: FkDep) -> list[FkStepView]:
+    return [FkStepView.build(step) for step in service.prepare(server_id)]
+
+
+@router.post(
+    "/servers/{server_id}/fk/bases/{team}/go",
+    summary="Take the game master to the team's base spot and send them the link to set it",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, not_fallen_kingdom, fk_team_not_found",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "server_not_running, no_game_master, game_master_offline",
+        },
+    },
+)
+def go_to_fk_base(server_id: ServerId, team: TeamName, service: FkDep) -> FkBaseCommand:
+    return FkBaseCommand(command=service.go_to_base(server_id, team))
+
+
+@router.post(
+    "/servers/{server_id}/fk/game/{action}",
+    summary="Start (after a backup « Avant la partie »), pause, resume or stop the game",
+    responses={
+        **_NOT_FOUND,
+        409: {
+            "model": ErrorResponse,
+            "description": "server_not_running, game_launching, backup_running",
+        },
+    },
+)
+def fk_game_action(server_id: ServerId, action: GameAction, service: FkDep) -> FkView:
+    service.game(server_id, action)
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/replay",
+    summary="Put the server back as it was before the game (stopped server, confirmed)",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "server_not_found, not_fallen_kingdom, backup_not_found",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "server_running, no_pregame_backup, backup_running, "
+            "backup_version_mismatch",
+        },
+        422: {"model": ErrorResponse, "description": "confirmation_mismatch"},
+    },
+)
+def replay_fk(server_id: ServerId, body: FkReplayRequest, service: FkDep) -> FkView:
+    service.replay(server_id, body.confirm)
+    return FkView.build(service.view(server_id))

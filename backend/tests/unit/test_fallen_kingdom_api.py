@@ -1,0 +1,221 @@
+"""The game master's routes under /api/v1/servers/{id}/fk."""
+
+from fastapi.testclient import TestClient
+from test_fallen_kingdom import Game
+from test_fallen_kingdom import game as game  # fixture
+from test_plugins import _code
+
+from minecontrol.db.models import FkCombat, Server
+
+
+def _url(server_id: str, path: str = "") -> str:
+    return f"/api/v1/servers/{server_id}/fk{path}"
+
+
+def _teams(game_master: str | None, *teams: dict[str, object]) -> dict[str, object]:
+    return {"game_master": game_master, "teams": list(teams)}
+
+
+RED = {"name": "Rouge", "color": "rouge", "players": ["Alice"], "x": 390, "z": 0}
+
+
+def test_fk_routes_404_on_classic_server(client: TestClient, game: Game) -> None:
+    server_id = game.server(combat=None)
+
+    for response in (
+        client.get(_url(server_id)),
+        client.post(_url(server_id, "/prepare")),
+        client.put(_url(server_id, "/players"), json={"expected_players": 4}),
+    ):
+        assert (response.status_code, _code(response)) == (404, "not_fallen_kingdom")
+    response = client.get(_url("0" * 32))
+    assert (response.status_code, _code(response)) == (404, "server_not_found")
+
+
+def test_view(client: TestClient, game: Game) -> None:
+    server_id = game.server(players=10, combat=FkCombat.LEGACY)
+
+    body = client.get(_url(server_id)).json()
+
+    assert (body["combat"], body["expected_players"], body["border_side"]) == ("legacy", 10, 1300)
+    assert [split["label"] for split in body["splits"]][:3] == ["5v5", "4v3v3", "3v3v2v2"]
+    assert body["splits"][0]["even"] is True
+    assert body["live"]["phase"] == "unknown"
+    assert body["colors"][:2] == ["rouge", "bleu"]
+    assert {spec["name"] for spec in body["rule_specs"]} >= {"pvpCap", "dayDuration"}
+    assert (body["has_pregame_backup"], body["launching"]) == (False, False)
+
+
+def test_invalid_names_rejected_422(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+    game.run(server_id)
+    cases = [
+        (_teams("Mai tre", RED), "invalid_player_name"),
+        (_teams(None, {**RED, "name": "Rouge;op"}), "invalid_team_name"),
+        (_teams(None, {**RED, "players": ["Al/ice"]}), "invalid_player_name"),
+        (_teams(None, {**RED, "players": ["Alice\nop Eve"]}), "invalid_player_name"),
+        (_teams(None, {**RED, "color": "red"}), "invalid_team_color"),
+        (_teams(None, {**RED, "block": "stone; op Eve"}), "invalid_wall_block"),
+        (_teams(None, {**RED, "radius": 2}), "invalid_base_radius"),
+        (_teams(None, RED, {**RED, "players": []}), "duplicate_team"),
+        (_teams(None, RED, {**RED, "name": "Bleu"}), "duplicate_player"),
+        (_teams("Alice", RED), "game_master_in_team"),
+    ]
+    for body, code in cases:
+        response = client.put(_url(server_id, "/teams"), json=body)
+        assert (response.status_code, _code(response)) == (422, code), body
+
+    rules = client.put(_url(server_id, "/rules"), json={"rules": {"pvpCap; op": 1}})
+    assert (rules.status_code, _code(rules)) == (422, "invalid_rule")
+    response = client.post(_url(server_id, "/bases/Rouge;op/go"))
+    assert response.status_code == 422
+    assert game.sent == []
+    assert game.row(server_id).teams == []
+
+
+def test_expected_players_change_anytime(client: TestClient, game: Game) -> None:
+    server_id = game.server(players=10)
+    client.post(_url(server_id, "/teams/split"), json={"sizes": [5, 5]})
+    blue_moved = {"name": "Bleu", "color": "bleu", "players": [], "x": -100, "z": 50}
+    body = client.put(_url(server_id, "/teams"), json=_teams(None, RED, blue_moved)).json()
+    assert body["border_side"] == 1300
+
+    response = client.put(_url(server_id, "/players"), json={"expected_players": 16})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["expected_players"], body["border_side"]) == (16, 1900)
+    assert body["splits"][0]["label"] == "8v8"
+    red, blue = body["teams"]
+    assert (red["x"], red["z"], red["manual"]) == (570, 0, False)
+    assert (blue["x"], blue["z"], blue["manual"]) == (-100, 50, True)
+    with game.database.session() as session:
+        server = session.get(Server, server_id)
+        assert server is not None
+        assert server.max_players == 16
+    for wrong in (1, 41):
+        response = client.put(_url(server_id, "/players"), json={"expected_players": wrong})
+        assert response.status_code == 422
+
+
+def test_expected_players_change_while_running(client: TestClient, game: Game) -> None:
+    server_id = game.server(players=10)
+    game.run(server_id)
+    properties = game.servers_dir / server_id / "server.properties"
+    properties.write_text("max-players=10\nmotd=FK\n", encoding="utf-8")
+
+    response = client.put(_url(server_id, "/players"), json={"expected_players": 12})
+
+    assert response.json()["splits"][0]["label"] == "6v6"
+    assert "max-players=12" in properties.read_text(encoding="utf-8")
+    assert game.sent == []  # applied at the next « Préparer » and start
+
+
+def test_prepare_refused_when_stopped(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+
+    response = client.post(_url(server_id, "/prepare"))
+
+    assert (response.status_code, _code(response)) == (409, "server_not_running")
+    assert game.sent == []
+
+
+def test_prepare_steps(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+    client.put(_url(server_id, "/teams"), json=_teams("Maitre", RED))
+    game.run(server_id)
+
+    steps = client.post(_url(server_id, "/prepare")).json()
+
+    assert [step["label"] for step in steps] == [
+        "Langue du plugin en français",
+        "Bordure de 1300 blocs",
+        "Maitre maître du jeu et opérateur",
+        "Joueurs dans la whitelist",
+        "Équipe Rouge",
+    ]
+    assert all(step["ok"] for step in steps)
+
+
+def test_go_to_base(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+    client.put(_url(server_id, "/teams"), json=_teams("Maitre", RED))
+    game.run(server_id)
+
+    offline = client.post(_url(server_id, "/bases/Rouge/go"))
+    assert (offline.status_code, _code(offline)) == (409, "game_master_offline")
+    game.online = ["Maitre"]
+    missing = client.post(_url(server_id, "/bases/Vert/go"))
+    assert (missing.status_code, _code(missing)) == (404, "fk_team_not_found")
+
+    response = client.post(_url(server_id, "/bases/Rouge/go"))
+
+    assert response.json() == {"command": "/fk team setBase Rouge 15"}
+    assert game.sent[:3] == [
+        "forceload add 390 0",
+        "execute positioned 390 0 0 positioned over motion_blocking run tp Maitre ~ ~ ~",
+        "forceload remove 390 0",
+    ]
+
+
+def test_game_actions(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+
+    stopped = client.post(_url(server_id, "/game/start"))
+    assert (stopped.status_code, _code(stopped)) == (409, "server_not_running")
+    assert client.post(_url(server_id, "/game/explode")).status_code == 422
+    game.run(server_id)
+
+    body = client.post(_url(server_id, "/game/start")).json()
+
+    assert body["has_pregame_backup"] is True
+    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+
+
+def test_replay(client: TestClient, game: Game) -> None:
+    server_id = game.server(name="Mon FK")
+    no_backup = client.post(_url(server_id, "/replay"), json={"confirm": "Mon FK"})
+    assert (no_backup.status_code, _code(no_backup)) == (409, "no_pregame_backup")
+    game.run(server_id)
+    client.post(_url(server_id, "/game/start"))
+    game.statuses[server_id] = game.statuses[server_id].STOPPED
+
+    wrong = client.post(_url(server_id, "/replay"), json={"confirm": "Autre"})
+    assert (wrong.status_code, _code(wrong)) == (422, "confirmation_mismatch")
+    assert game.backups.restored == []
+
+    response = client.post(_url(server_id, "/replay"), json={"confirm": "mon fk"})
+
+    assert response.status_code == 200, response.text
+    assert game.backups.restored == [game.backups.made[-1]]
+
+
+def test_rules_and_presets(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+
+    body = client.put(_url(server_id, "/rules"), json={"rules": {"pvpCap": 4}}).json()
+    assert (body["rules"], body["rules_pending"]) == ({"pvpCap": 4}, True)
+    wrong = client.put(_url(server_id, "/rules"), json={"rules": {"pvpCap": 0}})
+    assert (wrong.status_code, _code(wrong)) == (422, "invalid_rule_value")
+
+    body = client.post(_url(server_id, "/rules/preset"), json={"preset": "classique"}).json()
+
+    assert body["rules"]["pvpCap"] == 2
+    assert body["rules"]["dayDuration"] == 20
+    assert client.post(_url(server_id, "/rules/preset"), json={"preset": "x"}).status_code == 422
+
+
+def test_split_and_shuffle_errors(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+
+    shuffle = client.post(_url(server_id, "/teams/shuffle"))
+    assert (shuffle.status_code, _code(shuffle)) == (409, "no_teams")
+    assert client.post(_url(server_id, "/teams/split"), json={"sizes": [10]}).status_code == 422
+
+    body = client.post(_url(server_id, "/teams/split"), json={"sizes": [4, 3, 3]}).json()
+
+    assert [(t["name"], t["color"]) for t in body["teams"]] == [
+        ("Rouge", "rouge"),
+        ("Bleu", "bleu"),
+        ("Vert", "vert"),
+    ]

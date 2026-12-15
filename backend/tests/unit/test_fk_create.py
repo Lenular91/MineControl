@@ -1,0 +1,192 @@
+"""Creating a Fallen Kingdom server: Paper, the FallenKingdom plugin and, when
+chosen, OldCombatMechanics; a fk_games row; the whitelist on."""
+
+import hashlib
+from typing import Any
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from test_mod_install import Modrinth
+from test_mod_install import created as created  # fixtures
+from test_mod_install import modrinth as modrinth
+from test_performance_mods import _published
+from test_plugin_install import _plugin_bytes
+from test_server_create_api import Setup, _create, _wait
+from test_server_create_api import setup as setup
+
+from minecontrol.db.models import FkCombat, FkGame, WorldPregen
+from minecontrol.services.fk_setup import FALLEN_KINGDOM, OLD_COMBAT
+from minecontrol.services.performance_mods import CHUNKY
+from minecontrol.services.remote import RemoteJson, build_http_client
+from minecontrol.services.server_properties import read_properties
+
+FK_JAR = _plugin_bytes("FallenKingdom")
+OCM_JAR = _plugin_bytes("OldCombatMechanics")
+CHUNKY_JAR = _plugin_bytes("Chunky")
+OCM_URL = "https://hangarcdn.papermc.io/plugins/kernitus/OldCombatMechanics/versions/2.8.2/PAPER/OldCombatMechanics.jar"
+
+
+class Hangar:
+    def __init__(self) -> None:
+        self.files = {OCM_URL: OCM_JAR}
+        self.documents: dict[str, Any] = {
+            f"/api/v1/projects/{OLD_COMBAT.project_id}/versions": {
+                "pagination": {"limit": 25, "offset": 0, "count": 1},
+                "result": [
+                    {
+                        "name": "2.8.2",
+                        "createdAt": "2026-12-12T10:00:00Z",
+                        "channel": {"name": "Release"},
+                        "downloads": {
+                            "PAPER": {
+                                "fileInfo": {
+                                    "name": "OldCombatMechanics.jar",
+                                    "sizeBytes": len(OCM_JAR),
+                                    "sha256Hash": hashlib.sha256(OCM_JAR).hexdigest(),
+                                },
+                                "externalUrl": None,
+                                "downloadUrl": OCM_URL,
+                            }
+                        },
+                        "pluginDependencies": {},
+                    }
+                ],
+            }
+        }
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        data = self.files.get(str(request.url))
+        if data is not None:
+            return httpx2.Response(200, content=data)
+        document = self.documents.get(request.url.path)
+        if document is None:
+            return httpx2.Response(404)
+        return httpx2.Response(200, json=document)
+
+
+@pytest.fixture
+def fk(client: TestClient, setup: Setup, created: Modrinth) -> Modrinth:
+    """FallenKingdom on Modrinth, OldCombatMechanics on Hangar."""
+    version, url = _published(FALLEN_KINGDOM.project_id, "FallenKingdom", FK_JAR)
+    created.files[url] = FK_JAR
+    created.documents[f"/v2/project/{FALLEN_KINGDOM.project_id}/version"] = [version]
+    hangar = Hangar()
+
+    def routed(fallback: Any) -> httpx2.MockTransport:
+        def handle(request: httpx2.Request) -> httpx2.Response:
+            if request.url.host.endswith("modrinth.com"):
+                return created(request)
+            if request.url.host.endswith("papermc.io") and (request.url.host.startswith("hangar")):
+                return hangar(request)
+            response: httpx2.Response = fallback(request)
+            return response
+
+        return httpx2.MockTransport(handle)
+
+    app: Any = client.app
+    app.state.remote = RemoteJson(
+        build_http_client(transport=routed(setup.sources)), app.state.remote.cache
+    )
+    app.state.server_installer.client = build_http_client(transport=routed(setup.cdn))
+    return created
+
+
+def _fk(client: TestClient, combat: str = "modern", players: int = 10, **overrides: Any) -> Any:
+    body = {"software": "paper", "fallen_kingdom": {"combat": combat, "expected_players": players}}
+    return _create(client, **{**body, **overrides})
+
+
+def _game(client: TestClient, server_id: str) -> FkGame | None:
+    app: Any = client.app
+    with app.state.database.session() as session:
+        game: FkGame | None = session.get(FkGame, server_id)
+        if game is not None:
+            session.expunge(game)
+        return game
+
+
+def _code(response: Any) -> str:
+    code: str = response.json()["error"]["code"]
+    return code
+
+
+def test_fk_requires_paper(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    response = _fk(client, software="fabric")
+    assert (response.status_code, _code(response)) == (422, "fk_needs_paper")
+
+
+def test_legacy_requires_1_8_8(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    response = _fk(client, combat="legacy")
+    assert (response.status_code, _code(response)) == (422, "fk_legacy_version")
+
+
+def test_expected_players_bounds(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    assert _fk(client, players=1).status_code == 422
+    assert _fk(client, players=41).status_code == 422
+
+
+def test_fk_create_records_game_and_settings(
+    client: TestClient, setup: Setup, fk: Modrinth
+) -> None:
+    response = _fk(client)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["max_players"] == 10
+    assert body["fallen_kingdom"] == {
+        "combat": "modern",
+        "expected_players": 10,
+        "border_side": 1300,
+    }
+    server_id = body["id"]
+    assert _wait(client, server_id)["phase"] == "done"
+
+    game = _game(client, server_id)
+    assert game is not None and (game.combat, game.border_side) == (FkCombat.MODERN, 1300)
+    folder = setup.servers_dir / server_id
+    assert (folder / "plugins" / "fallenkingdom-fabric-1.0.0.jar").is_file()
+    assert not (folder / "plugins" / "OldCombatMechanics.jar").exists()
+    properties = read_properties(folder / "server.properties")
+    assert properties["white-list"] == "true"
+    assert properties["enforce-whitelist"] == "true"
+    server = client.get(f"/api/v1/servers/{server_id}").json()
+    assert server["fallen_kingdom"]["combat"] == "modern"
+
+
+def test_old_combat_installed_when_chosen(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    server_id = _fk(client, combat="modern_old_combat").json()["id"]
+
+    assert _wait(client, server_id)["phase"] == "done"
+    assert (setup.servers_dir / server_id / "plugins" / "OldCombatMechanics.jar").is_file()
+    plugins = client.get(f"/api/v1/servers/{server_id}/plugins").json()
+    sources = {item["origin"]["source"] for item in plugins["items"] if item["origin"]}
+    assert sources == {"modrinth", "hangar"}
+
+
+def test_fk_plugin_failure_fails_install(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    fk.documents[f"/v2/project/{FALLEN_KINGDOM.project_id}/version"] = []
+
+    server_id = _fk(client).json()["id"]
+
+    job = _wait(client, server_id)
+    assert (job["phase"], job["error_code"]) == ("failed", "fk_plugin_unavailable")
+
+
+def test_classic_server_has_no_fk(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    body = _create(client, software="paper").json()
+    assert body["fallen_kingdom"] is None
+    assert _game(client, body["id"]) is None
+
+
+def test_pregen_covers_the_fk_map(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    version, url = _published(CHUNKY.project_id, "Chunky", CHUNKY_JAR)
+    fk.files[url] = CHUNKY_JAR
+    fk.documents[f"/v2/project/{CHUNKY.project_id}/version"] = [version]
+
+    server_id = _fk(client, players=2, pregen=True).json()["id"]
+
+    assert _wait(client, server_id)["phase"] == "done"
+    app: Any = client.app
+    with app.state.database.session() as session:
+        row = session.get(WorldPregen, server_id)
+        assert row is not None and row.radius_blocks == 1000

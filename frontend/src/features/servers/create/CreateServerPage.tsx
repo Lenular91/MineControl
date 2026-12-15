@@ -31,6 +31,7 @@ import {
   initialForm,
   javaFor,
   javaNeededToInstall,
+  newestPaperRelease,
   toRequest,
   unavailableReason,
   validateSettings,
@@ -41,18 +42,30 @@ import {
 
 const STEPS = ["Version", "Réglages", "Confirmation", "Installation"] as const;
 type Step = 0 | 1 | 2;
-const ALL_FIELDS: readonly SettingsField[] = ["name", "memoryMinMb", "memoryMaxMb", "port", "maxPlayers", "motd"];
+const ALL_FIELDS: readonly SettingsField[] = [
+  "name",
+  "memoryMinMb",
+  "memoryMaxMb",
+  "port",
+  "maxPlayers",
+  "expectedPlayers",
+  "motd",
+];
 
 interface WizardProps {
   catalog: Catalog;
   context: Context;
+  fallenKingdom: boolean;
 }
 
-function Wizard({ catalog, context }: WizardProps) {
+function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
   const [step, setStep] = useState<Step>(0);
-  const [form, setForm] = useState<ServerForm>(() =>
-    initialForm(catalog.latest_release ?? catalog.versions[0]?.id ?? "", context),
-  );
+  const [form, setForm] = useState<ServerForm>(() => {
+    const latest = catalog.latest_release ?? catalog.versions[0]?.id ?? "";
+    // Fallen Kingdom runs on Paper: start from a version Paper publishes.
+    const version = fallenKingdom ? (newestPaperRelease(catalog) ?? latest) : latest;
+    return initialForm(version, context, fallenKingdom);
+  });
   const [shown, setShown] = useState<ReadonlySet<SettingsField>>(new Set());
   const [icon, setIcon] = useState<Blob | null>(null);
   const iconUrl = useObjectUrl(icon);
@@ -174,7 +187,7 @@ function Wizard({ catalog, context }: WizardProps) {
   );
 }
 
-function WizardLoader() {
+function WizardLoader({ fallenKingdom }: { fallenKingdom: boolean }) {
   const location = useLocation();
   const catalog = useCatalog();
   const servers = useServers();
@@ -211,6 +224,7 @@ function WizardLoader() {
       // a new visit (e.g. "create another server") starts from scratch
       key={location.key}
       catalog={catalog.data}
+      fallenKingdom={fallenKingdom}
       context={{
         systemMemoryMb: Math.floor(system.data.memory.total_bytes / 2 ** 20),
         servers: servers.data.items,
@@ -219,16 +233,20 @@ function WizardLoader() {
   );
 }
 
-export function CreateServerPage() {
+export function CreateServerPage({ fallenKingdom = false }: { fallenKingdom?: boolean }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
-        title="Nouveau serveur"
-        description="MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte."
+        title={fallenKingdom ? "Nouveau Fallen Kingdom" : "Nouveau serveur"}
+        description={
+          fallenKingdom
+            ? "Un serveur Paper avec le plugin FallenKingdom : vous en êtes le maître du jeu."
+            : "MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte."
+        }
         back={{ to: "/servers", label: "Serveurs" }}
       />
       <CreateModeSwitch />
-      <WizardLoader />
+      <WizardLoader fallenKingdom={fallenKingdom} />
     </div>
   );
 }

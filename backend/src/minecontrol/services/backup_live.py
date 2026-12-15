@@ -22,7 +22,10 @@ from minecontrol.services.processes import ProcessManager, ProcessState
 
 SAVE_TIMEOUT = 120.0  # a big world can take a while to flush
 POLL = 0.1
-_SAVED = re.compile(r"^(?:\[[^\]]*\] ?){1,2}: (?:Saved the (?:game|world)|Save complete\.?)$")
+# Minecraft 26.x prefixes the answer with « System chat: » (seen on 26.3).
+_SAVED = re.compile(
+    r"^(?:\[[^\]]*\] ?){1,2}: (?:System chat: )?(?:Saved the (?:game|world)|Save complete\.?)$"
+)
 
 
 class ConsoleSaver:

@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and MineControl uses [Semantic Versioning](https://semver.org/)
 ([ADR 0041](docs/adr/0041-versions-et-releases.md)).
 
+## [Unreleased]
+
+### Added
+
+- **Fallen Kingdom**: a third way to create a server. Paper with the
+  FallenKingdom plugin from Modrinth, three combat choices (recent, recent
+  with the 1.8 combat for everyone through OldCombatMechanics, or 1.8.8),
+  and a map sized for the expected players. A "Fallen Kingdom" tab lets the
+  game master split the players into teams, set the rules, send the set-up
+  to the plugin, set each base with a link in the game chat, start, pause
+  and stop the game, follow its state and day, and replay on the same map.
+
+### Fixed
+
+- **Backups**: live backups of Minecraft 26.x servers were never confirmed
+  ("save_not_confirmed"), because 26.x writes "System chat: Saved the game".
+
 ## [1.0.0] - 2026-12-10
 
 First public release.

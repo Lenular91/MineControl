@@ -38,6 +38,7 @@ guides.
 | **Backups** | Manual or scheduled, even while the server runs; verified restore. |
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
+| **Fallen Kingdom** | Create a Fallen Kingdom server and run the game as game master: map sized for the players, proposed team splits, rules, bases set with one click in game, live game state, replay on the same map. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Play with friends** | Turn on “open to friends” and the router port is opened by UPnP while the server runs, with an address to share. |
 | **Reliability** | Restart after a crash, daily restart with an in-game countdown, start with MineControl. |

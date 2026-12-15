@@ -210,6 +210,9 @@ class Server(Base):
     modpack: Mapped["ServerModpack | None"] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
+    fk_game: Mapped["FkGame | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
     stat_snapshots: Mapped[list["PlayerStatSnapshot"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -427,6 +430,48 @@ class WorldPregen(Base):
     )
     started: Mapped[bool] = mapped_column(Boolean, default=False)  # Chunky has the task
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
+class FkCombat(StrEnum):
+    MODERN = "modern"  # a recent version, its own combat
+    MODERN_OLD_COMBAT = "modern_old_combat"  # a recent version with OldCombatMechanics
+    LEGACY = "legacy"  # Minecraft 1.8.8
+
+
+class FkGame(Base):
+    """A server made for Fallen Kingdom (ADR 0042); no row: a classic server.
+
+    ``teams`` is the wanted set-up, applied by MineControl's « Préparer »:
+    ``[{"name", "color", "players": [str], "x", "z", "radius", "block"}]``.
+    ``rules`` maps the plugin's rule names to their wanted values;
+    ``rules_pending`` says they still have to be sent (saved while stopped).
+    ``prepared_teams`` lists the teams MineControl created in the plugin, so
+    that the next « Préparer » removes exactly those.
+    """
+
+    __tablename__ = "fk_games"
+    __table_args__ = (
+        CheckConstraint("expected_players BETWEEN 2 AND 40", name="expected_players_range"),
+        CheckConstraint("border_side BETWEEN 500 AND 2000", name="border_side_range"),
+    )
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    combat: Mapped[FkCombat] = mapped_column(_enum(FkCombat, "fk_combat"))
+    expected_players: Mapped[int] = mapped_column(Integer)
+    border_side: Mapped[int] = mapped_column(Integer)
+    game_master: Mapped[str | None] = mapped_column(String(16))
+    teams: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
+    rules: Mapped[dict[str, int | bool]] = mapped_column(JSON, default=dict)
+    rules_pending: Mapped[bool] = mapped_column(Boolean, default=False)
+    prepared_teams: Mapped[list[str]] = mapped_column(JSON, default=list)
+    pregame_backup_id: Mapped[str | None] = mapped_column(
+        ForeignKey("backups.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    server: Mapped[Server] = relationship(back_populates="fk_game")
 
 
 class ServerModpack(Base):

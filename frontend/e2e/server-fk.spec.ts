@@ -1,0 +1,428 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The game master's tab of a Fallen Kingdom server (ADR 0042). The backend is mocked, with a small state.
+const ID = "e".repeat(32);
+
+const RULE_SPECS = [
+  { name: "pvpCap", kind: "day", group: "calendrier", label: "Jour du PvP", minimum: 1, maximum: 99 },
+  { name: "netherCap", kind: "day", group: "calendrier", label: "Jour d'ouverture du Nether", minimum: 1, maximum: 99 },
+  { name: "tntCap", kind: "day", group: "calendrier", label: "Jour des assauts", minimum: 1, maximum: 99 },
+  { name: "endCap", kind: "day", group: "calendrier", label: "Jour d'ouverture de l'End", minimum: 1, maximum: 99 },
+  { name: "dayDuration", kind: "minutes", group: "calendrier", label: "Durée d'un jour (minutes)", minimum: 1, maximum: 120 },
+  { name: "friendlyFire", kind: "bool", group: "combat", label: "Tir ami", minimum: null, maximum: null },
+];
+const DEFAULTS: [string, string][] = [
+  ["Rouge", "rouge"],
+  ["Bleu", "bleu"],
+  ["Vert", "vert"],
+  ["Jaune", "jaune"],
+  ["Violet", "violet"],
+];
+
+function server(running: boolean) {
+  return {
+    id: ID,
+    name: "FK Noël",
+    software: "paper",
+    minecraft_version: "26.3",
+    software_build: 12,
+    loader_version: null,
+    java_major: 25,
+    memory_min_mb: 1024,
+    memory_max_mb: 4096,
+    port: 25565,
+    max_players: 10,
+    gamemode: "survival",
+    difficulty: "normal",
+    motd: "Fallen Kingdom",
+    jvm_profile: "optimized",
+    install_state: "installed",
+    eula_accepted_at: "2026-12-14T18:00:00Z",
+    running,
+    status: running ? "running" : "stopped",
+    process: running ? { pid: 42, started_at: "2026-12-14T18:00:00Z" } : null,
+    created_at: "2026-12-14T17:00:00Z",
+    updated_at: "2026-12-14T17:00:00Z",
+    reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
+    open_to_friends: false,
+    vanilla_optimized: false,
+    fallen_kingdom: { combat: "modern_old_combat", expected_players: 10, border_side: 1300 },
+    crash_restart: null,
+    crash_restart_abandoned: false,
+    scheduled_restart_at: null,
+  };
+}
+
+function splits(players: number) {
+  const result = [];
+  for (let teams = 2; teams <= Math.min(8, players); teams++) {
+    const size = Math.floor(players / teams);
+    const extra = players % teams;
+    const sizes = [...Array<number>(extra).fill(size + 1), ...Array<number>(teams - extra).fill(size)];
+    result.push({ sizes, label: sizes.join("v"), even: extra === 0 });
+  }
+  return result;
+}
+
+interface Team {
+  name: string;
+  color: string;
+  players: string[];
+  x: number;
+  z: number;
+  radius: number;
+  block: string | null;
+  manual: boolean;
+}
+
+interface State {
+  running: boolean;
+  expected: number;
+  master: string | null;
+  teams: Team[];
+  rules: Record<string, number | boolean>;
+  pending: boolean;
+  live: { phase: string; day: number | null; read_at: string | null };
+  backup: boolean;
+  launchError: string | null;
+  requests: { method: string; path: string; body: unknown }[];
+  refuse: Record<string, { status: number; code: string }>;
+}
+
+function side(players: number) {
+  return Math.max(500, Math.min(2000, 300 + 100 * players));
+}
+
+function view(state: State) {
+  return {
+    combat: "modern_old_combat",
+    expected_players: state.expected,
+    border_side: side(state.expected),
+    game_master: state.master,
+    teams: state.teams,
+    rules: state.rules,
+    rules_pending: state.pending,
+    splits: splits(state.expected),
+    live: state.live,
+    has_pregame_backup: state.backup,
+    launching: false,
+    launch_error: state.launchError,
+    rule_specs: RULE_SPECS,
+    colors: ["rouge", "bleu", "vert", "jaune", "violet", "orange", "cyan", "rose"],
+  };
+}
+
+async function mockBackend(page: Page, options: { running?: boolean } = {}): Promise<State> {
+  const state: State = {
+    running: options.running ?? true,
+    expected: 10,
+    master: null,
+    teams: [],
+    rules: {},
+    pending: false,
+    live: { phase: "unknown", day: null, read_at: null },
+    backup: false,
+    launchError: null,
+    requests: [],
+    refuse: {},
+  };
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [server(state.running)], total: 1, running: state.running ? 1 : 0 } }),
+  );
+  await page.route(`**/api/v1/servers/${ID}/**`, (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.split(`/servers/${ID}/`)[1] ?? "";
+    if (path === "console/commands") return route.fulfill({ json: { items: [] } });
+    if (path === "players") {
+      return route.fulfill({
+        json: {
+          server_id: ID,
+          running: state.running,
+          online: null,
+          whitelist_enabled: true,
+          whitelist: ["Alice", "Bob", "Carol", "Maitre"].map((name) => ({ name, uuid: null })),
+          operators: [],
+          banned_players: [],
+          banned_ips: [],
+          unreadable: [],
+        },
+      });
+    }
+    if (!path.startsWith("fk")) {
+      return route.fulfill({ status: 503, json: { error: { code: "x", message: "x", details: [] } } });
+    }
+    const method = request.method();
+    const body: unknown = method === "GET" ? null : request.postDataJSON();
+    if (method !== "GET") state.requests.push({ method, path, body });
+    const refused = state.refuse[path];
+    if (refused) {
+      return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
+    }
+    if (path === "fk/teams/split") {
+      const sizes = (body as { sizes: number[] }).sizes;
+      const radius = 0.3 * side(state.expected);
+      state.teams = sizes.map((_, index) => ({
+        name: DEFAULTS[index]?.[0] ?? "X",
+        color: DEFAULTS[index]?.[1] ?? "rouge",
+        players: [],
+        x: Math.round(radius * Math.cos((2 * Math.PI * index) / sizes.length) + 0),
+        z: Math.round(radius * Math.sin((2 * Math.PI * index) / sizes.length) + 0),
+        radius: 15,
+        block: null,
+        manual: false,
+      }));
+    } else if (path === "fk/teams") {
+      const saved = body as { game_master: string | null; teams: Team[] };
+      state.master = saved.game_master;
+      state.teams = saved.teams;
+    } else if (path === "fk/players") {
+      state.expected = (body as { expected_players: number }).expected_players;
+    } else if (path === "fk/rules") {
+      state.rules = { ...state.rules, ...(body as { rules: Record<string, number> }).rules };
+      state.pending = !state.running;
+    } else if (path === "fk/prepare") {
+      return route.fulfill({
+        json: [
+          { label: "Langue du plugin en français", ok: true, detail: null },
+          { label: "Combat 1.8 pour tous (OldCombatMechanics)", ok: false, detail: "Configuration introuvable." },
+        ],
+      });
+    } else if (path.startsWith("fk/bases/")) {
+      return route.fulfill({ json: { command: "/fk team setBase Rouge 15" } });
+    } else if (path === "fk/game/start") {
+      state.backup = true;
+    }
+    return route.fulfill({ json: view(state) });
+  });
+  await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
+    ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
+  });
+  return state;
+}
+
+async function open(page: Page) {
+  await page.goto(`/servers/${ID}?onglet=fk`);
+  await expect(page.getByRole("tab", { name: "Fallen Kingdom" })).toHaveAttribute("aria-selected", "true");
+}
+
+function last(state: State, path: string) {
+  return state.requests.filter((request) => request.path === path).at(-1)?.body;
+}
+
+test("splits the players into teams, with a game master aside", async ({ page }) => {
+  const state = await mockBackend(page);
+  await open(page);
+
+  const proposals = page.getByRole("group", { name: "Répartitions proposées" });
+  await expect(proposals.getByRole("button", { name: /^5v5/ })).toBeVisible();
+  await expect(proposals.getByRole("button", { name: /^2v2v2v2v2/ })).toBeVisible();
+  await expect(page.getByText("Aucune équipe : choisissez une répartition.")).toBeVisible();
+
+  await proposals.getByRole("button", { name: /^5v5/ }).click();
+  await expect(page.getByRole("region", { name: "Équipe Rouge" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Équipe Bleu" })).toBeVisible();
+  expect(last(state, "fk/teams/split")).toEqual({ sizes: [5, 5] });
+
+  // Players added to Rouge, one moved to Bleu.
+  for (const name of ["Alice", "Bob", "Maitre"]) {
+    await page.getByLabel("Ajouter un joueur à Rouge").fill(name);
+    await page.getByLabel("Ajouter un joueur à Rouge").press("Enter");
+  }
+  await page.getByLabel("Déplacer Bob").selectOption("Bleu");
+  await expect(page.getByRole("region", { name: "Équipe Bleu" })).toContainText("Bob");
+  // The game master plays in no team.
+  await page.getByLabel("Maître du jeu").fill("Maitre");
+  await expect(page.getByRole("region", { name: "Équipe Rouge" })).not.toContainText("Maitre");
+  await expect(page.getByText("Modifications non enregistrées.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Enregistrer les équipes" }).click();
+
+  await expect(page.getByText("Modifications non enregistrées.")).toHaveCount(0);
+  const saved = last(state, "fk/teams") as { game_master: string; teams: Team[] };
+  expect(saved.game_master).toBe("Maitre");
+  expect(saved.teams.map((team) => [team.name, team.players])).toEqual([
+    ["Rouge", ["Alice"]],
+    ["Bleu", ["Bob"]],
+  ]);
+
+  // A new split replaces placed players: confirmed first.
+  await proposals.getByRole("button", { name: /^2v2v2v2v2/ }).click();
+  await expect(page.getByRole("alertdialog", { name: "Remplacer les équipes ?" })).toBeVisible();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  expect(state.requests.filter((request) => request.path === "fk/teams/split")).toHaveLength(1);
+});
+
+test("the expected players can change at any time", async ({ page }) => {
+  const state = await mockBackend(page);
+  await open(page);
+  await expect(page.getByText("Carte de 1300 × 1300 blocs")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^6v6/ })).toHaveCount(0);
+
+  await page.getByLabel("Joueurs prévus").fill("41");
+  await expect(page.getByText("Entre 2 et 40 joueurs.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Modifier" })).toBeDisabled();
+  await page.getByLabel("Joueurs prévus").fill("12");
+  await page.getByRole("button", { name: "Modifier" }).click();
+
+  await expect(page.getByRole("button", { name: /^6v6/ })).toBeVisible();
+  await expect(page.getByText("Carte de 1500 × 1500 blocs")).toBeVisible();
+  expect(last(state, "fk/players")).toEqual({ expected_players: 12 });
+});
+
+test("goes to a base: link in the chat, command to copy", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = [
+    { name: "Rouge", color: "rouge", players: ["Alice"], x: 390, z: 0, radius: 15, block: null, manual: false },
+    { name: "Bleu", color: "bleu", players: ["Bob"], x: -100, z: 50, radius: 15, block: null, manual: true },
+  ];
+  await open(page);
+
+  const red = page.getByRole("listitem", { name: "Base de Rouge" });
+  await expect(red.getByLabel("X de la base Rouge")).toHaveValue("390");
+  await expect(page.getByRole("listitem", { name: "Base de Bleu" })).toContainText("Déplacée à la main");
+  await red.getByRole("button", { name: "Aller à la base" }).click();
+
+  await expect(page.getByText("Cliquez le lien dans votre chat pour poser la base de l'équipe Rouge.")).toBeVisible();
+  await expect(page.getByText("/fk team setBase Rouge 15")).toBeVisible();
+  await page.getByRole("button", { name: "Copier" }).click();
+  await expect(page.getByRole("button", { name: "Copiée" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/fk team setBase Rouge 15");
+
+  // A moved base must be saved before going there.
+  await red.getByLabel("Z de la base Rouge").fill("20");
+  await expect(red.getByRole("button", { name: "Aller à la base" })).toBeDisabled();
+  await expect(page.getByText("Enregistrez d'abord les changements.")).toBeVisible();
+});
+
+test("an offline game master is told in French", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = [{ name: "Rouge", color: "rouge", players: [], x: 390, z: 0, radius: 15, block: null, manual: false }];
+  state.refuse["fk/bases/Rouge/go"] = { status: 409, code: "game_master_offline" };
+  await open(page);
+
+  await page.getByRole("button", { name: "Aller à la base" }).click();
+
+  await expect(page.getByText("Le maître du jeu doit être connecté au serveur.")).toBeVisible();
+});
+
+test("rules: a preset fills the fields, applied at once while running", async ({ page }) => {
+  const state = await mockBackend(page);
+  await open(page);
+
+  await page.getByRole("button", { name: "Classique" }).click();
+  await expect(page.getByLabel("Jour du PvP")).toHaveValue("2");
+  await expect(page.getByLabel("Durée d'un jour (minutes)")).toHaveValue("20");
+  await page.getByLabel("Tir ami").check();
+  await page.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => last(state, "fk/rules")).toEqual({
+    rules: { pvpCap: 2, netherCap: 3, tntCap: 4, endCap: 5, dayDuration: 20, friendlyFire: true },
+  });
+  await expect(page.getByRole("list", { name: "Calendrier de la partie" })).toContainText("Jour 2 : PvP");
+  await expect(page.getByText("À appliquer au démarrage")).toHaveCount(0);
+});
+
+test("rules saved while stopped wait for the start", async ({ page }) => {
+  await mockBackend(page, { running: false });
+  await open(page);
+
+  await page.getByLabel("Jour du PvP").fill("3");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  await expect(page.getByText("À appliquer au démarrage")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Préparer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Lancer" })).toBeDisabled();
+});
+
+test("the game: prepare, launch, pause, resume, stop, and its live state", async ({ page }) => {
+  const state = await mockBackend(page);
+  await open(page);
+  await expect(page.getByRole("status", { name: "État de la partie" })).toContainText("État inconnu");
+
+  await page.getByRole("button", { name: "Préparer" }).click();
+  const steps = page.getByRole("list", { name: "Préparation" });
+  await expect(steps).toContainText("Langue du plugin en français");
+  await expect(steps).toContainText("Configuration introuvable.");
+
+  await page.getByRole("button", { name: "Lancer" }).click();
+  const launch = page.getByRole("alertdialog", { name: "Lancer la partie ?" });
+  await expect(launch).toContainText("sauvegarde « Avant la partie »");
+  await launch.getByRole("button", { name: "Lancer" }).click();
+  await expect(launch).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Reprendre" }).click();
+  await page.getByRole("button", { name: "Arrêter la partie" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Arrêter la partie" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(state.requests.map((request) => request.path).filter((path) => path.startsWith("fk/game"))).toEqual([
+    "fk/game/start",
+    "fk/game/pause",
+    "fk/game/resume",
+    "fk/game/stop",
+  ]);
+
+  state.live = { phase: "paused", day: 2, read_at: "2026-12-14T20:55:00Z" };
+  await page.reload();
+  const status = page.getByRole("status", { name: "État de la partie" });
+  await expect(status).toContainText("En pause · jour 2");
+  await expect(status).toContainText(/Jour enregistré par le plugin à \d\d:\d\d, il l.enregistre toutes les 5 minutes/);
+  await expect(page.getByRole("button", { name: "Préparer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Lancer" })).toBeDisabled();
+
+  state.live = { phase: "waiting", day: null, read_at: null };
+  await page.reload();
+  await expect(status).toContainText("Partie pas encore lancée");
+  await expect(page.getByRole("button", { name: "Préparer" })).toBeEnabled();
+});
+
+test("replay on the same map: server stopped, name typed", async ({ page }) => {
+  const state = await mockBackend(page, { running: false });
+  state.backup = true;
+  await open(page);
+
+  await page.getByRole("button", { name: "Rejouer sur la même carte" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Rejouer sur la même carte ?" });
+  await expect(dialog.getByRole("button", { name: "Rejouer" })).toBeDisabled();
+  await dialog.getByLabel("Tapez « FK Noël » pour confirmer").fill("fk noël");
+  await dialog.getByRole("button", { name: "Rejouer" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  expect(last(state, "fk/replay")).toEqual({ confirm: "fk noël" });
+});
+
+test("no pre-game backup: nothing to replay; a refused prepare shows in French", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.refuse["fk/prepare"] = { status: 409, code: "game_started" };
+  await open(page);
+
+  await expect(page.getByRole("button", { name: "Rejouer sur la même carte" })).toBeDisabled();
+  await page.getByRole("button", { name: "Préparer" }).click();
+
+  await expect(page.getByText("La partie a déjà commencé : « Préparer » n'est plus possible.")).toBeVisible();
+});
+
+test("a failed launch is explained in French", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.launchError = "save_not_confirmed";
+  await open(page);
+
+  await expect(page.getByRole("alert").filter({ hasText: "Partie non lancée" })).toContainText(
+    "Le serveur n'a pas confirmé l'enregistrement de ses mondes",
+  );
+});
+
+test("loading failure offers a retry", async ({ page }) => {
+  await mockBackend(page);
+  await page.route(`**/api/v1/servers/${ID}/fk`, (route) =>
+    route.fulfill({ status: 503, json: { error: { code: "x", message: "x", details: [] } } }),
+  );
+  await open(page);
+
+  const panel = page.getByRole("tabpanel", { name: "Fallen Kingdom" });
+  await expect(panel.getByText("Impossible de charger le Fallen Kingdom")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Réessayer" })).toBeVisible();
+});

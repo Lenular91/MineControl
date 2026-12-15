@@ -63,9 +63,10 @@ _FABRIC, _NEOFORGE, _FORGE = ServerSoftware.FABRIC, ServerSoftware.NEOFORGE, Ser
 
 @dataclass(frozen=True, slots=True)
 class PerformanceMod:
-    project_id: str  # on Modrinth
+    project_id: str  # Modrinth id, or Hangar slug
     name: str
     loaders: frozenset[ServerSoftware]
+    source: PluginSource = PluginSource.MODRINTH
 
 
 PERFORMANCE_MODS: tuple[PerformanceMod, ...] = (
@@ -151,6 +152,7 @@ class PerformanceInstall:
     version: CatalogVersion
     file: CatalogFile
     file_name: str
+    source: PluginSource = PluginSource.MODRINTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,7 +167,7 @@ def addon_rows(server_id: str, result: PerformanceResult) -> list[InstalledPlugi
     return [
         InstalledPlugin(
             server_id=server_id,
-            source=PluginSource.MODRINTH,
+            source=item.source,
             project_id=item.project_id,
             project_name=item.name[:MAX_PROJECT_NAME],
             version_id=item.version.version_id[:MAX_VERSION_TEXT],
@@ -226,14 +228,16 @@ def install_addons(
         return result
     done = set(present)
 
-    def install(project_id: str, name: str) -> CatalogVersion:
-        version = choose(catalog.versions(PluginSource.MODRINTH, project_id, minecraft_version))
+    def install(
+        project_id: str, name: str, source: PluginSource = PluginSource.MODRINTH
+    ) -> CatalogVersion:
+        version = choose(catalog.versions(source, project_id, minecraft_version))
         if version is None or version.file is None:
             raise _NoVersionError
         file_name = _download(client, server_dir, version.file, kind, cancel)
         done.add(project_id)
         result.installed.append(
-            PerformanceInstall(project_id, name, version, version.file, file_name)
+            PerformanceInstall(project_id, name, version, version.file, file_name, source)
         )
         return version
 
@@ -241,7 +245,7 @@ def install_addons(
         if software not in mod.loaders or mod.project_id in done:
             continue
         try:
-            version = install(mod.project_id, mod.name)
+            version = install(mod.project_id, mod.name, mod.source)
         except _NoVersionError:
             result.missing.append(mod.name)
             continue
@@ -259,7 +263,7 @@ def install_addons(
             if dependency.project_id is None or dependency.project_id in done:
                 continue
             try:
-                install(dependency.project_id, dependency.name)
+                install(dependency.project_id, dependency.name, mod.source)
             except DownloadCancelledError:
                 raise
             except _NoVersionError:
