@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "phase-*", "phase-*/**"]
+    # Keep Windows runs for integration. A feature push with an open PR
+    # already triggers pull_request, so it only needs one run.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
