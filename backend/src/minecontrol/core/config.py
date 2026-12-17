@@ -13,8 +13,9 @@ only ever listens on 127.0.0.1. Both ports feed the browser Origin allowlist.
 
 import os
 from pathlib import Path, PureWindowsPath
+from typing import Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 APP_DIR_NAME = "MineControl"
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
         validate_default=True,
     )
 
+    source_profile: bool = False
     data_dir: Path = Field(default_factory=default_data_dir)
     port: int = Field(default=DEFAULT_PORT, ge=1, le=65535)
     dev_frontend_port: int = Field(default=DEFAULT_DEV_FRONTEND_PORT, ge=1, le=65535)
@@ -57,3 +59,14 @@ class Settings(BaseSettings):
         if not expanded.is_absolute() or not PureWindowsPath(expanded).drive:
             raise ValueError(r"must be an absolute path with a drive, e.g. D:\MineControlData")
         return expanded.resolve()
+
+    @model_validator(mode="after")
+    def protect_installed_profile(self) -> Self:
+        # Validate resolved paths before the application creates folders or
+        # runs migrations, even for an inherited MINECONTROL_DATA_DIR.
+        if self.source_profile and self.data_dir.is_relative_to(default_data_dir().resolve()):
+            raise ValueError(
+                "Le dossier de la version installée est réservé. Utilisez scripts\\preview.cmd "
+                "ou choisissez un autre MINECONTROL_DATA_DIR."
+            )
+        return self

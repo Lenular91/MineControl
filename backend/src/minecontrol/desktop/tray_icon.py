@@ -40,7 +40,7 @@ class TrayIcon:
     def __init__(
         self,
         server: _Server,
-        startup: StartupEntry,
+        startup: StartupEntry | None,
         pythonw: Path,
         open_url: Callable[[str], object] = webbrowser.open,
         window: "AppWindow | None" = None,
@@ -58,7 +58,7 @@ class TrayIcon:
         return [
             (OPEN_LABEL, self.open),
             (BROWSER_LABEL, self.open_in_browser),
-            (STARTUP_LABEL, self.toggle_startup),
+            *([(STARTUP_LABEL, self.toggle_startup)] if self.startup is not None else []),
             (QUIT_LABEL, self.quit),
         ]
 
@@ -72,6 +72,8 @@ class TrayIcon:
         self.open_url(self.server.url)
 
     def toggle_startup(self) -> None:
+        if self.startup is None:
+            return
         if self.startup.is_enabled():
             self.startup.disable()
         else:
@@ -96,18 +98,22 @@ class TrayIcon:
         # Menu callbacks run on the icon's message loop: do not block it.
         threading.Thread(target=self.quit, name="minecontrol-quit").start()
 
+    def _startup_enabled(self) -> bool:
+        return self.startup is not None and self.startup.is_enabled()
+
     def _build(self) -> Any:
-        menu = pystray.Menu(
-            pystray.MenuItem(OPEN_LABEL, lambda: self.open(), default=True),
-            pystray.MenuItem(BROWSER_LABEL, lambda: self.open_in_browser()),
-            pystray.MenuItem(
-                STARTUP_LABEL,
-                lambda: self.toggle_startup(),
-                checked=lambda item: self.startup.is_enabled(),
-            ),
-            pystray.MenuItem(QUIT_LABEL, lambda: self._quit_in_background()),
-        )
-        self._icon = pystray.Icon("MineControl", load_image(), TITLE, menu)
+        items = []
+        for label, action in self.menu_items():
+            if label == STARTUP_LABEL:
+                items.append(
+                    pystray.MenuItem(label, action, checked=lambda item: self._startup_enabled())
+                )
+            elif label == QUIT_LABEL:
+                items.append(pystray.MenuItem(label, self._quit_in_background))
+            else:
+                items.append(pystray.MenuItem(label, action, default=label == OPEN_LABEL))
+        title = TITLE if self.startup is not None else "MineControl — Aperçu"
+        self._icon = pystray.Icon("MineControl", load_image(), title, pystray.Menu(*items))
         return self._icon
 
     def run(self) -> None:

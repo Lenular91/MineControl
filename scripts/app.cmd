@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
 rem MineControl in its own window, from the sources (as installed, ADR 0030).
-rem Same data as start.cmd (%LOCALAPPDATA%\MineControl unless MINECONTROL_DATA_DIR
-rem is set). The window closes to the icon near the clock; "Quitter" stops it.
+rem Same isolated preview profile as start.cmd. "Quitter" stops the app.
 cd /d "%~dp0.."
 call scripts\check-tools.cmd || exit /b 1
+call scripts\source-profile.cmd || exit /b 1
 
 echo [MineControl] Preparation du backend...
 pushd backend
