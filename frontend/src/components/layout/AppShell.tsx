@@ -1,6 +1,6 @@
 import { Boxes, Coffee, Globe, LayoutDashboard, Menu, Server, X, type LucideIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 
 import { MineControlLogo } from "@/components/brand/MineControlLogo";
@@ -126,7 +126,9 @@ export function AppShell() {
       </header>
 
       <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 outline-none md:px-8 md:py-8">
-        <Outlet />
+        <Suspense fallback={<p role="status">Chargement…</p>}>
+          <Outlet />
+        </Suspense>
         <BackendStatus className="mt-8 md:hidden" />
       </main>
       <Toaster />

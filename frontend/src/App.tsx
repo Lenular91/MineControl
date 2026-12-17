@@ -1,20 +1,36 @@
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy } from "react";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { ApiError } from "@/api/client";
 import { REMOTE_SESSION_KEY } from "@/api/queries";
 import { AppShell } from "@/components/layout/AppShell";
-import { VersionsPage } from "@/features/catalog/VersionsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { JavaPage } from "@/features/java/JavaPage";
-import { RemoteAccessPage } from "@/features/remote/RemoteAccessPage";
 import { RemoteGate } from "@/features/remote/RemoteGate";
-import { ServerPage } from "@/features/servers/ServerPage";
-import { ServersPage } from "@/features/servers/ServersPage";
-import { CreateServerPage } from "@/features/servers/create/CreateServerPage";
-import { CreateModpackServerPage } from "@/features/servers/create/modpack/CreateModpackServerPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+
+const VersionsPage = lazy(async () => ({
+  default: (await import("@/features/catalog/VersionsPage")).VersionsPage,
+}));
+const JavaPage = lazy(async () => ({
+  default: (await import("@/features/java/JavaPage")).JavaPage,
+}));
+const RemoteAccessPage = lazy(async () => ({
+  default: (await import("@/features/remote/RemoteAccessPage")).RemoteAccessPage,
+}));
+const ServerPage = lazy(async () => ({
+  default: (await import("@/features/servers/ServerPage")).ServerPage,
+}));
+const ServersPage = lazy(async () => ({
+  default: (await import("@/features/servers/ServersPage")).ServersPage,
+}));
+const CreateServerPage = lazy(async () => ({
+  default: (await import("@/features/servers/create/CreateServerPage")).CreateServerPage,
+}));
+const CreateModpackServerPage = lazy(async () => ({
+  default: (await import("@/features/servers/create/modpack/CreateModpackServerPage")).CreateModpackServerPage,
+}));
 
 const queryClient: QueryClient = new QueryClient({
   // A remote session that ended (expired, signed out elsewhere): back to the login page.

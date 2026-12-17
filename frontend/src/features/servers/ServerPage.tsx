@@ -1,5 +1,5 @@
 import { ArrowLeft, ServerOff } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -11,22 +11,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerCard } from "@/features/servers/ServerCard";
-import { FallenKingdomTab } from "@/features/servers/fk/FallenKingdomTab";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { PregenCard } from "@/features/servers/PregenCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
-import { ServerPlayers } from "@/features/servers/players/ServerPlayers";
-import { ServerPlugins } from "@/features/servers/plugins/ServerPlugins";
-import { ServerDatapacks } from "@/features/servers/datapacks/ServerDatapacks";
-import { ServerBackups } from "@/features/servers/backups/ServerBackups";
-import { ServerFiles } from "@/features/servers/files/ServerFiles";
-import { ServerSettings } from "@/features/servers/settings/ServerSettings";
-import { ServerStats } from "@/features/servers/stats/ServerStats";
 import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
 import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
 import { softwareLabel } from "@/lib/labels";
+
+const FallenKingdomTab = lazy(async () => ({
+  default: (await import("@/features/servers/fk/FallenKingdomTab")).FallenKingdomTab,
+}));
+const ServerPlugins = lazy(async () => ({
+  default: (await import("@/features/servers/plugins/ServerPlugins")).ServerPlugins,
+}));
+const ServerDatapacks = lazy(async () => ({
+  default: (await import("@/features/servers/datapacks/ServerDatapacks")).ServerDatapacks,
+}));
+const ServerFiles = lazy(async () => ({
+  default: (await import("@/features/servers/files/ServerFiles")).ServerFiles,
+}));
+const ServerSettings = lazy(async () => ({
+  default: (await import("@/features/servers/settings/ServerSettings")).ServerSettings,
+}));
+const ServerStats = lazy(async () => ({
+  default: (await import("@/features/servers/stats/ServerStats")).ServerStats,
+}));
+const ServerPlayers = lazy(async () => ({
+  default: (await import("@/features/servers/players/ServerPlayers")).ServerPlayers,
+}));
+const ServerBackups = lazy(async () => ({
+  default: (await import("@/features/servers/backups/ServerBackups")).ServerBackups,
+}));
 
 /** The server's sections, one at a time; only the open one loads its data. */
 function ServerTabs({ server }: { server: ServerItem }) {
@@ -58,38 +75,40 @@ function ServerTabs({ server }: { server: ServerItem }) {
       <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
         <ServerConsole server={server} />
       </TabsContent>
-      {fallenKingdom && (
-        <TabsContent value="fk" className="min-w-0">
-          <FallenKingdomTab server={server} />
+      <Suspense fallback={<Skeleton className="h-56 w-full" aria-label="Chargement" />}>
+        {fallenKingdom && (
+          <TabsContent value="fk" className="min-w-0">
+            <FallenKingdomTab server={server} />
+          </TabsContent>
+        )}
+        <TabsContent value="joueurs" className="min-w-0">
+          <ServerPlayers server={server} />
         </TabsContent>
-      )}
-      <TabsContent value="joueurs" className="min-w-0">
-        <ServerPlayers server={server} />
-      </TabsContent>
-      <TabsContent value="statistiques" className="min-w-0">
-        <ServerStats server={server} />
-      </TabsContent>
-      <TabsContent value="sauvegardes" className="min-w-0">
-        <ServerBackups server={server} />
-      </TabsContent>
-      <TabsContent value="reglages" className="min-w-0">
-        <ServerSettings server={server} />
-      </TabsContent>
-      <TabsContent value="plugins" className="min-w-0">
-        <ServerPlugins server={server} />
-      </TabsContent>
-      <TabsContent value="mods" className="min-w-0">
-        <ServerPlugins server={server} />
-      </TabsContent>
-      <TabsContent value="datapacks" className="min-w-0">
-        <ServerDatapacks server={server} />
-      </TabsContent>
-      <TabsContent value="fichiers" className="min-w-0">
-        <ServerFiles server={server} />
-      </TabsContent>
-      <TabsContent value="graphiques" className="min-w-0">
-        <ServerMetricCharts serverId={server.id} />
-      </TabsContent>
+        <TabsContent value="statistiques" className="min-w-0">
+          <ServerStats server={server} />
+        </TabsContent>
+        <TabsContent value="sauvegardes" className="min-w-0">
+          <ServerBackups server={server} />
+        </TabsContent>
+        <TabsContent value="reglages" className="min-w-0">
+          <ServerSettings server={server} />
+        </TabsContent>
+        <TabsContent value="plugins" className="min-w-0">
+          <ServerPlugins server={server} />
+        </TabsContent>
+        <TabsContent value="mods" className="min-w-0">
+          <ServerPlugins server={server} />
+        </TabsContent>
+        <TabsContent value="datapacks" className="min-w-0">
+          <ServerDatapacks server={server} />
+        </TabsContent>
+        <TabsContent value="fichiers" className="min-w-0">
+          <ServerFiles server={server} />
+        </TabsContent>
+        <TabsContent value="graphiques" className="min-w-0">
+          <ServerMetricCharts serverId={server.id} />
+        </TabsContent>
+      </Suspense>
     </Tabs>
   );
 }
