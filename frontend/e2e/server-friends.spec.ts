@@ -42,6 +42,8 @@ const SERVER = {
 };
 
 interface FriendsBody {
+  whitelist_enabled: boolean;
+  allow_public: boolean;
   open_to_friends: boolean;
   state: string;
   address: string | null;
@@ -51,6 +53,8 @@ interface FriendsBody {
 }
 
 const CLOSED: FriendsBody = {
+  whitelist_enabled: true,
+  allow_public: false,
   open_to_friends: false,
   state: "closed",
   address: null,
@@ -118,8 +122,8 @@ test("closed, then opened with the address to copy", async ({ page, context }) =
   await page.goto(`/servers/${ID}`);
 
   const friends = card(page);
-  await expect(friends.getByText("Fermé : seuls les appareils de votre réseau")).toBeVisible();
-  await friends.getByRole("checkbox", { name: /Ouvert aux amis/ }).check();
+  await expect(friends.getByText("MineControl ne demande aucune ouverture")).toBeVisible();
+  await friends.getByRole("checkbox", { name: /Ouvrir sur Internet/ }).check();
 
   await expect(friends.getByText("Ouverture du port sur la box…")).toBeVisible();
   await expect(friends.getByText("86.1.2.3", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -189,4 +193,26 @@ test("firewall button hidden from remote access", async ({ page }) => {
 
   await expect(card(page).getByText("86.1.2.3", { exact: true })).toBeVisible();
   await expect(card(page).getByRole("button", { name: "Autoriser dans le pare-feu Windows" })).toHaveCount(0);
+});
+
+test("a server without a whitelist needs explicit public consent", async ({ page }) => {
+  const { puts } = await mockBackend(page, { friends: [{ ...CLOSED, whitelist_enabled: false }] });
+  await page.goto(`/servers/${ID}`);
+  const control = card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ });
+  await control.click();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  expect(puts).toEqual([]);
+  await expect(control).not.toBeChecked();
+  await control.click();
+  await page.getByRole("button", { name: "Autoriser l’accès public" }).click();
+  await expect.poll(() => puts).toEqual([{ open: true, allow_public: true }]);
+});
+
+test("a failed port closure is visible even with opening disabled", async ({ page }) => {
+  const warning = "Fermeture du port 25565 non confirmée. Vérifiez la box.";
+  await mockBackend(page, {
+    friends: [{ ...CLOSED, state: "failed", error_code: "upnp_close_failed", error_message: warning }],
+  });
+  await page.goto(`/servers/${ID}`);
+  await expect(card(page).getByRole("alert")).toHaveText(warning);
 });

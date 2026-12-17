@@ -3,7 +3,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -86,14 +85,12 @@ function MetricChart({
   points,
   domain,
   ticks,
-  reference,
   step = false,
 }: {
   spec: ChartSpec;
   points: Point[];
   domain: [number, number];
   ticks?: number[];
-  reference?: { value: number; label: string };
   step?: boolean;
 }) {
   const last = points.findLast((point) => point[spec.key] !== null)?.[spec.key];
@@ -135,14 +132,6 @@ function MetricChart({
                 axisLine={false}
                 width={64}
               />
-              {reference && (
-                <ReferenceLine
-                  y={reference.value}
-                  stroke="var(--muted-foreground)"
-                  strokeDasharray="4 4"
-                  label={{ value: reference.label, position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 11 }}
-                />
-              )}
               <Tooltip
                 content={tooltipFor(spec)}
                 cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
@@ -200,8 +189,7 @@ export function MetricCharts({ metrics }: { metrics: ServerMetrics }) {
           <MetricChart
             spec={MEMORY}
             points={points}
-            {...memoryScale(Math.max(...points.map((point) => point.memory), metrics.memory_max_bytes) * 1.05)}
-            reference={{ value: metrics.memory_max_bytes, label: "Max. Java" }}
+            {...memoryScale(Math.max(...points.map((point) => point.memory)) * 1.05)}
           />
           <MetricChart
             spec={PLAYERS}

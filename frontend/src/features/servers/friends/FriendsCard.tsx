@@ -5,12 +5,12 @@ import { Link } from "react-router";
 import {
   useAllowFirewall,
   useFriends,
-  useLoadedServerProperties,
   useRemoteSession,
   useSetFriends,
   type Friends,
   type ServerItem,
 } from "@/api/queries";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,8 @@ import { TAB_PARAM } from "@/features/servers/serverTabs";
 
 /** What to do about each failure the box can give (ADR 0032). */
 const HELP: Record<string, string> = {
+  whitelist_required:
+    "Après avoir activé la liste blanche, décochez puis recochez l’option pour rouvrir le port.",
   upnp_not_found:
     "Activez l'UPnP dans l'interface de votre box (souvent dans Réseau ou NAT), puis redémarrez le serveur.",
   upnp_no_public_address:
@@ -53,8 +55,11 @@ function CopyAddress({ address }: { address: string }) {
 }
 
 function FriendsState({ server, friends }: { server: ServerItem; friends: Friends }) {
+  if (friends.error_code === "upnp_close_failed") {
+    return <p role="alert" className="text-destructive">{friends.error_message}</p>;
+  }
   if (!friends.open_to_friends) {
-    return <p>Fermé : seuls les appareils de votre réseau peuvent rejoindre ce serveur.</p>;
+    return <p>MineControl ne demande aucune ouverture de port.</p>;
   }
   if (!server.running) {
     return <p>Serveur arrêté : l'adresse apparaîtra au démarrage.</p>;
@@ -92,22 +97,6 @@ function FriendsState({ server, friends }: { server: ServerItem; friends: Friend
   }
 }
 
-/** A whitelist keeps strangers out: suggested only if the properties are already loaded. */
-function WhitelistHint({ serverId }: { serverId: string }) {
-  const properties = useLoadedServerProperties(serverId);
-  const whitelist = properties.data?.items.find((item) => item.key === "white-list");
-  if (whitelist?.value !== "false") return null;
-  return (
-    <p>
-      Conseil : activez la{" "}
-      <Link className="text-primary underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`}>
-        liste blanche
-      </Link>{" "}
-      pour que seuls vos amis puissent entrer.
-    </p>
-  );
-}
-
 /** Open the server to friends over the Internet: its port on the box, by UPnP (ADR 0032). */
 export function FriendsCard({ server }: { server: ServerItem }) {
   const friends = useFriends(server);
@@ -115,6 +104,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
   const firewall = useAllowFirewall(server.id);
   const session = useRemoteSession();
   // What the user just ticked, shown at once (a controlled box would flick back meanwhile).
+  const [confirmPublic, setConfirmPublic] = useState(false);
   const [ticked, setTicked] = useState<boolean | null>(null);
   const local = session.data?.remote === false;
 
@@ -141,8 +131,12 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                 disabled={setFriends.isPending}
                 onChange={(event) => {
                   const open = event.target.checked;
+                  if (open && !friends.data.whitelist_enabled) {
+                    setConfirmPublic(true);
+                    return;
+                  }
                   setTicked(open);
-                  setFriends.mutate(open, {
+                  setFriends.mutate(open ? "friends" : "closed", {
                     onSettled: () => {
                       setTicked(null);
                     },
@@ -150,7 +144,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                 }}
               />
               <span>
-                Ouvert aux amis
+                Ouvrir sur Internet
                 <span className="block text-xs text-muted-foreground">
                   MineControl ouvre le port du serveur sur votre box (UPnP) tant qu'il tourne.
                 </span>
@@ -158,7 +152,33 @@ export function FriendsCard({ server }: { server: ServerItem }) {
             </label>
             {setFriends.isError && <ErrorState title="Réglage non enregistré" error={setFriends.error} />}
             <FriendsState server={server} friends={friends.data} />
-            {friends.data.open_to_friends && <WhitelistHint serverId={server.id} />}
+            {friends.data.allow_public ? (
+              <p className="text-warning">Accès public autorisé, même sans liste blanche. Fermez le port pour retirer cet accord.</p>
+            ) : friends.data.whitelist_enabled ? (
+              <p>Liste blanche activée. Seuls les comptes autorisés peuvent rejoindre la partie.</p>
+            ) : (
+              <p>
+                Pour jouer entre amis, activez la{" "}
+                <Link className="text-primary underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`}>
+                  liste blanche
+                </Link>{" "}
+                et ajoutez leurs pseudos avant d’ouvrir le port.
+              </p>
+            )}
+            {confirmPublic && (
+              <ConfirmDialog
+                title="Ouvrir sans liste blanche ?"
+                confirmLabel="Autoriser l’accès public"
+                pending={setFriends.isPending}
+                onCancel={() => { setConfirmPublic(false); }}
+                onConfirm={() => {
+                  setFriends.mutate("public", { onSettled: () => { setConfirmPublic(false); } });
+                }}
+              >
+                MineControl ne peut pas confirmer que la liste blanche est active. Des inconnus pourraient
+                rejoindre le serveur. Cet accord reste valable aux prochains démarrages jusqu’à la fermeture du port.
+              </ConfirmDialog>
+            )}
             {friends.data.open_to_friends && local && (
               <div className="space-y-2">
                 <Button

@@ -32,7 +32,6 @@ function PlayersDetail({ metrics }: { metrics: ServerMetrics }) {
 export function MetricTiles({ metrics }: { metrics: ServerMetrics }) {
   const last = metrics.live ? metrics.samples.at(-1) : undefined;
   const waiting = metrics.status === "stopped" ? "Serveur arrêté." : "Première mesure dans quelques secondes.";
-  const memoryPercent = last ? (last.memory_bytes / metrics.memory_max_bytes) * 100 : undefined;
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1" aria-label="Mesures du serveur" role="group">
@@ -47,10 +46,9 @@ export function MetricTiles({ metrics }: { metrics: ServerMetrics }) {
         title="Mémoire"
         icon={MemoryStick}
         value={last ? formatBytes(last.memory_bytes) : NOT_RUNNING}
-        percent={memoryPercent === undefined ? undefined : Math.min(memoryPercent, 100)}
         detail={
           last
-            ? `Maximum de Java (tas) : ${formatBytes(metrics.memory_max_bytes)}`
+            ? `Mémoire du processus. Plafond du tas Java uniquement · ${formatBytes(metrics.memory_max_bytes)}`
             : waiting
         }
       />

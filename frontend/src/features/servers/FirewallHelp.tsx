@@ -71,7 +71,7 @@ export function FirewallHelp({ servers }: { servers: readonly ServerItem[] }) {
           </li>
           <li>
             <strong className="text-foreground">Jouer par Internet</strong> demande en plus d'ouvrir le port sur votre
-            box : cochez « Ouvert aux amis » dans la page du serveur, et protégez-le par une liste blanche.
+            box : cochez « Ouvrir sur Internet » dans la page du serveur, et protégez-le par une liste blanche.
           </li>
         </ul>
         {servers.length > 0 && (

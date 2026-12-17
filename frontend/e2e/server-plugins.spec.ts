@@ -496,7 +496,9 @@ test("an install that fails its check says so", async ({ page }) => {
   await project.getByRole("button", { name: "Versions" }).click();
   await page.getByRole("button", { name: "Installer la version 2.0.0" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("ne correspond pas à l'empreinte publiée");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "ne correspond pas à l'empreinte publiée" }),
+  ).toBeVisible();
 });
 
 test("a running server applies changes at its next start", async ({ page }) => {

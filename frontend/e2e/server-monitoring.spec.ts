@@ -129,7 +129,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
 
   await expect(tiles(page)).toContainText("8 %"); // last CPU sample
   await expect(tiles(page)).toContainText("1,2 Go");
-  await expect(tiles(page)).toContainText("Maximum de Java (tas) : 2,0 Go");
+  await expect(tiles(page)).toContainText("Plafond du tas Java uniquement · 2,0 Go");
   await expect(tiles(page)).toContainText("2 / 20");
   await expect(tiles(page)).toContainText("Alex, Steve");
   await expect(tiles(page).getByText("estimé")).toHaveCount(0); // MSMP: exact
@@ -140,7 +140,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
   await expect(history.getByRole("img", { name: /^Processeur sur 20 mesures/ })).toBeVisible();
   await expect(history.getByRole("img", { name: /^Mémoire sur 20 mesures/ })).toBeVisible();
   await expect(history.getByRole("img", { name: /^Joueurs sur 20 mesures, dernière valeur 2$/ })).toBeVisible();
-  await expect(history).toContainText("Max. Java");
+  await expect(history).not.toContainText("Max. Java");
 });
 
 test("players counted from the console are marked as estimated", async ({ page }) => {

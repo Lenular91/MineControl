@@ -121,7 +121,7 @@ export function ServerBackups({ server }: { server: ServerItem }) {
           <Archive className="size-4 text-primary" aria-hidden />
           Sauvegardes
         </CardTitle>
-        <CardDescription>Archives .zip du dossier du serveur : mondes, réglages, listes de joueurs.</CardDescription>
+        <CardDescription>Archives privées du serveur. Les réglages des plugins peuvent contenir des secrets.</CardDescription>
       </CardHeader>
       <CardContent>{content}</CardContent>
     </Card>
