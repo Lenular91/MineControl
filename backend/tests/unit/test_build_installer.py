@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+from importlib.metadata import version
 from pathlib import Path
 from types import ModuleType
 
@@ -60,7 +61,7 @@ def test_runtime_requirements_have_no_dev_tools() -> None:
 
 
 def test_project_version() -> None:
-    assert build.project_version(BACKEND) == "1.0.0"
+    assert build.project_version(BACKEND) == version("minecontrol")
 
 
 def test_missing_inno_setup_says_how_to_install(
