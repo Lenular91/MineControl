@@ -35,6 +35,7 @@ from minecontrol.db.models import (
     MAX_SERVER_PORT,
     Backup,
     EventLevel,
+    FkGame,
     InstalledDatapack,
     InstalledPlugin,
     PlayerStatSnapshot,
@@ -341,6 +342,7 @@ class ServerImporter:
         backups_dir = resolve_within(self.layout.backups_dir, server_id)
         backups_dir.mkdir(parents=True, exist_ok=True)
         current: tuple[Path, str] | None = None
+        backup_ids: dict[str, str] = {}
         with self.database.session() as session:
             for info in manifest.backups:
                 row = Backup(
@@ -357,6 +359,7 @@ class ServerImporter:
                 target = backups_dir / f"{row.id}.zip"
                 rename_with_retry(staging / f"{info.id}.zip", target)
                 session.add(row)
+                backup_ids[info.id] = row.id
                 if info.id == manifest.current_backup:
                     current = (target, info.sha256)
             session.commit()
@@ -366,6 +369,22 @@ class ServerImporter:
 
         # 5. Its history and what it installed from a catalogue.
         with self.database.session() as session:
+            if game := manifest.fallen_kingdom:
+                pregame = game.pregame_backup_id
+                session.add(
+                    FkGame(
+                        server_id=server_id,
+                        combat=game.combat,
+                        expected_players=game.expected_players,
+                        border_side=game.border_side,
+                        game_master=game.game_master,
+                        teams=[dict(team) for team in game.model_dump(mode="json")["teams"]],
+                        rules=game.rules,
+                        rules_pending=game.rules_pending,
+                        prepared_teams=game.prepared_teams,
+                        pregame_backup_id=backup_ids[pregame] if pregame else None,
+                    )
+                )
             for snapshot in rows.snapshots:
                 session.add(PlayerStatSnapshot(server_id=server_id, **snapshot))
             for plugin in rows.plugins:
@@ -395,15 +414,17 @@ class ServerImporter:
         try:
             entries = check_archive(archive, sha256)
             extract(archive, entries, staging, cancel=self._stop, progress=lambda done: None)
+            with self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None:
+                    raise ConflictError("server_not_found", "This server no longer exists.")
+                update_properties(
+                    staging, managed_properties(server), remove={"management-server-secret"}
+                )
+            (staging / EULA_FILE).unlink(missing_ok=True)
             swap(server_dir, staging)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
-        with self.database.session() as session:
-            server = session.get(Server, server_id)
-            if server is None:
-                raise ConflictError("server_not_found", "This server no longer exists.")
-            update_properties(server_dir, managed_properties(server))
-        (server_dir / EULA_FILE).unlink(missing_ok=True)  # never carried over
 
     def _adjust(
         self, session: Session, settings: PackageSettings

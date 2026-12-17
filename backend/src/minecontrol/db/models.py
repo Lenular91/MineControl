@@ -177,6 +177,7 @@ class Server(Base):
     start_with_app: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # Port opened on the box by UPnP while it runs (ADR 0032); off until asked.
     open_to_friends: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    allow_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # A Fabric server with performance mods, shown as Vanilla (ADR 0038).
     vanilla_optimized: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("0")

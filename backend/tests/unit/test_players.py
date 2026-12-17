@@ -3,6 +3,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import psutil
@@ -184,6 +185,25 @@ def test_msmp_is_used_when_the_process_listens(
     assert msmp_with_players.connections == 1
 
 
+@pytest.mark.parametrize("ip", ["127.0.0.1", "::ffff:127.0.0.1", "192.0.2.1"])
+def test_management_listener_address(
+    layout: DataLayout, msmp_with_players: PlayersMsmp, ip: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_msmp(layout, msmp_with_players.port)
+    address = SimpleNamespace(ip=ip, port=msmp_with_players.port)
+    listener = SimpleNamespace(status=psutil.CONN_LISTEN, laddr=address)
+    monkeypatch.setattr(psutil.Process, "net_connections", lambda self, kind: [listener])
+    probe = PlayerProbe(layout, ConsolePlayers())
+    try:
+        actual = probe.players(SERVER, psutil.Process())
+        if ip == "192.0.2.1":
+            assert actual is None and msmp_with_players.connections == 0
+        else:
+            assert actual == Players(PlayerSource.MSMP, ("Alex", "Steve"))
+    finally:
+        probe.close()
+
+
 def test_the_secret_is_not_sent_to_another_program(
     layout: DataLayout, msmp_with_players: PlayersMsmp
 ) -> None:
@@ -206,10 +226,33 @@ def test_the_console_estimate_when_msmp_fails(layout: DataLayout) -> None:
     console.line(SERVER, PAPER.format("Alex joined the game"))
 
     probe = PlayerProbe(layout, console)  # nobody listens on port 1
-    # Its listening ports cannot be read: MSMP is tried, and fails.
+    # The listener cannot be verified. No MSMP request should be attempted.
     players = probe.players(SERVER, cast(psutil.Process, _NotListing()))
 
     assert players == Players(PlayerSource.CONSOLE, ("Alex",))
+
+
+@pytest.mark.parametrize(
+    "failure", [psutil.AccessDenied(), RuntimeError("GetExtendedTcpTable failed"), OSError()]
+)
+def test_unverified_listener_never_receives_the_secret(
+    layout: DataLayout,
+    msmp_with_players: PlayersMsmp,
+    failure: Exception,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _enable_msmp(layout, msmp_with_players.port)
+
+    def denied(self: psutil.Process, kind: str) -> None:
+        raise failure
+
+    monkeypatch.setattr(psutil.Process, "net_connections", denied)
+    console = ConsolePlayers()
+    console.begin(SERVER)
+    assert PlayerProbe(layout, console).players(SERVER, psutil.Process()) == Players(
+        PlayerSource.CONSOLE, ()
+    )
+    assert msmp_with_players.connections == 0
 
 
 def test_unknown_without_msmp_nor_console(layout: DataLayout) -> None:

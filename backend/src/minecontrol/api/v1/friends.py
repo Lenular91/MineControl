@@ -42,7 +42,12 @@ def get_server_friends(
     server_id: ServerId, service: ServicesDep, friends: FriendsDep
 ) -> FriendsResponse:
     server = service.get(server_id)
-    return FriendsResponse.build(server.open_to_friends, friends.status(server.id))
+    return FriendsResponse.build(
+        server.open_to_friends,
+        friends.status(server.id),
+        friends.whitelist(server.id),
+        server.allow_public,
+    )
 
 
 @router.put(
@@ -59,8 +64,13 @@ def set_server_friends(
 ) -> FriendsResponse:
     server = service.get(server_id)
     running = lifecycle.status(server.id).active
-    friends.set_open(server.id, request.open, running=running)
-    return FriendsResponse.build(request.open, friends.status(server.id))
+    friends.set_open(server.id, request.open, running=running, allow_public=request.allow_public)
+    return FriendsResponse.build(
+        request.open,
+        friends.status(server.id),
+        friends.whitelist(server.id),
+        request.open and request.allow_public,
+    )
 
 
 @router.post(

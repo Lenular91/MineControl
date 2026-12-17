@@ -68,9 +68,12 @@ async def console_output(
             first, live, run, after = False, update.live, update.run, update.after
 
             changed = asyncio.ensure_future(subscription.wait())
-            await asyncio.wait({changed, closed}, return_when=asyncio.FIRST_COMPLETED)
-            if closed.done():
+            try:
+                await asyncio.wait({changed, closed}, return_when=asyncio.FIRST_COMPLETED)
+            finally:
                 changed.cancel()
+                await asyncio.gather(changed, return_exceptions=True)
+            if closed.done():
                 return
             await asyncio.sleep(BATCH_DELAY)  # let more lines arrive
     except (WebSocketDisconnect, RuntimeError):

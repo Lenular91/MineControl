@@ -105,12 +105,14 @@ def export_server(
     server_id: ServerId,
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
     exporter: ExporterDep,
+    world_only: bool = False,
 ) -> ExportJobResponse:
     server = lifecycle.servers.get(server_id)
     job = exporter.start(
         server,
         status=lambda: lifecycle.status(server_id).status,
         saver=ConsoleSaver(lifecycle.processes),
+        world_only=world_only,
     )
     return ExportJobResponse.build(job)
 
@@ -126,12 +128,14 @@ def get_export(server_id: ServerId, exporter: ExporterDep) -> ExportJobResponse 
 
 @router.get(
     "/servers/{server_id}/export/file",
-    summary="The exported .minecontrol.zip",
+    summary="Download the personal server transfer or the map-only ZIP",
     response_class=FileResponse,
     responses={409: {"model": ErrorResponse, "description": "export_not_ready"}},
 )
-def download_export(server_id: ServerId, exporter: ExporterDep) -> FileResponse:
-    path = exporter.file(server_id)
+def download_export(
+    server_id: ServerId, exporter: ExporterDep, world_only: bool = False
+) -> FileResponse:
+    path = exporter.file(server_id, world_only=world_only)
     job = exporter.job(server_id)
     name = job.file_name if job is not None and job.file_name else path.name
     return FileResponse(path, media_type="application/zip", filename=name)

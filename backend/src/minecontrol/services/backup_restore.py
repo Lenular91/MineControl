@@ -28,6 +28,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError
 
 STAGING_PREFIX = ".restore-"
+ROLLBACK_PREFIX = ".rollback-"
 TRASH_PREFIX = ".trash-"  # removed at startup by ServerManagement.cleanup
 KEPT = tuple(sorted(EXCLUDED_TOP - {MANIFEST}))  # never in a backup: kept from the server
 
@@ -62,6 +63,8 @@ def check_archive(archive: Path, sha256: str) -> list[zipfile.ZipInfo]:
         except UnsafePathError as exc:
             raise _corrupted(f"unsafe file name {name!r}.") from exc
         kept.append(entry)
+    if not kept:
+        raise _corrupted("it contains no server files.")
     return kept
 
 
@@ -94,40 +97,74 @@ def extract(
         raise ConflictError("restore_write_failed", f"Could not write the files: {exc}") from exc
 
 
+def _rollback(server: Path, previous: Path, staging: Path) -> None:
+    """Idempotent even if the recovery itself was interrupted."""
+    if previous.is_symlink() or previous.is_junction() or not previous.is_dir():
+        raise OSError("Unusable restore journal")
+    if server.is_symlink() or server.is_junction():
+        raise OSError("Unexpected link during recovery")
+    if server.exists():
+        for item in server.iterdir():
+            if item.name.casefold() in KEPT:
+                rename_with_retry(item, previous / item.name)
+        rename_with_retry(server, staging)
+    rename_with_retry(previous, server)
+
+
 def swap(server_dir: Path, staging: Path) -> None:
-    """Put ``staging`` in place of ``server_dir``, keeping what backups leave out."""
-    trash = server_dir.parent / f"{TRASH_PREFIX}{uuid.uuid4().hex}"
+    """A directory rename is the durable journal. Only committed swaps enter trash."""
+    previous = server_dir.with_name(f"{ROLLBACK_PREFIX}{server_dir.name}")
+    trash = server_dir.with_name(f"{TRASH_PREFIX}{uuid.uuid4().hex}")
     try:
-        rename_with_retry(server_dir, trash)
-    except PermissionError as exc:
+        rename_with_retry(server_dir, previous)
+    except OSError as exc:
         raise ConflictError(
             "server_files_in_use",
-            "Some server files are in use by another program: close it and retry.",
+            "Cannot move this server. Check open files and restart MineControl.",
         ) from exc
-    moved: list[str] = []
     try:
         rename_with_retry(staging, server_dir)
-        for name in KEPT:
-            for item in trash.iterdir():
-                if item.name.casefold() == name:
-                    rename_with_retry(item, server_dir / item.name)
-                    moved.append(item.name)
+        for item in previous.iterdir():
+            if item.name.casefold() in KEPT:
+                rename_with_retry(item, server_dir / item.name)
+        rename_with_retry(previous, trash)  # commit point
     except OSError as exc:
-        # Undo: what was moved goes back, then the old folder takes its place.
-        for name in moved:
-            rename_with_retry(server_dir / name, trash / name)
-        if server_dir.exists():
-            rename_with_retry(server_dir, staging)
-        rename_with_retry(trash, server_dir)
+        _rollback(server_dir, previous, staging)
         raise ConflictError(
             "server_files_in_use", "The folder could not be replaced: nothing was changed."
         ) from exc
     shutil.rmtree(trash, ignore_errors=True)
 
 
+def _preserve_legacy_swap(servers_dir: Path) -> None:
+    """Pre-journal builds used a random trash name for the original world.
+
+    When both old and staged folders remain, guessing their server or deleting
+    them could lose the only usable copy. Preserve the pair for manual recovery.
+    """
+    pending = servers_dir / ".recovery-pending"
+    if pending.is_symlink() or pending.is_junction():
+        raise OSError("Unexpected recovery link")
+    staged = list(servers_dir.glob(f"{STAGING_PREFIX}*"))
+    trash = list(servers_dir.glob(f"{TRASH_PREFIX}*"))
+    if not pending.exists() and not (staged and trash):
+        return
+    pending.mkdir(exist_ok=True)
+    for folder in staged + trash:
+        rename_with_retry(folder, pending / folder.name)
+    rename_with_retry(pending, servers_dir / f".recovery-{uuid.uuid4().hex}")
+
+
 def cleanup(servers_dir: Path) -> None:
-    """At startup: extractions cut short by a stop of MineControl are removed."""
-    if servers_dir.is_dir():
-        for child in servers_dir.iterdir():
-            if child.name.startswith(STAGING_PREFIX):
-                shutil.rmtree(child, ignore_errors=True)
+    """Recover old folders BEFORE discarding extractions. Fail closed on I/O errors."""
+    if not servers_dir.is_dir():
+        return
+    _preserve_legacy_swap(servers_dir)
+    for previous in servers_dir.glob(f"{ROLLBACK_PREFIX}*"):
+        server_id = previous.name.removeprefix(ROLLBACK_PREFIX)
+        if not re.fullmatch(r"[0-9a-f]{32}", server_id):
+            raise OSError("Cannot identify server from restore journal")
+        staging = servers_dir / f"{STAGING_PREFIX}{uuid.uuid4().hex}"
+        _rollback(servers_dir / server_id, previous, staging)
+    for child in servers_dir.glob(f"{STAGING_PREFIX}*"):
+        shutil.rmtree(child, ignore_errors=True)

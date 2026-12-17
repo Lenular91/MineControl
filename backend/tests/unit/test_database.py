@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 import pytest
+from alembic import command
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -17,6 +18,7 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import (
     MAX_BACKUPS,
     DatabaseMigrationError,
+    alembic_config,
     backup_database,
     head_revision,
     migrate_database,
@@ -345,3 +347,36 @@ def test_session_dependency_and_file_released_on_shutdown(settings: Settings) ->
     database_file = settings.data_dir / "database" / "minecontrol.db"
     database_file.unlink()
     assert not database_file.exists()
+
+
+def test_upgrading_an_existing_server_never_grants_public_consent(tmp_path: Path) -> None:
+    db = tmp_path / "existing.db"
+    backups = tmp_path / "pre-migration"
+    original = build_engine(db, enforce_foreign_keys=False)
+    try:
+        with original.begin() as connection:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            command.upgrade(config, "0020")
+            connection.exec_driver_sql(
+                """
+                INSERT INTO servers (
+                    id, name, software, minecraft_version, java_major, memory_min_mb,
+                    memory_max_mb, port, max_players, gamemode, difficulty, motd,
+                    install_state, created_at, updated_at, open_to_friends
+                ) VALUES (?, 'Survie', 'vanilla', '1.21.4', 21, 1024, 2048,
+                    25565, 20, 'survival', 'normal', 'Bonjour', 'installed',
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
+                """,
+                ("a" * 32,),
+            )
+    finally:
+        original.dispose()
+
+    migrate_database(db, backups)
+    [copy] = backups.glob("*.db")
+    assert _revision(copy) == "0020"
+    with closing(sqlite3.connect(db)) as connection:
+        assert connection.execute(
+            "SELECT name, open_to_friends, allow_public FROM servers"
+        ).fetchall() == [("Survie", 1, 0)]

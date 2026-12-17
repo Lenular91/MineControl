@@ -128,7 +128,7 @@ def _row(team: FkTeam) -> dict[str, object]:
     }
 
 
-def _check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
+def check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
     """Every name checked before anything is saved: nothing unchecked can reach a command."""
     if len(teams) > MAX_TEAMS:
         raise RuleViolationError("too_many_teams", f"A game has at most {MAX_TEAMS} teams.")
@@ -225,7 +225,7 @@ class FallenKingdom:
     # ------------------------------------------------------------------ set-up
 
     def set_teams(self, server_id: str, game_master: str | None, teams: list[FkTeam]) -> None:
-        _check_teams(game_master, teams)
+        check_teams(game_master, teams)
         with self.database.session() as session:
             game = self._game(session, server_id)
             spots = base_spots(game.border_side, len(teams))
@@ -351,7 +351,7 @@ class FallenKingdom:
             if self.live(server_id).phase in _UNDERWAY:
                 raise ConflictError("game_started", "The game has already started.")
             teams = [_team(team) for team in game.teams]
-            _check_teams(game.game_master, teams)
+            check_teams(game.game_master, teams)
 
             steps: list[FkStep] = []
 
@@ -453,7 +453,7 @@ class FallenKingdom:
                     raise ConflictError("game_launching", "The game is being launched.")
             if self.live(server_id).phase in _UNDERWAY:
                 raise ConflictError("game_started", "The game has already started.")
-            self.backups.start(
+            snapshot = self.backups.start(
                 game.server,
                 BackupKind.MANUAL,
                 PREGAME_LABEL,
@@ -463,17 +463,19 @@ class FallenKingdom:
             with self._lock:
                 self._launches.running.add(server_id)
                 self._launches.errors.pop(server_id, None)
-        self.run_later(lambda: self._launch(server_id))
+        self.run_later(lambda: self._launch(server_id, snapshot.job_id))
 
-    def _launch(self, server_id: str) -> None:
+    def _launch(self, server_id: str, job_id: str) -> None:
         """Once the backup is made: remember it, then start the game."""
         try:
             job = self.backups.job(server_id)
-            while job is not None and not job.finished:
+            while job is not None and job.job_id == job_id and not job.finished:
                 time.sleep(_BACKUP_POLL_SECONDS)
                 job = self.backups.job(server_id)
-            if job is None or job.phase is not BackupPhase.DONE or job.backup_id is None:
-                code = job.error_code if job and job.error_code else "pregame_backup_failed"
+            if job is None or job.job_id != job_id:
+                raise ConflictError("pregame_backup_failed", "The pre-game backup was superseded.")
+            if job.phase is not BackupPhase.DONE or job.backup_id is None:
+                code = job.error_code or "pregame_backup_failed"
                 raise ConflictError(code, "The backup before the game failed.")
             with self.database.session() as session:
                 game = self._game(session, server_id)

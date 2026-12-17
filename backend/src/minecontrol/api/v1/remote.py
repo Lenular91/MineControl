@@ -106,6 +106,7 @@ def logout(request: Request, session: SessionDep, response: Response) -> None:
     if token:
         RemoteAuth(session).close_session(token)
         session.commit()
+        request.app.state.remote_sockets.revoke(token)
     response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="strict")
 
 
@@ -118,9 +119,10 @@ async def get_remote(session: SessionDep, tailscale: TailscaleDep) -> RemoteStat
 
 
 @router.put("/password", status_code=204, dependencies=[LocalOnly], summary="Set the password")
-def set_password(body: PasswordRequest, session: SessionDep) -> None:
+def set_password(request: Request, body: PasswordRequest, session: SessionDep) -> None:
     RemoteAuth(session).set_password(body.password)  # signs every device out
     session.commit()
+    request.app.state.remote_sockets.revoke()
 
 
 @router.post("/enable", dependencies=[LocalOnly], summary="Open remote access via Tailscale")
@@ -163,6 +165,7 @@ async def disable(
     auth = RemoteAuth(session)
     auth.disable()  # signs every device out
     session.commit()
+    request.app.state.remote_sockets.revoke()
     try:
         await run_in_threadpool(tailscale.stop_serving)
     except TailscaleError as exc:

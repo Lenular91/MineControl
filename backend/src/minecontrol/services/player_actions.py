@@ -21,7 +21,7 @@ from enum import StrEnum
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import EventLevel
-from minecontrol.services.errors import RuleViolationError
+from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.player_lists import PlayerLists, read_player_lists
 
@@ -233,6 +233,14 @@ class PlayerActions:
         self, server_id: str, action: PlayerAction, target: str | None, reason: str | None
     ) -> ActionOutcome:
         server = self.lifecycle.servers.get(server_id)
+        if (
+            action is PlayerAction.WHITELIST_OFF
+            and server.open_to_friends
+            and not server.allow_public
+        ):
+            raise ConflictError(
+                "close_port_first", "Close the game port before disabling the whitelist."
+            )
         spec = _SPECS[action]
         command, shown = _build(action, target, reason)
         self.lifecycle.send_internal(server_id, command)

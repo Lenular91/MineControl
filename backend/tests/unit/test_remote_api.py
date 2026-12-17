@@ -244,3 +244,29 @@ def test_enabled_access_survives_a_restart(settings: Settings, tailscale: FakeTa
     again = create_app(settings)
     with TestClient(again, base_url=f"https://{REMOTE}") as remote:
         assert remote.get("/api/v1/servers").status_code == 401  # known name, needs login
+
+
+@pytest.mark.parametrize("reason", ["logout", "password", "disable", "expiry"])
+def test_open_remote_console_is_closed_on_revocation(
+    local: TestClient, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    remote = _enable(local)
+    _login(remote)
+    monkeypatch.setattr("minecontrol.api.console_ws._exists", lambda *_: True)
+    if reason == "expiry":
+        # Leave time for the initial snapshot, which uses a worker thread and disk.
+        monkeypatch.setattr("minecontrol.api.remote_auth._remaining", lambda *_: 3.0)
+    headers = {"Host": REMOTE, "Cookie": _cookie_header(remote)}
+    with remote.websocket_connect(CONSOLE, headers=headers) as socket:
+        assert socket.receive_json()["type"] == "snapshot"
+        if reason == "logout":
+            assert remote.post("/api/v1/remote/logout").status_code == 204
+        elif reason == "password":
+            assert (
+                local.put("/api/v1/remote/password", json={"password": PASSWORD}).status_code == 204
+            )
+        elif reason == "disable":
+            assert local.post("/api/v1/remote/disable").status_code == 200
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == 1008

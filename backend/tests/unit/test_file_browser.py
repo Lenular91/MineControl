@@ -43,10 +43,13 @@ def server(tmp_path: Path) -> Path:
             "logs/latest.log": b"[10:00:00] Done\n",
         },
     )
-    outside = tmp_path / "outside"
+    return directory
+
+
+def _add_junction(directory: Path) -> None:
+    outside = directory.parent / "outside"
     _tree(outside, {"secret.txt": b"secret"})
     _winapi.CreateJunction(str(outside), str(directory / "junction"))
-    return directory
 
 
 def _code(call: Any, *args: Any) -> str:
@@ -85,6 +88,8 @@ def test_unsafe_paths_are_refused(server: Path, relative: str) -> None:
 
 
 def test_links_and_junctions_are_never_followed(server: Path) -> None:
+    _add_junction(server)
+    assert _code(regular_file, server, "junction") == "link_not_followed"
     assert _code(locate, server, "junction") == "link_not_followed"
     assert _code(locate, server, "junction/secret.txt") == "link_not_followed"
     assert _code(read_text, server, "junction/secret.txt") == "link_not_followed"
@@ -105,6 +110,7 @@ def test_a_missing_server_folder(tmp_path: Path) -> None:
 
 
 def test_list_puts_folders_first_and_shows_links(server: Path) -> None:
+    _add_junction(server)
     listing = list_directory(server, "")
 
     assert [(entry.name, entry.kind) for entry in listing.entries] == [
@@ -179,7 +185,6 @@ def test_read_errors(server: Path) -> None:
     assert _code(read_text, server, "world") == "not_a_file"
     assert _code(read_text, server, "") == "not_a_file"
     assert _code(read_text, server, "missing.txt") == "file_not_found"
-    assert _code(regular_file, server, "junction") == "link_not_followed"
 
 
 def test_a_file_held_by_another_program(server: Path) -> None:

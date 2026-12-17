@@ -12,7 +12,7 @@ from minecontrol import __version__
 from minecontrol.api import console_ws, v1
 from minecontrol.api.errors import install_error_handlers
 from minecontrol.api.frontend import install_frontend
-from minecontrol.api.remote_auth import RemoteSessionMiddleware
+from minecontrol.api.remote_auth import RemoteSessionMiddleware, RemoteSockets
 from minecontrol.api.security import LocalOnlyMiddleware, allowed_origins
 from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
@@ -35,7 +35,7 @@ from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.fk_console import FkTracker
 from minecontrol.services.forge import ForgeCatalog
-from minecontrol.services.friends import FriendsAccess
+from minecontrol.services.friends import FriendsAccess, whitelist_enabled
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
@@ -118,11 +118,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         runtimes=app.state.runtimes,
     )
     await run_in_threadpool(app.state.server_installer.recover)  # interrupted installs
-    await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     await run_in_threadpool(FileManager.cleanup, layout)  # uploads cut short
     app.state.backups = BackupManager(database, layout)
     app.state.server_installer.backups = app.state.backups  # modpack updates
-    await run_in_threadpool(app.state.backups.cleanup)  # archives cut short
+    await run_in_threadpool(app.state.backups.cleanup)  # recover interrupted restores first
+    await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     app.state.exporter = ServerExporter(database, layout, app.state.backups)
     await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
     app.state.sharer = ModSharer(layout, client=http_client)
@@ -201,6 +201,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Ports opened on the box for friends while servers run (ADR 0032).
     app.state.friends = FriendsAccess(
         database,
+        whitelist=lambda sid: whitelist_enabled(layout, sid),
         is_running=lambda server_id: (
             app.state.processes.info(server_id) is not None
             or app.state.orphans.info(server_id) is not None
@@ -328,6 +329,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Remote access (ADR 0031): this PC's Tailscale name while enabled, else None.
     app.state.remote_host = None
+    app.state.remote_sockets = RemoteSockets()
     # Starlette runs the last added middleware first: Host/Origin, then session.
     app.add_middleware(RemoteSessionMiddleware)
     app.add_middleware(

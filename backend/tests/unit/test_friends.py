@@ -54,7 +54,9 @@ class Friends:
                 raise self.failure
             return self.box
 
-        self.access = FriendsAccess(database, igd, run=lambda action: action())
+        self.access = FriendsAccess(
+            database, igd, whitelist=lambda _: True, run=lambda action: action()
+        )
 
     def server(self, *, open_to_friends: bool = True, port: int = 25565) -> str:
         with self.database.session() as session:
@@ -221,12 +223,21 @@ def test_leftover_mappings_are_removed_at_startup(friends: Friends) -> None:
     box.table[25565] = Mapping(25565, LOCAL, 25565, f"MineControl {stopped[:8]}")
     box.table[25570] = Mapping(25570, LOCAL, 25570, f"MineControl {running[:8]}")
     box.table[25580] = Mapping(25580, "192.168.1.50", 25580, "MineControl 0123abcd")  # other PC
+    box.table[25590] = Mapping(25590, LOCAL, 25590, "MineControl other-db")
     box.table[8080] = Mapping(8080, LOCAL, 8080, "Some game")
 
     friends.access.cleanup({running})
 
-    assert sorted(box.table) == [8080, 25570, 25580]
+    assert sorted(box.table) == [8080, 25570, 25580, 25590]
     assert friends.access.status(running).state is FriendsState.OPEN
+
+
+def test_empty_database_never_probes_the_router(friends: Friends) -> None:
+    def unexpected() -> FakeIgd:
+        pytest.fail("A new profile should not contact the router")
+
+    friends.access.igd_factory = unexpected
+    friends.access.cleanup(set())
 
 
 def test_shutdown_closes_everything(friends: Friends) -> None:
@@ -261,7 +272,9 @@ def test_opening_is_shown_while_in_progress(engine: Engine) -> None:
     database = Database(engine, expected_revision="0014")
     helper = Friends(database)
     actions: list[Callable[[], None]] = []
-    access = FriendsAccess(database, lambda: helper.box, run=_background(actions))
+    access = FriendsAccess(
+        database, lambda: helper.box, whitelist=lambda _: True, run=_background(actions)
+    )
     server_id = helper.server()
 
     access.on_start(server_id)
@@ -269,3 +282,23 @@ def test_opening_is_shown_while_in_progress(engine: Engine) -> None:
     assert access.status(server_id).state is FriendsState.OPENING
     actions.pop()()
     assert access.status(server_id).state is FriendsState.OPEN
+
+
+def test_failed_close_remains_visible_and_is_retried(
+    friends: Friends, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server_id = friends.server()
+    friends.access.on_start(server_id)
+
+    def offline(port: int) -> None:
+        raise UpnpError("upnp_failed", "Offline")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(friends.box, "delete", offline)
+        friends.access.set_open(server_id, False, running=True)
+
+    assert friends.access.status(server_id).error_code == "upnp_close_failed"
+    assert friends.box.mappings()
+    friends.access.check_access()
+    assert friends.box.mappings() == []
+    assert friends.access.status(server_id).state is FriendsState.CLOSED

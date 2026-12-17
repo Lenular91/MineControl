@@ -9,7 +9,7 @@ from test_remote_api import _enable, _login, local, tailscale  # noqa: F401 - fi
 
 from minecontrol.api.v1.friends import get_allow_port
 from minecontrol.services.firewall import FirewallError
-from minecontrol.services.friends import FriendsAccess
+from minecontrol.services.friends import FriendsAccess, whitelist_enabled
 from minecontrol.services.upnp import Gateway, Mapping
 
 UNKNOWN = "0" * 32
@@ -37,7 +37,12 @@ class Box:
 def _friends(target: World) -> tuple[FriendsAccess, Box]:
     app: Any = target.client.app
     box = Box()
-    friends = FriendsAccess(target.setup.database, lambda: box, run=lambda action: action())
+    friends = FriendsAccess(
+        target.setup.database,
+        lambda: box,
+        whitelist=lambda sid: whitelist_enabled(app.state.layout, sid),
+        run=lambda action: action(),
+    )
     target.manager.start_listeners.append(friends.on_start)
     target.manager.exit_listeners.append(friends.on_exit)
     app.state.friends = friends
@@ -51,13 +56,18 @@ def test_option_follows_the_server(world: World) -> None:  # noqa: F811
 
     assert world.client.get(url).json() == {
         "open_to_friends": False,
+        "allow_public": False,
+        "whitelist_enabled": False,
         "state": "closed",
         "address": None,
         "external_port": None,
         "error_code": None,
         "error_message": None,
     }
-    turned_on = world.client.put(url, json={"open": True})
+    blocked = world.client.put(url, json={"open": True})
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "whitelist_required"
+    assert box.table == {}
+    turned_on = world.client.put(url, json={"open": True, "allow_public": True})
     assert turned_on.status_code == 200
     assert turned_on.json()["state"] == "closed"  # stopped: opened at its start
     assert world.client.get(f"/api/v1/servers/{server_id}").json()["open_to_friends"] is True
@@ -123,3 +133,20 @@ def test_firewall_is_local_only(local: TestClient) -> None:  # noqa: F811
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "remote_local_only"
     assert calls == []
+
+
+def test_private_port_closes_if_whitelist_disappears(world: World) -> None:  # noqa: F811
+    friends, box = _friends(world)
+    sid = world.server()
+    props = world.folder(sid) / "server.properties"
+    props.write_text("white-list=true\n", encoding="ascii")
+    url = f"/api/v1/servers/{sid}/friends"
+    assert world.client.put(url, json={"open": True}).status_code == 200
+    friends.on_start(sid)
+    assert box.table
+    props.write_text("white-list=false\n", encoding="ascii")
+    friends.check_access()
+    assert box.table == {}
+    assert friends.status(sid).error_code == "whitelist_required"
+    friends.on_start(sid)
+    assert box.table == {}

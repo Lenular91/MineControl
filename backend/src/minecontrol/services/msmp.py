@@ -58,10 +58,14 @@ def listening_endpoint(process: psutil.Process, directory: Path) -> MsmpEndpoint
         return None
     try:
         connections = process.net_connections(kind="tcp")
-    except psutil.Error:
-        return endpoint  # cannot tell: let the call decide
+    except (psutil.Error, OSError, RuntimeError):
+        # Restricted Windows sessions can deny GetExtendedTcpTable. Never
+        # hand the management secret to a listener we could not identify.
+        return None
     listening = any(
-        connection.status == psutil.CONN_LISTEN and connection.laddr.port == endpoint.port
+        connection.status == psutil.CONN_LISTEN
+        and connection.laddr.port == endpoint.port
+        and connection.laddr.ip in {"127.0.0.1", "::ffff:127.0.0.1"}
         for connection in connections
     )
     return endpoint if listening else None
