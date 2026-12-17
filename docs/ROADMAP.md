@@ -243,7 +243,7 @@
   - [x] Distinguer le partage de carte du transfert privé et préserver Fallen Kingdom
   - [x] Révoquer les consoles distantes et vérifier l’accès Internet (migration `0021`)
   - [x] Charger les pages et les onglets à la demande et clarifier les mesures de mémoire
-  - [x] Isoler le profil d’essai et couvrir les deux formats de noms de branches en CI
+  - [x] Isoler les lanceurs, signaler les récupérations et réserver la CI automatique à `main` et aux pull requests
   - [ ] Valider les tests natifs sur Windows avec accès aux jonctions, au registre et à la table TCP
   - [ ] Essayer un monde de test sur deux PC, avec une box UPnP et un client Tailscale
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)

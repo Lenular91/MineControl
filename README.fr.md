@@ -100,10 +100,12 @@ Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
 lancez `scripts\preview.cmd`. Ce profil utilise `%LOCALAPPDATA%\MineControl-preview`
 et le port 8791. La version installée conserve ses données habituelles.
 
-Le lancement standard depuis les sources utilise le même dossier que
-l'installation par défaut. Avant de mettre à niveau ce dossier, arrêtez
-les serveurs et copiez-le en entier. La migration SQLite 0021 empêche
-une ancienne version de rouvrir cette base.
+Par défaut, `start.cmd` et `scripts\app.cmd` utilisent aussi ce profil.
+Ils refusent le dossier standard de la version installée, même si
+`MINECONTROL_DATA_DIR` le désigne. Si vous avez personnalisé le dossier de
+production, utilisez `scripts\preview.cmd` pour ignorer les variables héritées.
+Conservez une copie des données avant toute mise à niveau. La version 1.0.0
+ne peut pas rouvrir une base migrée en révision 0021.
 
 Prérequis : Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) et Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
@@ -112,7 +114,7 @@ Prérequis : Windows 11, [uv](https://docs.astral.sh/uv/)
 start.cmd
 ```
 
-MineControl s'ouvre sur http://127.0.0.1:8000. Pour fabriquer
+MineControl s'ouvre sur http://127.0.0.1:8791. Pour fabriquer
 l'installateur, ajoutez [Inno Setup](https://jrsoftware.org/isinfo.php) et
 lancez `scripts\build-installer.cmd`. Les vérifications à lancer sont dans
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

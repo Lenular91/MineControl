@@ -155,6 +155,21 @@ def _preserve_legacy_swap(servers_dir: Path) -> None:
     rename_with_retry(pending, servers_dir / f".recovery-{uuid.uuid4().hex}")
 
 
+def recovery_count(servers_dir: Path) -> int | None:
+    """Count only MineControl's recovery folders. Never scan world contents."""
+    try:
+        return sum(
+            1
+            for child in servers_dir.iterdir()
+            if re.fullmatch(r"\.recovery-(?:[0-9a-f]{32}|pending)", child.name)
+            and not child.is_symlink()
+            and not child.is_junction()
+            and child.is_dir()
+        )
+    except OSError:
+        return None
+
+
 def cleanup(servers_dir: Path) -> None:
     """Recover old folders BEFORE discarding extractions. Fail closed on I/O errors."""
     if not servers_dir.is_dir():

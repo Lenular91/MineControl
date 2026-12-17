@@ -17,12 +17,19 @@ ou l'invite de commandes.
 | Commande | Usage |
 |---|---|
 | `scripts\preview.cmd` | essai de la version compilée dans `%LOCALAPPDATA%\MineControl-preview` sur le port 8791 |
-| `start.cmd` | utilisation normale : construit l'interface, lance le backend, ouvre le navigateur sur http://127.0.0.1:8000 |
-| `scripts\app.cmd` | comme `start.cmd`, mais dans la fenêtre MineControl, comme la version installée (même données) |
+| `start.cmd` | construit l’interface et ouvre le navigateur avec le profil de test, port 8791 par défaut |
+| `scripts\app.cmd` | même profil dans une fenêtre de test, sans réglage du démarrage avec Windows |
 | `scripts\dev.cmd` | développement : backend avec rechargement automatique (fenêtre séparée) et Vite sur http://127.0.0.1:5173 |
 
 `dev.cmd` utilise `%LOCALAPPDATA%\MineControl-dev` pour ne pas toucher aux
 données réelles.
+
+Les lanceurs depuis les sources protègent le dossier standard de la version installée.
+`start.cmd`, `scripts\app.cmd` et `scripts\dev.cmd` respectent un autre chemin explicite
+dans `MINECONTROL_DATA_DIR`. Utilisez `scripts\preview.cmd` pour imposer le dossier
+d’essai et le port 8791. Si vous lancez directement `uv run minecontrol`, définissez
+un répertoire de test avant le lancement. Les valeurs ci-dessous sont celles du
+backend sans script.
 
 ### Configuration (variables d'environnement)
 
@@ -35,6 +42,10 @@ données réelles.
 | `MINECONTROL_NO_BROWSER` | défini : `start.cmd` n'ouvre pas le navigateur |
 
 ## Vérifications
+
+Le workflow Windows démarre automatiquement sur un push vers `main` et
+sur une pull request. Pour tester une branche sans pull request, utilisez
+`workflow_dispatch` une fois la configuration disponible sur la branche par défaut.
 
 Ce sont celles de la CI, à lancer avant chaque commit :
 

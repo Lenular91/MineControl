@@ -3099,6 +3099,16 @@ export interface components {
              */
             uptime_seconds: number;
             database: components["schemas"]["DatabaseHealth"];
+            /**
+             * Source Profile
+             * @description Launched with the source profile safeguards
+             */
+            source_profile: boolean;
+            /**
+             * Recovery Folders
+             * @description Folders awaiting review, null if unreadable
+             */
+            recovery_folders: number | null;
         };
         /** ImportJobResponse */
         ImportJobResponse: {

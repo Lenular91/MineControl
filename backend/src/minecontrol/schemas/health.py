@@ -13,3 +13,7 @@ class HealthResponse(BaseModel):
     version: str = Field(description="MineControl backend version")
     uptime_seconds: float = Field(ge=0, description="Time since the backend started")
     database: DatabaseHealth
+    source_profile: bool = Field(description="Launched with the source profile safeguards")
+    recovery_folders: int | None = Field(
+        ge=0, description="Folders awaiting review, null if unreadable"
+    )

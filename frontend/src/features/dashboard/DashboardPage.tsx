@@ -140,6 +140,38 @@ export function DashboardPage() {
         }
       />
 
+      {health.data?.source_profile && (
+        <Alert role="status">
+          <Monitor aria-hidden />
+          <AlertTitle>Profil de test</AlertTitle>
+          <AlertDescription>
+            Vos serveurs habituels restent dans le dossier de la version installée.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {health.data?.recovery_folders === null && (
+        <Alert>
+          <TriangleAlert className="text-warning" />
+          <AlertTitle className="line-clamp-none">Vérification des dossiers de récupération impossible</AlertTitle>
+          <AlertDescription>Vérifiez les droits de lecture du dossier servers de ce profil.</AlertDescription>
+        </Alert>
+      )}
+      {health.data?.recovery_folders != null && health.data.recovery_folders > 0 && (
+        <Alert>
+          <TriangleAlert className="text-warning" />
+          <AlertTitle className="line-clamp-none">Récupération manuelle à vérifier ({health.data.recovery_folders})</AlertTitle>
+          <AlertDescription>
+            <p>
+              Après une interruption, MineControl a conservé des fichiers dans les dossiers{" "}
+              <code>servers/.recovery-…</code> de ce profil. Ils occupent encore de l’espace disque.
+              Arrêtez les serveurs concernés et copiez ces dossiers sur un autre disque avant de vérifier les mondes.
+              MineControl ne les supprime jamais automatiquement.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {system.isError && system.data && (
         <Alert>
           <TriangleAlert className="text-warning" />

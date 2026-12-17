@@ -19,7 +19,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 - Map-only ZIP export for sharing terrain. Full transfers retain Fallen
   Kingdom teams, rules and the pre-game backup reference.
-- A separate preview profile with its own data folder and HTTP port.
+- An isolated default profile for browser and desktop previews. The dashboard
+  identifies test profiles and flags recovery folders awaiting manual review.
 
 ### Changed
 

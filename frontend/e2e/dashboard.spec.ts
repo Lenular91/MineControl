@@ -83,3 +83,16 @@ test("degraded backend is flagged", async ({ page }) => {
   await expect(page.getByText("Dégradé", { exact: true })).toBeVisible();
   await expect(page.getByText(/base en erreur/)).toBeVisible();
 });
+
+test("a preview with recovery folders flags both on the dashboard", async ({ page }) => {
+  await page.route("**/api/v1/health", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...body, source_profile: true, recovery_folders: 2 } });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Profil de test", { exact: true })).toBeVisible();
+  const recovery = page.getByRole("alert").filter({ hasText: "Récupération manuelle à vérifier (2)" });
+  await expect(recovery).toContainText("servers/.recovery-…");
+  await expect(recovery).toContainText("ne les supprime jamais automatiquement");
+});

@@ -56,3 +56,16 @@ Chaque profil nettoie au démarrage les redirections des serveurs connus de
 sa propre base. Un profil vide ne contacte pas la box pour ce nettoyage.
 `scripts\preview.cmd` lance un profil distinct sur le port 8791. Les anciennes
 versions de MineControl ne peuvent pas ouvrir la base migrée.
+
+## Suivi de la revue
+
+Les scripts `start.cmd` et `scripts\app.cmd` utilisent aussi ce profil par
+défaut. Les scripts de test refusent le dossier standard installé après
+résolution du chemin. Seul `scripts\preview.cmd` force le chemin d’essai
+quand une variable d’environnement désigne un autre dossier personnalisé.
+La fenêtre de test utilise ses propres objets Windows et ne propose pas
+le démarrage automatique. La version installée garde ses réglages.
+
+Le tableau de bord signale le profil de test et compte les dossiers
+`.recovery-…` à chaque mise à jour de l’état du backend. Le contrôle
+ne parcourt pas le contenu des mondes et ne supprime aucun fichier.

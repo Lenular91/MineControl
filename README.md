@@ -100,9 +100,11 @@ The full user guide (in French) is in [docs/GUIDE.md](docs/GUIDE.md).
 run `scripts\preview.cmd`. It uses `%LOCALAPPDATA%\MineControl-preview` and
 port 8791. The installed version keeps its usual data.
 
-Starting normally from source uses the same folder as a default installation.
-Before upgrading that folder, stop the servers and copy the whole folder.
-Older versions cannot open the database after SQLite migration 0021.
+By default, `start.cmd` and `scripts\app.cmd` use the same preview profile.
+They reject the standard installed data folder even if `MINECONTROL_DATA_DIR`
+points to it. For installations with a custom production folder, use
+`scripts\preview.cmd` to override inherited paths. Back up your data before
+upgrading. Version 1.0.0 cannot reopen a database migrated to revision 0021.
 
 Requirements: Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) and Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
@@ -111,7 +113,7 @@ Requirements: Windows 11, [uv](https://docs.astral.sh/uv/)
 start.cmd
 ```
 
-MineControl opens at http://127.0.0.1:8000. To build the installer, add
+MineControl opens at http://127.0.0.1:8791. To build the installer, add
 [Inno Setup](https://jrsoftware.org/isinfo.php) and run
 `scripts\build-installer.cmd`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 checks to run.
