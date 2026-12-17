@@ -59,6 +59,10 @@ plantage, ses causes probables. Puis ses onglets :
   après un plantage, redémarrage quotidien, démarrage avec MineControl) et
   `server.properties`.
 
+La mémoire affichée correspond à tout le processus Java. Le plafond configuré
+avec `Xmx` concerne son tas. Le processus peut donc dépasser le chiffre
+configuré, même quand le tas respecte sa limite.
+
 ## Accès à distance
 
 Pour utiliser MineControl depuis votre téléphone ou un autre PC, ouvrez la
@@ -77,13 +81,41 @@ Tailscale y accèdent, en HTTPS, avec le mot de passe. L'accès est désactivé
 par défaut, et ses réglages ne se changent que depuis ce PC. Le PC doit
 rester allumé avec MineControl lancé.
 
+Une console distante se ferme à la déconnexion ou à l’expiration de sa
+session. Changer le mot de passe ou désactiver l’accès à distance ferme
+les consoles distantes ouvertes. Les serveurs continuent de tourner.
+
+## Vérifier et restaurer ses sauvegardes
+
+Téléchargez régulièrement une copie sur un autre disque. Une sauvegarde
+contient aussi les réglages des plugins, qui peuvent inclure des clés
+privées. Les nouvelles archives excluent le secret de gestion généré par
+MineControl. Les archives antérieures restent inchangées.
+
+Pour restaurer, arrêtez le serveur et confirmez son nom. MineControl
+contrôle l’archive et sauvegarde d’abord le dossier actuel. Si une lecture
+échoue, vérifiez les permissions et l’espace disponible avant de réessayer.
+Si l’application se ferme pendant le remplacement des dossiers, relancez-la
+avec le même profil. Elle rétablit l’ancien dossier si le remplacement
+était encore incomplet. Si deux dossiers temporaires d’une ancienne version sont impossibles
+à identifier, MineControl les conserve dans `.recovery-…` sous le dossier
+des serveurs. Conservez ces fichiers pour une récupération manuelle.
+
 ## Jouer avec des amis
 
-Pour inviter des amis par Internet, ouvrez la page du serveur et cochez
-« Ouvert aux amis » dans la carte « Jouer avec des amis ». Au démarrage du
-serveur, MineControl ouvre son port sur votre box (UPnP) et affiche
-l'adresse à leur envoyer ; ils l'ajoutent dans Minecraft (Multijoueur, puis
-Ajouter un serveur). Le port est refermé à l'arrêt du serveur.
+Dans l’onglet « Joueurs », activez la liste blanche et ajoutez les pseudos
+de vos amis. Cochez ensuite « Ouvrir sur Internet ». La box ouvre le port
+du jeu par UPnP pendant que le serveur tourne. Vos amis saisissent
+l’adresse affichée dans Minecraft, sous « Multijoueur », « Ajouter un serveur ».
+
+Si MineControl ne peut pas confirmer la liste blanche, l’ouverture
+exige un accord explicite. Des inconnus pourraient alors se connecter.
+Cet accord persiste entre les redémarrages. Décochez l’option pour le retirer.
+
+Sans cet accord, MineControl vérifie régulièrement la configuration et
+demande la fermeture du port si la liste blanche disparaît. Si la box
+ne confirme pas la fermeture, vérifiez la règle dans l’interface de la box.
+Les redirections manuelles restent sous votre contrôle.
 
 - L'UPnP doit être activé dans l'interface de la box (souvent dans Réseau
   ou NAT).
@@ -91,7 +123,6 @@ Ajouter un serveur). Le port est refermé à l'arrêt du serveur.
   pas à vos amis de vous rejoindre directement : la carte le signale.
 - Le bouton « Autoriser dans le pare-feu Windows » ajoute la règle du
   serveur, après la confirmation de Windows.
-- Activez la liste blanche (onglet Joueurs) pour que seuls vos amis entrent.
 
 ## Statistiques des joueurs
 
@@ -155,7 +186,8 @@ Dans l'onglet « Fallen Kingdom » du serveur :
    l'emplacement et vous envoie un lien dans le chat. Cliquez-le pour poser
    la base (ou tapez la commande affichée).
 5. **Lancer** : MineControl sauvegarde le serveur (« Avant la partie »),
-   puis la partie démarre. L'onglet montre l'état (en cours, en pause) et le
+   puis envoie la commande de démarrage. L’onglet précise quand l’état
+   affiché est une estimation. Vérifiez la console en cas de doute. Il indique le
    jour, que le plugin enregistre toutes les 5 minutes.
    « Rejouer sur la même carte » remet cette sauvegarde, serveur arrêté.
 
@@ -168,12 +200,31 @@ d'accueil s'écrit sur deux lignes avec les codes `&` (boutons de couleurs et
 de styles, « Centrer ») ; l'aperçu montre le résultat. Un serveur en marche
 affiche sa nouvelle icône au prochain démarrage.
 
+## Partager la carte
+
+Dans « Exporter », sélectionnez « Exporter la carte seule ». Le ZIP contient
+les fichiers de niveau, régions, entités et points d’intérêt des dimensions
+standard. Les dimensions personnalisées, les dossiers de joueurs, les plugins,
+leurs réglages et l’historique des sauvegardes sont exclus. Des informations
+comme la graine, les panneaux et le contenu des coffres restent dans le monde.
+Vérifiez-les avant de partager le ZIP. Il sert à copier du terrain et ne
+convient pas au bouton « Importer un serveur ».
+
 ## Changer de PC
 
-Sur l'ancien PC, ouvrez le serveur puis « Exporter » : MineControl fait une
+Gardez ce transfert privé. Les configurations et les anciennes sauvegardes
+peuvent contenir des mots de passe et des clés. Importez uniquement des
+fichiers de confiance, car les plugins et les mods contiennent du code.
+
+Sur l’ancien PC, choisissez « Exporter » puis « Exporter le serveur ».
+MineControl fait une
 sauvegarde fraîche (même serveur lancé) et prépare un fichier
 `.minecontrol.zip` avec le monde, les réglages, toutes les sauvegardes et
-l'historique des statistiques. Sur le nouveau PC, « Importer un serveur »
+l'historique des statistiques. Pour Fallen Kingdom, le transfert conserve
+les équipes, les règles, les bases et le lien vers la sauvegarde d’avant-partie.
+Utilisez une version compatible sur les deux PC.
+
+Sur le nouveau PC, « Importer un serveur »
 dans la liste des serveurs : le fichier est vérifié, le serveur recréé et
 installé, puis son monde remis en place. Si le nom ou le port est déjà pris,
 ou si le PC a moins de mémoire, MineControl l'ajuste et vous le dit.

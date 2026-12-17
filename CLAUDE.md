@@ -130,13 +130,8 @@ Never claim that a feature works without testing it.
 
 ## Current development priority
 
-Phase 1:
-
-- Project initialization.
-- Frontend and backend setup.
-- Database initialization.
-- Health-check API.
-- Initial dashboard layout.
-- Development documentation.
+Phase 35 covers reliability and access controls. See [the roadmap](docs/ROADMAP.md)
+and [ADR 0043](docs/adr/0043-stabilisation.md) for scope and pending Windows checks.
+Use a separate data directory for tests. The preview launcher uses its own profile.
 
 Do not implement all Minecraft server management features at once. Build the foundations first.

@@ -37,9 +37,10 @@ tutoriel de redirection de ports.
 | **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
-| **Fallen Kingdom** | Créez un serveur Fallen Kingdom et menez la partie en maître du jeu : carte à la taille du groupe, répartitions des équipes proposées, règles, bases posées d'un clic en jeu, état de la partie en direct, rejouer sur la même carte. |
+| **Fallen Kingdom** | Créez un serveur Fallen Kingdom et menez la partie en maître du jeu : carte à la taille du groupe, répartitions des équipes proposées, règles, bases posées d'un clic en jeu, état de la partie parfois estimé, rejouer sur la même carte. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
-| **Jouer avec des amis** | Activez « Ouvert aux amis » : le port de la box s'ouvre par UPnP tant que le serveur tourne, avec une adresse à partager. |
+| **Jouer avec des amis** | Activez la liste blanche avant d’ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
+| **Transfert et partage** | Le transfert privé inclut les sauvegardes et les réglages Fallen Kingdom. L’export de carte seule fournit un ZIP des dimensions standard. |
 | **Fiabilité** | Relance après un plantage, redémarrage quotidien avec compte à rebours en jeu, démarrage avec MineControl. |
 | **Accès à distance** | Gérez vos serveurs depuis votre téléphone par un réseau privé Tailscale, protégé par mot de passe et désactivé par défaut. |
 
@@ -94,6 +95,15 @@ Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
   toujours d'abord arrêté proprement.
 
 ## Depuis les sources
+
+**Essayer la version 1.1.0 en préparation.** Avec les prérequis ci-dessous,
+lancez `scripts\preview.cmd`. Ce profil utilise `%LOCALAPPDATA%\MineControl-preview`
+et le port 8791. La version installée conserve ses données habituelles.
+
+Le lancement standard depuis les sources utilise le même dossier que
+l'installation par défaut. Avant de mettre à niveau ce dossier, arrêtez
+les serveurs et copiez-le en entier. La migration SQLite 0021 empêche
+une ancienne version de rouvrir cette base.
 
 Prérequis : Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) et Node.js 24 (`winget install OpenJS.NodeJS.LTS`).

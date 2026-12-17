@@ -238,5 +238,13 @@
   - [x] 8. Assistant de création
   - [x] 9. Onglet « Fallen Kingdom »
   - [x] 10. Essai réel de bout en bout et documentation
+- [ ] **Phase 35 – Stabilisation** (branche `phase-35/stabilisation`) ([ADR 0043](adr/0043-stabilisation.md))
+  - [x] Refuser les sauvegardes incomplètes détectées et reprendre les restaurations interrompues
+  - [x] Distinguer le partage de carte du transfert privé et préserver Fallen Kingdom
+  - [x] Révoquer les consoles distantes et vérifier l’accès Internet (migration `0021`)
+  - [x] Charger les pages et les onglets à la demande et clarifier les mesures de mémoire
+  - [x] Isoler le profil d’essai et couvrir les deux formats de noms de branches en CI
+  - [ ] Valider les tests natifs sur Windows avec accès aux jonctions, au registre et à la table TCP
+  - [ ] Essayer un monde de test sur deux PC, avec une box UPnP et un client Tailscale
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13
