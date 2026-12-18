@@ -28,7 +28,7 @@ export function ServerLogo({ server, className }: { server: ServerItem; classNam
         data-running={running ? "" : undefined}
         className={cn(
           "inline-flex size-8 shrink-0 overflow-hidden rounded-[25%]",
-          running && "shadow-[0_0_10px_2px_oklch(0.62_0.2_293/55%)]",
+          running && "shadow-glow",
           className,
         )}
       >
@@ -43,7 +43,7 @@ export function ServerLogo({ server, className }: { server: ServerItem; classNam
       className={cn(
         "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[25%]",
         software !== "vanilla" && "bg-zinc-900",
-        running && "shadow-[0_0_10px_2px_oklch(0.62_0.2_293/55%)]",
+        running && "shadow-glow",
         className,
       )}
     >

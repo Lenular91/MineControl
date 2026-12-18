@@ -247,7 +247,7 @@ test("whitelist changes refresh the friends card without reloading the page", as
   const warning = card(page).getByText(/La liste blanche est vide/);
   await expect(warning).toBeVisible();
   await warning.getByRole("link", { name: "Joueurs" }).click();
-  const whitelist = page.getByRole("region", { name: "Whitelist" });
+  const whitelist = page.getByRole("region", { name: "Liste blanche" });
   const control = card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ });
 
   const before = reads;

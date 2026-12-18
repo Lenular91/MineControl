@@ -42,6 +42,7 @@ function TurnOn({ server, pregen }: { server: ServerItem; pregen: Pregen }) {
       <Button
         type="button"
         size="sm"
+        className="h-auto min-h-8 max-w-full whitespace-normal"
         disabled={blocked || set.isPending}
         onClick={() => {
           set.mutate(DEFAULT_RADIUS);

@@ -351,3 +351,26 @@ test("the console uses the preview size, spacing and wrapping settings", async (
   expect(await output(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("fullscreen and switching tabs keep the console stream, filter and draft", async ({ page }) => {
+  const mock = await mockBackend(page, (ws) => { snapshot(ws, ["Alex joined the game", "Steve joined the game"]); });
+  await page.goto(`/servers/${ID}`);
+  await expect(output(page)).toContainText("Steve");
+  const search = page.getByRole("searchbox", { name: "Rechercher dans la console" });
+  const input = page.getByRole("textbox", { name: "Commande" });
+  await search.fill("Alex");
+  await input.fill("say Bienvenue");
+  await page.getByRole("button", { name: "Console en plein écran" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute("aria-label"))).toBe("Console");
+  await expect(input).toBeInViewport();
+  await page.getByRole("button", { name: "Quitter le plein écran" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await page.getByRole("tab", { name: "Joueurs" }).click();
+  await expect(output(page)).toBeHidden();
+  await page.getByRole("tab", { name: "Console" }).click();
+  await expect(input).toHaveValue("say Bienvenue");
+  await expect(search).toHaveValue("Alex");
+  await expect(output(page)).not.toContainText("Steve");
+  expect(mock.sockets).toHaveLength(1);
+  expect(mock.sent).toEqual([]);
+});

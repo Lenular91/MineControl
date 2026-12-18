@@ -136,7 +136,7 @@ test("shows the players, the whitelist, the operators and the bans", async ({ pa
   await page.goto(`/servers/${ID}?onglet=joueurs`);
 
   await expect(section(page, "Connectés")).toContainText("Alex");
-  await expect(section(page, "Whitelist")).toContainText("Activée");
+  await expect(section(page, "Liste blanche")).toContainText("Activée");
   await expect(section(page, "Opérateurs")).toContainText("Niveau 4");
   await expect(section(page, "Joueurs bannis")).toContainText("Grief du spawn · le 05/12/2026 · définitif");
   await expect(section(page, "Adresses IP bannies")).toContainText("Aucune adresse.");
@@ -147,7 +147,7 @@ test("adds a player to the whitelist, with what the server saved", async ({ page
   const sent = await mockBackend(page, PLAYERS, () => ({ applied: true, players: after }));
   await page.goto(`/servers/${ID}?onglet=joueurs`);
 
-  const whitelist = section(page, "Whitelist");
+  const whitelist = section(page, "Liste blanche");
   await whitelist.getByPlaceholder("Nom du joueur").fill("Bob_2");
   await whitelist.getByRole("button", { name: "Ajouter" }).click();
 
@@ -205,7 +205,7 @@ test("a change the server did not save is reported as only sent", async ({ page 
   await mockBackend(page, PLAYERS, () => ({ applied: false, players: PLAYERS }));
   await page.goto(`/servers/${ID}?onglet=joueurs`);
 
-  await section(page, "Whitelist").getByRole("button", { name: "Retirer Alex" }).click();
+  await section(page, "Liste blanche").getByRole("button", { name: "Retirer Alex" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "consultez la console" })).toBeVisible();
 });
@@ -231,6 +231,6 @@ test("a stopped server shows its lists, but they cannot be changed", async ({ pa
   await expect(page.getByText("Démarrez le serveur pour modifier ces listes")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Fichiers illisibles : ops.json." })).toBeVisible();
   await expect(section(page, "Connectés")).toContainText("Serveur arrêté.");
-  await expect(section(page, "Whitelist").getByRole("button", { name: "Retirer Alex" })).toBeDisabled();
-  await expect(section(page, "Whitelist").getByRole("button", { name: "Désactiver" })).toBeDisabled();
+  await expect(section(page, "Liste blanche").getByRole("button", { name: "Retirer Alex" })).toBeDisabled();
+  await expect(section(page, "Liste blanche").getByRole("button", { name: "Désactiver" })).toBeDisabled();
 });

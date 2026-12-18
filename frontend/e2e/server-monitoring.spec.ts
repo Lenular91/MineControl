@@ -148,7 +148,10 @@ test("players counted from the console are marked as estimated", async ({ page }
   await page.goto(`/servers/${ID}?onglet=graphiques`);
 
   await expect(tiles(page)).toContainText("0 / 20");
-  await expect(tiles(page).getByText("estimé")).toBeVisible();
+  await expect(tiles(page).getByText("estimé", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(tiles(page).getByRole("button", { name: /estimé/ })).toBeVisible();
+  await tiles(page).getByRole("button", { name: /estimé/ }).click();
   await expect(tiles(page)).toContainText("Personne n'est connecté.");
 });
 
@@ -232,4 +235,46 @@ test("a stopped server cannot be measured", async ({ page }) => {
 
   await expect(tiles(page).getByText("Non mesuré")).toBeVisible();
   await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toHaveCount(0);
+});
+
+test("the stopped console keeps the controls and configuration without empty live tiles", async ({ page }) => {
+  await mockBackend(
+    page,
+    { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
+    { ...SERVER, status: "stopped", running: false, process: null },
+  );
+  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await expect(page.getByText("Dernière exécution du serveur")).toBeVisible();
+  await page.getByRole("tab", { name: "Console" }).click();
+  const header = page.getByRole("article", { name: "Serveur Survie" });
+  await expect(header.getByRole("button", { name: "Démarrer" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Exporter" })).toBeVisible();
+  await expect(header.getByText("Joueurs max")).toBeVisible();
+  await expect(page.locator("main [data-logo]")).toHaveCount(1);
+  await expect(tiles(page)).toHaveCount(0);
+  await expect(page.getByRole("log")).toBeVisible();
+});
+
+test("mobile folds technical details but leaves the main readings and actions visible", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockBackend(page, RUNNING);
+  await page.goto(`/servers/${ID}`);
+  await expect(page.getByRole("button", { name: "Arrêter", exact: true })).toBeInViewport();
+  const config = page.getByRole("button", { name: "Configuration du serveur" });
+  await expect(config).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("Joueurs max")).toBeHidden();
+  const summary = tiles(page).getByRole("button", { name: /Processeur/ });
+  await expect(summary).toContainText("8 %");
+  await expect(summary).toContainText("1,2 Go");
+  await expect(summary).toContainText("2 / 20");
+  await expect(page.getByRole("log")).toBeInViewport();
+  await config.click();
+  await expect(page.getByText("Joueurs max")).toBeVisible();
+  await summary.click();
+  await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toBeVisible();
+  await summary.click();
+  await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toBeVisible();
+  await expect(config).toBeHidden();
 });

@@ -9,45 +9,18 @@ import { ReliabilityStatus } from "@/features/servers/ReliabilityStatus";
 import { ServerActions } from "@/features/servers/ServerActions";
 import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
-import { formatMegabytes, formatTime } from "@/lib/format";
-import { DIFFICULTY_LABELS, GAMEMODE_LABELS, JVM_PROFILE_LABELS, softwareLabel } from "@/lib/labels";
+import { serverFacts } from "@/features/servers/serverFacts";
 import { cn } from "@/lib/utils";
 
-function InstallInProgress({ serverId }: { serverId: string }) {
+export function InstallInProgress({ serverId }: { serverId: string }) {
   const install = useServerInstall(serverId);
   if (!install.data || isFinished(install.data)) return null;
   return <Progressing job={install.data} />;
 }
 
-/** ``linked``: shows the way to the server's page (not on that page itself). */
-export function ServerCard({ server, linked = true }: { server: ServerItem; linked?: boolean }) {
-  const rows: [string, string][] = [
-    [
-      "Logiciel",
-      `${softwareLabel(server)} ${server.minecraft_version}${
-        server.software_build ? ` (build ${String(server.software_build)})` : ""
-      }`,
-    ],
-    ["Port", String(server.port)],
-    ["Mémoire", `${formatMegabytes(server.memory_min_mb)} – ${formatMegabytes(server.memory_max_mb)}`],
-    ["Joueurs max", String(server.max_players)],
-    ["Mode", `${GAMEMODE_LABELS[server.gamemode]} · ${DIFFICULTY_LABELS[server.difficulty]}`],
-    ["Java", `${String(server.java_major)} · options ${JVM_PROFILE_LABELS[server.jvm_profile].toLowerCase()}`],
-  ];
-  const { reliability } = server;
-  if (reliability.daily_restart_time) rows.push(["Redémarrage", `Chaque jour à ${reliability.daily_restart_time}`]);
-  if (reliability.restart_on_crash) rows.push(["Si plantage", "Relancé"]);
-  if (reliability.start_with_app) rows.push(["Démarrage", "Avec MineControl"]);
-  const process = server.process;
-  if (process) {
-    rows.push(
-      ["Processus", `PID ${String(process.pid)}`],
-      [
-        process.ready_at ? "Prêt depuis" : "Lancé à",
-        formatTime(new Date(process.ready_at ?? process.started_at)),
-      ],
-    );
-  }
+export function ServerCard({ server }: { server: ServerItem }) {
+  const { software, config, activity } = serverFacts(server);
+  const rows: [string, string][] = [["Logiciel", software], ["Port", String(server.port)], ...config, ...activity];
 
   return (
     <Card
@@ -59,13 +32,9 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
         <div className="flex min-w-0 items-center gap-3">
           <ServerLogo server={server} />
           <CardTitle className="min-w-0 truncate" title={server.name}>
-            {linked ? (
-              <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
-                {server.name}
-              </Link>
-            ) : (
-              server.name
-            )}
+            <Link to={`/servers/${server.id}`} className="hover:text-primary hover:underline underline-offset-4">
+              {server.name}
+            </Link>
           </CardTitle>
         </div>
         <ServerStatusBadge server={server} />
@@ -81,7 +50,7 @@ export function ServerCard({ server, linked = true }: { server: ServerItem; link
         </dl>
         <ReliabilityStatus server={server} />
         {server.install_state === "installing" && <InstallInProgress serverId={server.id} />}
-        {linked && server.install_state === "installed" && (
+        {server.install_state === "installed" && (
           <Button asChild variant="outline" size="sm" className="w-full">
             <Link to={`/servers/${server.id}`}>
               <TerminalSquare />

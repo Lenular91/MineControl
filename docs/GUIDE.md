@@ -31,9 +31,10 @@ quatre onglets. Les réglages de chaque serveur restent dans son onglet
   Vous pouvez aussi ajuster la taille, les espacements et les coins des cartes,
   utiliser la pleine largeur ou réduire le menu à ses icônes sur ordinateur.
   MineControl respecte la réduction des animations demandée par le système.
-- **Tableau de bord** permet de retirer la bannière, de mettre les mesures
-  de la machine en premier et de choisir les blocs visibles. Les serveurs et
-  les alertes de récupération restent affichés. **Personnaliser** ouvre cet
+- **Tableau de bord** permet de retirer la bannière illustrée de l’accueil
+  et des fiches des serveurs. Vous pouvez aussi mettre les mesures de la
+  machine en premier et choisir les blocs visibles. Les serveurs et les
+  alertes de récupération restent affichés. **Personnaliser** ouvre cet
   onglet directement depuis le tableau de bord.
 - **Console** affiche des exemples pour choisir la taille du texte,
   l’interligne et le retour à la ligne. Le réglage vaut pour tous les serveurs.
@@ -70,15 +71,23 @@ ou fichier `.mrpack`).
 
 ## Gérer un serveur
 
-En haut de la page d'un serveur : démarrer, arrêter proprement,
-redémarrer (l'arrêt forcé demande une confirmation), ses mesures en direct
-(processeur, mémoire, joueurs, TPS mesuré à la demande) et, après un
-plantage, ses causes probables. Puis ses onglets :
+Les commandes de démarrage, d’arrêt, de redémarrage et d’export se trouvent
+à côté du nom du serveur. L’arrêt forcé et la suppression demandent de
+confirmer le nom. En cas de plantage, le diagnostic apparaît avant les onglets.
 
-- **Console** : sortie en direct, recherche, commandes avec historique.
-- **Joueurs** : whitelist, opérateurs, bannissements, expulsions.
+Quand le serveur tourne, les mesures s’affichent sous sa configuration.
+Sur téléphone, touchez les chiffres pour voir le détail et mesurer les TPS.
+Le raccourci en haut à droite mène aux réglages d’accès et de pré-génération
+du monde. Sur grand écran, ces outils se trouvent à droite de l’onglet actif.
+
+- **Console** affiche les journaux et permet de rechercher une ligne ou
+  d’envoyer une commande. Si le navigateur le permet, le bouton à droite
+  de la recherche passe en plein écran. Appuyez sur Échap pour en sortir.
+- **Joueurs** regroupe les joueurs connectés, la liste blanche, les opérateurs
+  et les bannissements. Les listes restent consultables après l’arrêt.
 - **Statistiques** : records, classement et fiche de chaque joueur.
-- **Graphiques** : la dernière heure de processeur, mémoire et joueurs.
+- **Graphiques** montre la dernière heure de processeur, de mémoire et de
+  fréquentation. À l’arrêt, vous y retrouvez les dernières mesures disponibles.
 - **Sauvegardes** : manuelles ou programmées, téléchargement et
   restauration vérifiée.
 - **Plugins** (Paper) ou **Mods** (Fabric, NeoForge, Forge), **Datapacks** :

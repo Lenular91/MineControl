@@ -251,6 +251,7 @@
   - [x] Paramètres locaux, synchronisation entre onglets et réinitialisation
   - [x] Thèmes illustrés, accents, taille, densité et menu réductible
   - [x] Disposition du tableau de bord, lecture de la console et masquage pour le partage d’écran
+  - [x] Fiche serveur adaptée à la largeur, console plein écran et gestion des joueurs
   - [x] Contraste des combinaisons et tests Playwright sur ordinateur et écran étroit
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13

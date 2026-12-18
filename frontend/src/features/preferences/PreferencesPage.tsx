@@ -21,7 +21,7 @@ function DashboardSettings() {
     <>
       <DashboardBanner preview />
       <Panel title="Disposition">
-        <Toggle icon={Image} title="Bannière illustrée" detail="Afficher le paysage du thème en haut du tableau de bord."
+        <Toggle icon={Image} title="Bannière illustrée" detail="Afficher le paysage du thème sur le tableau de bord et les fiches des serveurs."
           checked={p.banner} onChange={(banner) => { updatePreferences({ banner }); }} />
         <Choice icon={List} title="Afficher en premier" value={p.first}
           options={[["servers", "Serveurs"], ["system", "Machine"]]}

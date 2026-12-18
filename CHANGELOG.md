@@ -30,6 +30,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Each server page groups controls in a single themed header and gives
+  the tabs the full page width. Stopped servers show their configuration
+  and keep past measurements under Charts. On phones, tap live readings
+  to expand them. The console supports fullscreen where available.
+
 - The dashboard puts servers and recent events first. Pages and secondary
   tabs load on demand. Process memory and the Java heap limit are labelled
   separately.
