@@ -686,7 +686,7 @@ def test_ambiguous_legacy_swap_keeps_both_folders(tmp_path: Path, already_moved:
     if already_moved:
         pending = tmp_path / ".recovery-pending"
         pending.mkdir()
-        stage.rename(pending / stage.name)
+        rename_with_retry(stage, pending / stage.name)
 
     cleanup(tmp_path)
     cleanup(tmp_path)
