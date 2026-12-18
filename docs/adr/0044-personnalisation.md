@@ -24,7 +24,10 @@ onglets de la même origine. Un refus de stockage laisse la session utilisable.
 Les quatre illustrations originales en pixel art sont livrées avec l’interface
 dans `public/themes`. Les couleurs des indicateurs de santé et les séries
 des graphiques gardent leur sens quel que soit l’accent. La commande
-`npm run check:contrast` contrôle les paires sur chaque combinaison.
+`npm run check:contrast` vérifie chaque combinaison de thème et d’accent,
+y compris le contraste des courbes avec le fond de la carte. Le graphique
+du tableau de bord, sa légende et son infobulle distinguent aussi les séries
+par le tracé, continu pour le processeur et en pointillés pour la mémoire.
 La préférence système de réduction des animations reste prioritaire.
 
 Les alertes de récupération et le profil d’essai restent visibles même si

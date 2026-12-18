@@ -26,6 +26,18 @@ test("the palette applies instantly, persists across reloads and synchronizes ta
   await expect(page.locator("html")).toHaveAttribute("data-accent", "pink");
 });
 
+test("the sidebar logo is rendered in each of the eight accent colors", async ({ page }) => {
+  await page.goto("/settings");
+  const logo = page.locator('aside [data-logo="minecontrol"]');
+  const renders = new Set<string>();
+  for (const name of ["Violet", "Bleu", "Cyan", "Menthe", "Ambre", "Corail", "Rose", "Argent"]) {
+    await page.getByTitle(name, { exact: true }).click();
+    await expect(page.getByRole("radio", { name, exact: true })).toBeChecked();
+    renders.add((await logo.screenshot({ animations: "disabled" })).toString("base64"));
+  }
+  expect(renders.size).toBe(8);
+});
+
 test("density, navigation and reset affect this app only and require confirmation to reset", async ({ page }) => {
   await page.goto("/settings");
   await page.evaluate(() => { localStorage.setItem("other", "kept"); });

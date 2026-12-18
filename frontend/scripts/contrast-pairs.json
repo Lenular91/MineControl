@@ -28,6 +28,8 @@
   ["Description d'une erreur (destructive/90), carte", "destructive/90", ["card"], 4.5],
   ["Navigation active", "primary", ["sidebar", "primary/12"], 4.5],
   ["Étiquette de réglage", "primary", ["card", "primary/10"], 4.5],
+  ["Graphique du processeur, carte", "chart-1", ["card"], 3],
+  ["Graphique de la mémoire, carte", "chart-2", ["card"], 3],
   ["Commande de console", "primary", ["console"], 4.5],
   ["Ligne de console (foreground/90)", "foreground/90", ["console"], 4.5],
   ["Ligne d'avertissement de la console", "warning", ["console"], 4.5],

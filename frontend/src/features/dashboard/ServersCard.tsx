@@ -14,26 +14,34 @@ import { ServerLogo } from "@/features/servers/ServerLogo";
 import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { formatBytes, formatPercent } from "@/lib/format";
 
-function Figure({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note?: ReactNode }) {
+function Figure({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string | null; note?: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="size-3.5 text-primary" aria-hidden />
+        <Icon className="hidden size-3.5 text-primary @min-[18rem]/figures:block" aria-hidden />
         {label}
       </dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className="font-semibold tabular-nums @min-[18rem]/figures:text-xl">
+        {value ?? (
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">Non mesuré</span>
+          </>
+        )}
+      </dd>
       {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
     </div>
   );
 }
 
+function pendingNote(count: number) {
+  return count > 0 ? `${String(count)} pas encore mesuré${count > 1 ? "s" : ""}.` : undefined;
+}
+
 function Figures({ totals }: { totals: ServerTotals }) {
-  if (totals.active === 0) return null;
-  const unmeasured = totals.active - totals.measured;
-  const measureNote = unmeasured > 0
-    ? `${String(unmeasured)} pas encore mesuré${unmeasured > 1 ? "s" : ""}.`
-    : undefined;
-  let playersNote: ReactNode = measureNote;
+  const hasPlayers = totals.playersUnknown < totals.active;
+  const hasCpu = totals.cpuUnknown < totals.active;
+  let playersNote: ReactNode;
   if (totals.playersUnknown > 0) {
     playersNote = `Inconnu pour ${String(totals.playersUnknown)} serveur${totals.playersUnknown > 1 ? "s" : ""}.`;
   } else if (totals.playersEstimated) {
@@ -44,10 +52,20 @@ function Figures({ totals }: { totals: ServerTotals }) {
     );
   }
   return (
-    <dl className="grid grid-cols-3 gap-4">
-      <Figure icon={Users} label="Joueurs" value={String(totals.players)} note={playersNote} />
-      <Figure icon={Cpu} label="Processeur" value={formatPercent(Math.round(totals.cpuPercent * 10) / 10)} note={measureNote} />
-      <Figure icon={MemoryStick} label="Mémoire" value={formatBytes(totals.memoryBytes)} note={measureNote} />
+    <dl className="@container/figures grid grid-cols-3 gap-2 sm:gap-4">
+      <Figure icon={Users} label="Joueurs" value={hasPlayers ? String(totals.players) : null} note={playersNote} />
+      <Figure
+        icon={Cpu}
+        label="Processeur"
+        value={hasCpu ? formatPercent(Math.round(totals.cpuPercent * 10) / 10) : null}
+        note={pendingNote(totals.cpuUnknown)}
+      />
+      <Figure
+        icon={MemoryStick}
+        label="Mémoire"
+        value={totals.measured > 0 ? formatBytes(totals.memoryBytes) : null}
+        note={pendingNote(totals.active - totals.measured)}
+      />
     </dl>
   );
 }

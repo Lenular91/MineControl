@@ -41,6 +41,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Server totals remain visible when all servers are stopped. The dashboard
+  distinguishes missing measurements from actual zeroes.
+
 - The friends card refreshes after whitelist changes and warns when the
   active list is empty. If the server requires a whitelist while opening
   the port, the app asks for explicit public consent before retrying.

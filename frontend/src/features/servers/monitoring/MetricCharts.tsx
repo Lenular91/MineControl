@@ -30,7 +30,7 @@ interface ChartSpec {
 }
 
 // One measure per chart (never two scales on one axis). Colours follow the
-// dashboard: CPU violet, memory teal (validated palette, see index.css).
+// dashboard: CPU violet, memory teal (contrast checked by npm run check:contrast).
 const CPU: ChartSpec = { key: "cpu", title: "Processeur", color: "var(--chart-1)", format: formatPercent };
 const MEMORY: ChartSpec = { key: "memory", title: "Mémoire", color: "var(--chart-2)", format: formatBytes };
 const PLAYERS: ChartSpec = {

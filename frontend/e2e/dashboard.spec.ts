@@ -30,7 +30,10 @@ test("usage chart fills in from live measurements", async ({ page }) => {
   await expect(page.getByRole("img", { name: /Utilisation CPU et mémoire sur \d+ mesures/ })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.locator(".recharts-line")).toHaveCount(2);
+  const curves = page.locator(".recharts-line-curve");
+  await expect(curves).toHaveCount(2);
+  await expect(curves.first()).toHaveCSS("stroke-dasharray", "none");
+  await expect(curves.last()).toHaveAttribute("stroke-dasharray", "6 4");
 });
 
 test("system error shows an error state, then recovers on retry", async ({ page }) => {
