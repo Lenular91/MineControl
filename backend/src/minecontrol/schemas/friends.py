@@ -15,6 +15,7 @@ class FriendsRequest(BaseModel):
 class FriendsResponse(BaseModel):
     open_to_friends: bool = Field(description="The option: opened while the server runs")
     whitelist_enabled: bool
+    whitelist_empty: bool | None = Field(description="Null when disabled or unreadable")
     allow_public: bool
     state: FriendsState
     address: str | None = Field(
@@ -36,11 +37,13 @@ class FriendsResponse(BaseModel):
         open_to_friends: bool,
         status: FriendsStatus,
         whitelist_enabled: bool,
+        whitelist_empty: bool | None,
         allow_public: bool,
     ) -> "FriendsResponse":
         return cls(
             open_to_friends=open_to_friends,
             whitelist_enabled=whitelist_enabled,
+            whitelist_empty=whitelist_empty,
             allow_public=allow_public,
             state=status.state,
             address=status.address,

@@ -35,6 +35,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The friends card refreshes after whitelist changes and warns when the
+  active list is empty. If the server requires a whitelist while opening
+  the port, the app asks for explicit public consent before retrying.
+
 - A failed folder scan or missing configuration prevents a backup from
   being marked complete. A restart rolls back an interrupted restore.
 - New backups omit the generated management secret. When Windows cannot

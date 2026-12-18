@@ -11,7 +11,7 @@ export type Friends = components["schemas"]["FriendsResponse"];
 
 export const FRIENDS_OPENING_REFRESH_MS = 3_000;
 
-function friendsKey(serverId: string) {
+export function friendsKey(serverId: string) {
   return ["friends", serverId];
 }
 

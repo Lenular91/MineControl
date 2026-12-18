@@ -2,6 +2,7 @@ import { Check, Copy, Loader2, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { ApiError } from "@/api/client";
 import {
   useAllowFirewall,
   useFriends,
@@ -137,8 +138,14 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                   }
                   setTicked(open);
                   setFriends.mutate(open ? "friends" : "closed", {
-                    onSettled: () => {
+                    onSettled: (_, error) => {
                       setTicked(null);
+                      // The whitelist may have changed outside this tab. Never retry as public.
+                      if (open && error instanceof ApiError && error.status === 409 && error.code === "whitelist_required") {
+                        setFriends.reset();
+                        setConfirmPublic(true);
+                        void friends.refetch();
+                      }
                     },
                   });
                 }}
@@ -163,6 +170,15 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                   liste blanche
                 </Link>{" "}
                 et ajoutez leurs pseudos avant d’ouvrir le port.
+              </p>
+            )}
+            {friends.data.whitelist_enabled && friends.data.whitelist_empty === true && (
+              <p role="status" className="text-warning">
+                La liste blanche est vide. Ajoutez votre pseudo et ceux de vos amis dans{" "}
+                <Link className="underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`}>
+                  Joueurs
+                </Link>{" "}
+                pour autoriser ces comptes à rejoindre le serveur.
               </p>
             )}
             {confirmPublic && (

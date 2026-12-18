@@ -58,6 +58,7 @@ def test_option_follows_the_server(world: World) -> None:  # noqa: F811
         "open_to_friends": False,
         "allow_public": False,
         "whitelist_enabled": False,
+        "whitelist_empty": None,
         "state": "closed",
         "address": None,
         "external_port": None,
@@ -150,3 +151,52 @@ def test_private_port_closes_if_whitelist_disappears(world: World) -> None:  # n
     assert friends.status(sid).error_code == "whitelist_required"
     friends.on_start(sid)
     assert box.table == {}
+
+
+def test_friends_checks_only_an_enabled_and_readable_whitelist(world: World) -> None:  # noqa: F811
+    _friends(world)
+    sid = world.server()
+    folder = world.folder(sid)
+    url = f"/api/v1/servers/{sid}/friends"
+    (folder / "server.properties").write_text("white-list=true\n", encoding="ascii")
+    assert world.client.get(url).json()["whitelist_empty"] is True
+    (folder / "white-list.txt").write_text("# players\nSteve\n", encoding="ascii")
+    assert world.client.get(url).json()["whitelist_empty"] is False
+    current = folder / "whitelist.json"
+    current.write_text("[]", encoding="ascii")
+    assert world.client.put(url, json={"open": True}).json()["whitelist_empty"] is True
+    current.write_text('[{"name":"Alex"}]', encoding="ascii")
+    body = world.client.get(url).json()
+    assert body["whitelist_empty"] is False
+    assert "Alex" not in str(body)
+    current.write_text("not JSON", encoding="ascii")
+    assert world.client.get(url).json()["whitelist_empty"] is None
+
+
+def test_private_play_then_close_and_disable_whitelist(world: World) -> None:  # noqa: F811
+    _, box = _friends(world)
+    sid = world.server()
+    world.manager.start(sid)
+    until(lambda: any("Done" in line for line in world.manager.output(sid)))
+    friends = f"/api/v1/servers/{sid}/friends"
+    actions = f"/api/v1/servers/{sid}/players/actions"
+
+    assert world.client.post(actions, json={"action": "whitelist_on"}).json()["applied"]
+    assert world.client.get(friends).json()["whitelist_empty"] is True
+    for change, empty in [("whitelist_add", False), ("whitelist_remove", True)]:
+        result = world.client.post(actions, json={"action": change, "target": "Alex"})
+        assert result.json()["applied"]
+        assert world.client.get(friends).json()["whitelist_empty"] is empty
+
+    assert world.client.put(friends, json={"open": True}).json()["state"] == "open"
+    assert box.table
+    disable = {"action": "whitelist_off"}
+    denied = world.client.post(actions, json=disable)
+    assert denied.status_code == 409 and denied.json()["error"]["code"] == "close_port_first"
+    assert world.client.put(friends, json={"open": False}).json()["state"] == "closed"
+    assert not box.table
+    assert world.client.post(actions, json=disable).json()["applied"]
+    assert world.client.get(friends).json()["whitelist_enabled"] is False
+    refused = world.client.put(friends, json={"open": True})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "whitelist_required"
+    assert not box.table

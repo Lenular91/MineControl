@@ -3045,6 +3045,11 @@ export interface components {
             open_to_friends: boolean;
             /** Whitelist Enabled */
             whitelist_enabled: boolean;
+            /**
+             * Whitelist Empty
+             * @description Null when disabled or unreadable
+             */
+            whitelist_empty: boolean | null;
             /** Allow Public */
             allow_public: boolean;
             state: components["schemas"]["FriendsState"];

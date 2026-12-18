@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJson, sendJson } from "@/api/client";
 import { type components } from "@/api/schema";
 
+import { friendsKey, type Friends } from "./friends";
 import { type ServerItem } from "./overview";
 import { METRICS_REFRESH_MS } from "./monitoring";
 
@@ -30,8 +31,19 @@ export function usePlayerAction(serverId: string) {
   return useMutation({
     mutationFn: (request: PlayerActionRequest) =>
       sendJson<PlayerActionResult>("POST", `/api/v1/servers/${serverId}/players/actions`, request),
-    onSuccess: (result) => {
-      queryClient.setQueryData(serverPlayersKey(serverId), result.players);
+    onSuccess: ({ players }, request) => {
+      queryClient.setQueryData(serverPlayersKey(serverId), players);
+      if (request.action.startsWith("whitelist_")) {
+        // Use the state Minecraft actually saved, then refresh the router card.
+        const queryKey = friendsKey(serverId);
+        const unreadable = players.unreadable.some((file) => file === "whitelist.json" || file === "white-list.txt");
+        queryClient.setQueriesData<Friends>({ queryKey }, (current) => current && ({
+          ...current,
+          whitelist_enabled: players.whitelist_enabled,
+          whitelist_empty: players.whitelist_enabled && !unreadable ? players.whitelist.length === 0 : null,
+        }));
+        void queryClient.invalidateQueries({ queryKey });
+      }
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });

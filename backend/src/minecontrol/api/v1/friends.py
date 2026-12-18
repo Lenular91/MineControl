@@ -5,13 +5,15 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Request, status
 from starlette.concurrency import run_in_threadpool
 
-from minecontrol.api.deps import get_lifecycle, get_server_service
+from minecontrol.api.deps import get_layout, get_lifecycle, get_server_service
 from minecontrol.api.v1.remote import LocalOnly
+from minecontrol.core.paths import DataLayout
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.friends import FriendsRequest, FriendsResponse
 from minecontrol.services import firewall
 from minecontrol.services.friends import FriendsAccess
 from minecontrol.services.lifecycle import Lifecycle
+from minecontrol.services.player_lists import whitelist_empty
 from minecontrol.services.servers import ServerService
 
 router = APIRouter(tags=["friends"])
@@ -33,20 +35,31 @@ def get_allow_port() -> firewall.AllowPort:
 
 FriendsDep = Annotated[FriendsAccess, Depends(get_friends)]
 ServicesDep = Annotated[ServerService, Depends(get_server_service)]
+LayoutDep = Annotated[DataLayout, Depends(get_layout)]
+
+
+def _response(
+    server_id: str, friends: FriendsAccess, layout: DataLayout, *, opened: bool, allow_public: bool
+) -> FriendsResponse:
+    enabled = friends.whitelist(server_id)
+    return FriendsResponse.build(
+        open_to_friends=opened,
+        status=friends.status(server_id),
+        whitelist_enabled=enabled,
+        whitelist_empty=whitelist_empty(layout, server_id) if enabled else None,
+        allow_public=allow_public,
+    )
 
 
 @router.get(
     "/servers/{server_id}/friends", summary="Open to friends: option and state", responses=NOT_FOUND
 )
 def get_server_friends(
-    server_id: ServerId, service: ServicesDep, friends: FriendsDep
+    server_id: ServerId, service: ServicesDep, friends: FriendsDep, layout: LayoutDep
 ) -> FriendsResponse:
     server = service.get(server_id)
-    return FriendsResponse.build(
-        server.open_to_friends,
-        friends.status(server.id),
-        friends.whitelist(server.id),
-        server.allow_public,
+    return _response(
+        server.id, friends, layout, opened=server.open_to_friends, allow_public=server.allow_public
     )
 
 
@@ -61,15 +74,17 @@ def set_server_friends(
     service: ServicesDep,
     lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
     friends: FriendsDep,
+    layout: LayoutDep,
 ) -> FriendsResponse:
     server = service.get(server_id)
     running = lifecycle.status(server.id).active
     friends.set_open(server.id, request.open, running=running, allow_public=request.allow_public)
-    return FriendsResponse.build(
-        request.open,
-        friends.status(server.id),
-        friends.whitelist(server.id),
-        request.open and request.allow_public,
+    return _response(
+        server.id,
+        friends,
+        layout,
+        opened=request.open,
+        allow_public=request.open and request.allow_public,
     )
 
 

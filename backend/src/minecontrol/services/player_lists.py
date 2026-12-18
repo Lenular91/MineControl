@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from minecontrol.core.paths import DataLayout, resolve_within
 from minecontrol.services.server_properties import PROPERTIES_FILE, read_properties
 
 MAX_LIST_BYTES = 5 * 1024 * 1024
@@ -61,6 +62,20 @@ class PlayerLists:
 
 class _UnreadableError(Exception):
     pass
+
+
+def whitelist_empty(layout: DataLayout, server_id: str) -> bool | None:
+    """Read only the allowlist for the friends card. Unknown is not empty."""
+    try:
+        folder = layout.server_dir(server_id)
+        entries = _json(resolve_within(folder, "whitelist.json"))
+        if entries is not None:
+            if not entries:
+                return True
+            return False if any(_listed(entry) is not None for entry in entries) else None
+        return not _text(resolve_within(folder, "white-list.txt"))
+    except (_UnreadableError, OSError, ValueError):
+        return None
 
 
 def read_player_lists(directory: Path) -> PlayerLists:

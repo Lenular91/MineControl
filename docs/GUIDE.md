@@ -103,13 +103,18 @@ des serveurs. Conservez ces fichiers pour une récupération manuelle.
 
 ## Jouer avec des amis
 
-Dans l’onglet « Joueurs », activez la liste blanche et ajoutez les pseudos
-de vos amis. Cochez ensuite « Ouvrir sur Internet ». La box ouvre le port
+Dans l’onglet « Joueurs », activez la liste blanche puis ajoutez votre pseudo
+et ceux de vos amis. La carte « Jouer avec des amis » signale une liste active
+mais vide. Elle se met à jour après chaque modification, sans recharger la page.
+
+Cochez ensuite « Ouvrir sur Internet ». La box ouvre le port
 du jeu par UPnP pendant que le serveur tourne. Vos amis saisissent
 l’adresse affichée dans Minecraft, sous « Multijoueur », « Ajouter un serveur ».
 
 Si MineControl ne peut pas confirmer la liste blanche, l’ouverture
-exige un accord explicite. Des inconnus pourraient alors se connecter.
+exige un accord explicite. Dans « Ouvrir sans liste blanche ? », cliquez sur
+« Annuler » pour garder le port fermé. Si vous autorisez l’accès public,
+des inconnus pourraient se connecter.
 Cet accord persiste entre les redémarrages. Décochez l’option pour le retirer.
 
 Sans cet accord, MineControl vérifie régulièrement la configuration et
