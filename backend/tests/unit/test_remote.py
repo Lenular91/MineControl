@@ -93,6 +93,45 @@ def test_expired_cache_is_refreshed(tmp_path: Path, source: Source, clock: FakeC
     assert result.fetched_at == clock.now
 
 
+@pytest.mark.parametrize("permanent", [False, True])
+def test_locked_cache_does_not_break_refresh(
+    tmp_path: Path,
+    source: Source,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    permanent: bool,
+) -> None:
+    remote = _remote(tmp_path, source, clock)
+    remote.get("manifest", URL, max_age=None)
+    source.version = 2
+    clock.now += timedelta(hours=1)
+    replace = Path.replace
+    attempts = 0
+
+    def locked(path: Path, target: Path) -> Path:
+        nonlocal attempts
+        if target == tmp_path / "cache" / "manifest.json":
+            attempts += 1
+            if permanent or attempts == 1:
+                raise PermissionError("cache entry in use")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    monkeypatch.setattr("minecontrol.services.downloads.RENAME_DELAY_SECONDS", 0)
+    result = remote.get("manifest", URL, max_age=None, force=True)
+
+    assert result.data == {"version": 2}
+    assert not result.stale
+    assert result.fetched_at == clock.now
+    assert attempts >= 2
+    assert list((tmp_path / "cache").glob(".tmp-*")) == []
+    # A lasting lock preserves the previous offline copy.
+    source.online = False
+    offline = remote.get("manifest", URL, max_age=None, force=True)
+    assert offline.stale
+    assert offline.data == {"version": 1 if permanent else 2}
+
+
 def test_immutable_entries_never_expire(tmp_path: Path, source: Source, clock: FakeClock) -> None:
     remote = _remote(tmp_path, source, clock)
     remote.get("version-abc", URL, max_age=None)

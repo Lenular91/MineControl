@@ -39,6 +39,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   active list is empty. If the server requires a whitelist while opening
   the port, the app asks for explicit public consent before retrying.
 
+- A locked cache file on Windows no longer prevents the Java catalogue from
+  displaying a successful download. The previous offline copy survives
+  if the file stays locked.
 - A failed folder scan or missing configuration prevents a backup from
   being marked complete. A restart rolls back an interrupted restore.
 - New backups omit the generated management secret. When Windows cannot
