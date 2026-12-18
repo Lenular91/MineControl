@@ -97,6 +97,8 @@ test("layout choices keep recovery alerts and never render the hidden storage pa
   await expect(page.locator("main")).not.toContainText("private-folder");
   await expect(page.locator('main img[src^="/themes/"]')).toHaveCount(0);
   await expect(page.getByText(/Événements récents|Machine hôte|Utilisation CPU/)).toHaveCount(0);
+  // The dashboard keeps polling: a request still in a handler must not fail the test once it ends.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("blocked or malformed local storage cannot stop the app", async ({ page }) => {
