@@ -32,6 +32,7 @@ from minecontrol.db.models import (
     BackupKind,
     BackupSchedule,
     EventLevel,
+    FkGame,
     InstalledDatapack,
     InstalledPlugin,
     PlayerStatSnapshot,
@@ -49,11 +50,13 @@ from minecontrol.services.backups import BackupManager, BackupPhase
 from minecontrol.services.errors import ConflictError, ServiceError
 from minecontrol.services.events import EventService
 from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.map_export import write_map
 from minecontrol.services.modpack_installs import kept_pack
 from minecontrol.services.server_package import (
     PACKAGE_FORMAT,
     SUFFIX,
     PackageBackup,
+    PackageGame,
     PackageManifest,
     PackageSettings,
     package_name,
@@ -84,6 +87,7 @@ class ExportJob:
     error_message: str | None
     started_at: datetime
     finished_at: datetime | None = None
+    world_only: bool = False
 
     @property
     def finished(self) -> bool:
@@ -133,6 +137,7 @@ class ServerExporter:
         *,
         status: Callable[[], ServerStatus],
         saver: ConsoleSaver,
+        world_only: bool = False,
     ) -> ExportJob:
         """Back the server up (stopped, or up and ready), then pack it."""
         self.cleanup()
@@ -141,11 +146,14 @@ class ServerExporter:
             if current is not None and not current.finished:
                 raise ConflictError("export_running", "This server is already being exported.")
             label = f"Export du {self.clock().astimezone():%d/%m/%Y}"
-            self.backups.start(server, BackupKind.MANUAL, label, status=status, saver=saver)
+            snapshot = self.backups.start(
+                server, BackupKind.MANUAL, label, status=status, saver=saver
+            )
             self._remove_file(server.id)
             job = ExportJob(
                 server_id=server.id,
                 phase=ExportPhase.BACKING_UP,
+                world_only=world_only,
                 done_bytes=0,
                 total_bytes=0,
                 file_name=None,
@@ -154,19 +162,24 @@ class ServerExporter:
                 started_at=self.clock(),
             )
             self._jobs[server.id] = job
-        self._executor.submit(self._run, server.id)
+        self._executor.submit(self._run, server.id, snapshot.job_id)
         return job
 
     def job(self, server_id: str) -> ExportJob | None:
         with self._lock:
             return self._jobs.get(server_id)
 
-    def file(self, server_id: str) -> Path:
+    def file(self, server_id: str, *, world_only: bool = False) -> Path:
         """The finished file; ``export_not_ready`` otherwise."""
         self.cleanup()
         job = self.job(server_id)
-        path = self._path(server_id)
-        if job is None or job.phase is not ExportPhase.DONE or not path.is_file():
+        path = self._path(server_id, world_only)
+        if (
+            job is None
+            or job.world_only != world_only
+            or job.phase is not ExportPhase.DONE
+            or not path.is_file()
+        ):
             raise ConflictError("export_not_ready", "Export this server first.")
         return path
 
@@ -178,8 +191,10 @@ class ServerExporter:
             for server_id, job in list(self._jobs.items()):
                 if job.finished_at is not None and now - job.finished_at > KEPT_FOR:
                     del self._jobs[server_id]
-            known = {f"{server_id}{SUFFIX}" for server_id in self._jobs} | {
-                f"{server_id}{SUFFIX}{PARTIAL_SUFFIX}" for server_id in self._jobs
+            known = {
+                self._path(sid, job.world_only).name + suffix
+                for sid, job in self._jobs.items()
+                for suffix in ("", PARTIAL_SUFFIX)
             }
             if directory.is_dir():
                 for child in directory.iterdir():
@@ -192,21 +207,27 @@ class ServerExporter:
 
     # ------------------------------------------------------------------ worker
 
-    def _path(self, server_id: str) -> Path:
-        return self.layout.exports_dir / f"{server_id}{SUFFIX}"
+    def _path(self, server_id: str, world_only: bool = False) -> Path:
+        suffix = ".map.zip" if world_only else SUFFIX
+        return self.layout.exports_dir / f"{server_id}{suffix}"
 
     def _remove_file(self, server_id: str) -> None:
         _remove(self._path(server_id))
+        _remove(self._path(server_id, True))
 
     def _update(self, server_id: str, **changes: object) -> None:
         with self._lock:
             self._jobs[server_id] = replace(self._jobs[server_id], **changes)  # type: ignore[arg-type]
 
-    def _run(self, server_id: str) -> None:
+    def _run(self, server_id: str, job_id: str) -> None:
         try:
-            backup_id = self._wait_for_backup(server_id)
+            backup_id = self._wait_for_backup(server_id, job_id)
             self._update(server_id, phase=ExportPhase.PACKING)
-            file_name = self._pack(server_id, backup_id)
+            job = self.job(server_id)
+            if job and job.world_only:
+                file_name = self._map(server_id, backup_id)
+            else:
+                file_name = self._pack(server_id, backup_id)
             self._update(
                 server_id,
                 phase=ExportPhase.DONE,
@@ -232,10 +253,10 @@ class ServerExporter:
             finished_at=self.clock(),
         )
 
-    def _wait_for_backup(self, server_id: str) -> str:
+    def _wait_for_backup(self, server_id: str, job_id: str) -> str:
         while True:
             job = self.backups.job(server_id)
-            if job is None:
+            if job is None or job.job_id != job_id:
                 raise ConflictError("export_failed", "The backup of this server was lost.")
             if job.finished:
                 break
@@ -250,6 +271,21 @@ class ServerExporter:
             )
         return job.backup_id
 
+    def _map(self, server_id: str, backup_id: str) -> str:
+        with self.database.session() as session:
+            backup = session.get(Backup, backup_id)
+            if backup is None or backup.server_id != server_id:
+                raise ConflictError("backup_file_missing", "The map backup is missing.")
+            archive, digest = self.backups.archive(backup), backup.sha256
+        write_map(
+            archive,
+            digest,
+            self._path(server_id, True),
+            self._stop,
+            lambda done, total: self._update(server_id, done_bytes=done, total_bytes=total),
+        )
+        return f"Carte-{self.clock().astimezone():%Y-%m-%d}.zip"
+
     def _pack(self, server_id: str, backup_id: str) -> str:
         """Write the file; returns the name offered to the browser."""
         with self.database.session() as session:
@@ -263,6 +299,8 @@ class ServerExporter:
                 )
                 if backup.id == backup_id or self.backups.archive(backup).is_file()
             ]
+            if not any(item.id == backup_id for item in backups):
+                raise ConflictError("backup_file_missing", "The export backup is missing.")
             schedule = session.get(BackupSchedule, server_id)
             settings = PackageSettings(
                 name=server.name,
@@ -285,7 +323,12 @@ class ServerExporter:
                 backup_keep=schedule.keep if schedule else None,
                 vanilla_optimized=server.vanilla_optimized,
             )
+            game = session.get(FkGame, server_id)
+            fk = PackageGame.model_validate(game) if game else None
+            if fk is not None:
+                fk.check(settings, {backup.id for backup in backups})
             manifest = PackageManifest(
+                fallen_kingdom=fk,
                 format=PACKAGE_FORMAT,
                 app_version=__version__,
                 exported_at=self.clock(),

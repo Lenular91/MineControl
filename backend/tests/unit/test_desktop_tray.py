@@ -236,3 +236,30 @@ def test_development_copy_keeps_the_default_frontend(
     monkeypatch.delenv("MINECONTROL_FRONTEND_DIR")
     tray.use_bundled_frontend(tmp_path / ".venv" / "Scripts" / "pythonw.exe")
     assert "MINECONTROL_FRONTEND_DIR" not in os.environ
+
+
+def test_preview_does_not_change_windows_startup() -> None:
+    icon = TrayIcon(FakeServer(), None, PYTHONW)
+    assert "Démarrer avec Windows" not in [label for label, _ in icon.menu_items()]
+    icon.toggle_startup()
+
+
+def test_preview_cannot_wake_the_installed_app(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MINECONTROL_SOURCE_PROFILE", "1")
+    monkeypatch.setenv("MINECONTROL_DATA_DIR", str(tmp_path / "Preview"))
+    seen: list[str] = []
+
+    def busy(instance: SingleInstance) -> bool:
+        seen.append(instance.name)
+        return False
+
+    def notify(signal: ShowSignal) -> bool:
+        seen.append(signal.name)
+        return True
+
+    monkeypatch.setattr(SingleInstance, "acquire", busy)
+    monkeypatch.setattr(ShowSignal, "notify", notify)
+    assert tray.main([]) == 0
+    assert seen == [SingleInstance().name + ".Preview", ShowSignal().name + ".Preview"]

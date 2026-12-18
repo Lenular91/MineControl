@@ -17,7 +17,39 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   to the plugin, set each base with a link in the game chat, start, pause
   and stop the game, follow its state and day, and replay on the same map.
 
+- Map-only ZIP export for sharing terrain. Full transfers retain Fallen
+  Kingdom teams, rules and the pre-game backup reference.
+- An isolated default profile for browser and desktop previews. The dashboard
+  identifies test profiles and flags recovery folders awaiting manual review.
+
+### Changed
+
+- The dashboard puts servers and recent events first. Pages and secondary
+  tabs load on demand. Process memory and the Java heap limit are labelled
+  separately.
+- Opening a game port without a whitelist requires explicit permission.
+  A failed port closure is reported and retried. Database migration 0021
+  gives existing servers no permission to bypass this check.
+- Remote console streams close on sign-out, expiry, password changes and
+  when remote access is disabled.
+
 ### Fixed
+
+- The friends card refreshes after whitelist changes and warns when the
+  active list is empty. If the server requires a whitelist while opening
+  the port, the app asks for explicit public consent before retrying.
+
+- A locked cache file on Windows no longer prevents the Java catalogue from
+  displaying a successful download. The previous offline copy survives
+  if the file stays locked.
+
+- A failed folder scan or missing configuration prevents a backup from
+  being marked complete. A restart rolls back an interrupted restore.
+- New backups omit the generated management secret. When Windows cannot
+  identify the management listener, player counts fall back to the console.
+- Export and Fallen Kingdom launch follow their own backup jobs. If another
+  backup replaces the job, the operation fails safely.
+
 
 - **Backups**: live backups of Minecraft 26.x servers were never confirmed
   ("save_not_confirmed"), because 26.x writes "System chat: Saved the game".

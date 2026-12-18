@@ -20,9 +20,9 @@ from minecontrol.core.config import Settings
 from minecontrol.core.paths import DataLayout
 from minecontrol.desktop.app_window import AppWindow, WindowUnavailableError
 from minecontrol.desktop.dialogs import show_error
-from minecontrol.desktop.instance import SingleInstance
+from minecontrol.desktop.instance import MUTEX_NAME, SingleInstance
 from minecontrol.desktop.server import BackgroundServer, LaunchError, configure_logging
-from minecontrol.desktop.show_signal import ShowSignal
+from minecontrol.desktop.show_signal import SHOW_EVENT_NAME, ShowSignal
 from minecontrol.desktop.startup import StartupEntry
 from minecontrol.desktop.tray_icon import TITLE, TrayIcon
 
@@ -56,15 +56,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValidationError as exc:
         show_error(TITLE, f"La configuration de MineControl est invalide :\n{exc}")
         return 1
-    instance = SingleInstance()
+    suffix = ".Preview" if settings.source_profile else ""
+    instance = SingleInstance(MUTEX_NAME + suffix)
+    signal = ShowSignal(SHOW_EVENT_NAME + suffix)
     if not instance.acquire():
         # The running instance shows its window; an older one (or one without
         # a window) does not listen: open the browser instead.
-        if not ShowSignal().notify():
+        if not signal.notify():
             webbrowser.open(f"http://127.0.0.1:{settings.port}/")
         return 0
     server = BackgroundServer(settings)
-    signal = ShowSignal()
     icon: TrayIcon | None = None
     try:
         layout = DataLayout(settings.data_dir)
@@ -81,7 +82,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             icon=resources_path("MineControl.ico"),
         )
         pythonw = Path(sys.executable).with_name("pythonw.exe")
-        icon = TrayIcon(server, StartupEntry(), pythonw, window=window)
+        startup = None if settings.source_profile else StartupEntry()
+        icon = TrayIcon(server, startup, pythonw, window=window)
         signal.listen(icon.open)
         icon.run_detached()
         try:

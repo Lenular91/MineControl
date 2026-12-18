@@ -37,13 +37,18 @@ from minecontrol.db.models import (
     MIN_SERVER_PORT,
     BackupKind,
     Difficulty,
+    FkCombat,
     GameMode,
     JvmProfile,
     ServerSoftware,
 )
+from minecontrol.services import fk_commands as fk
 from minecontrol.services.backup_archive import CHUNK, PARTIAL_SUFFIX, BackupCancelledError
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
+from minecontrol.services.fallen_kingdom import FkTeam, check_teams
+from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, border_side
+from minecontrol.services.fk_setup import check_fk_server
 
 PACKAGE_FORMAT = 1
 MANIFEST_NAME = "minecontrol-export.json"
@@ -99,6 +104,37 @@ class PackageBackup(BaseModel):
     running: bool
 
 
+class PackageGame(BaseModel):
+    """Portable FK configuration. No live process state or foreign server IDs."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    combat: FkCombat
+    expected_players: int = Field(ge=MIN_PLAYERS, le=MAX_PLAYERS)
+    border_side: int
+    game_master: str | None
+    teams: list[FkTeam] = Field(max_length=MAX_TEAMS)
+    rules: dict[str, int | bool] = Field(max_length=40)
+    rules_pending: bool
+    prepared_teams: list[str] = Field(max_length=MAX_TEAMS)
+    pregame_backup_id: str | None = Field(pattern=_ID)
+
+    def check(self, settings: PackageSettings, backups: set[str]) -> None:
+        check_fk_server(settings.software, settings.minecraft_version, self.combat)
+        if self.border_side != border_side(self.expected_players):
+            raise _invalid("inconsistent game border.")
+        if self.pregame_backup_id is not None and self.pregame_backup_id not in backups:
+            raise _invalid("the pre-game backup is missing.")
+        check_teams(self.game_master, self.teams)
+        for team in self.teams:
+            if max(abs(team.x), abs(team.z)) > 30_000_000:
+                raise _invalid("invalid base coordinates.")
+        for name in self.prepared_teams:
+            fk.valid_team(name)
+        for name, value in self.rules.items():
+            fk.valid_rule(name, value)
+
+
 class PackageManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -108,6 +144,7 @@ class PackageManifest(BaseModel):
     settings: PackageSettings
     backups: list[PackageBackup] = Field(min_length=1)
     current_backup: str = Field(pattern=_ID)
+    fallen_kingdom: PackageGame | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,7 +185,10 @@ def write_package(
         with zipfile.ZipFile(partial, "w", allowZip64=True) as package:
             package.writestr(
                 MANIFEST_NAME,
-                manifest.model_dump_json(indent=2),
+                manifest.model_dump_json(
+                    indent=2,
+                    exclude={"fallen_kingdom"} if manifest.fallen_kingdom is None else set(),
+                ),
                 compress_type=zipfile.ZIP_DEFLATED,
             )
             package.writestr(STATS_NAME, json.dumps(stats), compress_type=zipfile.ZIP_DEFLATED)
@@ -228,6 +268,8 @@ def _read(package: zipfile.ZipFile) -> OpenedPackage:
     listed = {backup.id for backup in manifest.backups}
     if len(listed) != len(manifest.backups) or listed != set(backups):
         raise _invalid("its backups do not match its manifest.")
+    if manifest.fallen_kingdom is not None:
+        manifest.fallen_kingdom.check(manifest.settings, listed)
     if manifest.current_backup not in listed:
         raise _invalid("the server's current state is missing.")
     stats = _read_json(package, entries[STATS_NAME], MAX_JSON_BYTES)

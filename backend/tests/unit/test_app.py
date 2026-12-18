@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -27,4 +29,4 @@ def test_openapi_schema_and_docs_are_served(client: TestClient) -> None:
 
 
 def test_version_matches_package_metadata() -> None:
-    assert __version__ == "1.0.0"
+    assert __version__ == version("minecontrol")

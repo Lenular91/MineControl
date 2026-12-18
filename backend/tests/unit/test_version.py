@@ -13,9 +13,8 @@ def _backend_version() -> str:
     return str(data["project"]["version"])
 
 
-def test_version_is_1_0_0() -> None:
-    assert _backend_version() == "1.0.0"
-    assert version("minecontrol") == "1.0.0"
+def test_installed_version_matches_backend() -> None:
+    assert version("minecontrol") == _backend_version()
 
 
 def test_frontend_version_matches_backend() -> None:

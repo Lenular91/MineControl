@@ -126,7 +126,8 @@ start.cmd                    lancement utilisateur
 | `GET /datapacks/catalog`, `GET /datapacks/catalog/{projet}/versions`, `POST /datapacks/install`, `GET /datapacks/updates`, `POST /datapacks/update` | comme les mods, chargeur Modrinth `datapack`, fichier `.zip` ; `worldgen` sur chaque projet |
 | `POST /api/v1/servers/{id}/datapacks/reload` | envoie `reload` au serveur lancé ; 409 `datapacks_need_restart` si la génération du monde a changé |
 | `POST`, `GET /api/v1/servers/{id}/export` | export en arrière-plan (202) : sauvegarde fraîche puis fichier ; dernier export ou `null` (409 `export_running`, `backup_running`) ([ADR 0035](adr/0035-export-import-serveur.md)) |
-| `GET /api/v1/servers/{id}/export/file` | le `.minecontrol.zip` (409 `export_not_ready`) |
+| `GET /api/v1/servers/{id}/export/file` | transfert privé par défaut, ZIP de terrain avec `?world_only=true` à la création et au téléchargement, 409 si le format diffère |
+| `GET`, `PUT /api/v1/servers/{id}/friends` | état du port et liste blanche, `open` et accord explicite `allow_public` pour une ouverture publique (migration `0021`) |
 | `GET`, `POST /api/v1/servers/{id}/share` | mods utiles aux joueurs ; préparation d'un `.mrpack` ou d'un `.zip` en arrière-plan (202 ; 409 `share_running`, 422 `share_locked_mod`) ([ADR 0037](adr/0037-partage-des-mods.md)) |
 | `GET /api/v1/servers/{id}/share/job`, `/share/file` | dernière préparation ou `null` ; le fichier (409 `share_not_ready`) |
 | `POST /api/v1/servers/import?size=` | envoi du fichier (corps brut, via `cache/uploads`), import en arrière-plan (202 ; 422 `insufficient_disk_space`) |
@@ -249,7 +250,7 @@ fermeture du client HTTP.
 | `services/player_actions.py` | `PlayerActions` : commande console construite à partir de parties vérifiées, puis relecture des listes pendant 3 s |
 | `services/backup_archive.py` | fichiers à sauvegarder (sans `server.jar`, journaux, caches ni liens) et écriture du `.zip` via `.partial` ([ADR 0018](adr/0018-sauvegardes.md)) |
 | `services/backup_live.py` | `ConsoleSaver` : `save-off`, `save-all flush` et attente de la confirmation du serveur, puis `save-on` |
-| `services/backup_restore.py` | vérification de l'archive (sha256, noms), extraction à côté, échange des dossiers réversible |
+| `services/backup_restore.py` | contrôle du SHA-256 et des chemins, extraction, reprise des échanges interrompus avant nettoyage ([ADR 0043](adr/0043-stabilisation.md)) |
 | `services/backups.py` | `BackupManager` : une opération à la fois par serveur, en arrière-plan, progression en mémoire, verrou partagé avec le démarrage ; restauration ; rétention |
 | `services/backup_schedule.py` | réglage des sauvegardes automatiques et `BackupScheduler` (chaque minute) |
 | `services/property_editor.py` | `PropertyEditor` : clés connues de `server.properties` (type, limites, catégorie), validation, clés gérées verrouillées ([ADR 0019](adr/0019-configuration-et-fichiers.md)) |
@@ -271,7 +272,7 @@ fermeture du client HTTP.
 | `services/daily_restarts.py` | `DailyRestarts` : redémarrage quotidien à l'heure du PC, joueurs prévenus par `say` 5 min, 1 min, 30 s et 10 s avant |
 | `services/autostart.py` | `AutoStart` : au lancement, les serveurs choisis démarrent un par un, jamais sans EULA acceptée |
 | `services/upnp.py` | client UPnP IGD minimal : recherche SSDP sur chaque carte du réseau local, adresse publique, redirections TCP ([ADR 0032](adr/0032-jouer-avec-des-amis.md)) |
-| `services/friends.py` | `FriendsAccess` : port d'un serveur « Ouvert aux amis » ouvert à son démarrage, fermé à son arrêt, bail renouvelé, restes retirés au lancement |
+| `services/friends.py` | contrôle de la liste blanche ou de l’accord public, renouvellement du bail et nouvelle tentative après un échec de fermeture |
 | `services/firewall.py` | règle du pare-feu Windows par `netsh`, après la confirmation de Windows |
 | `services/player_stats.py` | lecture des statistiques des joueurs (`<monde>/stats/<uuid>.json`, formats 1.7.2 à aujourd'hui, 5 Mo au plus) ([ADR 0033](adr/0033-statistiques-des-joueurs.md)) |
 | `services/stat_history.py` | `StatHistory` : photos quotidiennes, à l'arrêt et au lancement (table `player_stat_snapshots`), base d'une période |
@@ -281,7 +282,8 @@ fermeture du client HTTP.
 | `services/datapack_installer.py` | `DatapackInstaller` : installation et mise à jour vérifiées depuis Modrinth, table `installed_datapacks` |
 | `services/datapack_changes.py` | `DatapackChanges` : changements à appliquer par `reload`, effacés au démarrage |
 | `services/server_package.py` | format `.minecontrol.zip` : écriture, lecture vérifiée (noms attendus seulement), extraction d'une sauvegarde avec son sha256 ([ADR 0035](adr/0035-export-import-serveur.md)) |
-| `services/server_export.py` | `ServerExporter` : sauvegarde fraîche par `BackupManager` puis fichier dans `cache/exports`, gardé 24 h |
+| `services/server_export.py` | sauvegarde fraîche puis transfert privé incluant la configuration Fallen Kingdom ou export de carte, conservé au maximum 24 h |
+| `services/map_export.py` | sélection des fichiers de terrain et de niveau à partir de la sauvegarde vérifiée |
 | `services/mod_share.py` | `share_view` (mods activés reconnus sur Modrinth par sha512, côté joueurs, mods des joueurs d'un modpack) et `ModSharer` (`.mrpack` relu, `.zip` avec LISEZMOI, dans `cache/shares`, gardés 24 h) ([ADR 0037](adr/0037-partage-des-mods.md)) |
 | `services/pregen.py` | Chunky : lecture de sa progression dans la console, `PregenController` (génération quand le serveur est vide, pause dès qu'un joueur arrive, préparation à la création), installation de Chunky ([ADR 0039](adr/0039-pre-generation.md)) |
 | `services/fk_layout.py`, `fk_commands.py`, `fk_console.py` | Fallen Kingdom sans base ni réseau : taille de la carte, bases, répartitions ; commandes `/fk` construites de parts vérifiées, règles et modèles ; `FkTracker`, état de la partie lu en console ([ADR 0042](adr/0042-fallen-kingdom.md)) |
@@ -390,11 +392,14 @@ pointent hors du dossier autorisé.
     activé ;
   - `RemoteSessionMiddleware` exige une session, ouverte par mot de passe
     (`scrypt`, essais limités, cookie `HttpOnly`, `Secure`, `SameSite=Strict`) ;
-  - les réglages de l'accès ne se changent que depuis le PC.
+  - les consoles ouvertes sont fermées à l’expiration ou à la révocation de leur session,
+  - les réglages de l’accès ne se changent que depuis le PC.
 - Jouer avec des amis ([ADR 0032](adr/0032-jouer-avec-des-amis.md)) : seul le
-  port Minecraft d'un serveur avec l'option « Ouvert aux amis » est ouvert sur
+  port Minecraft d'un serveur avec l'option « Ouvrir sur Internet » est ouvert sur
   la box, par UPnP, tant qu'il tourne (`services/upnp.py`,
-  `services/friends.py`). La box n'est contactée que sur le réseau local
+  `services/friends.py`). Sans liste blanche, un accord explicite est requis.
+  Un échec de fermeture reste visible tant que la box ne confirme pas le retrait.
+  La box n'est contactée que sur le réseau local
   (XML limité à 64 Kio). Le bouton pare-feu lance `netsh` avec des arguments
   fixes, après la confirmation de Windows, et seulement depuis le PC
   (`services/firewall.py`).

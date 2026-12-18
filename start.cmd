@@ -2,11 +2,11 @@
 setlocal EnableExtensions
 rem MineControl: build the interface, start the backend, open the browser.
 rem Ctrl+C stops MineControl (running servers are stopped cleanly first).
-rem Options (environment): MINECONTROL_PORT (8000), MINECONTROL_DATA_DIR,
+rem Options (environment): MINECONTROL_PORT (8791), MINECONTROL_DATA_DIR,
 rem MINECONTROL_NO_BROWSER=1 to not open the browser.
 cd /d "%~dp0"
 call scripts\check-tools.cmd || exit /b 1
-if not defined MINECONTROL_PORT set "MINECONTROL_PORT=8000"
+call scripts\source-profile.cmd || exit /b 1
 
 echo [MineControl] Preparation du backend...
 pushd backend

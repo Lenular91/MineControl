@@ -109,9 +109,32 @@ test("export shows progress then offers the download", async ({ page }) => {
 
   await expect(panel.getByText("Sauvegarde en cours…")).toBeVisible();
   await expect(panel.getByText("Préparation du fichier…")).toBeVisible();
-  const download = panel.getByRole("link", { name: "Télécharger le fichier" });
+  const download = panel.getByRole("link", { name: "Télécharger le transfert privé" });
   await expect(download).toBeVisible();
   await expect(download).toHaveAttribute("href", `/api/v1/servers/${ID}/export/file`);
+});
+
+test("map export never offers the private transfer link for a shared map", async ({ page }) => {
+  await serverPage(page);
+  const map = exportJob("done", { world_only: true, file_name: "Carte.zip" });
+  let mode: string | null = null;
+  await page.route(`**/api/v1/servers/${ID}/export**`, (route) => {
+    if (route.request().method() === "POST") {
+      mode = new URL(route.request().url()).searchParams.get("world_only");
+      return route.fulfill({ status: 202, json: map });
+    }
+    return route.fulfill({ json: null });
+  });
+  await page.goto(`/servers/${ID}`);
+  await page.getByRole("button", { name: "Exporter" }).click();
+  const panel = page.getByRole("group", { name: "Exporter ce serveur" });
+  await panel.getByRole("button", { name: "Exporter la carte seule" }).click();
+  await expect(panel.getByRole("link", { name: "Télécharger la carte" })).toHaveAttribute(
+    "href",
+    `/api/v1/servers/${ID}/export/file?world_only=true`,
+  );
+  expect(mode).toBe("true");
+  await expect(panel.getByRole("link")).toHaveCount(1);
 });
 
 test("import sends the file, shows phases and adjustments, then opens the server", async ({ page }) => {

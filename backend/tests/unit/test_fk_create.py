@@ -2,6 +2,7 @@
 chosen, OldCombatMechanics; a fk_games row; the whitelist on."""
 
 import hashlib
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -12,13 +13,17 @@ from test_mod_install import created as created  # fixtures
 from test_mod_install import modrinth as modrinth
 from test_performance_mods import _published
 from test_plugin_install import _plugin_bytes
+from test_processes import World
 from test_server_create_api import Setup, _create, _wait
 from test_server_create_api import setup as setup
+from test_server_export import _backup
+from test_server_import import _backups, _import, _package
 
 from minecontrol.db.models import FkCombat, FkGame, WorldPregen
 from minecontrol.services.fk_setup import FALLEN_KINGDOM, OLD_COMBAT
 from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.remote import RemoteJson, build_http_client
+from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_properties import read_properties
 
 FK_JAR = _plugin_bytes("FallenKingdom")
@@ -190,3 +195,37 @@ def test_pregen_covers_the_fk_map(client: TestClient, setup: Setup, fk: Modrinth
     with app.state.database.session() as session:
         row = session.get(WorldPregen, server_id)
         assert row is not None and row.radius_blocks == 1000
+
+
+def test_fk_transfer_keeps_game_and_relinks_pregame(
+    client: TestClient, setup: Setup, fk: Modrinth, tmp_path: Path
+) -> None:
+    world = World(client, setup)
+    try:
+        original = _fk(client).json()["id"]
+        assert _wait(client, original)["phase"] == "done"
+        _backup(world, original)
+        [before] = _backups(world, original)
+        app: Any = client.app
+        app.state.fallen_kingdom.split(original, [5, 5])
+        with setup.database.session() as session:
+            game = session.get(FkGame, original)
+            assert game
+            game.game_master = "Alice"
+            game.pregame_backup_id = before.id
+            game.prepared_teams = ["Bleus"]
+            game.rules_pending = True
+            session.commit()
+        job = _import(world, _package(world, original, tmp_path))
+        assert job.phase is ImportPhase.DONE, job.error_message
+        assert job.server_id
+        clone = _game(client, job.server_id)
+        source = _game(client, original)
+        assert clone and source and clone.teams == source.teams and clone.teams
+        assert clone.game_master == "Alice" and clone.rules_pending
+        assert clone.prepared_teams == ["Bleus"]
+        assert clone.pregame_backup_id != before.id
+        assert clone.pregame_backup_id in {b.id for b in _backups(world, job.server_id)}
+        assert client.get(f"/api/v1/servers/{job.server_id}").json()["fallen_kingdom"]
+    finally:
+        world.manager.shutdown(timeout=2)

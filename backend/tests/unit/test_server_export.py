@@ -1,6 +1,7 @@
 """Exporting a server with its backups and history (ADR 0035)."""
 
 import threading
+import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -210,3 +211,43 @@ def test_leftovers_are_removed_at_startup(world: World) -> None:
 
     assert list(exports.iterdir()) == []
     exporter.shutdown()
+
+
+def test_shared_map_excludes_history_settings_and_plugins(world: World) -> None:
+    sid = world.server()
+    folder = world.folder(sid)
+    config = folder / "server.properties"
+    with config.open("a", encoding="ascii") as output:
+        output.write("level-name=Ile\nmanagement-server-secret=dummy\n")
+    for filename in [
+        "Ile/level.dat",
+        "Ile/region/r.-1.0.mca",
+        "Ile/playerdata/U.dat",
+        "Ile/datapacks/hidden.zip",
+        "plugins/private.yml",
+        "ops.json",
+    ]:
+        path = folder / filename
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(b"test")
+    url = f"/api/v1/servers/{sid}/export"
+    assert world.client.post(url + "?world_only=true").status_code == 202
+    exporter = _exporter(world)
+    until(lambda: (job := exporter.job(sid)) and job.finished)
+    assert world.client.get(url + "/file").status_code == 409
+    assert world.client.get(url + "/file?world_only=true").status_code == 200
+    with zipfile.ZipFile(exporter.file(sid, world_only=True)) as archive:
+        assert sorted(archive.namelist()) == ["Ile/level.dat", "Ile/region/r.-1.0.mca"]
+    [item] = world.client.get(f"/api/v1/servers/{sid}/backups").json()["items"]
+    with zipfile.ZipFile(exporter.layout.backups_dir / sid / (item["id"] + ".zip")) as backup:
+        assert b"management-server-secret" not in backup.read("server.properties")
+        assert b"level-name=Ile" in backup.read("server.properties")
+    assert "management-server-secret" in config.read_text("ascii")
+
+
+def test_export_never_picks_up_a_different_backup(world: World) -> None:
+    server_id = world.server()
+    _backup(world, server_id)
+    with pytest.raises(ConflictError) as error:
+        _exporter(world)._wait_for_backup(server_id, "unrelated-job")
+    assert error.value.code == "export_failed"

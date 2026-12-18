@@ -38,9 +38,10 @@ guides.
 | **Backups** | Manual or scheduled, even while the server runs; verified restore. |
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
-| **Fallen Kingdom** | Create a Fallen Kingdom server and run the game as game master: map sized for the players, proposed team splits, rules, bases set with one click in game, live game state, replay on the same map. |
+| **Fallen Kingdom** | Create a Fallen Kingdom server and run the game as game master: map sized for the players, proposed team splits, rules, bases set with one click in game, game state with estimates labelled, replay on the same map. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
-| **Play with friends** | Turn on “open to friends” and the router port is opened by UPnP while the server runs, with an address to share. |
+| **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
+| **Transfer and sharing** | Private transfers include backups and Fallen Kingdom settings. The map-only ZIP contains standard dimensions. |
 | **Reliability** | Restart after a crash, daily restart with an in-game countdown, start with MineControl. |
 | **Remote access** | Manage your servers from your phone through a private Tailscale network, password protected and off by default. |
 
@@ -95,6 +96,16 @@ The full user guide (in French) is in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Build from source
 
+**Trying the upcoming 1.1.0 build.** With the prerequisites below,
+run `scripts\preview.cmd`. It uses `%LOCALAPPDATA%\MineControl-preview` and
+port 8791. The installed version keeps its usual data.
+
+By default, `start.cmd` and `scripts\app.cmd` use the same preview profile.
+They reject the standard installed data folder even if `MINECONTROL_DATA_DIR`
+points to it. For installations with a custom production folder, use
+`scripts\preview.cmd` to override inherited paths. Back up your data before
+upgrading. Version 1.0.0 cannot reopen a database migrated to revision 0021.
+
 Requirements: Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) and Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
 
@@ -102,7 +113,7 @@ Requirements: Windows 11, [uv](https://docs.astral.sh/uv/)
 start.cmd
 ```
 
-MineControl opens at http://127.0.0.1:8000. To build the installer, add
+MineControl opens at http://127.0.0.1:8791. To build the installer, add
 [Inno Setup](https://jrsoftware.org/isinfo.php) and run
 `scripts\build-installer.cmd`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 checks to run.

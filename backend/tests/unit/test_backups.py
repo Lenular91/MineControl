@@ -1,6 +1,7 @@
 import _winapi
 import io
 import json
+import os
 import threading
 import zipfile
 from collections.abc import Iterator
@@ -24,7 +25,7 @@ from minecontrol.services.backup_archive import (
     write_archive,
 )
 from minecontrol.services.backup_live import _SAVED
-from minecontrol.services.backup_restore import check_archive, swap
+from minecontrol.services.backup_restore import check_archive, cleanup, swap
 from minecontrol.services.backups import BackupManager, _check_status
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
@@ -603,3 +604,92 @@ def test_cut_extractions_are_removed_at_startup(world: World) -> None:
     _manager(world).cleanup()
 
     assert not leftover.parent.parent.exists()
+
+
+@pytest.mark.parametrize("problem", ["missing", "empty", "unreadable", "missing_properties"])
+def test_incomplete_backup_is_never_published(
+    world: World, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
+    sid = world.server()
+    folder = world.folder(sid)
+    _tree(folder, {"world/level.dat": b"important"})
+    [good] = _backup(world, sid)["items"]
+    if problem == "missing":
+        folder.rename(folder.with_name("offline"))
+    elif problem == "empty":
+        folder.rename(folder.with_name("offline"))
+        folder.mkdir()
+    elif problem == "missing_properties":
+        (folder / "server.properties").unlink()
+    else:
+        original = os.scandir
+
+        def denied(path: Any) -> Any:
+            if path == folder / "world" or path == str(folder / "world"):
+                raise PermissionError("test read error")
+            return original(path)
+
+        monkeypatch.setattr(os, "scandir", denied)
+    listing = _backup(world, sid)
+    assert listing["job"]["phase"] == "failed"
+    assert listing["job"]["error_code"] in {"backup_source_empty", "backup_source_unreadable"}
+    assert listing["items"] == [good]
+
+
+@pytest.mark.parametrize("interrupt_after", [1, 2, 3, 4, 5])
+def test_restart_recovers_each_swap_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupt_after: int
+) -> None:
+    server = tmp_path / ("c" * 32)
+    staging = tmp_path / ".restore-test"
+    _tree(server, {"server.jar": b"jar", "logs/latest.log": b"log", "world/level.dat": b"old"})
+    _tree(staging, {"world/level.dat": b"new"})
+    calls = 0
+
+    class PowerCut(BaseException):
+        pass
+
+    def interrupt(source: Path, target: Path) -> None:
+        nonlocal calls
+        rename_with_retry(source, target)
+        calls += 1
+        if calls == interrupt_after:
+            raise PowerCut
+
+    with monkeypatch.context() as patch:
+        patch.setattr("minecontrol.services.backup_restore.rename_with_retry", interrupt)
+        with pytest.raises(PowerCut):
+            swap(server, staging)
+    cleanup(tmp_path)
+    cleanup(tmp_path)
+    assert (server / "world/level.dat").read_bytes() == (b"new" if interrupt_after == 5 else b"old")
+    assert (server / "server.jar").read_bytes() == b"jar"
+    assert (server / "logs/latest.log").read_bytes() == b"log"
+    assert not list(tmp_path.glob(".rollback-*"))
+
+
+def test_manifest_alone_is_not_a_restorable_backup(tmp_path: Path) -> None:
+    path = tmp_path / "empty.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(MANIFEST, "{}")
+    with pytest.raises(ConflictError) as caught:
+        check_archive(path, file_sha256(path))
+    assert caught.value.code == "backup_corrupted"
+
+
+@pytest.mark.parametrize("already_moved", [False, True])
+def test_ambiguous_legacy_swap_keeps_both_folders(tmp_path: Path, already_moved: bool) -> None:
+    original = tmp_path / ".trash-old"
+    stage = tmp_path / ".restore-new"
+    _tree(original, {"world/level.dat": b"old"})
+    _tree(stage, {"world/level.dat": b"new"})
+    if already_moved:
+        pending = tmp_path / ".recovery-pending"
+        pending.mkdir()
+        rename_with_retry(stage, pending / stage.name)
+
+    cleanup(tmp_path)
+    cleanup(tmp_path)
+    [recovered] = tmp_path.glob(".recovery-*")
+    assert (recovered / original.name / "world/level.dat").read_bytes() == b"old"
+    assert (recovered / stage.name / "world/level.dat").read_bytes() == b"new"

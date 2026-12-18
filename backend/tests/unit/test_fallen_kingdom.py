@@ -65,6 +65,7 @@ class FakeBackups:
             None if self.phase is BackupPhase.DONE else "backup_failed",
             None if self.phase is BackupPhase.DONE else "Disque plein.",
             datetime(2026, 12, 14, tzinfo=UTC),
+            job_id=backup_id or "pending",
         )
 
     def start(self, server: Server, kind: BackupKind, label: str | None, **_: Any) -> BackupJob:
@@ -372,6 +373,18 @@ def test_start_makes_pregame_backup_first(game: Game) -> None:
     with pytest.raises(ConflictError) as raised:
         game.service.game(server_id, "start")
     assert raised.value.code == "game_started"
+
+
+def test_start_never_picks_up_an_unrelated_backup(game: Game) -> None:
+    server_id = game.server()
+    game.run(server_id)
+    game.service.run_later = game.later.append
+    game.service.game(server_id, "start")
+    game.backups.made.append("d" * 32)
+    game.later.pop()()
+    assert game.sent == ["<backup Avant la partie>"]
+    assert game.row(server_id).pregame_backup_id is None
+    assert game.service.view(server_id).launch_error == "pregame_backup_failed"
 
 
 def test_state_read_from_the_plugin_save_file(game: Game) -> None:

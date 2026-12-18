@@ -97,6 +97,7 @@ class BackupJob:
     error_code: str | None
     error_message: str | None
     started_at: datetime
+    job_id: str  # stable across progress updates, unique even for the same server
 
     @property
     def finished(self) -> bool:
@@ -364,6 +365,7 @@ class BackupManager:
             error_code=None,
             error_message=None,
             started_at=utc_now(),
+            job_id=uuid.uuid4().hex,
         )
         self._jobs[server_id] = job
         self._cancel[server_id] = threading.Event()
@@ -422,12 +424,12 @@ class BackupManager:
                 cancel=cancel,
                 progress=lambda done: self._update(server_id, done_bytes=done),
             )
-            swap(server_dir, staging)
-            update_properties(server_dir, request.properties)
+            update_properties(staging, request.properties, remove={"management-server-secret"})
             if request.eula_accepted:
-                write_eula(server_dir)
+                write_eula(staging)
             else:  # never accepted through a restore
-                (server_dir / EULA_FILE).unlink(missing_ok=True)
+                (staging / EULA_FILE).unlink(missing_ok=True)
+            swap(server_dir, staging)
             self._record(
                 server_id,
                 EventLevel.WARNING,
@@ -486,6 +488,8 @@ class BackupManager:
     def _archive(self, request: _Request, cancel: threading.Event) -> Backup:
         server_id = request.server_id
         files = source_files(self.layout.server_dir(server_id))
+        if not any(file.name.casefold() == "server.properties" for file in files):
+            raise ConflictError("backup_source_unreadable", "Missing server.properties.")
         total = sum(file.size for file in files)
         self._update(server_id, phase=BackupPhase.ARCHIVING, total_bytes=total)
         directory = self.directory(server_id)

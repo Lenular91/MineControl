@@ -42,6 +42,9 @@ const SERVER = {
 };
 
 interface FriendsBody {
+  whitelist_enabled: boolean;
+  whitelist_empty: boolean | null;
+  allow_public: boolean;
   open_to_friends: boolean;
   state: string;
   address: string | null;
@@ -51,6 +54,9 @@ interface FriendsBody {
 }
 
 const CLOSED: FriendsBody = {
+  whitelist_enabled: true,
+  whitelist_empty: false,
+  allow_public: false,
   open_to_friends: false,
   state: "closed",
   address: null,
@@ -118,8 +124,8 @@ test("closed, then opened with the address to copy", async ({ page, context }) =
   await page.goto(`/servers/${ID}`);
 
   const friends = card(page);
-  await expect(friends.getByText("Fermé : seuls les appareils de votre réseau")).toBeVisible();
-  await friends.getByRole("checkbox", { name: /Ouvert aux amis/ }).check();
+  await expect(friends.getByText("MineControl ne demande aucune ouverture")).toBeVisible();
+  await friends.getByRole("checkbox", { name: /Ouvrir sur Internet/ }).check();
 
   await expect(friends.getByText("Ouverture du port sur la box…")).toBeVisible();
   await expect(friends.getByText("86.1.2.3", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -189,4 +195,122 @@ test("firewall button hidden from remote access", async ({ page }) => {
 
   await expect(card(page).getByText("86.1.2.3", { exact: true })).toBeVisible();
   await expect(card(page).getByRole("button", { name: "Autoriser dans le pare-feu Windows" })).toHaveCount(0);
+});
+
+test("a server without a whitelist needs explicit public consent", async ({ page }) => {
+  const { puts } = await mockBackend(page, { friends: [{ ...CLOSED, whitelist_enabled: false }] });
+  await page.goto(`/servers/${ID}`);
+  const control = card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ });
+  await control.click();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  expect(puts).toEqual([]);
+  await expect(control).not.toBeChecked();
+  await control.click();
+  await page.getByRole("button", { name: "Autoriser l’accès public" }).click();
+  await expect.poll(() => puts).toEqual([{ open: true, allow_public: true }]);
+});
+
+test("a failed port closure is visible even with opening disabled", async ({ page }) => {
+  const warning = "Fermeture du port 25565 non confirmée. Vérifiez la box.";
+  await mockBackend(page, {
+    friends: [{ ...CLOSED, state: "failed", error_code: "upnp_close_failed", error_message: warning }],
+  });
+  await page.goto(`/servers/${ID}`);
+  await expect(card(page).getByRole("alert")).toHaveText(warning);
+});
+
+test("whitelist changes refresh the friends card without reloading the page", async ({ page }) => {
+  const { puts } = await mockBackend(page, { friends: [CLOSED] });
+  let enabled = true;
+  let listed = false;
+  let reads = 0;
+  const players = () => ({
+    server_id: ID, running: true, online: null, whitelist_enabled: enabled,
+    whitelist: listed ? [{ name: "Alex", uuid: null }] : [],
+    operators: [], banned_players: [], banned_ips: [], unreadable: [],
+  });
+  await page.route(`**/api/v1/servers/${ID}/friends`, (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    reads += 1;
+    return route.fulfill({ json: { ...CLOSED, whitelist_enabled: enabled, whitelist_empty: enabled ? !listed : null } });
+  });
+  await page.route(`**/api/v1/servers/${ID}/players`, (route) => route.fulfill({ json: players() }));
+  await page.route(`**/api/v1/servers/${ID}/players/actions`, (route) => {
+    const { action } = route.request().postDataJSON() as { action: string };
+    if (action === "whitelist_off") enabled = false;
+    if (action === "whitelist_on") enabled = true;
+    if (action === "whitelist_add") listed = true;
+    return route.fulfill({ json: { command: action, applied: true, players: players() } });
+  });
+
+  await page.goto(`/servers/${ID}`);
+  const warning = card(page).getByText(/La liste blanche est vide/);
+  await expect(warning).toBeVisible();
+  await warning.getByRole("link", { name: "Joueurs" }).click();
+  const whitelist = page.getByRole("region", { name: "Whitelist" });
+  const control = card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ });
+
+  const before = reads;
+  await whitelist.getByRole("button", { name: "Désactiver" }).click();
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(warning).toHaveCount(0);
+  await control.click();
+  await expect(page.getByText("Ouvrir sans liste blanche ?")).toBeVisible();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  expect(puts).toEqual([]);
+
+  const after = reads;
+  await whitelist.getByRole("button", { name: "Activer" }).click();
+  await expect.poll(() => reads).toBeGreaterThan(after);
+  await expect(warning).toBeVisible();
+  await whitelist.getByPlaceholder("Nom du joueur").fill("Alex");
+  await whitelist.getByRole("button", { name: "Ajouter" }).click();
+  await expect(warning).toHaveCount(0);
+  await control.click();
+  await expect.poll(() => puts).toEqual([{ open: true }]);
+});
+
+test("a stale whitelist prompts for explicit consent after a refusal", async ({ page }) => {
+  const { puts } = await mockBackend(page, { friends: [CLOSED] });
+  let refused = false;
+  await page.route(`**/api/v1/servers/${ID}/friends`, (route) => {
+    if (!refused && route.request().method() === "PUT") {
+      refused = true;
+      puts.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 409, json: { error: { code: "whitelist_required", message: "x", details: [] } },
+      });
+    }
+    if (refused && route.request().method() === "GET") {
+      return route.fulfill({ json: { ...CLOSED, whitelist_enabled: false, whitelist_empty: null } });
+    }
+    return route.fallback();
+  });
+  await page.goto(`/servers/${ID}`);
+  const control = card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ });
+  await control.click();
+  await expect(page.getByText("Ouvrir sans liste blanche ?")).toBeVisible();
+  await expect(card(page).getByText("Réglage non enregistré")).toHaveCount(0);
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(control).not.toBeChecked();
+  await expect(card(page).getByText(/Pour jouer entre amis/)).toBeVisible();
+  expect(puts).toEqual([{ open: true }]);
+  await control.click();
+  await page.getByRole("button", { name: "Autoriser l’accès public" }).click();
+  await expect.poll(() => puts).toEqual([{ open: true }, { open: true, allow_public: true }]);
+});
+
+test("unrelated refusals do not offer public access or claim an unreadable list is empty", async ({ page }) => {
+  await mockBackend(page, { friends: [{ ...CLOSED, whitelist_empty: null }] });
+  await page.route(`**/api/v1/servers/${ID}/friends`, (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    return route.fulfill({
+      status: 409, json: { error: { code: "unrelated", message: "Impossible", details: [] } },
+    });
+  });
+  await page.goto(`/servers/${ID}`);
+  await card(page).getByRole("checkbox", { name: /Ouvrir sur Internet/ }).click();
+  await expect(card(page).getByText("Réglage non enregistré")).toBeVisible();
+  await expect(page.getByText("Ouvrir sans liste blanche ?")).toHaveCount(0);
+  await expect(card(page).getByText(/La liste blanche est vide/)).toHaveCount(0);
 });

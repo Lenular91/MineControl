@@ -11,6 +11,16 @@ const devPort = Number(process.env.MINECONTROL_DEV_FRONTEND_PORT ?? "5173");
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Cache the React runtime independently of changes to the dashboard.
+          groups: [{ name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

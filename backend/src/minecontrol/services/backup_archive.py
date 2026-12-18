@@ -14,14 +14,16 @@ name and renamed once complete, so a backup is either whole or absent.
 import hashlib
 import json
 import os
+import re
 import shutil
+import stat
 import threading
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
@@ -76,7 +78,15 @@ def _is_link(path: Path) -> bool:
 def source_files(directory: Path) -> list[SourceFile]:
     """The files to save, sorted by name; links and junctions are skipped."""
     files: list[SourceFile] = []
-    for root, dirs, names in os.walk(directory, followlinks=False):
+
+    def unreadable(error: OSError) -> Never:
+        raise ConflictError(
+            "backup_source_unreadable", "Cannot read the complete server folder."
+        ) from error
+
+    if not directory.is_dir() or _is_link(directory):
+        raise ConflictError("backup_source_unreadable", "The server folder is unavailable.")
+    for root, dirs, names in os.walk(directory, onerror=unreadable, followlinks=False):
         here = Path(root)
         top = here == directory
         dirs[:] = sorted(
@@ -91,14 +101,20 @@ def source_files(directory: Path) -> list[SourceFile]:
             if _is_link(path) or name.endswith(PARTIAL_SUFFIX):
                 continue
             try:
-                stat = path.stat()
-            except FileNotFoundError:
-                continue  # gone since the listing
+                details = path.stat()
+            except FileNotFoundError as exc:
+                raise ConflictError("server_files_changed", "A server file disappeared.") from exc
+            except OSError as exc:
+                unreadable(exc)
+            if not stat.S_ISREG(details.st_mode):
+                raise ConflictError("backup_source_unreadable", "Unexpected server file type.")
             files.append(
                 SourceFile(
-                    path, path.relative_to(directory).as_posix(), stat.st_size, stat.st_mtime
+                    path, path.relative_to(directory).as_posix(), details.st_size, details.st_mtime
                 )
             )
+    if not files:
+        raise ConflictError("backup_source_empty", "The server has no files to back up.")
     return sorted(files, key=lambda file: file.name)
 
 
@@ -155,6 +171,14 @@ def _add(
     read = 0
     try:
         with file.path.open("rb") as source, archive.open(info, "w", force_zip64=True) as sink:
+            if file.name.casefold() == "server.properties":
+                # This credential belongs to the source PC. MineControl rewrites it at launch.
+                for line in source:
+                    if cancel.is_set():
+                        raise BackupCancelledError
+                    if not re.match(rb"^\s*management-server-secret[\s:=]", line, re.I):
+                        sink.write(line)
+                    read += len(line)
             while chunk := source.read(CHUNK):
                 if cancel.is_set():
                     raise BackupCancelledError
@@ -172,6 +196,8 @@ def _add(
         ) from exc
     except OSError as exc:  # disk full, device error
         raise ConflictError("backup_write_failed", f"Could not write the backup: {exc}") from exc
+    if read != file.size:
+        raise ConflictError("server_files_changed", f"{file.name} changed during the backup.")
     return read
 
 

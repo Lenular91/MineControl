@@ -152,6 +152,12 @@ class RemoteAuth:
         )
         return found is not None
 
+    def remaining_seconds(self, token: str) -> float:
+        expires = self.session.scalar(
+            select(RemoteSession.expires_at).where(RemoteSession.token_hash == _token_hash(token))
+        )
+        return max(0.0, (expires - self.now()).total_seconds()) if expires else 0.0
+
     def close_session(self, token: str) -> None:
         self.session.execute(
             delete(RemoteSession).where(RemoteSession.token_hash == _token_hash(token))

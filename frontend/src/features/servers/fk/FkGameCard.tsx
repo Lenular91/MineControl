@@ -140,11 +140,16 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
         )}
 
         {prepare.data && (
+          <p className="text-sm text-muted-foreground">
+            Les coches confirment l’envoi des commandes. Vérifiez la réponse du plugin dans la console.
+          </p>
+        )}
+        {prepare.data && (
           <ul className="space-y-1 text-sm" aria-label="Préparation">
             {prepare.data.map((step) => (
               <li key={step.label} className="flex items-start gap-2">
                 {step.ok ? (
-                  <Check className="mt-0.5 size-4 text-success" aria-label="Fait" />
+                  <Check className="mt-0.5 size-4 text-success" aria-label="Envoyé" />
                 ) : (
                   <X className="mt-0.5 size-4 text-destructive" aria-label="Échec" />
                 )}
@@ -223,6 +228,9 @@ function liveHint(live: FkView["live"], running: boolean): string {
   if (live.read_at !== null) {
     const time = new Date(live.read_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     return `Jour enregistré par le plugin à ${time}, il l'enregistre toutes les 5 minutes.`;
+  }
+  if (live.phase === "started" && live.day === null) {
+    return "État estimé d’après la console et le délai de lancement. En attente de la sauvegarde du plugin.";
   }
   if (live.phase === "unknown") {
     return running ? "Le plugin n'a pas encore enregistré de partie." : "Le serveur est arrêté.";

@@ -5,6 +5,8 @@ rem Uses a separate data directory (%LOCALAPPDATA%\MineControl-dev) unless
 rem MINECONTROL_DATA_DIR is set.
 cd /d "%~dp0.."
 call scripts\check-tools.cmd || exit /b 1
+if not defined LOCALAPPDATA exit /b 1
+set "MINECONTROL_SOURCE_PROFILE=1"
 if not defined MINECONTROL_DATA_DIR set "MINECONTROL_DATA_DIR=%LOCALAPPDATA%\MineControl-dev"
 
 pushd backend

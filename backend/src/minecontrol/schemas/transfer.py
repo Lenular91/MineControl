@@ -10,6 +10,7 @@ from minecontrol.services.server_import import ImportJob, ImportPhase
 class ExportJobResponse(BaseModel):
     server_id: str
     phase: ExportPhase
+    world_only: bool
     done_bytes: int
     total_bytes: int
     file_name: str | None = Field(description="The file offered to download, once done")
@@ -22,6 +23,7 @@ class ExportJobResponse(BaseModel):
         return cls(
             server_id=job.server_id,
             phase=job.phase,
+            world_only=job.world_only,
             done_bytes=job.done_bytes,
             total_bytes=job.total_bytes,
             file_name=job.file_name,

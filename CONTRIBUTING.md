@@ -9,7 +9,8 @@ MineControl targets **Windows 11**. You need [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) and Node.js 24 (`winget install OpenJS.NodeJS.LTS`).
 
 ```bat
-start.cmd             :: build the interface and run MineControl
+scripts\preview.cmd   :: try the built interface with a separate data folder on port 8791
+start.cmd             :: browser preview, respects a custom data folder and port
 scripts\dev.cmd       :: backend with auto-reload + Vite dev server
 ```
 

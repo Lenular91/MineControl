@@ -23,6 +23,7 @@ import httpx2
 from minecontrol import __version__
 from minecontrol.core.paths import resolve_within
 from minecontrol.db.types import utc_now
+from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ServiceError, UnavailableError
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ class JsonCache:
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as file:
                 file.write(payload)
-            Path(temporary).replace(path)
+            rename_with_retry(Path(temporary), path, replace=True)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
@@ -144,7 +145,11 @@ class RemoteJson:
             logger.warning("Using cached %s: source unreachable", key)
             return CachedJson(cached[0], cached[1], stale=True)
 
-        self.cache.write(key, data, now)
+        try:
+            self.cache.write(key, data, now)
+        except OSError as exc:
+            # The verified download is still usable if Windows keeps the cache locked.
+            logger.warning("Could not cache %s (%s)", key, type(exc).__name__)
         return CachedJson(data, now, stale=False)
 
     def fetch(self, url: str, *, missing: ServiceError) -> Any:

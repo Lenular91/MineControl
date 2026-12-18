@@ -69,3 +69,19 @@ def test_settings_are_immutable() -> None:
 
     with pytest.raises(ValidationError):
         settings.port = 9000
+
+
+@pytest.mark.parametrize("suffix", ["MineControl", "minecontrol/servers", "preview/../MineControl"])
+def test_source_profile_refuses_installed_data_before_migration(
+    isolated_environment: Path, monkeypatch: pytest.MonkeyPatch, suffix: str
+) -> None:
+    monkeypatch.setenv("MINECONTROL_SOURCE_PROFILE", "1")
+    monkeypatch.setenv("MINECONTROL_DATA_DIR", str(isolated_environment / suffix))
+    with pytest.raises(ValidationError, match="version installée"):
+        Settings()
+    assert not (isolated_environment / "MineControl").exists()
+
+
+def test_source_profile_allows_separate_preview(isolated_environment: Path) -> None:
+    path = isolated_environment / "MineControl-preview"
+    assert Settings(source_profile=True, data_dir=path).data_dir == path.resolve()

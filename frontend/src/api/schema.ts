@@ -389,7 +389,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The exported .minecontrol.zip */
+        /** Download the personal server transfer or the map-only ZIP */
         get: operations["download_export_api_v1_servers__server_id__export_file_get"];
         put?: never;
         post?: never;
@@ -2637,6 +2637,8 @@ export interface components {
             /** Server Id */
             server_id: string;
             phase: components["schemas"]["ExportPhase"];
+            /** World Only */
+            world_only: boolean;
             /** Done Bytes */
             done_bytes: number;
             /** Total Bytes */
@@ -3028,6 +3030,11 @@ export interface components {
         FriendsRequest: {
             /** Open */
             open: boolean;
+            /**
+             * Allow Public
+             * @default false
+             */
+            allow_public: boolean;
         };
         /** FriendsResponse */
         FriendsResponse: {
@@ -3036,6 +3043,15 @@ export interface components {
              * @description The option: opened while the server runs
              */
             open_to_friends: boolean;
+            /** Whitelist Enabled */
+            whitelist_enabled: boolean;
+            /**
+             * Whitelist Empty
+             * @description Null when disabled or unreadable
+             */
+            whitelist_empty: boolean | null;
+            /** Allow Public */
+            allow_public: boolean;
             state: components["schemas"]["FriendsState"];
             /**
              * Address
@@ -3088,6 +3104,16 @@ export interface components {
              */
             uptime_seconds: number;
             database: components["schemas"]["DatabaseHealth"];
+            /**
+             * Source Profile
+             * @description Launched with the source profile safeguards
+             */
+            source_profile: boolean;
+            /**
+             * Recovery Folders
+             * @description Folders awaiting review, null if unreadable
+             */
+            recovery_folders: number | null;
         };
         /** ImportJobResponse */
         ImportJobResponse: {
@@ -6518,7 +6544,9 @@ export interface operations {
     };
     export_server_api_v1_servers__server_id__export_post: {
         parameters: {
-            query?: never;
+            query?: {
+                world_only?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Server id */
@@ -6595,7 +6623,9 @@ export interface operations {
     };
     download_export_api_v1_servers__server_id__export_file_get: {
         parameters: {
-            query?: never;
+            query?: {
+                world_only?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Server id */

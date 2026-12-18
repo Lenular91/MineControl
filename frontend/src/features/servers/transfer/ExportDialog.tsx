@@ -46,15 +46,20 @@ export function ExportDialog({ serverId, onClose }: { serverId: string; onClose:
           <p className="text-sm font-medium">Exporter ce serveur</p>
           <p className="text-sm text-muted-foreground">
             Le fichier contient le monde, les réglages, toutes les sauvegardes et l'historique des statistiques.
-            Importez-le ensuite dans MineControl sur un autre PC.
+            Gardez cet export privé. Les configurations et anciennes sauvegardes peuvent contenir des mots de passe et des clés d’API.
           </p>
         </div>
       </div>
 
+      <p className="text-sm text-muted-foreground">
+        Pour partager uniquement le terrain, exportez la carte. Le ZIP contient les régions et les données de niveau
+        des dimensions standard, sans les plugins, les listes de joueurs ni les sauvegardes. Les constructions,
+        les panneaux et la graine peuvent rester visibles. Ce ZIP ne se réimporte pas comme serveur complet.
+      </p>
       {active && <JobProgress job={job} />}
-      {job?.phase === "done" && (
+      {!start.isPending && job?.phase === "done" && (
         <p className="text-sm text-muted-foreground" role="status">
-          Fichier prêt : {job.file_name}. Il reste disponible 24 heures.
+          {job.world_only ? "Carte seule" : "Transfert privé"} · {job.file_name}. Disponible pendant 24 h au maximum.
         </p>
       )}
       {failed && <ErrorState title="Export impossible" error={failed} />}
@@ -64,12 +69,18 @@ export function ExportDialog({ serverId, onClose }: { serverId: string; onClose:
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Fermer
         </Button>
-        {job?.phase === "done" && (
+        {!start.isPending && job?.phase === "done" && (
           <Button asChild size="sm">
-            <a href={exportFileUrl(serverId)} download>
+            <a href={exportFileUrl(serverId, job.world_only)} download>
               <Download />
-              Télécharger le fichier
+              {job.world_only ? "Télécharger la carte" : "Télécharger le transfert privé"}
             </a>
+          </Button>
+        )}
+        {!active && (
+          <Button type="button" size="sm" variant="outline" disabled={start.isPending || current.isPending}
+            onClick={() => { start.mutate(true); }}>
+            Exporter la carte seule
           </Button>
         )}
         {!active && (
@@ -79,10 +90,10 @@ export function ExportDialog({ serverId, onClose }: { serverId: string; onClose:
             variant={job?.phase === "done" ? "outline" : "default"}
             disabled={start.isPending || current.isPending}
             onClick={() => {
-              start.mutate();
+              start.mutate(false);
             }}
           >
-            {job?.phase === "done" ? "Exporter à nouveau" : "Exporter le serveur"}
+            Exporter le serveur
           </Button>
         )}
       </div>

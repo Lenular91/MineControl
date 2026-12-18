@@ -101,3 +101,20 @@ def test_cpu_usage_is_measured_since_previous_snapshot_across_threads(
 
     assert first.cpu.usage_percent == 20.0  # 20 busy out of 100 elapsed
     assert second.cpu.usage_percent == 0.0  # no time elapsed: nothing to measure
+
+
+def test_unresolved_recovery_folders_stay_visible_until_reviewed(
+    client: TestClient, settings: Settings
+) -> None:
+    servers = settings.data_dir / "servers"
+    recovered = servers / (".recovery-" + "a" * 32)
+    recovered.mkdir()
+    (servers / ".recovery-unrelated").mkdir()
+    (servers / (".recovery-" + "c" * 32)).touch()
+    for _ in range(2):
+        body = client.get("/api/v1/health").json()
+        assert body["recovery_folders"] == 1
+        assert body["source_profile"] is False
+        assert str(servers) not in str(body)
+    recovered.rename(servers / "reviewed")
+    assert client.get("/api/v1/health").json()["recovery_folders"] == 0
