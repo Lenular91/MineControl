@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePreferences } from "@/features/preferences/preferences";
 import { TAB_PARAM } from "@/features/servers/serverTabs";
 
 /** What to do about each failure the box can give (ADR 0032). */
@@ -34,10 +35,11 @@ const HELP: Record<string, string> = {
 };
 
 function CopyAddress({ address }: { address: string }) {
+  const { prefs } = usePreferences();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-md border bg-background/60 p-2">
-      <code className="min-w-0 flex-1 font-mono text-sm break-all text-foreground">{address}</code>
+      <code className="min-w-0 flex-1 font-mono text-sm break-all text-foreground">{prefs.hideAddress ? "Adresse masquée" : address}</code>
       <Button
         type="button"
         variant="ghost"

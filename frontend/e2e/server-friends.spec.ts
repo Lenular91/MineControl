@@ -314,3 +314,18 @@ test("unrelated refusals do not offer public access or claim an unreadable list 
   await expect(page.getByText("Ouvrir sans liste blanche ?")).toHaveCount(0);
   await expect(card(page).getByText(/La liste blanche est vide/)).toHaveCount(0);
 });
+
+test("a hidden public address remains copyable without changing access", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const address = "203.0.113.42";
+  const { puts } = await mockBackend(page, { friends: [{ ...OPEN, address }] });
+  await page.goto("/settings?section=privacy");
+  await page.getByRole("switch", { name: "Masquer l’adresse publique" }).click();
+  await page.goto("/servers/" + ID);
+  await expect(card(page).getByText("Adresse masquée")).toBeVisible();
+  await expect(card(page)).not.toContainText(address);
+  await card(page).getByRole("button", { name: "Copier" }).click();
+  await expect(card(page).getByText("Copié")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+  expect(puts).toEqual([]);
+});

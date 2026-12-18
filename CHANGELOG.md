@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Application settings for four illustrated themes, eight accent colors,
+  interface size and density, a collapsible menu and reduced motion.
+  Customize dashboard sections and console readability, or hide the public
+  game address and storage path when sharing the screen. Preferences stay
+  in the current browser profile.
+
 - **Fallen Kingdom**: a third way to create a server. Paper with the
   FallenKingdom plugin from Modrinth, three combat choices (recent, recent
   with the 1.8 combat for everyone through OldCombatMechanics, or 1.8.8),

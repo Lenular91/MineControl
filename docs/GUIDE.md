@@ -18,6 +18,36 @@ et sauvegardes restent dans `%LOCALAPPDATA%\MineControl` : une mise à jour ne
 les touche pas, et la désinstallation les garde sauf si vous demandez de les
 effacer.
 
+## Personnaliser MineControl
+
+Ouvrez **Paramètres** dans le menu principal. Les modifications s’appliquent
+immédiatement. **Réinitialiser** demande confirmation avant de restaurer les
+quatre onglets. Les réglages de chaque serveur restent dans son onglet
+**Réglages**.
+
+- **Apparence** propose quatre paysages. Choisissez Obsidienne pour un fond
+  noir. La baguette associe la couleur d’accent au thème. Si vous choisissez
+  une des huit couleurs, elle reste la même quand vous changez de thème.
+  Vous pouvez aussi ajuster la taille, les espacements et les coins des cartes,
+  utiliser la pleine largeur ou réduire le menu à ses icônes sur ordinateur.
+  MineControl respecte la réduction des animations demandée par le système.
+- **Tableau de bord** permet de retirer la bannière, de mettre les mesures
+  de la machine en premier et de choisir les blocs visibles. Les serveurs et
+  les alertes de récupération restent affichés. **Personnaliser** ouvre cet
+  onglet directement depuis le tableau de bord.
+- **Console** affiche des exemples pour choisir la taille du texte,
+  l’interligne et le retour à la ligne. Le réglage vaut pour tous les serveurs.
+- **Confidentialité** permet de masquer l’adresse publique dans la carte
+  **Jouer avec des amis** et le chemin du disque sur le tableau de bord.
+  **Copier** place l’adresse réelle dans le presse-papiers. Vérifiez le
+  contenu de la console et des journaux avant de partager votre écran.
+
+La fenêtre Windows, les navigateurs et le téléphone conservent chacun leurs
+préférences. Les onglets d’un même navigateur ouverts à la même adresse
+se synchronisent. Si le stockage local est bloqué, un message signale que
+les choix disparaîtront au rechargement. L’aperçu utilise une adresse
+distincte de la version installée.
+
 ## Créer un serveur
 
 « Serveurs » puis « Nouveau serveur » :

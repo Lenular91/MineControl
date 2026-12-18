@@ -336,3 +336,18 @@ test("no command can be typed while the server is stopped", async ({ page }) => 
   await expect(page.getByText("Démarrez le serveur pour lui envoyer des commandes.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Envoyer", exact: true })).toBeDisabled();
 });
+
+test("the console uses the preview size, spacing and wrapping settings", async ({ page }) => {
+  await mockBackend(page, (ws) => { snapshot(ws, ["[12:00] " + "abc".repeat(300)]); });
+  await page.goto("/settings?section=console");
+  await page.getByText("16 px", { exact: true }).click();
+  await page.getByText("Aéré", { exact: true }).click();
+  await page.getByRole("switch", { name: "Retour à la ligne automatique" }).click();
+  await page.goto("/servers/" + ID);
+  const line = output(page).locator("[data-level=info]");
+  await expect(line).toHaveCSS("font-size", "16px");
+  await expect(line).toHaveCSS("line-height", "32px");
+  await expect(line).toHaveCSS("white-space", "pre");
+  expect(await output(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

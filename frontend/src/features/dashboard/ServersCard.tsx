@@ -28,15 +28,13 @@ function Figure({ icon: Icon, label, value, note }: { icon: LucideIcon; label: s
 }
 
 function Figures({ totals }: { totals: ServerTotals }) {
-  const idle = totals.active === 0;
+  if (totals.active === 0) return null;
   const unmeasured = totals.active - totals.measured;
-  const measureNote = idle
-    ? "Aucun serveur en marche."
-    : unmeasured > 0
-      ? `${String(unmeasured)} pas encore mesuré${unmeasured > 1 ? "s" : ""}.`
-      : undefined;
+  const measureNote = unmeasured > 0
+    ? `${String(unmeasured)} pas encore mesuré${unmeasured > 1 ? "s" : ""}.`
+    : undefined;
   let playersNote: ReactNode = measureNote;
-  if (!idle && totals.playersUnknown > 0) {
+  if (totals.playersUnknown > 0) {
     playersNote = `Inconnu pour ${String(totals.playersUnknown)} serveur${totals.playersUnknown > 1 ? "s" : ""}.`;
   } else if (totals.playersEstimated) {
     playersNote = (
@@ -47,9 +45,9 @@ function Figures({ totals }: { totals: ServerTotals }) {
   }
   return (
     <dl className="grid grid-cols-3 gap-4">
-      <Figure icon={Users} label="Joueurs" value={idle ? "—" : String(totals.players)} note={playersNote} />
-      <Figure icon={Cpu} label="Processeur" value={idle ? "—" : formatPercent(Math.round(totals.cpuPercent * 10) / 10)} note={measureNote} />
-      <Figure icon={MemoryStick} label="Mémoire" value={idle ? "—" : formatBytes(totals.memoryBytes)} note={measureNote} />
+      <Figure icon={Users} label="Joueurs" value={String(totals.players)} note={playersNote} />
+      <Figure icon={Cpu} label="Processeur" value={formatPercent(Math.round(totals.cpuPercent * 10) / 10)} note={measureNote} />
+      <Figure icon={MemoryStick} label="Mémoire" value={formatBytes(totals.memoryBytes)} note={measureNote} />
     </dl>
   );
 }
@@ -69,10 +67,10 @@ function usage(server: ServerItem): string | null {
 
 function Instances({ servers }: { servers: ServerItem[] }) {
   return (
-    <ul className="divide-y" aria-label="État des serveurs">
+    <ul className="divide-y border-t pt-3" aria-label="État des serveurs">
       {servers.map((server) => (
         <li key={server.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-          <ServerLogo server={server} className="size-6" />
+          <ServerLogo server={server} className="size-8" />
           <div className="min-w-0 flex-1">
             <Link
               to={`/servers/${server.id}`}
@@ -134,7 +132,7 @@ export function ServersCard() {
   }
 
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0 gap-4">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2">
           <Server className="size-4 text-primary" aria-hidden />

@@ -1,57 +1,92 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* MineControl is dark only: anthracite and black surfaces, purple accents. */
 @custom-variant dark (&:is(.dark *));
 
+/* Dark surfaces and accent colors are independent. The four scenes are local. */
 :root {
   color-scheme: dark;
-  --radius: 0.625rem;
+  --radius: 0.675rem;
+  --background: oklch(0.157 0.013 287);
+  --foreground: oklch(0.97 0.005 285);
+  --card: oklch(0.205 0.014 287);
+  --card-foreground: oklch(0.97 0.005 285);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.75 0.15 295);
+  --primary-foreground: oklch(0.99 0.005 290);
+  --primary-strong: oklch(0.525 0.208 293);
+  --secondary: oklch(0.28 0.012 285);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.25 0.01 285);
+  --muted-foreground: oklch(0.74 0.014 283);
+  --accent: oklch(0.295 0.026 285);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.68 0.205 25);
+  --success: oklch(0.76 0.157 155);
+  --warning: oklch(0.82 0.15 80);
+  --console: oklch(0.11 0.005 285);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --input-border: oklch(1 0 0 / 39%);
+  --ring: var(--primary);
 
-  --background: oklch(0.16 0.005 285); /* near-black anthracite */
-  --foreground: oklch(0.96 0.005 285);
-  --card: oklch(0.2 0.006 285);
-  --card-foreground: oklch(0.96 0.005 285);
-  --popover: oklch(0.2 0.006 285);
-  --popover-foreground: oklch(0.96 0.005 285);
-  --primary: oklch(0.62 0.2 293); /* violet */
-  --primary-foreground: oklch(0.98 0.01 293);
-  /* A filled violet under text (buttons, badges): darker than --primary so
-     that its text reaches 4.5:1. --primary stays for violet text, links and
-     the focus ring, where it is the lighter one that reaches 4.5:1. */
-  --primary-strong: oklch(0.55 0.2 293);
-  --secondary: oklch(0.26 0.008 285);
-  --secondary-foreground: oklch(0.96 0.005 285);
-  --muted: oklch(0.24 0.007 285);
-  --muted-foreground: oklch(0.7 0.015 285);
-  --accent: oklch(0.28 0.04 293);
-  --accent-foreground: oklch(0.96 0.005 285);
-  --destructive: oklch(0.67 0.21 25);
-  --success: oklch(0.72 0.17 150);
-  --warning: oklch(0.8 0.15 80);
-  --console: oklch(0.11 0.004 285); /* terminal output, darker than cards */
-
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%); /* fills of fields and outline buttons */
-  --input-border: oklch(1 0 0 / 35%); /* a field's outline: 3:1 on cards and page */
-  --ring: oklch(0.62 0.2 293);
-
-  /* Categorical chart series, in this fixed order. Validated against the card
-     surface (dataviz validate_palette.js, dark): lightness band, CVD separation,
-     contrast. Add a series only after re-running the validator. Status colors
-     (success/warning/destructive) are never used as series colors. */
-  --chart-1: oklch(0.62 0.2 293); /* violet */
-  --chart-2: oklch(0.68 0.13 200); /* teal */
-
-  --sidebar: oklch(0.13 0.004 285);
-  --sidebar-foreground: oklch(0.9 0.005 285);
-  --sidebar-primary: oklch(0.62 0.2 293);
-  --sidebar-primary-foreground: oklch(0.98 0.01 293);
-  --sidebar-accent: oklch(0.22 0.02 293);
-  --sidebar-accent-foreground: oklch(0.96 0.005 285);
-  --sidebar-border: oklch(1 0 0 / 7%);
-  --sidebar-ring: oklch(0.62 0.2 293);
+  /* Keep chart series distinct from each other regardless of the accent. */
+  --chart-1: oklch(0.72 0.175 293);
+  --chart-2: oklch(0.75 0.13 200);
+  --sidebar: oklch(0.136 0.012 287);
+  --sidebar-foreground: oklch(0.915 0.005 285);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.25 0.012 285);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: var(--ring);
 }
+
+:root[data-theme="aurora"] {
+  --background: oklch(0.16 0.016 226);
+  --card: oklch(0.21 0.02 225);
+  --muted: oklch(0.255 0.023 225);
+  --sidebar: oklch(0.135 0.017 225);
+  --sidebar-accent: oklch(0.25 0.02 225);
+  --secondary: oklch(0.28 0.024 225);
+  --accent: oklch(0.29 0.032 222);
+}
+:root[data-theme="sakura"] {
+  --background: oklch(0.16 0.015 345);
+  --card: oklch(0.208 0.019 345);
+  --muted: oklch(0.25 0.023 345);
+  --sidebar: oklch(0.14 0.015 345);
+  --sidebar-accent: oklch(0.25 0.023 345);
+  --secondary: oklch(0.28 0.023 345);
+  --accent: oklch(0.29 0.031 345);
+}
+:root[data-theme="obsidian"] {
+  --background: oklch(0 0 0);
+  --sidebar: oklch(0 0 0);
+  --card: oklch(0.158 0.003 260);
+  --muted: oklch(0.23 0.003 260);
+  --sidebar-accent: oklch(0.245 0.003 260);
+  --secondary: oklch(0.27 0.004 260);
+  --accent: oklch(0.29 0.004 260);
+  --border: oklch(1 0 0 / 15%);
+  --console: oklch(0 0 0);
+}
+
+/* Also used on the swatches. Strong is the darker fill behind white text. */
+[data-accent="violet"] { --primary: oklch(0.75 0.15 295); --primary-strong: oklch(0.525 0.208 293); }
+[data-accent="blue"]   { --primary: oklch(0.755 0.143 255); --primary-strong: oklch(0.50 0.17 257); }
+[data-accent="cyan"]   { --primary: oklch(0.8 0.13 210); --primary-strong: oklch(0.492 0.093 225); }
+[data-accent="mint"]   { --primary: oklch(0.8 0.14 166); --primary-strong: oklch(0.482 0.104 166); }
+[data-accent="honey"]  { --primary: oklch(0.84 0.148 82); --primary-strong: oklch(0.488 0.117 61); }
+[data-accent="coral"]  { --primary: oklch(0.765 0.148 38); --primary-strong: oklch(0.51 0.166 33); }
+[data-accent="pink"]   { --primary: oklch(0.765 0.163 350); --primary-strong: oklch(0.52 0.185 350); }
+[data-accent="silver"] { --primary: oklch(0.89 0.021 255); --primary-strong: oklch(0.497 0.042 259); }
+
+:root[data-corners="square"] { --radius: 0.25rem; }
+:root[data-corners="round"] { --radius: 1.05rem; }
+:root[data-density="compact"] { --spacing: 0.2125rem; }
 
 @theme inline {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -96,8 +131,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Subtle neon: a soft violet glow for focus and highlighted elements only. */
-  --shadow-glow: 0 0 0 1px oklch(0.62 0.2 293 / 35%), 0 0 18px oklch(0.62 0.2 293 / 18%);
+  /* Subtle neon: a soft glow for focus and highlighted elements only. */
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 23%, transparent), 0 0 20px color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 @layer base {
@@ -123,10 +158,26 @@
       scroll-behavior: auto !important;
     }
   }
+  :root[data-motion="reduce"] *,
+  :root[data-motion="reduce"] ::before,
+  :root[data-motion="reduce"] ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    /* One faint violet light from the top: the only background decoration. */
-    background-image: radial-gradient(70rem 24rem at 60% -8rem, oklch(0.62 0.2 293 / 7%), transparent);
+  }
+  :root:not([data-theme="obsidian"]) body {
+    background-image: radial-gradient(65rem 25rem at 65% -10rem, color-mix(in srgb, var(--primary) 7%, transparent), transparent);
     background-attachment: fixed;
   }
+}
+
+.mc-log {
+  font-size: var(--log-size);
+  line-height: var(--log-height);
+  white-space: var(--log-wrap);
+  overflow-wrap: anywhere;
 }

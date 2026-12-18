@@ -83,10 +83,12 @@ function EventsBody() {
 
 export function RecentEvents() {
   return (
-    <Card>
+    <Card className="min-w-0 gap-4">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Événements récents</CardTitle>
-        <ScrollText className="size-4 text-primary" aria-hidden />
+        <CardTitle className="flex items-center gap-2">
+          <ScrollText className="size-4 text-primary" aria-hidden />
+          Événements récents
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <EventsBody />

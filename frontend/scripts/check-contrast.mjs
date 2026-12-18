@@ -7,11 +7,24 @@
 import fs from "node:fs";
 const here = new URL(".", import.meta.url);
 const css = fs.readFileSync(new URL("../src/index.css", here), "utf8");
-const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
+const rules = new Map(
+  [...css.matchAll(/(:root|(?::root)?\[data-(?:theme|accent)="[a-z]+"\])\s*\{([^}]+)\}/g)]
+    .map(([, selector, body]) => [selector, body]),
+);
 const vars = {};
-for (const m of root.matchAll(/--([\w-]+):\s*oklch\(([^)]+)\)/g)) {
-  const [l, c, h, , a] = m[2].replace("/", " / ").split(/\s+/).filter(Boolean);
-  vars[m[1]] = { l: +l, c: +c, h: +h, a: a ? parseFloat(a) / (a.endsWith("%") ? 100 : 1) : 1 };
+function readPalette(...selectors) {
+  const aliases = new Map();
+  for (const selector of selectors) {
+    for (const [, name, value, alias] of rules.get(selector).matchAll(/--([\w-]+):\s*(?:oklch\(([^)]+)\)|var\(--([\w-]+)\))/g)) {
+      if (alias) {
+        aliases.set(name, alias);
+        continue;
+      }
+      const [l, c, h, , a] = value.replace("/", " / ").split(/\s+/).filter(Boolean);
+      vars[name] = { l: +l, c: +c, h: +h, a: a ? parseFloat(a) / (a.endsWith("%") ? 100 : 1) : 1 };
+    }
+  }
+  for (const [name, alias] of aliases) vars[name] = vars[alias];
 }
 function oklchToLinear({ l, c, h }) {
   const hr = (h * Math.PI) / 180, A = c * Math.cos(hr), B = c * Math.sin(hr);
@@ -44,12 +57,20 @@ function ratio(fg, bgStack) {
   return (a + 0.05) / (b + 0.05);
 }
 const PAIRS = JSON.parse(fs.readFileSync(new URL("contrast-pairs.json", here), "utf8"));
+const themes = [...rules.keys()].filter((name) => name.startsWith(":root"));
+const accents = [...rules.keys()].filter((name) => name.startsWith("[data-accent"));
+if (themes.length < 4 || accents.length < 8) throw new Error("Missing theme or accent rules");
 let failed = 0;
-for (const [use, fg, bg, min] of PAIRS) {
-  const r = ratio(fg, bg);
-  const ok = r >= min;
-  if (!ok) failed++;
-  console.log(`${ok ? "OK  " : "FAIL"} ${r.toFixed(2).padStart(5)} (≥${min})  ${use}  [${fg} sur ${bg.join(" + ")}]`);
+for (const theme of themes) {
+  for (const accent of accents) {
+    readPalette(":root", theme, accent);
+    for (const [use, fg, bg, min] of PAIRS) {
+      const r = ratio(fg, bg);
+      if (r >= min) continue;
+      failed++;
+      console.error("FAIL", theme, accent, use, r.toFixed(2), "<", min);
+    }
+  }
 }
-console.log(failed ? `${failed} pair(s) below the minimum` : `${PAIRS.length} pairs, all at or above the minimum`);
+console.log(themes.length, "themes x", accents.length, "accents x", PAIRS.length, "pairs,", failed, "failures");
 process.exitCode = failed ? 1 : 0;

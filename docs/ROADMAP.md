@@ -245,6 +245,12 @@
   - [x] Charger les pages et les onglets à la demande et clarifier les mesures de mémoire
   - [x] Isoler les lanceurs, signaler les récupérations et réserver la CI automatique à `main` et aux pull requests
   - [ ] Valider les tests natifs sur Windows avec accès aux jonctions, au registre et à la table TCP
-  - [ ] Essayer un monde de test sur deux PC, avec une box UPnP et un client Tailscale
+  - [x] Valider l’ouverture et la fermeture du port sur la Freebox
+  - [ ] Essayer un monde de test sur deux PC et la révocation de la console sur un client Tailscale
+- [x] **Phase 36 - Personnalisation** (branche `phase-36/personnalisation`) ([ADR 0044](adr/0044-personnalisation.md))
+  - [x] Paramètres locaux, synchronisation entre onglets et réinitialisation
+  - [x] Thèmes illustrés, accents, taille, densité et menu réductible
+  - [x] Disposition du tableau de bord, lecture de la console et masquage pour le partage d’écran
+  - [x] Contraste des combinaisons et tests Playwright sur ordinateur et écran étroit
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13

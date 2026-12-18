@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { CommandInput } from "@/features/servers/console/CommandInput";
 import type { LineLevel, ShownLine } from "@/features/servers/console/consoleState";
 import { useServerConsole, type Connection } from "@/features/servers/console/useServerConsole";
-import { cn } from "@/lib/utils";
+import { usePreferences } from "@/features/preferences/preferences";
 
 /** Closer than this to the bottom counts as "at the bottom": the view follows new lines. */
 const BOTTOM_SLACK_PX = 24;
@@ -80,6 +80,7 @@ function SourceNote({ source, live, empty }: { source: string; live: boolean; em
 
 /** The live output of a server: follows new lines unless the user scrolled up. */
 export function ServerConsole({ server }: { server: ServerItem }) {
+  const { prefs } = usePreferences();
   const { console, connection } = useServerConsole(server.id);
   const [search, setSearch] = useState("");
   const [follow, setFollow] = useState(true);
@@ -97,7 +98,7 @@ export function ServerConsole({ server }: { server: ServerItem }) {
   useLayoutEffect(() => {
     const element = view.current;
     if (element && follow) element.scrollTop = element.scrollHeight;
-  }, [lines, follow]);
+  }, [lines, follow, prefs]);
 
   const onScroll = () => {
     const element = view.current;
@@ -162,7 +163,7 @@ export function ServerConsole({ server }: { server: ServerItem }) {
           aria-live="off"
           aria-label="Sortie du serveur"
           tabIndex={0}
-          className="h-[60vh] min-h-72 overflow-y-auto rounded-lg border bg-console p-3 font-mono text-xs leading-5 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+          className="h-[60vh] min-h-72 mc-log overflow-auto rounded-lg border bg-console p-3 font-mono focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
         >
           {placeholder ? (
             <p className="text-muted-foreground">{placeholder}</p>
@@ -171,7 +172,7 @@ export function ServerConsole({ server }: { server: ServerItem }) {
               <div
                 key={line.key}
                 data-level={line.level}
-                className={cn("whitespace-pre-wrap wrap-anywhere", LEVEL_CLASSES[line.level])}
+                className={LEVEL_CLASSES[line.level]}
               >
                 <Highlighted text={line.text} query={query} />
               </div>

@@ -2,6 +2,7 @@ import { Server } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { MOTD_LINES, MOTD_WIDTH, charWidth, parseMotdLine, type MotdSegment } from "@/lib/motd";
+import { useReducedMotion } from "@/features/preferences/preferences";
 import { cn } from "@/lib/utils";
 
 const SCRAMBLE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -13,11 +14,6 @@ for (const character of SCRAMBLE) {
 }
 /** Screen pixels per pixel of Minecraft's font: the list is 270 wide, shown 540. */
 const SCALE = 2;
-
-function useReducedMotion(): boolean {
-  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  return reduced;
-}
 
 /** « &k »: characters that keep changing, still when animations are reduced. */
 function useScrambled(text: string, active: boolean): string {

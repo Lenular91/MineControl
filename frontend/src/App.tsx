@@ -10,6 +10,9 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { RemoteGate } from "@/features/remote/RemoteGate";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
+const PreferencesPage = lazy(async () => ({
+  default: (await import("@/features/preferences/PreferencesPage")).PreferencesPage,
+}));
 const VersionsPage = lazy(async () => ({
   default: (await import("@/features/catalog/VersionsPage")).VersionsPage,
 }));
@@ -61,6 +64,7 @@ const router = createBrowserRouter([
       { path: "servers/:serverId", element: <ServerPage /> },
       { path: "versions", element: <VersionsPage /> },
       { path: "java", element: <JavaPage /> },
+      { path: "settings", element: <PreferencesPage /> },
       { path: "remote", element: <RemoteAccessPage /> },
       // The design reference exists in development only: left out of the build.
       ...(import.meta.env.DEV
