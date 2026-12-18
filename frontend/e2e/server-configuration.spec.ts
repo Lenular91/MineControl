@@ -112,7 +112,10 @@ test("a stopped server's memory and port are changed, and only what changed is s
 
   await expect(configuration.getByRole("status")).toContainText("Configuration enregistrée");
   expect(mocks.patches).toEqual([{ memory_max_mb: 4096, port: 25570 }]);
-  await expect(page.getByText("Vanilla 26.3 · port 25570")).toBeVisible();
+  const header = page.getByRole("article", { name: "Serveur Survie" });
+  await expect(header.getByText("Vanilla 26.3", { exact: true })).toBeVisible();
+  await expect(header.getByText("Port 25570", { exact: true })).toBeVisible();
+  await expect(header.getByText("Port 25565", { exact: true })).toHaveCount(0);
   await expect(configuration.getByLabel("Mémoire maximale (Mo)")).toHaveValue("4096");
 });
 

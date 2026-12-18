@@ -1,8 +1,7 @@
-import { ArrowLeft, ServerOff } from "lucide-react";
+import { ArrowLeft, ArrowDown, ServerOff } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
-import { PageHeader } from "@/components/layout/PageHeader";
 import { useServers, type ServerItem } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -10,15 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
-import { ServerCard } from "@/features/servers/ServerCard";
+import { ServerHeader } from "@/features/servers/ServerHeader";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { PregenCard } from "@/features/servers/PregenCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
-import { ServerLogo } from "@/features/servers/ServerLogo";
-import { ServerStatusBadge } from "@/features/servers/ServerStatusBadge";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
 import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
-import { softwareLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
 const FallenKingdomTab = lazy(async () => ({
   default: (await import("@/features/servers/fk/FallenKingdomTab")).FallenKingdomTab,
@@ -57,58 +54,76 @@ function ServerTabs({ server }: { server: ServerItem }) {
       onValueChange={(value) => {
         setParams(value === "console" ? {} : { [TAB_PARAM]: value }, { replace: true });
       }}
-      className="min-w-0 gap-4"
+      className="min-w-0 gap-5"
     >
-      {/* Every section stays in sight: the tabs wrap on a narrow screen. */}
       <TabsList
+        id="sections-serveur"
         aria-label="Sections du serveur"
-        className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
+        variant="line"
+        className={cn(
+          "grid w-full scroll-mt-16 grid-cols-2 gap-1 border-b p-0 pb-1 group-data-[orientation=horizontal]/tabs:h-auto",
+          fallenKingdom
+            ? "@min-[36rem]/server:grid-cols-5 @min-[64rem]/server:flex"
+            : "@min-[17rem]/server:grid-cols-3 @min-[56rem]/server:flex",
+        )}
       >
         {tabsFor(server.software, fallenKingdom).map(({ id, label, icon: Icon }) => (
-          <TabsTrigger key={id} value={id} className="px-3">
-            <Icon aria-hidden />
-            {label}
+          <TabsTrigger
+            key={id}
+            value={id}
+            className="h-auto min-h-10 flex-auto gap-2 px-1.5 py-2 text-xs text-muted-foreground after:bg-primary hover:bg-muted/60 data-[state=active]:text-primary dark:data-[state=active]:text-primary @min-[25rem]/server:text-sm @min-[72rem]/server:px-3"
+          >
+            <Icon className="hidden @min-[25rem]/server:block" aria-hidden />
+            <span className="whitespace-normal">{label}</span>
           </TabsTrigger>
         ))}
       </TabsList>
-      {/* Kept mounted: the live console keeps its connection and scroll position. */}
-      <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
-        <ServerConsole server={server} />
-      </TabsContent>
-      <Suspense fallback={<Skeleton className="h-56 w-full" aria-label="Chargement" />}>
-        {fallenKingdom && (
-          <TabsContent value="fk" className="min-w-0">
-            <FallenKingdomTab server={server} />
+      <div className="grid min-w-0 items-start gap-5 @min-[59rem]/server:grid-cols-[minmax(0,1fr)_20rem] @min-[76rem]/server:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0">
+          {/* Kept mounted: the live console keeps its connection and scroll position. */}
+          <TabsContent value="console" forceMount className="min-w-0 data-[state=inactive]:hidden">
+            <ServerConsole server={server} />
           </TabsContent>
-        )}
-        <TabsContent value="joueurs" className="min-w-0">
-          <ServerPlayers server={server} />
-        </TabsContent>
-        <TabsContent value="statistiques" className="min-w-0">
-          <ServerStats server={server} />
-        </TabsContent>
-        <TabsContent value="sauvegardes" className="min-w-0">
-          <ServerBackups server={server} />
-        </TabsContent>
-        <TabsContent value="reglages" className="min-w-0">
-          <ServerSettings server={server} />
-        </TabsContent>
-        <TabsContent value="plugins" className="min-w-0">
-          <ServerPlugins server={server} />
-        </TabsContent>
-        <TabsContent value="mods" className="min-w-0">
-          <ServerPlugins server={server} />
-        </TabsContent>
-        <TabsContent value="datapacks" className="min-w-0">
-          <ServerDatapacks server={server} />
-        </TabsContent>
-        <TabsContent value="fichiers" className="min-w-0">
-          <ServerFiles server={server} />
-        </TabsContent>
-        <TabsContent value="graphiques" className="min-w-0">
-          <ServerMetricCharts serverId={server.id} />
-        </TabsContent>
-      </Suspense>
+          <Suspense fallback={<Skeleton className="h-56 w-full" aria-label="Chargement" />}>
+            {fallenKingdom && (
+              <TabsContent value="fk" className="min-w-0">
+                <FallenKingdomTab server={server} />
+              </TabsContent>
+            )}
+            <TabsContent value="joueurs" className="min-w-0">
+              <ServerPlayers server={server} />
+            </TabsContent>
+            <TabsContent value="statistiques" className="min-w-0">
+              <ServerStats server={server} />
+            </TabsContent>
+            <TabsContent value="sauvegardes" className="min-w-0">
+              <ServerBackups server={server} />
+            </TabsContent>
+            <TabsContent value="reglages" className="min-w-0">
+              <ServerSettings server={server} />
+            </TabsContent>
+            <TabsContent value="plugins" className="min-w-0">
+              <ServerPlugins server={server} />
+            </TabsContent>
+            <TabsContent value="mods" className="min-w-0">
+              <ServerPlugins server={server} />
+            </TabsContent>
+            <TabsContent value="datapacks" className="min-w-0">
+              <ServerDatapacks server={server} />
+            </TabsContent>
+            <TabsContent value="fichiers" className="min-w-0">
+              <ServerFiles server={server} />
+            </TabsContent>
+            <TabsContent value="graphiques" className="min-w-0">
+              <ServerMetricCharts serverId={server.id} />
+            </TabsContent>
+          </Suspense>
+        </div>
+        <aside id="outils-serveur" tabIndex={-1} aria-label="Outils du serveur" className="grid min-w-0 scroll-mt-16 items-start gap-4 @min-[41rem]/server:grid-cols-2 @min-[59rem]/server:grid-cols-1">
+          <FriendsCard server={server} />
+          <PregenCard server={server} />
+        </aside>
+      </div>
     </Tabs>
   );
 }
@@ -126,7 +141,7 @@ function BackLink() {
   );
 }
 
-/** One server: its live console, with its details and actions beside it. */
+/** One server, with shared controls above the active section. */
 export function ServerPage() {
   const { serverId = "" } = useParams();
   const servers = useServers();
@@ -163,29 +178,20 @@ export function ServerPage() {
     );
   }
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={server.name}
-        badge={<ServerStatusBadge server={server} />}
-        icon={<ServerLogo server={server} className="size-11" />}
-        description={`${softwareLabel(server)} ${server.minecraft_version} · port ${String(server.port)}`}
-        back={BACK}
-      />
-      {/* Small screens: the state and its actions first, then the figures. */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="order-2 min-w-0 lg:order-none lg:col-span-2">
-          <ServerMetricTiles serverId={server.id} />
-        </div>
-        <div className="order-3 min-w-0 space-y-4 lg:order-none">
-          <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
-          <ServerTabs key={server.id} server={server} />
-        </div>
-        <div className="order-1 space-y-4 lg:sticky lg:top-6 lg:order-none">
-          <ServerCard server={server} linked={false} />
-          <FriendsCard key={`friends-${server.id}`} server={server} />
-          <PregenCard key={`pregen-${server.id}`} server={server} />
-        </div>
+    <div data-server-page="" className="@container/server min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <BackLink />
+        <Button asChild size="sm" variant="ghost" className="text-muted-foreground @min-[59rem]/server:hidden">
+          <a href="#outils-serveur">
+            {server.open_to_friends ? <span className="text-warning">Accès Internet demandé</span> : "Accès et monde"}
+            <ArrowDown />
+          </a>
+        </Button>
       </div>
+      <ServerHeader key={server.id} server={server} />
+      <ServerMetricTiles key={`metrics-${server.id}`} serverId={server.id} />
+      <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
+      <ServerTabs key={server.id} server={server} />
     </div>
   );
 }

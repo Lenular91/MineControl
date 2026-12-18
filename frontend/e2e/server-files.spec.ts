@@ -247,7 +247,8 @@ test("a file changed meanwhile is not overwritten, and can be reloaded", async (
   );
   await text.fill("Mine\n");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Le fichier a changé depuis son ouverture");
+  const editorPanel = page.getByRole("region", { name: "Éditeur" });
+  await expect(editorPanel.getByRole("alert")).toContainText("Le fichier a changé depuis son ouverture");
 
   tree.set("notes.txt", { kind: "file", content: "Changé ailleurs\n" });
   await page.getByRole("button", { name: /^Recharger/ }).click();
@@ -342,7 +343,8 @@ test("a running server's worlds are read only, explained in French", async ({ pa
   const file = page.getByRole("form", { name: "Nom du nouveau fichier" });
   await file.getByRole("textbox").fill("notes.txt");
   await file.getByRole("button", { name: "Créer" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Le serveur est en marche et écrit ses mondes : arrêtez-le d'abord.");
+  const panel = page.getByRole("tabpanel", { name: "Fichiers" });
+  await expect(panel.getByRole("alert")).toHaveText("Le serveur est en marche et écrit ses mondes : arrêtez-le d'abord.");
 });
 
 test("a file that cannot be opened shows why", async ({ page }) => {

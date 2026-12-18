@@ -52,7 +52,7 @@ export function CommandInput({ server, onSent }: { server: ServerItem; onSent?: 
   return (
     <form
       aria-label="Envoyer une commande"
-      className="space-y-2"
+      className="space-y-2 px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

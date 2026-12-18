@@ -3,7 +3,6 @@ import { lazy, Suspense } from "react";
 import { useServerMetrics, type ServerMetrics } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ResourceCardSkeleton } from "@/features/dashboard/ResourceCard";
 import { MetricTiles } from "@/features/servers/monitoring/MetricTiles";
 
 // Recharts is the largest dependency: load it with the charts only.
@@ -30,15 +29,8 @@ function useMetrics(serverId: string): { metrics: ServerMetrics | undefined; fai
 export function ServerMetricTiles({ serverId }: { serverId: string }) {
   const { metrics, failure } = useMetrics(serverId);
   if (failure) return failure;
-  if (!metrics) {
-    return (
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1" aria-busy="true" aria-label="Chargement des mesures">
-        {Array.from({ length: 5 }, (_, index) => (
-          <ResourceCardSkeleton key={index} />
-        ))}
-      </div>
-    );
-  }
+  if (!metrics) return <Skeleton className="h-16" aria-busy="true" aria-label="Chargement des mesures" />;
+  if (metrics.status === "stopped") return null;
   return <MetricTiles metrics={metrics} />;
 }
 
@@ -48,6 +40,12 @@ export function ServerMetricCharts({ serverId }: { serverId: string }) {
   if (!metrics) return null; // the tiles show the loading and error states
   return (
     <Suspense fallback={<Skeleton className="h-56" />}>
+      {metrics.status === "stopped" && (
+        <div role="group" aria-label="Mesures du serveur" className="mb-4 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          <span>Serveur arrêté.</span>
+          <span>TPS · <span>Non mesuré</span></span>
+        </div>
+      )}
       <MetricCharts metrics={metrics} />
     </Suspense>
   );

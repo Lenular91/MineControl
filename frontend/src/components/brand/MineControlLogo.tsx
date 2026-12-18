@@ -17,12 +17,12 @@ export function MineControlLogo({ className }: { className?: string }) {
     >
       <defs>
         <linearGradient id={`${id}-vi`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c4b5fd" />
-          <stop offset="1" stopColor="#7c3aed" />
+          <stop offset="0" stopColor="color-mix(in oklch, var(--primary) 75%, white)" />
+          <stop offset="1" stopColor="var(--primary-strong)" />
         </linearGradient>
         <linearGradient id={`${id}-ring`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#c4b5fd" />
-          <stop offset="1" stopColor="#6d28d9" />
+          <stop offset="0" stopColor="color-mix(in oklch, var(--primary) 75%, white)" />
+          <stop offset="1" stopColor="var(--primary-strong)" />
         </linearGradient>
       </defs>
       <path

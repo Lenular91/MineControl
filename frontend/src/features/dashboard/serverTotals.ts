@@ -8,6 +8,7 @@ export interface ServerTotals {
   total: number;
   active: number; // servers with a process
   measured: number; // active servers with a measure
+  cpuUnknown: number; // a process can report memory before its first CPU sample
   cpuPercent: number; // share of the whole machine
   memoryBytes: number;
   players: number;
@@ -20,6 +21,7 @@ export function serverTotals(servers: readonly ServerItem[]): ServerTotals {
     total: servers.length,
     active: 0,
     measured: 0,
+    cpuUnknown: 0,
     cpuPercent: 0,
     memoryBytes: 0,
     players: 0,
@@ -31,11 +33,16 @@ export function serverTotals(servers: readonly ServerItem[]): ServerTotals {
     totals.active += 1;
     const metrics = server.process.metrics;
     if (!metrics) {
+      totals.cpuUnknown += 1;
       totals.playersUnknown += 1;
       continue;
     }
     totals.measured += 1;
-    totals.cpuPercent += metrics.cpu_percent ?? 0;
+    if (metrics.cpu_percent === null) {
+      totals.cpuUnknown += 1;
+    } else {
+      totals.cpuPercent += metrics.cpu_percent;
+    }
     totals.memoryBytes += metrics.memory_bytes;
     if (metrics.players_online === null) {
       totals.playersUnknown += 1;

@@ -72,7 +72,7 @@ test("the console opens first, and only the open section loads", async ({ page }
   expect(asked.has("plugins")).toBe(false);
 });
 
-test("a reload keeps the open section, and the server card stays beside it", async ({ page }) => {
+test("a reload keeps the open section and the server actions available", async ({ page }) => {
   await mockBackend(page);
   await page.goto(`/servers/${ID}?onglet=plugins`);
 
@@ -106,4 +106,45 @@ test("an unknown section falls back to the console", async ({ page }) => {
   await page.goto(`/servers/${ID}?onglet=inconnu`);
 
   await expect(page.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the whole server navigation fits on one line above the console and tools on desktop", async ({ page }) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`/servers/${ID}`);
+  const tabs = page.getByRole("tablist", { name: "Sections du serveur" });
+  const header = page.getByRole("article", { name: "Serveur Onglets" });
+  await expect(tabs.getByRole("tab")).toHaveCount(9);
+  const rows = await tabs.getByRole("tab").evaluateAll((nodes) =>
+    new Set(nodes.map((node) => node.getBoundingClientRect().top)).size,
+  );
+  expect(rows).toBe(1);
+  const box = await tabs.boundingBox();
+  const tools = await page.getByRole("complementary", { name: "Outils du serveur" }).boundingBox();
+  const start = await header.getByRole("button", { name: "Démarrer" }).boundingBox();
+  expect(box && tools && start && start.y < box.y && box.y + box.height <= tools.y).toBe(true);
+  expect(box && tools && box.x + box.width >= tools.x + tools.width - 1).toBe(true);
+  await expect(header.locator('img[src^="/themes/"]')).toHaveCount(1);
+  await page.evaluate(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ banner: false })); });
+  await page.reload();
+  await expect(header).toBeVisible();
+  await expect(header.locator('img[src^="/themes/"]')).toHaveCount(0);
+});
+
+test("a narrow phone with larger text can reach every Fallen Kingdom tab and the server tools", async ({ page }) => {
+  await mockBackend(page);
+  const server = { ...SERVER, fallen_kingdom: { combat: "legacy", expected_players: 10, border_side: 1300 } };
+  await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [server], total: 1, running: 0 } }));
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`/servers/${ID}`);
+  const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
+  await expect(tabs).toHaveCount(10);
+  expect(await tabs.evaluateAll((nodes) => nodes.every((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth && node.scrollWidth <= node.clientWidth;
+  }))).toBe(true);
+  await page.getByRole("link", { name: "Accès et monde" }).click();
+  await expect(page.getByText("Jouer avec des amis")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

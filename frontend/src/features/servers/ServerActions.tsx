@@ -65,11 +65,11 @@ function EulaPanel({ server, onClose }: { server: ServerItem; onClose: () => voi
           .
         </span>
       </label>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={accept.isPending} onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit" size="sm" disabled={!checked || accept.isPending}>
+        <Button type="submit" size="sm" className="h-auto min-h-8 whitespace-normal" disabled={!checked || accept.isPending}>
           Enregistrer l'acceptation
         </Button>
       </div>
@@ -79,7 +79,7 @@ function EulaPanel({ server, onClose }: { server: ServerItem; onClose: () => voi
 }
 
 /** What can be done with a server now, from its real state. */
-export function ServerActions({ server }: { server: ServerItem }) {
+export function ServerActions({ server, toolbar = false }: { server: ServerItem; toolbar?: boolean }) {
   const [panel, setPanel] = useState<Panel>(null);
   const action = useServerAction();
   const force = useForceStopServer();
@@ -101,9 +101,9 @@ export function ServerActions({ server }: { server: ServerItem }) {
   };
 
   const exportButton = (
-    <Button key="export" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("export"); }}>
+    <Button key="export" title="Exporter" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("export"); }}>
       <FileArchive />
-      Exporter
+      <span className={toolbar ? "sr-only @min-[24rem]/server:not-sr-only" : undefined}>Exporter</span>
     </Button>
   );
   const buttons: React.ReactNode[] = [];
@@ -141,12 +141,15 @@ export function ServerActions({ server }: { server: ServerItem }) {
             key="delete"
             size="sm"
             variant="ghost"
-            className="ml-auto text-muted-foreground hover:text-destructive"
+            title="Supprimer le serveur"
+            className={toolbar
+              ? "size-9 border bg-card px-0 text-muted-foreground hover:text-destructive"
+              : "ml-auto text-muted-foreground hover:text-destructive"}
             disabled={busy}
             onClick={() => { setPanel("delete"); }}
           >
             <Trash2 />
-            Supprimer
+            <span className={toolbar ? "sr-only" : undefined}>Supprimer</span>
           </Button>,
         );
       }
@@ -197,7 +200,9 @@ export function ServerActions({ server }: { server: ServerItem }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className={toolbar
+      ? "space-y-3 rounded-lg has-[>p,>form,>[role=alert]]:bg-card has-[>p,>form,>[role=alert]]:p-3"
+      : "space-y-3"}>
       {server.status === "orphaned" && (
         <p className="flex items-start gap-2 text-sm text-warning">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -220,7 +225,13 @@ export function ServerActions({ server }: { server: ServerItem }) {
         <p className="text-sm text-muted-foreground">Acceptez l'EULA de Minecraft pour pouvoir démarrer ce serveur.</p>
       )}
 
-      {buttons.length > 0 && panel !== "eula" && <div className="flex flex-wrap gap-2">{buttons}</div>}
+      {buttons.length > 0 && panel !== "eula" && (
+        <div className={toolbar
+          ? "flex flex-wrap gap-2 @min-[54rem]/server:justify-end [&>button]:min-h-9 [&>button[data-variant=outline]]:bg-card [&>button[data-variant=outline]]:hover:bg-accent"
+          : "flex flex-wrap gap-2"}>
+          {buttons}
+        </div>
+      )}
 
       {panel === "eula" && <EulaPanel server={server} onClose={close} />}
       {panel === "export" && <ExportDialog serverId={server.id} onClose={close} />}

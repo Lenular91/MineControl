@@ -15,23 +15,32 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { UsageSample } from "@/features/dashboard/useUsageHistory";
 import { formatPercent, formatTime } from "@/lib/format";
 
-// Fixed series order and colors (validated palette, see index.css).
+// The same strokes in the graph, legend and tooltip also work without color.
 const SERIES = [
-  { key: "cpu", label: "CPU", color: "var(--chart-1)" },
-  { key: "memory", label: "Mémoire", color: "var(--chart-2)" },
+  { key: "cpu", label: "CPU", color: "var(--chart-1)", dash: "none" },
+  { key: "memory", label: "Mémoire", color: "var(--chart-2)", dash: "6 4" },
 ] as const;
+
+function SeriesSample({ series }: { series: (typeof SERIES)[number] }) {
+  return (
+    <svg aria-hidden width="16" height="4" className="shrink-0">
+      <path d="M0 2H16" stroke={series.color} strokeWidth={2} strokeDasharray={series.dash} />
+    </svg>
+  );
+}
 
 function ChartTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || payload.length === 0 || typeof label !== "number") return null;
   return (
     <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
       <div className="mb-1 text-muted-foreground">{formatTime(new Date(label))}</div>
-      {SERIES.map(({ key, label: name, color }) => {
+      {SERIES.map((series) => {
+        const { key, label: name } = series;
         const item = payload.find((entry) => entry.dataKey === key);
         if (typeof item?.value !== "number") return null;
         return (
           <div key={key} className="flex items-center gap-2">
-            <span className="h-0.5 w-3 rounded-full" style={{ background: color }} aria-hidden />
+            <SeriesSample series={series} />
             <span>{name}</span>
             <span className="ml-auto pl-4 font-medium tabular-nums">{formatPercent(item.value)}</span>
           </div>
@@ -44,13 +53,13 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps) {
 function Legend({ last }: { last: UsageSample | undefined }) {
   return (
     <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground" aria-label="Légende">
-      {SERIES.map(({ key, label, color }) => (
-        <li key={key} className="flex items-center gap-2">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: color }} aria-hidden />
-          {label}
+      {SERIES.map((series) => (
+        <li key={series.key} className="flex items-center gap-2">
+          <SeriesSample series={series} />
+          {series.label}
           {last && (
             <span className="font-medium text-foreground tabular-nums">
-              {formatPercent(last[key])}
+              {formatPercent(last[series.key])}
             </span>
           )}
         </li>
@@ -109,13 +118,14 @@ export function UsageChart({ history }: { history: UsageSample[] }) {
                   cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
                   isAnimationActive={false}
                 />
-                {SERIES.map(({ key, label, color }) => (
+                {SERIES.map(({ key, label, color, dash }) => (
                   <Line
                     key={key}
                     dataKey={key}
                     name={label}
                     type="monotone"
                     stroke={color}
+                    strokeDasharray={dash}
                     strokeWidth={2}
                     dot={false}
                     activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }}

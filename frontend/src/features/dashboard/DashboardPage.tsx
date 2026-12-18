@@ -1,7 +1,9 @@
 import { Cpu, Database, HardDrive, MemoryStick, Monitor, TriangleAlert } from "lucide-react";
 import { lazy, Suspense } from "react";
 
-import { PageHeader } from "@/components/layout/PageHeader";
+import { DashboardBanner } from "./DashboardBanner";
+import { usePreferences } from "@/features/preferences/preferences";
+import { cn } from "@/lib/utils";
 import { errorMessage } from "@/api/client";
 import { useHealth, useSystem, type Health, type SystemInfo } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -13,7 +15,7 @@ import { ResourceCard, ResourceCardSkeleton } from "@/features/dashboard/Resourc
 import { ServersCard } from "@/features/dashboard/ServersCard";
 import { useUsageHistory } from "@/features/dashboard/useUsageHistory";
 import { RecentEvents } from "@/features/events/RecentEvents";
-import { formatBytes, formatDuration, formatPercent, formatTime } from "@/lib/format";
+import { formatBytes, formatDuration, formatPercent } from "@/lib/format";
 
 // Recharts is the largest dependency: load it with the chart only.
 const UsageChart = lazy(() =>
@@ -22,6 +24,7 @@ const UsageChart = lazy(() =>
 
 function ResourceCards({ system }: { system: SystemInfo }) {
   const { cpu, memory, data_disk: disk } = system;
+  const { prefs } = usePreferences();
   return (
     <>
       <ResourceCard
@@ -47,8 +50,8 @@ function ResourceCards({ system }: { system: SystemInfo }) {
           value={formatBytes(disk.free_bytes)}
           percent={disk.usage_percent}
           detail={
-            <span className="block truncate" title={disk.path}>
-              libres sur {formatBytes(disk.total_bytes)} · {disk.path}
+            <span className="block truncate" title={prefs.hidePath ? undefined : disk.path}>
+              libres sur {formatBytes(disk.total_bytes)} {!prefs.hidePath && <>· {disk.path}</>}
             </span>
           }
         />
@@ -124,21 +127,54 @@ function SystemCard({ system }: { system: SystemInfo }) {
 export function DashboardPage() {
   const system = useSystem();
   const health = useHealth();
-  const history = useUsageHistory(system.data);
+  const { prefs } = usePreferences();
+  const history = useUsageHistory(prefs.chart ? system.data : undefined);
+  const showSystem = prefs.resources || prefs.chart || prefs.host;
+  const servers = (
+    <div className={cn("grid gap-4", prefs.events && "xl:grid-cols-2")}>
+      <ServersCard />
+      {prefs.events && <RecentEvents />}
+    </div>
+  );
+  const machine = showSystem && (
+    system.isPending ? (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-label="Chargement">
+        {prefs.resources && Array.from({ length: 4 }, (_, i) => <ResourceCardSkeleton key={i} />)}
+        {(prefs.chart || prefs.host) && <Skeleton className="col-span-full h-72" aria-hidden />}
+      </div>
+    ) : system.data ? (
+      <>
+        {prefs.resources && (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <ResourceCards system={system.data} />
+            <BackendCard health={health.data} error={health.error} />
+          </div>
+        )}
+        {(prefs.chart || prefs.host) && (
+          <div className={cn("grid gap-4", prefs.chart && prefs.host && "xl:grid-cols-3")}>
+            {prefs.chart && (
+              <div className={cn("min-w-0", prefs.host && "xl:col-span-2")}>
+                <Suspense fallback={<Skeleton className="h-80 w-full" aria-hidden />}>
+                  <UsageChart history={history} />
+                </Suspense>
+              </div>
+            )}
+            {prefs.host && <SystemCard system={system.data} />}
+          </div>
+        )}
+      </>
+    ) : (
+      <ErrorState
+        title="Impossible de charger les ressources système"
+        error={system.error}
+        onRetry={() => void system.refetch()}
+      />
+    )
+  );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Tableau de bord"
-        description="Vos serveurs et les ressources de la machine qui les héberge."
-        actions={
-          system.data && (
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              Mis à jour à {formatTime(new Date(system.data.collected_at))}
-            </p>
-          )
-        }
-      />
+    <div className="space-y-5">
+      <DashboardBanner collectedAt={system.data?.collected_at} />
 
       {health.data?.source_profile && (
         <Alert role="status">
@@ -180,44 +216,9 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <ServersCard />
-        <div className="min-w-0">
-          <RecentEvents />
-        </div>
-      </div>
-
-      {system.isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-label="Chargement">
-          <ResourceCardSkeleton />
-          <ResourceCardSkeleton />
-          <ResourceCardSkeleton />
-          <ResourceCardSkeleton />
-        </div>
-      ) : system.data ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <ResourceCards system={system.data} />
-            <BackendCard health={health.data} error={health.error} />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-3">
-            <div className="min-w-0 xl:col-span-2">
-              <Suspense fallback={<Skeleton className="h-80 w-full" aria-hidden />}>
-                <UsageChart history={history} />
-              </Suspense>
-            </div>
-            <SystemCard system={system.data} />
-          </div>
-        </>
-      ) : (
-        <ErrorState
-          title="Impossible de charger les ressources système"
-          error={system.error}
-          onRetry={() => void system.refetch()}
-        />
-      )}
-
-      {system.isPending && <Skeleton className="h-72 w-full" aria-hidden />}
+      {prefs.first === "system" && machine}
+      {servers}
+      {prefs.first === "servers" && machine}
     </div>
   );
 }

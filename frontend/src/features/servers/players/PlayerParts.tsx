@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,21 +13,29 @@ export function Section({
   icon: Icon,
   count,
   aside,
+  fullWidth,
   children,
 }: {
   title: string;
   icon: LucideIcon;
   count?: number;
   aside?: ReactNode;
+  fullWidth?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="min-w-0 space-y-3 rounded-lg border p-4">
+    <section
+      aria-label={title}
+      className={cn(
+        "flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm @min-[24rem]/players:p-5",
+        fullWidth && "col-span-full",
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-medium">
+        <h3 className="flex items-center gap-2 font-semibold">
           <Icon className="size-4 text-primary" aria-hidden />
           {title}
-          {count !== undefined && <span className="text-muted-foreground tabular-nums">({String(count)})</span>}
+          {count !== undefined && <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{count}</span>}
         </h3>
         {aside}
       </div>
@@ -44,12 +53,14 @@ export interface Entry {
 /** A list of names, each with one action button. */
 export function EntryList({
   entries,
+  inline,
   empty,
   actionLabel,
   disabled,
   onAction,
 }: {
   entries: Entry[];
+  inline?: boolean;
   empty: string;
   actionLabel: string;
   disabled: boolean;
@@ -57,10 +68,14 @@ export function EntryList({
 }) {
   if (entries.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="max-h-64 divide-y overflow-y-auto">
+    <ul className={cn("max-h-64 overflow-y-auto", inline ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2" : "divide-y")}>
       {entries.map((entry) => (
-        <li key={entry.key} className="flex items-center justify-between gap-3 py-1.5">
-          <div className="min-w-0">
+        <li key={entry.key} className={cn(
+          "flex min-w-0 items-center gap-3 py-1.5",
+          inline && "rounded-lg border bg-background/50 pr-1 pl-3",
+        )}>
+          {inline && <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />}
+          <div className="min-w-0 flex-1">
             <p className="truncate text-sm" title={entry.label}>
               {entry.label}
             </p>
@@ -74,6 +89,7 @@ export function EntryList({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="text-muted-foreground hover:text-foreground"
             aria-label={`${actionLabel} ${entry.label}`}
             onClick={() => {
               onAction(entry);
@@ -159,7 +175,7 @@ export function AddForm({
   const error = value.trim() ? validate(value) : null;
   return (
     <form
-      className="space-y-1.5"
+      className="mt-auto space-y-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         setTouched(true);

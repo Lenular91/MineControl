@@ -14,7 +14,6 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { banDetail, ipError, playerNameError, resultMessage } from "@/features/servers/players/playerActions";
 import { AddForm, ConfirmPanel, EntryList, Section } from "@/features/servers/players/PlayerParts";
@@ -41,11 +40,12 @@ const CONFIRM_LABELS: Record<Pending["action"], string> = {
 function Online({ players, locked, onKick }: { players: Players; locked: boolean; onKick: (name: string) => void }) {
   const online = players.online;
   let empty = "Personne n'est connecté.";
-  if (!players.running) empty = "Serveur arrêté.";
+  if (!players.running) empty = "Serveur arrêté. Démarrez le serveur pour modifier ces listes.";
   else if (!online) empty = "Pas encore compté : première mesure dans quelques secondes.";
   return (
     <Section
       title="Connectés"
+      fullWidth
       icon={Users}
       {...(online ? { count: online.online } : {})}
       aside={
@@ -57,6 +57,7 @@ function Online({ players, locked, onKick }: { players: Players; locked: boolean
       }
     >
       <EntryList
+        inline
         entries={(online?.names ?? []).map((name) => ({ key: name, label: name }))}
         empty={empty}
         actionLabel="Expulser"
@@ -73,7 +74,7 @@ function Whitelist({ players, locked, act }: { players: Players; locked: boolean
   const enabled = players.whitelist_enabled;
   return (
     <Section
-      title="Whitelist"
+      title="Liste blanche"
       icon={ListChecks}
       count={players.whitelist.length}
       aside={
@@ -105,7 +106,7 @@ function Whitelist({ players, locked, act }: { players: Players; locked: boolean
         }}
       />
       <AddForm
-        label="Ajouter un joueur à la whitelist"
+        label="Ajouter un joueur à la liste blanche"
         placeholder="Nom du joueur"
         submitLabel="Ajouter"
         disabled={locked}
@@ -205,7 +206,7 @@ export function ServerPlayers({ server }: { server: ServerItem }) {
   let content: ReactNode;
   if (players.isPending) {
     content = (
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Chargement">
+      <div className="grid gap-4 @min-[41rem]/players:grid-cols-2" aria-busy="true" aria-label="Chargement">
         <Skeleton className="h-40" />
         <Skeleton className="h-40" />
         <Skeleton className="h-40" />
@@ -229,11 +230,6 @@ export function ServerPlayers({ server }: { server: ServerItem }) {
     };
     content = (
       <div className="space-y-4">
-        {!data.running && (
-          <p className="text-sm text-muted-foreground">
-            Démarrez le serveur pour modifier ces listes : c'est lui qui les vérifie et les enregistre.
-          </p>
-        )}
         {data.unreadable.length > 0 && (
           <Alert variant="destructive">
             <AlertDescription>Fichiers illisibles : {data.unreadable.join(", ")}.</AlertDescription>
@@ -264,7 +260,7 @@ export function ServerPlayers({ server }: { server: ServerItem }) {
             {feedback}
           </p>
         )}
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 @min-[41rem]/players:grid-cols-2">
           <Online players={data} locked={locked} onKick={ask("kick")} />
           <Whitelist players={data} locked={locked} act={act} />
           <Operators players={data} locked={locked} act={act} />
@@ -276,14 +272,9 @@ export function ServerPlayers({ server }: { server: ServerItem }) {
   }
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Users className="size-4 text-primary" aria-hidden />
-          Joueurs
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{content}</CardContent>
-    </Card>
+    <div className="@container/players min-w-0">
+      <h2 className="sr-only">Joueurs</h2>
+      {content}
+    </div>
   );
 }

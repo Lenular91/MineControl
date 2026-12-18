@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePreferences } from "@/features/preferences/preferences";
 import { TAB_PARAM } from "@/features/servers/serverTabs";
 
 /** What to do about each failure the box can give (ADR 0032). */
@@ -34,10 +35,11 @@ const HELP: Record<string, string> = {
 };
 
 function CopyAddress({ address }: { address: string }) {
+  const { prefs } = usePreferences();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-md border bg-background/60 p-2">
-      <code className="min-w-0 flex-1 font-mono text-sm break-all text-foreground">{address}</code>
+      <code className="min-w-0 flex-1 font-mono text-sm break-all text-foreground">{prefs.hideAddress ? "Adresse masquée" : address}</code>
       <Button
         type="button"
         variant="ghost"
@@ -98,6 +100,11 @@ function FriendsState({ server, friends }: { server: ServerItem; friends: Friend
   }
 }
 
+/** The tools follow the active tab on phones. Bring the player controls back into view. */
+function showSections() {
+  document.getElementById("sections-serveur")?.scrollIntoView({ block: "nearest" });
+}
+
 /** Open the server to friends over the Internet: its port on the box, by UPnP (ADR 0032). */
 export function FriendsCard({ server }: { server: ServerItem }) {
   const friends = useFriends(server);
@@ -124,10 +131,10 @@ export function FriendsCard({ server }: { server: ServerItem }) {
         )}
         {friends.data && (
           <>
-            <label className="flex items-start gap-2 text-foreground">
+            <label className="flex cursor-pointer flex-row-reverse items-start justify-between gap-3 rounded-lg border bg-background/50 p-3 text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 accent-primary"
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
                 checked={ticked ?? friends.data.open_to_friends}
                 disabled={setFriends.isPending}
                 onChange={(event) => {
@@ -151,9 +158,9 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                 }}
               />
               <span>
-                Ouvrir sur Internet
+                <span className="font-medium">Ouvrir sur Internet</span>
                 <span className="block text-xs text-muted-foreground">
-                  MineControl ouvre le port du serveur sur votre box (UPnP) tant qu'il tourne.
+                  Le port de la box s’ouvre par UPnP quand le serveur tourne.
                 </span>
               </span>
             </label>
@@ -166,7 +173,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
             ) : (
               <p>
                 Pour jouer entre amis, activez la{" "}
-                <Link className="text-primary underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`}>
+                <Link className="text-primary underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`} onClick={showSections}>
                   liste blanche
                 </Link>{" "}
                 et ajoutez leurs pseudos avant d’ouvrir le port.
@@ -175,7 +182,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
             {friends.data.whitelist_enabled && friends.data.whitelist_empty === true && (
               <p role="status" className="text-warning">
                 La liste blanche est vide. Ajoutez votre pseudo et ceux de vos amis dans{" "}
-                <Link className="underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`}>
+                <Link className="underline underline-offset-2" to={`?${TAB_PARAM}=joueurs`} onClick={showSections}>
                   Joueurs
                 </Link>{" "}
                 pour autoriser ces comptes à rejoindre le serveur.
@@ -201,6 +208,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="h-auto min-h-8 max-w-full whitespace-normal"
                   disabled={firewall.isPending}
                   onClick={() => {
                     firewall.mutate();

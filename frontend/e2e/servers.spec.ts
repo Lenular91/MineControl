@@ -192,6 +192,40 @@ test("dashboard reports an events error without hiding the rest", async ({
   await expect(page.getByText("Processeur")).toBeVisible();
 });
 
+test("dashboard keeps the totals visible when all configured servers are stopped", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [STOPPED], total: 1, running: 0 } }),
+  );
+  await page.goto("/");
+  const card = page.getByRole("list", { name: "État des serveurs" }).locator("..");
+  await expect(card).toContainText("0 en cours d'exécution sur 1");
+  await expect(card.getByRole("term")).toHaveText(["Joueurs", "Processeur", "Mémoire"]);
+  await expect(card.getByRole("definition")).toHaveCount(3);
+  await expect(card.getByText("—", { exact: true })).toHaveCount(3);
+  const termsFit = await card.getByRole("term").evaluateAll((terms) =>
+    terms.every((term) => term.scrollWidth <= term.clientWidth),
+  );
+  expect(termsFit).toBe(true);
+  await expect(card.getByRole("link", { name: STOPPED.name })).toBeVisible();
+});
+
+test("dashboard distinguishes missing CPU readings from a measured zero", async ({ page }) => {
+  const metrics = {
+    sampled_at: "2026-12-05T10:00:00Z",
+    cpu_percent: null, memory_bytes: 1024 ** 3, players_online: 0, players_source: "msmp",
+  };
+  const server = { ...SERVER, process: { ...SERVER.process, metrics } };
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [server], total: 1, running: 1 } }),
+  );
+  await page.goto("/");
+  const card = page.getByRole("list", { name: "État des serveurs" }).locator("..");
+  await expect(card.getByRole("definition").first()).toHaveText("0");
+  await expect(card.getByRole("definition").nth(1).getByText("—")).toBeVisible();
+  await expect(card).toContainText("1,0 Go");
+});
+
 test("dashboard adds up what the running servers use", async ({ page }) => {
   const GIB = 2 ** 30;
   const metrics = (cpu: number, memory: number, players: number, source: string) => ({
@@ -234,6 +268,18 @@ test("dashboard does not guess what an unmeasured server uses", async ({ page })
   await mockServers(page); // the running server has no measure yet
   await page.goto("/");
 
-  await expect(page.getByText("1 pas encore mesuré").first()).toBeVisible();
-  await expect(page.getByText("Inconnu pour 1 serveur.")).toBeVisible();
+  const card = page.getByRole("list", { name: "État des serveurs" }).locator("..");
+  await expect(card.locator("dl")).toMatchAriaSnapshot(`
+    - term: Joueurs
+    - definition: Non mesuré
+    - definition: Inconnu pour 1 serveur.
+    - term: Processeur
+    - definition: Non mesuré
+    - definition: 1 pas encore mesuré.
+    - term: Mémoire
+    - definition: Non mesuré
+    - definition: 1 pas encore mesuré.
+  `);
+  await expect(card.getByText("1 pas encore mesuré").first()).toBeVisible();
+  await expect(card.getByText("Inconnu pour 1 serveur.")).toBeVisible();
 });

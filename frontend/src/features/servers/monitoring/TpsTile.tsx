@@ -42,16 +42,17 @@ export function TpsTile({ metrics }: { metrics: ServerMetrics }) {
     detail = <Measured tps={tps} />;
   } else {
     detail = running
-      ? "Mesuré sur demande : MineControl envoie une commande dans la console."
-      : "Serveur arrêté.";
+      ? "Sur demande depuis la console."
+      : "Disponible quand le serveur est prêt.";
   }
 
   return (
     <ResourceCard
+      grouped
       title="TPS"
       icon={Gauge}
       value={
-        <span className="flex items-center justify-between gap-2">
+        <span className="flex flex-wrap items-center justify-between gap-2">
           {tps ? (
             <span>
               {DECIMAL.format(tps.tps)}
