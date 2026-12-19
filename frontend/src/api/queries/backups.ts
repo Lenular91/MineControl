@@ -32,6 +32,11 @@ export function useServerBackups(serverId: string) {
       const before = queryClient.getQueryData<BackupList>(serverBackupsKey(serverId));
       const list = await getJson<BackupList>(`/api/v1/servers/${serverId}/backups`, signal);
       if (jobActive(before) && !jobActive(list)) changed(); // events, and a restored server
+      if (list.job?.operation === "restore" && !jobActive(list) &&
+          (jobActive(before) || before?.job?.started_at !== list.job.started_at)) {
+        void queryClient.invalidateQueries({ queryKey: ["fallen-kingdom", serverId] });
+        void queryClient.invalidateQueries({ queryKey: ["server-worlds", serverId] });
+      }
       return list;
     },
     refetchInterval: (query) => (jobActive(query.state.data) ? BACKUP_JOB_REFRESH_MS : BACKUPS_REFRESH_MS),

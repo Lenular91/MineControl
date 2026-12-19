@@ -87,6 +87,12 @@ RULES: dict[str, RuleSpec] = {
         _day("endCap", "Jour d'ouverture de l'End"),
         RuleSpec("dayDuration", "minutes", "calendrier", "Durée d'un jour (minutes)", 1, 120),
         _flag("eternalDay", "calendrier", "Jour éternel"),
+        _flag("pauseAfterDay", "calendrier", "Pause à chaque fin de journée"),
+        _flag("pauseAfterCapture", "assauts", "Pause après une capture"),
+        _flag("placeBlockInCave", "divers", "Pose de blocs en grotte"),
+        RuleSpec("creeperSpawn", "int", "assauts", "Creepers chargés (%)", 0, 100),
+        RuleSpec("creeperDrop", "int", "assauts", "Chance de butin TNT (%)", 0, 100),
+        RuleSpec("creeperTnt", "int", "assauts", "TNT par butin", 0, 64),
         _flag("deepPause", "divers", "Pause complète (mobs figés)"),
         _flag("tntJump", "assauts", "TNT jump autorisé"),
         _flag("enderpearlAssault", "assauts", "Assaut à l'ender pearl"),
@@ -174,7 +180,29 @@ def _block(block: str | None) -> str | None:
 def rule_command(name: str, value: int | bool) -> str:
     checked = valid_rule(name, value)
     text = ("true" if checked else "false") if isinstance(checked, bool) else str(checked)
-    return f"fk rules {name} {text}"
+    if name in CREEPERS:
+        raise RuleViolationError("invalid_rule_value", "Set all three creeper values together.")
+    command = {
+        "pauseAfterDay": "autoPause afterDay",
+        "pauseAfterCapture": "autoPause afterCapture",
+    }.get(name, name)
+    return f"fk rules {command} {text}"
+
+
+CREEPERS = ("creeperSpawn", "creeperDrop", "creeperTnt")
+
+
+def rule_commands(
+    rules: dict[str, int | bool], changed: dict[str, int | bool] | None = None
+) -> list[str]:
+    selected = rules if changed is None else changed
+    commands = [rule_command(k, v) for k, v in selected.items() if k not in CREEPERS]
+    if any(k in selected for k in CREEPERS):
+        if not all(k in rules for k in CREEPERS):
+            raise RuleViolationError("invalid_rule_value", "Set all three creeper values together.")
+        args = " ".join(str(valid_rule(k, rules[k])) for k in CREEPERS)
+        commands.append(f"fk rules chargedCreepers {args}")
+    return commands
 
 
 def team_create(team: str) -> str:
@@ -245,11 +273,15 @@ def base_link(player: str, team: str, radius: int, block: str | None) -> str:
     Both click forms are given: ``click_event`` (1.21.5 and later) and
     ``clickEvent`` (earlier versions)."""
     command = set_base_typed(team, radius, block)
+    return _link(player, command, f"Cliquez ici pour poser la base de l'équipe {team}")
+
+
+def _link(player: str, command: str, label: str) -> str:
     message = [
         "",
         {"text": "[MineControl] ", "color": "light_purple"},
         {
-            "text": f"Cliquez ici pour poser la base de l'équipe {team}",
+            "text": label,
             "color": "red",
             "underlined": True,
             "click_event": {"action": "run_command", "command": command},
@@ -257,6 +289,63 @@ def base_link(player: str, team: str, radius: int, block: str | None) -> str:
         },
     ]
     return f"tellraw {valid_player(player)} {json.dumps(message, ensure_ascii=False)}"
+
+
+Tool = Literal[
+    "chests",
+    "crystal",
+    "starter",
+    "potions",
+    "score",
+    "title",
+    "line",
+    "undo",
+    "leave",
+    "allow",
+    "deny",
+    "prefix",
+]
+_TOOLS: dict[str, tuple[str, str]] = {
+    "chests": ("team chestsRoom enabled true", "Activer la gestion des salles des coffres"),
+    "starter": ("game starterInv save", "Prendre mon inventaire comme équipement de départ"),
+    "potions": ("rules disabledPotions", "Choisir les potions interdites"),
+    "score": ("scoreboard edit", "Éditer le tableau des scores"),
+    "undo": ("scoreboard undo", "Annuler la dernière modification du tableau"),
+    "leave": ("scoreboard leaveEdit", "Quitter l'édition du tableau"),
+}
+_SCORE_TEXT = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9 _.,!?+:()%'\u2019-]{1,40}")
+
+
+def tool_link(player: str, tool: Tool, value: str, line: int, color: str) -> str:
+    """Only predefined FK actions and bounded arguments, never a free-form command."""
+    if tool in _TOOLS:
+        command, label = _TOOLS[tool]
+    elif tool == "crystal":
+        command = f"team chestsRoom spawn {valid_team(value)}"
+        label = f"Placer ici le cœur de la base {value}"
+    elif tool in ("allow", "deny") and _BLOCK.fullmatch(value):
+        command = f"rules {tool}Block {value}"
+        label = f"Autoriser le bloc {value}" if tool == "allow" else f"Interdire le bloc {value}"
+    elif tool == "prefix" and value in ("!", "$", "#", "@"):
+        command, label = f"rules globalChatPrefix {value}", f"Préfixe de discussion globale {value}"
+    elif (
+        tool in ("title", "line")
+        and _SCORE_TEXT.fullmatch(value)
+        and value.strip()
+        and 1 <= line <= 15
+        and re.fullmatch("[0-9a-f]", color)
+    ):
+        # Shown 1 to 15 in MineControl; the plugin's setLine takes 0 to 14.
+        field = "setName" if tool == "title" else f"setLine {line - 1}"
+        command = f"scoreboard {field} &{color}{value}"
+        label = (
+            f"Modifier le titre · {value}"
+            if tool == "title"
+            else f"Modifier la ligne {line} · {value}"
+        )
+    else:
+        raise RuleViolationError("invalid_fk_tool", "Invalid in-game action.")
+    return _link(player, f"/fk {command}", label)
 
 
 def game(action: GameAction) -> str:

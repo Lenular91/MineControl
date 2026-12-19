@@ -31,6 +31,7 @@ export function useUpdateProperties(serverId: string) {
     onSuccess: (properties) => {
       queryClient.setQueryData(serverPropertiesKey(serverId), properties);
       void queryClient.invalidateQueries({ queryKey: ["server-worlds", serverId] });
+      void queryClient.invalidateQueries({ queryKey: ["fallen-kingdom", serverId] });
       void queryClient.invalidateQueries({ queryKey: ["pregen", serverId] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },

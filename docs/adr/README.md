@@ -50,3 +50,6 @@ un nouvel ADR qui remplace l'ancien.
 | [0042](0042-fallen-kingdom.md) | Fallen Kingdom : serveur Paper avec le plugin FallenKingdom (Modrinth, ni modifié ni livré), trois combats (récent, récent avec OldCombatMechanics en combat 1.8 pour tous, 1.8.8), carte et équipes selon les joueurs prévus (modifiables à tout moment), commandes `/fk` construites de parts vérifiées, bases posées par un lien cliquable envoyé au maître du jeu, état de la partie lu en console, sauvegarde « Avant la partie » pour rejouer (migration `0020`) | Acceptée, implémentée |
 | [0043](0043-stabilisation.md) | Reprise après interruption, transfert privé, partage de carte, révocation des accès et profil d’essai | Implémentée sur la branche de stabilisation |
 | [0044](0044-personnalisation.md) | Préférences locales de l’interface, du tableau de bord et de la console | Implémentée sur la branche de personnalisation |
+| [0045](0045-bibliotheque.md) | Bibliothèque et raccourcis des serveurs | Implémentée |
+| [0046](0046-mondes.md) | Import et choix des mondes locaux | Implémentée |
+| [0047](0047-fallen-kingdom.md) | Contrôles de partie, plans et outils du maître du jeu | Implémentée sur la branche Fallen Kingdom |

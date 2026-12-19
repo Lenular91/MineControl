@@ -467,6 +467,9 @@ class FkGame(Base):
     rules: Mapped[dict[str, int | bool]] = mapped_column(JSON, default=dict)
     rules_pending: Mapped[bool] = mapped_column(Boolean, default=False)
     prepared_teams: Mapped[list[str]] = mapped_column(JSON, default=list)
+    layout_world: Mapped[str | None] = mapped_column(String(255))
+    # World folder -> team count -> local base layout and intended group size.
+    map_plans: Mapped[dict[str, dict[str, dict[str, object]]]] = mapped_column(JSON, default=dict)
     pregame_backup_id: Mapped[str | None] = mapped_column(
         ForeignKey("backups.id", ondelete="SET NULL")
     )

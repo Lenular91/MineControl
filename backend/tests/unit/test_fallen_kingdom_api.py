@@ -165,7 +165,11 @@ def test_game_actions(client: TestClient, game: Game) -> None:
     assert (stopped.status_code, _code(stopped)) == (409, "server_not_running")
     assert client.post(_url(server_id, "/game/explode")).status_code == 422
     game.run(server_id)
-
+    assert client.post(_url(server_id, "/game/start")).status_code == 409
+    client.put(
+        _url(server_id, "/teams"),
+        json=_teams("Maitre", RED, {**RED, "name": "Bleu", "x": -390, "players": ["Bob"]}),
+    )
     body = client.post(_url(server_id, "/game/start")).json()
 
     assert body["has_pregame_backup"] is True
@@ -177,6 +181,10 @@ def test_replay(client: TestClient, game: Game) -> None:
     no_backup = client.post(_url(server_id, "/replay"), json={"confirm": "Mon FK"})
     assert (no_backup.status_code, _code(no_backup)) == (409, "no_pregame_backup")
     game.run(server_id)
+    client.put(
+        _url(server_id, "/teams"),
+        json=_teams("Maitre", RED, {**RED, "name": "Bleu", "x": -390, "players": ["Bob"]}),
+    )
     client.post(_url(server_id, "/game/start"))
     game.statuses[server_id] = game.statuses[server_id].STOPPED
 
@@ -219,3 +227,59 @@ def test_split_and_shuffle_errors(client: TestClient, game: Game) -> None:
         ("Bleu", "bleu"),
         ("Vert", "vert"),
     ]
+
+
+def test_invalid_layout_keeps_saved_teams(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    for x, code in [(405, "fk_overlap"), (640, "fk_border")]:
+        result = client.put(
+            _url(sid, "/teams"),
+            json=_teams(None, RED, {**RED, "name": "Bleu", "players": [], "x": x}),
+        )
+        assert (result.status_code, _code(result)) == (422, code)
+    assert game.row(sid).teams == []
+    assert client.post(_url(sid, "/teams/split"), json={"sizes": [7, 3]}).status_code == 422
+    assert client.put(_url(sid, "/rules"), json={"rules": {"creeperTnt": 2}}).status_code == 422
+
+
+def test_in_game_links_have_fixed_commands_and_online_recipient(
+    client: TestClient, game: Game
+) -> None:
+    import json
+
+    sid = game.server()
+    client.put(_url(sid, "/teams"), json=_teams("Maitre", RED))
+    path = _url(sid, "/tools")
+    body = {"tool": "crystal", "value": "Rouge"}
+    assert client.post(path, json=body).status_code == 409
+    game.run(sid)
+    assert _code(client.post(path, json=body)) == "game_master_offline"
+    game.online = ["Maitre"]
+    for payload in [
+        {"tool": "stop"},
+        {"tool": "title", "value": "a\nop Eve"},
+        {"tool": "deny", "value": "stone;stop"},
+        {"tool": "line", "value": "ok", "line": 16},
+        {"tool": "line", "value": "/op Eve"},
+        {"tool": "line", "value": "test", "color": "@a"},
+        {"tool": "score", "command": "op Eve"},
+    ]:
+        assert client.post(path, json=payload).status_code == 422
+    assert game.sent == []
+    for payload, cmd in [
+        (body, "/fk team chestsRoom spawn Rouge"),
+        ({"tool": "title", "value": "Mon FK", "color": "b"}, "/fk scoreboard setName &bMon FK"),
+        # Lines are shown 1 to 15; the plugin numbers them 0 to 14.
+        ({"tool": "line", "line": 5, "value": "Equipe"}, "/fk scoreboard setLine 4 &fEquipe"),
+        ({"tool": "line", "line": 1, "value": "Haut"}, "/fk scoreboard setLine 0 &fHaut"),
+        ({"tool": "line", "line": 15, "value": "Bas"}, "/fk scoreboard setLine 14 &fBas"),
+        ({"tool": "starter"}, "/fk game starterInv save"),
+        ({"tool": "chests"}, "/fk team chestsRoom enabled true"),
+        ({"tool": "allow", "value": "torch"}, "/fk rules allowBlock torch"),
+        ({"tool": "prefix", "value": "!"}, "/fk rules globalChatPrefix !"),
+    ]:
+        result = client.post(path, json=payload)
+        assert result.status_code == 204, result.text
+        assert game.sent[-1].startswith("tellraw Maitre ")
+        link = json.loads(game.sent[-1].split(" ", 2)[2])[2]
+        assert link["clickEvent"]["value"] == link["click_event"]["command"] == cmd

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -46,6 +46,11 @@ class FakeLifecycle:
 
 
 class FakeBackups:
+    def exclusive(self, server_id: str) -> object:
+        from contextlib import nullcontext
+
+        return nullcontext()
+
     def __init__(self, game: "Game") -> None:
         self.game = game
         self.made: list[str] = []
@@ -362,13 +367,14 @@ def test_start_makes_pregame_backup_first(game: Game) -> None:
     server_id = game.server()
     game.run(server_id)
 
+    game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
 
     assert game.sent == ["<backup Avant la partie>", "fk game start"]
     assert game.row(server_id).pregame_backup_id == game.backups.made[-1]
     view = game.service.view(server_id)
     assert view.has_pregame_backup is True
-    assert view.live.phase is FkPhase.STARTING
+    assert view.live.phase is FkPhase.UNKNOWN and view.live.pending == "start"
 
     with pytest.raises(ConflictError) as raised:
         game.service.game(server_id, "start")
@@ -379,6 +385,7 @@ def test_start_never_picks_up_an_unrelated_backup(game: Game) -> None:
     server_id = game.server()
     game.run(server_id)
     game.service.run_later = game.later.append
+    game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
     game.backups.made.append("d" * 32)
     game.later.pop()()
@@ -394,7 +401,7 @@ def test_state_read_from_the_plugin_save_file(game: Game) -> None:
     game.save_file(server_id, "PAUSE", 3)
 
     live = game.service.view(server_id).live
-    assert (live.phase, live.day) == (FkPhase.PAUSED, 3)
+    assert (live.phase, live.last_phase, live.day) == (FkPhase.UNKNOWN, FkPhase.PAUSED, 3)
     assert live.read_at is not None
 
 
@@ -403,6 +410,7 @@ def test_failed_backup_does_not_start_the_game(game: Game) -> None:
     game.run(server_id)
     game.backups.phase = BackupPhase.FAILED
 
+    game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
 
     assert "fk game start" not in game.sent
@@ -416,10 +424,22 @@ def test_other_game_actions(game: Game) -> None:
     game.run(server_id)
 
     for action in ("pause", "resume", "stop"):
-        game.service.game(server_id, action)
-
+        with pytest.raises(ConflictError):
+            game.service.game(server_id, action)
+    game.save_file(server_id, "STARTED", 1)
+    with pytest.raises(ConflictError):
+        game.service.game(server_id, "resume")
+    game.service.game(server_id, "pause")
+    with pytest.raises(ConflictError):
+        game.service.game(server_id, "pause")
+    game.tracker.line(server_id, "[12:00:00 INFO]: [Fk] La partie est maintenant en pause.")
+    with pytest.raises(ConflictError):
+        game.service.game(server_id, "pause")
+    game.service.game(server_id, "resume")
+    game.tracker.line(server_id, "[12:00:01 INFO]: [Fk] La partie reprend.")
+    game.service.game(server_id, "stop")
     assert game.sent == ["fk game pause", "fk game resume", "fk game stop"]
-    assert game.service.view(server_id).live.phase is FkPhase.WAITING
+    assert game.service.view(server_id).live.pending == "stop"
 
 
 def test_replay_refused_when_running_or_without_backup(game: Game) -> None:
@@ -430,6 +450,7 @@ def test_replay_refused_when_running_or_without_backup(game: Game) -> None:
     assert raised.value.code == "no_pregame_backup"
 
     game.run(server_id)
+    game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
     with pytest.raises(ConflictError) as raised:
         game.service.replay(server_id, "FK")
@@ -482,3 +503,126 @@ def test_expected_players_change_keeps_manual_bases(game: Game) -> None:
     assert (blue.x, blue.z, blue.manual) == (-100, 50, True)
     game.service.set_players(server_id, 40)
     assert game.pregen.radii == []  # a 2000 side needs 1000 blocks: already covered
+
+
+def test_new_run_during_backup_never_receives_start(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.tracker.begin(sid)
+    game.service.set_teams(sid, "Maitre", TEAMS)
+    game.service.run_later = game.later.append
+    game.service.game(sid, "start")
+    actions: list[Literal["start", "pause", "resume", "stop"]] = [
+        "start",
+        "pause",
+        "resume",
+        "stop",
+    ]
+    for action in actions:
+        with pytest.raises(ConflictError):
+            game.service.game(sid, action)
+    with pytest.raises(ConflictError):
+        game.service.prepare(sid)
+    game.tracker.end(sid)
+    game.tracker.begin(sid)
+    game.later.pop()()
+    assert game.sent == ["<backup Avant la partie>"]
+    assert game.service.view(sid).launch_error == "fk_run_changed"
+
+
+def test_final_guard_when_other_player_starts_during_backup(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.service.set_teams(sid, "Maitre", TEAMS)
+    game.service.run_later = game.later.append
+    game.service.game(sid, "start")
+    game.save_file(sid, "STARTED", 1)
+    game.later.pop()()
+    assert game.sent == ["<backup Avant la partie>"]
+    assert not game.service.view(sid).has_pregame_backup
+
+
+def test_stopped_server_keeps_only_saved_history(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.save_file(sid, "STARTED", 3)
+    assert game.service.view(sid).live.phase == FkPhase.STARTED
+    game.tracker.end(sid)
+    game.statuses[sid] = ServerStatus.STOPPED
+    live = game.service.view(sid).live
+    assert (live.phase, live.day, live.last_phase) == (FkPhase.UNKNOWN, 3, FkPhase.STARTED)
+
+
+def test_combined_rules_validated_saved_and_replayed(game: Game) -> None:
+    sid = game.server()
+    game.service.set_rules(
+        sid,
+        {
+            "pauseAfterDay": True,
+            "pauseAfterCapture": False,
+            "creeperSpawn": 10,
+            "creeperDrop": 50,
+            "creeperTnt": 1,
+        },
+    )
+    game.run(sid)
+    game.tracker.line(sid, READY)
+    assert game.sent == [
+        "fk rules autoPause afterDay true",
+        "fk rules autoPause afterCapture false",
+        "fk rules chargedCreepers 10 50 1",
+    ]
+    game.service.set_rules(sid, {"creeperDrop": 70})
+    assert game.sent[-1] == "fk rules chargedCreepers 10 70 1"
+
+
+def test_map_layouts_follow_world_and_team_count(game: Game) -> None:
+    from minecontrol.db.models import InstallState
+    from minecontrol.services.server_properties import update_properties
+    from minecontrol.services.worlds import prepare_world_switch
+
+    sid = game.server()  # a fresh FK server has a pending pre-generation job
+    directory = game.servers_dir / sid
+    for name in ("world", "Arena"):
+        (directory / name).mkdir()
+        (directory / name / "level.dat").write_bytes(b"level")
+
+    def switch(name: str) -> None:
+        with game.database.session() as session:
+            server = session.get(Server, sid)
+            assert server
+            server.install_state = InstallState.INSTALLED
+            prepare_world_switch(session, server, directory, name)
+            update_properties(directory, {"level-name": name})
+            session.commit()
+
+    game.service.set_teams(
+        sid, "Maitre", [TEAMS[0], FkTeam("Bleu", "bleu", ("Carol",), -150, 35, 21, "stone")]
+    )
+    switch("Arena")
+    assert _teams(game, sid)[1] == TEAMS[1]
+    with pytest.raises(ConflictError):
+        game.service.set_teams(sid, None, TEAMS, "world")
+    game.service.set_teams(sid, "Maitre", [TEAMS[0], FkTeam("Bleu", "bleu", ("Carol",), -80, 80)])
+    switch("world")
+    blue = _teams(game, sid)[1]
+    assert (blue.x, blue.z, blue.radius, blue.block, blue.players) == (
+        -150,
+        35,
+        21,
+        "stone",
+        ("Carol",),
+    )
+    game.service.split(sid, [4, 3, 3])
+    game.service.split(sid, [5, 5])
+    assert _teams(game, sid)[1].x == -150
+    assert _teams(game, sid)[1].players == ()
+    # A backup restored server.properties outside the world switcher.
+    update_properties(directory, {"level-name": "Arena"})
+    assert _teams(game, sid)[1].x == -80
+    update_properties(directory, {"level-name": "world"})
+    assert _teams(game, sid)[1].x == -150
+    game.save_file(sid, "PAUSE", 1)
+    with pytest.raises(ConflictError) as exc:
+        switch("Arena")
+    assert exc.value.code == "fk_world_in_use"

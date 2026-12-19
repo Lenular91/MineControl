@@ -1740,6 +1740,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a validated clickable FK action to the online game master */
+        post: operations["fk_tool_api_v1_servers__server_id__fk_tools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/icon": {
         parameters: {
             query?: never;
@@ -2889,14 +2906,19 @@ export interface components {
             phase: components["schemas"]["FkPhase"];
             /**
              * Day
-             * @description The game's day, as the plugin last saved it
+             * @description Day last observed from a save or a console announcement
              */
             day: number | null;
             /**
              * Read At
-             * @description When the plugin saved that day (every 5 minutes and at the stop)
+             * @description When that day was observed
              */
             read_at: string | null;
+            /** Pending */
+            pending: ("start" | "pause" | "resume" | "stop") | null;
+            last_phase: components["schemas"]["FkPhase"] | null;
+            /** Day Source */
+            day_source: ("console" | "save") | null;
         };
         /**
          * FkPhase
@@ -3029,13 +3051,42 @@ export interface components {
         };
         /** FkTeamsUpdate */
         FkTeamsUpdate: {
+            /** Expected World */
+            expected_world?: string | null;
             /** Game Master */
             game_master?: string | null;
             /** Teams */
             teams: components["schemas"]["FkTeamBody"][];
         };
+        /** FkToolRequest */
+        FkToolRequest: {
+            /**
+             * Tool
+             * @enum {string}
+             */
+            tool: "chests" | "crystal" | "starter" | "potions" | "score" | "title" | "line" | "undo" | "leave" | "allow" | "deny" | "prefix";
+            /**
+             * Value
+             * @default
+             */
+            value: string;
+            /**
+             * Line
+             * @default 1
+             */
+            line: number;
+            /**
+             * Color
+             * @default f
+             */
+            color: string;
+        };
         /** FkView */
         FkView: {
+            /** World */
+            world: string;
+            /** Plans */
+            plans: components["schemas"]["Plan"][];
             combat: components["schemas"]["FkCombat"];
             /** Expected Players */
             expected_players: number;
@@ -3830,6 +3881,15 @@ export interface components {
          * @enum {string}
          */
         Period: "total" | "month" | "week";
+        /** Plan */
+        Plan: {
+            /** World */
+            world: string;
+            /** Players */
+            players: number;
+            /** Teams */
+            teams: number;
+        };
         /**
          * PlayerAction
          * @enum {string}
@@ -13855,6 +13915,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_tool_api_v1_servers__server_id__fk_tools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkToolRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Unexpected error */

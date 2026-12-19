@@ -15,6 +15,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkSplitRequest,
     FkStepView,
     FkTeamsUpdate,
+    FkToolRequest,
     FkView,
 )
 from minecontrol.services.fallen_kingdom import FallenKingdom
@@ -55,7 +56,9 @@ def get_fk(server_id: ServerId, service: FkDep) -> FkView:
     responses={**_NOT_FOUND, 422: {"model": ErrorResponse, "description": _NAMES}},
 )
 def put_fk_teams(server_id: ServerId, body: FkTeamsUpdate, service: FkDep) -> FkView:
-    service.set_teams(server_id, body.game_master, [team.team() for team in body.teams])
+    service.set_teams(
+        server_id, body.game_master, [team.team() for team in body.teams], body.expected_world
+    )
     return FkView.build(service.view(server_id))
 
 
@@ -178,3 +181,13 @@ def fk_game_action(server_id: ServerId, action: GameAction, service: FkDep) -> F
 def replay_fk(server_id: ServerId, body: FkReplayRequest, service: FkDep) -> FkView:
     service.replay(server_id, body.confirm)
     return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/tools",
+    status_code=204,
+    summary="Send a validated clickable FK action to the online game master",
+    responses=_NOT_FOUND,
+)
+def fk_tool(server_id: ServerId, body: FkToolRequest, service: FkDep) -> None:
+    service.tool(server_id, body.tool, body.value, body.line, body.color)

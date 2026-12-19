@@ -380,3 +380,42 @@ def test_upgrading_an_existing_server_never_grants_public_consent(tmp_path: Path
         assert connection.execute(
             "SELECT name, open_to_friends, allow_public FROM servers"
         ).fetchall() == [("Survie", 1, 0)]
+
+
+def test_fk_migration_preserves_existing_teams(tmp_path: Path) -> None:
+    db = tmp_path / "existing.db"
+    engine = build_engine(db, enforce_foreign_keys=False)
+    try:
+        with engine.begin() as connection:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            command.upgrade(config, "0021")
+            connection.exec_driver_sql(
+                """
+                INSERT INTO servers (
+                    id, name, software, minecraft_version, java_major, memory_min_mb,
+                    memory_max_mb, port, max_players, gamemode, difficulty, motd,
+                    install_state, created_at, updated_at, open_to_friends
+                ) VALUES (?, 'FK', 'paper', '1.21.4', 21, 1024, 2048,
+                    25565, 20, 'survival', 'normal', 'Bonjour', 'installed',
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
+                """,
+                ("a" * 32,),
+            )
+            connection.exec_driver_sql(
+                """INSERT INTO fk_games (server_id, combat, expected_players, border_side, teams,
+                    rules, rules_pending, prepared_teams, created_at)
+                    VALUES (?, 'modern', 6, 900, ?, '{}', 0, '[]', CURRENT_TIMESTAMP)""",
+                ("a" * 32, '[{"name":"Rouge"}]'),
+            )
+            command.upgrade(config, "0022")
+            assert connection.exec_driver_sql(
+                "SELECT teams, map_plans, layout_world FROM fk_games"
+            ).fetchone() == ('[{"name":"Rouge"}]', "{}", None)
+            command.downgrade(config, "0021")
+            assert (
+                connection.exec_driver_sql("SELECT teams FROM fk_games").scalar()
+                == '[{"name":"Rouge"}]'
+            )
+    finally:
+        engine.dispose()

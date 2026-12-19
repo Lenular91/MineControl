@@ -10,7 +10,7 @@ export type FkView = components["schemas"]["FkView"];
 export type FkTeam = Required<components["schemas"]["FkTeamBody"]>;
 export type FkStep = components["schemas"]["FkStepView"];
 export type FkGameAction = "start" | "pause" | "resume" | "stop";
-const FK_REFRESH_MS = 5_000;
+const FK_REFRESH_MS = 3_000;
 
 function fkKey(serverId: string) {
   return ["fallen-kingdom", serverId];
@@ -29,8 +29,8 @@ function useFkMutation<T, R = FkView>(serverId: string, send: (value: T) => Prom
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: fkKey(serverId) });
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: fkKey(serverId) });
     },
   });
 }
@@ -40,7 +40,7 @@ function fkPath(serverId: string, path: string) {
 }
 
 export function useFkTeams(serverId: string) {
-  return useFkMutation(serverId, (body: { game_master: string | null; teams: FkTeam[] }) =>
+  return useFkMutation(serverId, (body: { game_master: string | null; teams: FkTeam[]; expected_world: string }) =>
     sendJson<FkView>("PUT", fkPath(serverId, "/teams"), body),
   );
 }
@@ -90,7 +90,18 @@ export function useFkGame(serverId: string) {
 }
 
 export function useFkReplay(serverId: string) {
-  return useFkMutation(serverId, (confirm: string) =>
-    sendJson<FkView>("POST", fkPath(serverId, "/replay"), { confirm }),
+  const client = useQueryClient();
+  return useFkMutation(serverId, async (confirm: string) => {
+    const view = await sendJson<FkView>("POST", fkPath(serverId, "/replay"), { confirm });
+    await client.invalidateQueries({ queryKey: ["server-backups", serverId] });
+    return view;
+  });
+}
+
+export type FkTool = components["schemas"]["FkToolRequest"]["tool"];
+
+export function useFkTool(serverId: string) {
+  return useFkMutation(serverId, (body: { tool: FkTool; value: string; line: number; color: string }) =>
+    sendJson("POST", fkPath(serverId, "/tools"), body),
   );
 }

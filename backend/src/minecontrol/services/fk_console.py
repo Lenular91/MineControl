@@ -9,9 +9,8 @@ go to connected players only, never to the console. Two sources remain:
   console too, whoever sent them), the plugin's errors to MineControl's
   commands, and the start and stop MineControl sends itself.
 
-The newest of the two wins. Nothing is guessed but one thing: the plugin's
-start sequence lasts about 40 seconds, so a start sent a minute ago is a game
-in progress. Without any source the state stays « unknown ».
+Only observations change the phase. Outgoing commands are tracked separately.
+A version forwarding a prefixed day announcement can update the day sooner.
 
 The tracker also tells when a server is ready (Minecraft's « Done (…)! »
 line), so rules saved while the server was stopped can be sent then.
@@ -23,9 +22,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from pathlib import Path
 from typing import Literal
 
 import yaml
+
+from minecontrol.services.errors import RuleViolationError
+from minecontrol.services.file_browser import locate
+from minecontrol.services.fk_commands import GameAction
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
@@ -33,8 +37,13 @@ _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
 _MESSAGE = re.compile(r"^(?:\[[^\]]*\] ?){1,2}: (?:\[Fk\] )?(?P<text>.*)$")
 _READY = re.compile(r"Done \([0-9.,]+s\)!")
 
-# The start sequence: 25 s of announcements, a 6 s countdown, the teleports.
-STARTING_FOR = timedelta(seconds=60)
+_DAY = re.compile(
+    r"(?:\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): )?"
+    r"\[(?:Fk|FallenKingdom)\] Jour ([1-9]\d{0,5})[.!]?",
+    re.ASCII,
+)
+FK_SAVE = "plugins/FallenKingdom/save.yml"
+MAX_SAVE = 4 * 1024**2
 
 
 class FkPhase(StrEnum):
@@ -59,7 +68,6 @@ _SAVED_STATES = {
     "STARTED": FkPhase.STARTED,
     "PAUSE": FkPhase.PAUSED,
 }
-_SENT = {"start": FkPhase.STARTING, "stop": FkPhase.WAITING}
 _PLAYING = (FkPhase.STARTED, FkPhase.PAUSED)
 
 
@@ -76,13 +84,33 @@ class FkSaved:
 class FkLive:
     phase: FkPhase = FkPhase.UNKNOWN
     day: int | None = None
-    read_at: datetime | None = None  # when the plugin wrote the day
+    read_at: datetime | None = None
+    day_source: Literal["console", "save"] | None = None
+    pending: GameAction | None = None
+    last_phase: FkPhase | None = None  # offline history, never a live phase
 
 
 @dataclass(frozen=True)
 class _Event:
     phase: FkPhase
     at: datetime
+    day: int | None = None
+    day_at: datetime | None = None
+
+
+def load_save(directory: Path) -> FkSaved | None:
+    try:
+        path = locate(directory, FK_SAVE)
+        stat = path.stat()
+        if stat.st_size > MAX_SAVE:
+            return None
+        with path.open("rb") as stream:
+            data = stream.read(MAX_SAVE + 1)
+        if len(data) > MAX_SAVE or path.stat().st_mtime_ns != stat.st_mtime_ns:
+            return None
+        return read_save(data.decode("utf-8-sig"), datetime.fromtimestamp(stat.st_mtime, UTC))
+    except (OSError, UnicodeError, RuleViolationError, RecursionError, ValueError):
+        return None
 
 
 def read_save(text: str, at: datetime) -> FkSaved | None:
@@ -98,7 +126,7 @@ def read_save(text: str, at: datetime) -> FkSaved | None:
     if phase is None:
         return None
     day = game.get("Day")
-    return FkSaved(phase, day if isinstance(day, int) and not isinstance(day, bool) else None, at)
+    return FkSaved(phase, day if type(day) is int and day > 0 else None, at)
 
 
 def clean(line: str) -> str:
@@ -119,50 +147,77 @@ class FkTracker:
         self._clock = clock
         self._lock = threading.Lock()
         self._events: dict[str, _Event] = {}
+        self._pending: dict[str, tuple[GameAction, datetime]] = {}
+        self._runs: dict[str, object] = {}
         self.on_ready: Callable[[str], None] | None = None
 
     def begin(self, server_id: str) -> None:
         with self._lock:
             self._events.pop(server_id, None)
+            self._pending.pop(server_id, None)
+            self._runs[server_id] = object()
+
+    def run(self, server_id: str) -> object | None:
+        with self._lock:
+            return self._runs.get(server_id)
 
     def line(self, server_id: str, text: str) -> None:
-        if _READY.search(text):
+        if _READY.match(clean(text)):
             callback = self.on_ready
             if callback is not None:
                 callback(server_id)
             return
-        phase = _LINES.get(clean(text))
-        if phase is not None:
+        message = _CODES.sub("", _ANSI.sub("", text)).strip()
+        match = _DAY.fullmatch(message)
+        if match:
+            self._record(server_id, FkPhase.STARTED, int(match.group(1)))
+        elif (phase := _LINES.get(clean(text))) is not None:
             self._record(server_id, phase)
 
-    def sent(self, server_id: str, action: Literal["start", "pause", "resume", "stop"]) -> None:
-        """MineControl sent this game command; pause and resume answer in the console."""
-        phase = _SENT.get(action)
-        if phase is not None:
-            self._record(server_id, phase)
+    def sent(self, server_id: str, action: GameAction) -> None:
+        with self._lock:
+            self._pending[server_id] = (action, self._clock())
+
+    def cancel(self, server_id: str) -> None:
+        with self._lock:
+            self._pending.pop(server_id, None)
 
     def end(self, server_id: str) -> None:
-        """The run is over: the plugin's save file, written at the stop, tells the rest."""
         with self._lock:
             self._events.pop(server_id, None)
+            self._pending.pop(server_id, None)
+            self._runs.pop(server_id, None)
 
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:
             event = self._events.get(server_id)
-        now = self._clock()
-        if event is not None and (saved is None or event.at >= saved.at):
+            waiting = self._pending.get(server_id)
+            if waiting is not None:
+                action, at = waiting
+                # A pause/resume normally answers immediately. A lost answer
+                # must permit a retry, but can never count as confirmation.
+                if (saved and saved.at > at) or (
+                    action in ("resume", "pause") and self._clock() - at >= timedelta(seconds=10)
+                ):
+                    self._pending.pop(server_id, None)
+                    waiting = None
+        pending = waiting[0] if waiting else None
+        phase = saved.phase if saved else FkPhase.UNKNOWN
+        if event and (saved is None or event.at >= saved.at):
             phase = event.phase
-            if phase is FkPhase.STARTING and now - event.at >= STARTING_FOR:
-                phase = FkPhase.STARTED
-            if phase in _PLAYING and saved is not None and saved.phase in _PLAYING:
-                return FkLive(phase, saved.day or None, saved.at)
-            return FkLive(phase)
-        if saved is None:
-            return FkLive()
-        if saved.phase in _PLAYING:
-            return FkLive(saved.phase, saved.day or None, saved.at)
-        return FkLive(saved.phase)
+        if phase in _PLAYING:
+            if event and event.day_at and (saved is None or event.day_at >= saved.at):
+                return FkLive(phase, event.day, event.day_at, "console", pending)
+            if saved and saved.phase in _PLAYING and saved.day:
+                return FkLive(phase, saved.day, saved.at, "save", pending)
+        return FkLive(phase, pending=pending)
 
-    def _record(self, server_id: str, phase: FkPhase) -> None:
+    def _record(self, server_id: str, phase: FkPhase, day: int | None = None) -> None:
         with self._lock:
-            self._events[server_id] = _Event(phase, self._clock())
+            now = self._clock()
+            self._pending.pop(server_id, None)
+            previous = self._events.get(server_id)
+            at = now if day else None
+            if day is None and phase in _PLAYING and previous and previous.phase in _PLAYING:
+                day, at = previous.day, previous.day_at
+            self._events[server_id] = _Event(phase, now, day, at)
