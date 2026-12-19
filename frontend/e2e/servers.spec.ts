@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// La base de test est vide et aucune API de création n'existe encore :
-// les états « avec données » sont fournis par interception réseau.
+// Use local fixtures for populated libraries. No real server process is started.
 const SERVER = {
   id: "a".repeat(32),
   name: "Survie entre amis",
@@ -282,4 +281,261 @@ test("dashboard does not guess what an unmeasured server uses", async ({ page })
   `);
   await expect(card.getByText("1 pas encore mesuré").first()).toBeVisible();
   await expect(card.getByText("Inconnu pour 1 serveur.")).toBeVisible();
+});
+
+test("the library pins favorites, remembers the view and combines filters", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await mockServers(page);
+  await page.goto("/servers");
+  const cards = page.getByRole("article");
+  const creative = page.getByRole("article", { name: "Serveur Créatif" });
+  await expect(cards.first()).toContainText(SERVER.name);
+  await creative.getByRole("button", { name: "Ajouter aux favoris" }).click();
+  await expect(cards.first()).toContainText(STOPPED.name);
+  await page.getByRole("button", { name: "Vue en liste" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Vue en liste" })).toHaveAttribute("aria-pressed", "true");
+  await expect(cards.first()).toContainText(STOPPED.name);
+  await expect(creative.getByRole("button", { name: "Retirer des favoris" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Favoris", exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("combobox", { name: "État" }).selectOption("running");
+  await expect(page.getByText("Aucun serveur ne correspond")).toBeVisible();
+  await page.getByRole("button", { name: "Effacer les filtres" }).click();
+  await expect(cards).toHaveCount(2);
+  await creative.getByRole("button", { name: "Retirer des favoris" }).click();
+  await expect(cards.first()).toContainText(SERVER.name);
+  await page.getByRole("combobox", { name: "Trier les serveurs" }).selectOption("name");
+  await expect(cards.first()).toContainText(STOPPED.name);
+  await page.getByRole("searchbox").fill("creatif 25566 paper 26.3");
+  await expect(cards).toHaveCount(1);
+  await expect(creative.getByRole("button", { name: "Réinstaller" })).toBeVisible();
+});
+
+test("cover and category belong to the server id and follow the user between tabs", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const other = await context.newPage();
+  await mockServers(page);
+  await mockServers(other);
+  await page.goto("/servers");
+  await other.goto("/servers");
+  const active = page.getByRole("article", { name: "Serveur " + SERVER.name });
+  const edit = active.getByRole("button", { name: "Personnaliser la fiche" });
+  const dialog = page.getByRole("dialog");
+  await edit.click();
+  await dialog.getByRole("button", { name: "Boréal" }).click();
+  await dialog.getByLabel("Catégorie").fill("  Équipe  ");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(other.getByRole("article").first().locator('img[src="/themes/aurora.png"]')).toBeVisible();
+  await expect(other.getByRole("article").last().locator('img[src="/themes/dusk.png"]')).toBeVisible();
+  await page.getByRole("combobox", { name: "Catégorie" }).selectOption("Équipe");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(active).toContainText("Équipe");
+  await edit.click();
+  await dialog.getByRole("button", { name: "Suivre le thème" }).click();
+  await page.keyboard.press("Escape");
+  await expect(active.locator('img[src="/themes/aurora.png"]')).toBeVisible();
+  await expect(edit).toBeFocused();
+  await other.close();
+});
+
+test("a local picture is validated, re-encoded, persisted and removable without uploading", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") writes.push(request.method());
+  });
+  await mockServers(page);
+  await page.goto("/servers");
+  const edit = page.getByRole("button", { name: "Personnaliser la fiche" }).first();
+  const file = page.getByLabel("Fichier de couverture");
+  await edit.click();
+  await file.setInputFiles({ name: "test.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("PNG, JPEG ou WebP");
+  await file.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("abc") });
+  await expect(page.getByRole("alert")).toContainText("Image illisible");
+  await file.setInputFiles("public/themes/sakura.png");
+  await expect(page.getByAltText("Aperçu de la couverture")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.reload();
+  const saved = page.getByRole("article").first().locator('img[src^="data:image/jpeg"]');
+  await expect(saved).toBeVisible();
+  await expect.poll(() => saved.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 400]);
+  await edit.click();
+  await page.getByRole("button", { name: "Suivre le thème" }).click();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(saved).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("the library rejects external artwork and preserves the draft when storage is full", async ({ page }) => {
+  await page.addInitScript((id) => {
+    localStorage.setItem("minecontrol.library.v1." + id, JSON.stringify({
+      category: 8, cover: "https://invalid.example/file", visited: 1e30, favorite: "true",
+    }));
+    Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  }, SERVER.id);
+  await mockServers(page);
+  await page.goto("/servers");
+  const active = page.getByRole("article").first();
+  await expect(active.locator('img[src="/themes/dusk.png"]')).toBeVisible();
+  await expect(active.getByRole("button", { name: "Ajouter aux favoris" })).toBeVisible();
+  await active.getByRole("button", { name: "Personnaliser la fiche" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Catégorie").fill("Mes amis");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Enregistrement impossible");
+  await expect(dialog.getByLabel("Catégorie")).toHaveValue("Mes amis");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(active).not.toContainText("Mes amis");
+});
+
+test("the last valid visit and its artwork reach the dashboard, starting only on explicit request", async ({ page }) => {
+  const target = { ...STOPPED, install_state: "installed", open_to_friends: false };
+  let starts = 0;
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [SERVER, target], total: 2, running: 1 } }));
+  await page.route("**/api/v1/servers/*/start", (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().url()).toContain(target.id);
+    starts++;
+    return route.fulfill({ status: 500, contentType: "application/json", body: ERROR_BODY });
+  });
+  await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
+    ws.send(JSON.stringify({ type: "snapshot", run: 1, live: false, source: "memory", after: 0, lines: [] }));
+  });
+  await page.goto("/servers");
+  const card = page.getByRole("article", { name: "Serveur Créatif" });
+  await card.getByRole("button", { name: "Personnaliser la fiche" }).click();
+  await page.getByRole("button", { name: "Sakura" }).click();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await card.getByRole("link", { name: "Créatif" }).click();
+  await expect(page.getByRole("heading", { name: "Créatif" })).toBeVisible();
+  await expect(card.locator('img[src="/themes/sakura.png"]')).toBeVisible();
+  await page.goto("/");
+  const recent = page.getByRole("list", { name: "État des serveurs" }).getByRole("listitem").first();
+  await expect(recent).toContainText("Dernier serveur consulté");
+  await expect(recent.getByRole("link", { name: "Ouvrir" })).toHaveAttribute("href", "/servers/" + target.id);
+  await expect(recent.locator('img[src="/themes/sakura.png"]')).toBeVisible();
+  expect(starts).toBe(0);
+  await recent.getByRole("button", { name: "Démarrer" }).click();
+  await expect(recent.getByRole("alert")).toContainText("Démarrage impossible");
+  expect(starts).toBe(1);
+});
+
+test("the dashboard leaves Internet access, license and installation decisions on the server page", async ({ page }) => {
+  for (const overrides of [
+    {}, // no reliable indication of Internet access
+    { open_to_friends: true },
+    { open_to_friends: false, eula_accepted_at: null },
+    { open_to_friends: false, install_state: "failed" },
+    { open_to_friends: false, crash_restart_abandoned: true },
+  ]) {
+    const server = { ...STOPPED, install_state: "installed", ...overrides };
+    await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [server], total: 1, running: 0 } }));
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Ouvrir", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Démarrer" })).toHaveCount(0);
+    if (overrides.open_to_friends) await expect(page.getByText("Accès Internet demandé")).toBeVisible();
+  }
+});
+
+test("small screens keep all actions, filters and artwork controls within reach at 120%", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await mockServers(page);
+  await page.goto("/servers");
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await page.getByRole("button", { name: "Filtres et tri" }).click();
+  await page.getByRole("combobox", { name: "État" }).selectOption("running");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  const separated = () => page.getByRole("article").evaluate((article) => {
+    const status = article.querySelector("[data-slot=badge]")?.getBoundingClientRect();
+    const star = article.querySelector("button[aria-pressed]")?.getBoundingClientRect();
+    return status && star && status.right <= star.left;
+  });
+  expect(await separated()).toBe(true);
+  await page.getByRole("button", { name: "Personnaliser la fiche" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Catégorie").fill("a".repeat(32));
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await overflow()).toBe(0);
+  await page.getByRole("button", { name: "Vue en liste" }).click();
+  await expect(page.getByRole("link", { name: "Console" })).toBeVisible();
+  expect(await separated()).toBe(true);
+  expect(await overflow()).toBe(0);
+  await page.getByRole("button", { name: "Autres actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Exporter" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Supprimer" })).toHaveCount(0);
+});
+
+test("visit history is optional and clearing local choices requires confirmation", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await mockServers(page);
+  await page.goto("/servers");
+  const key = "minecontrol.library.v1." + STOPPED.id;
+  await page.evaluate((key) => {
+    localStorage.setItem("other", "kept");
+    localStorage.setItem(key, JSON.stringify({ visited: 1700000000000, category: "Sandbox" }));
+  }, key);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Trier les serveurs" }).selectOption("recent");
+  await expect(page.getByRole("article").first()).toContainText(STOPPED.name);
+  await page.goto("/settings?section=privacy");
+  await page.getByRole("switch", { name: "Mémoriser les serveurs consultés" }).click();
+  await page.goto("/servers");
+  await expect(page.getByRole("article").first()).toContainText(SERVER.name);
+  await expect(page.getByRole("article").last().getByText("Sandbox")).toBeVisible();
+  await expect(page.getByText(/Consulté le/)).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "État des serveurs" })).toBeVisible();
+  await expect(page.getByText("Dernier serveur consulté")).toHaveCount(0);
+  await page.goto("/settings?section=privacy");
+  const clear = page.getByRole("button", { name: "Effacer mes choix" });
+  await clear.click();
+  await page.keyboard.press("Escape");
+  await expect(clear).toBeEnabled();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toContain("Sandbox");
+  await clear.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Effacer" }).click();
+  await expect(clear).toBeDisabled();
+  expect(await page.evaluate((key) => [localStorage.getItem(key), localStorage.getItem("other")], key)).toEqual([null, "kept"]);
+  await page.goto("/servers");
+  await expect(page.getByRole("article")).toHaveCount(2);
+});
+
+test("the dashboard starts the only eligible server and reflects its new state", async ({ page }) => {
+  let starts = 0;
+  const server = { ...STOPPED, install_state: "installed", open_to_friends: false };
+  const ready = { ...server, status: "running", running: true, process: SERVER.process };
+  await page.route("**/api/v1/servers", (route) =>
+    route.fulfill({ json: { items: [starts ? ready : server], total: 1, running: starts } }));
+  await page.route("**/api/v1/servers/*/start", (route) => {
+    starts++;
+    return route.fulfill({ json: ready });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Accès rapide")).toBeVisible();
+  const start = page.getByRole("button", { name: "Démarrer" });
+  await start.click();
+  await expect(page.getByText("1 en cours d'exécution sur 1")).toBeVisible();
+  await expect(start).toHaveCount(0);
+  expect(starts).toBe(1);
+});
+
+test("the library opens the export panel and respects the banner preference", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ banner: false })); });
+  await page.setViewportSize({ width: 320, height: 760 });
+  await mockServers(page);
+  await page.route("**/api/v1/servers/*/export", (route) => route.fulfill({ json: null }));
+  await page.goto("/servers");
+  await page.getByRole("article").first().getByRole("button", { name: "Autres actions" }).click();
+  await page.getByRole("menuitem", { name: "Exporter" }).click();
+  const panel = page.getByRole("group", { name: "Exporter ce serveur" });
+  await expect(panel.getByRole("button", { name: "Exporter le serveur" })).toBeEnabled();
+  await expect(panel.getByRole("button", { name: "Exporter la carte seule" })).toBeEnabled();
+  await expect(page.locator('article img[src^="/themes/"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });

@@ -1,8 +1,10 @@
 import { ArrowLeft, ArrowDown, ServerOff } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
 import { useServers, type ServerItem } from "@/api/queries";
+import { usePreferences } from "@/features/preferences/preferences";
+import { editEntry } from "@/features/servers/library/library";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
@@ -148,6 +150,11 @@ export function ServerPage() {
   const server = servers.data?.items.find((item) => item.id === serverId);
   const [seen, setSeen] = useState(false); // shown once: gone later means deleted from here
   if (server && !seen) setSeen(true);
+  const { prefs: { rememberVisits } } = usePreferences();
+  const visitedId = rememberVisits ? server?.id : undefined;
+  useEffect(() => {
+    if (visitedId) editEntry(visitedId, { visited: Date.now() });
+  }, [visitedId]);
 
   if (servers.isPending) {
     return (

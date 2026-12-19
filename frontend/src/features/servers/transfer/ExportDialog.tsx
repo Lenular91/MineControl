@@ -65,7 +65,7 @@ export function ExportDialog({ serverId, onClose }: { serverId: string; onClose:
       {failed && <ErrorState title="Export impossible" error={failed} />}
       {start.isError && <ErrorState title="Export impossible" error={start.error} />}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 [&>*]:h-auto [&>*]:min-h-8 [&>*]:max-w-full [&>*]:whitespace-normal">
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Fermer
         </Button>

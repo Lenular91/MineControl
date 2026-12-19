@@ -7,10 +7,12 @@ import {
   RefreshCw,
   RotateCcw,
   Square,
+  TerminalSquare,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import {
   useAcceptEula,
@@ -25,6 +27,8 @@ import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { EULA_URL } from "@/features/servers/create/form";
+import { forgetServer } from "./library/library";
+import { MoreActions } from "./library/MoreActions";
 import { ExportDialog } from "@/features/servers/transfer/ExportDialog";
 
 type Panel = "force" | "delete" | "eula" | "export" | null;
@@ -88,6 +92,8 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
   const busy = action.isPending || force.isPending || remove.isPending || reinstall.isPending;
   const process = server.process;
   const installed = server.install_state === "installed";
+  const canExport = server.status === "running" || (server.status === "stopped" && installed);
+  const canDelete = server.status === "stopped" && server.install_state !== "installing";
   const eulaMissing = server.eula_accepted_at === null;
 
   const run = (name: "start" | "stop" | "restart") => {
@@ -103,7 +109,7 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
   const exportButton = (
     <Button key="export" title="Exporter" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("export"); }}>
       <FileArchive />
-      <span className={toolbar ? "sr-only @min-[24rem]/server:not-sr-only" : undefined}>Exporter</span>
+      <span className="sr-only @min-[24rem]/server:not-sr-only">Exporter</span>
     </Button>
   );
   const buttons: React.ReactNode[] = [];
@@ -124,9 +130,6 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
           </Button>,
         );
       }
-      if (installed) {
-        buttons.push(exportButton);
-      }
       if (eulaMissing) {
         buttons.push(
           <Button key="eula" size="sm" variant="outline" disabled={busy} onClick={() => { setPanel("eula"); }}>
@@ -135,36 +138,17 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
           </Button>,
         );
       }
-      if (server.install_state !== "installing") {
-        buttons.push(
-          <Button
-            key="delete"
-            size="sm"
-            variant="ghost"
-            title="Supprimer le serveur"
-            className={toolbar
-              ? "size-9 border bg-card px-0 text-muted-foreground hover:text-destructive"
-              : "ml-auto text-muted-foreground hover:text-destructive"}
-            disabled={busy}
-            onClick={() => { setPanel("delete"); }}
-          >
-            <Trash2 />
-            <span className={toolbar ? "sr-only" : undefined}>Supprimer</span>
-          </Button>,
-        );
-      }
       break;
     case "running":
       buttons.push(
-        <Button key="stop" size="sm" variant="secondary" disabled={busy} onClick={() => { run("stop"); }}>
+        <Button key="stop" title="Arrêter" size="sm" variant="secondary" disabled={busy} onClick={() => { run("stop"); }}>
           <Square />
-          Arrêter
+          <span className={toolbar ? undefined : "sr-only @min-[17rem]/tile:not-sr-only"}>Arrêter</span>
         </Button>,
-        <Button key="restart" size="sm" variant="outline" disabled={busy} onClick={() => { run("restart"); }}>
+        <Button key="restart" title="Redémarrer" size="sm" variant="outline" disabled={busy} onClick={() => { run("restart"); }}>
           <RefreshCw />
-          Redémarrer
+          <span className={toolbar ? undefined : "sr-only @min-[26rem]/tile:not-sr-only"}>Redémarrer</span>
         </Button>,
-        exportButton,
       );
       break;
     case "starting":
@@ -199,6 +183,39 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
     );
   }
 
+  if (toolbar) {
+    if (canExport) buttons.push(exportButton);
+    if (canDelete) {
+      buttons.push(
+        <Button
+          key="delete"
+          size="sm"
+          variant="ghost"
+          title="Supprimer le serveur"
+          className="size-9 border bg-card px-0 text-muted-foreground hover:text-destructive"
+          disabled={busy}
+          onClick={() => { setPanel("delete"); }}
+        >
+          <Trash2 />
+          <span className="sr-only">Supprimer</span>
+        </Button>,
+      );
+    }
+  } else {
+    if (installed) {
+      buttons.push(
+        <Button asChild key="console" size="sm" variant="outline">
+          <Link to={`/servers/${server.id}`} title="Console">
+            <TerminalSquare /><span className="sr-only @min-[19rem]/tile:not-sr-only">Console</span>
+          </Link>
+        </Button>,
+      );
+    }
+    if (canExport || canDelete) {
+      buttons.push(<MoreActions key="more" canExport={canExport} canDelete={canDelete} busy={busy} onSelect={setPanel} />);
+    }
+  }
+
   return (
     <div className={toolbar
       ? "space-y-3 rounded-lg has-[>p,>form,>[role=alert]]:bg-card has-[>p,>form,>[role=alert]]:p-3"
@@ -228,7 +245,7 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
       {buttons.length > 0 && panel !== "eula" && (
         <div className={toolbar
           ? "flex flex-wrap gap-2 @min-[54rem]/server:justify-end [&>button]:min-h-9 [&>button[data-variant=outline]]:bg-card [&>button[data-variant=outline]]:hover:bg-accent"
-          : "flex flex-wrap gap-2"}>
+          : "flex flex-wrap items-center gap-2 [&>button]:min-h-9 [&>a]:min-h-9 [&>button[aria-haspopup=menu]]:ml-auto @min-[53rem]/tile:[&>button[aria-haspopup=menu]]:ml-0"}>
           {buttons}
         </div>
       )}
@@ -268,6 +285,7 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
               {
                 // Its page closes: say what was deleted.
                 onSuccess: () => {
+                  forgetServer(server.id);
                   notify({ title: `« ${server.name} » supprimé` });
                 },
               },
