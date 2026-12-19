@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Server library with illustrated cards, a compact list, favorites, categories,
+  search, filters and sorting. Pick a built-in landscape or a local picture.
+  The dashboard can reopen the last server viewed or start an eligible server
+  on request. Privacy settings let you pause visits or clear local choices.
+
 - Application settings for four illustrated themes, eight accent colors,
   interface size and density, a collapsible menu and reduced motion.
   Customize dashboard sections and console readability, or hide the public
@@ -29,6 +34,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   identifies test profiles and flags recovery folders awaiting manual review.
 
 ### Changed
+
+- Export and delete actions are in the server library's **…** menu. Deleting
+  a server still requires typing its name.
 
 - Each server page groups controls in a single themed header and gives
   the tabs the full page width. Stopped servers show their configuration

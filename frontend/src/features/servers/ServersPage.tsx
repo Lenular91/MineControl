@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FirewallHelp } from "@/features/servers/FirewallHelp";
-import { ServerCard } from "@/features/servers/ServerCard";
+import { ServerLibrary } from "./library/ServerLibrary";
 import { ImportDialog } from "@/features/servers/transfer/ImportDialog";
 
 function ServerList() {
@@ -42,27 +42,20 @@ function ServerList() {
       </EmptyState>
     );
   }
-  const { items, running } = servers.data;
+  const { items } = servers.data;
   const managed = items.filter((server) => server.status !== "stopped" && server.status !== "orphaned");
   return (
     <div className="space-y-6">
       {managed.length > 0 && (
         <Alert role="status">
           <Info className="text-primary" />
-          <AlertTitle>Fermer MineControl arrête les serveurs</AlertTitle>
+          <AlertTitle className="line-clamp-none">Fermer MineControl arrête les serveurs</AlertTitle>
           <AlertDescription>
-            {running === 1
-              ? "Un serveur est en marche : en quittant MineControl, il est arrêté proprement, monde sauvegardé."
-              : `${String(running)} serveurs sont en marche : en quittant MineControl, ils sont arrêtés proprement, monde sauvegardé.`}{" "}
-            Gardez MineControl ouvert tant que vous jouez.
+            Gardez MineControl ouvert pendant la partie. À la fermeture, les mondes sont sauvegardés.
           </AlertDescription>
         </Alert>
       )}
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {items.map((server) => (
-          <ServerCard key={server.id} server={server} />
-        ))}
-      </div>
+      <ServerLibrary items={items} />
       <FirewallHelp servers={items} />
     </div>
   );
@@ -74,7 +67,6 @@ export function ServersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Serveurs"
-        description="Vos serveurs Minecraft locaux."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button

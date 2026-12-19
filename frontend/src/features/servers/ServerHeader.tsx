@@ -2,6 +2,7 @@ import { Network } from "lucide-react";
 
 import type { ServerItem } from "@/api/queries";
 import { usePreferences } from "@/features/preferences/preferences";
+import { coverSource, entryFor, useLibrary } from "@/features/servers/library/library";
 import { ReliabilityStatus } from "@/features/servers/ReliabilityStatus";
 import { ServerActions } from "@/features/servers/ServerActions";
 import { InstallInProgress } from "@/features/servers/ServerCard";
@@ -13,6 +14,7 @@ import { serverFacts } from "@/features/servers/serverFacts";
 /** Keep configuration separate from live readings, even when the server is offline. */
 export function ServerHeader({ server }: { server: ServerItem }) {
   const { prefs } = usePreferences();
+  const { cover } = entryFor(useLibrary(), server.id);
   const { software, config, activity } = serverFacts(server);
   return (
     <article aria-label={`Serveur ${server.name}`} className="rounded-xl border bg-card shadow-sm">
@@ -20,9 +22,9 @@ export function ServerHeader({ server }: { server: ServerItem }) {
         {prefs.banner && (
           <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-t-[inherit]">
             <img
-              src={`/themes/${prefs.theme}.png`}
+              src={coverSource(cover, prefs.theme)}
               alt=""
-              className="absolute inset-y-0 right-0 h-full w-[75%] object-cover object-[center_45%] opacity-25 [image-rendering:pixelated] [mask-image:linear-gradient(to_right,transparent,black)] @min-[54rem]/server:opacity-90 @min-[54rem]/server:[mask-image:linear-gradient(to_right,transparent_17%,black_48%,transparent_93%)]"
+              className="absolute inset-y-0 right-0 h-full w-[75%] object-cover object-[center_45%] opacity-25 [&[src^='/themes/']]:[image-rendering:pixelated] [mask-image:linear-gradient(to_right,transparent,black)] @min-[54rem]/server:opacity-90 @min-[54rem]/server:[mask-image:linear-gradient(to_right,transparent_17%,black_48%,transparent_93%)]"
             />
           </div>
         )}

@@ -157,7 +157,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main id="contenu" tabIndex={-1} className={cn("mx-auto min-w-0 w-full px-4 py-6 outline-none md:px-7 md:py-8 xl:px-9", !prefs.wide && "max-w-7xl has-[[data-server-page]]:max-w-[100rem]")}>
+      <main id="contenu" tabIndex={-1} className={cn("mx-auto min-w-0 w-full px-4 py-6 outline-none md:px-7 md:py-8 xl:px-9", !prefs.wide && "max-w-7xl has-[[data-server-page]]:max-w-[100rem] has-[[data-server-library]]:max-w-[100rem]")}>
         <Suspense fallback={<p role="status">Chargement…</p>}>
           <Outlet />
         </Suspense>

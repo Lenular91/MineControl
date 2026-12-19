@@ -205,7 +205,9 @@ test("deleting a server is confirmed by typing its name", async ({ page }) => {
   const backend = await mockBackend(page, server());
   await page.goto("/servers");
 
-  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  await card(page).getByRole("button", { name: "Ajouter aux favoris" }).click();
+  await card(page).getByRole("button", { name: "Autres actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
   const panel = page.getByRole("alertdialog", { name: "Confirmer la suppression" });
   await expect(panel).toContainText("monde compris");
   await panel.getByLabel("Tapez « Aventure » pour confirmer").fill("Autre");
@@ -213,12 +215,14 @@ test("deleting a server is confirmed by typing its name", async ({ page }) => {
   await panel.getByRole("button", { name: "Annuler" }).click();
   await expect(panel).toHaveCount(0);
 
-  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  await card(page).getByRole("button", { name: "Autres actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await panel.getByLabel("Tapez « Aventure » pour confirmer").fill("Aventure");
   await panel.getByRole("button", { name: "Supprimer définitivement" }).click();
 
   await expect(page.getByRole("heading", { name: "Aucun serveur" })).toBeVisible();
   expect(backend.requests).toEqual(["DELETE " + ID + "?confirm=Aventure"]);
+  expect(await page.evaluate((id) => localStorage.getItem("minecontrol.library.v1." + id), ID)).toBeNull();
 });
 
 test("a confirmation is a dialog: focus in the field, Escape cancels, an error stays inside", async ({ page }) => {
@@ -227,7 +231,8 @@ test("a confirmation is a dialog: focus in the field, Escape cancels, an error s
   });
   await page.goto("/servers");
 
-  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  await card(page).getByRole("button", { name: "Autres actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Confirmer la suppression" });
   const field = dialog.getByLabel("Tapez « Aventure » pour confirmer");
   await expect(field).toBeFocused();
@@ -235,9 +240,10 @@ test("a confirmation is a dialog: focus in the field, Escape cancels, an error s
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(card(page).getByRole("button", { name: "Supprimer" })).toBeFocused(); // back where it was
+  await expect(card(page).getByRole("button", { name: "Autres actions" })).toBeFocused(); // back where it was
 
-  await card(page).getByRole("button", { name: "Supprimer" }).click();
+  await card(page).getByRole("button", { name: "Autres actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await field.fill("Aventure");
   await field.press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("Suppression impossible");

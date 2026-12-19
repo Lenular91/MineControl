@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { DashboardBanner } from "@/features/dashboard/DashboardBanner";
+import { clearLibrary, useLibrary } from "@/features/servers/library/library";
 import { cn } from "@/lib/utils";
 import { Appearance } from "./Appearance";
 import { Choice, Panel, Toggle } from "./Controls";
@@ -21,7 +22,7 @@ function DashboardSettings() {
     <>
       <DashboardBanner preview />
       <Panel title="Disposition">
-        <Toggle icon={Image} title="Bannière illustrée" detail="Afficher le paysage du thème sur le tableau de bord et les fiches des serveurs."
+        <Toggle icon={Image} title="Bannière illustrée" detail="Afficher les illustrations sur l’accueil, les cartes de la bibliothèque et les fiches des serveurs."
           checked={p.banner} onChange={(banner) => { updatePreferences({ banner }); }} />
         <Choice icon={List} title="Afficher en premier" value={p.first}
           options={[["servers", "Serveurs"], ["system", "Machine"]]}
@@ -70,20 +71,54 @@ function ConsoleSettings() {
   );
 }
 
+function LibrarySettings() {
+  const { prefs: { rememberVisits } } = usePreferences();
+  const library = useLibrary();
+  const [confirm, setConfirm] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <Panel title="Bibliothèque locale">
+      <Toggle icon={Clock3} title="Mémoriser les serveurs consultés"
+        detail="Retrouver la dernière fiche ouverte sur l’accueil. Désactiver cette option masque les dates et suspend leur mise à jour."
+        checked={rememberVisits} onChange={(rememberVisits) => { updatePreferences({ rememberVisits }); }} />
+      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+        <p className="min-w-0 flex-[1_1_18rem] text-sm text-muted-foreground">
+          Effacer les favoris, les catégories, les couvertures et les dates de consultation de ce navigateur.
+        </p>
+        <Button size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal" disabled={!library.size}
+          onClick={() => { setConfirm(true); }}>
+          Effacer mes choix
+        </Button>
+        {failed && <p role="alert" className="text-sm text-destructive">Ce navigateur n’a pas pu effacer tous vos choix.</p>}
+      </div>
+      {confirm && (
+        <ConfirmDialog title="Effacer les choix de la bibliothèque ?" confirmLabel="Effacer" pending={false}
+          onCancel={() => { setConfirm(false); }}
+          onConfirm={() => { setFailed(!clearLibrary()); setConfirm(false); }}>
+          Ce navigateur oubliera les favoris, catégories, couvertures et dates de consultation. Vos serveurs et vos mondes resteront intacts.
+        </ConfirmDialog>
+      )}
+    </Panel>
+  );
+}
+
 function Privacy() {
   const { prefs } = usePreferences();
   return (
-    <Panel title="Partage d’écran">
-      <Toggle icon={EyeOff} title="Masquer l’adresse publique"
-        detail="Dans « Jouer avec des amis », l’adresse reste copiable sans apparaître à l’écran."
-        checked={prefs.hideAddress} onChange={(hideAddress) => { updatePreferences({ hideAddress }); }} />
-      <Toggle icon={FolderClosed} title="Masquer le chemin de stockage"
-        detail="Retirer le chemin du disque de la carte Stockage du tableau de bord."
-        checked={prefs.hidePath} onChange={(hidePath) => { updatePreferences({ hidePath }); }} />
-      <p className="py-4 text-sm text-muted-foreground">
-        Ces options modifient uniquement l’affichage des deux cartes. La console, les journaux et les fichiers peuvent toujours contenir des informations personnelles.
-      </p>
-    </Panel>
+    <>
+      <Panel title="Partage d’écran">
+        <Toggle icon={EyeOff} title="Masquer l’adresse publique"
+          detail="Dans « Jouer avec des amis », l’adresse reste copiable sans apparaître à l’écran."
+          checked={prefs.hideAddress} onChange={(hideAddress) => { updatePreferences({ hideAddress }); }} />
+        <Toggle icon={FolderClosed} title="Masquer le chemin de stockage"
+          detail="Retirer le chemin du disque de la carte Stockage du tableau de bord."
+          checked={prefs.hidePath} onChange={(hidePath) => { updatePreferences({ hidePath }); }} />
+        <p className="py-4 text-sm text-muted-foreground">
+          Ces options modifient uniquement l’affichage des deux cartes. La console, les journaux et les fichiers peuvent toujours contenir des informations personnelles.
+        </p>
+      </Panel>
+      <LibrarySettings />
+    </>
   );
 }
 
@@ -132,7 +167,7 @@ export function PreferencesPage() {
         <ConfirmDialog title="Réinitialiser les paramètres de l’application ?" confirmLabel="Réinitialiser" pending={false}
           onCancel={() => { setReset(false); }}
           onConfirm={() => { updatePreferences(defaults); setReset(false); }}>
-          Les quatre onglets retrouveront leurs valeurs par défaut dans ce navigateur, y compris l’affichage de l’adresse publique et du chemin de stockage. Vos serveurs resteront inchangés.
+          Les quatre onglets retrouveront leurs valeurs par défaut dans ce navigateur, y compris l’affichage de l’adresse publique et du chemin de stockage. Vos serveurs et les choix propres à chaque fiche resteront inchangés.
         </ConfirmDialog>
       )}
     </div>

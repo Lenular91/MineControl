@@ -32,7 +32,7 @@ quatre onglets. Les réglages de chaque serveur restent dans son onglet
   utiliser la pleine largeur ou réduire le menu à ses icônes sur ordinateur.
   MineControl respecte la réduction des animations demandée par le système.
 - **Tableau de bord** permet de retirer la bannière illustrée de l’accueil
-  et des fiches des serveurs. Vous pouvez aussi mettre les mesures de la
+  et les couvertures des serveurs. Vous pouvez aussi mettre les mesures de la
   machine en premier et choisir les blocs visibles. Les serveurs et les
   alertes de récupération restent affichés. **Personnaliser** ouvre cet
   onglet directement depuis le tableau de bord.
@@ -68,6 +68,38 @@ distincte de la version installée.
 
 « Depuis un modpack » crée un serveur à partir d'un pack Modrinth (catalogue
 ou fichier `.mrpack`).
+
+## Organiser sa bibliothèque
+
+Dans **Serveurs**, choisissez les cartes illustrées ou la liste compacte.
+Avec un seul serveur, la carte occupe la largeur disponible. Cliquez sur
+son nom pour ouvrir sa fiche. Le menu **…** propose **Exporter** et, une
+fois le serveur arrêté, **Supprimer**. La suppression demande toujours de
+retaper le nom du serveur.
+
+![Bibliothèque de MineControl avec trois serveurs d’exemple](images/server-library.png)
+
+- **L’étoile** place le serveur en tête, quel que soit le tri.
+- **L’appareil photo** permet de saisir une catégorie et de choisir une
+  couverture. Importez une image PNG, JPEG ou WebP de 8 Mo maximum.
+  Vérifiez le cadrage avant d’enregistrer. **Suivre le thème** rétablit
+  le paysage de l’application. La couverture ne change pas l’icône en jeu.
+- Avec plusieurs serveurs, recherchez un nom, une version, un logiciel,
+  un port ou une catégorie. Combinez la recherche avec les favoris, la
+  catégorie et l’état. Sur petit écran, **Filtres et tri** ouvre ces options.
+
+Le tableau de bord propose de rouvrir le dernier serveur consulté dans ce
+navigateur. La date correspond à l’ouverture de la fiche, même si le serveur
+était arrêté. Sans historique, l’accueil privilégie un favori ou le serveur
+unique. **Démarrer** ne lance le serveur qu’après un clic. Si une ouverture
+Internet est demandée, ouvrez d’abord la fiche pour vérifier les accès.
+
+Les choix de la bibliothèque restent dans le navigateur, y compris les
+images recadrées. Ils ne suivent pas un transfert de serveur. Dans
+**Paramètres > Confidentialité**, désactivez **Mémoriser les serveurs
+consultés** pour suspendre et masquer l’historique. **Effacer mes choix**
+retire aussi les favoris, les catégories et les couvertures après confirmation.
+Vos mondes restent intacts.
 
 ## Gérer un serveur
 

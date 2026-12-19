@@ -253,5 +253,10 @@
   - [x] Disposition du tableau de bord, lecture de la console et masquage pour le partage d’écran
   - [x] Fiche serveur adaptée à la largeur, console plein écran et gestion des joueurs
   - [x] Contraste des combinaisons et tests Playwright sur ordinateur et écran étroit
+- [x] **Phase 37 - Bibliothèque de serveurs** (branche `phase-37/bibliotheque`) ([ADR 0045](adr/0045-bibliotheque.md))
+  - [x] Cartes adaptatives et liste compacte avec favoris, catégories, recherche et tri
+  - [x] Couvertures locales et gestion de la confidentialité
+  - [x] Accès rapide depuis l’accueil et démarrage explicite
+  - [x] Vérifications Playwright sur ordinateur et écran étroit
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13
