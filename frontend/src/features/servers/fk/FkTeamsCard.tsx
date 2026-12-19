@@ -37,8 +37,22 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
   const players = useServerPlayers(server.id);
   const masterId = useId();
 
-  const placed = draft.teams.some((team) => team.players.length > 0);
+  const placed = draft.teams.some((team) => team.players.length > 0 || team.manual);
+  const [roster, setRoster] = useState("");
+  const names = roster.trim().split(/[\s,;]+/u).filter(Boolean);
+  const rosterError = names.length > 40 ? "40 joueurs maximum."
+    : names.some((name) => !PLAYER.test(name)) ? "Vérifiez les pseudos. Utilisez 3 à 16 lettres, chiffres ou traits de soulignement."
+    : new Set(names.map((name) => name.toLowerCase())).size !== names.length ? "Un pseudo apparaît plusieurs fois."
+    : names.some((name) => name.toLowerCase() === draft.gameMaster?.toLowerCase()) ? "Retirez le maître du jeu de la liste." : "";
+  const fromPlayers = (list: string[]) => {
+    const pool = new Map<string,string>();
+    for (const name of list) {
+      if (PLAYER.test(name) && name.toLowerCase() !== draft.gameMaster?.toLowerCase()) pool.set(name.toLowerCase(), name);
+    }
+    setRoster([...pool.values()].join(", "));
+  };
   const known = new Set<string>(players.data?.whitelist.map((player) => player.name) ?? []);
+  for (const player of players.data?.online?.names ?? []) known.add(player);
   for (const team of draft.teams) for (const player of team.players) known.add(player);
   if (draft.gameMaster) known.add(draft.gameMaster);
 
@@ -56,7 +70,7 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <ExpectedPlayers server={server} view={view} />
+        <ExpectedPlayers server={server} view={view} dirty={draft.dirty} />
 
         <div className="space-y-2">
           <p className="text-sm font-medium">Répartitions proposées</p>
@@ -67,7 +81,7 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={split.isPending}
+                disabled={split.isPending || draft.dirty}
                 onClick={() => {
                   chooseSplit(item.sizes);
                 }}
@@ -78,7 +92,8 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Crée les équipes avec des noms et couleurs par défaut, modifiables ensuite.
+            {draft.dirty ? "Enregistrez les équipes avant de changer la répartition."
+              : "Crée les équipes avec des noms et couleurs par défaut, modifiables ensuite."}
           </p>
         </div>
 
@@ -101,14 +116,36 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
             ))}
           </datalist>
           <p className="text-xs text-muted-foreground">
-            Il ne joue dans aucune équipe ; « Préparer » le rend opérateur.
+            Il reste hors équipe. « Préparer » lui donne les droits d’opérateur.
           </p>
         </div>
 
+        {draft.teams.length > 0 && (
+          <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
+            <label className="space-y-2 text-sm font-medium">
+              <span>Répartition rapide</span>
+              <textarea rows={2} placeholder="Collez les pseudos, séparés par des espaces ou des virgules"
+                className="block w-full resize-y rounded-md border bg-background p-2 text-sm font-normal"
+                value={roster} onChange={(event) => { setRoster(event.target.value); }} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" type="button" variant="outline" disabled={!players.data?.whitelist.length}
+                onClick={() => { fromPlayers(players.data?.whitelist.map((p) => p.name) ?? []); }}>Liste blanche</Button>
+              <Button size="sm" type="button" variant="outline" disabled={!players.data?.online?.names.length}
+                onClick={() => { fromPlayers(players.data?.online?.names ?? []); }}>Connectés</Button>
+              <Button size="sm" type="button" disabled={!names.length || Boolean(rosterError)}
+                onClick={() => {
+                  draft.setTeams(draft.teams.map((team, i) => ({ ...team, players: names.filter((_, n) => n % draft.teams.length === i) })));
+                }}>Répartir la liste ({names.length})</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Remplace la répartition à l’écran, dans l’ordre des pseudos. Vérifiez les équipes avant d’enregistrer.</p>
+            {rosterError && <p role="alert" className="text-sm text-destructive">{rosterError}</p>}
+          </div>
+        )}
         {draft.teams.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucune équipe : choisissez une répartition.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="grid items-start gap-3 @min-[42rem]/fk:grid-cols-2">
             {draft.teams.map((_, index) => (
               <TeamEditor key={index} index={index} draft={draft} colors={view.colors} />
             ))}
@@ -135,6 +172,7 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
             <Shuffle />
             Répartir au hasard
           </Button>
+          <p className="text-xs text-muted-foreground">Le tirage au hasard inclut aussi les pseudos de la liste blanche, sauf le maître du jeu.</p>
           {draft.dirty && (
             <p className="self-center text-xs text-muted-foreground">Modifications non enregistrées.</p>
           )}
@@ -164,7 +202,7 @@ export function FkTeamsCard({ server, view, draft }: TeamsCardProps) {
   );
 }
 
-function ExpectedPlayers({ server, view }: { server: ServerItem; view: FkView }) {
+function ExpectedPlayers({ server, view, dirty }: { server: ServerItem; view: FkView; dirty: boolean }) {
   const id = useId();
   const update = useFkPlayers(server.id);
   const [value, setValue] = useState(String(view.expected_players));
@@ -192,7 +230,7 @@ function ExpectedPlayers({ server, view }: { server: ServerItem; view: FkView })
           type="button"
           size="sm"
           variant="outline"
-          disabled={!valid || number === view.expected_players || update.isPending}
+          disabled={dirty || !valid || number === view.expected_players || update.isPending}
           onClick={() => {
             update.mutate(number);
           }}
@@ -242,7 +280,7 @@ function TeamEditor({ index, draft, colors }: { index: number; draft: TeamsDraft
   const swatch = COLOR_LABELS[team.color]?.swatch;
 
   return (
-    <section className="space-y-2 rounded-lg border p-3" aria-label={`Équipe ${team.name}`}>
+    <section className="min-w-0 space-y-2 rounded-lg border p-3" aria-label={`Équipe ${team.name}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="size-3 shrink-0 rounded-full border" style={{ backgroundColor: swatch }} aria-hidden />
         <Input
@@ -275,13 +313,13 @@ function TeamEditor({ index, draft, colors }: { index: number; draft: TeamsDraft
       {team.players.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {team.players.map((player) => (
-            <li key={player} className="flex items-center gap-1 rounded-md border bg-accent/30 py-0.5 pr-1 pl-2 text-sm">
+            <li key={player} className="flex min-w-0 flex-wrap items-center gap-1 rounded-md border bg-accent/30 py-0.5 pr-1 pl-2 text-sm">
               {player}
               {others.length > 0 && (
                 <NativeSelect
                   aria-label={`Déplacer ${player}`}
                   value=""
-                  className="h-7 w-auto border-none bg-transparent px-1 text-xs"
+                  className="h-7 w-auto max-w-full border-none bg-transparent px-1 text-xs"
                   onChange={(event) => {
                     move(player, Number(event.target.value));
                   }}
@@ -315,7 +353,7 @@ function TeamEditor({ index, draft, colors }: { index: number; draft: TeamsDraft
         </ul>
       )}
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           if (!canAdd) return;
@@ -328,7 +366,7 @@ function TeamEditor({ index, draft, colors }: { index: number; draft: TeamsDraft
           value={newPlayer}
           maxLength={16}
           placeholder="Pseudo"
-          className={cn("h-8 w-40")}
+          className={cn("h-8 min-w-0 flex-1 basis-28")}
           onChange={(event) => {
             setNewPlayer(event.target.value);
           }}

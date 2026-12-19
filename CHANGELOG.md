@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Fallen Kingdom now has four sections for teams, maps and bases, rules,
+  and in-game tools. Paste the roster, import a Java map, place bases on
+  a plan and save layouts per world and team count (migration `0022`).
+  Prepare a group announcement and send private clickable FK actions to
+  the game master for chest rooms, inventory and scoreboard editing.
+
 - The Worlds tab lists a server's Java worlds and their standard dimensions.
   Import terrain from a ZIP or duplicate a local world with its player files
   and datapacks. Both actions create a separate folder. Select a world for
@@ -58,6 +64,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   when remote access is disabled.
 
 ### Fixed
+
+- Fallen Kingdom separates commands from plugin confirmations. Pause and
+  resume follow the observed phase. An offline server shows history only.
+  A restart during the pre-game backup cancels the launch.
 
 - Server totals remain visible when all servers are stopped. The dashboard
   distinguishes missing measurements from actual zeroes.

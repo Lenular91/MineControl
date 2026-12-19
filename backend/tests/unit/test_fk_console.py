@@ -116,14 +116,31 @@ def test_start_sent_by_minecontrol() -> None:
     old = saved("BEFORE_STARTING", 0, T0 - timedelta(minutes=2))
     tracker.sent("s1", "start")
     state = tracker.state("s1", old)
-    assert (state.phase, state.day) == (FkPhase.STARTING, None)
-    # The plugin's start sequence is over after about 40 s.
+    assert state.phase == FkPhase.WAITING and state.pending == "start"
     clock.now = T0 + timedelta(seconds=61)
-    assert tracker.state("s1", old).phase is FkPhase.STARTED
+    assert tracker.state("s1", old).phase == FkPhase.WAITING
+    later = saved("STARTED", 1, clock.now)
+    assert tracker.state("s1", later).pending is None
+    clock.now += timedelta(seconds=1)
     tracker.sent("s1", "stop")
-    assert tracker.state("s1", old).phase is FkPhase.WAITING
-    tracker.sent("s1", "pause")  # its answer comes from the console
-    assert tracker.state("s1", old).phase is FkPhase.WAITING
+    assert tracker.state("s1", later).pending == "stop"
+    assert tracker.state("s1", later).phase == FkPhase.STARTED
+
+
+def test_confirmed_day_never_comes_from_chat_or_elapsed_time() -> None:
+    tracker, clock = tracked()
+    file = saved("STARTED", 2, T0)
+    clock.now += timedelta(minutes=2)
+    feed(tracker, "<Alice> [Fk] Jour 4", "Jour 4", "[Fk] Jour 0")
+    tracker.line("s1", "[Alice] [Fk] Jour 4")
+    assert tracker.state("s1", file).day == 2
+    feed(tracker, "[Fk] Jour 3")
+    clock.now += timedelta(seconds=2)
+    feed(tracker, "[Fk] La partie est maintenant en pause.")
+    state = tracker.state("s1", file)
+    assert (state.day, state.day_source, state.phase) == (3, "console", FkPhase.PAUSED)
+    assert state.read_at == T0 + timedelta(minutes=2)
+    assert tracker.state("s1", saved("STARTED", 4, clock.now)).day == 4
 
 
 def test_a_run_forgets_its_lines_once_over() -> None:

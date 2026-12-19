@@ -28,6 +28,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link, locate
 from minecontrol.services.file_manager import PROTECTED_FILES, UPLOADS_DIR, FileManager
+from minecontrol.services.fk_maps import switch_world
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
@@ -159,8 +160,17 @@ def prepare_world_switch(
                 raise ConflictError("world_exists", "This dimension already exists.")
     else:
         _roots(directory, name, paper=server.software == ServerSoftware.PAPER)
+    if server.fk_game is not None:
+        switch_world(server.fk_game, directory, name)
     job = session.get(WorldPregen, server.id)
     if job is not None:
+        if (
+            server.fk_game is not None
+            and job.state == PregenState.WAITING
+            and not job.started
+            and not job.chunks
+        ):
+            return  # A new FK server may choose its map before its first start.
         if job.state != PregenState.DONE:
             raise ConflictError("world_pregen_pending", "Finish pre-generation first.")
         # Completion is specific to the old world. Keep Chunky, never automatically
@@ -235,7 +245,14 @@ class Worlds:
 
     def _pending(self, server_id: str) -> bool:
         job = self.files.servers.session.get(WorldPregen, server_id)
-        return job is not None and job.state != PregenState.DONE
+        if job is None or job.state == PregenState.DONE:
+            return False
+        return not (
+            job.state == PregenState.WAITING
+            and not job.started
+            and not job.chunks
+            and self.files.servers.get(server_id).fk_game is not None
+        )
 
     def list(self, server_id: str) -> WorldLibrary:
         server, directory = self._installed(server_id)

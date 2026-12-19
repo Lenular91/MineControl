@@ -23,14 +23,19 @@ import { cn } from "@/lib/utils";
 type Dialog = "start" | "stop" | "replay" | null;
 
 /** The game: its state (plugin save file and console), « Préparer » and the game's controls. */
-export function FkGameCard({ server, view }: { server: ServerItem; view: FkView }) {
+export function FkGameCard({ server, view, dirty, blocked }: { server: ServerItem; view: FkView; dirty: boolean; blocked: boolean }) {
   const prepare = useFkPrepare(server.id);
   const game = useFkGame(server.id);
   const replay = useFkReplay(server.id);
   const [dialog, setDialog] = useState<Dialog>(null);
   const running = server.status === "running";
   const live = view.live;
-  const notStarted = !gameUnderway(live);
+  const notStarted = !gameUnderway(live) && !live.pending;
+  const busy = blocked || game.isPending || prepare.isPending || !running || view.launching;
+  const canSetup = !busy && notStarted && !dirty;
+  const count = view.teams.reduce((n, team) => n + (team.players?.length ?? 0), 0);
+  const ready = view.teams.length >= 2 && view.teams.every((team) => team.players?.length);
+  const pending = live.pending && { start: "Lancement envoyé", pause: "Pause envoyée", resume: "Reprise envoyée", stop: "Arrêt envoyé" }[live.pending];
   const hint = liveHint(live, running);
 
   const act = (action: FkGameAction) => {
@@ -55,14 +60,26 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1" role="status" aria-label="État de la partie">
-          <p className={cn("text-lg font-semibold", notStarted && "text-muted-foreground")}>{liveText(live)}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={cn("text-lg font-semibold", !running && "text-muted-foreground")}>
+              {!running ? "Partie hors ligne" : pending ?? liveText(live)}
+            </p>
+            <p className="text-sm text-muted-foreground">{count} / {view.expected_players} joueurs répartis · {view.teams.length} équipes</p>
+          </div>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
 
+        {notStarted && (!ready || !view.game_master || dirty) && (
+          <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+            {dirty ? "Enregistrez les modifications avant de préparer ou lancer la partie."
+              : !ready ? "Choisissez une répartition puis ajoutez au moins un joueur par équipe."
+              : "Choisissez un maître du jeu pour poser les bases et recevoir les liens en jeu."}
+          </p>
+        )}
         {timeline.length > 0 && (
           <ol className="flex flex-wrap gap-2 text-xs" aria-label="Calendrier de la partie">
             {timeline.map(({ rule, label }) => (
-              <li key={rule} className="rounded-md border px-2 py-1">
+              <li key={rule} className={cn("rounded-md border px-2 py-1.5", running && !pending && live.day === Number(view.rules[rule]) && "border-primary/50 bg-primary/10 text-primary")}>
                 Jour {String(view.rules[rule])} : {label}
               </li>
             ))}
@@ -71,7 +88,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
 
         {view.launching && (
           <p role="status" className="text-sm">
-            Sauvegarde « Avant la partie » en cours, la partie démarre juste après…
+            Sauvegarde « Avant la partie » en cours. L’ordre de lancement sera envoyé après vérification.
           </p>
         )}
         {view.launch_error && (
@@ -84,7 +101,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
           <Button
             type="button"
             variant="outline"
-            disabled={!running || !notStarted || prepare.isPending}
+            disabled={!canSetup}
             onClick={() => {
               prepare.mutate(undefined);
             }}
@@ -94,7 +111,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
           </Button>
           <Button
             type="button"
-            disabled={!running || !notStarted || view.launching}
+            disabled={!canSetup || !ready}
             onClick={() => {
               setDialog("start");
             }}
@@ -102,18 +119,18 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
             <Play />
             Lancer
           </Button>
-          <Button type="button" variant="outline" disabled={!running || game.isPending} onClick={() => { act("pause"); }}>
+          <Button type="button" variant="outline" disabled={busy || Boolean(pending) || live.phase !== "started"} onClick={() => { act("pause"); }}>
             <Pause />
             Pause
           </Button>
-          <Button type="button" variant="outline" disabled={!running || game.isPending} onClick={() => { act("resume"); }}>
+          <Button type="button" variant="outline" disabled={busy || Boolean(pending) || live.phase !== "paused"} onClick={() => { act("resume"); }}>
             <Play />
             Reprendre
           </Button>
           <Button
             type="button"
             variant="outline"
-            disabled={!running}
+            disabled={busy || (live.pending !== "start" && (Boolean(live.pending) || !gameUnderway(live)))}
             onClick={() => {
               setDialog("stop");
             }}
@@ -124,7 +141,7 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
           <Button
             type="button"
             variant="outline"
-            disabled={running || !view.has_pregame_backup}
+            disabled={blocked || server.status !== "stopped" || !view.has_pregame_backup}
             onClick={() => {
               setDialog("replay");
             }}
@@ -178,6 +195,10 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
             act("start");
           }}
         >
+          {prepare.data?.some((step) => !step.ok)
+            ? "Certaines étapes de préparation ont échoué. Vérifiez-les avant de continuer. "
+            : !prepare.data && "Si vous ne l’avez pas encore fait, utilisez « Préparer » avant de lancer. "}
+          Vérifiez dans le jeu que les équipes et les bases sont en place. {count !== view.expected_players && `Vous avez réparti ${String(count)} joueurs sur ${String(view.expected_players)} prévus. `}
           MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
           lance le compte à rebours.
         </ConfirmDialog>
@@ -216,24 +237,27 @@ export function FkGameCard({ server, view }: { server: ServerItem; view: FkView 
             });
           }}
         >
-          Le dossier du serveur revient à la sauvegarde « Avant la partie ». L'état actuel est sauvegardé d'abord.
+          Tous les mondes du serveur sont concernés, y compris les cartes ajoutées depuis. Le dossier du serveur revient à la sauvegarde « Avant la partie ». L'état actuel est sauvegardé d'abord.
         </ConfirmByName>
       )}
     </Card>
   );
 }
 
-/** Where the state comes from, so a late day is not a surprise. */
 function liveHint(live: FkView["live"], running: boolean): string {
-  if (live.read_at !== null) {
-    const time = new Date(live.read_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    return `Jour enregistré par le plugin à ${time}, il l'enregistre toutes les 5 minutes.`;
+  const when = live.read_at ? new Date(live.read_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  if (!running) {
+    if (!live.last_phase) return "Aucune partie en direct.";
+    const status = {
+      waiting: "avant la partie", starting: "pendant le démarrage", unknown: "état inconnu",
+      started: "pendant la partie", paused: "pendant une pause",
+    }[live.last_phase];
+    const day = live.day === null ? "" : ` · jour ${String(live.day)}`;
+    return `Dernière sauvegarde du plugin le ${when} · ${status}${day}`;
   }
-  if (live.phase === "started" && live.day === null) {
-    return "État estimé d’après la console et le délai de lancement. En attente de la sauvegarde du plugin.";
-  }
-  if (live.phase === "unknown") {
-    return running ? "Le plugin n'a pas encore enregistré de partie." : "Le serveur est arrêté.";
-  }
-  return running ? "" : "Le serveur est arrêté.";
+  if (live.pending) return "En attente de confirmation du plugin. Les annonces en jeu peuvent précéder sa sauvegarde.";
+  if (live.day_source === "console") return `Jour annoncé dans la console le ${when}.`;
+  if (live.read_at) return `Jour enregistré par le plugin le ${when}. La sauvegarde peut avoir cinq minutes de retard.`;
+  if (live.phase === "unknown") return "Aucun état confirmé. Vérifiez le jeu avant de lancer une partie.";
+  return "";
 }

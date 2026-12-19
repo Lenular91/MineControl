@@ -250,24 +250,70 @@ tout le monde) ou « Ancien (1.8.8) ». Indiquez les joueurs prévus : la carte
 en dépend (1 300 × 1 300 blocs pour 10 joueurs). MineControl installe Paper,
 le plugin FallenKingdom et, si besoin, OldCombatMechanics.
 
-Dans l'onglet « Fallen Kingdom » du serveur :
+Ouvrez **Fallen Kingdom** dans la fiche du serveur. Le premier panneau
+regroupe les commandes et le calendrier prévu. Les quatre sections en
+dessous permettent de préparer la partie.
 
-1. **Joueurs et équipes** : choisissez une répartition (« 5v5 »,
-   « 2v2v2v2v2 »…), ajoutez les pseudos ou « Répartir au hasard », puis
-   indiquez le maître du jeu (il ne joue dans aucune équipe). Le nombre de
-   joueurs prévus se change à tout moment.
-2. **Règles** : un modèle (Classique ou Rapide) ou vos valeurs, puis
-   « Appliquer ».
-3. Démarrez le serveur, connectez-vous en maître du jeu, puis **Préparer** :
-   langue, bordure, équipes, joueurs et règles sont envoyés au plugin.
-4. **Bases** : pour chaque équipe, « Aller à la base » vous téléporte à
-   l'emplacement et vous envoie un lien dans le chat. Cliquez-le pour poser
-   la base (ou tapez la commande affichée).
-5. **Lancer** : MineControl sauvegarde le serveur (« Avant la partie »),
-   puis envoie la commande de démarrage. L’onglet précise quand l’état
-   affiché est une estimation. Vérifiez la console en cas de doute. Il indique le
-   jour, que le plugin enregistre toutes les 5 minutes.
-   « Rejouer sur la même carte » remet cette sauvegarde, serveur arrêté.
+![Plan de trois bases pour six joueurs sur une carte de démonstration](images/fallen-kingdom.png)
+
+### Avant le départ
+
+1. Dans **Équipes**, indiquez le nombre de joueurs puis choisissez le
+   format. À six, essayez par exemple trois équipes de deux. Une nouvelle
+   répartition remplace les équipes. Indiquez votre pseudo de maître du jeu,
+   hors équipe. Vous recevrez les droits d’opérateur lors de la préparation.
+2. Collez les pseudos dans **Répartition rapide** ou récupérez ceux de la
+   liste blanche ou des joueurs connectés. Répartissez la liste, déplacez
+   au besoin les joueurs puis enregistrez. Pour un tirage au hasard,
+   enregistrez d’abord. Le tirage inclut les joueurs de la liste blanche.
+3. Dans **Carte et bases**, gardez le monde actuel ou, serveur arrêté,
+   importez un ZIP puis choisissez le monde à utiliser. Le bouton d’import
+   crée un dossier séparé. Pour une nouvelle partie sur un autre monde,
+   terminez d’abord la partie du plugin. Les cartes avec un plan pour le bon
+   nombre d’équipes sont triées par proximité avec l’effectif prévu.
+4. Cliquez sur une équipe puis sur le plan, ou déplacez la base avec les
+   flèches (Maj pour dix blocs). **Rapprocher les bases du groupe** propose
+   un cercle autour des coordonnées X et Z d’un point de rendez-vous que
+   vous indiquez. **Répartir en cercle** revient au placement centré en 0, 0.
+   Vérifiez les rayons, les murs et la bordure, puis enregistrez. Le plan
+   garde les emplacements dans l’ordre des équipes pour cette carte et ce
+   format. Il ne montre ni l’eau, ni le relief, ni la position des joueurs.
+5. Dans **Règles**, choisissez Classique, Rapide ou votre propre calendrier.
+   Les modèles règlent les jours du PvP, du Nether, des assauts et de l’End
+   ainsi que la durée du jour. Vérifiez aussi les règles de capture, les
+   pauses automatiques et le combat. « Plugin » laisse le réglage au plugin.
+   Enregistrez à l’arrêt ou appliquez en jeu. Les règles enregistrées à
+   l’arrêt sont envoyées une fois le serveur prêt.
+6. Démarrez le serveur puis utilisez **Préparer**. Les coches confirment
+   l’envoi des commandes. Vérifiez leurs réponses dans la console. Connectez
+   le maître du jeu après son ajout à la liste blanche. Pour chaque équipe,
+   cliquez sur **Aller à la base**, vérifiez le terrain et validez le lien
+   dans le chat Minecraft pour poser la base.
+7. Dans **En jeu**, utilisez les liens privés pour les salles des coffres,
+   l’inventaire de départ ou le tableau des scores. Chaque lien doit être
+   validé par le maître du jeu dans Minecraft. **Annonce pour les joueurs**
+   prépare un texte à copier avec les équipes et le calendrier enregistrés.
+   Il ne contient ni adresse du serveur ni coordonnées des bases.
+
+### Lancer et rejouer
+
+**Lancer** demande au moins deux équipes avec un joueur dans chacune.
+MineControl crée la sauvegarde « Avant la partie » puis demande au plugin
+de démarrer. En cas d’échec de la sauvegarde ou de redémarrage du serveur
+pendant celle-ci, la demande n’est pas envoyée.
+
+Un ordre envoyé peut rester en attente. **Pause** nécessite une partie
+confirmée en cours, **Reprendre** une pause confirmée. Si les annonces du
+plugin sont visibles uniquement en jeu, la première confirmation et le jour
+peuvent attendre la prochaine écriture de `save.yml`, normalement toutes
+les cinq minutes. Actualiser relit les données disponibles. Un serveur
+arrêté ou en panne affiche le dernier état sauvegardé à titre historique.
+
+**Arrêter la partie** laisse le serveur en marche. Pour **Rejouer sur la
+même carte**, arrêtez ensuite le serveur et confirmez son nom. La restauration
+remplace le dossier complet, y compris les autres mondes. Une sauvegarde de
+sécurité est créée avant le remplacement. Attendez la fin de la restauration
+et vérifiez les équipes, les bases et les règles avant de relancer.
 
 ## Icône et message d'accueil
 
@@ -340,7 +386,8 @@ MineControl fait une
 sauvegarde fraîche (même serveur lancé) et prépare un fichier
 `.minecontrol.zip` avec le monde, les réglages, toutes les sauvegardes et
 l'historique des statistiques. Pour Fallen Kingdom, le transfert conserve
-les équipes, les règles, les bases et le lien vers la sauvegarde d’avant-partie.
+les équipes, les règles, les bases de la configuration courante et le lien
+vers la sauvegarde d’avant-partie. Les autres plans restent sur le PC d’origine.
 Utilisez une version compatible sur les deux PC.
 
 Sur le nouveau PC, « Importer un serveur »

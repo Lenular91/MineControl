@@ -39,7 +39,7 @@ export function useChangeWorld(serverId: string) {
       }
     },
     onSettled: async () => {
-      for (const key of ["server-files", "server-file", "server-properties", "server-datapacks", "server-stats", "pregen"]) {
+      for (const key of ["fallen-kingdom", "server-files", "server-file", "server-properties", "server-datapacks", "server-stats", "pregen"]) {
         void cache.invalidateQueries({ queryKey: [key, serverId] });
       }
       void cache.invalidateQueries({ queryKey: ["events"] });

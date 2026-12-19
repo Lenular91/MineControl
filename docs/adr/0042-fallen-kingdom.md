@@ -111,11 +111,9 @@ sources (`FkTracker`) :
   aux commandes de MineControl, et le lancement ou l'arrêt envoyés par
   MineControl.
 
-La plus récente des deux l'emporte. Seule déduction : la séquence de
-lancement du plugin dure environ 40 secondes, donc un lancement envoyé
-depuis une minute est une partie en cours. Sans aucune source, l'état est
-« inconnu ». « Préparer » et « Lancer » sont refusés pendant une partie
-(`game_started`).
+La phase 39 remplace la déduction initiale après une minute. Un ordre
+envoyé reste distinct d’un état observé. La gestion des confirmations
+et les contrôles sont précisés dans [ADR 0047](0047-fallen-kingdom.md).
 
 ### Interface
 

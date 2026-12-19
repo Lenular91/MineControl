@@ -8,13 +8,14 @@ unchecked reaches a console command.
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
 from minecontrol.services.fk_console import FkLive, FkPhase
 from minecontrol.services.fk_layout import MAX_PLAYERS, MIN_PLAYERS, TeamSplit
+from minecontrol.services.fk_maps import Plan
 
 
 class FkTeamBody(BaseModel):
@@ -55,6 +56,7 @@ class FkTeamBody(BaseModel):
 
 
 class FkTeamsUpdate(BaseModel):
+    expected_world: str | None = Field(default=None, max_length=255)
     game_master: str | None = Field(default=None, max_length=16)
     teams: list[FkTeamBody] = Field(max_length=8)
 
@@ -93,14 +95,23 @@ class FkLiveView(BaseModel):
     """From the plugin's save file and the console; « unknown » without either."""
 
     phase: FkPhase
-    day: int | None = Field(description="The game's day, as the plugin last saved it")
-    read_at: datetime | None = Field(
-        description="When the plugin saved that day (every 5 minutes and at the stop)"
-    )
+    day: int | None = Field(description="Day last observed from a save or a console announcement")
+    read_at: datetime | None = Field(description="When that day was observed")
+
+    pending: fk.GameAction | None
+    last_phase: FkPhase | None
+    day_source: Literal["console", "save"] | None
 
     @classmethod
     def build(cls, live: FkLive) -> "FkLiveView":
-        return cls(phase=live.phase, day=live.day, read_at=live.read_at)
+        return cls(
+            phase=live.phase,
+            day=live.day,
+            read_at=live.read_at,
+            day_source=live.day_source,
+            pending=live.pending,
+            last_phase=live.last_phase,
+        )
 
 
 class FkRuleView(BaseModel):
@@ -113,6 +124,8 @@ class FkRuleView(BaseModel):
 
 
 class FkView(BaseModel):
+    world: str
+    plans: list[Plan]
     combat: FkCombat
     expected_players: int
     border_side: int
@@ -133,6 +146,8 @@ class FkView(BaseModel):
     @classmethod
     def build(cls, state: FkState) -> "FkView":
         return cls(
+            world=state.world,
+            plans=state.plans,
             combat=state.combat,
             expected_players=state.expected_players,
             border_side=state.border_side,
@@ -169,6 +184,14 @@ class FkStepView(BaseModel):
     @classmethod
     def build(cls, step: FkStep) -> "FkStepView":
         return cls(label=step.label, ok=step.ok, detail=step.detail)
+
+
+class FkToolRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    tool: fk.Tool
+    value: str = Field(default="", max_length=40)
+    line: int = Field(default=1, ge=1, le=15)
+    color: str = Field(default="f", pattern="^[0-9a-f]$")
 
 
 class FkBaseCommand(BaseModel):

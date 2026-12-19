@@ -133,6 +133,7 @@ class PackageGame(BaseModel):
             fk.valid_team(name)
         for name, value in self.rules.items():
             fk.valid_rule(name, value)
+        fk.rule_commands(self.rules)
 
 
 class PackageManifest(BaseModel):

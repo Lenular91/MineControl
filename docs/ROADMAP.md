@@ -264,5 +264,11 @@
   - [x] Confirmer le changement à l’arrêt et protéger le suivi de pré-génération
   - [x] Tester les erreurs de copie, les archives invalides et les parcours sur écran étroit
   - [ ] Charger une carte de test dans Minecraft puis revenir au monde initial sur Vanilla et Paper
-- [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
+- [ ] **Phase 39 - Maître du jeu Fallen Kingdom** (branche `phase-39/fallen-kingdom`) ([ADR 0047](adr/0047-fallen-kingdom.md))
+  - [x] Séparer les commandes envoyées, les confirmations du plugin et l’historique hors ligne
+  - [x] Répartir les pseudos et adapter les contrôles au déroulement de la partie
+  - [x] Importer les cartes et mémoriser les plans de bases par monde et nombre d’équipes
+  - [x] Proposer des positions autour du groupe et signaler les chevauchements
+  - [x] Préparer une annonce et guider le maître du jeu pour les salles, le kit et le tableau des scores
+  - [ ] Vérifier les liens en jeu, la pause, le changement de jour et la restauration sur Paper récent et 1.8.8
 - [ ] Plus tard : Forge avant 1.13
