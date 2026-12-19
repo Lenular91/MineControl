@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from minecontrol.api.deps import (
+    get_backups,
     get_event_service,
     get_fabric_catalog,
     get_forge_catalog,
@@ -31,6 +32,7 @@ from minecontrol.schemas.servers import (
     ServerUpdateRequest,
     time_to_minute,
 )
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, EventService
@@ -233,13 +235,15 @@ def skip_world(
 )
 def reinstall_server(
     server_id: ServerId,
+    backups: Annotated[BackupManager, Depends(get_backups)],
     service: Annotated[ServerService, Depends(get_server_service)],
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> ServerInstallResponse:
     server = service.get(server_id)
     if service.open_run(server.id) is not None:
         raise ConflictError("server_running", "Stop the server first.")
-    return _install(installer.start(server.id))
+    with backups.exclusive(server.id):
+        return _install(installer.start(server.id))
 
 
 @router.patch(

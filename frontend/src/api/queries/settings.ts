@@ -30,6 +30,8 @@ export function useUpdateProperties(serverId: string) {
       sendJson<ServerProperties>("PUT", `/api/v1/servers/${serverId}/properties`, request),
     onSuccess: (properties) => {
       queryClient.setQueryData(serverPropertiesKey(serverId), properties);
+      void queryClient.invalidateQueries({ queryKey: ["server-worlds", serverId] });
+      void queryClient.invalidateQueries({ queryKey: ["pregen", serverId] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });

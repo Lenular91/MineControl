@@ -4,12 +4,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from minecontrol.api.deps import get_layout, get_remote, get_server_installer, get_server_service
+from minecontrol.api.deps import (
+    get_backups,
+    get_layout,
+    get_remote,
+    get_server_installer,
+    get_server_service,
+)
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import WorldPregen
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.pregen import PregenRequest, PregenResponse
+from minecontrol.services.backups import BackupManager
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.performance_mods import ADDON_CATALOGS
 from minecontrol.services.plugin_catalog import PluginCatalog
@@ -93,6 +100,7 @@ def get_server_pregen(
 def set_server_pregen(
     server_id: ServerId,
     body: PregenRequest,
+    backups: Annotated[BackupManager, Depends(get_backups)],
     service: ServiceDep,
     controller: PregenDep,
     installer: Annotated[ServerInstaller, Depends(get_server_installer)],
@@ -118,7 +126,8 @@ def set_server_pregen(
             service.session, server, catalog, installer.client, layout.server_dir(server_id)
         )
         service.session.commit()
-    controller.set_radius(server_id, body.radius_blocks)
+    with backups.exclusive(server_id):
+        controller.set_radius(server_id, body.radius_blocks)
     return _response(service, server_id)
 
 

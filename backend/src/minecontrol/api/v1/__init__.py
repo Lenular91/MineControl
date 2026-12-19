@@ -28,6 +28,7 @@ from minecontrol.api.v1 import (
     stats,
     system,
     transfer,
+    worlds,
 )
 from minecontrol.schemas.errors import ErrorResponse
 
@@ -53,6 +54,7 @@ router.include_router(recommendations.router)
 router.include_router(players.router)
 router.include_router(properties.router)
 router.include_router(files.router)
+router.include_router(worlds.router)
 router.include_router(plugins.router)
 router.include_router(mods.router)
 router.include_router(backups.router)

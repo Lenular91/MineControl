@@ -60,7 +60,7 @@ test("the console opens first, and only the open section loads", async ({ page }
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" });
   await expect(tabs.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("log")).toBeVisible();
-  for (const section of ["players", "backups", "properties", "plugins", "files"]) {
+  for (const section of ["players", "worlds", "backups", "properties", "plugins", "files"]) {
     expect(asked.has(section)).toBe(false);
   }
 
@@ -114,7 +114,7 @@ test("the whole server navigation fits on one line above the console and tools o
   await page.goto(`/servers/${ID}`);
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" });
   const header = page.getByRole("article", { name: "Serveur Onglets" });
-  await expect(tabs.getByRole("tab")).toHaveCount(9);
+  await expect(tabs.getByRole("tab")).toHaveCount(10);
   const rows = await tabs.getByRole("tab").evaluateAll((nodes) =>
     new Set(nodes.map((node) => node.getBoundingClientRect().top)).size,
   );
@@ -139,7 +139,7 @@ test("a narrow phone with larger text can reach every Fallen Kingdom tab and the
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`/servers/${ID}`);
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
-  await expect(tabs).toHaveCount(10);
+  await expect(tabs).toHaveCount(11);
   expect(await tabs.evaluateAll((nodes) => nodes.every((node) => {
     const rect = node.getBoundingClientRect();
     return rect.left >= 0 && rect.right <= window.innerWidth && node.scrollWidth <= node.clientWidth;
@@ -147,4 +147,108 @@ test("a narrow phone with larger text can reach every Fallen Kingdom tab and the
   await page.getByRole("link", { name: "Accès et monde" }).click();
   await expect(page.getByText("Jouer avec des amis")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+const worldsPath = `/servers/${ID}?onglet=mondes`;
+const worldsApi = `**/api/v1/servers/${ID}/worlds`;
+
+function world(name: string) {
+  return { name, modified_at: "2026-12-19T13:00:00Z", nether: true, end: true };
+}
+
+test("duplicating keeps the current world until an explicit, confirmed switch", async ({ page }) => {
+  await mockBackend(page);
+  const library = { current: "Survie", worlds: [world("Survie")], busy: false, pregen_pending: false };
+  const writes: unknown[] = [];
+  await page.route(worldsApi, (route) => route.fulfill({ json: library }));
+  await page.route(`${worldsApi}/duplicate`, (route) => {
+    writes.push([route.request().method(), route.request().postDataJSON()]);
+    library.worlds.push(world("Copie"));
+    return route.fulfill({ status: 201, json: { name: "Copie", ignored_files: 0 } });
+  });
+  await page.route(`${worldsApi}/current`, (route) => {
+    writes.push([route.request().method(), route.request().postDataJSON()]);
+    library.current = "Copie";
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto(worldsPath);
+  const selected = page.getByRole("article", { name: "Monde sélectionné" });
+  await expect(selected).toContainText("Nether");
+  await selected.getByRole("button", { name: "Dupliquer" }).click();
+  const name = page.getByLabel("Nom du nouveau monde");
+  await expect(name).toHaveValue("Survie - Copie");
+  await name.fill("SURVIE");
+  await expect(page.getByText("Un monde porte déjà ce nom.")).toBeVisible();
+  const duplicate = page.getByRole("button", { name: "Créer la copie" });
+  await expect(duplicate).toBeDisabled();
+  await name.fill("Copie");
+  await duplicate.click();
+  await expect(page.getByText(/Copie « Copie » créée/)).toBeVisible();
+  await expect(selected).toContainText("Survie");
+  const use = page.getByRole("button", { name: "Utiliser", exact: true });
+  await use.click();
+  await expect(page.getByRole("dialog")).toContainText("L’ancien dossier sera conservé");
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(use).toBeFocused();
+  expect(writes).toEqual([["POST", { source: "Survie", name: "Copie" }]]);
+  await use.click();
+  await page.getByRole("button", { name: "Utiliser ce monde" }).click();
+  await expect(selected).toContainText("Copie");
+  expect(writes[1]).toEqual(["PUT", { name: "Copie", expected_current: "Survie" }]);
+  await expect(page.getByRole("heading", { name: "Survie" })).toBeVisible();
+});
+
+test("mobile ZIP import reserves the ungenerated world, reports errors and keeps the original selection", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await mockBackend(page);
+  const worlds: ReturnType<typeof world>[] = [];
+  const uploads: unknown[] = [];
+  await page.route(worldsApi, (route) => route.fulfill({ json: { current: "world", worlds, busy: false, pregen_pending: false } }));
+  await page.route(`${worldsApi}/import?*`, (route) => {
+    const req = route.request();
+    uploads.push([req.method(), Object.fromEntries(new URL(req.url()).searchParams), req.postDataBuffer()?.toString()]);
+    if (uploads.length === 1) {
+      return route.fulfill({ status: 422, json: { error: { code: "invalid_world_zip", message: "Invalid ZIP", details: [] } } });
+    }
+    worlds.push(world("Mon île"));
+    return route.fulfill({ status: 201, json: { name: "Mon île", ignored_files: 2 } });
+  });
+  await page.goto(worldsPath);
+  await expect(page.getByText(/Aucun fichier level.dat/)).toBeVisible();
+  await page.getByRole("button", { name: "Importer une carte" }).click();
+  const file = page.getByLabel("Carte au format ZIP");
+  const submit = page.getByRole("button", { name: "Importer", exact: true });
+  await file.setInputFiles({ name: "world.zip", mimeType: "application/zip", buffer: Buffer.from("bad") });
+  await expect(page.getByLabel("Nom du nouveau monde")).toHaveValue("world (2)");
+  await submit.click();
+  await expect(page.getByRole("dialog")).toContainText("Choisissez un ZIP de monde Java valide");
+  await file.setInputFiles({ name: "Mon île.zip", mimeType: "application/zip", buffer: Buffer.from("data") });
+  await submit.click();
+  await expect(page.getByText(/2 fichiers ignorés/)).toBeVisible();
+  expect(uploads[1]).toEqual(["POST", { name: "Mon île", size: "4" }, "data"]);
+  await expect(page.getByRole("article", { name: "Monde sélectionné" })).toContainText("world");
+  await expect(page.getByRole("heading", { name: "Mon île" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("world actions are read-only while running and selection waits for pre-generation", async ({ page }) => {
+  await mockBackend(page);
+  const library = { current: "A", worlds: [world("A"), world("B")], busy: false, pregen_pending: true };
+  await page.route(worldsApi, (route) => route.fulfill({ json: library }));
+  await page.goto(worldsPath);
+  const use = page.getByRole("button", { name: "Utiliser", exact: true });
+  const create = page.getByRole("button", { name: "Importer une carte" });
+  await expect(use).toBeDisabled();
+  await expect(create).toBeEnabled();
+  await expect(page.getByText(/Terminez la pré-génération/)).toBeVisible();
+  await page.route("**/api/v1/servers", (route) => route.fulfill({
+    json: { items: [{ ...SERVER, running: true, status: "running" }], total: 1, running: 1 },
+  }));
+  library.pregen_pending = false;
+  await page.reload();
+  await expect(page.getByText(/Arrêtez le serveur pour importer/)).toBeVisible();
+  await expect(use).toBeDisabled();
+  await expect(create).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Dupliquer" }).first()).toBeDisabled();
 });

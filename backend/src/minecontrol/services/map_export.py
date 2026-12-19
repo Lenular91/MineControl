@@ -19,7 +19,7 @@ from minecontrol.services.errors import ConflictError
 from minecontrol.services.server_properties import PROPERTIES_FILE, parse_entries
 
 # Modern and legacy regions, oversized chunks, entities and points of interest.
-_TERRAIN = re.compile(
+TERRAIN = re.compile(
     r"(?:(?:DIM-1|DIM1|dimensions/minecraft/(?:overworld|the_nether|the_end))/)?"
     r"(?:region|entities|poi)/(?:r\.-?\d+\.-?\d+\.mc[ar]|c\.-?\d+\.-?\d+\.mcc)"
 )
@@ -49,7 +49,7 @@ def write_map(
             selected: list[zipfile.ZipInfo] = []
             for entry in entries:
                 root, _, relative = entry.filename.partition("/")
-                if root in roots and (relative == "level.dat" or _TERRAIN.fullmatch(relative)):
+                if root in roots and (relative == "level.dat" or TERRAIN.fullmatch(relative)):
                     selected.append(entry)
             if not any(item.filename == f"{level}/level.dat" for item in selected):
                 raise ConflictError("map_unavailable", "No generated world to share.")

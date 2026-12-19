@@ -118,6 +118,8 @@ du monde. Sur grand écran, ces outils se trouvent à droite de l’onglet actif
 - **Joueurs** regroupe les joueurs connectés, la liste blanche, les opérateurs
   et les bannissements. Les listes restent consultables après l’arrêt.
 - **Statistiques** : records, classement et fiche de chaque joueur.
+- **Mondes** indique le monde du prochain démarrage et permet de dupliquer
+  un monde local ou d’importer une carte Java.
 - **Graphiques** montre la dernière heure de processeur, de mémoire et de
   fréquentation. À l’arrêt, vous y retrouvez les dernières mesures disponibles.
 - **Sauvegardes** : manuelles ou programmées, téléchargement et
@@ -276,6 +278,46 @@ d'accueil s'écrit sur deux lignes avec les codes `&` (boutons de couleurs et
 de styles, « Centrer ») ; l'aperçu montre le résultat. Un serveur en marche
 affiche sa nouvelle icône au prochain démarrage.
 
+## Choisir, dupliquer ou importer un monde
+
+Ouvrez **Mondes** dans la fiche du serveur. La première carte affiche le
+dossier prévu au prochain démarrage. La date correspond à la dernière
+modification du fichier `level.dat`. Les indications « Nether » et « End »
+signalent les dimensions standard repérées sur le disque. Avant le premier
+démarrage, le dossier prévu peut ne pas encore exister.
+
+![Un monde sélectionné et deux autres cartes au choix dans MineControl](images/server-worlds.png)
+
+Arrêtez le serveur avant toute modification. Pour essayer une carte sans
+perdre votre progression, donnez-lui un nom de dossier libre.
+
+- **Dupliquer** crée une copie locale du monde choisi avec les données des
+  joueurs, les datapacks et les dimensions. Les fichiers de verrouillage et
+  les identifiants de monde Paper sont exclus. Prévoyez la place pour une
+  deuxième copie. Une copie dans le même serveur reste exposée à la suppression
+  ou à la restauration de ce serveur. Gardez aussi une sauvegarde séparée.
+- **Importer une carte** accepte un ZIP Java de confiance contenant un seul
+  monde avec `level.dat`, à la racine ou dans un dossier. Vous pouvez utiliser
+  l’export « carte seule » de MineControl. L’import conserve le niveau et les
+  données de terrain des dimensions standard. Les mods, plugins, datapacks,
+  statistiques et dossiers de joueurs du ZIP sont ignorés. Les cartes avec
+  dossiers `_nether` et `_the_end` séparés demandent Paper.
+  Le ZIP est limité à 4 Go et à 100 000 entrées. Les fichiers extraits
+  peuvent occuper jusqu’à 16 Go en plus du ZIP pendant l’import.
+- **Utiliser** puis **Utiliser ce monde** change le dossier du prochain
+  démarrage après confirmation. L’ancien reste disponible dans la liste.
+  Pour revenir dessus, arrêtez le serveur et choisissez-le de la même façon.
+
+Avant de démarrer, vérifiez la compatibilité de la carte avec votre version
+de Minecraft, vos mods et vos datapacks. Le contrôle du ZIP ne garantit pas
+que le jeu saura l’ouvrir. Les réglages du serveur et les plugins restent
+communs aux mondes. Dans Fallen Kingdom, vérifiez les bases et les règles
+de la partie avant de la relancer.
+
+Si la pré-génération est en cours ou en pause, terminez-la avant de
+changer de monde. Le changement efface le suivi de la tâche terminée.
+Vous pouvez ensuite activer la pré-génération sur la nouvelle carte.
+
 ## Partager la carte
 
 Dans « Exporter », sélectionnez « Exporter la carte seule ». Le ZIP contient
@@ -283,8 +325,9 @@ les fichiers de niveau, régions, entités et points d’intérêt des dimension
 standard. Les dimensions personnalisées, les dossiers de joueurs, les plugins,
 leurs réglages et l’historique des sauvegardes sont exclus. Des informations
 comme la graine, les panneaux et le contenu des coffres restent dans le monde.
-Vérifiez-les avant de partager le ZIP. Il sert à copier du terrain et ne
-convient pas au bouton « Importer un serveur ».
+Vérifiez-les avant de partager le ZIP. Pour le reprendre sur un serveur
+existant, utilisez **Mondes** puis **Importer une carte**. Le bouton
+« Importer un serveur » attend un transfert privé complet.
 
 ## Changer de PC
 

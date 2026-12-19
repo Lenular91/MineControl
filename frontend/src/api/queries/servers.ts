@@ -139,6 +139,7 @@ function usePregenMutation<T>(serverId: string, send: (value: T) => Promise<Preg
     onSuccess: (pregen) => {
       queryClient.setQueriesData({ queryKey: pregenKey(serverId) }, pregen);
       void queryClient.invalidateQueries({ queryKey: pregenKey(serverId) });
+      void queryClient.invalidateQueries({ queryKey: ["server-worlds", serverId] });
     },
   });
 }

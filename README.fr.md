@@ -34,6 +34,7 @@ tutoriel de redirection de ports.
 | **Console en direct** | Sortie colorée, recherche, commandes avec historique. |
 | **Surveillance** | Processeur, mémoire, joueurs, durée et TPS de chaque serveur, graphiques de la dernière heure, diagnostic des plantages. |
 | **Joueurs** | Whitelist, opérateurs, bannissements, expulsions, et statistiques des joueurs avec records et classements. |
+| **Mondes** | Import d’une carte Java au format ZIP, duplication locale et choix du monde au prochain démarrage. |
 | **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
