@@ -410,8 +410,14 @@ test("the last valid visit and its artwork reach the dashboard, starting only on
   await page.getByRole("button", { name: "Sakura" }).click();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await card.getByRole("link", { name: "Créatif" }).click();
-  await expect(page.getByRole("heading", { name: "Créatif" })).toBeVisible();
+  // The list card has the same heading: wait for the server page itself and its recorded visit.
+  await expect(page).toHaveURL(new RegExp(`/servers/${target.id}$`));
+  await expect(page.getByRole("tablist", { name: "Sections du serveur" })).toBeVisible();
   await expect(card.locator('img[src="/themes/sakura.png"]')).toBeVisible();
+  await expect.poll(() => page.evaluate((id) => {
+    const raw = localStorage.getItem("minecontrol.library.v1." + id);
+    return raw ? (JSON.parse(raw) as { visited: number }).visited : 0;
+  }, target.id)).toBeGreaterThan(0);
   await page.goto("/");
   const recent = page.getByRole("list", { name: "État des serveurs" }).getByRole("listitem").first();
   await expect(recent).toContainText("Dernier serveur consulté");
