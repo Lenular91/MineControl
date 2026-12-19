@@ -419,7 +419,8 @@ def update_server_modpack(
     plan, _pack = plan_for_server(service.session, layout, server, uploads, request.upload_id)
     if plan.loader_to != plan.loader_from and server.software in INSTALLER_LOADERS:
         installer.installer_java(server.java_major)
-    job = installer.start_update(server.id, request.upload_id)
+    with backups.exclusive(server.id):
+        job = installer.start_update(server.id, request.upload_id)
     return ServerInstallResponse(
         server_id=job.server_id,
         phase=job.phase,

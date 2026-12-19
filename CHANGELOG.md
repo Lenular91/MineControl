@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- The Worlds tab lists a server's Java worlds and their standard dimensions.
+  Import terrain from a ZIP or duplicate a local world with its player files
+  and datapacks. Both actions create a separate folder. Select a world for
+  the next start with confirmation while the server is stopped.
+
 - Server library with illustrated cards, a compact list, favorites, categories,
   search, filters and sorting. Pick a built-in landscape or a local picture.
   The dashboard can reopen the last server viewed or start an eligible server

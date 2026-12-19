@@ -35,6 +35,7 @@ guides.
 | **Live console** | Coloured output, search, commands with history. |
 | **Monitoring** | CPU, memory, players, uptime and TPS per server, charts of the last hour, crash diagnosis. |
 | **Players** | Whitelist, operators, bans, kicks, and player statistics with records and rankings. |
+| **Worlds** | Import a Java map ZIP, duplicate a local world and choose which one loads on the next start. |
 | **Backups** | Manual or scheduled, even while the server runs; verified restore. |
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |

@@ -40,6 +40,9 @@ const ServerStats = lazy(async () => ({
 const ServerPlayers = lazy(async () => ({
   default: (await import("@/features/servers/players/ServerPlayers")).ServerPlayers,
 }));
+const ServerWorlds = lazy(async () => ({
+  default: (await import("@/features/servers/worlds/ServerWorlds")).ServerWorlds,
+}));
 const ServerBackups = lazy(async () => ({
   default: (await import("@/features/servers/backups/ServerBackups")).ServerBackups,
 }));
@@ -65,8 +68,8 @@ function ServerTabs({ server }: { server: ServerItem }) {
         className={cn(
           "grid w-full scroll-mt-16 grid-cols-2 gap-1 border-b p-0 pb-1 group-data-[orientation=horizontal]/tabs:h-auto",
           fallenKingdom
-            ? "@min-[36rem]/server:grid-cols-5 @min-[64rem]/server:flex"
-            : "@min-[17rem]/server:grid-cols-3 @min-[56rem]/server:flex",
+            ? "@min-[36rem]/server:grid-cols-4 @min-[71rem]/server:flex"
+            : "@min-[36rem]/server:grid-cols-5 @min-[64rem]/server:flex",
         )}
       >
         {tabsFor(server.software, fallenKingdom).map(({ id, label, icon: Icon }) => (
@@ -97,6 +100,9 @@ function ServerTabs({ server }: { server: ServerItem }) {
             </TabsContent>
             <TabsContent value="statistiques" className="min-w-0">
               <ServerStats server={server} />
+            </TabsContent>
+            <TabsContent value="mondes" className="min-w-0">
+              <ServerWorlds key={server.id} server={server} />
             </TabsContent>
             <TabsContent value="sauvegardes" className="min-w-0">
               <ServerBackups server={server} />

@@ -258,5 +258,11 @@
   - [x] Couvertures locales et gestion de la confidentialité
   - [x] Accès rapide depuis l’accueil et démarrage explicite
   - [x] Vérifications Playwright sur ordinateur et écran étroit
+- [ ] **Phase 38 - Mondes** (branche `phase-38/mondes`) ([ADR 0046](adr/0046-mondes.md))
+  - [x] Lister les mondes et leurs dimensions, repérer le dossier du prochain démarrage
+  - [x] Dupliquer un monde local et importer les ZIP de cartes Java
+  - [x] Confirmer le changement à l’arrêt et protéger le suivi de pré-génération
+  - [x] Tester les erreurs de copie, les archives invalides et les parcours sur écran étroit
+  - [ ] Charger une carte de test dans Minecraft puis revenir au monde initial sur Vanilla et Paper
 - [ ] Plus tard : Fallen Kingdom, bibliothèque de cartes (import, bases proposées selon les joueurs)
 - [ ] Plus tard : Forge avant 1.13

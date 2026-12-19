@@ -30,7 +30,7 @@ export const PROPERTY_TEXT: Readonly<Record<string, PropertyText>> = {
   "enable-command-block": { label: "Blocs de commande" },
   "spawn-protection": { label: "Protection du point d'apparition", help: "Rayon en blocs ; 0 pour aucune protection." },
   "player-idle-timeout": { label: "Expulsion des inactifs", help: "En minutes ; 0 pour jamais." },
-  "level-name": { label: "Dossier du monde", help: "Un nouveau nom crée un nouveau monde ; l'ancien dossier est gardé." },
+  "level-name": { label: "Dossier du monde", help: "Arrêtez le serveur pour changer de dossier. Un nouveau nom crée un monde. Utilisez l’onglet Mondes pour choisir une carte existante." },
   "level-seed": { label: "Graine", help: "Utilisée seulement à la création du monde." },
   "level-type": { label: "Type de monde", help: "Utilisé seulement à la création du monde." },
   "generate-structures": { label: "Structures", help: "Villages, temples… À la création du monde." },

@@ -27,9 +27,11 @@ from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
     is_managed,
     read_entries,
+    read_properties,
     update_properties,
 )
 from minecontrol.services.servers import ServerService
+from minecontrol.services.worlds import prepare_world_switch
 
 KEY_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 MAX_VALUE_LENGTH = 1000
@@ -272,12 +274,24 @@ class PropertyEditor:
         if not changes and not remove:
             return self.read(server_id)
         with self._no_backup(server_id):
-            if self.lifecycle.status(server_id).status is ServerStatus.STARTING:
+            status = self.lifecycle.status(server_id).status
+            if status is ServerStatus.STARTING:
                 raise ConflictError(
                     "server_starting",
                     "The server is starting and rewrites its settings: wait until it is ready.",
                 )
             try:
+                if "level-name" in changes or "level-name" in remove:
+                    if status != ServerStatus.STOPPED:
+                        raise ConflictError("world_in_use", "Stop the server first.")
+                    name = changes.get("level-name", "world")
+                    current = (
+                        read_properties(directory / PROPERTIES_FILE).get("level-name") or "world"
+                    )
+                    if name != current:
+                        prepare_world_switch(
+                            self.servers.session, server, directory, name, allow_new=True
+                        )
                 update_properties(directory, changes, remove=remove)
             except PermissionError as exc:
                 raise ConflictError(

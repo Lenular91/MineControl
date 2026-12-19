@@ -141,6 +141,7 @@ class BackupManager:
         self._executor = ThreadPoolExecutor(max_workers, thread_name_prefix="backup")
         self._lock = threading.RLock()
         self._jobs: dict[str, BackupJob] = {}
+        self._world_changes: set[str] = set()
         self._cancel: dict[str, threading.Event] = {}
 
     # ------------------------------------------------------------------ public
@@ -282,9 +283,26 @@ class BackupManager:
         with self._lock:
             return self._jobs.get(server_id)
 
+    def changing_world(self, server_id: str) -> bool:
+        with self._lock:
+            return server_id in self._world_changes
+
     def busy(self, server_id: str) -> bool:
-        job = self.job(server_id)
-        return job is not None and not job.finished
+        with self._lock:
+            job = self._jobs.get(server_id)
+            return server_id in self._world_changes or (job is not None and not job.finished)
+
+    @contextmanager
+    def world_change(self, server_id: str) -> Iterator[None]:
+        """Reserve one server for a long copy without holding the global lock during I/O."""
+        with self._lock:
+            self._ensure_idle(server_id)
+            self._world_changes.add(server_id)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._world_changes.remove(server_id)
 
     @contextmanager
     def exclusive(self, server_id: str) -> Iterator[None]:
@@ -372,6 +390,8 @@ class BackupManager:
         return job
 
     def _ensure_idle(self, server_id: str) -> None:
+        if server_id in self._world_changes:
+            raise ConflictError("world_busy", "Wait for the world operation to finish.")
         if self.busy(server_id):
             raise ConflictError("backup_running", "Wait for the backup of this server to finish.")
 
