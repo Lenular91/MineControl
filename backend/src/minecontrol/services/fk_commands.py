@@ -335,7 +335,8 @@ def tool_link(player: str, tool: Tool, value: str, line: int, color: str) -> str
         and 1 <= line <= 15
         and re.fullmatch("[0-9a-f]", color)
     ):
-        field = "setName" if tool == "title" else f"setLine {line}"
+        # Shown 1 to 15 in MineControl; the plugin's setLine takes 0 to 14.
+        field = "setName" if tool == "title" else f"setLine {line - 1}"
         command = f"scoreboard {field} &{color}{value}"
         label = (
             f"Modifier le titre · {value}"

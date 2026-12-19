@@ -269,7 +269,10 @@ def test_in_game_links_have_fixed_commands_and_online_recipient(
     for payload, cmd in [
         (body, "/fk team chestsRoom spawn Rouge"),
         ({"tool": "title", "value": "Mon FK", "color": "b"}, "/fk scoreboard setName &bMon FK"),
-        ({"tool": "line", "line": 5, "value": "Equipe"}, "/fk scoreboard setLine 5 &fEquipe"),
+        # Lines are shown 1 to 15; the plugin numbers them 0 to 14.
+        ({"tool": "line", "line": 5, "value": "Equipe"}, "/fk scoreboard setLine 4 &fEquipe"),
+        ({"tool": "line", "line": 1, "value": "Haut"}, "/fk scoreboard setLine 0 &fHaut"),
+        ({"tool": "line", "line": 15, "value": "Bas"}, "/fk scoreboard setLine 14 &fBas"),
         ({"tool": "starter"}, "/fk game starterInv save"),
         ({"tool": "chests"}, "/fk team chestsRoom enabled true"),
         ({"tool": "allow", "value": "torch"}, "/fk rules allowBlock torch"),
