@@ -277,7 +277,8 @@ Ouvrez **Fallen Kingdom** dans la fiche du serveur. Le premier panneau
 regroupe les commandes et le calendrier prévu. Les cinq sections en
 dessous permettent de préparer la partie.
 
-![Plan de trois bases pour six joueurs sur une carte de démonstration](images/fallen-kingdom.png)
+Le bandeau **Prochaine étape** oriente vers la section à compléter.
+Vous pouvez aussi ouvrir directement **Carte et bases** pour explorer le monde.
 
 ### Avant le départ
 
@@ -294,20 +295,13 @@ dessous permettent de préparer la partie.
    crée un dossier séparé. Pour une nouvelle partie sur un autre monde,
    terminez d’abord la partie du plugin. Les cartes avec un plan pour le bon
    nombre d’équipes sont triées par proximité avec l’effectif prévu.
-   Pour une carte construite, vérifiez le nom du monde actif puis indiquez
-   la capacité, le centre X/Z et le côté de la bordure. Confirmez ce terrain
-   avant de démarrer. Les valeurs suggérées restent à vérifier sur la carte.
-   La bordure automatique revient au calcul par effectif autour de 0, 0.
-4. Cliquez sur une équipe puis sur le plan, ou déplacez la base avec les
-   flèches (Maj pour dix blocs). **Rapprocher les bases du groupe** propose
-   un cercle autour des coordonnées X et Z d’un point de rendez-vous que
-   vous indiquez sur un monde généré. **Répartir en cercle** revient au
-   placement centré en 0, 0. Pour une carte construite, vous pouvez attendre
-   l’étape 6 pour repérer les centres en jeu. Les positions proposées sur le
-   plan sont des repères géométriques. MineControl ne détecte pas les bâtiments.
-   Vérifiez les rayons, les murs et la bordure, puis enregistrez. Le plan
-   garde les emplacements dans l’ordre des équipes pour cette carte et ce
-   format. Il ne montre ni l’eau, ni le relief, ni la position des joueurs.
+   **Changer de monde ou ajuster la bordure** permet de retrouver la liste.
+4. Attendez la lecture des régions. Sélectionnez une équipe pour zoomer
+   sur sa base. Si les repères correspondent aux plateformes du monde
+   actif, cliquez sur **Utiliser les 3 bases** (le nombre varie selon les
+   équipes). Vérifiez la bordure indiquée avant de valider. Les centres
+   et les rayons sont enregistrés pour ce monde et ce format sans mur.
+   Cette étape configure MineControl. La pose en jeu vient à l’étape 6.
 5. Dans **Règles**, choisissez Classique, Rapide ou votre propre calendrier.
    Les modèles règlent les jours du PvP, du Nether, des assauts et de l’End
    ainsi que la durée du jour. Vérifiez aussi les règles de capture, les
@@ -316,17 +310,49 @@ dessous permettent de préparer la partie.
    l’arrêt sont envoyées une fois le serveur prêt.
 6. Démarrez le serveur puis utilisez **Préparer**. Les coches confirment
    l’envoi des commandes. Vérifiez leurs réponses dans la console. Connectez
-   le maître du jeu après son ajout à la liste blanche. Sur une carte
-   aménagée, relevez les coordonnées de chaque base avec F3. Corrigez le
-   centre ou cliquez sur **Valider ce centre** si la position est exacte.
-   Enregistrez puis gardez la main vide pour éviter la construction de murs.
-   Pour chaque équipe, cliquez sur **Aller à la base**, vérifiez le terrain et validez le lien
-   dans le chat Minecraft pour poser la base.
+   le maître du jeu après son ajout à la liste blanche. Dans **Carte et
+   bases**, cliquez sur **Parcourir les bases**. Après chaque téléportation,
+   restez au centre, main vide pour éviter la construction de murs. Cliquez
+   sur le lien du chat. Quand Paper journalise cette commande, MineControl
+   enchaîne avec le centre suivant. Vérifiez le résultat dans le chat.
+   **Arrêter le parcours** interrompt la suite des téléportations.
 7. Dans **En jeu**, utilisez les liens privés pour les salles des coffres,
    l’inventaire de départ ou le tableau des scores. Chaque lien doit être
    validé par le maître du jeu dans Minecraft. **Annonce pour les joueurs**
    prépare un texte à copier avec les équipes et le calendrier enregistrés.
    Il ne contient ni adresse du serveur ni coordonnées des bases.
+
+### Lire la carte et corriger une base
+
+- Faites glisser la carte pour l’explorer. Zoomez avec la molette, deux
+  doigts ou les boutons **+** et **−**. **Vue d’ensemble** (touche **0**)
+  revient au cadrage initial. Le nord est en haut. Les numéros suivent
+  l’ordre des équipes. Le trait discontinu indique la bordure quand
+  elle est dans le cadre. Le losange doré repère le coffre dans **Événements**.
+- La carte représente la surface du monde principal au dernier enregistrement.
+  L’eau, les chemins, les bâtiments et le relief dépendent des blocs lus.
+  Les couleurs sont approximatives et les joueurs ne sont pas suivis.
+  Utilisez **Relire la carte** après une construction ou un changement du
+  monde sur le disque. La lecture couvre au maximum 2 048 × 2 048 blocs.
+- La détection cherche des plateformes carrées de même taille. Vérifiez
+  les propositions, une toiture peut ressembler à une base. Quand il y a
+  davantage de sites que d’équipes, les sites éloignés sont privilégiés.
+  Les cercles pointillés montrent les emplacements inutilisés.
+- Pour une forme irrégulière ou un plan différent, choisissez **Garder mon
+  plan** ou **Ajuster les centres** si ce bouton apparaît. Sélectionnez une
+  équipe puis cliquez sur le terrain ou utilisez les flèches (Maj pour dix
+  blocs). **Réglages manuels et pose individuelle** permet de corriger les
+  coordonnées ou le rayon. Une plateforme de 31 × 31 a un rayon de 15.
+  Enregistrez avant la pose. Si une carte est en attente, confirmez aussi
+  sa capacité et sa bordure dans le panneau du monde, serveur arrêté.
+- Si le terrain est absent ou illisible, le plan reste utilisable. Pour
+  un monde généré, **Rapprocher les bases du groupe** et **Répartir en
+  cercle** calculent des positions autour du groupe ou de l’origine.
+- Si Paper ne journalise pas la commande, si le plugin la refuse, si vous
+  voulez un mur ou si le parcours s’interrompt après deux minutes sans
+  clic reconnu, utilisez **Aller à la base** pour chaque équipe concernée.
+  Les anciennes versions peuvent décaler la téléportation de surface.
+  Vérifiez la position avant de cliquer.
 
 ### ATH et annonces
 

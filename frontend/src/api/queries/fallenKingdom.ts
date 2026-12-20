@@ -23,6 +23,7 @@ export function useFallenKingdom(server: ServerItem) {
     queryFn: ({ signal }) => getJson<FkView>(`/api/v1/servers/${server.id}/fk`, signal),
     refetchInterval: (query) => {
       const current = query.state.data;
+      if (current?.tour?.state === "visiting") return 1000;
       if (current?.prize && ["scheduled", "locating", "locked", "checking"].includes(current.prize.phase)) return 1000;
       return server.running || current?.launching ? FK_REFRESH_MS : false;
     },
@@ -134,5 +135,33 @@ export function useFkSpot(serverId: string) {
 export function useFkPrize(serverId: string) {
   return useFkMutation(serverId, (body: FkPrize | null) =>
     body ? sendJson("POST", fkPath(serverId, "/prize"), body) : sendJson("DELETE", fkPath(serverId, "/prize")),
+  );
+}
+
+export type FkSurvey = components["schemas"]["Survey"];
+export type TerrainQuery = ReturnType<typeof useFkTerrain>;
+
+/** A terrain snapshot is shared by the map and chest editors. Never poll region files. */
+export function useFkTerrain(serverId: string, view: FkView, enabled: boolean) {
+  return useQuery({
+    queryKey: ["fk-terrain", serverId, view.world, view.teams.map(t => [t.name, t.color]), view.arena?.x ?? 0, view.arena?.z ?? 0],
+    queryFn: ({ signal }) => getJson<FkSurvey>(fkPath(serverId, "/terrain"), signal),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useFkUseSites(serverId: string) {
+  return useFkMutation(serverId, (token: string) =>
+    sendJson<FkView>("POST", fkPath(serverId, "/terrain/apply"), { token }),
+  );
+}
+
+export function useFkTour(serverId: string) {
+  return useFkMutation(serverId, (world: string | null) =>
+    world === null ? sendJson<unknown>("DELETE", fkPath(serverId, "/tour"))
+      : sendJson<unknown>("POST", fkPath(serverId, "/tour"), { world }),
   );
 }

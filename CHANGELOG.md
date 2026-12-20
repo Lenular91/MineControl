@@ -9,6 +9,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Fallen Kingdom now reads Java region files to display a zoomable terrain
+  map for bases and timed chests. Review detected square platforms, save
+  their centres and radii together and guide the host from one base to
+  the next with one in-game confirmation per team.
 - Fallen Kingdom creation now matches two to ten teams to map authors’
   pages. Assign players manually or draw balanced teams, reserve a host
   slot and keep a custom border and base capacity per world (migration

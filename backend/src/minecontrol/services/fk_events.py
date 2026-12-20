@@ -306,6 +306,28 @@ MILESTONES = {
 }
 
 
+@dataclass(frozen=True)
+class VisitStatus:
+    team: str
+    number: int
+    total: int
+    state: Literal["visiting", "finished", "interrupted"]
+
+
+@dataclass
+class Tour:
+    player: str
+    world: str
+    bases: tuple[tuple[str, int, int, int], ...]
+    start: float
+    previous: tuple[str, str, object] | None
+    index: int = 0
+    state: Literal["visiting", "finished", "interrupted"] = "visiting"
+
+    def status(self) -> VisitStatus:
+        return VisitStatus(self.bases[self.index][0], self.index + 1, len(self.bases), self.state)
+
+
 @dataclass
 class SessionEvents:
     run: object
@@ -313,6 +335,7 @@ class SessionEvents:
     last_day: int | None = None
     last_at: float | None = None
     drop: Drop | None = None
+    tour: Tour | None = None
 
     def tick(
         self,

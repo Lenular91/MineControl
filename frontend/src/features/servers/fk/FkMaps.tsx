@@ -16,9 +16,10 @@ interface Props {
   server: ServerItem;
   view: FkView;
   dirty: boolean;
+  compact: boolean;
 }
 
-export function FkMaps({ server, view, dirty }: Props) {
+export function FkMaps({ server, view, dirty, compact }: Props) {
   const { data, isError, error, refetch } = useWorlds(server.id, server.status);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [message, setMessage] = useState("");
@@ -38,7 +39,7 @@ export function FkMaps({ server, view, dirty }: Props) {
     return rank(a.capacity) - rank(b.capacity) || a.score - b.score;
   });
   return (
-    <Card>
+    <Card className="gap-2 py-4">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2 wrap-anywhere">
@@ -50,32 +51,34 @@ export function FkMaps({ server, view, dirty }: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Terrain server={server} view={view} disabled={noSwitch} />
-        <p className="text-sm text-muted-foreground">{count >= 2
-          ? `Les plans pour ${String(count)} équipes sont classés par nombre de joueurs, du plus proche au plus éloigné. Les positions suivent l’ordre des équipes.`
-          : "Choisissez une répartition dans Équipes pour retrouver les cartes adaptées à votre groupe."}</p>
         {isError && <ErrorState title="Cartes indisponibles" error={error} onRetry={() => void refetch()} />}
         {message && <Notice tone="success">{message}</Notice>}
-        {reason ? <Notice>{reason}</Notice> : playing ? <Notice>Terminez la partie enregistrée avant de changer de monde.</Notice>
-          : data?.pregen_pending && <Notice>Terminez la pré-génération de la carte actuelle avant de changer de monde.</Notice>}
-        {maps.length > 0 && (
-          <ul className="divide-y rounded-lg border px-3">
-            {maps.map(({name,plan,score,capacity}) => (
-              <li key={name} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium wrap-anywhere">{name}{capacity && <span className={capacity < count ? "text-warning" : "text-primary"}> · {capacity} bases{capacity < count ? " · insuffisant" : ""}</span>}</p>
-                  <p className={score === 0 ? "text-xs text-primary" : "text-xs text-muted-foreground"}>
-                    {plan ? `${score === 0 ? "Même format" : "Plan enregistré"} · ${String(plan.players)} joueurs · ${String(count)} équipes`
-                      : "Aucun plan pour cette répartition"}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" disabled={noSwitch || (capacity !== undefined && capacity < count)} onClick={() => {
-                  if (data) setOperation({ kind: "select", target: name, current: data.current });
-                }}>Choisir</Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <details open={!compact || Boolean(message)} className="space-y-3">
+          <summary className="cursor-pointer text-sm font-medium text-primary">
+            {view.arena ? `Terrain aménagé · ${String(view.arena.capacity)} bases · ${String(view.arena.side)} blocs` : "Changer de monde ou ajuster la bordure"}
+          </summary>
+          <Terrain server={server} view={view} disabled={noSwitch} />
+          {reason ? <p className="text-xs text-muted-foreground">{reason}</p> : playing ? <Notice>Terminez la partie enregistrée avant de changer de monde.</Notice>
+            : data?.pregen_pending && <Notice>Terminez la pré-génération de la carte actuelle avant de changer de monde.</Notice>}
+          {maps.length > 0 && (
+            <ul className="divide-y rounded-lg border px-3">
+              {maps.map(({name,plan,score,capacity}) => (
+                <li key={name} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium wrap-anywhere">{name}{capacity && <span className={capacity < count ? "text-warning" : "text-primary"}> · {capacity} bases{capacity < count ? " · insuffisant" : ""}</span>}</p>
+                    <p className={score === 0 ? "text-xs text-primary" : "text-xs text-muted-foreground"}>
+                      {plan ? `${score === 0 ? "Même format" : "Plan enregistré"} · ${String(plan.players)} joueurs · ${String(count)} équipes`
+                        : "Aucun plan pour cette répartition"}
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" disabled={noSwitch || (capacity !== undefined && capacity < count)} onClick={() => {
+                    if (data) setOperation({ kind: "select", target: name, current: data.current });
+                  }}>Choisir</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
         {data && operation && (
           <WorldDialog serverId={server.id} operation={operation} names={[data.current,...data.worlds.map((w) => w.name)]}
             disabled={operation.kind === "select" ? noSwitch : locked} onClose={() => { setOperation(null); }}
@@ -91,7 +94,7 @@ const dimensions = [
   ["x", "Centre X", -29990000, 29990000], ["z", "Centre Z", -29990000, 29990000],
 ] as const;
 
-function Terrain({ server, view, disabled }: Omit<Props, "dirty"> & { disabled: boolean }) {
+function Terrain({ server, view, disabled }: Omit<Props, "dirty" | "compact"> & { disabled: boolean }) {
   const update = useFkArena(server.id);
   const picked = catalog.find((item) => item.id === view.requested_map);
   const [values, setValues] = useState(() => {
@@ -102,13 +105,13 @@ function Terrain({ server, view, disabled }: Omit<Props, "dirty"> & { disabled: 
   const arena = { capacity: Number(values.capacity), x: Number(values.x), z: Number(values.z), side: Number(values.side) };
   const invalid = dimensions.some(([key,,min,max]) => !values[key] || !Number.isInteger(arena[key]) || arena[key] < min || arena[key] > max);
   return (
-    <details open={Boolean(picked ?? view.arena)} className="space-y-3 rounded-lg border bg-muted/15 p-3 text-sm">
+    <details open={Boolean(picked)} className="space-y-3 rounded-lg border bg-muted/15 p-3 text-sm">
       <summary className="cursor-pointer font-medium text-primary">
-        {picked ? `Finaliser · ${picked.name}` : view.arena ? `Terrain aménagé · ${String(view.arena.capacity)} bases` : "Configurer une carte déjà construite"}
+        {picked ? `Finaliser · ${picked.name}` : "Régler la bordure et le nombre de bases à la main"}
       </summary>
       {picked && <p>1. <a className="text-primary underline" href={picked.url} target="_blank" rel="noopener noreferrer">
         Fiche de {picked.author}<ExternalLink className="ml-1 inline size-3" /></a> · 2. Importez le ZIP et choisissez le monde dans la liste. · 3. Confirmez le terrain.</p>}
-      <p className="text-xs text-muted-foreground">Les dimensions proposées sont à vérifier. Le ZIP ne fournit pas les limites ni les centres des bases à MineControl. Ces réglages restent associés au monde choisi.</p>
+      <p className="text-xs text-muted-foreground">Si la détection ci-dessous convient, utilisez directement les bases proposées. Ces champs permettent de choisir une autre bordure ou de configurer une carte non reconnue.</p>
       <fieldset disabled={disabled || update.isPending} className="min-w-0 space-y-3">
         <div className="grid grid-cols-2 gap-2 @min-[36rem]/fk:grid-cols-4">
           {dimensions.map(([key,label,min,max]) => (

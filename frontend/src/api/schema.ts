@@ -1843,6 +1843,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk/terrain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fk Terrain */
+        get: operations["fk_terrain_api_v1_servers__server_id__fk_terrain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/terrain/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fk Apply Terrain */
+        post: operations["fk_apply_terrain_api_v1_servers__server_id__fk_terrain_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/tour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fk Tour */
+        post: operations["fk_tour_api_v1_servers__server_id__fk_tour_post"];
+        /** Fk Cancel Tour */
+        delete: operations["fk_cancel_tour_api_v1_servers__server_id__fk_tour_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/icon": {
         parameters: {
             query?: never;
@@ -2187,6 +2239,17 @@ export interface components {
              * @description null: forever
              */
             expires: string | null;
+        };
+        /** BaseSite */
+        BaseSite: {
+            /** X */
+            x: number;
+            /** Z */
+            z: number;
+            /** Radius */
+            radius: number;
+            /** Flag */
+            flag: string;
         };
         /** CatalogDependencyResponse */
         CatalogDependencyResponse: {
@@ -3102,6 +3165,11 @@ export interface components {
                 [key: string]: number | boolean;
             };
         };
+        /** FkScanChoice */
+        FkScanChoice: {
+            /** Token */
+            token: string;
+        };
         /** FkSplitRequest */
         FkSplitRequest: {
             /**
@@ -3209,6 +3277,11 @@ export interface components {
              */
             color: string;
         };
+        /** FkTourRequest */
+        FkTourRequest: {
+            /** World */
+            world: string;
+        };
         /** FkView */
         FkView: {
             /** World */
@@ -3225,6 +3298,7 @@ export interface components {
             /** Automatic */
             automatic: boolean;
             prize: components["schemas"]["PrizeStatus"] | null;
+            tour: components["schemas"]["VisitStatus"] | null;
             /** Can Drop */
             can_drop: boolean;
             combat: components["schemas"]["FkCombat"];
@@ -5379,6 +5453,32 @@ export interface components {
              */
             diamonds: number;
         };
+        /** Survey */
+        Survey: {
+            /** Token */
+            token: string;
+            /** World */
+            world: string;
+            /** X */
+            x: number;
+            /** Z */
+            z: number;
+            /** Size */
+            size: number;
+            /** Png */
+            png: string;
+            /** Chunks */
+            chunks: number;
+            /** Skipped */
+            skipped: number;
+            /** Clipped */
+            clipped: boolean;
+            /** Sites */
+            sites: components["schemas"]["BaseSite"][];
+            /** Assigned */
+            assigned: components["schemas"]["BaseSite"][];
+            proposed: components["schemas"]["Arena"] | null;
+        };
         /** SystemResponse */
         SystemResponse: {
             os: components["schemas"]["OperatingSystemInfo"];
@@ -5501,6 +5601,20 @@ export interface components {
          * @enum {string}
          */
         VersionWarning: "log4shell" | "historical" | "snapshot";
+        /** VisitStatus */
+        VisitStatus: {
+            /** Team */
+            team: string;
+            /** Number */
+            number: number;
+            /** Total */
+            total: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "visiting" | "finished" | "interrupted";
+        };
         /** World */
         World: {
             /** Name */
@@ -14552,6 +14666,284 @@ export interface operations {
         };
     };
     fk_cancel_prize_api_v1_servers__server_id__fk_prize_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_terrain_api_v1_servers__server_id__fk_terrain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Survey"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_apply_terrain_api_v1_servers__server_id__fk_terrain_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkScanChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_tour_api_v1_servers__server_id__fk_tour_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkTourRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_cancel_tour_api_v1_servers__server_id__fk_tour_delete: {
         parameters: {
             query?: never;
             header?: never;

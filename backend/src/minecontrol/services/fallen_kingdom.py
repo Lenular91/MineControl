@@ -21,7 +21,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
 from minecontrol.services import fk_commands as fk
-from minecontrol.services import fk_events, fk_maps
+from minecontrol.services import fk_events, fk_maps, fk_terrain
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
@@ -93,6 +93,7 @@ class FkState:
     requested_map: str
     automatic: bool
     prize: fk_events.PrizeStatus | None
+    tour: fk_events.VisitStatus | None
     can_drop: bool
 
 
@@ -184,6 +185,7 @@ class FallenKingdom:
         self._lock = threading.RLock()
         self._launches = _Launches()
         tracker.on_ready = self.on_ready
+        self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
@@ -223,6 +225,17 @@ class FallenKingdom:
                 launching = server_id in self._launches.running
                 launch_error = self._launches.errors.get(server_id)
                 events = self._current(server_id)
+                tour = None
+                if events and events.tour:
+                    visit = events.tour
+                    if (
+                        visit.bases == self._bases(game)
+                        and visit.player == game.game_master
+                        and visit.world == fk_maps.world_name(self.layout.server_dir(server_id))
+                    ):
+                        tour = visit.status()
+                    else:
+                        events.tour = None
                 prize = events.drop.status() if events and events.drop else None
             has_backup = game.pregame_backup_id is not None
             return FkState(
@@ -235,6 +248,7 @@ class FallenKingdom:
                 automatic=events.automatic if events else False,
                 can_drop=fk.supports_drop(game.server.minecraft_version),
                 prize=prize,
+                tour=tour,
                 game_master=game.game_master,
                 teams=[_team(team) for team in game.teams],
                 rules=dict(game.rules),
@@ -292,6 +306,8 @@ class FallenKingdom:
                         current = self._current(sid)
                         if current:
                             current.last_at = None
+                            if current.tour and current.tour.state == "visiting":
+                                current.tour.state = "interrupted"
                             if current.drop and current.drop.active:
                                 current.drop.phase = "failed"
 
@@ -301,7 +317,12 @@ class FallenKingdom:
             if not current:
                 return
             drop = current.drop
-            if not current.automatic and not (drop and drop.active):
+            tour = current.tour
+            if (
+                not current.automatic
+                and not (drop and drop.active)
+                and not (tour and tour.state == "visiting")
+            ):
                 return
             with self.database.session() as session:
                 game = self._game(session, sid)
@@ -315,6 +336,8 @@ class FallenKingdom:
                         raise ConflictError("fk_run_changed", "Session changed.")
                     lifecycle.send_internal(sid, command)
 
+                if tour and tour.state == "visiting":
+                    self._next_visit(sid, game, lifecycle, tour, now)
                 seen = bool(drop and self.tracker.take_marker(sid, drop.token))
                 current.tick(now, self.live(sid), game.rules, seen, send)
 
@@ -385,6 +408,61 @@ class FallenKingdom:
                 lifecycle = self.lifecycle(session)
                 lifecycle.send_internal(sid, drop.cleanup())
                 lifecycle.send_internal(sid, fk_events.chat("Événement du coffre annulé.", "red"))
+
+    @staticmethod
+    def _identity(game: FkGame) -> list[tuple[str, str]]:
+        return [(t.name, t.color) for t in map(_team, game.teams)]
+
+    def terrain(self, sid: str) -> fk_terrain.Survey:
+        # Keep the database and game controls available during the scan.
+        with self.database.session() as session:
+            game = self._game(session, sid)
+            teams = self._identity(game)
+            area = fk_maps.arena(game)
+        return self.atlas.scan(sid, self.layout.server_dir(sid), teams, area)
+
+    def _no_active_visit(self, sid: str) -> None:
+        current = self._current(sid)
+        if current and current.tour and current.tour.state == "visiting":
+            raise ConflictError("fk_tour_active", "Finish or cancel the tour.")
+
+    def use_sites(self, sid: str, token: str) -> None:
+        with self._lock, self.backups.exclusive(sid), self.database.session() as session:
+            game = self._game(session, sid)
+            self._setup_allowed(sid)
+            self._no_active_visit(sid)
+            status = self.lifecycle(session).status(sid).status
+            if status not in (ServerStatus.RUNNING, ServerStatus.STOPPED):
+                raise ConflictError("server_running", "Wait for a stable server.")
+            plan = self.atlas.plan(sid, self.layout.server_dir(sid), self._identity(game), token)
+            fixed = fk_maps.arena(game)
+            wanted = fk_maps.MAP_CAPACITY.get(fk_maps.requested(game))
+            if (
+                not plan.proposed
+                or (wanted and wanted != len(plan.sites))
+                or (fixed and fixed.capacity != len(plan.sites))
+            ):
+                raise ConflictError("fk_scan_mismatch", "Check the expected number of bases.")
+            if status == ServerStatus.RUNNING and fk_maps.requested(game):
+                raise ConflictError("server_running", "Confirm the new border while stopped.")
+            if not fixed:
+                fixed = (
+                    plan.proposed
+                    if status == ServerStatus.STOPPED
+                    else fk_maps.Arena(x=0, z=0, side=game.border_side, capacity=len(plan.sites))
+                )
+            game.layout_world = plan.world.casefold()
+            game.arenas = {
+                **{k: v for k, v in game.arenas.items() if k},
+                game.layout_world: fixed.model_dump(),
+            }
+            game.teams = [
+                {**t, "manual": True, "block": None, "x": s.x, "z": s.z, "radius": s.radius}
+                for t, s in zip(game.teams, plan.assigned, strict=True)
+            ]
+            fk_maps.check_ready(game)
+            fk_maps.remember(game, plan.world)
+            session.commit()
 
     def set_arena(self, server_id: str, world: str, area: fk_maps.Arena | None) -> None:
         with self._lock, self.backups.exclusive(server_id), self.database.session() as session:
@@ -599,6 +677,8 @@ class FallenKingdom:
             lifecycle = self.lifecycle(session)
             self._running(lifecycle, server_id)
             self._setup_allowed(server_id)
+            self._no_active_visit(server_id)
+            self.stop_visit(server_id)
             teams = [_team(team) for team in game.teams]
             check_teams(game.game_master, teams)
             # The master first needs whitelist access to survey the map. This
@@ -667,6 +747,72 @@ class FallenKingdom:
             return FkStep(label, False, exc.message)
         return FkStep(label, True)
 
+    @staticmethod
+    def _bases(game: FkGame) -> tuple[tuple[str, int, int, int], ...]:
+        return tuple((t.name, t.x, t.z, t.radius) for t in map(_team, game.teams))
+
+    def visit(self, sid: str, world: str) -> None:
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            self._setup_allowed(sid)
+            if world != fk_maps.world_name(self.layout.server_dir(sid)):
+                raise ConflictError("world_changed", "Refresh the map first.")
+            fk_maps.check_ready(game)
+            if not game.game_master:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            if len(game.teams) < 2 or any(t.get("block") for t in game.teams):
+                raise RuleViolationError("fk_visit", "Choose at least two bases without walls.")
+            self._no_active_visit(sid)
+            events = self._event_session(sid)
+            tour = fk_events.Tour(
+                game.game_master,
+                world,
+                self._bases(game),
+                time.monotonic(),
+                self.tracker.placement(sid),
+            )
+            self._send_base(sid, game, lifecycle, _team(game.teams[0]))
+            events.tour = tour
+
+    def stop_visit(self, sid: str) -> None:
+        with self._lock:
+            events = self._current(sid)
+            if events:
+                events.tour = None
+
+    def _next_visit(
+        self, sid: str, game: FkGame, lifecycle: Lifecycle, tour: fk_events.Tour, now: float
+    ) -> None:
+        live = self.live(sid)
+        if (
+            now - tour.start > 120
+            or game.game_master != tour.player
+            or tour.bases != self._bases(game)
+            or any(t.get("block") for t in game.teams)
+            or tour.world != fk_maps.world_name(self.layout.server_dir(sid))
+            or live.phase in _UNDERWAY
+            or live.pending
+            or sid in self._launches.running
+        ):
+            tour.state = "interrupted"
+            return
+        entry = self.tracker.placement(sid)
+        name, _, _, radius = tour.bases[tour.index]
+        wanted = fk.set_base_typed(name, radius, None).casefold()
+        if not entry or entry == tour.previous or entry[:2] != (tour.player.casefold(), wanted):
+            return
+        # The log proves the player issued this command, not the plugin's result.
+        if tour.index + 1 == len(tour.bases):
+            tour.state = "finished"
+            return
+        fk_maps.check_ready(game)
+        self._send_base(sid, game, lifecycle, _team(game.teams[tour.index + 1]))
+        tour.index += 1
+        tour.previous = entry
+        tour.start = now
+
     def go_to_base(self, server_id: str, team_name: str) -> str:
         """Takes the game master to the team's spot and sends them the clickable
         link; returns the command to type if the link does not show."""
@@ -679,20 +825,22 @@ class FallenKingdom:
             team = next((_team(t) for t in game.teams if t["name"] == team_name), None)
             if team is None:
                 raise NotFoundError("fk_team_not_found", "This team does not exist.")
-            master = game.game_master
-            if master is None:
-                raise ConflictError("no_game_master", "Choose the game master first.")
-            online = {name.casefold() for name in self.online(server_id) or []}
-            if master.casefold() not in online:
-                raise ConflictError("game_master_offline", f"{master} is not on the server.")
-            command = fk.set_base_typed(team.name, team.radius, team.block)
-            version = game.server.minecraft_version
-            for line in fk.spread(master, team.x, team.z, version):
-                lifecycle.send_internal(server_id, line)
-            lifecycle.send_internal(
-                server_id, fk.base_link(master, team.name, team.radius, team.block)
-            )
-            return command
+            self.stop_visit(server_id)
+            return self._send_base(server_id, game, lifecycle, team)
+
+    def _send_base(self, server_id: str, game: FkGame, lifecycle: Lifecycle, team: FkTeam) -> str:
+        master = game.game_master
+        if master is None:
+            raise ConflictError("no_game_master", "Choose the game master first.")
+        online = {name.casefold() for name in self.online(server_id) or []}
+        if master.casefold() not in online:
+            raise ConflictError("game_master_offline", f"{master} is not on the server.")
+        command = fk.set_base_typed(team.name, team.radius, team.block)
+        version = game.server.minecraft_version
+        for line in fk.spread(master, team.x, team.z, version):
+            lifecycle.send_internal(server_id, line)
+        lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
+        return command
 
     def tool(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
         with self._lock, self.database.session() as session:
@@ -754,6 +902,7 @@ class FallenKingdom:
                         self.cancel_prize(server_id)
                 return
             self._setup_allowed(server_id)
+            self._no_active_visit(server_id)
             self._check_roster(game)
             run = self.tracker.run(server_id)
             snapshot = self.backups.start(

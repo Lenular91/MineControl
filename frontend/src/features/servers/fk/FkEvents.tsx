@@ -9,7 +9,9 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, NativeSelect } from "@/components/ui/input";
-import { COLOR_LABELS, TIMELINE } from "./fkLabels";
+import { FkMap } from "./FkMap";
+import type { TerrainQuery } from "@/api/queries";
+import { TIMELINE } from "./fkLabels";
 
 type Stack = FkPrize["rewards"][number];
 const items: Record<Stack["item"], string> = {
@@ -20,9 +22,9 @@ const items: Record<Stack["item"], string> = {
 const tones = { gold: "Or", aqua: "Aqua", red: "Rouge" };
 const colors = { gold: "text-amber-300", aqua: "text-cyan-300", red: "text-red-300" };
 const validText = (text: string) => /^[a-zA-ZÀ-ÖØ-öø-ÿ0-9 _.,!?%():+'’-]{1,180}$/u.test(text.trim());
-interface Props { server: ServerItem; view: FkView; dirty: boolean }
+interface Props { terrain: TerrainQuery; server: ServerItem; view: FkView; dirty: boolean }
 
-export function FkEvents({ server, view, dirty }: Props) {
+export function FkEvents({ server, view, dirty, terrain }: Props) {
   const post = useFkChat(server.id);
   const automatic = useFkAutomatic(server.id);
   const [text, setText] = useState("");
@@ -66,7 +68,7 @@ export function FkEvents({ server, view, dirty }: Props) {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Gift className="size-4 text-primary" />Coffre de ravitaillement</CardTitle></CardHeader>
         <CardContent className="space-y-4 text-sm">
-          {view.can_drop ? <PrizeEditor view={view} server={server} dirty={dirty} />
+          {view.can_drop ? <PrizeEditor terrain={terrain} view={view} server={server} dirty={dirty} />
             : <p>Les coffres temporisés nécessitent Minecraft Java 1.20.5 ou plus récent.</p>}
         </CardContent>
       </Card>
@@ -88,7 +90,7 @@ const stages = {
   cancelled: "Événement annulé",
 };
 
-function PrizeEditor({ view, server, dirty }: Props) {
+function PrizeEditor({ view, server, dirty, terrain }: Props) {
   const spot = useFkSpot(server.id);
   const prize = useFkPrize(server.id);
   const [x, setX] = useState(String(view.arena?.x ?? 0));
@@ -153,31 +155,9 @@ function PrizeEditor({ view, server, dirty }: Props) {
                 value={timing[key]} onChange={(e) => { setTiming({ ...timing, [key]: e.target.value }); }} />
             </label>)}
         </div>
-        <div className="grid items-center gap-4 border-y py-4 @min-[36rem]/fk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <button type="button" className="mx-auto aspect-square w-full max-w-60 cursor-crosshair overflow-hidden rounded-xl border bg-background text-primary"
-            aria-label="Placer le coffre sur le plan" onClick={(e) => {
-              if (!e.detail) return;
-              const box = e.currentTarget.getBoundingClientRect();
-              choose(cx + Math.round(((e.clientX - box.left) / box.width - 0.5) * side),
-                cz + Math.round(((e.clientY - box.top) / box.height - 0.5) * side));
-            }}>
-            <svg viewBox="0 0 240 240" aria-hidden className="size-full">
-              {Array.from({ length: 11 }, (_, i) => (i + 1) * 20).map((v) =>
-                <path key={v} d={`M0 ${String(v)}H240 M${String(v)} 0V240`} stroke="currentColor" opacity={v === 120 ? 0.5 : 0.12} />)}
-              <text x="120" y="13" fill="currentColor" fontSize="11" textAnchor="middle">N</text>
-              {view.teams.map((team, i) => {
-                const bx = 120 + 240 * (team.x - cx) / side, bz = 120 + 240 * (team.z - cz) / side;
-                const r = 240 * (team.radius + 5) / side;
-                const color = COLOR_LABELS[team.color]?.swatch ?? "currentColor";
-                return <g key={team.name}>
-                  <path d={`M${String(bx)} ${String(bz)}L${String(120 + 240 * (px-cx)/side)} ${String(120 + 240 * (pz-cz)/side)}`} stroke={color} opacity=".6" strokeDasharray="3 4" />
-                  <rect x={bx-r} y={bz-r} width={2*r} height={2*r} fill={color} fillOpacity=".25" stroke={color} />
-                  <text x={bx} y={bz+4} fill="var(--foreground)" textAnchor="middle" fontSize="11">{i+1}</text>
-                </g>;
-              })}
-              <Gift x={110 + 240 * (px-cx)/side} y={110 + 240 * (pz-cz)/side} width="20" height="20" className="text-amber-300" />
-            </svg>
-          </button>
+        <div className="grid items-center gap-4 border-y py-4 @min-[36rem]/fk:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <FkMap terrain={terrain} view={view} teams={view.teams} prize={{ x: px, z: pz }}
+            label="Placer le coffre sur le plan" choose={choose} />
           <div className="space-y-3">
             <p className="font-medium">Point de rendez-vous · {view.world}</p>
             <p className="text-xs text-muted-foreground">Cliquez sur le plan ou saisissez les coordonnées. Laissez Y vide pour viser la surface. Vérifiez les obstacles et le chargement de la zone en jeu.</p>

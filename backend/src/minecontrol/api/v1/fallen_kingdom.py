@@ -13,15 +13,18 @@ from minecontrol.schemas.fallen_kingdom import (
     FkPresetRequest,
     FkReplayRequest,
     FkRulesUpdate,
+    FkScanChoice,
     FkSplitRequest,
     FkStepView,
     FkTeamsUpdate,
     FkToolRequest,
+    FkTourRequest,
     FkView,
 )
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic, Prize, Spot
+from minecontrol.services.fk_terrain import Survey
 
 router = APIRouter(tags=["fallen-kingdom"])
 
@@ -224,3 +227,25 @@ def fk_prize(server_id: ServerId, body: Prize, service: FkDep) -> None:
 @router.delete("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
 def fk_cancel_prize(server_id: ServerId, service: FkDep) -> None:
     service.cancel_prize(server_id)
+
+
+@router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
+def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
+    return service.terrain(server_id)
+
+
+@router.post("/servers/{server_id}/fk/terrain/apply", responses=_NOT_FOUND)
+def fk_apply_terrain(server_id: ServerId, body: FkScanChoice, service: FkDep) -> FkView:
+    service.use_sites(server_id, body.token)
+    return FkView.build(service.view(server_id))
+
+
+@router.post("/servers/{server_id}/fk/tour", responses=_NOT_FOUND)
+def fk_tour(server_id: ServerId, body: FkTourRequest, service: FkDep) -> FkView:
+    service.visit(server_id, body.world)
+    return FkView.build(service.view(server_id))
+
+
+@router.delete("/servers/{server_id}/fk/tour", status_code=204, responses=_NOT_FOUND)
+def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
+    service.stop_visit(server_id)

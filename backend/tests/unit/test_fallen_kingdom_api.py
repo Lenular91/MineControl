@@ -502,3 +502,53 @@ def test_prize_cancel_timeout_and_restart(client: TestClient, game: Game) -> Non
         else:
             assert status["phase"] == ("failed" if action == "timeout" else "cancelled")
     assert not any("setblock" in cmd for cmd in game.sent)
+
+
+def test_tour_uses_only_exact_master_commands_and_stops(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    url = _url(sid)
+    blue = {"name": "Bleu", "color": "bleu", "players": ["Bob"], "x": -390, "z": 0}
+    assert client.put(url + "/teams", json=_teams("Maitre", RED, blue)).status_code == 200
+    game.run(sid)
+    payload = {"world": "world"}
+    assert _code(client.post(url + "/tour", json=payload)) == "game_master_offline"
+    game.online = ["Maitre"]
+    assert _code(client.post(url + "/tour", json={"world": "elsewhere"})) == "world_changed"
+    line = "[12:30:45 INFO]: Maitre issued server command: /fk team setBase Rouge 15"
+    game.tracker.line(sid, line)
+    start = time.monotonic()
+    response = client.post(url + "/tour", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["tour"] == {
+        "team": "Rouge",
+        "number": 1,
+        "total": 2,
+        "state": "visiting",
+    }
+    assert _code(client.post(url + "/tour", json=payload)) == "fk_tour_active"
+    assert _code(client.post(url + "/game/start")) == "fk_tour_active"
+    assert _code(client.post(url + "/prepare")) == "fk_tour_active"
+    for other in (
+        line.replace("Maitre", "Alice"),
+        line.replace("15", "25"),
+        line.replace("Maitre", "<Alice> Maitre"),
+    ):
+        game.tracker.line(sid, other)
+        game.service.tick(sid, start + 1)
+    assert len(game.sent) == 4
+    game.tracker.line(sid, line)
+    game.service.tick(sid, start + 2)
+    game.service.tick(sid, start + 3)
+    assert len(game.sent) == 8 and game.sent[4] == "forceload add -390 0"
+    assert client.get(url).json()["tour"]["team"] == "Bleu"
+    game.tracker.line(
+        sid, line.replace(" INFO]", "] [Server thread/INFO]").replace("Rouge", "Bleu")
+    )
+    game.service.tick(sid, start + 4)
+    assert client.get(url).json()["tour"]["state"] == "finished"
+    assert client.delete(url + "/tour").status_code == 204
+    assert client.get(url).json()["tour"] is None
+    assert client.post(url + "/tour", json=payload).status_code == 200
+    game.service.tick(sid, start + 130)
+    assert client.get(url).json()["tour"]["state"] == "interrupted"
+    assert len(game.sent) == 12

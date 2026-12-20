@@ -78,6 +78,8 @@ interface Team {
 interface State {
   automatic?: boolean;
   requested?: string;
+  sites?: { x: number; z: number; radius: number }[];
+  visiting?: boolean;
   prize?: object | null;
   arena?: { capacity: number; x: number; z: number; side: number };
   running: boolean;
@@ -102,6 +104,7 @@ function view(state: State) {
     arena: state.arena ?? null, capacities: {}, requested_map: state.requested ?? "",
     automatic: state.automatic ?? false, can_drop: true, prize: state.prize ?? null,
     world: "world",
+    tour: state.visiting ? { team: "Rouge", number: 1, total: 2, state: "visiting" } : null,
     plans: [{ world: "arena", teams: 2, players: 10 }],
     combat: "modern_old_combat",
     expected_players: state.expected,
@@ -161,6 +164,26 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ json: { current: "world", busy: false, pregen_pending: false,
         worlds: ["world","Désert","Arena"].map((name) => ({ name, nether: false, end: false, modified_at: "2026-12-19T13:00:00Z" })) } });
     }
+    if (path === "fk/terrain" && state.sites) {
+      return route.fulfill({ json: {
+        token: "a".repeat(32), world: "world", x: -650, z: -650, size: 1300,
+        png: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        chunks: 300, skipped: 0, clipped: false, sites: state.sites,
+        assigned: state.sites.length < state.teams.length ? [] : state.sites.slice(0, state.teams.length),
+        proposed: { capacity: state.sites.length, x: 0, z: 0, side: 1300 },
+      } });
+    }
+    if (path === "fk/terrain/apply" && state.sites) {
+      state.requests.push({ path, method: request.method(), body: request.postDataJSON() });
+      state.arena = { capacity: state.sites.length, x: 0, z: 0, side: 1300 };
+      state.teams = state.teams.map((team,i) => ({ ...team, ...state.sites?.[i], manual: true }));
+      return route.fulfill({ json: view(state) });
+    }
+    if (path === "fk/tour") {
+      state.visiting = request.method() !== "DELETE";
+      return route.fulfill(state.visiting ? { json: view(state) } : { status: 204 });
+    }
+    if (path === "fk/terrain") return route.fulfill({ status: 422, json: { error: { code: "fk_no_terrain", message: "x", details: [] } } });
     if (path === "fk/spot") return route.fulfill({ json: { x: 8, z: -13, nearest: 375, farthest: 394 } });
     if (path === "fk/arena") {
       const body = request.postDataJSON() as { arena: NonNullable<State["arena"]> };
@@ -643,4 +666,72 @@ test("a suggested map requires a deliberate terrain confirmation", async ({ page
   expect(state.arena).toMatchObject({ capacity:3, x:200 });
   await expect(page.getByText("Répartir en cercle")).toHaveCount(0);
   await expect(page.getByLabel("Bloc du mur de Rouge")).toHaveCount(0);
+});
+
+
+const platforms = [{ x: 214, z: 50, radius: 12 }, { x: -214, z: -50, radius: 12 }];
+
+test("terrain preview, zoom, exact positions and guided placement", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  state.sites = platforms;
+  await open(page);
+  await page.getByRole("button", { name: "Voir la carte" }).click();
+  const map = page.getByRole("button", { name: "Plan des bases" });
+  await expect(map.locator("image")).toHaveAttribute("href", /^data:image\/png/);
+  const apply = page.getByRole("button", { name: "Utiliser les 2 bases" });
+  await expect(apply).toBeVisible();
+  await expect(page.getByRole("button", { name: "Parcourir les bases" })).toBeDisabled();
+  await page.getByRole("button", { name: "Zoom avant" }).click();
+  await expect(map).toContainText("2×");
+  await map.hover();
+  await page.mouse.wheel(0,-100);
+  await expect(map).toContainText("2.7×");
+  await page.getByRole("button", { name: "Vue d’ensemble" }).click();
+  await expect(map).toContainText("1×");
+  await page.getByRole("button", { name: /Bleu.*Rayon 12/ }).click();
+  await expect(map).toContainText("27.1×");
+  expect(state.teams[0]?.x).toBe(390);
+  await apply.click();
+  await expect(page.getByText("Centres enregistrés")).toBeVisible();
+  expect(last(state,"fk/terrain/apply")).toEqual({ token: "a".repeat(32) });
+  expect(state.teams[0]).toMatchObject({ ...platforms[0], manual: true });
+  await page.getByRole("button", { name: "Parcourir les bases" }).click();
+  await expect(page.getByText(/Pose en jeu · 1\/2/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Arrêter le parcours" }).click();
+  await expect(page.getByRole("button", { name: "Parcourir les bases" })).toBeEnabled();
+});
+
+test("dragging explores the map without changing a centre, click edits a draft", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.sites = [];
+  await open(page);
+  await page.getByRole("button",{name:"Carte et bases"}).click();
+  await expect(page.getByText("Aucune base reconnue")).toBeVisible();
+  const map = page.getByRole("button", { name: /Plan des bases/ });
+  await map.hover();
+  await page.mouse.down();
+  const box = await map.boundingBox();
+  if (!box) throw new Error("Missing terrain");
+  await page.mouse.move(box.x+box.width/2+40, box.y+box.height/2, {steps: 5});
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Enregistrer les bases" })).toHaveCount(0);
+  await map.click();
+  await expect(page.getByRole("button",{name:"Enregistrer les bases"})).toBeEnabled();
+  expect(last(state,"fk/teams")).toBeUndefined();
+  await page.setViewportSize({width:320,height:740});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("a two-base detection cannot populate three teams", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = [...fullTeams(), { name:"Vert", color:"vert", x:0, z:210, players:["Zoe"], radius:15, block:null, manual:false }];
+  state.sites = platforms;
+  await open(page);
+  await page.getByRole("button",{name:"Carte et bases"}).click();
+  await expect(page.getByText(/Il manque des bases/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Utiliser les .* bases/ })).toHaveCount(0);
 });
