@@ -408,10 +408,10 @@ def test_fk_migration_preserves_existing_teams(tmp_path: Path) -> None:
                     VALUES (?, 'modern', 6, 900, ?, '{}', 0, '[]', CURRENT_TIMESTAMP)""",
                 ("a" * 32, '[{"name":"Rouge"}]'),
             )
-            command.upgrade(config, "0022")
+            command.upgrade(config, "0023")
             assert connection.exec_driver_sql(
-                "SELECT teams, map_plans, layout_world FROM fk_games"
-            ).fetchone() == ('[{"name":"Rouge"}]', "{}", None)
+                "SELECT teams, map_plans, layout_world, arenas FROM fk_games"
+            ).fetchone() == ('[{"name":"Rouge"}]', "{}", None, "{}")
             command.downgrade(config, "0021")
             assert (
                 connection.exec_driver_sql("SELECT teams FROM fk_games").scalar()

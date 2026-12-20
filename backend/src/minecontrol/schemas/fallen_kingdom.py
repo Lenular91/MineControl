@@ -14,8 +14,9 @@ from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
 from minecontrol.services.fk_console import FkLive, FkPhase
-from minecontrol.services.fk_layout import MAX_PLAYERS, MIN_PLAYERS, TeamSplit
-from minecontrol.services.fk_maps import Plan
+from minecontrol.services.fk_events import PrizeStatus, VisitStatus
+from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, TeamSplit
+from minecontrol.services.fk_maps import Arena, Plan
 
 
 class FkTeamBody(BaseModel):
@@ -27,7 +28,7 @@ class FkTeamBody(BaseModel):
     radius: int = Field(default=fk.DEFAULT_BASE_RADIUS)
     block: str | None = Field(default=None, max_length=40, description="Wall block, or none")
     manual: bool = Field(
-        default=False, description="Read only: the base was moved away from its proposed spot"
+        default=False, description="A moved base, or a confirmed centre on a built map"
     )
 
     @classmethod
@@ -52,17 +53,34 @@ class FkTeamBody(BaseModel):
             z=self.z,
             radius=self.radius,
             block=self.block or None,
+            manual=self.manual,
         )
 
 
 class FkTeamsUpdate(BaseModel):
     expected_world: str | None = Field(default=None, max_length=255)
     game_master: str | None = Field(default=None, max_length=16)
-    teams: list[FkTeamBody] = Field(max_length=8)
+    teams: list[FkTeamBody] = Field(max_length=MAX_TEAMS)
 
 
 class FkSplitRequest(BaseModel):
-    sizes: list[int] = Field(min_length=2, max_length=8, description="One entry per team")
+    sizes: list[int] = Field(min_length=2, max_length=MAX_TEAMS, description="One entry per team")
+
+
+class FkScanChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class FkTourRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    world: str = Field(min_length=1, max_length=255)
+
+
+class FkArenaUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    world: str = Field(min_length=1, max_length=255)
+    arena: Arena | None
 
 
 class FkPlayersUpdate(BaseModel):
@@ -126,6 +144,13 @@ class FkRuleView(BaseModel):
 class FkView(BaseModel):
     world: str
     plans: list[Plan]
+    arena: Arena | None
+    capacities: dict[str, int]
+    requested_map: str
+    automatic: bool
+    prize: PrizeStatus | None
+    tour: VisitStatus | None
+    can_drop: bool
     combat: FkCombat
     expected_players: int
     border_side: int
@@ -147,7 +172,14 @@ class FkView(BaseModel):
     def build(cls, state: FkState) -> "FkView":
         return cls(
             world=state.world,
+            tour=state.tour,
             plans=state.plans,
+            arena=state.arena,
+            capacities=state.capacities,
+            requested_map=state.requested_map,
+            automatic=state.automatic,
+            prize=state.prize,
+            can_drop=state.can_drop,
             combat=state.combat,
             expected_players=state.expected_players,
             border_side=state.border_side,

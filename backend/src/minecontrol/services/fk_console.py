@@ -35,6 +35,12 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
 # « [21:59:12 INFO]: » on the server's output, « [21:59:12] [Server thread/INFO]: » in its log.
 _MESSAGE = re.compile(r"^(?:\[[^\]]*\] ?){1,2}: (?:\[Fk\] )?(?P<text>.*)$")
+_BASE_ISSUED = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): "
+    r"([a-zA-Z0-9_]{3,16}) issued server command: "
+    r"(/fk team setBase [a-zA-Z0-9_]{1,16} [0-9]{1,3}(?: [a-z0-9_]{1,40})?)$",
+    re.IGNORECASE | re.ASCII,
+)
 _READY = re.compile(r"Done \([0-9.,]+s\)!")
 
 _DAY = re.compile(
@@ -149,10 +155,14 @@ class FkTracker:
         self._events: dict[str, _Event] = {}
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
+        self._placements: dict[str, tuple[str, str, object]] = {}
+        self._markers: dict[str, str] = {}
         self.on_ready: Callable[[str], None] | None = None
 
     def begin(self, server_id: str) -> None:
         with self._lock:
+            self._placements.pop(server_id, None)
+            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
@@ -161,7 +171,35 @@ class FkTracker:
         with self._lock:
             return self._runs.get(server_id)
 
+    def take_marker(self, server_id: str, token: str) -> bool:
+        with self._lock:
+            return self._markers.pop(server_id, None) == token
+
+    def placement(self, sid: str) -> tuple[str, str, object] | None:
+        with self._lock:
+            return self._placements.get(sid)
+
     def line(self, server_id: str, text: str) -> None:
+        if "issued server command:" in text:
+            match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
+            if match:
+                with self._lock:
+                    if server_id in self._runs:
+                        self._placements[server_id] = (
+                            match[1].casefold(),
+                            match[2].casefold(),
+                            object(),
+                        )
+                return
+        # Only the response to "data get entity ... Tags", never an echoed command or chat.
+        if "mcfk_" in text:
+            marker = re.fullmatch(
+                r"""[^<>]{1,160}:\s*\[\s*["']?(mcfk_[a-f0-9]{20})["']?\s*\]""", clean(text)
+            )
+            if marker:
+                with self._lock:
+                    self._markers[server_id] = marker.group(1)
+                return
         if _READY.match(clean(text)):
             callback = self.on_ready
             if callback is not None:
@@ -184,6 +222,8 @@ class FkTracker:
 
     def end(self, server_id: str) -> None:
         with self._lock:
+            self._placements.pop(server_id, None)
+            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)

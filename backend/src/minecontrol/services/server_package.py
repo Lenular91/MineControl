@@ -48,6 +48,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.fallen_kingdom import FkTeam, check_teams
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, border_side
+from minecontrol.services.fk_maps import MAP_CAPACITY, Arena
 from minecontrol.services.fk_setup import check_fk_server
 
 PACKAGE_FORMAT = 1
@@ -117,6 +118,8 @@ class PackageGame(BaseModel):
     rules: dict[str, int | bool] = Field(max_length=40)
     rules_pending: bool
     prepared_teams: list[str] = Field(max_length=MAX_TEAMS)
+    layout_world: str | None = Field(default=None, max_length=255)
+    arenas: dict[str, dict[str, int | str]] = Field(default_factory=dict)
     pregame_backup_id: str | None = Field(pattern=_ID)
 
     def check(self, settings: PackageSettings, backups: set[str]) -> None:
@@ -125,14 +128,29 @@ class PackageGame(BaseModel):
             raise _invalid("inconsistent game border.")
         if self.pregame_backup_id is not None and self.pregame_backup_id not in backups:
             raise _invalid("the pre-game backup is missing.")
+        for key, value in self.arenas.items():
+            if not key:
+                if set(value) != {"request"} or value["request"] not in MAP_CAPACITY:
+                    raise _invalid("unknown map selection.")
+                continue
+            if len(key) > 255 or key != key.casefold() or "/" in key or "\\" in key:
+                raise _invalid("invalid arena name.")
+            try:
+                area = Arena.model_validate(value)
+            except ValidationError as exc:
+                raise _invalid("invalid arena dimensions.") from exc
+            if key == (self.layout_world or "world") and (
+                len(self.teams) > area.capacity or any(t.block for t in self.teams)
+            ):
+                raise _invalid("incompatible arena.")
         check_teams(self.game_master, self.teams)
         for team in self.teams:
             if max(abs(team.x), abs(team.z)) > 30_000_000:
                 raise _invalid("invalid base coordinates.")
         for name in self.prepared_teams:
             fk.valid_team(name)
-        for name, value in self.rules.items():
-            fk.valid_rule(name, value)
+        for name, rule in self.rules.items():
+            fk.valid_rule(name, rule)
         fk.rule_commands(self.rules)
 
 
@@ -188,7 +206,13 @@ def write_package(
                 MANIFEST_NAME,
                 manifest.model_dump_json(
                     indent=2,
-                    exclude={"fallen_kingdom"} if manifest.fallen_kingdom is None else set(),
+                    exclude=(
+                        {"fallen_kingdom"}
+                        if manifest.fallen_kingdom is None
+                        else {}
+                        if manifest.fallen_kingdom.arenas
+                        else {"fallen_kingdom": {"arenas", "layout_world"}}
+                    ),
                 ),
                 compress_type=zipfile.ZIP_DEFLATED,
             )

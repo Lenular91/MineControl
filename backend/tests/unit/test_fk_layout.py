@@ -42,7 +42,7 @@ def test_twelve_players_offer_six_v_six() -> None:
     assert "6v6" in [split.label for split in team_splits(12)]
 
 
-def test_no_split_below_two_players_and_at_most_eight_teams() -> None:
+def test_no_split_below_two_players_and_at_most_ten_teams() -> None:
     assert team_splits(1) == []
     assert [split.label for split in team_splits(2)] == ["1v1"]
     assert max(len(split.sizes) for split in team_splits(40)) == MAX_TEAMS

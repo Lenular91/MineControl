@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import (
@@ -18,6 +18,9 @@ from minecontrol.db.models import (
     Server,
     ServerSoftware,
 )
+from minecontrol.services.fk_commands import is_player
+from minecontrol.services.fk_layout import MAX_TEAMS
+from minecontrol.services.fk_maps import MAP_CAPACITY
 from minecontrol.services.java_runtimes import InstallPhase
 from minecontrol.services.lifecycle import LiveMetrics, ServerStatus, StatusView
 from minecontrol.services.players import PlayerSource
@@ -126,6 +129,27 @@ class FkCreate(BaseModel):
         description="modern; modern_old_combat (OldCombatMechanics); legacy (Minecraft 1.8.8)"
     )
     expected_players: int = Field(ge=2, le=40, description="Sets the map's size; changeable")
+
+    groups: list[list[str]] = Field(default_factory=list, max_length=MAX_TEAMS)
+    map_id: str = Field(default="", max_length=16)
+    host: str | None = Field(default=None, max_length=16)
+
+    @model_validator(mode="after")
+    def check_lineup(self) -> "FkCreate":
+        if self.groups and not 2 <= len(self.groups) <= self.expected_players:
+            raise ValueError("Invalid team count.")
+        if self.map_id and (not self.groups or len(self.groups) > MAP_CAPACITY.get(self.map_id, 0)):
+            raise ValueError("Invalid map for this team count.")
+        players = [name for group in self.groups for name in group]
+        if len(players) > self.expected_players:
+            raise ValueError("Too many players.")
+        if self.host is not None:
+            players.append(self.host)
+        if any(not is_player(name) for name in players):
+            raise ValueError("Invalid player.")
+        if len({name.casefold() for name in players}) != len(players):
+            raise ValueError("Duplicate player or game master.")
+        return self
 
 
 class FkSummary(BaseModel):

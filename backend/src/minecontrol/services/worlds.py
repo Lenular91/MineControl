@@ -102,6 +102,12 @@ def _current(directory: Path) -> str:
     return name
 
 
+def active_terrain(directory: Path) -> tuple[str, Path]:
+    """Validated overworld root, shared by the library and the FK map reader."""
+    name = _current(directory)
+    return name, _roots(directory, name, paper=False)["main"]
+
+
 def _missing() -> NotFoundError:
     return NotFoundError("world_not_found", "This world no longer exists.")
 

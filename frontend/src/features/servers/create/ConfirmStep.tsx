@@ -1,3 +1,4 @@
+import { maps, namesOf } from "./fkFormat";
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -41,7 +42,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   // The loader's build the installer will set up: NeoForge's stable one, Forge's recommended one.
   const loader = modpack ? null : loaderBuild(form.software, detail.data);
   const availability = usePerformanceAvailability(form.software, form.minecraftVersion, !modpack);
-  const pregen = !modpack && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
+  const pregen = !modpack && !form.fk?.map && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
   const rows: [string, ReactNode][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -59,7 +60,9 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
       0,
       ["Type", "Fallen Kingdom"],
       ["Combat", FK_COMBAT_LABELS[form.fk.combat]],
-      ["Carte", `${String(side)} × ${String(side)} blocs`],
+      ["Maître du jeu", form.fk.host ? `${form.fk.host} · une place supplémentaire` : "À définir"],
+      ["Équipes", `${String(form.fk.count)} · ${String(namesOf(form.fk).length)} joueurs répartis`],
+      ["Carte", form.fk.map ? `${maps.find((item) => item.id === form.fk?.map)?.name ?? ""} · ZIP à importer` : `${String(side)} × ${String(side)} blocs`],
     );
     rows.splice(rows.findIndex(([label]) => label === "Joueurs maximum"), 1, [
       "Joueurs prévus",
@@ -96,6 +99,9 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
         ))}
       </dl>
 
+      {form.fk?.map && <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        La pré-génération est désactivée pour que vous puissiez importer le terrain avant le premier démarrage.
+      </p>}
       {pregen && (
         <div className="space-y-1 rounded-lg border p-4">
           <Label className="items-start leading-normal font-normal">

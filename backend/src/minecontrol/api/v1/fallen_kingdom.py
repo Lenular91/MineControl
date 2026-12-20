@@ -7,19 +7,24 @@ from fastapi import APIRouter, Depends, Path, Request
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.fallen_kingdom import (
+    FkArenaUpdate,
     FkBaseCommand,
     FkPlayersUpdate,
     FkPresetRequest,
     FkReplayRequest,
     FkRulesUpdate,
+    FkScanChoice,
     FkSplitRequest,
     FkStepView,
     FkTeamsUpdate,
     FkToolRequest,
+    FkTourRequest,
     FkView,
 )
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.fk_commands import GameAction
+from minecontrol.services.fk_events import Announcement, Automatic, Prize, Spot
+from minecontrol.services.fk_terrain import Survey
 
 router = APIRouter(tags=["fallen-kingdom"])
 
@@ -191,3 +196,56 @@ def replay_fk(server_id: ServerId, body: FkReplayRequest, service: FkDep) -> FkV
 )
 def fk_tool(server_id: ServerId, body: FkToolRequest, service: FkDep) -> None:
     service.tool(server_id, body.tool, body.value, body.line, body.color)
+
+
+@router.put("/servers/{server_id}/fk/arena", responses=_NOT_FOUND)
+def put_arena(server_id: ServerId, body: FkArenaUpdate, service: FkDep) -> FkView:
+    service.set_arena(server_id, body.world, body.arena)
+    return FkView.build(service.view(server_id))
+
+
+@router.post("/servers/{server_id}/fk/chat", status_code=204, responses=_NOT_FOUND)
+def fk_chat(server_id: ServerId, body: Announcement, service: FkDep) -> None:
+    service.announce(server_id, body)
+
+
+@router.put("/servers/{server_id}/fk/automatic", status_code=204, responses=_NOT_FOUND)
+def fk_automatic(server_id: ServerId, body: Automatic, service: FkDep) -> None:
+    service.automatic(server_id, body.enabled)
+
+
+@router.get("/servers/{server_id}/fk/spot", responses=_NOT_FOUND)
+def fk_spot(server_id: ServerId, service: FkDep) -> Spot:
+    return service.suggest(server_id)
+
+
+@router.post("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
+def fk_prize(server_id: ServerId, body: Prize, service: FkDep) -> None:
+    service.schedule(server_id, body)
+
+
+@router.delete("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
+def fk_cancel_prize(server_id: ServerId, service: FkDep) -> None:
+    service.cancel_prize(server_id)
+
+
+@router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
+def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
+    return service.terrain(server_id)
+
+
+@router.post("/servers/{server_id}/fk/terrain/apply", responses=_NOT_FOUND)
+def fk_apply_terrain(server_id: ServerId, body: FkScanChoice, service: FkDep) -> FkView:
+    service.use_sites(server_id, body.token)
+    return FkView.build(service.view(server_id))
+
+
+@router.post("/servers/{server_id}/fk/tour", responses=_NOT_FOUND)
+def fk_tour(server_id: ServerId, body: FkTourRequest, service: FkDep) -> FkView:
+    service.visit(server_id, body.world)
+    return FkView.build(service.view(server_id))
+
+
+@router.delete("/servers/{server_id}/fk/tour", status_code=204, responses=_NOT_FOUND)
+def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
+    service.stop_visit(server_id)

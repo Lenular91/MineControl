@@ -34,10 +34,11 @@ from minecontrol.schemas.servers import (
 )
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
-from minecontrol.services.errors import ConflictError
+from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.events import DEFAULT_RECENT_LIMIT, MAX_RECENT_LIMIT, EventService
 from minecontrol.services.fabric import FabricCatalog
-from minecontrol.services.fk_layout import border_side
+from minecontrol.services.fk_commands import DEFAULT_TEAMS, supports_oldschool
+from minecontrol.services.fk_layout import base_spots, border_side
 from minecontrol.services.fk_setup import check_fk_server
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
@@ -139,7 +140,13 @@ def create_server(
     max_players = request.max_players
     if fallen_kingdom is not None:
         check_fk_server(software, request.minecraft_version, fallen_kingdom.combat)
-        max_players = fallen_kingdom.expected_players
+        if fallen_kingdom.map_id == "oldschool" and not supports_oldschool(
+            request.minecraft_version
+        ):
+            raise RuleViolationError(
+                "fk_map_version", "Oldschool requires Minecraft 26.3 or later."
+            )
+        max_players = fallen_kingdom.expected_players + int(bool(fallen_kingdom.host))
     server = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge).create(
         NewServer(
             name=request.name,
@@ -159,8 +166,18 @@ def create_server(
         )
     )
     if fallen_kingdom is not None:
+        groups = fallen_kingdom.groups
+        spots = base_spots(border_side(fallen_kingdom.expected_players), len(groups))
         service.session.add(
             FkGame(
+                game_master=fallen_kingdom.host,
+                teams=[
+                    {"name": name, "color": color, "x": x, "z": z, "players": players}
+                    for (name, color), (x, z), players in zip(
+                        DEFAULT_TEAMS, spots, groups, strict=False
+                    )
+                ],
+                arenas={"": {"request": fallen_kingdom.map_id}} if fallen_kingdom.map_id else {},
                 server_id=server.id,
                 combat=fallen_kingdom.combat,
                 expected_players=fallen_kingdom.expected_players,
@@ -176,7 +193,9 @@ def create_server(
             and not vanilla_optimized
         ),
         performance=performance,
-        pregen=request.pregen and pregen_available(server.software),
+        pregen=request.pregen
+        and not (fallen_kingdom and fallen_kingdom.map_id)
+        and pregen_available(server.software),
     )
     service.session.refresh(server)
     return ServerResponse.build(server, STOPPED, layout)

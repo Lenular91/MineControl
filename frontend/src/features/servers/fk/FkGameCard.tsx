@@ -23,7 +23,17 @@ import { cn } from "@/lib/utils";
 type Dialog = "start" | "stop" | "replay" | null;
 
 /** The game: its state (plugin save file and console), « Préparer » and the game's controls. */
-export function FkGameCard({ server, view, dirty, blocked }: { server: ServerItem; view: FkView; dirty: boolean; blocked: boolean }) {
+interface Props {
+  server: ServerItem;
+  view: FkView;
+  dirty: boolean;
+  blocked: boolean;
+  section: number;
+  rulesDirty: boolean;
+  navigate: (index: number) => void;
+}
+
+export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, navigate }: Props) {
   const prepare = useFkPrepare(server.id);
   const game = useFkGame(server.id);
   const replay = useFkReplay(server.id);
@@ -32,11 +42,23 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
   const live = view.live;
   const notStarted = !gameUnderway(live) && !live.pending;
   const busy = blocked || game.isPending || prepare.isPending || !running || view.launching;
-  const canSetup = !busy && notStarted && !dirty;
+  const missingBases = view.arena && view.teams.some((team) => !team.manual);
+  const visiting = view.tour?.state === "visiting";
+  const canSetup = !visiting && !busy && notStarted && !dirty && !view.requested_map;
   const count = view.teams.reduce((n, team) => n + (team.players?.length ?? 0), 0);
   const ready = view.teams.length >= 2 && view.teams.every((team) => team.players?.length);
   const pending = live.pending && { start: "Lancement envoyé", pause: "Pause envoyée", resume: "Reprise envoyée", stop: "Arrêt envoyé" }[live.pending];
   const hint = liveHint(live, running);
+  const next = dirty
+    ? { index: rulesDirty ? 2 : section === 1 ? 1 : 0, text: "Enregistrez vos modifications pour continuer." }
+    : visiting ? { index: 1, text: "Parcours en cours. Cliquez sur les liens dans le chat, main vide." }
+    : view.requested_map ? { index: 1, text: "Importez le ZIP, choisissez le monde puis vérifiez les bases détectées." }
+    : !ready ? { index: 0, text: "Choisissez une répartition puis ajoutez au moins un joueur par équipe." }
+    : !view.game_master ? { index: 0, text: "Indiquez le pseudo du maître du jeu pour recevoir les liens de pose." }
+    : missingBases || !view.arena && section === 0 ? { index: 1, text: "Vérifiez les emplacements sur la carte ou choisissez un monde construit." }
+    : !running ? { index: 2, text: "Vérifiez les règles puis démarrez le serveur pour préparer la partie." }
+    : view.tour?.state === "finished" ? { index: 1, text: "Vérifiez les réponses du plugin dans le chat avant le lancement." }
+    : { index: 1, text: "Vérifiez vos règles, cliquez sur « Préparer » puis parcourez les bases en jeu." };
 
   const act = (action: FkGameAction) => {
     game.mutate(action, {
@@ -69,12 +91,16 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
 
-        {notStarted && (!ready || !view.game_master || dirty) && (
-          <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
-            {dirty ? "Enregistrez les modifications avant de préparer ou lancer la partie."
-              : !ready ? "Choisissez une répartition puis ajoutez au moins un joueur par équipe."
-              : "Choisissez un maître du jeu pour poser les bases et recevoir les liens en jeu."}
-          </p>
+        {notStarted && !view.launching && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+            <div className="min-w-0 flex-1 basis-52">
+              <p className="mb-1 text-xs font-semibold tracking-wide text-primary">Prochaine étape</p>
+              <p>{next.text}</p>
+            </div>
+            {section !== next.index && <Button size="sm" variant="outline" type="button" onClick={() => { navigate(next.index); }}>
+              {["Voir les équipes", "Voir la carte", "Voir les règles"][next.index]} →
+            </Button>}
+          </div>
         )}
         {timeline.length > 0 && (
           <ol className="flex flex-wrap gap-2 text-xs" aria-label="Calendrier de la partie">
@@ -111,7 +137,7 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
           </Button>
           <Button
             type="button"
-            disabled={!canSetup || !ready}
+            disabled={!canSetup || !ready || Boolean(missingBases)}
             onClick={() => {
               setDialog("start");
             }}
@@ -150,7 +176,7 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
             Rejouer sur la même carte
           </Button>
         </div>
-        {!running && (
+        {!running && !notStarted && (
           <p className="text-xs text-muted-foreground">
             Démarrez le serveur pour préparer et lancer la partie. « Rejouer » se fait serveur arrêté.
           </p>
@@ -162,7 +188,7 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
           </p>
         )}
         {prepare.data && (
-          <ul className="space-y-1 text-sm" aria-label="Préparation">
+          <ul className="grid gap-1 text-sm @min-[38rem]/fk:grid-cols-2" aria-label="Préparation">
             {prepare.data.map((step) => (
               <li key={step.label} className="flex items-start gap-2">
                 {step.ok ? (

@@ -9,8 +9,20 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Fallen Kingdom now has four sections for teams, maps and bases, rules,
-  and in-game tools. Paste the roster, import a Java map, place bases on
+- Fallen Kingdom now reads Java region files to display a zoomable terrain
+  map for bases and timed chests. Review detected square platforms, save
+  their centres and radii together and guide the host from one base to
+  the next with one in-game confirmation per team.
+- Fallen Kingdom creation now matches two to ten teams to map authors’
+  pages. Assign players manually or draw balanced teams, reserve a host
+  slot and keep a custom border and base capacity per world (migration
+  `0023`). Import the terrain before starting a suggested map.
+- Game masters can send announcements, opt into calendar reminders, set up
+  a scoreboard from clickable links and schedule a timed loot chest on
+  Java 1.20.5 or later. A marker precedes the loot. The timer waits for
+  the game, including across pauses, and ends with the server session.
+- Fallen Kingdom now has five sections for teams, maps and bases, rules,
+  in-game tools and events. Paste the roster, import a Java map, place bases on
   a plan and save layouts per world and team count (migration `0022`).
   Prepare a group announcement and send private clickable FK actions to
   the game master for chest rooms, inventory and scoreboard editing.
