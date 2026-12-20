@@ -271,4 +271,10 @@
   - [x] Proposer des positions autour du groupe et signaler les chevauchements
   - [x] Préparer une annonce et guider le maître du jeu pour les salles, le kit et le tableau des scores
   - [ ] Vérifier les liens en jeu, la pause, le changement de jour et la restauration sur Paper récent et 1.8.8
+- [ ] **Phase 40 - Soirée Fallen Kingdom** (branche `phase-40/soiree-fk`) ([ADR 0048](adr/0048-soiree-fk.md))
+  - [x] Proposer des cartes par capacité, répartir les pseudos et réserver la place du maître du jeu à la création
+  - [x] Mémoriser les bordures personnalisées et contrôler les centres des bases existantes
+  - [x] Proposer un modèle d’ATH, des annonces en direct et un rappel des jours du calendrier
+  - [x] Programmer un coffre, son emplacement, la révélation et le verrou sur Java récent
+  - [ ] Essayer les ZIP des auteurs, les liens d’ATH, les annonces et la pose réelle sur Paper
 - [ ] Plus tard : Forge avant 1.13

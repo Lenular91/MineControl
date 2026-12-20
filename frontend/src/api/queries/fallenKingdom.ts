@@ -21,7 +21,11 @@ export function useFallenKingdom(server: ServerItem) {
   return useQuery({
     queryKey: [...fkKey(server.id), server.status],
     queryFn: ({ signal }) => getJson<FkView>(`/api/v1/servers/${server.id}/fk`, signal),
-    refetchInterval: (query) => (server.running || query.state.data?.launching ? FK_REFRESH_MS : false),
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current?.prize && ["scheduled", "locating", "locked", "checking"].includes(current.prize.phase)) return 1000;
+      return server.running || current?.launching ? FK_REFRESH_MS : false;
+    },
   });
 }
 
@@ -103,5 +107,32 @@ export type FkTool = components["schemas"]["FkToolRequest"]["tool"];
 export function useFkTool(serverId: string) {
   return useFkMutation(serverId, (body: { tool: FkTool; value: string; line: number; color: string }) =>
     sendJson("POST", fkPath(serverId, "/tools"), body),
+  );
+}
+
+export type FkPrize = components["schemas"]["Prize"];
+export type FkMessage = components["schemas"]["Announcement"];
+
+export function useFkArena(serverId: string) {
+  return useFkMutation(serverId, (body: Pick<FkView, "world" | "arena">) =>
+    sendJson<FkView>("PUT", fkPath(serverId, "/arena"), body),
+  );
+}
+
+export function useFkChat(serverId: string) {
+  return useFkMutation(serverId, (body: FkMessage) => sendJson("POST", fkPath(serverId, "/chat"), body));
+}
+
+export function useFkAutomatic(serverId: string) {
+  return useFkMutation(serverId, (enabled: boolean) => sendJson("PUT", fkPath(serverId, "/automatic"), { enabled }));
+}
+
+export function useFkSpot(serverId: string) {
+  return useMutation({ mutationFn: () => getJson<components["schemas"]["Spot"]>(fkPath(serverId, "/spot")) });
+}
+
+export function useFkPrize(serverId: string) {
+  return useFkMutation(serverId, (body: FkPrize | null) =>
+    body ? sendJson("POST", fkPath(serverId, "/prize"), body) : sendJson("DELETE", fkPath(serverId, "/prize")),
   );
 }

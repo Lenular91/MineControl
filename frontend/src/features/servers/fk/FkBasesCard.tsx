@@ -10,10 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { TeamsDraft } from "@/features/servers/fk/FallenKingdomTab";
 
-function layoutIssue(teams: FkTeam[], side: number) {
+function layoutIssue(teams: FkTeam[], side: number, x = 0, z = 0) {
   for (const [i, team] of teams.entries()) {
     if (team.radius < 4 || team.radius > 200) return `${team.name} · choisissez un rayon de 4 à 200 blocs.`;
-    if (Math.max(Math.abs(team.x), Math.abs(team.z)) + team.radius >= side / 2)
+    if (Math.max(Math.abs(team.x - x), Math.abs(team.z - z)) + team.radius >= side / 2)
       return `${team.name} · la base touche ou dépasse la bordure.`;
     const overlap = teams.slice(0, i).find((other) =>
       Math.max(Math.abs(team.x - other.x), Math.abs(team.z - other.z)) <= team.radius + other.radius);
@@ -28,8 +28,9 @@ export function FkBasesCard({ server, view, draft, underway }: { server: ServerI
   const [sent, setSent] = useState<{ team: string; command: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const running = server.status === "running";
-  const issue = layoutIssue(draft.teams, view.border_side);
-  const blocked = underway ? "La partie doit être terminée pour poser les bases." : !running
+  const issue = layoutIssue(draft.teams, view.border_side, view.arena?.x, view.arena?.z);
+  const blocked = view.arena && draft.teams.some((t) => !t.manual) ? "Vérifiez tous les centres avant la pose."
+    : view.requested_map ? "Confirmez la carte avant de placer les bases." : underway ? "La partie doit être terminée pour poser les bases." : !running
     ? "Démarrez le serveur pour poser les bases."
     : !draft.gameMaster
       ? "Choisissez d'abord le maître du jeu."
@@ -51,7 +52,8 @@ export function FkBasesCard({ server, view, draft, underway }: { server: ServerI
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <FkPlan side={view.border_side} draft={draft} />
+        {view.arena && <p className="text-sm text-warning">Repérez les bases existantes en jeu, puis indiquez leur centre et leur rayon. Cliquez sur le lien de pose la main vide pour préserver les constructions.</p>}
+        <FkPlan area={view.arena} side={view.border_side} draft={draft} />
         {issue && <p role="alert" className="text-sm text-destructive">{issue}</p>}
         {draft.error != null && <ErrorState title="Bases non enregistrées" error={draft.error} />}
         {draft.teams.length === 0 ? (
@@ -62,7 +64,8 @@ export function FkBasesCard({ server, view, draft, underway }: { server: ServerI
               <li key={index} className="space-y-2 rounded-lg border p-3" aria-label={`Base de ${team.name}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{team.name}</span>
-                  {team.manual && <Badge variant="outline">Déplacée à la main</Badge>}
+                  {view.arena && !team.manual && <Button size="sm" variant="outline" onClick={() => { change(index, { manual: true }); }}>Valider ce centre</Button>}
+                  {team.manual && <Badge variant="outline">{view.arena ? "Centre choisi" : "Déplacée à la main"}</Badge>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                   <label className="space-y-1">X
@@ -94,7 +97,7 @@ export function FkBasesCard({ server, view, draft, underway }: { server: ServerI
                       change(index, { radius: integer(event.target.value) });
                     }}
                   /></label>
-                  <label className="space-y-1">Bloc du mur
+                  {!view.arena && <label className="space-y-1">Bloc du mur
                   <Input
                     aria-label={`Bloc du mur de ${team.name}`}
                     placeholder="Aucun mur"
@@ -103,7 +106,7 @@ export function FkBasesCard({ server, view, draft, underway }: { server: ServerI
                     onChange={(event) => {
                       change(index, { block: event.target.value.trim() || null });
                     }}
-                  /></label>
+                  /></label>}
                 </div>
                 <Button
                   type="button"

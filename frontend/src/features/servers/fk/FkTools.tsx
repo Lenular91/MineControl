@@ -55,6 +55,18 @@ export function FkTools({ server, view, dirty, underway }: Props) {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><ListOrdered aria-hidden className="size-4 text-primary" />Tableau des scores</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
+            <div className="rounded-lg border bg-background p-3">
+              <p className="mb-2 text-xs text-muted-foreground">Aperçu de l’ATH · exemple</p>
+              <div className="space-y-1 border-l-2 border-amber-400 pl-3 font-mono text-xs">
+                <p className="text-sm font-bold"><span className="text-amber-300">FALLEN</span> KINGDOM</p>
+                <p>Jour 2 · 08h32</p><p>Équipe Rouge</p>
+                <p><span className="text-emerald-300">3 élim.</span> / <span className="text-red-300">1 mort</span></p>
+                <p>Base 142 m ↗</p>
+                <p className="text-amber-300">PvP · Assauts</p><p className="text-fuchsia-300">Nether · End</p>
+              </div>
+              <p className="my-3 text-xs text-muted-foreground">Ouvrez l’éditeur en jeu, puis cliquez dans l’ordre sur les neuf liens privés du modèle. Le plugin actualise les valeurs.</p>
+              <Button size="sm" onClick={() => { send("hud"); }}>Recevoir le modèle d’ATH</Button>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => { send("score"); }}>Ouvrir l’éditeur</Button>
               <Button size="sm" variant="outline" onClick={() => { send("leave"); }}>Quitter</Button>

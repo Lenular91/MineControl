@@ -32,7 +32,8 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
   const live = view.live;
   const notStarted = !gameUnderway(live) && !live.pending;
   const busy = blocked || game.isPending || prepare.isPending || !running || view.launching;
-  const canSetup = !busy && notStarted && !dirty;
+  const missingBases = view.arena && view.teams.some((team) => !team.manual);
+  const canSetup = !busy && notStarted && !dirty && !view.requested_map;
   const count = view.teams.reduce((n, team) => n + (team.players?.length ?? 0), 0);
   const ready = view.teams.length >= 2 && view.teams.every((team) => team.players?.length);
   const pending = live.pending && { start: "Lancement envoyé", pause: "Pause envoyée", resume: "Reprise envoyée", stop: "Arrêt envoyé" }[live.pending];
@@ -69,6 +70,8 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
 
+        {missingBases && <p className="text-sm text-warning">Préparez les équipes, puis repérez et validez les centres dans Carte et bases avant le lancement.</p>}
+        {view.requested_map && <p className="text-sm text-warning">Carte en attente. Importez le ZIP et confirmez le terrain dans Carte et bases avant de préparer la partie.</p>}
         {notStarted && (!ready || !view.game_master || dirty) && (
           <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
             {dirty ? "Enregistrez les modifications avant de préparer ou lancer la partie."
@@ -111,7 +114,7 @@ export function FkGameCard({ server, view, dirty, blocked }: { server: ServerIte
           </Button>
           <Button
             type="button"
-            disabled={!canSetup || !ready}
+            disabled={!canSetup || !ready || Boolean(missingBases)}
             onClick={() => {
               setDialog("start");
             }}

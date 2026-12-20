@@ -277,10 +277,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.autostart.start()
     app.state.pregen.start()
+    fk_service = app.state.fallen_kingdom
+    fk_service.start_events()
     try:
         yield
     finally:
         await run_in_threadpool(app.state.autostart.shutdown)  # no start while closing
+        await run_in_threadpool(fk_service.shutdown_events)
         await run_in_threadpool(app.state.pregen.shutdown)
         app.state.crash_restarts.shutdown()  # before the servers are stopped
         await run_in_threadpool(app.state.daily_restarts.shutdown)

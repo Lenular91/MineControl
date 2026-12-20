@@ -1,3 +1,5 @@
+import { rosterIssue } from "./fkFormat";
+import { FkLineup } from "./FkLineup";
 import { useId } from "react";
 
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -122,13 +124,14 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
         {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
       </Field>
       {form.fk ? (
-        <ExpectedPlayersField form={form} fk={form.fk} error={error("expectedPlayers")} onChange={onChange} onBlur={onBlur} />
+        <ExpectedPlayersField form={form} fk={form.fk} error={error("expectedPlayers") === rosterIssue(form.fk) ? undefined : error("expectedPlayers")} onChange={onChange} onBlur={onBlur} />
       ) : (
         <Field label="Joueurs maximum" error={error("maxPlayers")}>
           {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
         </Field>
       )}
 
+      {form.fk && <FkLineup fk={form.fk} version={form.minecraftVersion} change={(fk) => { onChange({ fk }); }} />}
       <Field label="Mode de jeu">
         {(props) => (
           <NativeSelect
@@ -225,7 +228,7 @@ function ExpectedPlayersField({ form, fk, error, onChange, onBlur }: ExpectedPla
     <Field
       label="Joueurs prévus"
       error={error}
-      hint={valid ? `Carte de ${String(side)} × ${String(side)} blocs. Modifiable à tout moment.` : undefined}
+      hint={fk.map ? "La bordure sera réglée après import de la carte." : valid ? `Carte de ${String(side)} × ${String(side)} blocs. Modifiable à tout moment.` : undefined}
     >
       {(props) => (
         <Input
@@ -237,7 +240,8 @@ function ExpectedPlayersField({ form, fk, error, onChange, onBlur }: ExpectedPla
           value={Number.isNaN(players) ? "" : String(players)}
           onChange={(event) => {
             const value = event.target.value === "" ? Number.NaN : Number(event.target.value);
-            onChange({ fk: { ...fk, expectedPlayers: value }, maxPlayers: Number.isNaN(value) ? form.maxPlayers : value });
+            const count = Number.isInteger(value) && value >= 2 ? Math.min(value, fk.count) : fk.count;
+            onChange({ fk: { ...fk, expectedPlayers: value, count, seats: count === fk.count ? fk.seats : [] }, maxPlayers: Number.isNaN(value) ? form.maxPlayers : value });
           }}
           onBlur={() => {
             onBlur("expectedPlayers");

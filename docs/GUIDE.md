@@ -246,12 +246,35 @@ mettre en pause.
 
 Dans « Nouveau serveur », choisissez la carte « Fallen Kingdom ». Choisissez
 le combat : « Récent », « Récent, combat 1.8 » (sans temps de recharge, pour
-tout le monde) ou « Ancien (1.8.8) ». Indiquez les joueurs prévus : la carte
-en dépend (1 300 × 1 300 blocs pour 10 joueurs). MineControl installe Paper,
+tout le monde) ou « Ancien (1.8.8) ». MineControl installe Paper,
 le plugin FallenKingdom et, si besoin, OldCombatMechanics.
 
+Indiquez les joueurs prévus (2 à 40, sans compter le maître du jeu) et
+le nombre d’équipes (2 à 10). Le maître du jeu a une place supplémentaire.
+Collez les pseudos, faites un **Tirage au sort** ou choisissez l’équipe de
+chacun. Vous pouvez compléter l’effectif après la création.
+
+Les suggestions classent les cartes par nombre de bases. Les formats
+exacts passent en premier. S’il y a plus de bases que d’équipes, choisissez
+les emplacements utilisés et vérifiez l’équilibre en jeu. Les fiches
+suivantes décrivent le format prévu par leurs auteurs.
+
+| Équipes | Carte | Indication de l’auteur |
+| --- | --- | --- |
+| 2 | [Oldschool](https://endorah.net/fallen-kingdoms-oldschool/) | Endorah, 3 contre 3, Minecraft 26.3 |
+| 2 | [Flying Island](https://forum.minecraft-france.fr/threads/map-fallen-kingdoms-flying-island-2-equipes.30489/) | patfrance, îles flottantes |
+| 3 | [Fallen Kingdoms VIII](https://endorah.net/fallen-kingdoms-viii/) | Endorah, village central |
+| 4 | [Angel Kingdoms](https://www.planetminecraft.com/project/map-fallen-kingdoms-4-quipes-768-x-768/) | ChatMaleOooow, 768 × 768 blocs |
+| 5 | [GFight Invitational](https://endorah.net/fk-gfight-invitational/) | Endorah, temple maya |
+| 10 | [Fallen Kingdoms X](https://endorah.net/fallen-kingdoms-x/) | Endorah, bases en cercle |
+
+La sélection réserve votre choix et désactive la pré-génération initiale.
+Téléchargez vous-même le ZIP chez l’auteur. Vérifiez sa version, sa
+disponibilité et les consignes de la carte. Pour un monde généré,
+la taille dépend de l’effectif (1 300 × 1 300 blocs pour 10 joueurs).
+
 Ouvrez **Fallen Kingdom** dans la fiche du serveur. Le premier panneau
-regroupe les commandes et le calendrier prévu. Les quatre sections en
+regroupe les commandes et le calendrier prévu. Les cinq sections en
 dessous permettent de préparer la partie.
 
 ![Plan de trois bases pour six joueurs sur une carte de démonstration](images/fallen-kingdom.png)
@@ -271,10 +294,17 @@ dessous permettent de préparer la partie.
    crée un dossier séparé. Pour une nouvelle partie sur un autre monde,
    terminez d’abord la partie du plugin. Les cartes avec un plan pour le bon
    nombre d’équipes sont triées par proximité avec l’effectif prévu.
+   Pour une carte construite, vérifiez le nom du monde actif puis indiquez
+   la capacité, le centre X/Z et le côté de la bordure. Confirmez ce terrain
+   avant de démarrer. Les valeurs suggérées restent à vérifier sur la carte.
+   La bordure automatique revient au calcul par effectif autour de 0, 0.
 4. Cliquez sur une équipe puis sur le plan, ou déplacez la base avec les
    flèches (Maj pour dix blocs). **Rapprocher les bases du groupe** propose
    un cercle autour des coordonnées X et Z d’un point de rendez-vous que
-   vous indiquez. **Répartir en cercle** revient au placement centré en 0, 0.
+   vous indiquez sur un monde généré. **Répartir en cercle** revient au
+   placement centré en 0, 0. Pour une carte construite, vous pouvez attendre
+   l’étape 6 pour repérer les centres en jeu. Les positions proposées sur le
+   plan sont des repères géométriques. MineControl ne détecte pas les bâtiments.
    Vérifiez les rayons, les murs et la bordure, puis enregistrez. Le plan
    garde les emplacements dans l’ordre des équipes pour cette carte et ce
    format. Il ne montre ni l’eau, ni le relief, ni la position des joueurs.
@@ -286,14 +316,62 @@ dessous permettent de préparer la partie.
    l’arrêt sont envoyées une fois le serveur prêt.
 6. Démarrez le serveur puis utilisez **Préparer**. Les coches confirment
    l’envoi des commandes. Vérifiez leurs réponses dans la console. Connectez
-   le maître du jeu après son ajout à la liste blanche. Pour chaque équipe,
-   cliquez sur **Aller à la base**, vérifiez le terrain et validez le lien
+   le maître du jeu après son ajout à la liste blanche. Sur une carte
+   aménagée, relevez les coordonnées de chaque base avec F3. Corrigez le
+   centre ou cliquez sur **Valider ce centre** si la position est exacte.
+   Enregistrez puis gardez la main vide pour éviter la construction de murs.
+   Pour chaque équipe, cliquez sur **Aller à la base**, vérifiez le terrain et validez le lien
    dans le chat Minecraft pour poser la base.
 7. Dans **En jeu**, utilisez les liens privés pour les salles des coffres,
    l’inventaire de départ ou le tableau des scores. Chaque lien doit être
    validé par le maître du jeu dans Minecraft. **Annonce pour les joueurs**
    prépare un texte à copier avec les équipes et le calendrier enregistrés.
    Il ne contient ni adresse du serveur ni coordonnées des bases.
+
+### ATH et annonces
+
+Dans **En jeu**, ouvrez l’éditeur du tableau des scores à l’aide du lien
+privé. Cliquez sur **Recevoir le modèle d’ATH**, puis, dans le chat du maître
+du jeu, validez le titre et les huit lignes dans l’ordre. Le plugin remplit le
+jour et l’heure, l’équipe, les éliminations et morts, la distance et la
+direction de la base, puis les quatre étapes du calendrier. Contrôlez le
+résultat dans Minecraft avant de quitter l’éditeur.
+
+Dans **Événements**, choisissez la couleur du préfixe et envoyez une annonce
+au chat de tous les joueurs. Pour annoncer automatiquement les étapes,
+enregistrez les jours dans **Règles** puis cochez **Annoncer les étapes du
+calendrier** à chaque démarrage du serveur. L’annonce dépend du jour observé
+et des règles enregistrées. Une commande de règle refusée par le plugin
+peut créer un écart avec ce calendrier. Vérifiez les réponses en console.
+
+![Programmation d’un coffre et aperçu du chat sur une partie de démonstration](images/fk-events.png)
+
+### Animer une partie avec un coffre
+
+Sur Java 1.20.5 ou plus récent, une fois la partie confirmée en cours,
+ouvrez **Événements**. Un seul coffre peut être programmé à la fois.
+
+1. Écrivez le message de départ. Par exemple, réglez la révélation à
+   2 minutes, l’apparition à 3 minutes et le verrou à 60 secondes.
+2. Choisissez un point du plan ou **Point équitable**. Les distances sont
+   horizontales et mesurées depuis les centres. Vérifiez le relief, les
+   bâtiments et les accès. Laissez Y vide pour viser la surface ou indiquez
+   la hauteur de l’espace libre juste au-dessus du sol.
+3. Choisissez jusqu’à neuf piles et leurs quantités. Cliquez sur
+   **Programmer et annoncer**. Les deux premiers délais partent ensemble.
+   L’annonce initiale contient les délais. Les coordonnées suivent à
+   l’échéance prévue. Évitez de les écrire dans le premier message.
+4. Approchez-vous de la zone pour qu’elle reste chargée. La représentation
+   du coffre ne contient rien. Sa détection démarre le verrou. Le vrai
+   coffre et son contenu sont créés ensemble à la fin, si le point est
+   encore disponible. La commande conserve les blocs déjà présents.
+   Vérifiez la pose en jeu si l’interface indique seulement « envoyée ».
+
+Une pause confirmée suspend la minuterie. **Annuler le coffre** interrompt
+l’événement en cours. Un arrêt de partie ou de serveur met fin au suivi.
+Une zone inaccessible peut faire échouer la pose après trois minutes
+d’attente supplémentaires. Après une coupure ou un déchargement du secteur,
+un affichage décoratif sans butin peut rester sur la carte.
 
 ### Lancer et rejouer
 

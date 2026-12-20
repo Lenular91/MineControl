@@ -54,6 +54,8 @@ DEFAULT_TEAMS: list[tuple[str, str]] = [
     ("Orange", "orange"),
     ("Cyan", "cyan"),
     ("Rose", "rose"),
+    ("Aqua", "aqua"),
+    ("Blanc", "blanc"),
 ]
 
 RuleKind = Literal["day", "minutes", "bool", "int"]
@@ -229,8 +231,8 @@ def whitelist_add(player: str) -> str:
     return f"whitelist add {valid_player(player)}"
 
 
-def border(side: int) -> list[str]:
-    return ["worldborder center 0 0", f"worldborder set {int(side)}"]
+def border(side: int, x: int = 0, z: int = 0) -> list[str]:
+    return [f"worldborder center {int(x)} {int(z)}", f"worldborder set {int(side)}"]
 
 
 _SURFACE_TP = (1, 19, 4)  # « execute positioned over »
@@ -240,6 +242,14 @@ def _numbers(version: str) -> tuple[int, ...]:
     """« 1.19.4 » -> (1, 19, 4); « 26.4-rc-1 » -> (26, 4)."""
     head = re.match(r"\d+(?:\.\d+)*", version)
     return tuple(int(part) for part in head.group(0).split(".")) if head else ()
+
+
+def supports_oldschool(version: str) -> bool:
+    return _numbers(version) >= (26, 3)
+
+
+def supports_drop(version: str) -> bool:
+    return _numbers(version) >= (1, 20, 5)
 
 
 def spread(player: str, x: int, z: int, version: str) -> list[str]:
@@ -292,6 +302,7 @@ def _link(player: str, command: str, label: str) -> str:
 
 
 Tool = Literal[
+    "hud",
     "chests",
     "crystal",
     "starter",
@@ -316,9 +327,27 @@ _TOOLS: dict[str, tuple[str, str]] = {
 _SCORE_TEXT = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9 _.,!?+:()%'\u2019-]{1,40}")
 
 
+# Fixed templates only. The plugin resolves the placeholders, not MineControl.
+HUD = [
+    "&6&lFALLEN &f&lKINGDOM",
+    "&eJour {D} &8| &f{H}h{M}",
+    "&7Équipe &f{TEAM}",
+    "&a{KILLS} élim. &8/ &c{DEATHS} morts",
+    "&7Base &f{DIST} {ARROW}",
+    "&6PvP &f{PVP?}",
+    "&6Assauts &f{TNT?}",
+    "&dNether &f{NETHER?}",
+    "&5End &f{END?}",
+]
+
+
 def tool_link(player: str, tool: Tool, value: str, line: int, color: str) -> str:
     """Only predefined FK actions and bounded arguments, never a free-form command."""
-    if tool in _TOOLS:
+    if tool == "hud" and 0 <= line < len(HUD):
+        field = "setName" if not line else f"setLine {line - 1}"
+        command = f"scoreboard {field} {HUD[line]}"
+        label = "Titre de l'ATH" if not line else f"ATH · ligne {line}"
+    elif tool in _TOOLS:
         command, label = _TOOLS[tool]
     elif tool == "crystal":
         command = f"team chestsRoom spawn {valid_team(value)}"

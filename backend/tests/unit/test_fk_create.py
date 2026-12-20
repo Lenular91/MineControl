@@ -2,6 +2,7 @@
 chosen, OldCombatMechanics; a fk_games row; the whitelist on."""
 
 import hashlib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -211,6 +212,8 @@ def test_fk_transfer_keeps_game_and_relinks_pregame(
         with setup.database.session() as session:
             game = session.get(FkGame, original)
             assert game
+            game.layout_world = "world"
+            game.arenas = {"world": {"x": 99, "z": -5, "side": 908, "capacity": 4}}
             game.game_master = "Alice"
             game.pregame_backup_id = before.id
             game.prepared_teams = ["Bleus"]
@@ -222,6 +225,7 @@ def test_fk_transfer_keeps_game_and_relinks_pregame(
         clone = _game(client, job.server_id)
         source = _game(client, original)
         assert clone and source and clone.teams == source.teams and clone.teams
+        assert clone.arenas == source.arenas and clone.layout_world == "world"
         assert clone.game_master == "Alice" and clone.rules_pending
         assert clone.prepared_teams == ["Bleus"]
         assert clone.pregame_backup_id != before.id
@@ -229,3 +233,39 @@ def test_fk_transfer_keeps_game_and_relinks_pregame(
         assert client.get(f"/api/v1/servers/{job.server_id}").json()["fallen_kingdom"]
     finally:
         world.manager.shutdown(timeout=2)
+
+
+def test_fk_create_with_map_and_roster(client: TestClient, setup: Setup, fk: Modrinth) -> None:
+    plan = {
+        "combat": "modern",
+        "expected_players": 6,
+        "map_id": "fk8",
+        "host": "Arbitre",
+        "groups": [["Alice", "Bob"], ["Carla", "David"], ["Eve", "Fred"]],
+    }
+    change: Mapping[str, object]
+    for change in (
+        {"map_id": "flying"},
+        {"map_id": "https://example.com"},
+        {"host": "alice"},
+        {"groups": [["Alice"], ["ALICE"]]},
+        {"groups": [["Alice"], ["Bob\\nstop"]]},
+        {"expected_players": 5},
+        {"groups": [[]]},
+    ):
+        assert _fk(client, fallen_kingdom={**plan, **change}).status_code == 422
+    older = {**plan, "groups": [["Alice"], ["Bob"]], "map_id": "oldschool", "combat": "legacy"}
+    assert _code(_fk(client, minecraft_version="1.8.8", fallen_kingdom=older)) == "fk_map_version"
+    result = _fk(client, fallen_kingdom=plan, pregen=True)
+    assert result.status_code == 201, result.text
+    data = result.json()
+    assert data["max_players"] == 7
+    sid = data["id"]
+    assert _wait(client, sid)["phase"] == "done"
+    with setup.database.session() as session:
+        assert session.get(WorldPregen, sid) is None
+    row = _game(client, sid)
+    assert row and row.game_master == "Arbitre"
+    assert [t["players"] for t in row.teams] == plan["groups"]
+    assert client.get(f"/api/v1/servers/{sid}/fk").json()["requested_map"] == "fk8"
+    assert read_properties(setup.servers_dir / sid / "server.properties")["max-players"] == "7"

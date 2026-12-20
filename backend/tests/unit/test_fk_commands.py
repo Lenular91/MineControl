@@ -97,6 +97,8 @@ def test_default_teams_use_plugin_colors() -> None:
         "Orange",
         "Cyan",
         "Rose",
+        "Aqua",
+        "Blanc",
     ]
     assert all(color in COLORS for _, color in DEFAULT_TEAMS)
 

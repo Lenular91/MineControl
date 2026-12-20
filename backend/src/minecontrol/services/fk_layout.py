@@ -12,7 +12,7 @@ from minecontrol.services.pregen import RADII
 
 MIN_PLAYERS = 2
 MAX_PLAYERS = 40
-MAX_TEAMS = 8
+MAX_TEAMS = 10
 
 _SIDE_BASE = 300
 _SIDE_PER_PLAYER = 100
@@ -54,7 +54,7 @@ def pregen_radius(side: int) -> int:
 
 
 def team_splits(players: int) -> list[TeamSplit]:
-    """For 2 to min(8, players) teams, sizes equal to one player, fewest teams first."""
+    """For 2 to min(MAX_TEAMS, players) teams, sizes equal to one player, fewest teams first."""
     splits: list[TeamSplit] = []
     for teams in range(2, min(MAX_TEAMS, players) + 1):
         size, extra = divmod(players, teams)

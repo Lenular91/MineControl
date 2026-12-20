@@ -142,6 +142,9 @@ export function InstallStep({ server }: { server: ServerItem }) {
       )}
 
       <div className="flex flex-wrap gap-2">
+        {done && server.fallen_kingdom && <Button asChild>
+          <Link to={`/servers/${server.id}?onglet=fk`}>Préparer le Fallen Kingdom</Link>
+        </Button>}
         <Button asChild>
           <Link to="/servers">Voir mes serveurs</Link>
         </Button>

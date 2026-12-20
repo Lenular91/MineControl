@@ -53,3 +53,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0045](0045-bibliotheque.md) | Bibliothèque et raccourcis des serveurs | Implémentée |
 | [0046](0046-mondes.md) | Import et choix des mondes locaux | Implémentée |
 | [0047](0047-fallen-kingdom.md) | Contrôles de partie, plans et outils du maître du jeu | Implémentée sur la branche Fallen Kingdom |
+| [0048](0048-soiree-fk.md) | Cartes aménagées, composition des équipes, ATH et événements temporisés | Implémentée sur la branche de phase 40 |

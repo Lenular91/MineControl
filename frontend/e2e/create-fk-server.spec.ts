@@ -194,3 +194,42 @@ test("a classic server sends no Fallen Kingdom settings", async ({ page }) => {
   await expect.poll(() => created.length).toBe(1);
   expect(created[0]).not.toHaveProperty("fallen_kingdom");
 });
+
+test("a host selects a compatible authored map and assigns the teams", async ({ page }) => {
+  const created = await mockBackend(page);
+  await page.goto("/servers/new/fallen-kingdom");
+  await next(page).click();
+  await page.getByLabel("Nom du serveur").fill("FK du soir");
+  await page.getByLabel("Joueurs prévus").fill("6");
+  const count = page.getByLabel("Nombre d’équipes");
+  await expect(page.getByText("Fallen Kingdoms Oldschool")).toBeVisible();
+  await expect(page.getByText("Flying Island")).toBeVisible();
+  await count.selectOption("3");
+  await expect(page.getByText("Flying Island")).toHaveCount(0);
+  await page.getByRole("radio", { name: /Fallen Kingdoms VIII/ }).check();
+  await count.selectOption("4");
+  await expect(page.getByText("Angel Kingdoms")).toBeVisible();
+  await expect(page.getByText("Fallen Kingdoms Oldschool")).toHaveCount(0);
+  await expect(page.getByText("Fallen Kingdoms VIII")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Monde généré/ })).toBeChecked();
+  await count.selectOption("3");
+  await page.getByRole("radio", { name: /Fallen Kingdoms VIII/ }).check();
+  await page.getByLabel("Maître du jeu (facultatif)").fill("Arbitre");
+  const roster = page.getByLabel("Pseudos des joueurs");
+  await roster.fill("Alice, Bob, arbitre");
+  await expect(page.getByText(/Un pseudo apparaît/)).toBeVisible();
+  await roster.fill("Alice, Bob, Carla, David, Eve, Fred");
+  await page.getByRole("button", { name: "Tirage au sort" }).click();
+  const values = await page.getByLabel(/^Équipe de /).evaluateAll((els) => els.map(el => (el as HTMLSelectElement).value));
+  expect(values.sort()).toEqual(["0","0","1","1","2","2"]);
+  for (const [i,name] of ["Alice","Bob","Carla","David","Eve","Fred"].entries()) {
+    await page.getByLabel(`Équipe de ${name}`).selectOption(String(Math.floor(i/2)));
+  }
+  await next(page).click();
+  await expect(page.getByLabel("Récapitulatif")).toContainText("Fallen Kingdoms VIII");
+  await page.getByRole("button", { name: "Créer le serveur" }).click();
+  await expect.poll(() => created.length).toBe(1);
+  expect(created[0]).toMatchObject({ max_players: 7, pregen: false, fallen_kingdom: {
+    groups: [["Alice","Bob"],["Carla","David"],["Eve","Fred"]], map_id: "fk8", host: "Arbitre", expected_players: 6,
+  } });
+});

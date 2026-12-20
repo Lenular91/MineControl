@@ -377,6 +377,8 @@ class ServerImporter:
                         combat=game.combat,
                         expected_players=game.expected_players,
                         border_side=game.border_side,
+                        arenas=game.arenas,
+                        layout_world=game.layout_world,
                         game_master=game.game_master,
                         teams=[dict(team) for team in game.model_dump(mode="json")["teams"]],
                         rules=game.rules,

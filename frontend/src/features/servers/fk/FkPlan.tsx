@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { FkView } from "@/api/queries";
 import type { TeamsDraft } from "./FallenKingdomTab";
 import { COLOR_LABELS } from "./fkLabels";
 
@@ -55,7 +56,9 @@ function GroupPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
   );
 }
 
-export function FkPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
+export function FkPlan({ side, draft, area }: { side: number; draft: TeamsDraft; area: FkView["arena"] }) {
+  const cx = area?.x ?? 0;
+  const cz = area?.z ?? 0;
   const [current, setCurrent] = useState(0);
   const teams = draft.teams;
   const active = teams[current];
@@ -63,7 +66,7 @@ export function FkPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
   const move = (x: number, z: number) => {
     const limit = Math.max(0, side / 2 - active.radius - 1);
     const bound = (v: number) => Math.round(Math.max(-limit, Math.min(v, limit)));
-    draft.setTeams(teams.map((team, i) => i === current ? { ...team, x: bound(x), z: bound(z), manual: true } : team));
+    draft.setTeams(teams.map((team, i) => i === current ? { ...team, x: cx + bound(x - cx), z: cz + bound(z - cz), manual: true } : team));
   };
   return (
     <div className="grid items-center gap-4 @min-[32rem]/fk:grid-cols-2">
@@ -79,12 +82,12 @@ export function FkPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
         onClick={(event) => {
           if (!event.detail) return;
           const box = event.currentTarget.getBoundingClientRect();
-          move(((event.clientX - box.left) / box.width - 0.5) * side, ((event.clientY - box.top) / box.height - 0.5) * side);
+          move(cx + ((event.clientX - box.left) / box.width - 0.5) * side, cz + ((event.clientY - box.top) / box.height - 0.5) * side);
         }}>
         <svg aria-hidden className="size-full text-primary" viewBox="0 0 300 300">
           {Array.from({ length: 19 }, (_, i) => (i + 1) * 15).map((v) =>
             <path key={v} d={`M0 ${String(v)}H300 M${String(v)} 0V300`} stroke="currentColor" opacity={v === 150 ? 0.45 : 0.1} />)}
-          {!teams.some((team) => team.manual) && (
+          {!area && !teams.some((team) => team.manual) && (
             <circle cx="150" cy="150" r="90" fill="none" stroke="currentColor" strokeDasharray="4 5" opacity=".5" />
           )}
           <circle cx="150" cy="150" r="3" fill="currentColor" />
@@ -94,7 +97,7 @@ export function FkPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
             const scale = 300 / side;
             const size = Math.max(0,team.radius * scale);
             return (
-              <g key={i} transform={`translate(${String(150+team.x*scale)},${String(150+team.z*scale)})`}>
+              <g key={i} transform={`translate(${String(150+(team.x-cx)*scale)},${String(150+(team.z-cz)*scale)})`}>
                 <rect x={-size} y={-size} width={size*2} height={size*2} stroke={color} fill={color} fillOpacity=".25" />
                 <circle r={current === i ? 12 : 9} fill="var(--background)" stroke={color} strokeWidth="3" />
                 <text y="4" textAnchor="middle" fill="var(--foreground)" fontSize="11" fontWeight="bold">{i + 1}</text>
@@ -116,10 +119,10 @@ export function FkPlan({ side, draft }: { side: number; draft: TeamsDraft }) {
             </button>
           ))}
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => {
+        {!area && <Button type="button" size="sm" variant="outline" onClick={() => {
           draft.setTeams(circle(draft, 0.3 * side));
-        }}><RotateCcw aria-hidden />Répartir en cercle</Button>
-        {teams.length > 1 && <GroupPlan side={side} draft={draft} />}
+        }}><RotateCcw aria-hidden />Répartir en cercle</Button>}
+        {!area && teams.length > 1 && <GroupPlan side={side} draft={draft} />}
       </div>
     </div>
   );

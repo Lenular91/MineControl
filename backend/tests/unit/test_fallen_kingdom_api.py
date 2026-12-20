@@ -1,5 +1,9 @@
 """The game master's routes under /api/v1/servers/{id}/fk."""
 
+import re
+import time
+from collections.abc import Mapping
+
 from fastapi.testclient import TestClient
 from test_fallen_kingdom import Game
 from test_fallen_kingdom import game as game  # fixture
@@ -283,3 +287,218 @@ def test_in_game_links_have_fixed_commands_and_online_recipient(
         assert game.sent[-1].startswith("tellraw Maitre ")
         link = json.loads(game.sent[-1].split(" ", 2)[2])[2]
         assert link["clickEvent"]["value"] == link["click_event"]["command"] == cmd
+
+
+def test_imported_map_centres_and_capacity(client: TestClient, game: Game) -> None:
+    sid = game.server(players=6)
+    url = _url(sid)
+    game.service.split(sid, [3, 3])
+    area = {"x": 1800, "z": -700, "side": 1200, "capacity": 2}
+    assert (
+        _code(client.put(url + "/arena", json={"world": "other", "arena": area})) == "world_changed"
+    )
+    response = client.put(url + "/arena", json={"world": "world", "arena": area})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["capacities"] == {"world": 2}
+    assert body["arena"] == area
+    assert len(body["splits"]) == 1
+    assert _code(client.post(url + "/teams/split", json={"sizes": [2, 2, 2]})) == "fk_capacity"
+    assert _code(client.get(url + "/spot")) == "fk_centres"
+    red, blue = body["teams"]
+    assert (red["x"], red["z"]) == (2160, -700)
+    assert (
+        _code(client.put(url + "/teams", json=_teams(None, {**red, "block": "stone"}, blue)))
+        == "fk_wall"
+    )
+    assert (
+        _code(client.put(url + "/teams", json=_teams(None, {**red, "x": 2400}, blue)))
+        == "fk_border"
+    )
+    plan = [{**t, "manual": True} for t in [red, blue]]
+    assert client.put(url + "/teams", json=_teams(None, *plan)).status_code == 200
+    assert client.get(url + "/spot").json() == {
+        "x": 1800,
+        "z": -700,
+        "nearest": 360,
+        "farthest": 360,
+    }
+    assert client.put(url + "/players", json={"expected_players": 8}).json()["border_side"] == 1200
+    game.run(sid)
+    assert (
+        _code(client.put(url + "/arena", json={"world": "world", "arena": None}))
+        == "server_running"
+    )
+    assert client.post(url + "/prepare").status_code == 200
+    assert "worldborder center 1800 -700" in game.sent
+    assert "worldborder set 1200" in game.sent
+
+
+def test_private_hud_and_public_chat(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    client.put(_url(sid, "/teams"), json=_teams("Maitre", RED))
+    game.run(sid)
+    tool = _url(sid, "/tools")
+    assert _code(client.post(tool, json={"tool": "hud"})) == "game_master_offline"
+    game.online = ["Maitre"]
+    assert client.post(tool, json={"tool": "hud"}).status_code == 204
+    assert len(game.sent) == 9
+    assert all("Maitre" in s and "/fk scoreboard " in s and "@a" not in s for s in game.sent)
+    assert "{D}" in game.sent[1] and "{END?}" in game.sent[-1]
+    chat = _url(sid, "/chat")
+    game.sent.clear()
+    for msg in (" ", "hello\nop Eve", "/kill", '{"text":"hi"}', "a" * 181):
+        assert client.post(chat, json={"text": msg}).status_code == 422
+    assert not game.sent
+    assert client.post(chat, json={"text": "À vos bases !", "tone": "aqua"}).status_code == 204
+    assert game.sent[0].startswith("minecraft:tellraw @a ") and "À vos bases !" in game.sent[0]
+
+
+def test_calendar_only_announces_observed_milestones(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    game.service.set_rules(sid, {"pvpCap": 1, "netherCap": 2, "tntCap": 2, "endCap": 4})
+    game.run(sid)
+    game.save_file(sid, "BEFORE_STARTING", 0)
+    assert client.put(_url(sid, "/automatic"), json={"enabled": True}).status_code == 204
+    for moment, (phase, day) in enumerate(
+        [
+            ("BEFORE_STARTING", 0),
+            ("STARTED", 1),
+            ("PAUSE", 2),
+            ("STARTED", 2),
+            ("STARTED", 2),
+            ("STARTED", 1),
+            ("STARTED", 2),
+        ]
+    ):
+        game.save_file(sid, phase, day)
+        game.service.tick(sid, moment)
+        if phase == "PAUSE":
+            assert len(game.sent) == 1
+    assert len(game.sent) == 2, game.sent
+    assert "PvP" in game.sent[0]
+    assert "Nether" in game.sent[1] and "assauts" in game.sent[1]
+    game.run(sid)
+    game.save_file(sid, "STARTED", 4)
+    game.service.tick(sid, 10)
+    assert not client.get(_url(sid)).json()["automatic"]
+    assert len(game.sent) == 2
+
+
+PRIZE = {
+    "world": "world",
+    "x": 0,
+    "z": 0,
+    "reveal": 2,
+    "spawn": 5,
+    "cooldown": 10,
+    "message": {"text": "Coffre en approche !"},
+    "rewards": [{"item": "diamond", "count": 2}, {"item": "ender_pearl", "count": 5}],
+}
+
+
+def test_prize_rejects_bad_commands_and_wrong_game(client: TestClient, game: Game) -> None:
+    sid = game.server(players=6)
+    game.service.split(sid, [3, 3])
+    game.run(sid)
+    url = _url(sid, "/prize")
+    assert _code(client.post(url, json=PRIZE)) == "fk_phase"
+    game.save_file(sid, "STARTED", 1)
+    patch: Mapping[str, object]
+    for patch in (
+        {"spawn": -1},
+        {"x": "0 run op Eve"},
+        {"cooldown": 0},
+        {"reveal": 20},
+        {"y": -99},
+        {"rewards": []},
+        {"rewards": [{"item": "ender_pearl", "count": 17}]},
+        {"rewards": [{"item": "command_block", "count": 1}]},
+        {"message": {"text": "Eve\nstop"}},
+        {"rewards": [{"item": "tnt", "count": 1, "nbt": "stop"}]},
+    ):
+        assert client.post(url, json={**PRIZE, **patch}).status_code == 422, patch
+    for x in (270, 449, -1000):
+        assert _code(client.post(url, json={**PRIZE, "x": x})) == "fk_prize_spot"
+    assert _code(client.post(url, json={**PRIZE, "world": "other"})) == "world_changed"
+    with game.database.session() as session:
+        server = session.get(Server, sid)
+        assert server
+        server.minecraft_version = "1.8.8"
+        session.commit()
+    assert _code(client.post(url, json=PRIZE)) == "fk_drop_version"
+    assert not game.sent
+
+
+def test_prize_waits_for_marker_freezes_and_releases_once(client: TestClient, game: Game) -> None:
+    sid = game.server(players=6)
+    game.service.split(sid, [3, 3])
+    game.run(sid)
+    game.save_file(sid, "STARTED", 1)
+    url = _url(sid, "/prize")
+    assert client.post(url, json=PRIZE).status_code == 204
+    assert _code(client.post(url, json=PRIZE)) == "fk_drop_active"
+    start = time.monotonic()
+
+    def tick(sec: int) -> str:
+        game.service.tick(sid, start + sec)
+        return str(client.get(_url(sid)).json()["prize"]["phase"])
+
+    assert "Coordonnées dans 2 s" in game.sent[0]
+    assert tick(3) == "scheduled"
+    assert "X 0" in game.sent[-1]
+    assert tick(6) == "locating"
+    summon = next(cmd for cmd in game.sent if "summon" in cmd)
+    assert "if loaded" in summon and "positioned over" in summon
+    match = re.search("mcfk_[a-f0-9]{20}", summon)
+    assert match
+    token = match.group()
+    game.tracker.line(sid, f'<Alice> data: ["{token}"]')
+    assert tick(18) == "locating"
+    game.tracker.line(sid, f'Item Display has the following entity data: ["{token}"]')
+    assert tick(19) == "locked"
+    game.save_file(sid, "PAUSE", 1)
+    assert tick(27) == "locked"
+    assert tick(300) == "locked"
+    game.save_file(sid, "STARTED", 1)
+    assert tick(301) == "locked"
+    assert tick(310) == "locked"
+    assert not any("setblock" in s or "diamond" in s for s in game.sent)
+    assert tick(311) == "checking"
+    assert tick(318) == "checking"
+    assert not any("setblock" in s for s in game.sent)
+    game.tracker.line(sid, f'Item Display has the following entity data: ["{token}"]')
+    assert tick(319) == "sent"
+    assert tick(320) == "sent"
+    placements = [cmd for cmd in game.sent if "setblock" in cmd]
+    assert len(placements) == 1
+    assert 'id:"minecraft:diamond",count:2' in placements[0]
+    assert token in placements[0] and placements[0].endswith(" keep")
+    assert "unless block" in placements[0] and "store success" in placements[0]
+    assert "minecraft:kill @e[type=minecraft:item_display,tag=" + token in game.sent[-1]
+
+
+def test_prize_cancel_timeout_and_restart(client: TestClient, game: Game) -> None:
+    sid = game.server(players=6)
+    game.service.split(sid, [3, 3])
+    game.run(sid)
+    game.save_file(sid, "STARTED", 1)
+    url = _url(sid, "/prize")
+    for action in ("cancel", "timeout", "restart", "stop"):
+        assert client.post(url, json={**PRIZE, "y": 88}).status_code == 204
+        start = time.monotonic()
+        game.service.tick(sid, start + 10)
+        assert "positioned 0 88 0" in game.sent[-2]
+        if action == "cancel":
+            assert client.delete(url).status_code == 204
+        elif action == "restart":
+            game.run(sid)
+        elif action == "stop":
+            game.save_file(sid, "BEFORE_STARTING", 0)
+        game.service.tick(sid, start + 500)
+        status = client.get(_url(sid)).json()["prize"]
+        if action == "restart":
+            assert status is None
+        else:
+            assert status["phase"] == ("failed" if action == "timeout" else "cancelled")
+    assert not any("setblock" in cmd for cmd in game.sent)

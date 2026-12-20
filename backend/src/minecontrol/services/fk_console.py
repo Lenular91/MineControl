@@ -149,10 +149,12 @@ class FkTracker:
         self._events: dict[str, _Event] = {}
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
+        self._markers: dict[str, str] = {}
         self.on_ready: Callable[[str], None] | None = None
 
     def begin(self, server_id: str) -> None:
         with self._lock:
+            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
@@ -161,7 +163,20 @@ class FkTracker:
         with self._lock:
             return self._runs.get(server_id)
 
+    def take_marker(self, server_id: str, token: str) -> bool:
+        with self._lock:
+            return self._markers.pop(server_id, None) == token
+
     def line(self, server_id: str, text: str) -> None:
+        # Only the response to "data get entity ... Tags", never an echoed command or chat.
+        if "mcfk_" in text:
+            marker = re.fullmatch(
+                r"""[^<>]{1,160}:\s*\[\s*["']?(mcfk_[a-f0-9]{20})["']?\s*\]""", clean(text)
+            )
+            if marker:
+                with self._lock:
+                    self._markers[server_id] = marker.group(1)
+                return
         if _READY.match(clean(text)):
             callback = self.on_ready
             if callback is not None:
@@ -184,6 +199,7 @@ class FkTracker:
 
     def end(self, server_id: str) -> None:
         with self._lock:
+            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)
