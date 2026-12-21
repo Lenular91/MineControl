@@ -1,5 +1,5 @@
 import { AlignCenter } from "lucide-react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,17 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
   const lines = [first, second];
   const inputs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
   const focused = useRef(0);
+  const pending = useRef<{ input: HTMLInputElement; start: number; end: number } | null>(null);
+
+  // Restore the selection as soon as React commits the new line. Waiting for
+  // the next animation frame could put the caret behind newly typed letters.
+  useLayoutEffect(() => {
+    const selection = pending.current;
+    if (!selection) return;
+    pending.current = null;
+    selection.input.focus();
+    selection.input.setSelectionRange(selection.start, selection.end);
+  }, [value]);
 
   const join = (next: string[]) => (next[1] ? `${next[0] ?? ""}\n${next[1]}` : (next[0] ?? ""));
   const setLine = (index: number, text: string) => {
@@ -48,11 +59,8 @@ export function MotdEditor({ value, onChange, onBlur, serverName, maxPlayers, ic
     const input = inputs[index]?.current;
     const line = lines[index] ?? "";
     const result = applyCode(line, input?.selectionStart ?? line.length, input?.selectionEnd ?? line.length, code);
+    if (input) pending.current = { input, start: result.start, end: result.end };
     setLine(index, result.line);
-    requestAnimationFrame(() => {
-      input?.focus();
-      input?.setSelectionRange(result.start, result.end);
-    });
   };
 
   const wide = tooWideLines(toSection(value));
