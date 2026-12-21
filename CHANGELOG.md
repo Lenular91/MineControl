@@ -9,6 +9,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Change a running server's difficulty from its configuration: it applies in
+  game at once and is kept for the next start.
 - Follow connected players from the Fallen Kingdom map, filter them by team
   and teleport the game master to a player. Position queries are optional,
   require Minecraft 1.16 or later and print coordinates to the server log.
@@ -91,6 +93,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- A Fallen Kingdom game can be paused right after « Lancer »: the plugin says
+  nothing on start and saves only every 5 minutes, so its answer to the pause
+  now sets the state.
 - The Fallen Kingdom map reads a widely explored world again: half generated
   chunks at its edges skip their empty sections, which made the read about
   three times faster on a real world.
