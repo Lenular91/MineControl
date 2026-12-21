@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.schemas.errors import ErrorResponse
@@ -22,10 +22,12 @@ from minecontrol.schemas.fallen_kingdom import (
     FkTourRequest,
     FkView,
 )
+from minecontrol.services.errors import NotFoundError
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.fk_chests import ChestContent, LockedChest
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic
+from minecontrol.services.fk_items import Catalog, ItemInfo
 from minecontrol.services.fk_terrain import Survey
 
 router = APIRouter(tags=["fallen-kingdom"])
@@ -266,3 +268,36 @@ def fk_save_chest(
 @router.post("/servers/{server_id}/fk/chests/{key}/tp", status_code=204, responses=_NOT_FOUND)
 def fk_chest_tp(server_id: ServerId, key: ChestKey, service: FkDep) -> None:
     service.chest_tp(server_id, key)
+
+
+def get_fk_items(request: Request) -> Catalog:
+    catalog: Catalog = request.app.state.fk_items
+    return catalog
+
+
+ItemsDep = Annotated[Catalog, Depends(get_fk_items)]
+ClientVersion = Annotated[str, Query(pattern=r"^[0-9a-z.\-]{1,32}$")]
+
+
+@router.get("/fk/items")
+def fk_items(version: ClientVersion, catalog: ItemsDep) -> list[ItemInfo]:
+    """Items of the local Minecraft client; empty when it is not installed."""
+    return catalog.items(version)
+
+
+@router.get(
+    "/fk/items/{version}/{item}.png",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}, **_NOT_FOUND},
+)
+def fk_item_icon(
+    version: Annotated[str, Path(pattern=r"^[0-9a-z.\-]{1,32}$")],
+    item: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,64}$")],
+    catalog: ItemsDep,
+) -> Response:
+    icon = catalog.icon(version, item)
+    if icon is None:
+        raise NotFoundError("fk_item_missing", "No icon for this item.")
+    return Response(
+        icon, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"}
+    )

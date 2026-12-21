@@ -34,6 +34,7 @@ from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.fk_console import FkTracker
+from minecontrol.services.fk_items import Catalog
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.friends import FriendsAccess, whitelist_enabled
 from minecontrol.services.java_installs import JavaInstaller
@@ -187,6 +188,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         online_players,
         app.state.pregen,
     )
+    app.state.fk_items = Catalog()
     app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen, fk_tracker])
     app.state.server_installer.world_prep = app.state.pregen.prepare
     app.state.processes = ProcessManager(
