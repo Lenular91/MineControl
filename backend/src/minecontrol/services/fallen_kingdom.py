@@ -184,8 +184,6 @@ def check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
             if player.casefold() in players:
                 raise RuleViolationError("duplicate_player", f"{player} is in two teams.")
             players.add(player.casefold())
-    if game_master is not None and game_master.casefold() in players:
-        raise RuleViolationError("game_master_in_team", "The game master cannot play in a team.")
 
 
 class FallenKingdom:
@@ -391,31 +389,28 @@ class FallenKingdom:
             game = self._game(session, sid)
             teams = self._identity(game)
             area = fk_maps.arena(game)
-        self._flush_world(sid)
         return self.atlas.scan(sid, self.layout.server_dir(sid), teams, area)
 
-    def _flush_world(self, sid: str) -> None:
-        """A running server writes its loaded chunks, so the map shows recent changes.
-
-        Skipped while a backup or a chest request runs: the disk is read as it is."""
+    def save_world(self, sid: str) -> None:
+        """Only on the user's request: a running server writes its loaded chunks,
+        so the next map read shows recent changes. Never during a backup."""
         with self.database.session() as session:
-            if self.lifecycle(session).status(sid).status is not ServerStatus.RUNNING:
-                return
-        try:
-            with self._chest_turn(sid), self.backups.exclusive(sid):
-                replies = self.tracker.expect(
-                    sid, lambda line: "saved" if _SAVED.match(_ANSI.sub("", line).strip()) else None
-                )
-                try:
-                    with self.database.session() as session:
-                        self.lifecycle(session).send_internal(sid, "save-all flush")
-                    replies.get(timeout=self.save_timeout)
-                except queue.Empty:
-                    logger.info("Server %s did not confirm its save before the map read", sid)
-                finally:
-                    self.tracker.stop_expecting(sid)
-        except ConflictError:
-            return
+            self._game(session, sid)
+            self._running(self.lifecycle(session), sid)
+        with self._chest_turn(sid), self.backups.exclusive(sid):
+            replies = self.tracker.expect(
+                sid, lambda line: "saved" if _SAVED.match(_ANSI.sub("", line).strip()) else None
+            )
+            try:
+                with self.database.session() as session:
+                    self.lifecycle(session).send_internal(sid, "save-all flush")
+                replies.get(timeout=self.save_timeout)
+            except queue.Empty as exc:
+                raise ConflictError(
+                    "save_not_confirmed", "The server did not confirm that it saved its worlds."
+                ) from exc
+            finally:
+                self.tracker.stop_expecting(sid)
 
     def _no_active_visit(self, sid: str) -> None:
         current = self._current(sid)

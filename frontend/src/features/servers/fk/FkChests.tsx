@@ -29,7 +29,7 @@ export function FkChests({ server, view, dirty, terrain }: Props) {
     {!canSend && <p className="text-xs text-muted-foreground">Enregistrez le maître du jeu dans Équipes et connectez-le au serveur pour envoyer des commandes.</p>}
     <LockForm path={path} canSend={canSend} />
     <div className="grid gap-4 @min-[48rem]/fk:grid-cols-2">
-      <FkMap terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
+      <FkMap world={{ serverId: server.id, running: server.status === "running" }} terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
         markers={list.map(chest => ({ key: chest.key, x: chest.x, z: chest.z, label: chest.name }))} pick={setOpened} />
       <div className="min-w-0 space-y-2">
         <h4 className="font-medium">Coffres déclarés</h4>

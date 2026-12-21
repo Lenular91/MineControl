@@ -56,7 +56,7 @@ export function FkDirector({ server, view, terrain, locked, dirty, events }: Pro
       const team = members.get(p.name.toLowerCase());
       const isMaster = p.name.toLowerCase() === master;
       return {
-        ...p, team: isMaster ? "Maître du jeu" : team?.name ?? "Hors équipe",
+        ...p, team: isMaster ? (team ? `Maître du jeu · ${team.name}` : "Maître du jeu") : team?.name ?? "Hors équipe",
         color: team ? COLOR_LABELS[team.color]?.swatch ?? "white" : "white", isMaster,
       };
     });
@@ -90,7 +90,7 @@ export function FkDirector({ server, view, terrain, locked, dirty, events }: Pro
       </div>
       <div className="grid min-w-0 items-start gap-4 @min-[46rem]/fk:grid-cols-[minmax(0,1.3fr)_minmax(19rem,1fr)]">
         <div className="min-w-0 space-y-2">
-          <FkMap terrain={terrain} view={view} teams={view.teams} label="Carte des joueurs et des coffres"
+          <FkMap world={{ serverId: server.id, running }} terrain={terrain} view={view} teams={view.teams} label="Carte des joueurs et des coffres"
             choose={undefined} focus={focus} players={pins} inspect={inspect}
             markers={listed.map(c => ({ key: c.key, x: c.x, z: c.z, label: c.name }))} pick={setOpened} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

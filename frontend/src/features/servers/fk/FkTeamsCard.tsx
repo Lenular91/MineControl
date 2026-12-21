@@ -44,11 +44,11 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
   const names = roster.trim().split(/[\s,;]+/u).filter(Boolean);
   const rosterError = names.length > 40 ? "40 joueurs maximum."
     : names.some((name) => !PLAYER.test(name)) ? "Vérifiez les pseudos. Utilisez 3 à 16 lettres, chiffres ou traits de soulignement."
-    : new Set(names.map((name) => name.toLowerCase())).size !== names.length ? "Un pseudo apparaît plusieurs fois."
-    : names.some((name) => name.toLowerCase() === draft.gameMaster?.toLowerCase()) ? "Retirez le maître du jeu de la liste." : "";
+    : new Set(names.map((name) => name.toLowerCase())).size !== names.length ? "Un pseudo apparaît plusieurs fois." : "";
   const fromPlayers = (list: string[]) => {
     const pool = new Map<string,string>();
     for (const name of list) {
+      // The game master joins a team only when chosen by hand.
       if (PLAYER.test(name) && name.toLowerCase() !== draft.gameMaster?.toLowerCase()) pool.set(name.toLowerCase(), name);
     }
     setRoster([...pool.values()].join(", "));
@@ -71,7 +71,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
     },
   });
   const clean = (list: string[]) => [...new Map(list.filter(p => PLAYER.test(p)).map(p => [p.toLowerCase(), p])).values()];
-  const registered = clean([...known, ...(rosterError ? [] : names)]).filter(p => p.toLowerCase() !== draft.gameMaster?.toLowerCase());
+  const registered = clean([...known, ...(rosterError ? [] : names)]);
   const candidates = clean([...names, ...draft.teams.flatMap(t => t.players), draft.gameMaster ?? ""])
     .filter(n => !players.data?.whitelist.some(p => p.name.toLowerCase() === n.toLowerCase()));
   const assign = (player: string, index: number) => {
@@ -304,10 +304,8 @@ function TeamEditor({ index, draft, colors, playersStep }: { playersStep: boolea
   };
   const taken = new Set(draft.teams.flatMap((item) => item.players.map((p) => p.toLowerCase())));
   const candidate = newPlayer.trim();
-  const canAdd =
-    PLAYER.test(candidate) &&
-    !taken.has(candidate.toLowerCase()) &&
-    candidate.toLowerCase() !== (draft.gameMaster ?? "").toLowerCase();
+  // The game master may also play in a team.
+  const canAdd = PLAYER.test(candidate) && !taken.has(candidate.toLowerCase());
   const swatch = COLOR_LABELS[team.color]?.swatch;
 
   return (

@@ -61,7 +61,6 @@ def test_invalid_names_rejected_422(client: TestClient, game: Game) -> None:
         (_teams(None, {**RED, "radius": 2}), "invalid_base_radius"),
         (_teams(None, RED, {**RED, "players": []}), "duplicate_team"),
         (_teams(None, RED, {**RED, "name": "Bleu"}), "duplicate_player"),
-        (_teams("Alice", RED), "game_master_in_team"),
     ]
     for body, code in cases:
         response = client.put(_url(server_id, "/teams"), json=body)
@@ -73,6 +72,14 @@ def test_invalid_names_rejected_422(client: TestClient, game: Game) -> None:
     assert response.status_code == 422
     assert game.sent == []
     assert game.row(server_id).teams == []
+
+
+def test_the_game_master_can_play_in_a_team(client: TestClient, game: Game) -> None:
+    server_id = game.server()
+    response = client.put(_url(server_id, "/teams"), json=_teams("Alice", RED))
+    assert response.status_code == 200, response.text
+    assert response.json()["game_master"] == "Alice"
+    assert "Alice" in response.json()["teams"][0]["players"]
 
 
 def test_expected_players_change_anytime(client: TestClient, game: Game) -> None:

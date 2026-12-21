@@ -1899,6 +1899,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk/world/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fk Save World
+         * @description On request only: the running server writes its world, before « Relire la carte ».
+         */
+        post: operations["fk_save_world_api_v1_servers__server_id__fk_world_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/fk/terrain/apply": {
         parameters: {
             query?: never;
@@ -13922,7 +13942,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, too_many_teams */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14364,7 +14384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, too_many_teams */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -15064,6 +15084,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Survey"];
                 };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_save_world_api_v1_servers__server_id__fk_world_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid Host header */
             400: {

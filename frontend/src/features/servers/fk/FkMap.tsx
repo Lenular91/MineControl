@@ -1,8 +1,8 @@
-import { Crosshair, LoaderCircle, Minus, Plus, ScanLine, ScanSearch } from "lucide-react";
+import { Crosshair, LoaderCircle, Minus, Plus, Save, ScanLine, ScanSearch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "@/api/client";
-import type { FkView, TerrainQuery } from "@/api/queries";
+import { useFkSaveWorld, type FkView, type TerrainQuery } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { COLOR_LABELS } from "./fkLabels";
 
@@ -21,6 +21,8 @@ interface Props {
   pick?: (key: string) => void;
   players?: PlayerPin[];
   inspect?: (name: string) => void;
+  /** A running server can write its world on request, before the map is read again. */
+  world?: { serverId: string; running: boolean };
 }
 export interface Marker { key: string; x: number; z: number; label: string }
 export interface PlayerPin extends Point { name: string; color: string; active: boolean }
@@ -46,6 +48,18 @@ function between(points: Map<number, Point>) {
   return { x: (a.x+b.x)/2, z: (a.z+b.z)/2, distance: Math.hypot(a.x-b.x, a.z-b.z) };
 }
 
+function SaveWorld({ serverId }: { serverId: string }) {
+  const save = useFkSaveWorld(serverId);
+  return <>
+    <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => { save.mutate(); }}
+      title="Le serveur écrit les chunks chargés. Peut faire saccader le jeu un instant.">
+      {save.isPending ? <LoaderCircle className="animate-spin" /> : <Save />} Enregistrer le monde
+    </Button>
+    {save.isSuccess && <span role="status" className="self-center text-xs text-success">Monde enregistré : relisez la carte.</span>}
+    {save.error && <span role="alert" className="basis-full text-xs text-destructive">{errorMessage(save.error)}</span>}
+  </>;
+}
+
 export function FkMap(props: Props) {
   const { terrain, view } = props;
   const scan = terrain.data?.world === view.world && !terrain.isError ? terrain.data : undefined;
@@ -57,10 +71,13 @@ export function FkMap(props: Props) {
           {terrain.isFetching ? "Lecture des régions du monde…"
             : scan ? `Terrain sauvegardé · ${String(scan.size)} × ${String(scan.size)} blocs` : "Plan sans terrain"}
         </span>
-        <Button type="button" size="sm" variant="ghost" disabled={terrain.isFetching}
-          onClick={() => { void terrain.refetch(); }}>
-          {terrain.isFetching ? <LoaderCircle className="animate-spin" /> : <ScanSearch />} Relire la carte
-        </Button>
+        <span className="flex flex-wrap gap-1">
+          {props.world?.running && <SaveWorld serverId={props.world.serverId} />}
+          <Button type="button" size="sm" variant="ghost" disabled={terrain.isFetching}
+            onClick={() => { void terrain.refetch(); }}>
+            {terrain.isFetching ? <LoaderCircle className="animate-spin" /> : <ScanSearch />} Relire la carte
+          </Button>
+        </span>
       </div>
       {terrain.isError && <p className="text-xs text-muted-foreground">{errorMessage(terrain.error)}</p>}
       {scan && (scan.skipped > 0 || scan.clipped) && <p className="text-xs text-warning">

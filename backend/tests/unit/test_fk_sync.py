@@ -7,6 +7,7 @@ from test_fallen_kingdom import Game
 from test_fallen_kingdom import game as game  # fixture
 from test_fk_chests import FIRST, _chest_server
 
+from minecontrol.services.errors import ConflictError
 from minecontrol.services.fk_chests import LockedChest
 from minecontrol.services.lifecycle import ServerStatus
 
@@ -76,22 +77,30 @@ def test_a_chest_created_then_removed_is_not_listed(game: Game) -> None:
     assert game.service.chests(sid) == [FIRST]
 
 
-def test_the_world_is_saved_before_the_map_is_read(
-    game: Game, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_map_read_never_saves_the_world(game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
     sid = game.server()
     game.run(sid)
-    order: list[str] = []
-
-    def scan(*_args: object) -> object:
-        order.append("scan")
-        return object()
-
-    monkeypatch.setattr(game.service.atlas, "scan", scan)
-    game.reply = lambda c: P + "Saved the game" if c == "save-all flush" else None
-    game.service.terrain(sid)
-    assert game.sent == ["save-all flush"] and order == ["scan"]
-    game.statuses[sid] = ServerStatus.STOPPED
-    game.sent.clear()
+    monkeypatch.setattr(game.service.atlas, "scan", lambda *_args: object())
     game.service.terrain(sid)
     assert game.sent == []
+
+
+def test_the_world_is_saved_only_on_request(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.reply = lambda c: P + "Saved the game" if c == "save-all flush" else None
+    game.service.save_world(sid)
+    assert game.sent == ["save-all flush"]
+
+
+def test_an_unconfirmed_or_impossible_save_is_reported(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.service.save_timeout = 0.05
+    with pytest.raises(ConflictError) as silent:
+        game.service.save_world(sid)
+    assert silent.value.code == "save_not_confirmed"
+    game.statuses[sid] = ServerStatus.STOPPED
+    with pytest.raises(ConflictError) as stopped:
+        game.service.save_world(sid)
+    assert stopped.value.code == "server_not_running"

@@ -284,7 +284,6 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_split: "Une partie compte de 2 à 8 équipes.",
   duplicate_team: "Deux équipes portent le même nom.",
   duplicate_player: "Un joueur est dans deux équipes.",
-  game_master_in_team: "Le maître du jeu ne joue dans aucune équipe.",
   too_many_teams: "Une partie compte au plus 8 équipes.",
   no_teams: "Choisissez d'abord une répartition des équipes.",
   no_game_master: "Choisissez d'abord le maître du jeu.",

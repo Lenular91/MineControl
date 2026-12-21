@@ -213,6 +213,11 @@ export function useFkChestSave(serverId: string, key: string) {
   return useMutation({ mutationFn: (content: FkChestContent) => sendJson<FkChestContent>("PUT", fkPath(serverId, `/chests/${key}`), content) });
 }
 
+/** On request only: the running server writes its world before « Relire la carte ». */
+export function useFkSaveWorld(serverId: string) {
+  return useMutation({ mutationFn: () => sendJson("POST", fkPath(serverId, "/world/save")) });
+}
+
 export function useFkChestTp(serverId: string, key: string) {
   return useMutation({ mutationFn: () => sendJson("POST", fkPath(serverId, `/chests/${key}/tp`)) });
 }

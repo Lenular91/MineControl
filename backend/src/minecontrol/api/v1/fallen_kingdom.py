@@ -48,7 +48,7 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {
 }
 _NAMES = (
     "invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, "
-    "invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams"
+    "invalid_wall_block, duplicate_team, duplicate_player, too_many_teams"
 )
 
 
@@ -235,6 +235,12 @@ def fk_automatic(server_id: ServerId, body: Automatic, service: FkDep) -> None:
 @router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
 def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
     return service.terrain(server_id)
+
+
+@router.post("/servers/{server_id}/fk/world/save", status_code=204, responses=_NOT_FOUND)
+def fk_save_world(server_id: ServerId, service: FkDep) -> None:
+    """On request only: the running server writes its world, before « Relire la carte »."""
+    service.save_world(server_id)
 
 
 @router.post("/servers/{server_id}/fk/terrain/apply", responses=_NOT_FOUND)

@@ -90,13 +90,17 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   gives existing servers no permission to bypass this check.
 - Remote console streams close on sign-out, expiry, password changes and
   when remote access is disabled.
+- The Fallen Kingdom map never saves the world by itself. While the server
+  runs, « Enregistrer le monde » writes recent changes on request, then
+  « Relire la carte » shows them.
+- The Fallen Kingdom game master may also play in a team when added by hand.
+  The random split still leaves them out.
 
 ### Fixed
 
 - Fallen Kingdom changes made in game reach the app without waiting for the
   plugin's 5-minute save: a rule typed with `/fk rules` and accepted by the
-  plugin updates the app's value, a new lock chest is listed at once, and
-  « Relire la carte » saves the world before reading it.
+  plugin updates the app's value and a new lock chest is listed at once.
 - A Fallen Kingdom game can be paused right after « Lancer »: the plugin says
   nothing on start and saves only every 5 minutes, so its answer to the pause
   now sets the state.

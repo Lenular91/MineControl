@@ -245,6 +245,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       ] } });
     }
     if (path === "fk/join") return route.fulfill({ status: 204 });
+    if (path === "fk/world/save") return route.fulfill({ status: 204 });
     if (path === "fk/chests") return route.fulfill({ json: state.chests ?? [] });
     if (path.endsWith("/open")) return route.fulfill({ json: chestContent() });
     if (path.endsWith("/tp")) return route.fulfill({ status: 204 });
@@ -335,9 +336,9 @@ test("splits the players into teams, with a game master aside", async ({ page })
   await page.getByLabel("Déplacer Bob").selectOption("Bleu");
   await expect(page.getByRole("region", { name: "Équipe Bleu" })).toContainText("Bob");
   await page.getByRole("button", {name:"Équipes",exact:true}).click();
-  // The game master plays in no team.
+  // The game master may also play in a team.
   await page.getByLabel("Maître du jeu").fill("Maitre");
-  await expect(page.getByRole("region", { name: "Équipe Rouge" })).not.toContainText("Maitre");
+  await expect(page.getByRole("region", { name: "Équipe Rouge" })).toContainText("2 joueurs");
   await expect(page.getByText("Modifications non enregistrées.")).toBeVisible();
 
   await page.getByRole("button", { name: "Enregistrer les équipes" }).click();
@@ -346,7 +347,7 @@ test("splits the players into teams, with a game master aside", async ({ page })
   const saved = last(state, "fk/teams") as { game_master: string; teams: Team[] };
   expect(saved.game_master).toBe("Maitre");
   expect(saved.teams.map((team) => [team.name, team.players])).toEqual([
-    ["Rouge", ["Alice"]],
+    ["Rouge", ["Alice", "Maitre"]],
     ["Bleu", ["Bob"]],
   ]);
 
@@ -985,4 +986,18 @@ test("a stale analysis is run again by itself before using the bases", async ({p
   await expect(page.getByText("Plan non enregistré")).toHaveCount(0);
   await page.getByRole("button",{name:"Utiliser les 2 bases"}).click();
   await expect.poll(() => last(state,"fk/terrain/apply")).toEqual({token:"2".repeat(32)});
+});
+
+
+test("the world is saved only when the game master asks", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.sites=platforms;
+  await open(page);
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await expect.poll(() => state.scans).toBe(1);
+  expect(state.requests.filter((request) => request.path === "fk/world/save")).toHaveLength(0);
+  await page.getByRole("button",{name:"Enregistrer le monde"}).click();
+  await expect(page.getByText("Monde enregistré : relisez la carte.")).toBeVisible();
+  expect(state.requests.filter((request) => request.path === "fk/world/save")).toHaveLength(1);
+  expect(state.scans).toBe(1);
 });

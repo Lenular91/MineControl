@@ -144,12 +144,8 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       save.reset();
     },
     setGameMaster: (name) => {
+      // The game master keeps their team when they also play.
       setGameMaster(name);
-      // the game master plays in no team
-      if (name) {
-        const key = name.toLowerCase();
-        setTeams(teams.map((team) => ({ ...team, players: team.players.filter((p) => p.toLowerCase() !== key) })));
-      }
       save.reset();
     },
     save: () => {
