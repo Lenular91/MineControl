@@ -82,6 +82,12 @@ async function open(page: Page, server: Record<string, unknown> = SERVER, patchE
       return route.fulfill({ json: { run: null, source: "none", findings: [], crash_report: null, crash_description: null } });
     }
     if (part === "console/commands") return route.fulfill({ json: { items: [] } });
+    if (part === "difficulty" && route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      mocks.patches.push(body);
+      mocks.server = { ...mocks.server, ...body };
+      return route.fulfill({ json: mocks.server });
+    }
     if (part === "recommendations") return route.fulfill({ json: { server_id: ID, lagging: false, items: [] } });
     if (part === "properties") {
       return route.fulfill({ json: { server_id: ID, status: "stopped", exists: false, generated: false, items: [] } });
@@ -140,9 +146,20 @@ test("a running server's configuration is read only", async ({ page }) => {
   await open(page, RUNNING);
   const configuration = form(page);
 
-  await expect(configuration.getByText("Arrêtez le serveur pour modifier sa configuration")).toBeVisible();
+  await expect(configuration.getByText("Arrêtez le serveur pour modifier le reste de sa configuration")).toBeVisible();
   await expect(configuration.getByLabel("Mémoire maximale (Mo)")).toBeDisabled();
   await expect(configuration.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+});
+
+test("the difficulty of a running server changes at once", async ({ page }) => {
+  const mocks = await open(page, RUNNING);
+  const configuration = form(page);
+
+  await configuration.getByLabel("Difficulté en jeu").selectOption("hard");
+
+  await expect(configuration.getByText("Difficulté changée en jeu et gardée pour le prochain démarrage.")).toBeVisible();
+  expect(mocks.patches).toEqual([{ difficulty: "hard" }]);
+  await expect(configuration.getByLabel("Difficulté en jeu")).toHaveValue("hard");
 });
 
 test("a refusal from the backend is explained", async ({ page }) => {

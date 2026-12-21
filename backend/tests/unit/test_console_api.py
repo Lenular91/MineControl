@@ -195,3 +195,32 @@ def test_invalid_command_and_unknown_server(orphans: Orphans) -> None:
         client.get(f"/api/v1/servers/{MISSING}/console/commands"),
     ):
         assert response.status_code == 404 and _error(response) == "server_not_found"
+
+
+def test_difficulty_changes_without_a_restart(orphans: Orphans) -> None:
+    client, world = orphans.world.client, orphans.world
+    server_id = _running(world)
+
+    response = client.put(f"/api/v1/servers/{server_id}/difficulty", json={"difficulty": "hard"})
+
+    assert response.status_code == 200
+    assert response.json()["difficulty"] == "hard"
+    until(
+        lambda: (
+            "[Server thread/INFO]: Received: minecraft:difficulty hard"
+            in world.manager.output(server_id)
+        )
+    )
+    assert _history(client, server_id) == []  # not typed by the user
+
+
+def test_difficulty_of_a_stopped_server_is_kept_for_its_start(orphans: Orphans) -> None:
+    client, world = orphans.world.client, orphans.world
+    server_id = world.server()
+
+    response = client.put(f"/api/v1/servers/{server_id}/difficulty", json={"difficulty": "easy"})
+
+    assert response.status_code == 200
+    assert client.get(f"/api/v1/servers/{server_id}").json()["difficulty"] == "easy"
+    bad = client.put(f"/api/v1/servers/{server_id}/difficulty", json={"difficulty": "extreme"})
+    assert bad.status_code == 422

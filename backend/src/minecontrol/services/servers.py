@@ -231,6 +231,18 @@ class ServerService:
         self._commit()
         return server
 
+    def set_difficulty(self, server_id: str, difficulty: Difficulty) -> Server:
+        """Allowed while the server runs: the caller applies it in game too."""
+        server = self.get(server_id)
+        if server.difficulty == difficulty:
+            return server
+        server.difficulty = difficulty
+        self.events.record(
+            EventLevel.INFO, "server.updated", f"Serveur « {server.name} » modifié", server
+        )
+        self._commit()
+        return server
+
     def set_reliability(self, server_id: str, reliability: Reliability) -> Server:
         """Allowed while the server runs: applies from the next crash, day or launch."""
         server = self.get(server_id)

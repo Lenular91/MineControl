@@ -2,10 +2,14 @@ import { CheckCircle2, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { errorMessage } from "@/api/client";
-import { serverIconUrl, useServers, useSystem, useUpdateServer, type ServerItem } from "@/api/queries";
+import {
+  serverIconUrl, useServers, useSetDifficulty, useSystem, useUpdateServer, type ServerItem,
+} from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Notice } from "@/components/states/Notice";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/input";
+import { DIFFICULTY_LABELS } from "@/lib/labels";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -25,6 +29,26 @@ const ALL_FIELDS: ReadonlySet<SettingsField> = new Set([
   "maxPlayers",
   "motd",
 ]);
+
+/** The only setting Minecraft applies while running: sent in game, kept for the next start. */
+function LiveDifficulty({ server }: { server: ServerItem }) {
+  const set = useSetDifficulty(server.id);
+  const running = server.status === "running";
+  return (
+    <div className="space-y-1.5 rounded-lg border bg-background/40 p-3">
+      <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
+        Difficulté en jeu
+        <NativeSelect className="w-auto" value={server.difficulty} disabled={!running || set.isPending}
+          onChange={(event) => { set.mutate(event.target.value as ServerItem["difficulty"]); }}>
+          {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </NativeSelect>
+      </label>
+      {set.error ? <p className="text-sm text-destructive" role="alert">{errorMessage(set.error)}</p>
+        : set.isSuccess ? <p className="text-sm text-muted-foreground" role="status">Difficulté changée en jeu et gardée pour le prochain démarrage.</p>
+        : <p className="text-xs text-muted-foreground">Appliquée tout de suite, sans redémarrer.</p>}
+    </div>
+  );
+}
 
 interface ConfigurationFormProps {
   server: ServerItem;
@@ -59,9 +83,10 @@ function ConfigurationForm({ server, others, systemMemoryMb }: ConfigurationForm
         });
       }}
     >
-      {!stopped && (
-        <Notice tone="warning">Arrêtez le serveur pour modifier sa configuration : elle est lue au démarrage.</Notice>
-      )}
+      {!stopped && <>
+        <Notice tone="warning">Arrêtez le serveur pour modifier le reste de sa configuration : elle est lue au démarrage.</Notice>
+        <LiveDifficulty server={server} />
+      </>}
       <fieldset disabled={!stopped || busy} className="min-w-0 disabled:opacity-70">
         <SettingsStep
           form={form}

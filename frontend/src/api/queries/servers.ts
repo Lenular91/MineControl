@@ -63,6 +63,16 @@ export function useUpdateServer(serverId: string) {
   });
 }
 
+/** Running or not: a running server gets the new difficulty in game at once. */
+export function useSetDifficulty(serverId: string) {
+  const changed = useServersChanged();
+  return useMutation({
+    mutationFn: (difficulty: components["schemas"]["Difficulty"]) =>
+      sendJson<ServerItem>("PUT", `/api/v1/servers/${serverId}/difficulty`, { difficulty }),
+    onSuccess: changed,
+  });
+}
+
 export type Reliability = components["schemas"]["ReliabilityResponse"];
 
 /** Crash restarts, daily restart and start with MineControl: applied at once, running or not. */

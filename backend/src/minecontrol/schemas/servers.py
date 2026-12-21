@@ -112,6 +112,12 @@ class CrashRestartResponse(BaseModel):
     max_attempts: int = Field(description="Restarts allowed in 10 min before giving up")
 
 
+class DifficultyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    difficulty: Difficulty
+
+
 class ReliabilityRequest(BaseModel):
     """The three settings, all given: a server's reliability is set as a whole."""
 
