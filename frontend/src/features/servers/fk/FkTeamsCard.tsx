@@ -258,7 +258,16 @@ function NewTeam({ draft, view }: { draft: TeamsDraft; view: FkView }) {
     e.preventDefault();
     if (invalid || draft.teams.length >= limit || !choice) return;
     const team: FkTeam = {name, color:choice, players:[], x:view.arena?.x ?? 0, z:view.arena?.z ?? 0, radius:15, block:null, manual:false};
-    draft.setTeams([...draft.teams,team]); setName(""); setColor("");
+    const next = [...draft.teams,team];
+    // Match the server's fallback circle. Never move a centre the host has set.
+    const distance = 0.3 * (view.arena?.side ?? view.border_side);
+    draft.setTeams(next.map((entry,i) => {
+      if (entry.manual) return entry;
+      const angle = 2 * Math.PI * i / next.length;
+      return {...entry, x:(view.arena?.x ?? 0) + Math.round(distance * Math.cos(angle)),
+        z:(view.arena?.z ?? 0) + Math.round(distance * Math.sin(angle))};
+    }));
+    setName(""); setColor("");
   }}>
     <p className="text-sm font-medium">{draft.teams.length} / {limit} équipes · {view.expected_players} joueurs prévus</p>
     <div className="flex flex-wrap items-end gap-2">
@@ -266,7 +275,7 @@ function NewTeam({ draft, view }: { draft: TeamsDraft; view: FkView }) {
         <Input className="w-48" placeholder="Ex. Dragons" maxLength={16} value={name} onChange={e => { setName(e.target.value); }} />
       </label>
       <label className="grid gap-1 text-sm">Couleur
-        <NativeSelect className="w-36" value={choice} onChange={e => { setColor(e.target.value); }}>
+        <NativeSelect aria-label="Couleur" className="w-36" value={choice} onChange={e => { setColor(e.target.value); }}>
           {view.colors.map(c => <option value={c} key={c}>{COLOR_LABELS[c]?.label ?? c}</option>)}
         </NativeSelect>
       </label>

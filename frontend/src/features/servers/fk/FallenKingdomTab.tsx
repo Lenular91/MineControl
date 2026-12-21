@@ -5,6 +5,7 @@ import { isActive } from "@/features/servers/backups/backupLabels";
 import { JobStatus } from "@/features/servers/backups/BackupParts";
 import { Button } from "@/components/ui/button";
 import { FkEvents } from "./FkEvents";
+import { FkSteward } from "./FkSteward";
 import { FkCatalog } from "./FkCatalog";
 import { FkMaps } from "./FkMaps";
 import { FkTools } from "./FkTools";
@@ -78,7 +79,7 @@ interface Panels {
 }
 
 function FkPanels({ server, view, stale, refresh, fetching }: Panels) {
-  const [section, setSection] = useState(view.target_teams === null && !view.teams.length ? 1 : 0);
+  const [section, setSection] = useState(view.requested_map || (!view.target_teams && !view.teams.length) ? 1 : 0);
   const menu = useRef<HTMLDivElement>(null);
   const navigate = (index: number) => {
     setSection(index);
@@ -172,6 +173,9 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       <fieldset hidden={section !== 5} disabled={locked || save.isPending} className="min-w-0 space-y-4">
         <FkBasesCard terrain={terrain} server={server} view={view} draft={draft} underway={underway} />
       </fieldset>
+      {(section === 3 || section === 4) && <fieldset className="min-w-0" disabled={locked}>
+        <FkSteward server={server} view={view} terrain={terrain} events={section === 4} dirty={dirty || save.isPending} />
+      </fieldset>}
       <fieldset hidden={section !== 4} disabled={locked} className="min-w-0">
         <FkEvents terrain={terrain} server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
       </fieldset>
