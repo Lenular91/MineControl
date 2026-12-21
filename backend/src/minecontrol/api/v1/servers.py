@@ -21,6 +21,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import FkGame, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
+    DifficultyRequest,
     EulaRequest,
     EventListResponse,
     EventResponse,
@@ -42,7 +43,7 @@ from minecontrol.services.fk_layout import base_spots, border_side
 from minecontrol.services.fk_setup import check_fk_server
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
-from minecontrol.services.lifecycle import STOPPED, Lifecycle
+from minecontrol.services.lifecycle import STOPPED, Lifecycle, ServerStatus
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.performance_mods import fabric_covers
@@ -286,6 +287,34 @@ def update_server(
 ) -> ServerResponse:
     server = management.update(server_id, ServerChanges(**request.model_dump(exclude_unset=True)))
     return ServerResponse.build(server, STOPPED, layout)  # only stopped servers can change
+
+
+@router.put(
+    "/servers/{server_id}/difficulty",
+    tags=["servers"],
+    summary="Change the difficulty, in game at once when the server runs",
+    responses={
+        404: {"model": ErrorResponse, "description": "server_not_found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "server_not_running (starting), server_stopping, console_unavailable",
+        },
+        422: {"model": ErrorResponse, "description": "validation_error"},
+    },
+)
+def set_server_difficulty(
+    layout: LayoutDep,
+    server_id: ServerId,
+    request: DifficultyRequest,
+    service: Annotated[ServerService, Depends(get_server_service)],
+    lifecycle: Annotated[Lifecycle, Depends(get_lifecycle)],
+) -> ServerResponse:
+    service.get(server_id)
+    if lifecycle.status(server_id).status is not ServerStatus.STOPPED:
+        # Refused while starting or stopping; server.properties is rewritten at start.
+        lifecycle.send_internal(server_id, f"minecraft:difficulty {request.difficulty.value}")
+    server = service.set_difficulty(server_id, request.difficulty)
+    return ServerResponse.build(server, lifecycle.status(server.id), layout)
 
 
 @router.put(

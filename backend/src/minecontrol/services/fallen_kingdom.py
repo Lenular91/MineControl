@@ -23,9 +23,9 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
-from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain
+from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain, fk_watch
 from minecontrol.services import fk_commands as fk
-from minecontrol.services.backup_live import ConsoleSaver
+from minecontrol.services.backup_live import _SAVED, ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
     ConflictError,
@@ -34,6 +34,7 @@ from minecontrol.services.errors import (
     ServiceError,
 )
 from minecontrol.services.fk_console import (
+    _ANSI,
     FkLive,
     FkPhase,
     FkTracker,
@@ -183,8 +184,6 @@ def check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
             if player.casefold() in players:
                 raise RuleViolationError("duplicate_player", f"{player} is in two teams.")
             players.add(player.casefold())
-    if game_master is not None and game_master.casefold() in players:
-        raise RuleViolationError("game_master_in_team", "The game master cannot play in a team.")
 
 
 class FallenKingdom:
@@ -213,11 +212,15 @@ class FallenKingdom:
         self._lock = threading.RLock()
         self._launches = _Launches()
         tracker.on_ready = self.on_ready
+        tracker.on_rule = self.on_rule
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
-        self._opened: dict[str, dict[str, tuple[str, list[fk_chests.ChestSlot | None]]]] = {}
+        self._opened: dict[
+            str, dict[str, tuple[str, list[fk_chests.ChestSlot | None], object | None]]
+        ] = {}
         self.chest_timeout = 3.0
+        self.save_timeout = 30.0
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
 
@@ -387,6 +390,27 @@ class FallenKingdom:
             teams = self._identity(game)
             area = fk_maps.arena(game)
         return self.atlas.scan(sid, self.layout.server_dir(sid), teams, area)
+
+    def save_world(self, sid: str) -> None:
+        """Only on the user's request: a running server writes its loaded chunks,
+        so the next map read shows recent changes. Never during a backup."""
+        with self.database.session() as session:
+            self._game(session, sid)
+            self._running(self.lifecycle(session), sid)
+        with self._chest_turn(sid), self.backups.exclusive(sid):
+            replies = self.tracker.expect(
+                sid, lambda line: "saved" if _SAVED.match(_ANSI.sub("", line).strip()) else None
+            )
+            try:
+                with self.database.session() as session:
+                    self.lifecycle(session).send_internal(sid, "save-all flush")
+                replies.get(timeout=self.save_timeout)
+            except queue.Empty as exc:
+                raise ConflictError(
+                    "save_not_confirmed", "The server did not confirm that it saved its worlds."
+                ) from exc
+            finally:
+                self.tracker.stop_expecting(sid)
 
     def _no_active_visit(self, sid: str) -> None:
         current = self._current(sid)
@@ -606,6 +630,31 @@ class FallenKingdom:
         if values is None:
             raise RuleViolationError("invalid_preset", "The presets are classique and rapide.")
         self.set_rules(server_id, dict(values))
+
+    def on_rule(self, server_id: str, name: str, value: str) -> None:
+        """A rule typed in game and accepted by the plugin (console listener)."""
+        self.run_later(lambda: self._keep_rule(server_id, name, value))
+
+    def _keep_rule(self, server_id: str, name: str, value: str) -> None:
+        """Keep the app's value in step, so « Préparer » never undoes it. Sends nothing."""
+        spec = next((r for r in fk.RULES.values() if r.name.casefold() == name.casefold()), None)
+        if spec is None:
+            return
+        try:
+            if spec.kind == "bool":
+                if value.casefold() not in ("true", "false"):
+                    return
+                checked = fk.valid_rule(spec.name, value.casefold() == "true")
+            else:
+                checked = fk.valid_rule(spec.name, int(value))
+            with self._lock, self.database.session() as session:
+                game = session.get(FkGame, server_id)
+                if game is None:
+                    return
+                game.rules = {**game.rules, spec.name: checked}
+                session.commit()
+        except (ValueError, ServiceError):
+            return
 
     def on_ready(self, server_id: str) -> None:
         """The server is up (console listener): send the rules saved while it was stopped.
@@ -829,10 +878,74 @@ class FallenKingdom:
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
 
+    def roster(self, sid: str, *, locate: bool) -> fk_watch.FkRoster:
+        """Snapshot only while an admin is viewing the live map."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            supported = fk.supports_positions(game.server.minecraft_version)
+            names = self.online(sid)
+            if names is None:
+                return fk_watch.FkRoster(supported, None)
+            names = [name for name in names if fk.is_player(name)]
+            if not locate or not supported or not names:
+                return fk_watch.FkRoster(
+                    supported, [fk_watch.FkOnlinePlayer(n, None) for n in names]
+                )
+            run = self.tracker.run(sid)
+            sample, fresh = self.tracker.sample(sid, names)
+            if fresh:
+                for command in fk_watch.QUERIES:
+                    lifecycle.send_internal(sid, command)
+
+        # Release the session and service lock before waiting for console replies.
+        points = sample.read()
+        if self.tracker.run(sid) is not run:
+            raise ConflictError("server_not_running", "The server run ended during the request.")
+        return fk_watch.FkRoster(
+            supported,
+            [fk_watch.FkOnlinePlayer(name, points.get(name.casefold())) for name in names],
+        )
+
+    def join_player(self, sid: str, target: str) -> None:
+        """Only the saved game master can move. Both names must still be online."""
+        with self._lock, self.database.session() as session:
+            master = self._game(session, sid).game_master
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            fk.valid_player(target)
+            online = {
+                name.casefold(): name for name in self.online(sid) or [] if fk.is_player(name)
+            }
+            if master.casefold() not in online:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            if target.casefold() == master.casefold() or target.casefold() not in online:
+                raise ConflictError("fk_target_unavailable", "Choose another online player.")
+            lifecycle.send_internal(
+                sid, fk.join_player(online[master.casefold()], online[target.casefold()])
+            )
+
     def chests(self, sid: str) -> list[fk_chests.LockedChest]:
         with self.database.session() as session:
             self._game(session, sid)
-        return fk_chests.load_chests(self.layout.server_dir(sid))
+        return self._listed(sid)
+
+    def _listed(self, sid: str) -> list[fk_chests.LockedChest]:
+        """The saved chests, with those created or removed in game since the last save."""
+        directory = self.layout.server_dir(sid)
+        chests = fk_chests.load_chests(directory)
+        removed = self.tracker.removed(sid)
+        saved = fk_chests.saved_at(directory)
+        known = {c.key for c in chests}
+        chests += [
+            fk_chests.LockedChest(f"{x}-{y}-{z}", x, y, z, day, seconds, name, "LOCKED")
+            for name, x, y, z, day, seconds, at in self.tracker.added(sid)
+            if at > saved and f"{x}-{y}-{z}" not in known
+        ]
+        return [c for c in chests if removed.get(c.name.casefold(), saved) <= saved]
 
     # ------------------------------------------------------------ lock chests
 
@@ -841,9 +954,7 @@ class FallenKingdom:
             game = self._game(session, sid)
             self._running(self.lifecycle(session), sid)
             version = game.server.minecraft_version
-        chest = next(
-            (c for c in fk_chests.load_chests(self.layout.server_dir(sid)) if c.key == key), None
-        )
+        chest = next((c for c in self._listed(sid) if c.key == key), None)
         if chest is None:
             raise NotFoundError("fk_chest_missing", "This lock chest is not in the plugin save.")
         if editing and not fk.supports_chest_edit(version):
@@ -892,20 +1003,23 @@ class FallenKingdom:
                 "fk_chest_unreadable", "The chest content was not understood."
             ) from exc
 
-    def _remember(self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None]) -> str:
+    def _remember(
+        self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None], run: object | None
+    ) -> str:
         token = secrets.token_hex(12)
         with self._lock:
             opened = self._opened.setdefault(sid, {})
-            opened[token] = (key, slots)
+            opened[token] = (key, slots, run)
             while len(opened) > 32:
                 del opened[next(iter(opened))]
         return token
 
     def open_chest(self, sid: str, key: str) -> fk_chests.ChestContent:
+        run = self.tracker.run(sid)
         chest = self._chest(sid, key, editing=True)
         with self._chest_turn(sid):
             slots = self._read_chest(sid, chest)
-        return fk_chests.ChestContent(token=self._remember(sid, key, slots), slots=slots)
+            return fk_chests.ChestContent(token=self._remember(sid, key, slots, run), slots=slots)
 
     def save_chest(
         self, sid: str, key: str, content: fk_chests.ChestContent
@@ -913,25 +1027,38 @@ class FallenKingdom:
         """Writes the slots changed since ``open_chest``, unless the chest changed
         in game meanwhile."""
         chest = self._chest(sid, key, editing=True)
-        with self._lock:
-            known = self._opened.get(sid, {}).get(content.token)
-        if known is None or known[0] != key:
-            raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
         with self._chest_turn(sid):
+            with self._lock:
+                known = self._opened.get(sid, {}).get(content.token)
+            if known is None or known[0] != key or known[2] is not self.tracker.run(sid):
+                raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
             before = self._read_chest(sid, chest)
             if before != known[1]:
                 raise ConflictError("fk_chest_changed", "The chest changed in game: open it again.")
+            if any(
+                old != new and ((old and old.protected) or (new and new.protected))
+                for old, new in zip(before, content.slots, strict=True)
+            ):
+                raise ConflictError("fk_chest_protected", "A protected slot cannot be changed.")
             commands = fk_chests.write_commands(chest.x, chest.y, chest.z, before, content.slots)
+            # A sequence of console commands can partially succeed. Never replay
+            # the same edit, even if the final read times out.
+            with self._lock:
+                self._opened[sid].pop(content.token)
             if commands:
                 with self._lock, self.database.session() as session:
                     lifecycle = self.lifecycle(session)
                     self._running(lifecycle, sid)
+                    if self.tracker.run(sid) is not known[2]:
+                        raise ConflictError("fk_chest_changed", "The server restarted.")
                     for command in commands:
                         lifecycle.send_internal(sid, command)
             after = self._read_chest(sid, chest)
-        with self._lock:
-            self._opened.get(sid, {}).pop(content.token, None)
-        return fk_chests.ChestContent(token=self._remember(sid, key, after), slots=after)
+            if after != content.slots or self.tracker.run(sid) is not known[2]:
+                raise ConflictError("fk_chest_unconfirmed", "The chest differs after writing.")
+            return fk_chests.ChestContent(
+                token=self._remember(sid, key, after, known[2]), slots=after
+            )
 
     def chest_tp(self, sid: str, key: str) -> None:
         chest = self._chest(sid, key, editing=False)
@@ -983,6 +1110,9 @@ class FallenKingdom:
         self.tracker.sent(server_id, action)
         try:
             lifecycle.send_internal(server_id, fk.game(action))
+            if action == "stop":
+                # The plugin asks to type the stop command again to confirm it.
+                lifecycle.send_internal(server_id, fk.game(action))
             if action == "start" and (events := self._current(server_id)):
                 events.last_day = 0
         except Exception:
@@ -999,12 +1129,14 @@ class FallenKingdom:
             if action != "start":
                 live = self.live(server_id)
                 valid = {
-                    "pause": live.phase == FkPhase.STARTED,
+                    # The plugin is silent on start and saves every 5 minutes;
+                    # its answer to a pause tells the real state.
+                    "pause": live.phase == FkPhase.STARTED or live.pending == "start",
                     "resume": live.phase == FkPhase.PAUSED,
                     "stop": live.phase in _UNDERWAY or live.pending == "start",
                 }
                 if not valid[action] or (
-                    live.pending and not (live.pending == "start" and action == "stop")
+                    live.pending and not (live.pending == "start" and action in ("stop", "pause"))
                 ):
                     raise ConflictError(
                         "fk_phase", "Wait for the plugin to confirm the game state."

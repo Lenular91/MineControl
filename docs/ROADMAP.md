@@ -291,4 +291,9 @@
   - [x] Retirer le coffre de ravitaillement et le module Paper
   - [ ] Vérifier les hébergeurs et essayer les commandes et les coffres en partie réelle
   - [ ] Vérifier une éventuelle exclusion des coffres admin par FallenKingdom
+- [ ] **Phase 43 - Maître du jeu** (branche `phase-43/maitre-du-jeu-fk`) ([ADR 0051](adr/0051-suivi-fk.md))
+  - [x] Vérifier la relecture des coffres, leurs états et les coordonnées négatives
+  - [x] Réunir la carte, les joueurs, les coffres et les annonces dans En jeu
+  - [x] Rejoindre un joueur et afficher les positions à la demande sans extension Paper
+  - [ ] Valider les réponses et les changements de dimension en partie réelle
 - [ ] Plus tard : Forge avant 1.13

@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Change a running server's difficulty from its configuration: it applies in
+  game at once and is kept for the next start.
+- Follow connected players from the Fallen Kingdom map, filter them by team
+  and teleport the game master to a player. Position queries are optional,
+  require Minecraft 1.16 or later and print coordinates to the server log.
+  The in-game panel also opens lock chests and sends announcements.
 - Configure Fallen Kingdom after server creation. Select a match format,
   install supported maps or import a ZIP, create named teams, swap detected
   bases, adjust their radius and assign whitelisted players.
@@ -84,9 +90,32 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   gives existing servers no permission to bypass this check.
 - Remote console streams close on sign-out, expiry, password changes and
   when remote access is disabled.
+- The Fallen Kingdom map never saves the world by itself. While the server
+  runs, « Enregistrer le monde » writes recent changes on request, then
+  « Relire la carte » shows them.
+- The Fallen Kingdom game master may also play in a team when added by hand.
+  The random split still leaves them out.
 
 ### Fixed
 
+- Fallen Kingdom changes made in game reach the app without waiting for the
+  plugin's 5-minute save: a rule typed with `/fk rules` and accepted by the
+  plugin updates the app's value and a new lock chest is listed at once.
+- A Fallen Kingdom game can be paused right after « Lancer »: the plugin says
+  nothing on start and saves only every 5 minutes, so its answer to the pause
+  now sets the state.
+- The Fallen Kingdom map reads a widely explored world again: half generated
+  chunks at its edges skip their empty sections, which made the read about
+  three times faster on a real world.
+- « Arrêter la partie » stops a Fallen Kingdom game in one click: the plugin
+  asks to type its stop command twice. An unconfirmed stop no longer locks the
+  game controls for good.
+- A lock chest removed in game with `/fk chests remove` leaves the map, the
+  list and the item editor at once instead of after the plugin's next save.
+- Verify all 27 slots after a lock chest edit. Report incomplete writes and
+  unknown lock states, reject old edits after a restart and center chest
+  teleports correctly at negative coordinates.
+- Preserve the cursor when typing immediately after applying a message style.
 - Fallen Kingdom no longer stops at « Plan non enregistré » when the world
   or the teams changed since the terrain analysis: it runs the analysis again
   and asks to check the bases before using them.

@@ -360,7 +360,11 @@ def surface(level: dict[bytes, Any]) -> list[tuple[int, str]]:
                 continue
             if sy not in cache:
                 cache[sy] = _Section(rows[sy])
-            block = cache[sy].at((y % 16) * 256 + i)
+            section = cache[sy]
+            if section.old is None and len(section.names) == 1 and section.names[0] in _AIR:
+                y = sy * 16 - 1  # an empty section: skip its 16 layers at once
+                continue
+            block = section.at((y % 16) * 256 + i)
             if block not in _AIR:
                 result.append((y, block))
                 break

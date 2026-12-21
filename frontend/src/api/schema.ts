@@ -471,6 +471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/difficulty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the difficulty, in game at once when the server runs */
+        put: operations["set_server_difficulty_api_v1_servers__server_id__difficulty_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/reliability": {
         parameters: {
             query?: never;
@@ -1757,6 +1774,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fk Roster
+         * @description Online players. Only query Minecraft for positions when explicitly requested.
+         */
+        post: operations["fk_roster_api_v1_servers__server_id__fk_roster_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fk Join
+         * @description Move the connected game master to another online player.
+         */
+        post: operations["fk_join_api_v1_servers__server_id__fk_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/fk/tools": {
         parameters: {
             query?: never;
@@ -1836,6 +1893,26 @@ export interface paths {
         get: operations["fk_terrain_api_v1_servers__server_id__fk_terrain_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/world/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fk Save World
+         * @description On request only: the running server writes its world, before « Relire la carte ».
+         */
+        post: operations["fk_save_world_api_v1_servers__server_id__fk_world_save_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2892,6 +2969,10 @@ export interface components {
          * @enum {string}
          */
         Difficulty: "peaceful" | "easy" | "normal" | "hard";
+        /** DifficultyRequest */
+        DifficultyRequest: {
+            difficulty: components["schemas"]["Difficulty"];
+        };
         /** DirectoryResponse */
         DirectoryResponse: {
             /** Server Id */
@@ -3221,6 +3302,11 @@ export interface components {
             /** Confirm */
             confirm?: string | null;
         };
+        /** FkJoinRequest */
+        FkJoinRequest: {
+            /** Target */
+            target: string;
+        };
         /**
          * FkLiveView
          * @description From the plugin's save file and the console; « unknown » without either.
@@ -3252,6 +3338,12 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** FkOnlinePlayer */
+        FkOnlinePlayer: {
+            /** Name */
+            name: string;
+            location: components["schemas"]["PlayerLocation"] | null;
+        };
         /**
          * FkPhase
          * @enum {string}
@@ -3279,6 +3371,13 @@ export interface components {
              * @description The server's name
              */
             confirm: string;
+        };
+        /** FkRoster */
+        FkRoster: {
+            /** Supported */
+            supported: boolean;
+            /** Players */
+            players: components["schemas"]["FkOnlinePlayer"][] | null;
         };
         /** FkRuleView */
         FkRuleView: {
@@ -4338,6 +4437,17 @@ export interface components {
              */
             last_seen: string;
             summary: components["schemas"]["SummaryModel"];
+        };
+        /** PlayerLocation */
+        PlayerLocation: {
+            /** Dimension */
+            dimension: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Z */
+            z: number;
         };
         /**
          * PlayerSource
@@ -7864,6 +7974,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_server_difficulty_api_v1_servers__server_id__difficulty_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DifficultyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running (starting), server_stopping, console_unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */
@@ -13751,7 +13942,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, too_many_teams */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14193,7 +14384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams */
+            /** @description invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, invalid_wall_block, duplicate_team, duplicate_player, too_many_teams */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14438,6 +14629,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_roster_api_v1_servers__server_id__fk_roster_post: {
+        parameters: {
+            query?: {
+                locate?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkRoster"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_join_api_v1_servers__server_id__fk_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Unexpected error */
@@ -14753,6 +15084,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Survey"];
                 };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fk_save_world_api_v1_servers__server_id__fk_world_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid Host header */
             400: {

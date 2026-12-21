@@ -50,7 +50,7 @@ def _chest(key: object, entry: object, world: str) -> LockedChest | None:
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         return None
     state = str(entry.get("State"))
-    return LockedChest(key, x, y, z, day, seconds, name, state if state in _STATES else "LOCKED")
+    return LockedChest(key, x, y, z, day, seconds, name, state if state in _STATES else "UNKNOWN")
 
 
 def read_chests(text: str, world: str) -> list[LockedChest]:
@@ -81,6 +81,14 @@ def load_chests(directory: Path) -> list[LockedChest]:
         return read_chests(data.decode("utf-8-sig"), world_name(directory))
     except (OSError, UnicodeError, RuleViolationError, ValueError):
         return []
+
+
+def saved_at(directory: Path) -> float:
+    """When the plugin last wrote its save, 0 when unknown."""
+    try:
+        return locate(directory, FK_SAVE).stat().st_mtime
+    except (OSError, RuleViolationError, ValueError):
+        return 0.0
 
 
 # --------------------------------------------------------------- chest content

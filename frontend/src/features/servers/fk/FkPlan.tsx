@@ -113,7 +113,7 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
   };
   return (
     <div className="grid items-start gap-4 @min-[38rem]/fk:grid-cols-[minmax(0,1.7fr)_minmax(15rem,1fr)]">
-      <FkMap terrain={terrain} view={suggested ? { ...view, arena: suggested, border_side: suggested.side } : view}
+      <FkMap world={{ serverId, running: !stopped }} terrain={terrain} view={suggested ? { ...view, arena: suggested, border_side: suggested.side } : view}
         teams={teams} focus={focus} selected={current} label={active && editing ? `Plan des bases, déplacer ${active.name}` : "Plan des bases"}
         choose={!editing || !active ? undefined : move} />
       <div className="min-w-0 space-y-3">

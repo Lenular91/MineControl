@@ -5,6 +5,7 @@ import { isActive } from "@/features/servers/backups/backupLabels";
 import { JobStatus } from "@/features/servers/backups/BackupParts";
 import { Button } from "@/components/ui/button";
 import { FkEvents } from "./FkEvents";
+import { FkDirector } from "./FkDirector";
 import { FkChests } from "./FkChests";
 import { FkCatalog } from "./FkCatalog";
 import { FkMaps } from "./FkMaps";
@@ -79,7 +80,10 @@ interface Panels {
 }
 
 function FkPanels({ server, view, stale, refresh, fetching }: Panels) {
-  const [section, setSection] = useState(view.requested_map || (!view.target_teams && !view.teams.length) ? 1 : 0);
+  const [section, setSection] = useState(() => {
+    if (server.running && gameUnderway(view.live)) return 3;
+    return view.requested_map || (!view.target_teams && !view.teams.length) ? 1 : 0;
+  });
   const menu = useRef<HTMLDivElement>(null);
   const navigate = (index: number) => {
     setSection(index);
@@ -140,12 +144,8 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       save.reset();
     },
     setGameMaster: (name) => {
+      // The game master keeps their team when they also play.
       setGameMaster(name);
-      // the game master plays in no team
-      if (name) {
-        const key = name.toLowerCase();
-        setTeams(teams.map((team) => ({ ...team, players: team.players.filter((p) => p.toLowerCase() !== key) })));
-      }
       save.reset();
     },
     save: () => {
@@ -173,8 +173,14 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       <fieldset hidden={section !== 5} disabled={locked || save.isPending} className="min-w-0 space-y-4">
         <FkBasesCard terrain={terrain} server={server} view={view} draft={draft} underway={underway} />
       </fieldset>
+      {section === 3 && <fieldset disabled={locked} className="min-w-0">
+        <FkDirector key={server.process?.started_at ?? server.status} server={server} view={view}
+          terrain={terrain} locked={locked} dirty={dirty || save.isPending} events={() => { navigate(4); }} />
+      </fieldset>}
       <fieldset hidden={section !== 4} disabled={locked} className="min-w-0 space-y-3">
         <FkChests server={server} view={view} terrain={terrain} dirty={dirty || save.isPending} />
+      </fieldset>
+      <fieldset hidden={section !== 4 && section !== 3} disabled={locked} className="min-w-0">
         <FkEvents server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
       </fieldset>
       <fieldset hidden={section !== 3} disabled={locked} className="min-w-0">

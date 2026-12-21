@@ -55,4 +55,5 @@ un nouvel ADR qui remplace l'ancien.
 | [0047](0047-fallen-kingdom.md) | Contrôles de partie, plans et outils du maître du jeu | Implémentée sur la branche Fallen Kingdom |
 | [0048](0048-soiree-fk.md) | Cartes aménagées, composition des équipes, ATH et événements temporisés | Implémentée sur la branche de phase 40 |
 | [0049](0049-carte-fk.md) | Terrain Java, détection des bases et parcours du maître du jeu | Implémentée sur la branche de phase 41 |
-| [0050](0050-organisation-fk.md) | Parcours après création et module Paper facultatif | Implémentée sur la branche de phase 42 |
+| [0050](0050-organisation-fk.md) | Parcours après création et coffres à crocheter | Implémentée sur la branche de phase 42 |
+| [0051](0051-suivi-fk.md) | Suivi des joueurs et vérification des coffres FK | Implémentée sur la branche de phase 43 |

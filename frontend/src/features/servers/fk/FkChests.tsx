@@ -13,7 +13,7 @@ import { FkMap } from "./FkMap";
 interface Props { server: ServerItem; view: FkView; dirty: boolean; terrain: TerrainQuery }
 interface Lock { day: number; seconds: number; name: string }
 
-const STATES: Record<string, string> = { UNLOCKED: "Crocheté", UNLOCKING: "En cours" };
+const STATES: Record<string, string> = { LOCKED: "Verrouillé", UNLOCKED: "Crocheté", UNLOCKING: "En cours", UNKNOWN: "État inconnu" };
 
 /** Lock chests: declared in game through the game master's chat link, then
  * read from the plugin's save to show them on the map and edit their items. */
@@ -29,13 +29,13 @@ export function FkChests({ server, view, dirty, terrain }: Props) {
     {!canSend && <p className="text-xs text-muted-foreground">Enregistrez le maître du jeu dans Équipes et connectez-le au serveur pour envoyer des commandes.</p>}
     <LockForm path={path} canSend={canSend} />
     <div className="grid gap-4 @min-[48rem]/fk:grid-cols-2">
-      <FkMap terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
+      <FkMap world={{ serverId: server.id, running: server.status === "running" }} terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
         markers={list.map(chest => ({ key: chest.key, x: chest.x, z: chest.z, label: chest.name }))} pick={setOpened} />
       <div className="min-w-0 space-y-2">
         <h4 className="font-medium">Coffres déclarés</h4>
         {chests.isPending ? <p className="text-muted-foreground">Lecture de la sauvegarde du plugin…</p>
           : chests.isError ? <ErrorState title="Liste indisponible" error={chests.error} />
-          : list.length === 0 ? <p className="text-muted-foreground">Aucun coffre pour l’instant. Le plugin enregistre les nouveaux coffres quelques instants après leur création.</p>
+          : list.length === 0 ? <p className="text-muted-foreground">Aucun coffre pour l’instant. Un coffre créé en jeu apparaît ici dès que le plugin le confirme.</p>
           : <ul className="space-y-2">{list.map(chest =>
             <ChestRow key={chest.key} server={server} view={view} chest={chest} open={() => { setOpened(chest.key); }} />)}</ul>}
       </div>
@@ -57,7 +57,7 @@ function ChestRow({ server, view, chest, open }: { server: ServerItem; view: FkV
       <Button type="button" size="sm" variant="outline" aria-label={`Se téléporter à ${chest.name}`}
         disabled={!server.running || !view.game_master || tp.isPending} onClick={() => { tp.mutate(); }}><MapPin />Se téléporter</Button>
     </div>
-    {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">{view.game_master} est téléporté sur le coffre.</p>}
+    {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">Téléportation demandée pour {view.game_master}.</p>}
     {tp.error && <ErrorState title="Téléportation impossible" error={tp.error} />}
   </li>;
 }

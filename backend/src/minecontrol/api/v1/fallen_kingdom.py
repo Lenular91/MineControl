@@ -9,6 +9,7 @@ from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.fallen_kingdom import (
     FkArenaUpdate,
     FkBaseCommand,
+    FkJoinRequest,
     FkLockRequest,
     FkPlayersUpdate,
     FkPresetRequest,
@@ -29,6 +30,7 @@ from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic
 from minecontrol.services.fk_items import Catalog, ItemInfo
 from minecontrol.services.fk_terrain import Survey
+from minecontrol.services.fk_watch import FkRoster
 
 router = APIRouter(tags=["fallen-kingdom"])
 
@@ -46,7 +48,7 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {
 }
 _NAMES = (
     "invalid_team_name, invalid_player_name, invalid_team_color, invalid_base_radius, "
-    "invalid_wall_block, duplicate_team, duplicate_player, game_master_in_team, too_many_teams"
+    "invalid_wall_block, duplicate_team, duplicate_player, too_many_teams"
 )
 
 
@@ -192,6 +194,18 @@ def replay_fk(server_id: ServerId, body: FkReplayRequest, service: FkDep) -> FkV
     return FkView.build(service.view(server_id))
 
 
+@router.post("/servers/{server_id}/fk/roster", responses=_NOT_FOUND)
+def fk_roster(server_id: ServerId, service: FkDep, locate: bool = False) -> FkRoster:
+    """Online players. Only query Minecraft for positions when explicitly requested."""
+    return service.roster(server_id, locate=locate)
+
+
+@router.post("/servers/{server_id}/fk/join", status_code=204, responses=_NOT_FOUND)
+def fk_join(server_id: ServerId, body: FkJoinRequest, service: FkDep) -> None:
+    """Move the connected game master to another online player."""
+    service.join_player(server_id, body.target)
+
+
 @router.post(
     "/servers/{server_id}/fk/tools",
     status_code=204,
@@ -221,6 +235,12 @@ def fk_automatic(server_id: ServerId, body: Automatic, service: FkDep) -> None:
 @router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
 def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
     return service.terrain(server_id)
+
+
+@router.post("/servers/{server_id}/fk/world/save", status_code=204, responses=_NOT_FOUND)
+def fk_save_world(server_id: ServerId, service: FkDep) -> None:
+    """On request only: the running server writes its world, before « Relire la carte »."""
+    service.save_world(server_id)
 
 
 @router.post("/servers/{server_id}/fk/terrain/apply", responses=_NOT_FOUND)

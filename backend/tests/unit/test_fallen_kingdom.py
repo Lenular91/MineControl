@@ -443,7 +443,8 @@ def test_other_game_actions(game: Game) -> None:
     game.service.game(server_id, "resume")
     game.tracker.line(server_id, "[12:00:01 INFO]: [Fk] La partie reprend.")
     game.service.game(server_id, "stop")
-    assert game.sent == ["fk game pause", "fk game resume", "fk game stop"]
+    # The plugin only stops when the command is typed twice.
+    assert game.sent == ["fk game pause", "fk game resume", "fk game stop", "fk game stop"]
     assert game.service.view(server_id).live.pending == "stop"
 
 
@@ -631,3 +632,14 @@ def test_map_layouts_follow_world_and_team_count(game: Game) -> None:
     with pytest.raises(ConflictError) as exc:
         switch("Arena")
     assert exc.value.code == "fk_world_in_use"
+
+
+def test_a_game_can_be_paused_before_the_plugin_saves_its_start(game: Game) -> None:
+    # The plugin says nothing in the console on start and saves every 5 minutes.
+    server_id = game.server()
+    game.run(server_id)
+    game.tracker.sent(server_id, "start")
+    game.service.game(server_id, "pause")
+    assert game.sent == ["fk game pause"]
+    game.tracker.line(server_id, "[12:00:00 INFO]: [Fk] La partie est maintenant en pause.")
+    assert game.service.view(server_id).live.phase == "paused"

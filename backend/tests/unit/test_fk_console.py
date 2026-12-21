@@ -127,6 +127,17 @@ def test_start_sent_by_minecontrol() -> None:
     assert tracker.state("s1", later).phase == FkPhase.STARTED
 
 
+def test_an_unconfirmed_stop_stops_blocking_the_controls() -> None:
+    tracker, clock = tracked()
+    file = saved("STARTED", 2, T0 - timedelta(minutes=1))
+    tracker.sent("s1", "stop")
+    clock.now = T0 + timedelta(seconds=119)
+    assert tracker.state("s1", file).pending == "stop"
+    clock.now = T0 + timedelta(seconds=121)
+    state = tracker.state("s1", file)
+    assert (state.pending, state.phase) == (None, FkPhase.STARTED)  # never a confirmation
+
+
 def test_confirmed_day_never_comes_from_chat_or_elapsed_time() -> None:
     tracker, clock = tracked()
     file = saved("STARTED", 2, T0)
@@ -159,3 +170,11 @@ def test_ready_callback() -> None:
     tracker.on_ready = seen.append
     feed(tracker, 'Done (3.549s)! For help, type "help"')
     assert seen == ["s1"]
+
+
+def test_a_second_start_tells_the_game_runs() -> None:
+    tracker, _ = tracked()
+    tracker.sent("s1", "start")
+    feed(tracker, "[Fk] La partie est déjà commencée.")
+    state = tracker.state("s1", None)
+    assert (state.phase, state.pending) == (FkPhase.STARTED, None)

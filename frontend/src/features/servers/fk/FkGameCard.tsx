@@ -148,7 +148,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             <Play />
             Lancer
           </Button>
-          <Button type="button" variant="outline" disabled={busy || Boolean(pending) || live.phase !== "started"} onClick={() => { act("pause"); }}>
+          <Button type="button" variant="outline" disabled={busy || (live.pending === "start" ? false : Boolean(pending) || live.phase !== "started")} onClick={() => { act("pause"); }}>
             <Pause />
             Pause
           </Button>

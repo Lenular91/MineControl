@@ -19,6 +19,7 @@ line), so rules saved while the server was stopped can be sent then.
 import queue
 import re
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -31,6 +32,7 @@ import yaml
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.file_browser import locate
 from minecontrol.services.fk_commands import GameAction
+from minecontrol.services.fk_watch import Sample
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
@@ -43,6 +45,30 @@ _BASE_ISSUED = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _READY = re.compile(r"Done \([0-9.,]+s\)!")
+_LINE = r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): "
+# A rule typed in game; kept once the next line is the plugin's answer.
+_RULE_TYPED = re.compile(
+    _LINE
+    + r"[a-zA-Z0-9_]{3,16} issued server command: /fk rules ([a-zA-Z]{1,32}) ([a-zA-Z0-9]{1,8})$",
+    re.ASCII,
+)
+_PLUGIN_ANSWER = re.compile(_LINE + r"\[Fk\] ")
+_CHEST_CREATED = re.compile(
+    _LINE + r"\[Fk\] (?:Un nouveau coffre à crocheter a été créé : (.{1,32}) à la position"
+    r"|A new hookable chest has been placed: (.{1,32}) at)"
+    r" x:(-?\d{1,8}) y:(-?\d{1,4}) z:(-?\d{1,8})$"
+)
+_CHEST_DETAILS = re.compile(
+    r"^(?:Il sera crochetable à partir du jour|It will be hookable at day) (\d{1,4})\. "
+    r"(?:La durée de crochetage est de|The hooking duration is) (\d{1,6}) (\w{1,12})\.$"
+)
+_UNITS = {"seconde": 1, "second": 1, "minute": 60, "heure": 3600, "hour": 3600}
+# The plugin forgets a lock chest at once but rewrites save.yml later.
+_CHEST_REMOVED = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): \[Fk\] "
+    r"(?:Le coffre à crocheter (.{1,32}) a été supprimé"
+    r"|The hookable chest (.{1,32}) has been removed)\.$"
+)
 
 _DAY = re.compile(
     r"(?:\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): )?"
@@ -68,6 +94,7 @@ _LINES = {
     "La partie reprend.": FkPhase.STARTED,
     "La partie n'est pas en pause.": FkPhase.STARTED,
     "La partie n'a pas encore commencé.": FkPhase.WAITING,
+    "La partie est déjà commencée.": FkPhase.STARTED,
 }
 _SAVED_STATES = {
     "BEFORE_STARTING": FkPhase.WAITING,
@@ -76,6 +103,13 @@ _SAVED_STATES = {
     "PAUSE": FkPhase.PAUSED,
 }
 _PLAYING = (FkPhase.STARTED, FkPhase.PAUSED)
+# How long a sent action may lock the controls without an answer. A stop is only
+# confirmed by the plugin's next save, which can come a minute later.
+_PATIENCE = {
+    "pause": timedelta(seconds=10),
+    "resume": timedelta(seconds=10),
+    "stop": timedelta(minutes=2),
+}
 
 
 @dataclass(frozen=True)
@@ -294,6 +328,12 @@ class FkTracker:
         self._events: dict[str, _Event] = {}
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
+        self._samples: dict[str, Sample] = {}
+        self._removed: dict[str, dict[str, float]] = {}
+        self._typed: dict[str, tuple[str, str]] = {}
+        self._creating: dict[str, tuple[str, int, int, int]] = {}
+        self._added: dict[str, dict[str, tuple[str, int, int, int, int, int, float]]] = {}
+        self.on_rule: Callable[[str, str, str], None] | None = None
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
@@ -304,6 +344,69 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
+            self._samples.pop(server_id, None)
+            self._removed.pop(server_id, None)
+            self._typed.pop(server_id, None)
+            self._creating.pop(server_id, None)
+            self._added.pop(server_id, None)
+
+    def sample(self, sid: str, names: list[str]) -> tuple[Sample, bool]:
+        """Share a short observation across clients, independently of chest reads."""
+        with self._lock:
+            current = self._samples.get(sid)
+            if current is not None and time.monotonic() - current.started < 2:
+                return current, False
+            sample = self._samples[sid] = Sample(names)
+            return sample, True
+
+    def removed(self, server_id: str) -> dict[str, float]:
+        """Lock chest names (casefolded) removed in game, with the wall-clock time."""
+        with self._lock:
+            return dict(self._removed.get(server_id, {}))
+
+    def added(self, server_id: str) -> list[tuple[str, int, int, int, int, int, float]]:
+        """Lock chests created in game: name, x, y, z, day, seconds, wall-clock time."""
+        with self._lock:
+            return list(self._added.get(server_id, {}).values())
+
+    def _follow_up(self, server_id: str, message: str) -> None:
+        """A typed rule or a new chest is told on the line after it."""
+        with self._lock:
+            if server_id not in self._runs:
+                return
+            typed = self._typed.pop(server_id, None)
+            creating = self._creating.pop(server_id, None)
+            if creating and (details := _CHEST_DETAILS.fullmatch(message)):
+                unit = next(
+                    (n for word, n in _UNITS.items() if details[3].casefold().startswith(word)), 0
+                )
+                if unit:
+                    name, x, y, z = creating
+                    added = self._added.setdefault(server_id, {})
+                    added[f"{x}-{y}-{z}"] = (
+                        name,
+                        x,
+                        y,
+                        z,
+                        int(details[1]),
+                        int(details[2]) * unit,
+                        time.time(),
+                    )
+                    self._removed.get(server_id, {}).pop(name.casefold(), None)
+                    while len(added) > 256:
+                        del added[next(iter(added))]
+            if gone := _RULE_TYPED.fullmatch(message):
+                self._typed[server_id] = (gone[1], gone[2])
+            elif made := _CHEST_CREATED.fullmatch(message):
+                self._creating[server_id] = (
+                    made[1] or made[2],
+                    int(made[3]),
+                    int(made[4]),
+                    int(made[5]),
+                )
+            callback = self.on_rule
+        if typed and callback and _PLUGIN_ANSWER.match(message):
+            callback(server_id, *typed)
 
     def run(self, server_id: str) -> object | None:
         with self._lock:
@@ -328,11 +431,25 @@ class FkTracker:
     def line(self, server_id: str, text: str) -> None:
         with self._lock:
             waiter = self._waiters.get(server_id)
+            sample = self._samples.get(server_id)
+        if sample is not None and "has the following entity data:" in text:
+            sample.feed(_ANSI.sub("", text).strip())
         if waiter is not None and (reply := waiter[0](text)) is not None:
             with self._lock:
                 if self._waiters.get(server_id) is waiter:
                     del self._waiters[server_id]
             waiter[1].put(reply)
+            return
+        self._follow_up(server_id, _CODES.sub("", _ANSI.sub("", text)).strip())
+        if "[Fk]" in text and (
+            gone := _CHEST_REMOVED.fullmatch(_CODES.sub("", _ANSI.sub("", text)).strip())
+        ):
+            with self._lock:
+                if server_id in self._runs:
+                    removed = self._removed.setdefault(server_id, {})
+                    removed[(gone[1] or gone[2]).casefold()] = time.time()
+                    while len(removed) > 256:
+                        del removed[next(iter(removed))]
             return
         if "issued server command:" in text:
             match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
@@ -371,6 +488,11 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)
+            self._samples.pop(server_id, None)
+            self._removed.pop(server_id, None)
+            self._typed.pop(server_id, None)
+            self._creating.pop(server_id, None)
+            self._added.pop(server_id, None)
 
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:
@@ -380,8 +502,8 @@ class FkTracker:
                 action, at = waiting
                 # A pause/resume normally answers immediately. A lost answer
                 # must permit a retry, but can never count as confirmation.
-                if (saved and saved.at > at) or (
-                    action in ("resume", "pause") and self._clock() - at >= timedelta(seconds=10)
+                if (saved and saved.at > at) or self._clock() - at >= _PATIENCE.get(
+                    action, timedelta.max
                 ):
                     self._pending.pop(server_id, None)
                     waiting = None

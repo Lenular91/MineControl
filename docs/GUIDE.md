@@ -399,8 +399,11 @@ Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.
 4. Choisissez une case, une quantité, puis un objet dans le sélecteur (recherche
    et catégories), ou glissez l’objet sur une case. Un clic droit vide une case.
    Cliquez sur **Enregistrer**. Si le coffre a changé en jeu depuis
-   l’ouverture, rien n’est écrit : utilisez **Relire**. Les objets enchantés,
+   l’ouverture, MineControl refuse la modification. Les objets enchantés,
    renommés ou personnalisés sont protégés et restent tels quels.
+   Après l’envoi, MineControl relit les 27 cases et vérifie leur contenu.
+   Si la vérification échoue, certaines cases ont pu être modifiées.
+   Cliquez sur **Relire** avant de corriger les cases concernées.
 
 Les noms et les icônes des objets viennent du client Minecraft installé sur ce
 PC (launcher officiel ou Modrinth), dans la même version que le serveur.
@@ -409,6 +412,28 @@ de l’objet, par exemple `golden_apple`.
 
 MineControl ne crée pas de coffre admin dans une base. L’exclusion de ce
 coffre du calcul de la salle des coffres n’est pas garantie.
+
+### Suivre les joueurs et les rejoindre
+
+Ouvrez **En jeu**. Pendant une partie en cours ou en pause, le serveur ouvre
+directement ce panneau quand vous revenez dans Fallen Kingdom.
+La liste affiche les joueurs connectés et leur équipe enregistrée. Choisissez
+une équipe dans le filtre pour isoler ses membres.
+
+- **Rejoindre** demande au serveur de téléporter le maître du jeu vers le
+  joueur choisi. Les deux comptes doivent être connectés. Cette action est
+  disponible même sans le suivi des positions.
+- **Suivre en direct** interroge Minecraft toutes les trois secondes sur
+  Java 1.16 et plus récent. Les coordonnées sont visibles dans la console
+  et les journaux du serveur. Pensez-y avant de partager votre écran.
+- Sur la carte du monde principal, cliquez sur un joueur ou sur le viseur
+  à côté de son nom pour centrer la vue. La carte montre le dernier terrain
+  enregistré. Les joueurs du Nether et de l’End restent dans la liste avec
+  leur dimension. Une position absente ou illisible ne produit aucun point.
+- Cliquez sur un coffre pour l’ouvrir ou sur **Coffres** pour accéder à sa
+  fiche dans **Événements**. Les annonces restent accessibles sous la carte.
+- **Arrêter le suivi** retire les repères. Quitter **En jeu** arrête aussi
+  les demandes de positions de ce panneau.
 
 ### ATH et annonces
 
@@ -419,41 +444,12 @@ jour et l’heure, l’équipe, les éliminations et morts, la distance et la
 direction de la base, puis les quatre étapes du calendrier. Contrôlez le
 résultat dans Minecraft avant de quitter l’éditeur.
 
-Dans **Événements**, choisissez la couleur du préfixe et envoyez une annonce
+Dans **En jeu** ou **Événements**, choisissez la couleur du préfixe et envoyez une annonce
 au chat de tous les joueurs. Pour annoncer automatiquement les étapes,
 enregistrez les jours dans **Règles** puis cochez **Annoncer les étapes du
 calendrier** à chaque démarrage du serveur. L’annonce dépend du jour observé
 et des règles enregistrées. Une commande de règle refusée par le plugin
 peut créer un écart avec ce calendrier. Vérifiez les réponses en console.
-
-![Programmation d’un coffre et aperçu du chat sur une partie de démonstration](images/fk-events.png)
-
-### Animer une partie avec un coffre
-
-Sur Java 1.20.5 ou plus récent, une fois la partie confirmée en cours,
-ouvrez **Événements**. Un seul coffre peut être programmé à la fois.
-
-1. Écrivez le message de départ. Par exemple, réglez la révélation à
-   2 minutes, l’apparition à 3 minutes et le verrou à 60 secondes.
-2. Choisissez un point du plan ou **Point équitable**. Les distances sont
-   horizontales et mesurées depuis les centres. Vérifiez le relief, les
-   bâtiments et les accès. Laissez Y vide pour viser la surface ou indiquez
-   la hauteur de l’espace libre juste au-dessus du sol.
-3. Choisissez jusqu’à neuf piles et leurs quantités. Cliquez sur
-   **Programmer et annoncer**. Les deux premiers délais partent ensemble.
-   L’annonce initiale contient les délais. Les coordonnées suivent à
-   l’échéance prévue. Évitez de les écrire dans le premier message.
-4. Approchez-vous de la zone pour qu’elle reste chargée. La représentation
-   du coffre ne contient rien. Sa détection démarre le verrou. Le vrai
-   coffre et son contenu sont créés ensemble à la fin, si le point est
-   encore disponible. La commande conserve les blocs déjà présents.
-   Vérifiez la pose en jeu si l’interface indique seulement « envoyée ».
-
-Une pause confirmée suspend la minuterie. **Annuler le coffre** interrompt
-l’événement en cours. Un arrêt de partie ou de serveur met fin au suivi.
-Une zone inaccessible peut faire échouer la pose après trois minutes
-d’attente supplémentaires. Après une coupure ou un déchargement du secteur,
-un affichage décoratif sans butin peut rester sur la carte.
 
 ### Lancer et rejouer
 
