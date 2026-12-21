@@ -287,8 +287,9 @@ suivantes décrivent le format prévu par leurs auteurs.
    la capacité, retirez les équipes en trop avant d’installer la carte.
 2. Dans **Équipes**, donnez un nom et une couleur à chaque équipe puis
    utilisez **Ajouter une équipe**. Vous pouvez aussi créer un ensemble
-   vide avec les noms par défaut. Indiquez votre pseudo de maître du jeu,
-   hors équipe, et enregistrez. MineControl transmet les commandes à
+   vide avec les noms par défaut. Indiquez votre pseudo de maître du jeu
+   et enregistrez. Il peut aussi jouer : ajoutez-le à la main dans une
+   équipe, le tirage au sort le laisse de côté. MineControl transmet les commandes à
    FallenKingdom quand vous cliquez sur **Préparer**.
 3. Dans **Bases**, vérifiez les plateformes reconnues. **Utiliser les
    bases** enregistre les centres et les rayons proposés. Sélectionnez une

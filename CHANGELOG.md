@@ -98,6 +98,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- A rule typed in game is kept only when the plugin answers for that rule:
+  an unrelated plugin message no longer counts as a confirmation.
+- A lock chest removed then made again elsewhere with the same name shows
+  once, at its new place, before the plugin saves.
 - Fallen Kingdom changes made in game reach the app without waiting for the
   plugin's 5-minute save: a rule typed with `/fk rules` and accepted by the
   plugin updates the app's value and a new lock chest is listed at once.

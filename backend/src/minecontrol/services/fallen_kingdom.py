@@ -934,18 +934,24 @@ class FallenKingdom:
         return self._listed(sid)
 
     def _listed(self, sid: str) -> list[fk_chests.LockedChest]:
-        """The saved chests, with those created or removed in game since the last save."""
+        """The saved chests, with those created or removed in game since the last save.
+
+        A removal hides the saved chests of that name; the tracker already forgot
+        the chests made in game before it, so one made again after it stays."""
         directory = self.layout.server_dir(sid)
-        chests = fk_chests.load_chests(directory)
         removed = self.tracker.removed(sid)
         saved = fk_chests.saved_at(directory)
+        chests = [
+            c
+            for c in fk_chests.load_chests(directory)
+            if removed.get(c.name.casefold(), saved) <= saved
+        ]
         known = {c.key for c in chests}
-        chests += [
+        return chests + [
             fk_chests.LockedChest(f"{x}-{y}-{z}", x, y, z, day, seconds, name, "LOCKED")
             for name, x, y, z, day, seconds, at in self.tracker.added(sid)
             if at > saved and f"{x}-{y}-{z}" not in known
         ]
-        return [c for c in chests if removed.get(c.name.casefold(), saved) <= saved]
 
     # ------------------------------------------------------------ lock chests
 
