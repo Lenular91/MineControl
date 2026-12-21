@@ -83,6 +83,14 @@ def load_chests(directory: Path) -> list[LockedChest]:
         return []
 
 
+def saved_at(directory: Path) -> float:
+    """When the plugin last wrote its save, 0 when unknown."""
+    try:
+        return locate(directory, FK_SAVE).stat().st_mtime
+    except (OSError, RuleViolationError, ValueError):
+        return 0.0
+
+
 # --------------------------------------------------------------- chest content
 
 SLOTS = 27

@@ -884,7 +884,17 @@ class FallenKingdom:
     def chests(self, sid: str) -> list[fk_chests.LockedChest]:
         with self.database.session() as session:
             self._game(session, sid)
-        return fk_chests.load_chests(self.layout.server_dir(sid))
+        return self._listed(sid)
+
+    def _listed(self, sid: str) -> list[fk_chests.LockedChest]:
+        """The saved chests, minus those removed in game since the last save."""
+        directory = self.layout.server_dir(sid)
+        chests = fk_chests.load_chests(directory)
+        removed = self.tracker.removed(sid)
+        if not removed:
+            return chests
+        saved = fk_chests.saved_at(directory)
+        return [c for c in chests if removed.get(c.name.casefold(), saved) <= saved]
 
     # ------------------------------------------------------------ lock chests
 
@@ -893,9 +903,7 @@ class FallenKingdom:
             game = self._game(session, sid)
             self._running(self.lifecycle(session), sid)
             version = game.server.minecraft_version
-        chest = next(
-            (c for c in fk_chests.load_chests(self.layout.server_dir(sid)) if c.key == key), None
-        )
+        chest = next((c for c in self._listed(sid) if c.key == key), None)
         if chest is None:
             raise NotFoundError("fk_chest_missing", "This lock chest is not in the plugin save.")
         if editing and not fk.supports_chest_edit(version):

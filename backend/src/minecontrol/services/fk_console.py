@@ -45,6 +45,12 @@ _BASE_ISSUED = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _READY = re.compile(r"Done \([0-9.,]+s\)!")
+# The plugin forgets a lock chest at once but rewrites save.yml later.
+_CHEST_REMOVED = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): \[Fk\] "
+    r"(?:Le coffre à crocheter (.{1,32}) a été supprimé"
+    r"|The hookable chest (.{1,32}) has been removed)\.$"
+)
 
 _DAY = re.compile(
     r"(?:\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): )?"
@@ -297,6 +303,7 @@ class FkTracker:
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
         self._samples: dict[str, Sample] = {}
+        self._removed: dict[str, dict[str, float]] = {}
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
@@ -308,6 +315,7 @@ class FkTracker:
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
             self._samples.pop(server_id, None)
+            self._removed.pop(server_id, None)
 
     def sample(self, sid: str, names: list[str]) -> tuple[Sample, bool]:
         """Share a short observation across clients, independently of chest reads."""
@@ -317,6 +325,11 @@ class FkTracker:
                 return current, False
             sample = self._samples[sid] = Sample(names)
             return sample, True
+
+    def removed(self, server_id: str) -> dict[str, float]:
+        """Lock chest names (casefolded) removed in game, with the wall-clock time."""
+        with self._lock:
+            return dict(self._removed.get(server_id, {}))
 
     def run(self, server_id: str) -> object | None:
         with self._lock:
@@ -349,6 +362,16 @@ class FkTracker:
                 if self._waiters.get(server_id) is waiter:
                     del self._waiters[server_id]
             waiter[1].put(reply)
+            return
+        if "[Fk]" in text and (
+            gone := _CHEST_REMOVED.fullmatch(_CODES.sub("", _ANSI.sub("", text)).strip())
+        ):
+            with self._lock:
+                if server_id in self._runs:
+                    removed = self._removed.setdefault(server_id, {})
+                    removed[(gone[1] or gone[2]).casefold()] = time.time()
+                    while len(removed) > 256:
+                        del removed[next(iter(removed))]
             return
         if "issued server command:" in text:
             match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
@@ -388,6 +411,7 @@ class FkTracker:
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)
             self._samples.pop(server_id, None)
+            self._removed.pop(server_id, None)
 
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:

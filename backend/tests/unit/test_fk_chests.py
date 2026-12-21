@@ -1,5 +1,6 @@
 """Lock chests read from the FallenKingdom save, without a running game."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -327,3 +328,47 @@ def test_chest_routes(client: TestClient, game: Game) -> None:
     assert client.put(url, json=opened.json()).status_code == 200
     assert client.post(url + "/tp").status_code == 204
     assert client.post(f"/api/v1/servers/{sid}/fk/chests/../open").status_code in (404, 422)
+
+
+REMOVED = "[21:27:05] [Server thread/INFO]: [Fk] Le coffre à crocheter CoffreJour2 a été supprimé."
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        REMOVED,
+        "\x1b[0;31m[21:27:05 INFO]: [Fk] \x1b[0;35m"
+        "Le coffre à crocheter CoffreJour2 a été supprimé.",
+        "[21:27:05 INFO]: [Fk] The hookable chest CoffreJour2 has been removed.",
+    ],
+)
+def test_a_removed_chest_disappears_before_the_plugin_saves(game: Game, line: str) -> None:
+    sid = _chest_server(game)
+    Chest(game)
+    game.service.tracker.line(sid, line)
+    assert game.service.chests(sid) == []
+    with pytest.raises(NotFoundError):
+        game.service.open_chest(sid, "0-134-45")
+
+
+def test_a_chat_message_does_not_hide_a_chest(game: Game) -> None:
+    sid = _chest_server(game)
+    game.service.tracker.line(sid, REMOVED.replace(": [Fk]", ": <Bob> [Fk]"))
+    assert game.service.chests(sid) == [FIRST]
+
+
+def test_the_rewritten_save_is_trusted_again(game: Game) -> None:
+    sid = _chest_server(game)
+    game.service.tracker.line(sid, REMOVED)
+    save = game.servers_dir / sid / "plugins" / "FallenKingdom" / "save.yml"
+    later = save.stat().st_mtime + 5
+    save.write_text(SAVE, encoding="utf-8")  # the same name placed again, then saved
+    os.utime(save, (later, later))
+    assert game.service.chests(sid) == [FIRST]
+
+
+def test_a_new_run_forgets_removals(game: Game) -> None:
+    sid = _chest_server(game)
+    game.service.tracker.line(sid, REMOVED)
+    game.service.tracker.begin(sid)
+    assert game.service.chests(sid) == [FIRST]
