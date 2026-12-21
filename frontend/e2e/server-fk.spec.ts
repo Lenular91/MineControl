@@ -96,6 +96,7 @@ interface State {
   refuse: Record<string, { status: number; code: string }>;
   chests?: { key: string; x: number; y: number; z: number; day: number; seconds: number; name: string; state: string }[];
   plugin?: Record<string, unknown>;
+  scans?: number;
 }
 
 const ITEMS = [
@@ -184,8 +185,9 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
         worlds: ["world","Désert","Arena"].map((name) => ({ name, nether: false, end: false, modified_at: "2026-12-19T13:00:00Z" })) } });
     }
     if (path === "fk/terrain" && state.sites) {
+      state.scans = (state.scans ?? 0) + 1;
       return route.fulfill({ json: {
-        token: "a".repeat(32), world: "world", x: -650, z: -650, size: 1300,
+        token: String(state.scans % 10).repeat(32), world: "world", x: -650, z: -650, size: 1300,
         png: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
         chunks: 300, skipped: 0, clipped: false, sites: state.sites,
         assigned: state.sites.length < state.teams.length ? [] : state.sites.slice(0, state.teams.length),
@@ -194,6 +196,11 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     }
     if (path === "fk/terrain/apply" && state.sites) {
       state.requests.push({ path, method: request.method(), body: request.postDataJSON() });
+      const stale = state.refuse["fk/terrain/apply"];
+      if (stale) {
+        delete state.refuse["fk/terrain/apply"];
+        return route.fulfill({ status: stale.status, json: { error: { code: stale.code, message: "x", details: [] } } });
+      }
       state.arena = { capacity: state.sites.length, x: 0, z: 0, side: 1300 };
       state.teams = state.teams.map((team,i) => ({ ...team, ...state.sites?.[i], manual: true }));
       return route.fulfill({ json: view(state) });
@@ -706,7 +713,7 @@ test("terrain preview, zoom, exact positions and guided placement", async ({ pag
   expect(state.teams[0]?.x).toBe(390);
   await apply.click();
   await expect(page.getByText("Centres enregistrés")).toBeVisible();
-  expect(last(state,"fk/terrain/apply")).toEqual({ token: "a".repeat(32) });
+  expect(last(state,"fk/terrain/apply")).toEqual({ token: "1".repeat(32) });
   expect(state.teams[0]).toMatchObject({ ...platforms[0], manual: true });
   await page.getByRole("button", { name: "Parcourir les bases" }).click();
   await expect(page.getByText(/Pose en jeu · 1\/2/)).toBeVisible();
@@ -855,4 +862,18 @@ test("rules show the plugin's own values and its other settings", async ({page})
   await expect(page.getByLabel("Jour du PvP")).toHaveAttribute("placeholder","?");
   await expect(page.getByRole("term").filter({hasText:"Préfixe du chat global"})).toBeVisible();
   await expect(page.getByText("Temps de capture")).toBeVisible();
+});
+
+test("a stale analysis is run again by itself before using the bases", async ({page}) => {
+  const state=await mockBackend(page,{running:false});
+  state.teams=fullTeams(); state.sites=platforms;
+  state.refuse["fk/terrain/apply"]={status:409,code:"fk_scan_changed"};
+  await open(page);
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await page.getByRole("button",{name:"Utiliser les 2 bases"}).click();
+  await expect.poll(() => state.scans).toBe(2);
+  await expect(page.getByRole("status").filter({hasText:"analyse a été relancée"})).toBeVisible();
+  await expect(page.getByText("Plan non enregistré")).toHaveCount(0);
+  await page.getByRole("button",{name:"Utiliser les 2 bases"}).click();
+  await expect.poll(() => last(state,"fk/terrain/apply")).toEqual({token:"2".repeat(32)});
 });

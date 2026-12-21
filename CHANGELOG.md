@@ -87,6 +87,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Fallen Kingdom no longer stops at « Plan non enregistré » when the world
+  or the teams changed since the terrain analysis: it runs the analysis again
+  and asks to check the bases before using them.
 - Connected players are counted again on servers before Minecraft 1.21.9
   running plugins that hide join messages, such as FallenKingdom. The game
   master is no longer reported offline while in game.
