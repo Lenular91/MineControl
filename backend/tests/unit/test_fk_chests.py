@@ -8,6 +8,7 @@ from test_fallen_kingdom import Game
 from test_fallen_kingdom import game as game  # fixture
 
 from minecontrol.db.models import Server
+from minecontrol.services import fk_commands
 from minecontrol.services.errors import ConflictError, NotFoundError
 from minecontrol.services.fk_chests import (
     ChestContent,
@@ -71,8 +72,9 @@ def test_unexpected_save_gives_no_chests(text: str) -> None:
     assert read_chests(text, "FK_a") == []
 
 
-def test_an_unknown_state_reads_as_locked() -> None:
-    assert read_chests(SAVE.replace("State: LOCKED", "State: ODD", 1), "FK_a")[0].state == "LOCKED"
+@pytest.mark.parametrize("state", ["State: ODD", ""])
+def test_an_unknown_state_stays_unknown(state: str) -> None:
+    assert read_chests(SAVE.replace("State: LOCKED", state, 1), "FK_a")[0].state == "UNKNOWN"
 
 
 def test_missing_save_gives_no_chests(tmp_path: Path) -> None:
@@ -192,9 +194,15 @@ class Chest:
     def __init__(self, game: Game) -> None:
         self.items = '[{Slot: 13b, count: 32, id: "minecraft:dark_oak_log"}]'
         self.replies = 0
+        self.accept = True
         game.reply = self
 
     def __call__(self, command: str) -> str | None:
+        if (
+            self.accept
+            and command == "item replace block 0 134 45 container.1 with minecraft:golden_apple 3"
+        ):
+            self.items = self.items[:-1] + ', {Slot: 1b, count: 3, id: "minecraft:golden_apple"}]'
         if command == "data get block 0 134 45 Items":
             self.replies += 1
             return P + LOG + self.items
@@ -213,6 +221,43 @@ def test_open_and_save_a_chest(game: Game) -> None:
     assert "item replace block 0 134 45 container.1 with minecraft:golden_apple 3" in game.sent
     assert chest.replies == 3  # open, check before writing, final read
     assert saved.token != opened.token
+    assert saved.slots == slots
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_ignored_or_partial_writes_require_a_new_read(game: Game, partial: bool) -> None:
+    sid = _chest_server(game)
+    chest = Chest(game)
+    chest.accept = partial
+    opened = game.service.open_chest(sid, "0-134-45")
+    opened.slots[1] = ChestSlot(item="golden_apple", amount=3)
+    opened.slots[2] = ChestSlot(item="diamond", amount=2)
+    with pytest.raises(ConflictError) as error:
+        game.service.save_chest(sid, "0-134-45", opened)
+    assert error.value.code == "fk_chest_unconfirmed"
+    game.sent.clear()
+    with pytest.raises(ConflictError):
+        game.service.save_chest(sid, "0-134-45", opened)
+    assert not game.sent
+    current = game.service.open_chest(sid, "0-134-45")
+    assert current.slots[1] == (opened.slots[1] if partial else None)
+    assert current.slots[2] is None
+
+
+def test_restarted_server_rejects_an_old_edit(game: Game) -> None:
+    sid = _chest_server(game)
+    Chest(game)
+    opened = game.service.open_chest(sid, "0-134-45")
+    game.run(sid)
+    opened.slots[13] = None
+    game.sent.clear()
+    with pytest.raises(ConflictError):
+        game.service.save_chest(sid, "0-134-45", opened)
+    assert not game.sent
+
+
+def test_negative_coordinates_target_the_middle_of_the_block() -> None:
+    assert fk_commands.teleport("Maitre", -10, 64, -1) == "minecraft:tp Maitre -9.5 65 -0.5"
 
 
 def test_a_chest_changed_in_game_is_not_overwritten(game: Game) -> None:

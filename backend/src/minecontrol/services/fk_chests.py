@@ -50,7 +50,7 @@ def _chest(key: object, entry: object, world: str) -> LockedChest | None:
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         return None
     state = str(entry.get("State"))
-    return LockedChest(key, x, y, z, day, seconds, name, state if state in _STATES else "LOCKED")
+    return LockedChest(key, x, y, z, day, seconds, name, state if state in _STATES else "UNKNOWN")
 
 
 def read_chests(text: str, world: str) -> list[LockedChest]:

@@ -267,6 +267,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   fk_chest_unreadable: "Le contenu de ce coffre n’a pas pu être lu.",
   fk_item_missing: "Icône indisponible pour cet objet.",
   fk_chest_changed: "Le contenu a changé. Rouvrez le coffre pour relire les objets.",
+  fk_chest_unconfirmed: "Le serveur n’a pas appliqué toutes les modifications. Cliquez sur Relire pour vérifier les cases avant de continuer.",
+  fk_chest_protected: "Les objets personnalisés ou enchantés doivent rester dans leur case.",
   fk_chest_missing: "Ce coffre n’existe plus : vérifiez-le en jeu ou dans la liste du plugin.",
   fk_needs_paper: "Un Fallen Kingdom tourne sur Paper.",
   fk_legacy_version: "Le combat ancien va avec Minecraft 1.8.8, et seulement lui.",

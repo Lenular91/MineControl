@@ -838,6 +838,27 @@ test("lock chests: listed, opened like in game, filled from the picker and visit
   await expect.poll(() => state.requests.some(r => r.path==="fk/chests/0-134-45/tp")).toBe(true);
 });
 
+test("a partial write keeps the draft visible and asks for a real reread", async ({page}) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  state.chests = [{ ...CHEST, state: "UNKNOWN" }];
+  state.refuse["fk/chests/0-134-45"] = {status: 409, code: "fk_chest_unconfirmed"};
+  await open(page);
+  await page.getByRole("button", {name: "Événements", exact: true}).click();
+  await expect(page.getByText("État inconnu", {exact: true})).toBeVisible();
+  await page.getByRole("button", {name: "Ouvrir CoffreJour2"}).click();
+  const dialog = page.getByRole("dialog", {name: "CoffreJour2"});
+  await dialog.getByRole("button", {name: "Case 2 : vide"}).click();
+  await dialog.getByRole("button", {name: "Pomme dorée"}).click();
+  await dialog.getByRole("button", {name: "Enregistrer", exact: true}).click();
+  await expect(dialog).toContainText("Cliquez sur Relire");
+  await expect(dialog).not.toContainText("Coffre enregistré en jeu");
+  await expect(dialog.getByRole("button", {name: "Case 2 : Pomme dorée ×1"})).toBeVisible();
+  await dialog.getByRole("button", {name: "Relire"}).click();
+  await expect(dialog.getByRole("button", {name: "Case 2 : vide"})).toBeVisible();
+});
+
 test("a chest far from every player suggests the teleport", async ({page}) => {
   const state=await mockBackend(page);
   state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];

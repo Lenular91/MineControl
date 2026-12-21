@@ -267,7 +267,7 @@ def supports_chest_edit(version: str) -> bool:
 
 def teleport(player: str, x: int, y: int, z: int) -> str:
     """Puts ``player`` on top of the block at x y z."""
-    return f"minecraft:tp {valid_player(player)} {x}.5 {y + 1} {z}.5"
+    return f"minecraft:tp {valid_player(player)} {x + 0.5} {y + 1} {z + 0.5}"
 
 
 def spread(player: str, x: int, z: int, version: str) -> list[str]:

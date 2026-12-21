@@ -216,7 +216,9 @@ class FallenKingdom:
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
-        self._opened: dict[str, dict[str, tuple[str, list[fk_chests.ChestSlot | None]]]] = {}
+        self._opened: dict[
+            str, dict[str, tuple[str, list[fk_chests.ChestSlot | None], object | None]]
+        ] = {}
         self.chest_timeout = 3.0
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
@@ -892,20 +894,23 @@ class FallenKingdom:
                 "fk_chest_unreadable", "The chest content was not understood."
             ) from exc
 
-    def _remember(self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None]) -> str:
+    def _remember(
+        self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None], run: object | None
+    ) -> str:
         token = secrets.token_hex(12)
         with self._lock:
             opened = self._opened.setdefault(sid, {})
-            opened[token] = (key, slots)
+            opened[token] = (key, slots, run)
             while len(opened) > 32:
                 del opened[next(iter(opened))]
         return token
 
     def open_chest(self, sid: str, key: str) -> fk_chests.ChestContent:
+        run = self.tracker.run(sid)
         chest = self._chest(sid, key, editing=True)
         with self._chest_turn(sid):
             slots = self._read_chest(sid, chest)
-        return fk_chests.ChestContent(token=self._remember(sid, key, slots), slots=slots)
+            return fk_chests.ChestContent(token=self._remember(sid, key, slots, run), slots=slots)
 
     def save_chest(
         self, sid: str, key: str, content: fk_chests.ChestContent
@@ -913,25 +918,38 @@ class FallenKingdom:
         """Writes the slots changed since ``open_chest``, unless the chest changed
         in game meanwhile."""
         chest = self._chest(sid, key, editing=True)
-        with self._lock:
-            known = self._opened.get(sid, {}).get(content.token)
-        if known is None or known[0] != key:
-            raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
         with self._chest_turn(sid):
+            with self._lock:
+                known = self._opened.get(sid, {}).get(content.token)
+            if known is None or known[0] != key or known[2] is not self.tracker.run(sid):
+                raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
             before = self._read_chest(sid, chest)
             if before != known[1]:
                 raise ConflictError("fk_chest_changed", "The chest changed in game: open it again.")
+            if any(
+                old != new and ((old and old.protected) or (new and new.protected))
+                for old, new in zip(before, content.slots, strict=True)
+            ):
+                raise ConflictError("fk_chest_protected", "A protected slot cannot be changed.")
             commands = fk_chests.write_commands(chest.x, chest.y, chest.z, before, content.slots)
+            # A sequence of console commands can partially succeed. Never replay
+            # the same edit, even if the final read times out.
+            with self._lock:
+                self._opened[sid].pop(content.token)
             if commands:
                 with self._lock, self.database.session() as session:
                     lifecycle = self.lifecycle(session)
                     self._running(lifecycle, sid)
+                    if self.tracker.run(sid) is not known[2]:
+                        raise ConflictError("fk_chest_changed", "The server restarted.")
                     for command in commands:
                         lifecycle.send_internal(sid, command)
             after = self._read_chest(sid, chest)
-        with self._lock:
-            self._opened.get(sid, {}).pop(content.token, None)
-        return fk_chests.ChestContent(token=self._remember(sid, key, after), slots=after)
+            if after != content.slots or self.tracker.run(sid) is not known[2]:
+                raise ConflictError("fk_chest_unconfirmed", "The chest differs after writing.")
+            return fk_chests.ChestContent(
+                token=self._remember(sid, key, after, known[2]), slots=after
+            )
 
     def chest_tp(self, sid: str, key: str) -> None:
         chest = self._chest(sid, key, editing=False)

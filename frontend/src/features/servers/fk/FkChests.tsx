@@ -13,7 +13,7 @@ import { FkMap } from "./FkMap";
 interface Props { server: ServerItem; view: FkView; dirty: boolean; terrain: TerrainQuery }
 interface Lock { day: number; seconds: number; name: string }
 
-const STATES: Record<string, string> = { UNLOCKED: "Crocheté", UNLOCKING: "En cours" };
+const STATES: Record<string, string> = { LOCKED: "Verrouillé", UNLOCKED: "Crocheté", UNLOCKING: "En cours", UNKNOWN: "État inconnu" };
 
 /** Lock chests: declared in game through the game master's chat link, then
  * read from the plugin's save to show them on the map and edit their items. */
@@ -57,7 +57,7 @@ function ChestRow({ server, view, chest, open }: { server: ServerItem; view: FkV
       <Button type="button" size="sm" variant="outline" aria-label={`Se téléporter à ${chest.name}`}
         disabled={!server.running || !view.game_master || tp.isPending} onClick={() => { tp.mutate(); }}><MapPin />Se téléporter</Button>
     </div>
-    {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">{view.game_master} est téléporté sur le coffre.</p>}
+    {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">Téléportation demandée pour {view.game_master}.</p>}
     {tp.error && <ErrorState title="Téléportation impossible" error={tp.error} />}
   </li>;
 }

@@ -55,7 +55,7 @@ export function FkChestDialog({ server, view, chest, onClose }: Props) {
 
   function place(item: string, index?: number) {
     const target = index ?? selected ?? slots.findIndex(slot => slot === null);
-    if (target < 0 || slots[target]?.protected) return;
+    if (busy || target < 0 || slots[target]?.protected) return;
     const stack = Math.min(MAX_AMOUNT, catalog.get(item)?.stack ?? 64);
     const count = Math.max(1, Math.min(stack, Math.trunc(Number(amount)) || 1));
     setSlots(current => current.map((slot, i) => i === target ? { item, amount: count, protected: false } : slot));
@@ -64,7 +64,7 @@ export function FkChestDialog({ server, view, chest, onClose }: Props) {
   }
 
   function clear(index: number) {
-    if (slots[index]?.protected) return;
+    if (busy || slots[index]?.protected) return;
     setSlots(current => current.map((slot, i) => i === index ? null : slot));
     save.reset();
   }
@@ -98,10 +98,10 @@ export function FkChestDialog({ server, view, chest, onClose }: Props) {
                 {save.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}Enregistrer
               </Button>
             </div>
-            {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">{view.game_master} est téléporté sur le coffre.</p>}
+            {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">Téléportation demandée pour {view.game_master}.</p>}
             {tp.error && <ErrorState title="Téléportation impossible" error={tp.error} />}
             {open.error && <ErrorState title="Coffre illisible" error={open.error} />}
-            {save.error && <ErrorState title="Coffre non enregistré" error={save.error} />}
+            {save.error && <ErrorState title="Enregistrement non confirmé" error={save.error} />}
             {save.isSuccess && !changed && <p role="status" className="text-xs text-success">Coffre enregistré en jeu.</p>}
 
             {loaded ? <ChestGrid slots={slots} version={version} name={name} selected={selected}
