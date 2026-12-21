@@ -85,6 +85,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Automatic backups now report completion after pruning older copies, so
+  the first refresh already reflects the retention limit.
+
 - Fallen Kingdom separates commands from plugin confirmations. Pause and
   resume follow the observed phase. An offline server shows history only.
   A restart during the pre-game backup cancels the launch.

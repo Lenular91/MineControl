@@ -434,9 +434,11 @@ class BackupManager:
                     backup = self._archive(request, cancel)
                 finally:
                     request.saver.resume(server_id)
-            self._update(server_id, phase=BackupPhase.DONE, backup_id=backup.id)
+            # DONE releases the reservation and stops fast polling in the UI.
+            # Publish it only after the retention transaction has completed.
             if request.keep is not None:
                 self._prune(server_id, request.keep)
+            self._update(server_id, phase=BackupPhase.DONE, backup_id=backup.id)
         except BackupCancelledError:
             self._finish(request, BackupPhase.CANCELLED, None, None)
         except ServiceError as exc:
