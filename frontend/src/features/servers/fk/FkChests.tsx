@@ -1,24 +1,65 @@
 import { useMutation } from "@tanstack/react-query";
-import { PackageOpen } from "lucide-react";
+import { MapPin, PackageOpen } from "lucide-react";
 import { useState } from "react";
 import { sendJson } from "@/api/client";
-import type { FkView, ServerItem } from "@/api/queries";
+import { useFkChests, useFkChestTp, type FkChest, type FkView, type ServerItem, type TerrainQuery } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FkChestDialog } from "./FkChestDialog";
+import { FkMap } from "./FkMap";
 
-interface Props { server: ServerItem; view: FkView; dirty: boolean }
+interface Props { server: ServerItem; view: FkView; dirty: boolean; terrain: TerrainQuery }
 interface Lock { day: number; seconds: number; name: string }
 
-/** Lock chests: declare one in game through the game master's chat link. */
-export function FkChests({ server, view, dirty }: Props) {
+const STATES: Record<string, string> = { UNLOCKED: "Crocheté", UNLOCKING: "En cours" };
+
+/** Lock chests: declared in game through the game master's chat link, then
+ * read from the plugin's save to show them on the map and edit their items. */
+export function FkChests({ server, view, dirty, terrain }: Props) {
   const path = `/api/v1/servers/${server.id}/fk` as const;
   const canSend = server.running && !!view.game_master && !dirty;
+  const chests = useFkChests(server);
+  const [opened, setOpened] = useState<string | null>(null);
+  const list = chests.data ?? [];
+  const current = list.find(chest => chest.key === opened);
   return <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-sm">
     <h3 className="flex items-center gap-2 font-semibold"><PackageOpen size={18} className="text-primary" />Coffres à crocheter</h3>
     {!canSend && <p className="text-xs text-muted-foreground">Enregistrez le maître du jeu dans Équipes et connectez-le au serveur pour envoyer des commandes.</p>}
     <LockForm path={path} canSend={canSend} />
+    <div className="grid gap-4 @min-[48rem]/fk:grid-cols-2">
+      <FkMap terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
+        markers={list.map(chest => ({ key: chest.key, x: chest.x, z: chest.z, label: chest.name }))} pick={setOpened} />
+      <div className="min-w-0 space-y-2">
+        <h4 className="font-medium">Coffres déclarés</h4>
+        {chests.isPending ? <p className="text-muted-foreground">Lecture de la sauvegarde du plugin…</p>
+          : chests.isError ? <ErrorState title="Liste indisponible" error={chests.error} />
+          : list.length === 0 ? <p className="text-muted-foreground">Aucun coffre pour l’instant. Le plugin enregistre les nouveaux coffres quelques instants après leur création.</p>
+          : <ul className="space-y-2">{list.map(chest =>
+            <ChestRow key={chest.key} server={server} view={view} chest={chest} open={() => { setOpened(chest.key); }} />)}</ul>}
+      </div>
+    </div>
+    {current && <FkChestDialog server={server} view={view} chest={current} onClose={() => { setOpened(null); }} />}
   </section>;
+}
+
+function ChestRow({ server, view, chest, open }: { server: ServerItem; view: FkView; chest: FkChest; open: () => void }) {
+  const tp = useFkChestTp(server.id, chest.key);
+  const state = STATES[chest.state];
+  return <li className="space-y-2 rounded-lg border p-3">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 flex-1 font-mono text-xs wrap-anywhere">{chest.name} · jour {chest.day} · {chest.seconds} s · {chest.x} {chest.y} {chest.z}</span>
+      {state && <Badge variant="outline">{state}</Badge>}
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" size="sm" aria-label={`Ouvrir ${chest.name}`} onClick={open}><PackageOpen />Ouvrir</Button>
+      <Button type="button" size="sm" variant="outline" aria-label={`Se téléporter à ${chest.name}`}
+        disabled={!server.running || !view.game_master || tp.isPending} onClick={() => { tp.mutate(); }}><MapPin />Se téléporter</Button>
+    </div>
+    {tp.isSuccess && <p role="status" className="text-xs text-muted-foreground">{view.game_master} est téléporté sur le coffre.</p>}
+    {tp.error && <ErrorState title="Téléportation impossible" error={tp.error} />}
+  </li>;
 }
 
 function LockForm({ path, canSend }: { path: `/api/${string}`; canSend: boolean }) {

@@ -153,3 +153,43 @@ export function useFkTour(serverId: string) {
       : sendJson<unknown>("POST", fkPath(serverId, "/tour"), { world }),
   );
 }
+
+export type FkChest = components["schemas"]["LockedChest"];
+export type FkChestContent = components["schemas"]["ChestContent"];
+export type FkChestSlot = components["schemas"]["ChestSlot"];
+export type FkItem = components["schemas"]["ItemInfo"];
+
+/** Lock chests read from the plugin's save, which it rewrites while it runs. */
+export function useFkChests(server: ServerItem) {
+  return useQuery({
+    queryKey: ["fk-chests", server.id],
+    queryFn: ({ signal }) => getJson<FkChest[]>(fkPath(server.id, "/chests"), signal),
+    refetchInterval: server.running ? 5_000 : false,
+  });
+}
+
+/** Items of the Minecraft client installed on this PC; empty without it. */
+export function useFkItems(version: string) {
+  return useQuery({
+    queryKey: ["fk-items", version],
+    queryFn: ({ signal }) => getJson<FkItem[]>(`/api/v1/fk/items?${new URLSearchParams({ version }).toString()}`, signal),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function fkItemIcon(version: string, item: string) {
+  return `/api/v1/fk/items/${encodeURIComponent(version)}/${item}.png`;
+}
+
+export function useFkChestOpen(serverId: string, key: string) {
+  return useMutation({ mutationFn: () => sendJson<FkChestContent>("POST", fkPath(serverId, `/chests/${key}/open`)) });
+}
+
+export function useFkChestSave(serverId: string, key: string) {
+  return useMutation({ mutationFn: (content: FkChestContent) => sendJson<FkChestContent>("PUT", fkPath(serverId, `/chests/${key}`), content) });
+}
+
+export function useFkChestTp(serverId: string, key: string) {
+  return useMutation({ mutationFn: () => sendJson("POST", fkPath(serverId, `/chests/${key}/tp`)) });
+}

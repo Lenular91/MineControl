@@ -94,6 +94,22 @@ interface State {
   launchError: string | null;
   requests: { method: string; path: string; body: unknown }[];
   refuse: Record<string, { status: number; code: string }>;
+  chests?: { key: string; x: number; y: number; z: number; day: number; seconds: number; name: string; state: string }[];
+  plugin?: Record<string, unknown>;
+}
+
+const ITEMS = [
+  { id: "dark_oak_log", name: "Bûche de chêne noir", category: "construction", stack: 64 },
+  { id: "golden_apple", name: "Pomme dorée", category: "nourriture", stack: 64 },
+  { id: "diamond_sword", name: "Épée en diamant", category: "combat", stack: 1 },
+];
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function chestContent(slots: unknown[] = []) {
+  const all: unknown[] = Array<unknown>(27).fill(null);
+  all[13] = { item: "dark_oak_log", amount: 32, protected: false };
+  slots.forEach((slot, i) => { if (slot) all[i] = slot; });
+  return { token: "b".repeat(24), slots: all };
 }
 
 function side(players: number) {
@@ -121,6 +137,7 @@ function view(state: State) {
     launching: false,
     launch_error: state.launchError,
     rule_specs: RULE_SPECS,
+    plugin_rules: state.plugin ?? null,
     colors: ["rouge", "bleu", "vert", "jaune", "violet", "orange", "cyan", "rose"],
   };
 }
@@ -208,6 +225,10 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
     if (path === "fk/locks") return route.fulfill({status:204});
+    if (path === "fk/chests") return route.fulfill({ json: state.chests ?? [] });
+    if (path.endsWith("/open")) return route.fulfill({ json: chestContent() });
+    if (path.endsWith("/tp")) return route.fulfill({ status: 204 });
+    if (path.startsWith("fk/chests/")) return route.fulfill({ json: { ...chestContent((body as { slots: unknown[] }).slots), token: "c".repeat(24) } });
     if (path === "fk/teams/split") {
       const sizes = (body as { sizes: number[] }).sizes;
       const radius = 0.3 * side(state.expected);
@@ -252,6 +273,9 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     }
     return route.fulfill({ json: view(state) });
   });
+  await page.route("**/api/v1/fk/items?*", (route) => route.fulfill({ json: ITEMS }));
+  await page.route("**/api/v1/fk/items/*/*.png", (route) =>
+    route.fulfill({ contentType: "image/png", body: Buffer.from(PIXEL, "base64") }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
   });
@@ -781,4 +805,54 @@ test("detected sites can be exchanged and a custom radius stays visible", async 
   await page.getByRole("button",{name:"Bases",exact:true}).click();
   await expect(site).toHaveValue("1");
   await expect(radius).toHaveValue("15");
+});
+
+const CHEST = { key: "0-134-45", x: 0, y: 134, z: 45, day: 2, seconds: 30, name: "CoffreJour2", state: "LOCKED" };
+
+test("lock chests: listed, opened like in game, filled from the picker and visited", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await expect(page.getByText("CoffreJour2 · jour 2 · 30 s · 0 134 45")).toBeVisible();
+  await page.getByRole("button",{name:"Ouvrir CoffreJour2"}).click();
+  const dialog=page.getByRole("dialog",{name:"CoffreJour2"});
+  await expect(dialog.locator("[data-chest-slot]")).toHaveCount(27);
+  await expect(dialog.getByRole("button",{name:"Case 14 : Bûche de chêne noir ×32"}).locator("img"))
+    .toHaveAttribute("src","/api/v1/fk/items/26.3/dark_oak_log.png");
+  await dialog.getByRole("button",{name:"Case 2 : vide"}).click();
+  await dialog.getByLabel("Quantité").fill("3");
+  await dialog.getByRole("button",{name:"Pomme dorée"}).click();
+  await expect(dialog.getByRole("button",{name:"Case 2 : Pomme dorée ×3"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  await expect.poll(() => (last(state,"fk/chests/0-134-45") as {slots:unknown[]} | undefined)?.slots[1])
+    .toEqual({item:"golden_apple",amount:3,protected:false});
+  await dialog.getByRole("button",{name:"Se téléporter"}).click();
+  await expect.poll(() => state.requests.some(r => r.path==="fk/chests/0-134-45/tp")).toBe(true);
+});
+
+test("a chest far from every player suggests the teleport", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];
+  state.refuse["fk/chests/0-134-45/open"]={status:409,code:"fk_chest_unloaded"};
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await page.getByRole("button",{name:"Ouvrir CoffreJour2"}).click();
+  await expect(page.getByRole("dialog",{name:"CoffreJour2"})).toContainText("Se téléporter");
+  await expect(page.getByRole("dialog",{name:"CoffreJour2"})).toContainText("zone est déchargée");
+});
+
+test("rules show the plugin's own values and its other settings", async ({page}) => {
+  const state=await mockBackend(page);
+  state.plugin={endCap:1,friendlyFire:true,globalChatPrefix:"!",allowedBlocks:["TORCH"],disabledPotions:["STRONG_POISON"],
+    chestsRoom:{captureTime:60,coreHealth:500,regeneration:20,regenerationPerAlly:10,offset:2,enabled:true}};
+  await open(page);
+  await page.getByRole("button",{name:"Règles",exact:true}).click();
+  await expect(page.getByLabel("Jour d'ouverture de l'End")).toHaveAttribute("placeholder","1");
+  await expect(page.getByText("Plugin",{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel("Tir ami").locator("option").first()).toHaveText("Oui (valeur du plugin)");
+  await expect(page.getByText("valeur du plugin").first()).toBeVisible();
+  await expect(page.getByLabel("Jour du PvP")).toHaveAttribute("placeholder","?");
+  await expect(page.getByRole("term").filter({hasText:"Préfixe du chat global"})).toBeVisible();
+  await expect(page.getByText("Temps de capture")).toBeVisible();
 });

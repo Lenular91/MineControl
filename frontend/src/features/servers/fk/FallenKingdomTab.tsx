@@ -174,7 +174,7 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
         <FkBasesCard terrain={terrain} server={server} view={view} draft={draft} underway={underway} />
       </fieldset>
       <fieldset hidden={section !== 4} disabled={locked} className="min-w-0 space-y-3">
-        <FkChests server={server} view={view} dirty={dirty || save.isPending} />
+        <FkChests server={server} view={view} terrain={terrain} dirty={dirty || save.isPending} />
         <FkEvents server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
       </fieldset>
       <fieldset hidden={section !== 3} disabled={locked} className="min-w-0">
