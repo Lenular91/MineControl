@@ -170,6 +170,30 @@ def test_a_running_server_is_backed_up_at_each_interval(world: World) -> None:
     assert len(list(folder.glob("*.zip"))) == 3
 
 
+def test_retention_finishes_before_the_job_is_published_as_done(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sid = world.server()
+    _schedule(world, sid, interval_hours=1, keep=2)
+    _start(world, sid)
+    manager = _backups(world)
+    prune = manager._prune
+    observed: list[bool] = []
+
+    def inspect(server_id: str, keep: int) -> None:
+        job = manager.job(server_id)
+        assert job is not None
+        observed.append(job.finished)
+        prune(server_id, keep)
+
+    monkeypatch.setattr(manager, "_prune", inspect)
+    clock = Clock()
+    clock.advance(hours=2)
+    assert _scheduler(world, clock).tick() == [sid]
+    _wait(world, sid)
+    assert observed == [False]
+
+
 def test_a_failed_attempt_waits_before_trying_again(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

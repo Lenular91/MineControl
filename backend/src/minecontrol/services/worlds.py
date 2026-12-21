@@ -1,9 +1,12 @@
 """World management within a server. Creating a world never changes level-name."""
 
 import os
+import re
 import shutil
 import stat
 import tempfile
+import uuid
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,14 +25,16 @@ from minecontrol.db.models import (
     ServerSoftware,
     WorldPregen,
 )
+from minecontrol.services import fk_catalog
 from minecontrol.services.backup_archive import EXCLUDED_TOP, check_free_space
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link, locate
 from minecontrol.services.file_manager import PROTECTED_FILES, UPLOADS_DIR, FileManager
-from minecontrol.services.fk_maps import switch_world
+from minecontrol.services.fk_maps import MAP_CAPACITY, switch_world
 from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.map_export import TERRAIN
 from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
     read_properties,
@@ -188,7 +193,7 @@ def _unreadable(error: OSError) -> Never:
     raise ConflictError("world_unreadable", "Cannot read all files of this world.") from error
 
 
-def _duplicate(roots: dict[str, Path], staging: Path) -> None:
+def _duplicate(roots: dict[str, Path], staging: Path, *, terrain_only: bool = False) -> None:
     """A local copy includes player data, custom dimensions and datapacks. No links or locks."""
     files: list[tuple[Path, Path, int]] = []
     for key, root in roots.items():
@@ -205,6 +210,10 @@ def _duplicate(roots: dict[str, Path], staging: Path) -> None:
                 ):
                     continue
                 source = here / name
+                if terrain_only:
+                    relative = source.relative_to(root).as_posix()
+                    if relative != "level.dat" and not TERRAIN.fullmatch(relative):
+                        continue
                 info = source.stat(follow_symlinks=False)
                 if not stat.S_ISREG(info.st_mode):
                     raise ConflictError("world_unreadable", "Not a regular world file.")
@@ -309,6 +318,101 @@ class Worlds:
         uploads.mkdir(exist_ok=True)
         return uploads
 
+    def _original(self, sid: str, token: str) -> Path:
+        if not re.fullmatch("[0-9a-f]{32}", token):
+            raise _missing()
+        parent = locate(self.files.layout.backups_dir, sid)
+        parent.mkdir(exist_ok=True)
+        return locate(parent, f"{token}.world")
+
+    def _remember(self, server: Server, name: str, staging: Path) -> None:
+        game = server.fk_game
+        if not game:
+            return
+        token = uuid.uuid4().hex
+        path = self._original(server.id, token)
+        # Repack only the selected terrain. A ZIP can also contain executables,
+        # server settings or player information that must never enter the library.
+        files = [p for p in staging.rglob("*") if p.is_file()]
+        check_free_space(path.parent, sum(p.stat().st_size for p in files))
+        try:
+            with zipfile.ZipFile(
+                path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1
+            ) as archive:
+                for file in files:
+                    archive.write(file, file.relative_to(staging).as_posix())
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        game.originals = {**game.originals, name.casefold(): token}
+
+    def install_fk(self, sid: str, expected: str, key: str, confirm: str | None) -> str:
+        """Always publish a fresh folder. An original never replaces a live world."""
+        with self._change(sid) as (server, directory):
+            game = server.fk_game
+            if game is None:
+                raise NotFoundError("not_fallen_kingdom", "Not a Fallen Kingdom server.")
+            if _current(directory) != expected:
+                raise ConflictError("world_changed", "World changed.")
+            if self._pending(sid):
+                raise ConflictError("world_pregen_pending", "Finish pre-generation first.")
+            if key == "reference":
+                if expected.casefold() in game.originals:
+                    raise ConflictError("world_exists", "This world already has an original.")
+                with tempfile.TemporaryDirectory(
+                    dir=self.uploads(), ignore_cleanup_errors=True
+                ) as work:
+                    roots = _roots(directory, expected, paper=True)
+                    _duplicate(roots, Path(work), terrain_only=True)
+                    self._remember(server, expected, Path(work))
+                self._record(
+                    server, "world.reference", f"Terrain initial enregistré pour « {expected} »"
+                )
+                return expected
+            reset = key == "original"
+            if reset and (confirm or "").strip().casefold() != server.name.casefold():
+                raise RuleViolationError("confirmation_mismatch", "Confirm the server name.")
+            if not reset:
+                if key not in (*fk_catalog.FILES, "oldschool"):
+                    raise RuleViolationError("fk_map_download", "Unknown source.")
+                if MAP_CAPACITY[key] < max(game.target_teams or 2, len(game.teams)):
+                    raise ConflictError("fk_capacity", "Too few bases.")
+                if key == "oldschool" and tuple(
+                    int(v) for v in re.findall(r"\d+", server.minecraft_version)[:2]
+                ) < (26, 3):
+                    raise ConflictError("fk_map_version", "Minecraft 26.3 required.")
+            name = "FK_" + ("reset" if reset else key) + "_" + uuid.uuid4().hex[:8]
+            _available(directory, name)
+            with tempfile.TemporaryDirectory(
+                dir=self.uploads(), ignore_cleanup_errors=True
+            ) as temp:
+                staging = Path(temp) / "stage"
+                staging.mkdir()
+                if reset:
+                    token = game.originals.get(expected.casefold(), "")
+                    source = self._original(sid, token)
+                    if not source.is_file():
+                        raise _missing()
+                else:
+                    source = Path(temp) / "map.zip"
+                    fk_catalog.download(key, source)
+                unpack_world(source, staging, paper=True)
+                _roots(staging, "main", paper=True)
+                prepare_world_switch(
+                    self.files.servers.session, server, directory, name, allow_new=True
+                )
+                if reset:
+                    game.originals = {**game.originals, name.casefold(): token}
+                else:
+                    self._remember(server, name, staging)
+                game.arenas = {k: v for k, v in game.arenas.items() if k}
+                if not reset:
+                    game.arenas = {**game.arenas, "": {"request": key}}
+                _publish(staging, directory, name)
+                update_properties(directory, {"level-name": name})
+                self._record(server, "world.selected", f"Nouvelle copie FK « {name} »")
+            return name
+
     def preflight(self, server_id: str, name: str, size: int) -> None:
         with self._change(server_id) as (_, directory):
             _available(directory, name)
@@ -329,6 +433,7 @@ class Worlds:
                 if isinstance(source, Path):
                     ignored = unpack_world(source, staging, paper=paper)
                     _roots(staging, "main", paper=paper)
+                    self._remember(server, name, staging)
                 else:
                     _duplicate(_roots(directory, source, paper=paper), staging)
                 _publish(staging, directory, name)

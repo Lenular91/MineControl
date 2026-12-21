@@ -275,11 +275,20 @@
   - [x] Proposer des cartes par capacité, répartir les pseudos et réserver la place du maître du jeu à la création
   - [x] Mémoriser les bordures personnalisées et contrôler les centres des bases existantes
   - [x] Proposer un modèle d’ATH, des annonces en direct et un rappel des jours du calendrier
-  - [x] Programmer un coffre, son emplacement, la révélation et le verrou sur Java récent
+  - [x] Programmer un coffre, son emplacement, la révélation et le verrou sur Java récent (retiré en phase 42)
   - [ ] Essayer les ZIP des auteurs, les liens d’ATH, les annonces et la pose réelle sur Paper
 - [ ] **Phase 41 - Carte et bases FK** (branche `phase-41/carte-fk`) ([ADR 0049](adr/0049-carte-fk.md))
   - [x] Lire la surface des régions Java, zoomer et placer le coffre sur la carte
   - [x] Détecter les plateformes carrées et proposer les centres et rayons ensemble
   - [x] Guider la préparation et enchaîner les téléportations après les commandes du maître du jeu
   - [ ] Vérifier en partie les téléportations et les réponses du plugin, puis essayer des cartes de formes différentes
+- [ ] **Phase 42 - Organisation FK** (branche `phase-42/organisation-fk`) ([ADR 0050](adr/0050-organisation-fk.md))
+  - [x] Séparer la création du serveur du choix du terrain et des équipes
+  - [x] Installer les ZIP compatibles, restaurer le terrain ou une sauvegarde FK
+  - [x] Associer les plateformes, régler les rayons et répartir les joueurs
+  - [x] Lister les coffres à crocheter sur la carte, s’y téléporter et les remplir avec les icônes du client local
+  - [x] Afficher toutes les règles enregistrées par le plugin
+  - [x] Retirer le coffre de ravitaillement et le module Paper
+  - [ ] Vérifier les hébergeurs et essayer les commandes et les coffres en partie réelle
+  - [ ] Vérifier une éventuelle exclusion des coffres admin par FallenKingdom
 - [ ] Plus tard : Forge avant 1.13

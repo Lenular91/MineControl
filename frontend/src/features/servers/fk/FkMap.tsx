@@ -15,9 +15,12 @@ interface Props {
   label: string;
   selected?: number;
   focus?: (Point & { radius: number }) | null;
-  prize?: Point;
   choose: ((x: number, z: number) => void) | undefined;
+  /** Points shown on top of the bases; a click near one picks it instead of choosing a block. */
+  markers?: Marker[];
+  pick?: (key: string) => void;
 }
+export interface Marker { key: string; x: number; z: number; label: string }
 
 const center = { x: 0.5, z: 0.5 };
 const home = { ...center, zoom: 1 };
@@ -64,14 +67,14 @@ export function FkMap(props: Props) {
   );
 }
 
-function Viewport({ terrain, view, teams, label, selected, prize, choose, focus }: Props) {
+function Viewport({ terrain, view, teams, label, selected, choose, focus, markers = [], pick }: Props) {
   const scan = terrain.data?.world === view.world && !terrain.isError ? terrain.data : undefined;
   const [cam, setCam] = useState(home);
   const [cursor, setCursor] = useState<Point | null>(null);
   const map = useRef<HTMLButtonElement>(null);
   const fingers = useRef(new Map<number, Point>());
   const start = useRef<Point | null>(null);
-  const target = prize ?? (selected === undefined ? undefined : teams[selected]);
+  const target = selected === undefined ? undefined : teams[selected];
   const side = scan?.size ?? view.border_side;
   const cx = view.arena?.x ?? 0, cz = view.arena?.z ?? 0;
   const left = scan ? scan.x - 0.5 : cx - side / 2;
@@ -157,6 +160,11 @@ function Viewport({ terrain, view, teams, label, selected, prize, choose, focus 
           const origin = start.current;
           start.current = null;
           if (Math.hypot(point.x-origin.x, point.z-origin.z)*e.currentTarget.clientWidth >= 5) return;
+          if (pick) {
+            const near = markers.map(m => ({ m, d: Math.hypot(X(m.x) - point.x*512, Z(m.z) - point.z*512) }))
+              .filter(({ d }) => d <= 16).sort((a, b) => a.d - b.d)[0];
+            if (near) { pick(near.m.key); return; }
+          }
           const {x,z} = block(point);
           setCursor({x,z});
           if (!e.currentTarget.matches(":disabled")) choose?.(x,z);
@@ -184,9 +192,12 @@ function Viewport({ terrain, view, teams, label, selected, prize, choose, focus 
               <text y={pin+5} textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">{i+1}</text>
             </g>;
           })}
-          {prize && <g transform={`translate(${String(X(prize.x))},${String(Z(prize.z))})`}>
-            <path d="M0 -12L12 0 0 12 -12 0Z" fill="#ffce54" stroke="#1b1622" strokeWidth="3" /><circle r="2" />
-          </g>}
+          {markers.map(marker => <g key={marker.key} transform={`translate(${String(X(marker.x))},${String(Z(marker.z))})`}>
+            <rect x="-7" y="-7" width="14" height="14" rx="2" fill="#a86b32" stroke="#2b1a0c" strokeWidth="2" />
+            <path d="M-7 -1h14" stroke="#2b1a0c" strokeWidth="1.5" />
+            <rect x="-1.5" y="-3" width="3" height="4" fill="#e8e3d0" />
+            <text y="20" textAnchor="middle" fill="white" stroke="#11121d" strokeWidth="3" paintOrder="stroke" fontSize="11" fontWeight="600">{marker.label}</text>
+          </g>)}
         </svg>
         {terrain.isFetching && !scan && <span className="pointer-events-none absolute inset-0 grid place-items-center bg-background/80 p-6 text-sm">
           <span className="flex flex-col items-center gap-2"><LoaderCircle className="animate-spin text-primary" />Recherche des bases…</span>

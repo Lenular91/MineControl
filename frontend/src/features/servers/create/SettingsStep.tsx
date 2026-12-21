@@ -1,13 +1,8 @@
-import { rosterIssue } from "./fkFormat";
-import { FkLineup } from "./FkLineup";
 import { useId } from "react";
 
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  FK_MAX_PLAYERS,
-  FK_MIN_PLAYERS,
-  fkBorderSide,
   MAX_NAME,
   MAX_PLAYERS,
   MAX_PORT,
@@ -79,6 +74,54 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
     },
   });
 
+  const portField = (
+      <Field
+        label="Port"
+        error={error("port")}
+        hint="25565 est le port par défaut de Minecraft. Chaque serveur doit avoir le sien."
+      >
+        {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
+      </Field>
+  );
+  const advanced = <>
+      <Field label="Difficulté">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.difficulty}
+            onChange={(event) => {
+              onChange({ difficulty: event.target.value as Difficulty });
+            }}
+          >
+            {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+      <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.jvmProfile}
+            onChange={(event) => {
+              onChange({ jvmProfile: event.target.value as JvmProfile });
+            }}
+          >
+            {Object.entries(JVM_PROFILE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+  </>;
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field label="Nom du serveur" error={error("name")} className="sm:col-span-2">
@@ -116,22 +159,13 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
         )}
       </Field>
 
-      <Field
-        label="Port"
-        error={error("port")}
-        hint="25565 est le port par défaut de Minecraft. Chaque serveur doit avoir le sien."
-      >
-        {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
-      </Field>
-      {form.fk ? (
-        <ExpectedPlayersField form={form} fk={form.fk} error={error("expectedPlayers") === rosterIssue(form.fk) ? undefined : error("expectedPlayers")} onChange={onChange} onBlur={onBlur} />
-      ) : (
+      {!form.fk && portField}
+      {!form.fk && (
         <Field label="Joueurs maximum" error={error("maxPlayers")}>
           {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
         </Field>
       )}
 
-      {form.fk && <FkLineup fk={form.fk} version={form.minecraftVersion} change={(fk) => { onChange({ fk }); }} />}
       <Field label="Mode de jeu">
         {(props) => (
           <NativeSelect
@@ -149,42 +183,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
           </NativeSelect>
         )}
       </Field>
-      <Field label="Difficulté">
-        {(props) => (
-          <NativeSelect
-            {...props}
-            value={form.difficulty}
-            onChange={(event) => {
-              onChange({ difficulty: event.target.value as Difficulty });
-            }}
-          >
-            {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
-
-      <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
-        {(props) => (
-          <NativeSelect
-            {...props}
-            value={form.jvmProfile}
-            onChange={(event) => {
-              onChange({ jvmProfile: event.target.value as JvmProfile });
-            }}
-          >
-            {Object.entries(JVM_PROFILE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
-
+      {!form.fk && advanced}
       <Field
         label="Message d'accueil (MOTD)"
         error={error("motd")}
@@ -207,47 +206,10 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
           />
         )}
       </Field>
+      {form.fk && <details className="sm:col-span-2" open={!!error("port")}>
+        <summary className="cursor-pointer text-sm font-medium text-primary">Options avancées · Port, difficulté et Java</summary>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">{portField}{advanced}</div>
+      </details>}
     </div>
-  );
-}
-
-interface ExpectedPlayersProps {
-  form: ServerForm;
-  fk: NonNullable<ServerForm["fk"]>;
-  error: string | undefined;
-  onChange: (changes: Partial<ServerForm>) => void;
-  onBlur: (field: SettingsField) => void;
-}
-
-/** Fallen Kingdom: the expected players set the map's size and the server's slots. */
-function ExpectedPlayersField({ form, fk, error, onChange, onBlur }: ExpectedPlayersProps) {
-  const players = fk.expectedPlayers;
-  const valid = Number.isInteger(players) && players >= FK_MIN_PLAYERS && players <= FK_MAX_PLAYERS;
-  const side = fkBorderSide(players);
-  return (
-    <Field
-      label="Joueurs prévus"
-      error={error}
-      hint={fk.map ? "La bordure sera réglée après import de la carte." : valid ? `Carte de ${String(side)} × ${String(side)} blocs. Modifiable à tout moment.` : undefined}
-    >
-      {(props) => (
-        <Input
-          {...props}
-          type="number"
-          inputMode="numeric"
-          min={FK_MIN_PLAYERS}
-          max={FK_MAX_PLAYERS}
-          value={Number.isNaN(players) ? "" : String(players)}
-          onChange={(event) => {
-            const value = event.target.value === "" ? Number.NaN : Number(event.target.value);
-            const count = Number.isInteger(value) && value >= 2 ? Math.min(value, fk.count) : fk.count;
-            onChange({ fk: { ...fk, expectedPlayers: value, count, seats: count === fk.count ? fk.seats : [] }, maxPlayers: Number.isNaN(value) ? form.maxPlayers : value });
-          }}
-          onBlur={() => {
-            onBlur("expectedPlayers");
-          }}
-        />
-      )}
-    </Field>
   );
 }

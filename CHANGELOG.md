@@ -9,6 +9,18 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Configure Fallen Kingdom after server creation. Select a match format,
+  install supported maps or import a ZIP, create named teams, swap detected
+  bases, adjust their radius and assign whitelisted players.
+- Keep a clean copy of imported terrain and restore local FK settings with
+  new server backups. See [ADR 0050](docs/adr/0050-organisation-fk.md).
+- Fallen Kingdom lock chests appear on the map and in a list read from the
+  plugin save. Teleport the game master to a chest, open its 27 slots and
+  add items from a searchable picker with names and icons taken from the
+  Minecraft client installed on this PC (Minecraft 1.17 or later).
+- The rules panel shows every value saved by the plugin instead of
+  « Plugin », adds the vertical limit and lists the other plugin settings.
+
 - Fallen Kingdom now reads Java region files to display a zoomable terrain
   map for bases and timed chests. Review detected square platforms, save
   their centres and radii together and guide the host from one base to
@@ -17,10 +29,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   pages. Assign players manually or draw balanced teams, reserve a host
   slot and keep a custom border and base capacity per world (migration
   `0023`). Import the terrain before starting a suggested map.
-- Game masters can send announcements, opt into calendar reminders, set up
-  a scoreboard from clickable links and schedule a timed loot chest on
-  Java 1.20.5 or later. A marker precedes the loot. The timer waits for
-  the game, including across pauses, and ends with the server session.
+- Game masters can send announcements, opt into calendar reminders and set
+  up a scoreboard from clickable links.
 - Fallen Kingdom now has five sections for teams, maps and bases, rules,
   in-game tools and events. Paste the roster, import a Java map, place bases on
   a plan and save layouts per world and team count (migration `0022`).
@@ -76,6 +86,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   when remote access is disabled.
 
 ### Fixed
+
+- Connected players are counted again on servers before Minecraft 1.21.9
+  running plugins that hide join messages, such as FallenKingdom. The game
+  master is no longer reported offline while in game.
+- Automatic backups now report completion after pruning older copies, so
+  the first refresh already reflects the retention limit.
 
 - Fallen Kingdom separates commands from plugin confirmations. Pause and
   resume follow the observed phase. An offline server shows history only.

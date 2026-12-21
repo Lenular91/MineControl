@@ -1,10 +1,12 @@
-import { Flag, Gamepad2, Gift, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { Map, Shield, Flag, Gamepad2, Gift, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { useServerBackups } from "@/api/queries/backups";
 import { isActive } from "@/features/servers/backups/backupLabels";
 import { JobStatus } from "@/features/servers/backups/BackupParts";
 import { Button } from "@/components/ui/button";
 import { FkEvents } from "./FkEvents";
+import { FkChests } from "./FkChests";
+import { FkCatalog } from "./FkCatalog";
 import { FkMaps } from "./FkMaps";
 import { FkTools } from "./FkTools";
 import { gameUnderway } from "./fkLabels";
@@ -59,7 +61,8 @@ export function FallenKingdomTab({ server }: { server: ServerItem }) {
 }
 
 const sections = [
-  ["Équipes", Users], ["Carte et bases", Flag], ["Règles", SlidersHorizontal], ["En jeu", Gamepad2], ["Événements", Gift],
+  ["Carte", Map, 1], ["Équipes", Shield, 0], ["Bases", Flag, 5], ["Joueurs", Users, 6],
+  ["Règles", SlidersHorizontal, 2], ["En jeu", Gamepad2, 3], ["Événements", Gift, 4],
 ] as const;
 
 /** The teams as the answer gives them, every field filled in. */
@@ -76,14 +79,14 @@ interface Panels {
 }
 
 function FkPanels({ server, view, stale, refresh, fetching }: Panels) {
-  const [section, setSection] = useState(view.requested_map ? 1 : 0);
+  const [section, setSection] = useState(view.requested_map || (!view.target_teams && !view.teams.length) ? 1 : 0);
   const menu = useRef<HTMLDivElement>(null);
   const navigate = (index: number) => {
     setSection(index);
     menu.current?.scrollIntoView({ block: "start" });
   };
   const [rulesDirty, setRulesDirty] = useState(false);
-  const saved = JSON.stringify([view.world, view.requested_map, view.arena, view.teams, view.game_master, view.expected_players]);
+  const saved = JSON.stringify([view.world, view.requested_map, view.arena, view.teams, view.game_master, view.expected_players, view.target_teams]);
   const job = useServerBackups(server.id).data?.job;
   const restore = job?.operation === "restore" ? job : null;
   const locked = view.launching || stale || isActive(restore);
@@ -93,10 +96,10 @@ function FkPanels({ server, view, stale, refresh, fetching }: Panels) {
       <Setup navigate={navigate} key={saved} server={server} view={view} section={section} locked={locked} rulesDirty={rulesDirty}
         navigation={
           <div ref={menu} className="flex scroll-mt-4 items-center gap-2">
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border bg-card p-1 @min-[37rem]/fk:grid-cols-5" role="group" aria-label="Organisation de la partie">
-              {sections.map(([label, Icon], i) => (
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border bg-card p-1 @min-[30rem]/fk:grid-cols-4 @min-[49rem]/fk:grid-cols-7" role="group" aria-label="Organisation de la partie">
+              {sections.map(([label, Icon, i]) => (
                 <Button key={label} type="button" size="sm" variant={section === i ? "secondary" : "ghost"}
-                  aria-pressed={section === i} className="h-auto min-h-9 gap-1 px-1 text-xs whitespace-normal aria-pressed:bg-primary/15 aria-pressed:text-primary @min-[40rem]/fk:text-sm"
+                  aria-pressed={section === i} className="h-auto min-h-9 gap-1 px-1 text-xs whitespace-normal aria-pressed:bg-primary/15 aria-pressed:text-primary @min-[57rem]/fk:text-sm"
                   onClick={() => { navigate(i); }}>
                   <Icon aria-hidden className="hidden @min-[22rem]/fk:block" />{label}{i===2 && rulesDirty ? " *" : ""}
                 </Button>
@@ -151,22 +154,28 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
     saving: save.isPending,
     error: save.error,
   };
-  const terrain = useFkTerrain(server.id, view, !locked && (section === 1 || section === 4));
+  const terrain = useFkTerrain(server.id, view, !locked && ([5,3,4].includes(section)));
   const underway = gameUnderway(view.live) || Boolean(view.live.pending);
   return (
     <>
       <FkGameCard navigate={navigate} section={section} rulesDirty={rulesDirty} server={server} view={view} blocked={locked} dirty={dirty || rulesDirty || save.isPending} />
       {navigation}
-      {dirty && section > 1 && <p className="text-sm text-warning">Des modifications restent à enregistrer dans Équipes ou Carte et bases.</p>}
-      <fieldset hidden={section !== 0} disabled={locked || save.isPending} className="min-w-0">
-        <FkTeamsCard server={server} view={view} draft={draft} />
+      {dirty && ![0,5,6].includes(section) && <p className="text-sm text-warning">Enregistrez les changements dans Équipes, Bases ou Joueurs.</p>}
+      <fieldset hidden={section !== 0 && section !== 6} disabled={locked || save.isPending || underway} className="min-w-0">
+        <FkTeamsCard playersStep={section === 6} server={server} view={view} draft={draft} />
       </fieldset>
       <fieldset hidden={section !== 1} disabled={locked || save.isPending} className="min-w-0 space-y-4">
-        {section === 1 && <FkMaps compact={!!terrain.data || terrain.isFetching} server={server} view={view} dirty={dirty || rulesDirty} />}
+        {section === 1 && <>
+          <FkCatalog server={server} view={view} dirty={dirty || rulesDirty} underway={underway} />
+          <FkMaps compact={false} server={server} view={view} dirty={dirty || rulesDirty} />
+        </>}
+      </fieldset>
+      <fieldset hidden={section !== 5} disabled={locked || save.isPending} className="min-w-0 space-y-4">
         <FkBasesCard terrain={terrain} server={server} view={view} draft={draft} underway={underway} />
       </fieldset>
-      <fieldset hidden={section !== 4} disabled={locked} className="min-w-0">
-        <FkEvents terrain={terrain} server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
+      <fieldset hidden={section !== 4} disabled={locked} className="min-w-0 space-y-3">
+        <FkChests server={server} view={view} terrain={terrain} dirty={dirty || save.isPending} />
+        <FkEvents server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
       </fieldset>
       <fieldset hidden={section !== 3} disabled={locked} className="min-w-0">
         <FkTools server={server} view={view} dirty={dirty} underway={underway} />

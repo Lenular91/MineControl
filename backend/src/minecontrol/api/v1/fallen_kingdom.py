@@ -2,13 +2,14 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.fallen_kingdom import (
     FkArenaUpdate,
     FkBaseCommand,
+    FkLockRequest,
     FkPlayersUpdate,
     FkPresetRequest,
     FkReplayRequest,
@@ -21,9 +22,12 @@ from minecontrol.schemas.fallen_kingdom import (
     FkTourRequest,
     FkView,
 )
+from minecontrol.services.errors import NotFoundError
 from minecontrol.services.fallen_kingdom import FallenKingdom
+from minecontrol.services.fk_chests import ChestContent, LockedChest
 from minecontrol.services.fk_commands import GameAction
-from minecontrol.services.fk_events import Announcement, Automatic, Prize, Spot
+from minecontrol.services.fk_events import Announcement, Automatic
+from minecontrol.services.fk_items import Catalog, ItemInfo
 from minecontrol.services.fk_terrain import Survey
 
 router = APIRouter(tags=["fallen-kingdom"])
@@ -93,7 +97,7 @@ def shuffle_fk_teams(server_id: ServerId, service: FkDep) -> FkView:
     responses=_NOT_FOUND,
 )
 def put_fk_players(server_id: ServerId, body: FkPlayersUpdate, service: FkDep) -> FkView:
-    service.set_players(server_id, body.expected_players)
+    service.set_players(server_id, body.expected_players, body.teams)
     return FkView.build(service.view(server_id))
 
 
@@ -214,21 +218,6 @@ def fk_automatic(server_id: ServerId, body: Automatic, service: FkDep) -> None:
     service.automatic(server_id, body.enabled)
 
 
-@router.get("/servers/{server_id}/fk/spot", responses=_NOT_FOUND)
-def fk_spot(server_id: ServerId, service: FkDep) -> Spot:
-    return service.suggest(server_id)
-
-
-@router.post("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
-def fk_prize(server_id: ServerId, body: Prize, service: FkDep) -> None:
-    service.schedule(server_id, body)
-
-
-@router.delete("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
-def fk_cancel_prize(server_id: ServerId, service: FkDep) -> None:
-    service.cancel_prize(server_id)
-
-
 @router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
 def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
     return service.terrain(server_id)
@@ -249,3 +238,68 @@ def fk_tour(server_id: ServerId, body: FkTourRequest, service: FkDep) -> FkView:
 @router.delete("/servers/{server_id}/fk/tour", status_code=204, responses=_NOT_FOUND)
 def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
     service.stop_visit(server_id)
+
+
+@router.post("/servers/{server_id}/fk/locks", status_code=204, responses=_NOT_FOUND)
+def send_lock(server_id: ServerId, body: FkLockRequest, service: FkDep) -> None:
+    service.send_lock(server_id, body.day, body.seconds, body.name)
+
+
+@router.get("/servers/{server_id}/fk/chests", responses=_NOT_FOUND)
+def fk_chests(server_id: ServerId, service: FkDep) -> list[LockedChest]:
+    return service.chests(server_id)
+
+
+ChestKey = Annotated[str, Path(pattern=r"^-?\d{1,8}--?\d{1,4}--?\d{1,8}$")]
+
+
+@router.post("/servers/{server_id}/fk/chests/{key}/open", responses=_NOT_FOUND)
+def fk_open_chest(server_id: ServerId, key: ChestKey, service: FkDep) -> ChestContent:
+    return service.open_chest(server_id, key)
+
+
+@router.put("/servers/{server_id}/fk/chests/{key}", responses=_NOT_FOUND)
+def fk_save_chest(
+    server_id: ServerId, key: ChestKey, body: ChestContent, service: FkDep
+) -> ChestContent:
+    return service.save_chest(server_id, key, body)
+
+
+@router.post("/servers/{server_id}/fk/chests/{key}/tp", status_code=204, responses=_NOT_FOUND)
+def fk_chest_tp(server_id: ServerId, key: ChestKey, service: FkDep) -> None:
+    service.chest_tp(server_id, key)
+
+
+def get_fk_items(request: Request) -> Catalog:
+    catalog: Catalog = request.app.state.fk_items
+    return catalog
+
+
+ItemsDep = Annotated[Catalog, Depends(get_fk_items)]
+ClientVersion = Annotated[
+    str, Query(pattern=r"^[0-9][0-9a-z\-]*(?:\.[0-9a-z\-]+)*$", max_length=32)
+]
+
+
+@router.get("/fk/items")
+def fk_items(version: ClientVersion, catalog: ItemsDep) -> list[ItemInfo]:
+    """Items of the local Minecraft client; empty when it is not installed."""
+    return catalog.items(version)
+
+
+@router.get(
+    "/fk/items/{version}/{item}.png",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}, **_NOT_FOUND},
+)
+def fk_item_icon(
+    version: Annotated[str, Path(pattern=r"^[0-9][0-9a-z\-]*(?:\.[0-9a-z\-]+)*$", max_length=32)],
+    item: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,64}$")],
+    catalog: ItemsDep,
+) -> Response:
+    icon = catalog.icon(version, item)
+    if icon is None:
+        raise NotFoundError("fk_item_missing", "No icon for this item.")
+    return Response(
+        icon, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"}
+    )

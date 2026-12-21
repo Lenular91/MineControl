@@ -46,19 +46,22 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
   const visiting = view.tour?.state === "visiting";
   const canSetup = !visiting && !busy && notStarted && !dirty && !view.requested_map;
   const count = view.teams.reduce((n, team) => n + (team.players?.length ?? 0), 0);
-  const ready = view.teams.length >= 2 && view.teams.every((team) => team.players?.length);
+  const teamsReady = view.target_teams ? view.teams.length === view.target_teams : view.teams.length >= 2;
+  const ready = teamsReady && (!view.target_teams || count <= view.expected_players) && view.teams.every((team) => team.players?.length);
   const pending = live.pending && { start: "Lancement envoyé", pause: "Pause envoyée", resume: "Reprise envoyée", stop: "Arrêt envoyé" }[live.pending];
   const hint = liveHint(live, running);
   const next = dirty
-    ? { index: rulesDirty ? 2 : section === 1 ? 1 : 0, text: "Enregistrez vos modifications pour continuer." }
-    : visiting ? { index: 1, text: "Parcours en cours. Cliquez sur les liens dans le chat, main vide." }
-    : view.requested_map ? { index: 1, text: "Importez le ZIP, choisissez le monde puis vérifiez les bases détectées." }
-    : !ready ? { index: 0, text: "Choisissez une répartition puis ajoutez au moins un joueur par équipe." }
+    ? { index: rulesDirty ? 2 : [5,6].includes(section) ? section : 0, text: "Enregistrez vos modifications pour continuer." }
+    : visiting ? { index: 5, text: "Parcours en cours. Cliquez sur les liens dans le chat, main vide." }
+    : !view.target_teams && !view.teams.length && !view.requested_map ? {index: 1, text: "Indiquez le nombre de joueurs et d’équipes, puis choisissez votre carte."}
+    : !teamsReady ? { index: 0, text: "Créez vos équipes, choisissez leurs couleurs et désignez le maître du jeu." }
     : !view.game_master ? { index: 0, text: "Indiquez le pseudo du maître du jeu pour recevoir les liens de pose." }
-    : missingBases || !view.arena && section === 0 ? { index: 1, text: "Vérifiez les emplacements sur la carte ou choisissez un monde construit." }
+    : view.requested_map || missingBases || section === 0 ? { index: 5, text: "Vérifiez les centres et les rayons sur la carte avant de poser les bases." }
+    : !ready ? { index: 6, text: "Autorisez les joueurs et affectez au moins un joueur à chaque équipe, dans la limite prévue." }
     : !running ? { index: 2, text: "Vérifiez les règles puis démarrez le serveur pour préparer la partie." }
-    : view.tour?.state === "finished" ? { index: 1, text: "Vérifiez les réponses du plugin dans le chat avant le lancement." }
-    : { index: 1, text: "Vérifiez vos règles, cliquez sur « Préparer » puis parcourez les bases en jeu." };
+    : view.setup_pending ? {index: 2, text: "Cliquez sur « Préparer » pour envoyer les derniers changements. Vérifiez la réponse du plugin en jeu."}
+    : view.tour?.state === "finished" ? { index: 5, text: "Vérifiez les réponses du plugin dans le chat avant le lancement." }
+    : { index: 5, text: "Vérifiez vos règles, cliquez sur « Préparer » puis parcourez les bases en jeu." };
 
   const act = (action: FkGameAction) => {
     game.mutate(action, {
@@ -86,7 +89,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             <p className={cn("text-lg font-semibold", !running && "text-muted-foreground")}>
               {!running ? "Partie hors ligne" : pending ?? liveText(live)}
             </p>
-            <p className="text-sm text-muted-foreground">{count} / {view.expected_players} joueurs répartis · {view.teams.length} équipes</p>
+            <p className="text-sm text-muted-foreground">{count} / {view.expected_players} joueurs répartis · {view.teams.length} équipe{view.teams.length === 1 ? "" : "s"}</p>
           </div>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
@@ -98,7 +101,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
               <p>{next.text}</p>
             </div>
             {section !== next.index && <Button size="sm" variant="outline" type="button" onClick={() => { navigate(next.index); }}>
-              {["Voir les équipes", "Voir la carte", "Voir les règles"][next.index]} →
+              {["Voir les équipes", "Voir la carte", "Voir les règles", "", "", "Voir les bases", "Voir les joueurs"][next.index]} →
             </Button>}
           </div>
         )}
@@ -137,7 +140,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
           </Button>
           <Button
             type="button"
-            disabled={!canSetup || !ready || Boolean(missingBases)}
+            disabled={!canSetup || !ready || view.setup_pending || Boolean(missingBases)}
             onClick={() => {
               setDialog("start");
             }}
@@ -225,7 +228,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             ? "Certaines étapes de préparation ont échoué. Vérifiez-les avant de continuer. "
             : !prepare.data && "Si vous ne l’avez pas encore fait, utilisez « Préparer » avant de lancer. "}
           Vérifiez dans le jeu que les équipes et les bases sont en place. {count !== view.expected_players && `Vous avez réparti ${String(count)} joueurs sur ${String(view.expected_players)} prévus. `}
-          MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
+          Vérifiez dans le chat que le plugin a accepté les équipes et les bases. MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
           lance le compte à rebours.
         </ConfirmDialog>
       )}

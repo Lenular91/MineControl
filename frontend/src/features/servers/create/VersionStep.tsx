@@ -260,11 +260,12 @@ export function VersionCheck({ form }: { form: ServerForm }) {
       />
     );
   }
-  return <VersionCheckBody detail={detail.data} software={form.software} />;
+  return <VersionCheckBody fk={!!form.fk} detail={detail.data} software={form.software} />;
 }
 
-function VersionCheckBody({ detail, software }: { detail: CatalogVersionDetail; software: Software }) {
-  const reason = unavailableReason(detail, software);
+function VersionCheckBody({ detail, software, fk }: { fk: boolean; detail: CatalogVersionDetail; software: Software }) {
+  const availability = unavailableReason(detail, software);
+  const reason = fk && availability ? "Fallen Kingdom exige une version stable de Paper. Choisissez une autre version de Minecraft." : availability;
   const java = javaFor(detail, software);
   return (
     <div className="space-y-3">

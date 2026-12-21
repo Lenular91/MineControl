@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 
 from minecontrol.api.deps import get_backups
 from minecontrol.api.v1.files import ManagerDep
@@ -92,3 +93,17 @@ async def import_world(
         return WorldCreated(name=name, ignored_files=ignored)
     finally:
         package.unlink(missing_ok=True)
+
+
+class FkInstallRequest(BaseModel):
+    source: str = Field(max_length=32)
+    expected: str = Field(min_length=1, max_length=80)
+    confirm: str | None = Field(default=None, max_length=64)
+
+
+@router.post("/fk-install", status_code=201)
+def install_fk_world(
+    server_id: ServerId, manager: WorldsDep, body: FkInstallRequest
+) -> WorldCreated:
+    name = manager.install_fk(server_id, body.expected, body.source, body.confirm)
+    return WorldCreated(name=name, ignored_files=0)

@@ -328,6 +328,7 @@ class Backup(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     file_count: Mapped[int] = mapped_column(Integer)
     sha256: Mapped[str] = mapped_column(String(64))
+    fk_snapshot: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     running: Mapped[bool] = mapped_column(default=False)  # taken while the server ran
 
     server: Mapped[Server] = relationship(back_populates="backups")
@@ -466,6 +467,10 @@ class FkGame(Base):
     teams: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
     rules: Mapped[dict[str, int | bool]] = mapped_column(JSON, default=dict)
     rules_pending: Mapped[bool] = mapped_column(Boolean, default=False)
+    target_teams: Mapped[int | None] = mapped_column(Integer)
+    sent_setup: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
+    sent_roster: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    originals: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     prepared_teams: Mapped[list[str]] = mapped_column(JSON, default=list)
     arenas: Mapped[dict[str, dict[str, int | str]]] = mapped_column(JSON, default=dict)
     layout_world: Mapped[str | None] = mapped_column(String(255))

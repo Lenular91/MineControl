@@ -110,27 +110,17 @@ test("creates a Fallen Kingdom server with the 1.8 combat on a recent version", 
   await expect(page.getByText(/et OldCombatMechanics/)).toBeVisible();
   await next(page).click();
 
-  // Settings: expected players set the map's size; out of bounds is refused.
   await page.getByLabel("Nom du serveur").fill("FK Noël");
-  const players = page.getByLabel("Joueurs prévus");
-  await expect(players).toHaveValue("10");
-  await expect(page.getByText("Carte de 1300 × 1300 blocs. Modifiable à tout moment.")).toBeVisible();
-  await expect(page.getByLabel("Joueurs maximum")).toHaveCount(0);
-  await players.fill("41");
-  await next(page).click();
-  await expect(page.getByText("Entre 2 et 40 joueurs.")).toBeVisible();
-  await players.fill("1");
-  await expect(page.getByText("Entre 2 et 40 joueurs.")).toBeVisible();
-  await players.fill("12");
-  await expect(page.getByText("Carte de 1500 × 1500 blocs. Modifiable à tout moment.")).toBeVisible();
+  for (const label of ["Joueurs prévus", "Joueurs maximum", "Nombre d’équipes", "Maître du jeu"]) {
+    await expect(page.getByLabel(label)).toHaveCount(0);
+  }
+  await expect(page.getByText(/Oldschool|GFight/)).toHaveCount(0);
   await next(page).click();
 
-  // Summary: combat and map; the EULA is never pre-checked.
   const summary = page.getByLabel("Récapitulatif");
   await expect(summary).toContainText("Fallen Kingdom");
   await expect(summary).toContainText("Récent, combat 1.8");
-  await expect(summary).toContainText("1500 × 1500 blocs");
-  await expect(summary).toContainText("Joueurs prévus12");
+  await expect(summary).not.toContainText("Joueurs prévus");
   await expect(summary).toContainText("Paper 26.3");
   await expect(page.getByRole("checkbox", { name: /J'ai lu et j'accepte/ })).not.toBeChecked();
   await expect(page.getByText("Serveur optimisé (recommandé)")).toHaveCount(0);
@@ -141,10 +131,10 @@ test("creates a Fallen Kingdom server with the 1.8 combat on a recent version", 
     name: "FK Noël",
     software: "paper",
     minecraft_version: "26.3",
-    max_players: 12,
+    max_players: 10,
     optimized: false,
     accept_eula: false,
-    fallen_kingdom: { combat: "modern_old_combat", expected_players: 12 },
+    fallen_kingdom: { combat: "modern_old_combat", expected_players: 10, groups: [], host:null, map_id:"" },
   });
 });
 
@@ -193,43 +183,4 @@ test("a classic server sends no Fallen Kingdom settings", async ({ page }) => {
 
   await expect.poll(() => created.length).toBe(1);
   expect(created[0]).not.toHaveProperty("fallen_kingdom");
-});
-
-test("a host selects a compatible authored map and assigns the teams", async ({ page }) => {
-  const created = await mockBackend(page);
-  await page.goto("/servers/new/fallen-kingdom");
-  await next(page).click();
-  await page.getByLabel("Nom du serveur").fill("FK du soir");
-  await page.getByLabel("Joueurs prévus").fill("6");
-  const count = page.getByLabel("Nombre d’équipes");
-  await expect(page.getByText("Fallen Kingdoms Oldschool")).toBeVisible();
-  await expect(page.getByText("Flying Island")).toBeVisible();
-  await count.selectOption("3");
-  await expect(page.getByText("Flying Island")).toHaveCount(0);
-  await page.getByRole("radio", { name: /Fallen Kingdoms VIII/ }).check();
-  await count.selectOption("4");
-  await expect(page.getByText("Angel Kingdoms")).toBeVisible();
-  await expect(page.getByText("Fallen Kingdoms Oldschool")).toHaveCount(0);
-  await expect(page.getByText("Fallen Kingdoms VIII")).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: /Monde généré/ })).toBeChecked();
-  await count.selectOption("3");
-  await page.getByRole("radio", { name: /Fallen Kingdoms VIII/ }).check();
-  await page.getByLabel("Maître du jeu (facultatif)").fill("Arbitre");
-  const roster = page.getByLabel("Pseudos des joueurs");
-  await roster.fill("Alice, Bob, arbitre");
-  await expect(page.getByText(/Un pseudo apparaît/)).toBeVisible();
-  await roster.fill("Alice, Bob, Carla, David, Eve, Fred");
-  await page.getByRole("button", { name: "Tirage au sort" }).click();
-  const values = await page.getByLabel(/^Équipe de /).evaluateAll((els) => els.map(el => (el as HTMLSelectElement).value));
-  expect(values.sort()).toEqual(["0","0","1","1","2","2"]);
-  for (const [i,name] of ["Alice","Bob","Carla","David","Eve","Fred"].entries()) {
-    await page.getByLabel(`Équipe de ${name}`).selectOption(String(Math.floor(i/2)));
-  }
-  await next(page).click();
-  await expect(page.getByLabel("Récapitulatif")).toContainText("Fallen Kingdoms VIII");
-  await page.getByRole("button", { name: "Créer le serveur" }).click();
-  await expect.poll(() => created.length).toBe(1);
-  expect(created[0]).toMatchObject({ max_players: 7, pregen: false, fallen_kingdom: {
-    groups: [["Alice","Bob"],["Carla","David"],["Eve","Fred"]], map_id: "fk8", host: "Arbitre", expected_players: 6,
-  } });
 });

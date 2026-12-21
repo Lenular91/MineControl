@@ -43,6 +43,9 @@ class FakeLifecycle:
         if self.status(server_id).status is not ServerStatus.RUNNING:
             raise ConflictError("server_not_running", "Not running.")
         self.game.sent.append(command)
+        reply = self.game.reply(command) if self.game.reply else None
+        if reply is not None:
+            self.game.tracker.line(server_id, reply)
 
 
 class FakeBackups:
@@ -113,6 +116,8 @@ class Game:
         self.statuses: dict[str, ServerStatus] = {}
         self.online: list[str] | None = []
         self.sent: list[str] = []
+        # A console answer to a command, as the server would print it.
+        self.reply: Callable[[str], str | None] | None = None
         self.tracker = FkTracker()
         self.backups = FakeBackups(self)
         self.pregen = FakePregen()

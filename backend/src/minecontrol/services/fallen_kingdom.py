@@ -8,10 +8,13 @@ first (« Avant la partie »), so the same map can be played again.
 """
 
 import logging
+import queue
 import random
+import secrets
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -20,8 +23,8 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
+from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain
 from minecontrol.services import fk_commands as fk
-from minecontrol.services import fk_events, fk_maps, fk_terrain
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
@@ -30,7 +33,14 @@ from minecontrol.services.errors import (
     RuleViolationError,
     ServiceError,
 )
-from minecontrol.services.fk_console import FkLive, FkPhase, FkTracker, load_save
+from minecontrol.services.fk_console import (
+    FkLive,
+    FkPhase,
+    FkTracker,
+    PluginRule,
+    load_rules,
+    load_save,
+)
 from minecontrol.services.fk_layout import (
     MAX_TEAMS,
     TeamSplit,
@@ -92,9 +102,11 @@ class FkState:
     capacities: dict[str, int]
     requested_map: str
     automatic: bool
-    prize: fk_events.PrizeStatus | None
     tour: fk_events.VisitStatus | None
-    can_drop: bool
+    target_teams: int | None
+    setup_pending: bool
+    original: str | None
+    plugin_rules: dict[str, PluginRule] | None = None  # None: no readable save
 
 
 @dataclass
@@ -133,6 +145,22 @@ def _row(team: FkTeam) -> dict[str, object]:
         "block": team.block,
         "manual": team.manual,
     }
+
+
+def _setup(game: FkGame) -> dict[str, object]:
+    # Only what we can send. FK confirms base placements separately, in game.
+    return {
+        "teams": game.teams,
+        "master": game.game_master,
+        "world": game.layout_world,
+        "border": fk_maps.shape(game).model_dump(),
+        "target": game.target_teams,
+    }
+
+
+def _setup_pending(game: FkGame) -> bool:
+    # Preserve the workflow of legacy games until a host chooses a format.
+    return game.target_teams is not None and game.sent_setup != _setup(game)
 
 
 def check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
@@ -187,6 +215,9 @@ class FallenKingdom:
         tracker.on_ready = self.on_ready
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
+        self._chest_turns: dict[str, threading.Lock] = {}
+        self._opened: dict[str, dict[str, tuple[str, list[fk_chests.ChestSlot | None]]]] = {}
+        self.chest_timeout = 3.0
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
 
@@ -236,18 +267,20 @@ class FallenKingdom:
                         tour = visit.status()
                     else:
                         events.tour = None
-                prize = events.drop.status() if events and events.drop else None
             has_backup = game.pregame_backup_id is not None
             return FkState(
                 combat=game.combat,
+                target_teams=game.target_teams,
+                setup_pending=_setup_pending(game),
+                original=game.originals.get(
+                    fk_maps.world_name(self.layout.server_dir(server_id)).casefold()
+                ),
                 expected_players=game.expected_players,
                 border_side=fk_maps.shape(game).side,
                 arena=fk_maps.arena(game),
                 capacities={k: int(v["capacity"]) for k, v in game.arenas.items() if k},
                 requested_map=fk_maps.requested(game),
                 automatic=events.automatic if events else False,
-                can_drop=fk.supports_drop(game.server.minecraft_version),
-                prize=prize,
                 tour=tour,
                 game_master=game.game_master,
                 teams=[_team(team) for team in game.teams],
@@ -262,6 +295,7 @@ class FallenKingdom:
                 has_pregame_backup=has_backup,
                 launching=launching,
                 launch_error=launch_error,
+                plugin_rules=load_rules(self.layout.server_dir(server_id)),
                 world=fk_maps.world_name(self.layout.server_dir(server_id)),
                 plans=fk_maps.plans(game),
             )
@@ -274,11 +308,6 @@ class FallenKingdom:
     def shutdown_events(self) -> None:
         self._closing.set()
         self._timer.join()
-        for sid in list(self._events):
-            try:
-                self.cancel_prize(sid)
-            except ServiceError:
-                logger.debug("FK event already stopped for %s", sid)
 
     def _current(self, sid: str) -> fk_events.SessionEvents | None:
         events = self._events.get(sid)
@@ -304,25 +333,16 @@ class FallenKingdom:
                     logger.exception("FK event paused after a read or console error on %s", sid)
                     with self._lock:
                         current = self._current(sid)
-                        if current:
-                            current.last_at = None
-                            if current.tour and current.tour.state == "visiting":
-                                current.tour.state = "interrupted"
-                            if current.drop and current.drop.active:
-                                current.drop.phase = "failed"
+                        if current and current.tour and current.tour.state == "visiting":
+                            current.tour.state = "interrupted"
 
     def tick(self, sid: str, now: float) -> None:
         with self._lock:
             current = self._current(sid)
             if not current:
                 return
-            drop = current.drop
             tour = current.tour
-            if (
-                not current.automatic
-                and not (drop and drop.active)
-                and not (tour and tour.state == "visiting")
-            ):
+            if not current.automatic and not (tour and tour.state == "visiting"):
                 return
             with self.database.session() as session:
                 game = self._game(session, sid)
@@ -338,18 +358,7 @@ class FallenKingdom:
 
                 if tour and tour.state == "visiting":
                     self._next_visit(sid, game, lifecycle, tour, now)
-                seen = bool(drop and self.tracker.take_marker(sid, drop.token))
-                current.tick(now, self.live(sid), game.rules, seen, send)
-
-    @staticmethod
-    def _positions(game: FkGame) -> list[tuple[int, int, int]]:
-        return [(t.x, t.z, t.radius) for t in map(_team, game.teams)]
-
-    def suggest(self, sid: str) -> fk_events.Spot:
-        with self.database.session() as session:
-            game = self._game(session, sid)
-            fk_maps.check_ready(game)
-            return fk_events.fair_spot(fk_maps.shape(game), self._positions(game))
+                current.tick(self.live(sid), game.rules, send)
 
     def announce(self, sid: str, message: fk_events.Announcement) -> None:
         with self._lock, self.database.session() as session:
@@ -366,48 +375,6 @@ class FallenKingdom:
             events.automatic = enabled
             live = self.live(sid)
             events.last_day = 0 if live.phase in (FkPhase.WAITING, FkPhase.STARTING) else live.day
-
-    def schedule(self, sid: str, prize: fk_events.Prize) -> None:
-        with self._lock, self.database.session() as session:
-            game = self._game(session, sid)
-            lifecycle = self.lifecycle(session)
-            self._running(lifecycle, sid)
-            if not fk.supports_drop(game.server.minecraft_version):
-                raise ConflictError(
-                    "fk_drop_version", "The chest needs Java Edition 1.20.5 or later."
-                )
-            live = self.live(sid)
-            if live.phase != FkPhase.STARTED or live.pending:
-                raise ConflictError("fk_phase", "Wait for a confirmed start.")
-            if prize.world != fk_maps.world_name(self.layout.server_dir(sid)):
-                raise ConflictError("world_changed", "Refresh the map first.")
-            fk_maps.check_ready(game)
-            if not fk_events.evaluate(fk_maps.shape(game), self._positions(game), prize.x, prize.z):
-                raise RuleViolationError("fk_prize_spot", "Choose another position.")
-            events = self._event_session(sid)
-            if events.drop and events.drop.active:
-                raise ConflictError("fk_drop_active", "A prize is already scheduled.")
-            message = prize.message
-            summary = (
-                f"Coordonnées dans {fk_events.duration(prize.reveal)} · "
-                f"apparition dans {fk_events.duration(prize.spawn)} · "
-                f"verrou {fk_events.duration(prize.cooldown)}."
-            )
-            lifecycle.send_internal(sid, fk_events.chat(f"{message.text} {summary}", message.tone))
-            events.drop = fk_events.Drop(prize)
-            events.last_at = time.monotonic()
-            self.tick(sid, events.last_at)
-
-    def cancel_prize(self, sid: str) -> None:
-        with self._lock, self.database.session() as session:
-            self._game(session, sid)
-            current = self._current(sid)
-            if current and current.drop and current.drop.active:
-                drop = current.drop
-                drop.phase = "cancelled"
-                lifecycle = self.lifecycle(session)
-                lifecycle.send_internal(sid, drop.cleanup())
-                lifecycle.send_internal(sid, fk_events.chat("Événement du coffre annulé.", "red"))
 
     @staticmethod
     def _identity(game: FkGame) -> list[tuple[str, str]]:
@@ -580,13 +547,18 @@ class FallenKingdom:
             ]
             session.commit()
 
-    def set_players(self, server_id: str, expected: int) -> None:
+    def set_players(self, server_id: str, expected: int, target: int | None = None) -> None:
         """The expected players may change at any time: map, slots, proposed bases."""
         with self._lock, self.backups.exclusive(server_id), self.database.session() as session:
             game = self._game(session, server_id)
             if server_id in self._launches.running:
                 raise ConflictError("game_launching", "The game is being launched.")
             server = game.server
+            if target is not None:
+                self._setup_allowed(server_id)
+                if not 2 <= target <= min(expected, MAX_TEAMS):
+                    raise RuleViolationError("invalid_split", "Too many teams for this group.")
+                game.target_teams = target
             side = border_side(expected)
             game.expected_players = expected
             game.border_side = side
@@ -708,14 +680,27 @@ class FallenKingdom:
             players = [player for team in teams for player in team.players]
             if players:
                 step("Joueurs dans la whitelist", [fk.whitelist_add(p) for p in players])
-            if game.prepared_teams:
+            # Keeping an existing team preserves its setBase and chest room when
+            # the host returns to the player step after the placement tour.
+            existing = set(game.prepared_teams)
+            obsolete = existing - {team.name for team in teams}
+            if obsolete:
                 step(
                     "Anciennes équipes retirées",
-                    [fk.team_remove(name) for name in game.prepared_teams],
+                    [fk.team_remove(name) for name in sorted(obsolete)],
                 )
+            assigned = {p.casefold(): team.name for team in teams for p in team.players}
+            removed = [
+                fk.remove_player(p)
+                for p, old in game.sent_roster.items()
+                if old not in obsolete and assigned.get(p.casefold()) != old
+            ]
+            if removed:
+                step("Retrait des anciennes affectations", removed)
             created: list[str] = []
             for team in teams:
-                commands = [fk.team_create(team.name), fk.team_color(team.name, team.color)]
+                commands = [] if team.name in existing else [fk.team_create(team.name)]
+                commands.append(fk.team_color(team.name, team.color))
                 commands += [fk.add_player(player, team.name) for player in team.players]
                 if step(f"Équipe {team.name}", commands):
                     created.append(team.name)
@@ -725,7 +710,9 @@ class FallenKingdom:
                     game.rules_pending = False
             if game.combat is FkCombat.MODERN_OLD_COMBAT:
                 steps.append(self._old_combat(lifecycle, server_id))
+            game.sent_setup = _setup(game) if all(step.ok for step in steps) else None
             game.prepared_teams = created
+            game.sent_roster = {p: t.name for t in teams if t.name in created for p in t.players}
             session.commit()
             return steps
 
@@ -842,6 +829,135 @@ class FallenKingdom:
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
 
+    def chests(self, sid: str) -> list[fk_chests.LockedChest]:
+        with self.database.session() as session:
+            self._game(session, sid)
+        return fk_chests.load_chests(self.layout.server_dir(sid))
+
+    # ------------------------------------------------------------ lock chests
+
+    def _chest(self, sid: str, key: str, *, editing: bool) -> fk_chests.LockedChest:
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            self._running(self.lifecycle(session), sid)
+            version = game.server.minecraft_version
+        chest = next(
+            (c for c in fk_chests.load_chests(self.layout.server_dir(sid)) if c.key == key), None
+        )
+        if chest is None:
+            raise NotFoundError("fk_chest_missing", "This lock chest is not in the plugin save.")
+        if editing and not fk.supports_chest_edit(version):
+            raise ConflictError("fk_chest_version", "Chests can be read from Minecraft 1.17.")
+        return chest
+
+    @contextmanager
+    def _chest_turn(self, sid: str) -> Iterator[None]:
+        with self._lock:
+            turn = self._chest_turns.setdefault(sid, threading.Lock())
+        if not turn.acquire(blocking=False):
+            raise ConflictError("fk_chest_busy", "Another chest request is running.")
+        try:
+            yield
+        finally:
+            turn.release()
+
+    def _read_chest(
+        self, sid: str, chest: fk_chests.LockedChest
+    ) -> list[fk_chests.ChestSlot | None]:
+        """Asks the server for the chest's items and waits for its answer, without
+        holding the service lock while waiting."""
+        x, y, z = chest.x, chest.y, chest.z
+        replies = self.tracker.expect(sid, lambda line: fk_chests.answer(line, x, y, z))
+        try:
+            with self._lock, self.database.session() as session:
+                lifecycle = self.lifecycle(session)
+                self._running(lifecycle, sid)
+                lifecycle.send_internal(sid, fk_chests.read_command(x, y, z))
+            try:
+                reply = replies.get(timeout=self.chest_timeout)
+            except queue.Empty as exc:
+                raise ConflictError("fk_chest_timeout", "The server did not answer.") from exc
+        finally:
+            self.tracker.stop_expecting(sid)
+        if reply == "unloaded":
+            raise ConflictError("fk_chest_unloaded", "Nobody is near this chest.")
+        if reply == "not_container":
+            raise ConflictError("fk_chest_missing", "There is no chest at this place.")
+        if reply == "":
+            return [None] * fk_chests.SLOTS
+        try:
+            return fk_chests.parse_items(reply)
+        except fk_chests.InvalidChestDataError as exc:
+            raise ConflictError(
+                "fk_chest_unreadable", "The chest content was not understood."
+            ) from exc
+
+    def _remember(self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None]) -> str:
+        token = secrets.token_hex(12)
+        with self._lock:
+            opened = self._opened.setdefault(sid, {})
+            opened[token] = (key, slots)
+            while len(opened) > 32:
+                del opened[next(iter(opened))]
+        return token
+
+    def open_chest(self, sid: str, key: str) -> fk_chests.ChestContent:
+        chest = self._chest(sid, key, editing=True)
+        with self._chest_turn(sid):
+            slots = self._read_chest(sid, chest)
+        return fk_chests.ChestContent(token=self._remember(sid, key, slots), slots=slots)
+
+    def save_chest(
+        self, sid: str, key: str, content: fk_chests.ChestContent
+    ) -> fk_chests.ChestContent:
+        """Writes the slots changed since ``open_chest``, unless the chest changed
+        in game meanwhile."""
+        chest = self._chest(sid, key, editing=True)
+        with self._lock:
+            known = self._opened.get(sid, {}).get(content.token)
+        if known is None or known[0] != key:
+            raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
+        with self._chest_turn(sid):
+            before = self._read_chest(sid, chest)
+            if before != known[1]:
+                raise ConflictError("fk_chest_changed", "The chest changed in game: open it again.")
+            commands = fk_chests.write_commands(chest.x, chest.y, chest.z, before, content.slots)
+            if commands:
+                with self._lock, self.database.session() as session:
+                    lifecycle = self.lifecycle(session)
+                    self._running(lifecycle, sid)
+                    for command in commands:
+                        lifecycle.send_internal(sid, command)
+            after = self._read_chest(sid, chest)
+        with self._lock:
+            self._opened.get(sid, {}).pop(content.token, None)
+        return fk_chests.ChestContent(token=self._remember(sid, key, after), slots=after)
+
+    def chest_tp(self, sid: str, key: str) -> None:
+        chest = self._chest(sid, key, editing=False)
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            lifecycle.send_internal(sid, fk.teleport(master, chest.x, chest.y, chest.z))
+
+    def send_lock(self, sid: str, day: int, seconds: int, name: str) -> None:
+        """Sends the game master the clickable « /fk chests add » link."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            lifecycle.send_internal(sid, fk.lock_link(master, day, seconds, name))
+
     def tool(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
         with self._lock, self.database.session() as session:
             game = self._game(session, server_id)
@@ -895,11 +1011,8 @@ class FallenKingdom:
                     )
                 self._send_action(lifecycle, server_id, action)
                 current = self._current(server_id)
-                if current:
-                    current.last_at = None
-                    if action == "stop":
-                        current.last_day = None
-                        self.cancel_prize(server_id)
+                if current and action == "stop":
+                    current.last_day = None
                 return
             self._setup_allowed(server_id)
             self._no_active_visit(server_id)
@@ -923,7 +1036,14 @@ class FallenKingdom:
         check_teams(game.game_master, teams)
         if len(teams) < 2 or any(not team.players for team in teams):
             raise ConflictError("fk_roster", "Each of at least two teams needs a player.")
+        if game.target_teams and (
+            len(teams) != game.target_teams
+            or sum(len(t.players) for t in teams) > game.expected_players
+        ):
+            raise ConflictError("fk_roster", "Verify the match format.")
         fk_maps.check_ready(game)
+        if _setup_pending(game):
+            raise ConflictError("fk_setup_pending", "Send the current setup first.")
 
     def _launch(self, server_id: str, job_id: str, run: object | None) -> None:
         """Once the backup is made: remember it, then start the game."""

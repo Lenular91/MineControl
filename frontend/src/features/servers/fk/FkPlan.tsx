@@ -72,7 +72,8 @@ interface PlanProps {
 }
 
 export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual, setManual, plan }: PlanProps) {
-  const [current, setCurrent] = useState(0);
+  const [selected, setCurrent] = useState(0);
+  const current = selected < draft.teams.length ? selected : 0;
   const [focus, setFocus] = useState<{ x: number; z: number; radius: number } | null>(null);
   const apply = useFkUseSites(serverId);
   const { scan, count, saved, mismatch, capacity, canSuggest, preview } = plan;
@@ -129,6 +130,34 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
               <span className="text-xs text-muted-foreground">Rayon {team.radius}</span>
             </button>
           ))}
+        </div>}
+        {active && editing && <div className="space-y-2 rounded-lg border p-3 text-sm">
+          {scan && count > 0 && <label className="grid gap-1">Base de {active.name}
+            <select aria-label={`Base de ${active.name}`} className="w-full rounded-md border bg-background p-2" value={scan.sites.findIndex(s => s.x === active.x && s.z === active.z)}
+              onChange={event => {
+                const site = scan.sites[Number(event.target.value)];
+                if (!site) return;
+                draft.setTeams(teams.map((team,i) => {
+                  const target = i === current ? site : team.x === site.x && team.z === site.z ? active : null;
+                  return target ? {...team,x:target.x,z:target.z,radius:target.radius,manual:true,block:null} : team;
+                }));
+                setFocus(site);
+              }}>
+              <option value="-1" disabled>Centre personnalisé</option>
+              {scan.sites.map((s,i) => <option key={i} value={i}>
+                {i+1} · X {s.x} Z {s.z} {teams.find(t => t.x === s.x && t.z === s.z)?.name}
+              </option>)}
+            </select>
+            <span className="text-xs text-muted-foreground">Choisir une base occupée échange les deux emplacements.</span>
+          </label>}
+          <label className="flex flex-wrap items-center gap-2">Rayon de {active.name}
+            <input aria-label={`Rayon de ${active.name}`} type="number" min={4} max={200} className="w-20 rounded-md border bg-background px-2 py-1"
+              value={active.radius || ""} onChange={event => {
+                const radius = Number(event.target.value);
+                draft.setTeams(teams.map((team,i) => i === current ? {...team, radius} : team));
+              }}/>
+            <span className="text-xs text-muted-foreground">Carré de {active.radius*2+1} × {active.radius*2+1}</span>
+          </label>
         </div>}
         {preview && scan && <div className="space-y-2">
           <p className="text-xs text-muted-foreground">{suggested ? `Bordure proposée · ${String(suggested.side)} blocs, centre ${String(suggested.x)}, ${String(suggested.z)}`

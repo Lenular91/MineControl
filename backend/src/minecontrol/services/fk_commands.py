@@ -108,6 +108,14 @@ RULES: dict[str, RuleSpec] = {
         RuleSpec("deathLimit", "int", "combat", "Morts avant élimination (0 : aucune)", 0, 99),
         _flag("respawnAtHome", "divers", "Réapparition à la base"),
         _flag("privateChests", "divers", "Coffres privés"),
+        RuleSpec(
+            "verticalLimit",
+            "int",
+            "divers",
+            "Hauteur max. au-dessus de la base (0 : aucune)",
+            0,
+            320,
+        ),
     )
 }
 
@@ -219,6 +227,10 @@ def team_color(team: str, color: str) -> str:
     return f"fk team setColor {valid_team(team)} {valid_color(color)}"
 
 
+def remove_player(player: str) -> str:
+    return f"fk team removePlayer {valid_player(player)}"
+
+
 def add_player(player: str, team: str) -> str:
     return f"fk team addPlayer {valid_player(player)} {valid_team(team)}"
 
@@ -248,8 +260,14 @@ def supports_oldschool(version: str) -> bool:
     return _numbers(version) >= (26, 3)
 
 
-def supports_drop(version: str) -> bool:
-    return _numbers(version) >= (1, 20, 5)
+def supports_chest_edit(version: str) -> bool:
+    """``item replace block`` exists since 1.17."""
+    return _numbers(version) >= (1, 17)
+
+
+def teleport(player: str, x: int, y: int, z: int) -> str:
+    """Puts ``player`` on top of the block at x y z."""
+    return f"minecraft:tp {valid_player(player)} {x}.5 {y + 1} {z}.5"
 
 
 def spread(player: str, x: int, z: int, version: str) -> list[str]:
@@ -284,6 +302,16 @@ def base_link(player: str, team: str, radius: int, block: str | None) -> str:
     ``clickEvent`` (earlier versions)."""
     command = set_base_typed(team, radius, block)
     return _link(player, command, f"Cliquez ici pour poser la base de l'équipe {team}")
+
+
+def lock_link(master: str, day: int, duration: int, name: str) -> str:
+    if not (
+        1 <= day <= 99 and 1 <= duration <= 3600 and re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", name)
+    ):
+        raise RuleViolationError("fk_lock", "Invalid chest settings.")
+    return _link(
+        master, f"/fk chests add {day} {duration} {name}", f"Viser le coffre puis cliquer · {name}"
+    )
 
 
 def _link(player: str, command: str, label: str) -> str:

@@ -76,11 +76,12 @@ interface Team {
 }
 
 interface State {
+  target?: number;
+  installed?: boolean;
   automatic?: boolean;
   requested?: string;
   sites?: { x: number; z: number; radius: number }[];
   visiting?: boolean;
-  prize?: object | null;
   arena?: { capacity: number; x: number; z: number; side: number };
   running: boolean;
   expected: number;
@@ -93,6 +94,22 @@ interface State {
   launchError: string | null;
   requests: { method: string; path: string; body: unknown }[];
   refuse: Record<string, { status: number; code: string }>;
+  chests?: { key: string; x: number; y: number; z: number; day: number; seconds: number; name: string; state: string }[];
+  plugin?: Record<string, unknown>;
+}
+
+const ITEMS = [
+  { id: "dark_oak_log", name: "Bûche de chêne noir", category: "construction", stack: 64 },
+  { id: "golden_apple", name: "Pomme dorée", category: "nourriture", stack: 64 },
+  { id: "diamond_sword", name: "Épée en diamant", category: "combat", stack: 1 },
+];
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function chestContent(slots: unknown[] = []) {
+  const all: unknown[] = Array<unknown>(27).fill(null);
+  all[13] = { item: "dark_oak_log", amount: 32, protected: false };
+  slots.forEach((slot, i) => { if (slot) all[i] = slot; });
+  return { token: "b".repeat(24), slots: all };
 }
 
 function side(players: number) {
@@ -101,8 +118,9 @@ function side(players: number) {
 
 function view(state: State) {
   return {
+    target_teams: state.target ?? null, original: null,
     arena: state.arena ?? null, capacities: {}, requested_map: state.requested ?? "",
-    automatic: state.automatic ?? false, can_drop: true, prize: state.prize ?? null,
+    automatic: state.automatic ?? false,
     world: "world",
     tour: state.visiting ? { team: "Rouge", number: 1, total: 2, state: "visiting" } : null,
     plans: [{ world: "arena", teams: 2, players: 10 }],
@@ -119,6 +137,7 @@ function view(state: State) {
     launching: false,
     launch_error: state.launchError,
     rule_specs: RULE_SPECS,
+    plugin_rules: state.plugin ?? null,
     colors: ["rouge", "bleu", "vert", "jaune", "violet", "orange", "cyan", "rose"],
   };
 }
@@ -184,7 +203,6 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill(state.visiting ? { json: view(state) } : { status: 204 });
     }
     if (path === "fk/terrain") return route.fulfill({ status: 422, json: { error: { code: "fk_no_terrain", message: "x", details: [] } } });
-    if (path === "fk/spot") return route.fulfill({ json: { x: 8, z: -13, nearest: 375, farthest: 394 } });
     if (path === "fk/arena") {
       const body = request.postDataJSON() as { arena: NonNullable<State["arena"]> };
       state.arena = body.arena;
@@ -192,10 +210,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ json: view(state) });
     }
     if (path === "fk/automatic") state.automatic = (request.postDataJSON() as { enabled: boolean }).enabled;
-    if (path === "fk/prize") state.prize = request.method() === "DELETE" ? null : {
-      phase: "scheduled", x: 8, z: -13, y: null, until_spawn: 180, until_open: 190, until_reveal: 120, revealed: false,
-    };
-    if (["fk/tools", "fk/prize", "fk/automatic", "fk/chat"].includes(path)) {
+    if (["fk/tools", "fk/automatic", "fk/chat"].includes(path)) {
       state.requests.push({ method: request.method(), path, body: request.postDataJSON() });
       return route.fulfill({ status: 204 });
     }
@@ -209,6 +224,11 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     if (refused) {
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
+    if (path === "fk/locks") return route.fulfill({status:204});
+    if (path === "fk/chests") return route.fulfill({ json: state.chests ?? [] });
+    if (path.endsWith("/open")) return route.fulfill({ json: chestContent() });
+    if (path.endsWith("/tp")) return route.fulfill({ status: 204 });
+    if (path.startsWith("fk/chests/")) return route.fulfill({ json: { ...chestContent((body as { slots: unknown[] }).slots), token: "c".repeat(24) } });
     if (path === "fk/teams/split") {
       const sizes = (body as { sizes: number[] }).sizes;
       const radius = 0.3 * side(state.expected);
@@ -227,6 +247,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       state.master = saved.game_master;
       state.teams = saved.teams;
     } else if (path === "fk/players") {
+      state.target = (body as {teams:number}).teams;
       state.expected = (body as { expected_players: number }).expected_players;
     } else if (path === "fk/rules") {
       state.rules = { ...state.rules, ...(body as { rules: Record<string, number> }).rules };
@@ -252,6 +273,9 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     }
     return route.fulfill({ json: view(state) });
   });
+  await page.route("**/api/v1/fk/items?*", (route) => route.fulfill({ json: ITEMS }));
+  await page.route("**/api/v1/fk/items/*/*.png", (route) =>
+    route.fulfill({ contentType: "image/png", body: Buffer.from(PIXEL, "base64") }));
   await page.routeWebSocket(/\/ws\/servers\/[^/]+\/console/, (ws) => {
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
   });
@@ -271,16 +295,18 @@ test("splits the players into teams, with a game master aside", async ({ page })
   const state = await mockBackend(page);
   await open(page);
 
+  await page.getByRole("button", {name:"Équipes", exact:true}).click();
   const proposals = page.getByRole("group", { name: "Répartitions proposées" });
   await expect(proposals.getByRole("button", { name: /^5v5/ })).toBeVisible();
   await expect(proposals.getByRole("button", { name: /^2v2v2v2v2/ })).toBeVisible();
-  await expect(page.getByText("Aucune équipe : choisissez une répartition.")).toBeVisible();
+  await expect(page.getByText("Aucune équipe. Ajoutez un nom et une couleur dans Équipes.")).toBeVisible();
 
   await proposals.getByRole("button", { name: /^5v5/ }).click();
   await expect(page.getByRole("region", { name: "Équipe Rouge" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Équipe Bleu" })).toBeVisible();
   expect(last(state, "fk/teams/split")).toEqual({ sizes: [5, 5] });
 
+  await page.getByRole("button", {name:"Joueurs",exact:true}).click();
   // Players added to Rouge, one moved to Bleu.
   for (const name of ["Alice", "Bob", "Maitre"]) {
     await page.getByLabel("Ajouter un joueur à Rouge").fill(name);
@@ -288,6 +314,7 @@ test("splits the players into teams, with a game master aside", async ({ page })
   }
   await page.getByLabel("Déplacer Bob").selectOption("Bleu");
   await expect(page.getByRole("region", { name: "Équipe Bleu" })).toContainText("Bob");
+  await page.getByRole("button", {name:"Équipes",exact:true}).click();
   // The game master plays in no team.
   await page.getByLabel("Maître du jeu").fill("Maitre");
   await expect(page.getByRole("region", { name: "Équipe Rouge" })).not.toContainText("Maitre");
@@ -313,18 +340,19 @@ test("splits the players into teams, with a game master aside", async ({ page })
 test("the expected players can change at any time", async ({ page }) => {
   const state = await mockBackend(page);
   await open(page);
-  await expect(page.getByText("Carte de 1300 × 1300 blocs")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^6v6/ })).toHaveCount(0);
-
+  await expect(page.getByText(/généré de 1300/)).toBeVisible();
   await page.getByLabel("Joueurs prévus").fill("41");
-  await expect(page.getByText("Entre 2 et 40 joueurs.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Modifier" })).toBeDisabled();
+  await expect(page.getByRole("alert").filter({hasText:"2 à 40"})).toBeVisible();
+  const confirm = page.getByRole("button",{name:"Valider le format"});
+  await expect(confirm).toBeDisabled();
   await page.getByLabel("Joueurs prévus").fill("12");
-  await page.getByRole("button", { name: "Modifier" }).click();
-
-  await expect(page.getByRole("button", { name: /^6v6/ })).toBeVisible();
-  await expect(page.getByText("Carte de 1500 × 1500 blocs")).toBeVisible();
-  expect(last(state, "fk/players")).toEqual({ expected_players: 12 });
+  await page.getByLabel("Nombre d’équipes").fill("3");
+  await expect(page.getByText("Flying Island")).toHaveCount(0);
+  await expect(page.getByText("Fallen Kingdoms VIII")).toBeVisible();
+  await confirm.click();
+  await expect.poll(() => state.expected).toBe(12);
+  await expect(page.getByText(/généré de 1500/)).toBeVisible();
+  expect(last(state, "fk/players")).toEqual({ expected_players: 12, teams:3 });
 });
 
 test("goes to a base: link in the chat, command to copy", async ({ page, context }) => {
@@ -336,7 +364,7 @@ test("goes to a base: link in the chat, command to copy", async ({ page, context
     { name: "Bleu", color: "bleu", players: ["Bob"], x: -100, z: 50, radius: 15, block: null, manual: true },
   ];
   await open(page);
-  await page.getByRole("button", { name: "Carte et bases", exact: true }).click();
+  await page.getByRole("button", { name: "Bases", exact: true }).click();
 
   const red = page.getByRole("listitem", { name: "Base de Rouge" });
   await expect(red.getByLabel("X de la base Rouge")).toHaveValue("390");
@@ -361,7 +389,7 @@ test("an offline game master is told in French", async ({ page }) => {
   state.teams = [{ name: "Rouge", color: "rouge", players: [], x: 390, z: 0, radius: 15, block: null, manual: false }];
   state.refuse["fk/bases/Rouge/go"] = { status: 409, code: "game_master_offline" };
   await open(page);
-  await page.getByRole("button", { name: "Carte et bases", exact: true }).click();
+  await page.getByRole("button", { name: "Bases", exact: true }).click();
 
   await page.getByRole("button", { name: "Aller à la base" }).click();
 
@@ -544,11 +572,12 @@ test("a draft survives changing sections, and bulk teams exclude the host", asyn
   state.master="Maitre";
   state.teams=fullTeams();
   await open(page);
+  await page.getByRole("button", {name:"Joueurs",exact:true}).click();
   await page.getByRole("button", { name:"Liste blanche", exact:true }).click();
   await expect(page.getByLabel("Répartition rapide")).toHaveValue("Alice, Bob, Carol");
   await page.getByRole("button", { name:"Répartir la liste (3)" }).click();
   await expect(page.getByRole("button", { name:"Préparer" })).toBeDisabled();
-  await page.getByRole("button", { name:"Carte et bases" }).click();
+  await page.getByRole("button", { name:"Bases",exact:true }).click();
   const map=page.getByRole("button", { name:/Plan des bases/ });
   await map.press("ArrowRight");
   await expect(page.getByLabel("X de la base Rouge")).toHaveValue("391");
@@ -574,7 +603,7 @@ test("FK offers the matching map, then asks before switching", async ({ page }) 
   const state=await mockBackend(page,{running:false});
   state.teams=fullTeams();
   await open(page);
-  await page.getByRole("button",{ name:"Carte et bases" }).click();
+  await page.getByRole("button",{ name:"Carte",exact:true }).click();
   await expect(page.getByText(/Même format/)).toBeVisible();
   await page.getByRole("button",{name:"Choisir",exact:true}).first().click();
   await expect(page.getByRole("dialog")).toContainText("Arena");
@@ -583,14 +612,14 @@ test("FK offers the matching map, then asks before switching", async ({ page }) 
   await expect(page.getByLabel("Carte au format ZIP")).toBeAttached();
 });
 
-test("game master links and the five sections fit on a narrow phone", async ({ page }) => {
+test("game master links and the seven sections fit on a narrow phone", async ({ page }) => {
   await page.setViewportSize({width:320,height:740});
   await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
   const state=await mockBackend(page);
   state.master="Maitre";
   state.teams=fullTeams();
   await open(page);
-  for (const name of ["Équipes","Carte et bases","Règles","Événements","En jeu"]) {
+  for (const name of ["Carte","Équipes","Bases","Joueurs","Règles","Événements","En jeu"]) {
     await page.getByRole("button",{name,exact:true}).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),name).toBe(true);
   }
@@ -615,7 +644,7 @@ test("the local FK announcement only includes the saved schedule and teams", asy
   expect(message).not.toContain("End");
 });
 
-test("chat, calendar and timed chest use the chosen location and loot", async ({ page }) => {
+test("chat and calendar announcements", async ({ page }) => {
   const state = await mockBackend(page);
   state.teams = fullTeams();
   state.live = { phase: "started", day: 1, read_at: null };
@@ -631,24 +660,6 @@ test("chat, calendar and timed chest use the chosen location and loot", async ({
   await page.getByLabel("Annoncer les étapes").click();
   await expect(page.getByLabel("Annoncer les étapes")).toBeChecked();
   await expect.poll(() => state.automatic).toBe(true);
-  await page.getByRole("button", { name: "Point équitable" }).click();
-  await expect(page.getByLabel("Z du coffre")).toHaveValue("-13");
-  await expect(page.getByText(/375 à 394/)).toBeVisible();
-  await page.getByLabel("Verrou après apparition").fill("10");
-  await page.getByLabel("Objet 1", { exact: true }).selectOption("ender_pearl");
-  await page.getByLabel("Quantité 1").fill("18");
-  const schedule = page.getByRole("button", { name: "Programmer et annoncer" });
-  await expect(schedule).toBeDisabled();
-  await page.getByLabel("Quantité 1").fill("4");
-  await schedule.click();
-  await expect(page.getByText("Coffre programmé")).toBeVisible();
-  expect(last(state,"fk/prize")).toMatchObject({
-    world:"world", x:8, z:-13, y:null, spawn:180, reveal:120, cooldown:10,
-    rewards:[{item:"ender_pearl",count:4},{item:"golden_apple",count:1}],
-  });
-  await page.getByRole("button", { name: "Annuler le coffre" }).click();
-  await expect(schedule).toBeVisible();
-  expect(state.requests.at(-1)?.method).toBe("DELETE");
 });
 
 test("a suggested map requires a deliberate terrain confirmation", async ({ page }) => {
@@ -677,7 +688,7 @@ test("terrain preview, zoom, exact positions and guided placement", async ({ pag
   state.master = "Maitre";
   state.sites = platforms;
   await open(page);
-  await page.getByRole("button", { name: "Voir la carte" }).click();
+  await page.getByRole("button", { name: "Voir les bases" }).click();
   const map = page.getByRole("button", { name: "Plan des bases" });
   await expect(map.locator("image")).toHaveAttribute("href", /^data:image\/png/);
   const apply = page.getByRole("button", { name: "Utiliser les 2 bases" });
@@ -709,7 +720,7 @@ test("dragging explores the map without changing a centre, click edits a draft",
   state.teams = fullTeams();
   state.sites = [];
   await open(page);
-  await page.getByRole("button",{name:"Carte et bases"}).click();
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
   await expect(page.getByText("Aucune base reconnue")).toBeVisible();
   const map = page.getByRole("button", { name: /Plan des bases/ });
   await map.hover();
@@ -731,7 +742,117 @@ test("a two-base detection cannot populate three teams", async ({ page }) => {
   state.teams = [...fullTeams(), { name:"Vert", color:"vert", x:0, z:210, players:["Zoe"], radius:15, block:null, manual:false }];
   state.sites = platforms;
   await open(page);
-  await page.getByRole("button",{name:"Carte et bases"}).click();
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
   await expect(page.getByText(/Il manque des bases/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Utiliser les .* bases/ })).toHaveCount(0);
+});
+
+test("custom teams start empty, keep their colours and can be assigned from the whitelist", async ({page}) => {
+  const state = await mockBackend(page);
+  await open(page);
+  await page.getByLabel("Joueurs prévus").fill("6");
+  await page.getByRole("button",{name:"Valider le format"}).click();
+  await expect.poll(() => state.target).toBe(2);
+  await page.getByRole("button",{name:"Équipes",exact:true}).click();
+  const add=page.getByRole("button",{name:"Ajouter une équipe"});
+  const name=page.getByLabel("Nom de la nouvelle équipe");
+  await name.fill("Atlas");
+  await page.getByLabel("Couleur",{exact:true}).selectOption("vert");
+  await add.click();
+  await name.fill("atlas");
+  await expect(add).toBeDisabled();
+  await name.fill("Soleil");
+  await page.getByLabel("Couleur",{exact:true}).selectOption("jaune");
+  await add.click();
+  await page.getByLabel("Maître du jeu").fill("Maitre");
+  await page.getByRole("button",{name:"Joueurs",exact:true}).click();
+  await page.getByLabel("Équipe de Alice").selectOption("0");
+  await page.getByLabel("Équipe de Bob").selectOption("1");
+  await page.getByRole("button",{name:"Enregistrer les équipes"}).click();
+  await expect.poll(() => state.teams).toMatchObject([
+    {name:"Atlas", color:"vert", x:270,z:0,radius:15, players:["Alice"]},
+    {name:"Soleil",color:"jaune",x:-270,z:0,radius:15,players:["Bob"]},
+  ]);
+});
+
+test("the lock chest link checks its name before sending", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre";
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await expect(page.getByText("Coffre de ravitaillement")).toHaveCount(0);
+  await page.getByLabel("Nom du coffre").fill("bad name");
+  await expect(page.getByRole("button",{name:"Envoyer le lien",exact:true})).toBeDisabled();
+  await page.getByLabel("Nom du coffre").fill("CoffreJour2");
+  await page.getByRole("button",{name:"Envoyer le lien",exact:true}).click();
+  await expect.poll(() => last(state,"fk/locks")).toEqual({day:2,seconds:30,name:"CoffreJour2"});
+});
+
+test("detected sites can be exchanged and a custom radius stays visible", async ({page}) => {
+  const state=await mockBackend(page,{running:false});
+  state.teams=fullTeams(); state.sites=platforms;
+  await open(page);
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await page.getByRole("button",{name:"Utiliser les 2 bases"}).click();
+  const site=page.getByRole("combobox",{name:"Base de Rouge",exact:true});
+  await site.selectOption("1");
+  const radius=page.getByRole("spinbutton",{name:"Rayon de Rouge",exact:true});
+  await radius.fill("15");
+  await page.getByRole("button",{name:"Enregistrer les bases"}).click();
+  await expect.poll(() => state.teams[0]).toMatchObject({...platforms[1],radius:15});
+  expect(state.teams[1]).toMatchObject({...platforms[0]});
+  await page.reload();
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await expect(site).toHaveValue("1");
+  await expect(radius).toHaveValue("15");
+});
+
+const CHEST = { key: "0-134-45", x: 0, y: 134, z: 45, day: 2, seconds: 30, name: "CoffreJour2", state: "LOCKED" };
+
+test("lock chests: listed, opened like in game, filled from the picker and visited", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await expect(page.getByText("CoffreJour2 · jour 2 · 30 s · 0 134 45")).toBeVisible();
+  await page.getByRole("button",{name:"Ouvrir CoffreJour2"}).click();
+  const dialog=page.getByRole("dialog",{name:"CoffreJour2"});
+  await expect(dialog.locator("[data-chest-slot]")).toHaveCount(27);
+  await expect(dialog.getByRole("button",{name:"Case 14 : Bûche de chêne noir ×32"}).locator("img"))
+    .toHaveAttribute("src","/api/v1/fk/items/26.3/dark_oak_log.png");
+  await dialog.getByRole("button",{name:"Case 2 : vide"}).click();
+  await dialog.getByLabel("Quantité").fill("3");
+  await dialog.getByRole("button",{name:"Pomme dorée"}).click();
+  await expect(dialog.getByRole("button",{name:"Case 2 : Pomme dorée ×3"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Enregistrer",exact:true}).click();
+  await expect.poll(() => (last(state,"fk/chests/0-134-45") as {slots:unknown[]} | undefined)?.slots[1])
+    .toEqual({item:"golden_apple",amount:3,protected:false});
+  await dialog.getByRole("button",{name:"Se téléporter"}).click();
+  await expect.poll(() => state.requests.some(r => r.path==="fk/chests/0-134-45/tp")).toBe(true);
+});
+
+test("a chest far from every player suggests the teleport", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];
+  state.refuse["fk/chests/0-134-45/open"]={status:409,code:"fk_chest_unloaded"};
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await page.getByRole("button",{name:"Ouvrir CoffreJour2"}).click();
+  await expect(page.getByRole("dialog",{name:"CoffreJour2"})).toContainText("Se téléporter");
+  await expect(page.getByRole("dialog",{name:"CoffreJour2"})).toContainText("zone est déchargée");
+});
+
+test("rules show the plugin's own values and its other settings", async ({page}) => {
+  const state=await mockBackend(page);
+  state.plugin={endCap:1,friendlyFire:true,globalChatPrefix:"!",allowedBlocks:["TORCH"],disabledPotions:["STRONG_POISON"],
+    chestsRoom:{captureTime:60,coreHealth:500,regeneration:20,regenerationPerAlly:10,offset:2,enabled:true}};
+  await open(page);
+  await page.getByRole("button",{name:"Règles",exact:true}).click();
+  await expect(page.getByLabel("Jour d'ouverture de l'End")).toHaveAttribute("placeholder","1");
+  await expect(page.getByText("Plugin",{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel("Tir ami").locator("option").first()).toHaveText("Oui (valeur du plugin)");
+  await expect(page.getByText("valeur du plugin").first()).toBeVisible();
+  await expect(page.getByLabel("Jour du PvP")).toHaveAttribute("placeholder","?");
+  await expect(page.getByRole("term").filter({hasText:"Préfixe du chat global"})).toBeVisible();
+  await expect(page.getByText("Temps de capture")).toBeVisible();
 });

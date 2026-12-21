@@ -1,4 +1,3 @@
-import { supportsOldschool } from "./fkFormat";
 import { useId } from "react";
 
 import type { Catalog } from "@/api/queries";
@@ -44,7 +43,7 @@ export function FkVersionStep({ catalog, form, fk, onChange }: FkVersionStepProp
 
   const choose = (combat: FkCombat) => {
     if (combat === "legacy") {
-      onChange({ fk: { ...fk, combat, map: fk.map === "oldschool" ? "" : fk.map }, minecraftVersion: FK_LEGACY_VERSION });
+      onChange({ fk: { ...fk, combat }, minecraftVersion: FK_LEGACY_VERSION });
     } else if (fk.combat === "legacy") {
       onChange({ fk: { ...fk, combat }, minecraftVersion: newestPaperRelease(catalog) ?? form.minecraftVersion });
     } else {
@@ -95,7 +94,7 @@ export function FkVersionStep({ catalog, form, fk, onChange }: FkVersionStepProp
             value={form.minecraftVersion}
             onChange={(event) => {
               const version = event.target.value;
-              onChange({ minecraftVersion: version, fk: fk.map === "oldschool" && !supportsOldschool(version) ? { ...fk, map: "" } : fk });
+              onChange({ minecraftVersion: version });
             }}
             className="max-w-xs"
           >
@@ -106,7 +105,7 @@ export function FkVersionStep({ catalog, form, fk, onChange }: FkVersionStepProp
             ))}
           </NativeSelect>
           <p className="text-xs text-muted-foreground">
-            Seules les versions pour lesquelles Paper publie une version stable sont proposées.
+            MineControl vérifie la disponibilité de Paper à la sélection.
           </p>
         </fieldset>
       )}

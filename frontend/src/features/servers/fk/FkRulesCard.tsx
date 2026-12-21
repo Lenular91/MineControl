@@ -12,6 +12,12 @@ import { GROUP_LABELS, PRESETS } from "@/features/servers/fk/fkLabels";
 
 type Rules = Record<string, number | boolean>;
 type Spec = FkView["rule_specs"][number];
+type PluginRules = NonNullable<FkView["plugin_rules"]>;
+
+function pluginValue(view: FkView, name: string): number | boolean | undefined {
+  const value = view.plugin_rules?.[name];
+  return typeof value === "number" || typeof value === "boolean" ? value : undefined;
+}
 
 /** The plugin's rules, grouped; sent at once while the server runs, else at its next start. */
 interface Props {
@@ -79,13 +85,15 @@ function RulesForm({ server, view, changed: onDirty }: Props) {
               {view.rule_specs
                 .filter((spec) => spec.group === group)
                 .map((spec) => (
-                  <RuleField key={spec.name} spec={spec} value={values[spec.name]} onChange={set} />
+                  <RuleField key={spec.name} spec={spec} value={values[spec.name]} plugin={pluginValue(view, spec.name)} onChange={set} />
                 ))}
             </fieldset>
           ))}
         </div>
+        {view.plugin_rules ? <PluginSettings rules={view.plugin_rules} />
+          : <p className="text-xs text-muted-foreground">Valeurs du plugin inconnues : démarrez le serveur une fois pour que le plugin enregistre ses règles.</p>}
         <p className="text-xs text-muted-foreground">
-          « Plugin » conserve le réglage du plugin. Les modèles modifient le calendrier. Serveur arrêté, les règles sont envoyées dès qu’il est prêt.
+          Un champ vide garde la valeur du plugin, affichée en gris. Les modèles modifient le calendrier. Serveur arrêté, les règles sont envoyées dès qu’il est prêt.
         </p>
         {incomplete && <p role="alert" className="text-sm text-warning">Complétez les trois valeurs des creepers ou laissez-les toutes vides.</p>}
         {cleared && <p role="alert" className="text-sm text-warning">Renseignez une nouvelle valeur pour les règles déjà enregistrées.</p>}
@@ -119,10 +127,16 @@ function valid(spec: Spec, value: number | boolean | undefined): boolean {
 interface RuleFieldProps {
   spec: Spec;
   value: number | boolean | undefined;
+  plugin: number | boolean | undefined;
   onChange: (name: string, value: number | boolean | undefined) => void;
 }
 
-function RuleField({ spec, value, onChange }: RuleFieldProps) {
+function PluginHint({ shown, plugin }: { shown: boolean; plugin: unknown }) {
+  if (!shown) return null;
+  return <span className="text-xs text-muted-foreground">{plugin === undefined ? "valeur inconnue" : "valeur du plugin"}</span>;
+}
+
+function RuleField({ spec, value, plugin, onChange }: RuleFieldProps) {
   if (spec.kind === "bool") {
     return (
       <div className="flex flex-col items-start justify-between gap-2 @min-[20rem]/fk:flex-row @min-[20rem]/fk:items-center">
@@ -133,7 +147,8 @@ function RuleField({ spec, value, onChange }: RuleFieldProps) {
             const next = event.target.value;
             onChange(spec.name, next === "" ? undefined : next === "true");
           }}>
-          <option value="">Plugin</option><option value="true">Oui</option><option value="false">Non</option>
+          <option value="">{plugin === undefined ? "Valeur du plugin inconnue" : `${plugin ? "Oui" : "Non"} (valeur du plugin)`}</option>
+          <option value="true">Oui</option><option value="false">Non</option>
         </select>
       </div>
     );
@@ -141,16 +156,19 @@ function RuleField({ spec, value, onChange }: RuleFieldProps) {
   const ok = valid(spec, value);
   return (
     <div className="flex flex-col items-start justify-between gap-2 @min-[20rem]/fk:flex-row @min-[20rem]/fk:items-center">
-      <Label className="font-normal" htmlFor={`rule-${spec.name}`}>
-        {spec.label}
-      </Label>
+      <span className="flex min-w-0 flex-col">
+        <Label className="font-normal" htmlFor={`rule-${spec.name}`}>
+          {spec.label}
+        </Label>
+        <PluginHint shown={value === undefined} plugin={plugin} />
+      </span>
       <Input
         id={`rule-${spec.name}`}
         type="number"
         inputMode="numeric"
         min={spec.minimum ?? undefined}
         max={spec.maximum ?? undefined}
-        placeholder="Plugin"
+        placeholder={plugin === undefined ? "?" : String(plugin)}
         aria-invalid={!ok}
         className="h-8 w-24 shrink-0"
         value={typeof value === "number" ? String(value) : ""}
@@ -159,5 +177,46 @@ function RuleField({ spec, value, onChange }: RuleFieldProps) {
         }}
       />
     </div>
+  );
+}
+
+const ROOM: [string, string, (value: number | boolean) => string][] = [
+  ["enabled", "Salle des coffres", (v) => (v ? "Activée" : "Désactivée")],
+  ["captureTime", "Temps de capture", (v) => `${String(v)} s`],
+  ["coreHealth", "Vie du cœur de la salle", String],
+  ["regeneration", "Régénération par minute", String],
+  ["regenerationPerAlly", "Régénération par allié présent", String],
+  ["offset", "Marge autour de la salle (blocs)", String],
+];
+
+/** Plugin settings MineControl shows but does not change. */
+function PluginSettings({ rules }: { rules: PluginRules }) {
+  const prefix = rules.globalChatPrefix;
+  const blocks = Array.isArray(rules.allowedBlocks) ? rules.allowedBlocks : [];
+  const potions = Array.isArray(rules.disabledPotions) ? rules.disabledPotions : [];
+  const room = rules.chestsRoom && typeof rules.chestsRoom === "object" && !Array.isArray(rules.chestsRoom) ? rules.chestsRoom : {};
+  const rows: [string, string][] = [];
+  if (typeof prefix === "string") rows.push(["Préfixe du chat global", prefix]);
+  for (const [key, label, show] of ROOM) {
+    const value = room[key];
+    if (value !== undefined) rows.push([label, show(value)]);
+  }
+  return (
+    <fieldset className="min-w-0 space-y-3 rounded-xl border p-4">
+      <legend className="px-2 text-sm font-medium text-primary">Autres réglages du plugin (lecture seule)</legend>
+      <dl className="grid gap-x-4 gap-y-2 text-sm @min-[30rem]/fk:grid-cols-2">
+        {rows.map(([label, value]) => <div key={label} className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">{label}</dt><dd className="font-mono">{value}</dd>
+        </div>)}
+      </dl>
+      <details className="text-sm">
+        <summary className="cursor-pointer">Blocs posables partout ({blocks.length})</summary>
+        <p className="mt-2 font-mono text-xs wrap-anywhere text-muted-foreground">{blocks.join(", ") || "Aucun"}</p>
+      </details>
+      <details className="text-sm">
+        <summary className="cursor-pointer">Potions interdites ({potions.length})</summary>
+        <p className="mt-2 font-mono text-xs wrap-anywhere text-muted-foreground">{potions.join(", ") || "Aucune"}</p>
+      </details>
+    </fieldset>
   );
 }

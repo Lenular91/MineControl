@@ -32,6 +32,7 @@ from minecontrol.db.models import (
     Backup,
     BackupKind,
     EventLevel,
+    FkGame,
     InstallState,
     Server,
 )
@@ -130,6 +131,25 @@ class _Restore:
 
 def _size_text(size: int) -> str:
     return f"{size / 2**20:.0f} Mo" if size >= 2**20 else f"{max(size // 1024, 1)} Ko"
+
+
+# These values come only from the local database, never from an imported ZIP.
+_FK_FIELDS = (
+    "expected_players",
+    "border_side",
+    "game_master",
+    "teams",
+    "rules",
+    "rules_pending",
+    "prepared_teams",
+    "sent_setup",
+    "sent_roster",
+    "target_teams",
+    "arenas",
+    "layout_world",
+    "map_plans",
+    "originals",
+)
 
 
 class BackupManager:
@@ -414,9 +434,11 @@ class BackupManager:
                     backup = self._archive(request, cancel)
                 finally:
                     request.saver.resume(server_id)
-            self._update(server_id, phase=BackupPhase.DONE, backup_id=backup.id)
+            # DONE releases the reservation and stops fast polling in the UI.
+            # Publish it only after the retention transaction has completed.
             if request.keep is not None:
                 self._prune(server_id, request.keep)
+            self._update(server_id, phase=BackupPhase.DONE, backup_id=backup.id)
         except BackupCancelledError:
             self._finish(request, BackupPhase.CANCELLED, None, None)
         except ServiceError as exc:
@@ -449,7 +471,19 @@ class BackupManager:
                 write_eula(staging)
             else:  # never accepted through a restore
                 (staging / EULA_FILE).unlink(missing_ok=True)
-            swap(server_dir, staging)
+            # Restore the host slot and FK setup along with this exact local archive.
+            # Flush before swapping, roll back the transaction on any filesystem error.
+            with self.database.session() as session:
+                selected = session.get(Backup, request.backup_id)
+                game = session.get(FkGame, server_id)
+                if selected and selected.server_id == server_id and selected.fk_snapshot and game:
+                    for key in _FK_FIELDS:
+                        setattr(game, key, selected.fk_snapshot[key])
+                    game.server.max_players = game.expected_players + int(bool(game.game_master))
+                    update_properties(staging, {"max-players": str(game.server.max_players)})
+                    session.flush()
+                swap(server_dir, staging)
+                session.commit()
             self._record(
                 server_id,
                 EventLevel.WARNING,
@@ -555,6 +589,9 @@ class BackupManager:
             if server is None:  # deleted meanwhile (cannot happen: deletion waits)
                 self.archive(backup).unlink(missing_ok=True)
                 raise ConflictError("server_not_found", "This server no longer exists.")
+            game = session.get(FkGame, server.id)
+            if game:
+                backup.fk_snapshot = {key: getattr(game, key) for key in _FK_FIELDS}
             session.add(backup)
             EventService(session).record(
                 EventLevel.INFO,

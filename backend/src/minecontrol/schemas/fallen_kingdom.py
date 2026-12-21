@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
-from minecontrol.services.fk_console import FkLive, FkPhase
-from minecontrol.services.fk_events import PrizeStatus, VisitStatus
+from minecontrol.services.fk_console import FkLive, FkPhase, PluginRule
+from minecontrol.services.fk_events import VisitStatus
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, TeamSplit
 from minecontrol.services.fk_maps import Arena, Plan
 
@@ -72,6 +72,13 @@ class FkScanChoice(BaseModel):
     token: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class FkLockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    day: int = Field(ge=1, le=99)
+    seconds: int = Field(ge=1, le=3600)
+    name: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,32}$")
+
+
 class FkTourRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     world: str = Field(min_length=1, max_length=255)
@@ -84,6 +91,7 @@ class FkArenaUpdate(BaseModel):
 
 
 class FkPlayersUpdate(BaseModel):
+    teams: int | None = Field(default=None, ge=2, le=10)
     expected_players: int = Field(ge=MIN_PLAYERS, le=MAX_PLAYERS)
 
 
@@ -142,15 +150,16 @@ class FkRuleView(BaseModel):
 
 
 class FkView(BaseModel):
+    target_teams: int | None
+    setup_pending: bool
+    original: str | None
     world: str
     plans: list[Plan]
     arena: Arena | None
     capacities: dict[str, int]
     requested_map: str
     automatic: bool
-    prize: PrizeStatus | None
     tour: VisitStatus | None
-    can_drop: bool
     combat: FkCombat
     expected_players: int
     border_side: int
@@ -167,19 +176,23 @@ class FkView(BaseModel):
     )
     rule_specs: list[FkRuleView]
     colors: list[str]
+    plugin_rules: dict[str, PluginRule] | None = Field(
+        description="Every rule as the plugin saved it; null when there is no readable save"
+    )
 
     @classmethod
     def build(cls, state: FkState) -> "FkView":
         return cls(
             world=state.world,
+            target_teams=state.target_teams,
+            setup_pending=state.setup_pending,
+            original=state.original,
             tour=state.tour,
             plans=state.plans,
             arena=state.arena,
             capacities=state.capacities,
             requested_map=state.requested_map,
             automatic=state.automatic,
-            prize=state.prize,
-            can_drop=state.can_drop,
             combat=state.combat,
             expected_players=state.expected_players,
             border_side=state.border_side,
@@ -192,6 +205,7 @@ class FkView(BaseModel):
             has_pregame_backup=state.has_pregame_backup,
             launching=state.launching,
             launch_error=state.launch_error,
+            plugin_rules=state.plugin_rules,
             rule_specs=[
                 FkRuleView(
                     name=spec.name,

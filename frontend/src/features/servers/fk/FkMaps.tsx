@@ -29,7 +29,7 @@ export function FkMaps({ server, view, dirty, compact }: Props) {
   const locked = !data || isError || Boolean(reason);
   const playing = Boolean(view.live.last_phase && view.live.last_phase !== "waiting");
   const noSwitch = locked || playing || data.pregen_pending;
-  const count = view.teams.length;
+  const count = view.target_teams ?? view.teams.length;
   const maps = (data?.worlds ?? []).filter((item) => item.name.toLowerCase() !== data?.current.toLowerCase()).map((item) => {
     const plan = view.plans.find((p) => p.world === item.name.toLowerCase() && p.teams === count);
     const capacity = view.capacities[item.name.toLowerCase()];
@@ -98,7 +98,7 @@ function Terrain({ server, view, disabled }: Omit<Props, "dirty" | "compact"> & 
   const update = useFkArena(server.id);
   const picked = catalog.find((item) => item.id === view.requested_map);
   const [values, setValues] = useState(() => {
-    const area = view.arena ?? { capacity: picked?.bases ?? Math.max(2, view.teams.length), side: picked?.side ?? view.border_side, x: 0, z: 0 };
+    const area = view.arena ?? { capacity: picked?.bases ?? Math.max(view.target_teams ?? 2, view.teams.length), side: picked?.side ?? view.border_side, x: 0, z: 0 };
     return { capacity: String(area.capacity), side: String(area.side), x: String(area.x), z: String(area.z) };
   });
   const [verified, setVerified] = useState(false);
@@ -110,8 +110,8 @@ function Terrain({ server, view, disabled }: Omit<Props, "dirty" | "compact"> & 
         {picked ? `Finaliser · ${picked.name}` : "Régler la bordure et le nombre de bases à la main"}
       </summary>
       {picked && <p>1. <a className="text-primary underline" href={picked.url} target="_blank" rel="noopener noreferrer">
-        Fiche de {picked.author}<ExternalLink className="ml-1 inline size-3" /></a> · 2. Importez le ZIP et choisissez le monde dans la liste. · 3. Confirmez le terrain.</p>}
-      <p className="text-xs text-muted-foreground">Si la détection ci-dessous convient, utilisez directement les bases proposées. Ces champs permettent de choisir une autre bordure ou de configurer une carte non reconnue.</p>
+        Fiche de {picked.author}<ExternalLink className="ml-1 inline size-3" /></a> · 2. Vérifiez que le monde actif est le bon. · 3. Confirmez le terrain.</p>}
+      <p className="text-xs text-muted-foreground">Si la détection dans Bases convient, utilisez directement les bases proposées. Ces champs permettent de choisir une autre bordure ou de configurer une carte non reconnue.</p>
       <fieldset disabled={disabled || update.isPending} className="min-w-0 space-y-3">
         <div className="grid grid-cols-2 gap-2 @min-[36rem]/fk:grid-cols-4">
           {dimensions.map(([key,label,min,max]) => (
