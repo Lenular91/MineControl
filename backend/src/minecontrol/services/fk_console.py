@@ -16,7 +16,6 @@ The tracker also tells when a server is ready (Minecraft's « Done (…)! »
 line), so rules saved while the server was stopped can be sent then.
 """
 
-import queue
 import re
 import threading
 from collections.abc import Callable
@@ -151,21 +150,17 @@ class FkTracker:
     """A console listener keeping each server's last game event for its current run."""
 
     def __init__(self, clock: Callable[[], datetime] = _now) -> None:
-        self._pieces: dict[tuple[str, str], str] = {}
-        self._responses: dict[tuple[str, str], queue.Queue[str]] = {}
         self._clock = clock
         self._lock = threading.Lock()
         self._events: dict[str, _Event] = {}
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
         self._placements: dict[str, tuple[str, str, object]] = {}
-        self._markers: dict[str, str] = {}
         self.on_ready: Callable[[str], None] | None = None
 
     def begin(self, server_id: str) -> None:
         with self._lock:
             self._placements.pop(server_id, None)
-            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
@@ -174,50 +169,11 @@ class FkTracker:
         with self._lock:
             return self._runs.get(server_id)
 
-    def take_marker(self, server_id: str, token: str) -> bool:
-        with self._lock:
-            return self._markers.pop(server_id, None) == token
-
     def placement(self, sid: str) -> tuple[str, str, object] | None:
         with self._lock:
             return self._placements.get(sid)
 
-    def receive(self, sid: str, nonce: str) -> queue.Queue[str]:
-        inbox: queue.Queue[str] = queue.Queue(1)
-        with self._lock:
-            self._responses[sid, nonce] = inbox
-        return inbox
-
-    def forget(self, sid: str, nonce: str) -> None:
-        with self._lock:
-            self._responses.pop((sid, nonce), None)
-            self._pieces.pop((sid, nonce), None)
-
     def line(self, server_id: str, text: str) -> None:
-        if "MCFK " in text:
-            match = re.fullmatch(
-                r"(?:\[[^\]\r\n]{1,64}\] ?){1,2}: \[MineControlFK\] MCFK ([a-f0-9]{24}) "
-                r"([a-zA-Z0-9_|,.:;\-]+)",
-                _ANSI.sub("", text).strip(),
-            )
-            if match:
-                with self._lock:
-                    key = (server_id, match[1])
-                    if key not in self._responses:
-                        return
-                    part = re.fullmatch(r"([0-9]{1,5}):([0-9]{1,5}):(.+)", match[2])
-                    if part is None:
-                        return
-                    prefix = self._pieces.get(key, "")
-                    if int(part[1]) != len(prefix):
-                        return
-                    combined = prefix + part[3]
-                    if len(combined) == int(part[2]):
-                        self._responses.pop(key).put_nowait(combined)
-                        self._pieces.pop(key, None)
-                    elif len(combined) < int(part[2]) <= 50000:
-                        self._pieces[key] = combined
-                return
         if "issued server command:" in text:
             match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
             if match:
@@ -228,15 +184,6 @@ class FkTracker:
                             match[2].casefold(),
                             object(),
                         )
-                return
-        # Only the response to "data get entity ... Tags", never an echoed command or chat.
-        if "mcfk_" in text:
-            marker = re.fullmatch(
-                r"""[^<>]{1,160}:\s*\[\s*["']?(mcfk_[a-f0-9]{20})["']?\s*\]""", clean(text)
-            )
-            if marker:
-                with self._lock:
-                    self._markers[server_id] = marker.group(1)
                 return
         if _READY.match(clean(text)):
             callback = self.on_ready
@@ -261,7 +208,6 @@ class FkTracker:
     def end(self, server_id: str) -> None:
         with self._lock:
             self._placements.pop(server_id, None)
-            self._markers.pop(server_id, None)
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)

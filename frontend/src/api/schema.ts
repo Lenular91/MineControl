@@ -1825,41 +1825,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/servers/{server_id}/fk/spot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fk Spot */
-        get: operations["fk_spot_api_v1_servers__server_id__fk_spot_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/servers/{server_id}/fk/prize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Fk Prize */
-        post: operations["fk_prize_api_v1_servers__server_id__fk_prize_post"];
-        /** Fk Cancel Prize */
-        delete: operations["fk_cancel_prize_api_v1_servers__server_id__fk_prize_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/servers/{server_id}/fk/terrain": {
         parameters: {
             query?: never;
@@ -1912,41 +1877,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/servers/{server_id}/fk/module": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Module */
-        get: operations["module_api_v1_servers__server_id__fk_module_get"];
-        put?: never;
-        /** Install Module */
-        post: operations["install_module_api_v1_servers__server_id__fk_module_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/servers/{server_id}/fk/tp": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Teleport */
-        post: operations["teleport_api_v1_servers__server_id__fk_tp_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/servers/{server_id}/fk/locks": {
         parameters: {
             query?: never;
@@ -1958,41 +1888,6 @@ export interface paths {
         put?: never;
         /** Send Lock */
         post: operations["send_lock_api_v1_servers__server_id__fk_locks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/servers/{server_id}/fk/scan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Live Scan */
-        post: operations["live_scan_api_v1_servers__server_id__fk_scan_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/servers/{server_id}/fk/locks/{chest}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Fill Chest */
-        put: operations["fill_chest_api_v1_servers__server_id__fk_locks__chest__put"];
-        /** Read Chest */
-        post: operations["read_chest_api_v1_servers__server_id__fk_locks__chest__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2589,25 +2484,6 @@ export interface components {
          * @enum {string}
          */
         Channel: "release" | "snapshot";
-        /** Chest */
-        Chest: {
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-            /** Z */
-            z: number;
-            /** Id */
-            id: string;
-            /** Day */
-            day: number;
-            /** Seconds */
-            seconds: number;
-            /** Name */
-            name: string;
-            /** Owner */
-            owner: string;
-        };
         /** ConsoleCommandRequest */
         ConsoleCommandRequest: {
             /**
@@ -3243,6 +3119,15 @@ export interface components {
             /** Day Source */
             day_source: ("console" | "save") | null;
         };
+        /** FkLockRequest */
+        FkLockRequest: {
+            /** Day */
+            day: number;
+            /** Seconds */
+            seconds: number;
+            /** Name */
+            name: string;
+        };
         /**
          * FkPhase
          * @enum {string}
@@ -3437,10 +3322,7 @@ export interface components {
             requested_map: string;
             /** Automatic */
             automatic: boolean;
-            prize: components["schemas"]["PrizeStatus"] | null;
             tour: components["schemas"]["VisitStatus"] | null;
-            /** Can Drop */
-            can_drop: boolean;
             combat: components["schemas"]["FkCombat"];
             /** Expected Players */
             expected_players: number;
@@ -3670,13 +3552,6 @@ export interface components {
          * @enum {string}
          */
         InstallState: "pending" | "installing" | "installed" | "failed";
-        /** Inventory */
-        Inventory: {
-            /** Token */
-            token: string;
-            /** Slots */
-            slots: (components["schemas"]["Slot"] | null)[];
-        };
         /** JavaOverview */
         JavaOverview: {
             /** Runtimes */
@@ -3756,15 +3631,6 @@ export interface components {
              * @description null in the text files of versions before 1.7.6
              */
             uuid: string | null;
-        };
-        /** Lock */
-        Lock: {
-            /** Day */
-            day: number;
-            /** Seconds */
-            seconds: number;
-            /** Name */
-            name: string;
         };
         /**
          * LogSource
@@ -4104,19 +3970,6 @@ export interface components {
             /** Size Bytes */
             size_bytes: number | null;
         };
-        /** Module */
-        Module: {
-            /** Built */
-            built: boolean;
-            /** Installed */
-            installed: boolean;
-            /** Supported */
-            supported: boolean;
-            /** Items */
-            items: {
-                [key: string]: number;
-            };
-        };
         /**
          * NeoForgeAvailability
          * @enum {string}
@@ -4272,19 +4125,6 @@ export interface components {
             players: number;
             /** Teams */
             teams: number;
-        };
-        /** Player */
-        Player: {
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-            /** Z */
-            z: number;
-            /** Name */
-            name: string;
-            /** Dimension */
-            dimension: string;
         };
         /**
          * PlayerAction
@@ -4675,48 +4515,6 @@ export interface components {
          * @enum {string}
          */
         PregenState: "waiting" | "running" | "paused_players" | "paused_user" | "done";
-        /** Prize */
-        Prize: {
-            /** World */
-            world: string;
-            /** X */
-            x: number;
-            /** Z */
-            z: number;
-            /** Y */
-            y?: number | null;
-            /** Spawn */
-            spawn: number;
-            /** Reveal */
-            reveal: number;
-            /** Cooldown */
-            cooldown: number;
-            /** Rewards */
-            rewards: components["schemas"]["Reward"][];
-            message: components["schemas"]["Announcement"];
-        };
-        /** PrizeStatus */
-        PrizeStatus: {
-            /**
-             * Phase
-             * @enum {string}
-             */
-            phase: "scheduled" | "locating" | "locked" | "checking" | "sent" | "cancelled" | "failed";
-            /** X */
-            x: number;
-            /** Z */
-            z: number;
-            /** Y */
-            y: number | null;
-            /** Until Spawn */
-            until_spawn: number;
-            /** Until Reveal */
-            until_reveal: number;
-            /** Until Open */
-            until_open: number;
-            /** Revealed */
-            revealed: boolean;
-        };
         /**
          * ProcessMetricsResponse
          * @description The last measure of this process (every 5 s; ADR 0016).
@@ -4960,23 +4758,6 @@ export interface components {
              * @description A name, not a path
              */
             new_name: string;
-        };
-        /** Reward */
-        Reward: {
-            /**
-             * Item
-             * @enum {string}
-             */
-            item: "diamond" | "golden_apple" | "ender_pearl" | "iron_ingot" | "arrow" | "obsidian" | "cooked_beef" | "experience_bottle" | "emerald" | "gold_ingot" | "tnt";
-            /** Count */
-            count: number;
-        };
-        /** Scan */
-        Scan: {
-            /** Players */
-            players: components["schemas"]["Player"][];
-            /** Chests */
-            chests: components["schemas"]["Chest"][];
         };
         /** SelectWorldRequest */
         SelectWorldRequest: {
@@ -5550,18 +5331,6 @@ export interface components {
              */
             overrides_bytes: number;
         };
-        /** Slot */
-        Slot: {
-            /** Item */
-            item: string;
-            /** Amount */
-            amount: number;
-            /**
-             * Protected
-             * @default false
-             */
-            protected: boolean;
-        };
         /**
          * SourceStatus
          * @description Freshness of one external source.
@@ -5579,17 +5348,6 @@ export interface components {
              * @description The source was unreachable: data from the last cached copy
              */
             stale: boolean;
-        };
-        /** Spot */
-        Spot: {
-            /** X */
-            x: number;
-            /** Z */
-            z: number;
-            /** Nearest */
-            nearest: number;
-            /** Farthest */
-            farthest: number;
         };
         /** StatCategoryModel */
         StatCategoryModel: {
@@ -5719,11 +5477,6 @@ export interface components {
          * @enum {string}
          */
         Target: "server" | "properties";
-        /** Teleport */
-        Teleport: {
-            /** Player */
-            player: string;
-        };
         /**
          * TextEncoding
          * @enum {string}
@@ -14814,210 +14567,6 @@ export interface operations {
             };
         };
     };
-    fk_spot_api_v1_servers__server_id__fk_spot_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Spot"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description server_not_found, not_fallen_kingdom */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    fk_prize_api_v1_servers__server_id__fk_prize_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Prize"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description server_not_found, not_fallen_kingdom */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    fk_cancel_prize_api_v1_servers__server_id__fk_prize_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description server_not_found, not_fallen_kingdom */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     fk_terrain_api_v1_servers__server_id__fk_terrain_get: {
         parameters: {
             query?: never;
@@ -15296,185 +14845,6 @@ export interface operations {
             };
         };
     };
-    module_api_v1_servers__server_id__fk_module_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Module"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    install_module_api_v1_servers__server_id__fk_module_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Module"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    teleport_api_v1_servers__server_id__fk_tp_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Teleport"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     send_lock_api_v1_servers__server_id__fk_locks_post: {
         parameters: {
             query?: never;
@@ -15487,7 +14857,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Lock"];
+                "application/json": components["schemas"]["FkLockRequest"];
             };
         };
         responses: {
@@ -15516,182 +14886,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    live_scan_api_v1_servers__server_id__fk_scan_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Scan"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    fill_chest_api_v1_servers__server_id__fk_locks__chest__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-                chest: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Inventory"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Inventory"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Unexpected error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    read_chest_api_v1_servers__server_id__fk_locks__chest__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Server id */
-                server_id: string;
-                chest: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Inventory"];
-                };
-            };
-            /** @description Invalid Host header */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Origin not allowed */
-            403: {
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

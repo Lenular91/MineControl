@@ -24,7 +24,6 @@ export function useFallenKingdom(server: ServerItem) {
     refetchInterval: (query) => {
       const current = query.state.data;
       if (current?.tour?.state === "visiting") return 1000;
-      if (current?.prize && ["scheduled", "locating", "locked", "checking"].includes(current.prize.phase)) return 1000;
       return server.running || current?.launching ? FK_REFRESH_MS : false;
     },
   });
@@ -111,7 +110,6 @@ export function useFkTool(serverId: string) {
   );
 }
 
-export type FkPrize = components["schemas"]["Prize"];
 export type FkMessage = components["schemas"]["Announcement"];
 
 export function useFkArena(serverId: string) {
@@ -126,16 +124,6 @@ export function useFkChat(serverId: string) {
 
 export function useFkAutomatic(serverId: string) {
   return useFkMutation(serverId, (enabled: boolean) => sendJson("PUT", fkPath(serverId, "/automatic"), { enabled }));
-}
-
-export function useFkSpot(serverId: string) {
-  return useMutation({ mutationFn: () => getJson<components["schemas"]["Spot"]>(fkPath(serverId, "/spot")) });
-}
-
-export function useFkPrize(serverId: string) {
-  return useFkMutation(serverId, (body: FkPrize | null) =>
-    body ? sendJson("POST", fkPath(serverId, "/prize"), body) : sendJson("DELETE", fkPath(serverId, "/prize")),
-  );
 }
 
 export type FkSurvey = components["schemas"]["Survey"];

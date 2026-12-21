@@ -14,7 +14,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Literal
 
 from sqlalchemy.orm import Session
 
@@ -22,7 +21,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
 from minecontrol.services import fk_commands as fk
-from minecontrol.services import fk_events, fk_maps, fk_steward, fk_terrain
+from minecontrol.services import fk_events, fk_maps, fk_terrain
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
@@ -93,12 +92,10 @@ class FkState:
     capacities: dict[str, int]
     requested_map: str
     automatic: bool
-    prize: fk_events.PrizeStatus | None
     tour: fk_events.VisitStatus | None
     target_teams: int | None
     setup_pending: bool
     original: str | None
-    can_drop: bool
 
 
 @dataclass
@@ -256,7 +253,6 @@ class FallenKingdom:
                         tour = visit.status()
                     else:
                         events.tour = None
-                prize = events.drop.status() if events and events.drop else None
             has_backup = game.pregame_backup_id is not None
             return FkState(
                 combat=game.combat,
@@ -271,8 +267,6 @@ class FallenKingdom:
                 capacities={k: int(v["capacity"]) for k, v in game.arenas.items() if k},
                 requested_map=fk_maps.requested(game),
                 automatic=events.automatic if events else False,
-                can_drop=fk.supports_drop(game.server.minecraft_version),
-                prize=prize,
                 tour=tour,
                 game_master=game.game_master,
                 teams=[_team(team) for team in game.teams],
@@ -299,11 +293,6 @@ class FallenKingdom:
     def shutdown_events(self) -> None:
         self._closing.set()
         self._timer.join()
-        for sid in list(self._events):
-            try:
-                self.cancel_prize(sid)
-            except ServiceError:
-                logger.debug("FK event already stopped for %s", sid)
 
     def _current(self, sid: str) -> fk_events.SessionEvents | None:
         events = self._events.get(sid)
@@ -329,25 +318,16 @@ class FallenKingdom:
                     logger.exception("FK event paused after a read or console error on %s", sid)
                     with self._lock:
                         current = self._current(sid)
-                        if current:
-                            current.last_at = None
-                            if current.tour and current.tour.state == "visiting":
-                                current.tour.state = "interrupted"
-                            if current.drop and current.drop.active:
-                                current.drop.phase = "failed"
+                        if current and current.tour and current.tour.state == "visiting":
+                            current.tour.state = "interrupted"
 
     def tick(self, sid: str, now: float) -> None:
         with self._lock:
             current = self._current(sid)
             if not current:
                 return
-            drop = current.drop
             tour = current.tour
-            if (
-                not current.automatic
-                and not (drop and drop.active)
-                and not (tour and tour.state == "visiting")
-            ):
+            if not current.automatic and not (tour and tour.state == "visiting"):
                 return
             with self.database.session() as session:
                 game = self._game(session, sid)
@@ -363,18 +343,7 @@ class FallenKingdom:
 
                 if tour and tour.state == "visiting":
                     self._next_visit(sid, game, lifecycle, tour, now)
-                seen = bool(drop and self.tracker.take_marker(sid, drop.token))
-                current.tick(now, self.live(sid), game.rules, seen, send)
-
-    @staticmethod
-    def _positions(game: FkGame) -> list[tuple[int, int, int]]:
-        return [(t.x, t.z, t.radius) for t in map(_team, game.teams)]
-
-    def suggest(self, sid: str) -> fk_events.Spot:
-        with self.database.session() as session:
-            game = self._game(session, sid)
-            fk_maps.check_ready(game)
-            return fk_events.fair_spot(fk_maps.shape(game), self._positions(game))
+                current.tick(self.live(sid), game.rules, send)
 
     def announce(self, sid: str, message: fk_events.Announcement) -> None:
         with self._lock, self.database.session() as session:
@@ -391,48 +360,6 @@ class FallenKingdom:
             events.automatic = enabled
             live = self.live(sid)
             events.last_day = 0 if live.phase in (FkPhase.WAITING, FkPhase.STARTING) else live.day
-
-    def schedule(self, sid: str, prize: fk_events.Prize) -> None:
-        with self._lock, self.database.session() as session:
-            game = self._game(session, sid)
-            lifecycle = self.lifecycle(session)
-            self._running(lifecycle, sid)
-            if not fk.supports_drop(game.server.minecraft_version):
-                raise ConflictError(
-                    "fk_drop_version", "The chest needs Java Edition 1.20.5 or later."
-                )
-            live = self.live(sid)
-            if live.phase != FkPhase.STARTED or live.pending:
-                raise ConflictError("fk_phase", "Wait for a confirmed start.")
-            if prize.world != fk_maps.world_name(self.layout.server_dir(sid)):
-                raise ConflictError("world_changed", "Refresh the map first.")
-            fk_maps.check_ready(game)
-            if not fk_events.evaluate(fk_maps.shape(game), self._positions(game), prize.x, prize.z):
-                raise RuleViolationError("fk_prize_spot", "Choose another position.")
-            events = self._event_session(sid)
-            if events.drop and events.drop.active:
-                raise ConflictError("fk_drop_active", "A prize is already scheduled.")
-            message = prize.message
-            summary = (
-                f"Coordonnées dans {fk_events.duration(prize.reveal)} · "
-                f"apparition dans {fk_events.duration(prize.spawn)} · "
-                f"verrou {fk_events.duration(prize.cooldown)}."
-            )
-            lifecycle.send_internal(sid, fk_events.chat(f"{message.text} {summary}", message.tone))
-            events.drop = fk_events.Drop(prize)
-            events.last_at = time.monotonic()
-            self.tick(sid, events.last_at)
-
-    def cancel_prize(self, sid: str) -> None:
-        with self._lock, self.database.session() as session:
-            self._game(session, sid)
-            current = self._current(sid)
-            if current and current.drop and current.drop.active:
-                drop = current.drop
-                drop.phase = "cancelled"
-                lifecycle = self.lifecycle(session)
-                lifecycle.send_internal(sid, drop.cleanup())
-                lifecycle.send_internal(sid, fk_events.chat("Événement du coffre annulé.", "red"))
 
     @staticmethod
     def _identity(game: FkGame) -> list[tuple[str, str]]:
@@ -887,19 +814,8 @@ class FallenKingdom:
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
 
-    def module(self, sid: str, install: bool = False) -> fk_steward.Module:
-        with self.database.session() as session:
-            game = self._game(session, sid)
-            version = game.server.minecraft_version
-            directory = self.layout.server_dir(sid)
-            if install:
-                with self._lock, self.backups.exclusive(sid):
-                    if self.lifecycle(session).status(sid).status != ServerStatus.STOPPED:
-                        raise ConflictError("server_running", "Stop Paper first.")
-                    fk_steward.install(directory, version)
-            return fk_steward.info(directory, version)
-
-    def interact(self, sid: str, body: fk_steward.Teleport | fk_steward.Lock) -> None:
+    def send_lock(self, sid: str, day: int, seconds: int, name: str) -> None:
+        """Sends the game master the clickable « /fk chests add » link."""
         with self._lock, self.database.session() as session:
             game = self._game(session, sid)
             lifecycle = self.lifecycle(session)
@@ -907,29 +823,9 @@ class FallenKingdom:
             master = game.game_master
             if master is None:
                 raise ConflictError("no_game_master", "Choose the game master first.")
-            online = {p.casefold() for p in self.online(sid) or []}
-            if master.casefold() not in online:
+            if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
                 raise ConflictError("game_master_offline", "Connect the game master first.")
-            if isinstance(body, fk_steward.Lock):
-                command = fk.lock_link(master, body.day, body.seconds, body.name)
-            else:
-                if body.player.casefold() not in online:
-                    raise ConflictError("player_offline", "Player not connected.")
-                command = f"minecraft:tp {fk.valid_player(master)} {fk.valid_player(body.player)}"
-            lifecycle.send_internal(sid, command)
-
-    def observe(
-        self,
-        sid: str,
-        action: Literal["scan", "open", "save"],
-        chest: str = "",
-        body: fk_steward.Inventory | None = None,
-    ) -> fk_steward.Scan | fk_steward.Inventory:
-        with self.database.session() as session:
-            self._game(session, sid)
-            lifecycle = self.lifecycle(session)
-            self._running(lifecycle, sid)
-            return fk_steward.request(self.tracker, lifecycle, sid, action, chest, body)
+            lifecycle.send_internal(sid, fk.lock_link(master, day, seconds, name))
 
     def tool(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
         with self._lock, self.database.session() as session:
@@ -984,11 +880,8 @@ class FallenKingdom:
                     )
                 self._send_action(lifecycle, server_id, action)
                 current = self._current(server_id)
-                if current:
-                    current.last_at = None
-                    if action == "stop":
-                        current.last_day = None
-                        self.cancel_prize(server_id)
+                if current and action == "stop":
+                    current.last_day = None
                 return
             self._setup_allowed(server_id)
             self._no_active_visit(server_id)

@@ -16,8 +16,8 @@ from test_worlds import LEVEL, TERRAIN, Site, _zip
 from test_worlds import setup as setup
 
 from minecontrol.db.models import FkCombat, FkGame, Server
+from minecontrol.schemas.fallen_kingdom import FkLockRequest
 from minecontrol.services import fk_catalog
-from minecontrol.services import fk_steward as mod
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.fallen_kingdom import FkTeam
 
@@ -36,12 +36,11 @@ def test_controls_and_registration(game: Game) -> None:
     game.service.prepare(sid)
     assert not game.service.view(sid).setup_pending
     game.service._check_roster(game.row(sid))
-    game.service.interact(sid, mod.Teleport(player="Bob"))
-    assert game.sent[-1] == "minecraft:tp Maitre Bob"
-    game.service.interact(sid, mod.Lock(day=2, seconds=30, name="CoffreJour2"))
+    game.service.send_lock(sid, 2, 30, "CoffreJour2")
     assert "/fk chests add 2 30 CoffreJour2" in game.sent[-1]
-    with pytest.raises(ConflictError):
-        game.service.interact(sid, mod.Teleport(player="Absent"))
+    game.online = ["Bob"]
+    with pytest.raises(ConflictError, match="Connect the game master"):
+        game.service.send_lock(sid, 2, 30, "CoffreJour2")
     with pytest.raises(RuleViolationError):
         game.service.set_players(sid, 3, 4)
     assert game.row(sid).target_teams == 2
@@ -76,71 +75,7 @@ def test_a_second_prepare_updates_players_without_deleting_bases(game: Game) -> 
 )
 def test_console_boundaries(value: str) -> None:
     with pytest.raises(ValidationError):
-        mod.Lock(day=2, seconds=30, name=value)
-    with pytest.raises(ValidationError):
-        mod.Teleport(player=value)
-    with pytest.raises(ValidationError):
-        mod.Slot(item=value, amount=1)
-
-
-def test_scan_uses_only_correlated_complete_replies(
-    game: Game, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sid = game.server()
-    game.run(sid)
-    nonce = "a" * 24
-    key = "f" * 32
-    body = f"live:Alice,10,64,-32,main;Bob,-8,12,4,NETHER|{key},1,2,-3,2,30,Chest,Admin"
-    inbox = game.tracker.receive(sid, nonce)
-    prefix = f"[12:04:59 INFO]: [MineControlFK] MCFK {nonce} "
-    line = f"{prefix}0:{len(body)}:{body}"
-    game.tracker.line("other", line)
-    game.tracker.line(sid, "<Bob> " + line)
-    game.tracker.line(sid, line.replace(nonce, "b" * 24))
-    game.tracker.line(sid, f"{prefix}0:{len(body)}:{body[:26]}")
-    assert inbox.empty()
-    game.tracker.line(sid, f"{prefix}26:{len(body)}:{body[26:]}")
-    scan = mod.parse(inbox.get_nowait(), nonce, True)
-    assert isinstance(scan, mod.Scan)
-    assert scan.chests[0].id == key and scan.players[1].dimension == "NETHER"
-    assert scan.players[0].z == -32
-    game.tracker.forget(sid, nonce)
-
-
-def test_inventory_protocol_and_conflicts() -> None:
-    cells = ["diamond:4", "book:1:protected"] + ["-"] * 25
-    inventory = mod.parse("items:" + ";".join(cells), "a" * 24, False)
-    assert isinstance(inventory, mod.Inventory)
-    assert list(map(mod.slot_arg, inventory.slots[:3])) == ["diamond:4", "keep", "-"]
-    for raw in ("changed", "busy", "unloaded", "invalid", "items:diamond:1", "live:|"):
-        with pytest.raises(ConflictError):
-            mod.parse(raw, "a" * 24, False)
-
-
-def test_module_install_is_explicit_and_never_replaces_files(
-    game: Game, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sid = game.server()
-    jar = tmp_path / "MineControlFK.jar"
-    jar.write_bytes(b"fixture")
-    monkeypatch.setattr(mod, "JAR", jar)
-    assert not mod.info(game.servers_dir / sid, "1.8.8").supported
-    assert not game.service.module(sid).installed
-    assert game.service.module(sid, True).installed
-    target = game.servers_dir / sid / "plugins" / jar.name
-    catalog = target.parent / "MineControlFK" / "items.txt"
-    catalog.parent.mkdir()
-    catalog.write_text("diamond:64\nbad name:3\nnetherite_sword:1\n", encoding="ascii")
-    assert game.service.module(sid).items == {"diamond": 64, "netherite_sword": 1}
-    target.write_bytes(b"existing")
-    with pytest.raises(ConflictError):
-        game.service.module(sid, True)
-    assert target.read_bytes() == b"existing"
-    target.unlink()
-    game.run(sid)
-    with pytest.raises(ConflictError):
-        game.service.module(sid, True)
-    assert not target.exists()
+        FkLockRequest(day=2, seconds=30, name=value)
 
 
 def test_fk_original_and_catalog(

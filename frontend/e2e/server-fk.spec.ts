@@ -82,7 +82,6 @@ interface State {
   requested?: string;
   sites?: { x: number; z: number; radius: number }[];
   visiting?: boolean;
-  prize?: object | null;
   arena?: { capacity: number; x: number; z: number; side: number };
   running: boolean;
   expected: number;
@@ -105,7 +104,7 @@ function view(state: State) {
   return {
     target_teams: state.target ?? null, original: null,
     arena: state.arena ?? null, capacities: {}, requested_map: state.requested ?? "",
-    automatic: state.automatic ?? false, can_drop: true, prize: state.prize ?? null,
+    automatic: state.automatic ?? false,
     world: "world",
     tour: state.visiting ? { team: "Rouge", number: 1, total: 2, state: "visiting" } : null,
     plans: [{ world: "arena", teams: 2, players: 10 }],
@@ -187,7 +186,6 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill(state.visiting ? { json: view(state) } : { status: 204 });
     }
     if (path === "fk/terrain") return route.fulfill({ status: 422, json: { error: { code: "fk_no_terrain", message: "x", details: [] } } });
-    if (path === "fk/spot") return route.fulfill({ json: { x: 8, z: -13, nearest: 375, farthest: 394 } });
     if (path === "fk/arena") {
       const body = request.postDataJSON() as { arena: NonNullable<State["arena"]> };
       state.arena = body.arena;
@@ -195,10 +193,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ json: view(state) });
     }
     if (path === "fk/automatic") state.automatic = (request.postDataJSON() as { enabled: boolean }).enabled;
-    if (path === "fk/prize") state.prize = request.method() === "DELETE" ? null : {
-      phase: "scheduled", x: 8, z: -13, y: null, until_spawn: 180, until_open: 190, until_reveal: 120, revealed: false,
-    };
-    if (["fk/tools", "fk/prize", "fk/automatic", "fk/chat"].includes(path)) {
+    if (["fk/tools", "fk/automatic", "fk/chat"].includes(path)) {
       state.requests.push({ method: request.method(), path, body: request.postDataJSON() });
       return route.fulfill({ status: 204 });
     }
@@ -212,15 +207,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     if (refused) {
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
-    if (path === "fk/scan") return route.fulfill({ json:{
-      players:[{ name:"Alice",x:10,y:63,z:22,dimension:"main" },{ name:"Bob",x:1,y:65,z:21,dimension:"NETHER" }],
-      chests:[{ id:"a".repeat(32),x:13,y:65,z:22,owner:"Maitre",day:2,seconds:30,name:"CoffreJour2" }]
-    } });
-    if (path === "fk/tp" || path === "fk/locks") return route.fulfill({status:204});
-    if (path.startsWith("fk/locks/")) return route.fulfill({json:method === "PUT" ? body : {
-      token:"1".repeat(24), slots:[{item:"book",amount:1,protected:true}, ...Array.from({length:26},() => null)]
-    }});
-    if (path === "fk/module") return route.fulfill({ json:{supported:true, built:true, installed:state.installed ?? false, items:{diamond:64,netherite_sword:1}} });
+    if (path === "fk/locks") return route.fulfill({status:204});
     if (path === "fk/teams/split") {
       const sizes = (body as { sizes: number[] }).sizes;
       const radius = 0.3 * side(state.expected);
@@ -633,7 +620,7 @@ test("the local FK announcement only includes the saved schedule and teams", asy
   expect(message).not.toContain("End");
 });
 
-test("chat, calendar and timed chest use the chosen location and loot", async ({ page }) => {
+test("chat and calendar announcements", async ({ page }) => {
   const state = await mockBackend(page);
   state.teams = fullTeams();
   state.live = { phase: "started", day: 1, read_at: null };
@@ -649,24 +636,6 @@ test("chat, calendar and timed chest use the chosen location and loot", async ({
   await page.getByLabel("Annoncer les étapes").click();
   await expect(page.getByLabel("Annoncer les étapes")).toBeChecked();
   await expect.poll(() => state.automatic).toBe(true);
-  await page.getByRole("button", { name: "Point équitable" }).click();
-  await expect(page.getByLabel("Z du coffre")).toHaveValue("-13");
-  await expect(page.getByText(/375 à 394/)).toBeVisible();
-  await page.getByLabel("Verrou après apparition").fill("10");
-  await page.getByLabel("Objet 1", { exact: true }).selectOption("ender_pearl");
-  await page.getByLabel("Quantité 1").fill("18");
-  const schedule = page.getByRole("button", { name: "Programmer et annoncer" });
-  await expect(schedule).toBeDisabled();
-  await page.getByLabel("Quantité 1").fill("4");
-  await schedule.click();
-  await expect(page.getByText("Coffre programmé")).toBeVisible();
-  expect(last(state,"fk/prize")).toMatchObject({
-    world:"world", x:8, z:-13, y:null, spawn:180, reveal:120, cooldown:10,
-    rewards:[{item:"ender_pearl",count:4},{item:"golden_apple",count:1}],
-  });
-  await page.getByRole("button", { name: "Annuler le coffre" }).click();
-  await expect(schedule).toBeVisible();
-  expect(state.requests.at(-1)?.method).toBe("DELETE");
 });
 
 test("a suggested map requires a deliberate terrain confirmation", async ({ page }) => {
@@ -782,40 +751,17 @@ test("custom teams start empty, keep their colours and can be assigned from the 
   ]);
 });
 
-test("Paper tracks players by world, sends host commands and checks the 27-slot inventory", async ({page}) => {
+test("the lock chest link checks its name before sending", async ({page}) => {
   const state=await mockBackend(page);
-  state.teams=fullTeams(); state.master="Maitre"; state.installed=true;
+  state.teams=fullTeams(); state.master="Maitre";
   await open(page);
-  await page.getByRole("button",{name:"En jeu",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Centrer sur Alice"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Centrer sur Bob"})).toHaveCount(0);
-  await expect(page.getByText(/NETHER 1/)).toBeVisible();
-  await page.getByRole("button",{name:"Téléporter le maître du jeu vers Alice"}).click();
-  await expect.poll(() => last(state,"fk/tp")).toEqual({player:"Alice"});
   await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await expect(page.getByText("Coffre de ravitaillement")).toHaveCount(0);
   await page.getByLabel("Nom du coffre").fill("bad name");
   await expect(page.getByRole("button",{name:"Envoyer le lien",exact:true})).toBeDisabled();
   await page.getByLabel("Nom du coffre").fill("CoffreJour2");
   await page.getByRole("button",{name:"Envoyer le lien",exact:true}).click();
   await expect.poll(() => last(state,"fk/locks")).toEqual({day:2,seconds:30,name:"CoffreJour2"});
-  await page.getByRole("button",{name:"Ouvrir le coffre"}).click();
-  const grid=page.getByRole("group",{name:"Inventaire de 27 cases"});
-  const cells=grid.getByRole("button");
-  await expect(cells).toHaveCount(27);
-  await expect(cells.first()).toBeDisabled();
-  await page.getByLabel("Chercher un objet").fill("netherite");
-  await page.getByRole("button",{name:"netherite_sword",exact:true}).click();
-  await expect(page.getByLabel("Quantité",{exact:true})).toHaveAttribute("max","1");
-  await page.getByLabel("Chercher un objet").fill("");
-  await page.getByRole("button",{name:"Diamant",exact:true}).click();
-  await page.getByLabel("Quantité",{exact:true}).fill("4");
-  await page.getByRole("button",{name:"Diamant",exact:true}).dragTo(cells.nth(1));
-  await expect(cells.nth(1)).toHaveAccessibleName(/Diamant × 4/);
-  await cells.nth(1).dragTo(cells.nth(2));
-  await page.getByRole("button",{name:"Enregistrer le contenu"}).click();
-  await expect(page.getByText("Contenu relu sur le serveur.")).toBeVisible();
-  const sent=last(state,"fk/locks/"+"a".repeat(32)) as {slots:unknown[]};
-  expect(sent.slots.slice(0,3)).toEqual([{item:"book",amount:1,protected:true},null,{item:"diamond",amount:4,protected:false}]);
 });
 
 test("detected sites can be exchanged and a custom radius stays visible", async ({page}) => {

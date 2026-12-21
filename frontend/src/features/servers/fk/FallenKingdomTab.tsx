@@ -5,7 +5,7 @@ import { isActive } from "@/features/servers/backups/backupLabels";
 import { JobStatus } from "@/features/servers/backups/BackupParts";
 import { Button } from "@/components/ui/button";
 import { FkEvents } from "./FkEvents";
-import { FkSteward } from "./FkSteward";
+import { FkChests } from "./FkChests";
 import { FkCatalog } from "./FkCatalog";
 import { FkMaps } from "./FkMaps";
 import { FkTools } from "./FkTools";
@@ -173,11 +173,9 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       <fieldset hidden={section !== 5} disabled={locked || save.isPending} className="min-w-0 space-y-4">
         <FkBasesCard terrain={terrain} server={server} view={view} draft={draft} underway={underway} />
       </fieldset>
-      {(section === 3 || section === 4) && <fieldset className="min-w-0" disabled={locked}>
-        <FkSteward server={server} view={view} terrain={terrain} events={section === 4} dirty={dirty || save.isPending} />
-      </fieldset>}
-      <fieldset hidden={section !== 4} disabled={locked} className="min-w-0">
-        <FkEvents terrain={terrain} server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
+      <fieldset hidden={section !== 4} disabled={locked} className="min-w-0 space-y-3">
+        <FkChests server={server} view={view} dirty={dirty || save.isPending} />
+        <FkEvents server={server} view={view} dirty={dirty || rulesDirty || save.isPending} />
       </fieldset>
       <fieldset hidden={section !== 3} disabled={locked} className="min-w-0">
         <FkTools server={server} view={view} dirty={dirty} underway={underway} />

@@ -252,10 +252,6 @@ def supports_oldschool(version: str) -> bool:
     return _numbers(version) >= (26, 3)
 
 
-def supports_drop(version: str) -> bool:
-    return _numbers(version) >= (1, 20, 5)
-
-
 def spread(player: str, x: int, z: int, version: str) -> list[str]:
     """Puts the player on the surface at x, z.
 

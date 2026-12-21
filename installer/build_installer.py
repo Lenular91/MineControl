@@ -185,11 +185,6 @@ def build_app_folder(repo: Path, out: Path) -> Path:
     wheel = next(wheels.glob("minecontrol-*.whl"))
     run([uv, "pip", "install", *target, "--no-deps", wheel], cwd=backend)
 
-    run([sys.executable, repo / "scripts" / "build_fk.py"], cwd=repo)
-    bridge = backend / "src/minecontrol/MineControlFK.jar"
-    if bridge.is_file():
-        shutil.copyfile(bridge, site_packages / "minecontrol" / bridge.name)
-
     write_icon(
         backend / "src" / "minecontrol" / "desktop" / "MineControl.png", out / "MineControl.ico"
     )

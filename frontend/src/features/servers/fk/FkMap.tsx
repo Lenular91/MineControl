@@ -15,8 +15,6 @@ interface Props {
   label: string;
   selected?: number;
   focus?: (Point & { radius: number }) | null;
-  prize?: Point;
-  players?: (Point & { name: string })[];
   choose: ((x: number, z: number) => void) | undefined;
 }
 
@@ -65,14 +63,14 @@ export function FkMap(props: Props) {
   );
 }
 
-function Viewport({ terrain, view, teams, label, selected, prize, players, choose, focus }: Props) {
+function Viewport({ terrain, view, teams, label, selected, choose, focus }: Props) {
   const scan = terrain.data?.world === view.world && !terrain.isError ? terrain.data : undefined;
   const [cam, setCam] = useState(home);
   const [cursor, setCursor] = useState<Point | null>(null);
   const map = useRef<HTMLButtonElement>(null);
   const fingers = useRef(new Map<number, Point>());
   const start = useRef<Point | null>(null);
-  const target = prize ?? (selected === undefined ? undefined : teams[selected]);
+  const target = selected === undefined ? undefined : teams[selected];
   const side = scan?.size ?? view.border_side;
   const cx = view.arena?.x ?? 0, cz = view.arena?.z ?? 0;
   const left = scan ? scan.x - 0.5 : cx - side / 2;
@@ -183,17 +181,6 @@ function Viewport({ terrain, view, teams, label, selected, prize, players, choos
               <circle cy={pin} r={size+2} fill="#11121d" />
               <circle cy={pin} r={size-1} fill="#11121d" stroke={color} strokeWidth="3" />
               <text y={pin+5} textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">{i+1}</text>
-            </g>;
-          })}
-          {prize && <g transform={`translate(${String(X(prize.x))},${String(Z(prize.z))})`}>
-            <path d="M0 -12L12 0 0 12 -12 0Z" fill="#ffce54" stroke="#1b1622" strokeWidth="3" /><circle r="2" />
-          </g>}
-          {players?.map(p => {
-            const team = teams.find(t => t.players?.some(name => name.toLowerCase() === p.name.toLowerCase()));
-            const color = team && COLOR_LABELS[team.color]?.swatch;
-            return <g key={p.name} transform={`translate(${String(X(p.x))},${String(Z(p.z))})`}>
-              <circle r="6" fill={color ?? "white"} stroke="black" strokeWidth="2" />
-              <text y="-11" fill="white" stroke="black" strokeWidth="3" paintOrder="stroke" fontWeight="bold" fontSize="13" textAnchor="middle">{p.name}</text>
             </g>;
           })}
         </svg>

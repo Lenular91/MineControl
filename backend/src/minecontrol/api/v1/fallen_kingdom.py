@@ -9,6 +9,7 @@ from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.fallen_kingdom import (
     FkArenaUpdate,
     FkBaseCommand,
+    FkLockRequest,
     FkPlayersUpdate,
     FkPresetRequest,
     FkReplayRequest,
@@ -21,10 +22,9 @@ from minecontrol.schemas.fallen_kingdom import (
     FkTourRequest,
     FkView,
 )
-from minecontrol.services import fk_steward as steward
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.fk_commands import GameAction
-from minecontrol.services.fk_events import Announcement, Automatic, Prize, Spot
+from minecontrol.services.fk_events import Announcement, Automatic
 from minecontrol.services.fk_terrain import Survey
 
 router = APIRouter(tags=["fallen-kingdom"])
@@ -215,21 +215,6 @@ def fk_automatic(server_id: ServerId, body: Automatic, service: FkDep) -> None:
     service.automatic(server_id, body.enabled)
 
 
-@router.get("/servers/{server_id}/fk/spot", responses=_NOT_FOUND)
-def fk_spot(server_id: ServerId, service: FkDep) -> Spot:
-    return service.suggest(server_id)
-
-
-@router.post("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
-def fk_prize(server_id: ServerId, body: Prize, service: FkDep) -> None:
-    service.schedule(server_id, body)
-
-
-@router.delete("/servers/{server_id}/fk/prize", status_code=204, responses=_NOT_FOUND)
-def fk_cancel_prize(server_id: ServerId, service: FkDep) -> None:
-    service.cancel_prize(server_id)
-
-
 @router.get("/servers/{server_id}/fk/terrain", responses=_NOT_FOUND)
 def fk_terrain(server_id: ServerId, service: FkDep) -> Survey:
     return service.terrain(server_id)
@@ -252,38 +237,6 @@ def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
     service.stop_visit(server_id)
 
 
-@router.get("/servers/{server_id}/fk/module")
-def module(server_id: ServerId, service: FkDep) -> steward.Module:
-    return service.module(server_id)
-
-
-@router.post("/servers/{server_id}/fk/module")
-def install_module(server_id: ServerId, service: FkDep) -> steward.Module:
-    return service.module(server_id, True)
-
-
-@router.post("/servers/{server_id}/fk/tp", status_code=204)
-def teleport(server_id: ServerId, body: steward.Teleport, service: FkDep) -> None:
-    service.interact(server_id, body)
-
-
-@router.post("/servers/{server_id}/fk/locks", status_code=204)
-def send_lock(server_id: ServerId, body: steward.Lock, service: FkDep) -> None:
-    service.interact(server_id, body)
-
-
-@router.post("/servers/{server_id}/fk/scan")
-def live_scan(server_id: ServerId, service: FkDep) -> steward.Scan:
-    return steward.Scan.model_validate(service.observe(server_id, "scan"))
-
-
-@router.post("/servers/{server_id}/fk/locks/{chest}")
-def read_chest(server_id: ServerId, chest: str, service: FkDep) -> steward.Inventory:
-    return steward.Inventory.model_validate(service.observe(server_id, "open", chest))
-
-
-@router.put("/servers/{server_id}/fk/locks/{chest}")
-def fill_chest(
-    server_id: ServerId, chest: str, body: steward.Inventory, service: FkDep
-) -> steward.Inventory:
-    return steward.Inventory.model_validate(service.observe(server_id, "save", chest, body))
+@router.post("/servers/{server_id}/fk/locks", status_code=204, responses=_NOT_FOUND)
+def send_lock(server_id: ServerId, body: FkLockRequest, service: FkDep) -> None:
+    service.send_lock(server_id, body.day, body.seconds, body.name)

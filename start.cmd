@@ -11,7 +11,6 @@ call scripts\source-profile.cmd || exit /b 1
 echo [MineControl] Preparation du backend...
 pushd backend
 call uv sync --frozen --quiet || goto :fail
-.venv\Scripts\python.exe ..\scripts\build_fk.py || echo [MineControl] Module Paper facultatif indisponible.
 popd
 
 echo [MineControl] Construction de l'interface...

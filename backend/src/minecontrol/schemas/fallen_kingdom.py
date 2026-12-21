@@ -14,7 +14,7 @@ from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
 from minecontrol.services.fk_console import FkLive, FkPhase
-from minecontrol.services.fk_events import PrizeStatus, VisitStatus
+from minecontrol.services.fk_events import VisitStatus
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, TeamSplit
 from minecontrol.services.fk_maps import Arena, Plan
 
@@ -70,6 +70,13 @@ class FkSplitRequest(BaseModel):
 class FkScanChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class FkLockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    day: int = Field(ge=1, le=99)
+    seconds: int = Field(ge=1, le=3600)
+    name: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,32}$")
 
 
 class FkTourRequest(BaseModel):
@@ -152,9 +159,7 @@ class FkView(BaseModel):
     capacities: dict[str, int]
     requested_map: str
     automatic: bool
-    prize: PrizeStatus | None
     tour: VisitStatus | None
-    can_drop: bool
     combat: FkCombat
     expected_players: int
     border_side: int
@@ -185,8 +190,6 @@ class FkView(BaseModel):
             capacities=state.capacities,
             requested_map=state.requested_map,
             automatic=state.automatic,
-            prize=state.prize,
-            can_drop=state.can_drop,
             combat=state.combat,
             expected_players=state.expected_players,
             border_side=state.border_side,

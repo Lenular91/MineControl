@@ -11,7 +11,6 @@ if not defined MINECONTROL_DATA_DIR set "MINECONTROL_DATA_DIR=%LOCALAPPDATA%\Min
 
 pushd backend
 call uv sync --frozen --quiet || goto :fail
-.venv\Scripts\python.exe ..\scripts\build_fk.py || echo [MineControl] Module Paper facultatif indisponible.
 popd
 pushd frontend
 if not exist node_modules\ (
