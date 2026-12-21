@@ -35,7 +35,7 @@ export function FkChests({ server, view, dirty, terrain }: Props) {
         <h4 className="font-medium">Coffres déclarés</h4>
         {chests.isPending ? <p className="text-muted-foreground">Lecture de la sauvegarde du plugin…</p>
           : chests.isError ? <ErrorState title="Liste indisponible" error={chests.error} />
-          : list.length === 0 ? <p className="text-muted-foreground">Aucun coffre pour l’instant. Le plugin enregistre les nouveaux coffres quelques instants après leur création.</p>
+          : list.length === 0 ? <p className="text-muted-foreground">Aucun coffre pour l’instant. Un coffre créé en jeu apparaît ici dès que le plugin le confirme.</p>
           : <ul className="space-y-2">{list.map(chest =>
             <ChestRow key={chest.key} server={server} view={view} chest={chest} open={() => { setOpened(chest.key); }} />)}</ul>}
       </div>

@@ -93,6 +93,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Fallen Kingdom changes made in game reach the app without waiting for the
+  plugin's 5-minute save: a rule typed with `/fk rules` and accepted by the
+  plugin updates the app's value, a new lock chest is listed at once, and
+  « Relire la carte » saves the world before reading it.
 - A Fallen Kingdom game can be paused right after « Lancer »: the plugin says
   nothing on start and saves only every 5 minutes, so its answer to the pause
   now sets the state.

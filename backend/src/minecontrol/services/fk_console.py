@@ -45,6 +45,24 @@ _BASE_ISSUED = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _READY = re.compile(r"Done \([0-9.,]+s\)!")
+_LINE = r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): "
+# A rule typed in game; kept once the next line is the plugin's answer.
+_RULE_TYPED = re.compile(
+    _LINE
+    + r"[a-zA-Z0-9_]{3,16} issued server command: /fk rules ([a-zA-Z]{1,32}) ([a-zA-Z0-9]{1,8})$",
+    re.ASCII,
+)
+_PLUGIN_ANSWER = re.compile(_LINE + r"\[Fk\] ")
+_CHEST_CREATED = re.compile(
+    _LINE + r"\[Fk\] (?:Un nouveau coffre à crocheter a été créé : (.{1,32}) à la position"
+    r"|A new hookable chest has been placed: (.{1,32}) at)"
+    r" x:(-?\d{1,8}) y:(-?\d{1,4}) z:(-?\d{1,8})$"
+)
+_CHEST_DETAILS = re.compile(
+    r"^(?:Il sera crochetable à partir du jour|It will be hookable at day) (\d{1,4})\. "
+    r"(?:La durée de crochetage est de|The hooking duration is) (\d{1,6}) (\w{1,12})\.$"
+)
+_UNITS = {"seconde": 1, "second": 1, "minute": 60, "heure": 3600, "hour": 3600}
 # The plugin forgets a lock chest at once but rewrites save.yml later.
 _CHEST_REMOVED = re.compile(
     r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): \[Fk\] "
@@ -312,6 +330,10 @@ class FkTracker:
         self._runs: dict[str, object] = {}
         self._samples: dict[str, Sample] = {}
         self._removed: dict[str, dict[str, float]] = {}
+        self._typed: dict[str, tuple[str, str]] = {}
+        self._creating: dict[str, tuple[str, int, int, int]] = {}
+        self._added: dict[str, dict[str, tuple[str, int, int, int, int, int, float]]] = {}
+        self.on_rule: Callable[[str, str, str], None] | None = None
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
@@ -324,6 +346,9 @@ class FkTracker:
             self._runs[server_id] = object()
             self._samples.pop(server_id, None)
             self._removed.pop(server_id, None)
+            self._typed.pop(server_id, None)
+            self._creating.pop(server_id, None)
+            self._added.pop(server_id, None)
 
     def sample(self, sid: str, names: list[str]) -> tuple[Sample, bool]:
         """Share a short observation across clients, independently of chest reads."""
@@ -338,6 +363,50 @@ class FkTracker:
         """Lock chest names (casefolded) removed in game, with the wall-clock time."""
         with self._lock:
             return dict(self._removed.get(server_id, {}))
+
+    def added(self, server_id: str) -> list[tuple[str, int, int, int, int, int, float]]:
+        """Lock chests created in game: name, x, y, z, day, seconds, wall-clock time."""
+        with self._lock:
+            return list(self._added.get(server_id, {}).values())
+
+    def _follow_up(self, server_id: str, message: str) -> None:
+        """A typed rule or a new chest is told on the line after it."""
+        with self._lock:
+            if server_id not in self._runs:
+                return
+            typed = self._typed.pop(server_id, None)
+            creating = self._creating.pop(server_id, None)
+            if creating and (details := _CHEST_DETAILS.fullmatch(message)):
+                unit = next(
+                    (n for word, n in _UNITS.items() if details[3].casefold().startswith(word)), 0
+                )
+                if unit:
+                    name, x, y, z = creating
+                    added = self._added.setdefault(server_id, {})
+                    added[f"{x}-{y}-{z}"] = (
+                        name,
+                        x,
+                        y,
+                        z,
+                        int(details[1]),
+                        int(details[2]) * unit,
+                        time.time(),
+                    )
+                    self._removed.get(server_id, {}).pop(name.casefold(), None)
+                    while len(added) > 256:
+                        del added[next(iter(added))]
+            if gone := _RULE_TYPED.fullmatch(message):
+                self._typed[server_id] = (gone[1], gone[2])
+            elif made := _CHEST_CREATED.fullmatch(message):
+                self._creating[server_id] = (
+                    made[1] or made[2],
+                    int(made[3]),
+                    int(made[4]),
+                    int(made[5]),
+                )
+            callback = self.on_rule
+        if typed and callback and _PLUGIN_ANSWER.match(message):
+            callback(server_id, *typed)
 
     def run(self, server_id: str) -> object | None:
         with self._lock:
@@ -371,6 +440,7 @@ class FkTracker:
                     del self._waiters[server_id]
             waiter[1].put(reply)
             return
+        self._follow_up(server_id, _CODES.sub("", _ANSI.sub("", text)).strip())
         if "[Fk]" in text and (
             gone := _CHEST_REMOVED.fullmatch(_CODES.sub("", _ANSI.sub("", text)).strip())
         ):
@@ -420,6 +490,9 @@ class FkTracker:
             self._runs.pop(server_id, None)
             self._samples.pop(server_id, None)
             self._removed.pop(server_id, None)
+            self._typed.pop(server_id, None)
+            self._creating.pop(server_id, None)
+            self._added.pop(server_id, None)
 
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:

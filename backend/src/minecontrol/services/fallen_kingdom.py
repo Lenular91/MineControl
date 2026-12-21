@@ -25,7 +25,7 @@ from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
 from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain, fk_watch
 from minecontrol.services import fk_commands as fk
-from minecontrol.services.backup_live import ConsoleSaver
+from minecontrol.services.backup_live import _SAVED, ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
     ConflictError,
@@ -34,6 +34,7 @@ from minecontrol.services.errors import (
     ServiceError,
 )
 from minecontrol.services.fk_console import (
+    _ANSI,
     FkLive,
     FkPhase,
     FkTracker,
@@ -213,6 +214,7 @@ class FallenKingdom:
         self._lock = threading.RLock()
         self._launches = _Launches()
         tracker.on_ready = self.on_ready
+        tracker.on_rule = self.on_rule
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
@@ -220,6 +222,7 @@ class FallenKingdom:
             str, dict[str, tuple[str, list[fk_chests.ChestSlot | None], object | None]]
         ] = {}
         self.chest_timeout = 3.0
+        self.save_timeout = 30.0
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
 
@@ -388,7 +391,31 @@ class FallenKingdom:
             game = self._game(session, sid)
             teams = self._identity(game)
             area = fk_maps.arena(game)
+        self._flush_world(sid)
         return self.atlas.scan(sid, self.layout.server_dir(sid), teams, area)
+
+    def _flush_world(self, sid: str) -> None:
+        """A running server writes its loaded chunks, so the map shows recent changes.
+
+        Skipped while a backup or a chest request runs: the disk is read as it is."""
+        with self.database.session() as session:
+            if self.lifecycle(session).status(sid).status is not ServerStatus.RUNNING:
+                return
+        try:
+            with self._chest_turn(sid), self.backups.exclusive(sid):
+                replies = self.tracker.expect(
+                    sid, lambda line: "saved" if _SAVED.match(_ANSI.sub("", line).strip()) else None
+                )
+                try:
+                    with self.database.session() as session:
+                        self.lifecycle(session).send_internal(sid, "save-all flush")
+                    replies.get(timeout=self.save_timeout)
+                except queue.Empty:
+                    logger.info("Server %s did not confirm its save before the map read", sid)
+                finally:
+                    self.tracker.stop_expecting(sid)
+        except ConflictError:
+            return
 
     def _no_active_visit(self, sid: str) -> None:
         current = self._current(sid)
@@ -608,6 +635,31 @@ class FallenKingdom:
         if values is None:
             raise RuleViolationError("invalid_preset", "The presets are classique and rapide.")
         self.set_rules(server_id, dict(values))
+
+    def on_rule(self, server_id: str, name: str, value: str) -> None:
+        """A rule typed in game and accepted by the plugin (console listener)."""
+        self.run_later(lambda: self._keep_rule(server_id, name, value))
+
+    def _keep_rule(self, server_id: str, name: str, value: str) -> None:
+        """Keep the app's value in step, so « Préparer » never undoes it. Sends nothing."""
+        spec = next((r for r in fk.RULES.values() if r.name.casefold() == name.casefold()), None)
+        if spec is None:
+            return
+        try:
+            if spec.kind == "bool":
+                if value.casefold() not in ("true", "false"):
+                    return
+                checked = fk.valid_rule(spec.name, value.casefold() == "true")
+            else:
+                checked = fk.valid_rule(spec.name, int(value))
+            with self._lock, self.database.session() as session:
+                game = session.get(FkGame, server_id)
+                if game is None:
+                    return
+                game.rules = {**game.rules, spec.name: checked}
+                session.commit()
+        except (ValueError, ServiceError):
+            return
 
     def on_ready(self, server_id: str) -> None:
         """The server is up (console listener): send the rules saved while it was stopped.
@@ -887,13 +939,17 @@ class FallenKingdom:
         return self._listed(sid)
 
     def _listed(self, sid: str) -> list[fk_chests.LockedChest]:
-        """The saved chests, minus those removed in game since the last save."""
+        """The saved chests, with those created or removed in game since the last save."""
         directory = self.layout.server_dir(sid)
         chests = fk_chests.load_chests(directory)
         removed = self.tracker.removed(sid)
-        if not removed:
-            return chests
         saved = fk_chests.saved_at(directory)
+        known = {c.key for c in chests}
+        chests += [
+            fk_chests.LockedChest(f"{x}-{y}-{z}", x, y, z, day, seconds, name, "LOCKED")
+            for name, x, y, z, day, seconds, at in self.tracker.added(sid)
+            if at > saved and f"{x}-{y}-{z}" not in known
+        ]
         return [c for c in chests if removed.get(c.name.casefold(), saved) <= saved]
 
     # ------------------------------------------------------------ lock chests
