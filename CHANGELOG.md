@@ -9,6 +9,14 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Configure Fallen Kingdom after server creation. Select a match format,
+  install supported maps or import a ZIP, create named teams, swap detected
+  bases, adjust their radius and assign whitelisted players.
+- Keep a clean copy of imported terrain and restore local FK settings with
+  new server backups. The optional MineControlFK Paper adapter adds player
+  positions and a 27-slot inventory editor for observed lock commands.
+  See [ADR 0050](docs/adr/0050-organisation-fk.md).
+
 - Fallen Kingdom now reads Java region files to display a zoomable terrain
   map for bases and timed chests. Review detected square platforms, save
   their centres and radii together and guide the host from one base to

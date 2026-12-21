@@ -62,7 +62,7 @@ export function FkSteward({server, view, terrain, events, dirty}: Props) {
     {live && poll.isFetching && !data && <p role="status">Lecture du serveur…</p>}
     {!canSend && <p className="text-xs text-muted-foreground">Enregistrez le maître du jeu dans Équipes et connectez-le au serveur pour envoyer des commandes.</p>}
     {events
-      ? <Locks path={path} canSend={canSend} data={data} />
+      ? <Locks items={adapter.data?.items ?? {}} path={path} canSend={canSend} data={data} />
       : <Positions path={path} canSend={canSend} data={data} server={server} view={view} terrain={terrain} />}
   </section>;
 }
@@ -101,7 +101,7 @@ function Positions({path, canSend, data, server, view, terrain}: Controls & Pick
   </div>;
 }
 
-function Locks({path,canSend,data}: Controls) {
+function Locks({path,canSend,data,items}: Controls & {items: Record<string,number>}) {
   const [name,setName] = useState("CoffreJour2");
   const [day,setDay] = useState("2");
   const [seconds,setSeconds] = useState("30");
@@ -133,6 +133,6 @@ function Locks({path,canSend,data}: Controls) {
           {current === c.id ? "Fermer" : "Ouvrir le coffre"}</Button>
       </div>)}
     </div>}
-    {open && <FkInventory key={open.id} path={`${path}/locks/${open.id}`} title={open.name} />}
+    {open && <FkInventory items={items} key={open.id} path={`${path}/locks/${open.id}`} title={open.name} />}
   </>;
 }

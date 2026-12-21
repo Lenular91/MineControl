@@ -249,10 +249,16 @@ le combat : « Récent », « Récent, combat 1.8 » (sans temps de recharge, po
 tout le monde) ou « Ancien (1.8.8) ». MineControl installe Paper,
 le plugin FallenKingdom et, si besoin, OldCombatMechanics.
 
-Indiquez les joueurs prévus (2 à 40, sans compter le maître du jeu) et
-le nombre d’équipes (2 à 10). Le maître du jeu a une place supplémentaire.
-Collez les pseudos, faites un **Tirage au sort** ou choisissez l’équipe de
-chacun. Vous pouvez compléter l’effectif après la création.
+Choisissez la version, le nom, la mémoire, le mode de jeu et le message
+d’accueil. **Options avancées** regroupe le port, la difficulté et Java.
+Lisez et acceptez vous-même l’EULA avant le premier démarrage. Le serveur
+est créé sans équipe et la liste blanche est activée.
+
+Ouvrez **Fallen Kingdom** dans la fiche du serveur. Dans **Carte**,
+indiquez le nombre de joueurs prévus (2 à 40, hors maître du jeu) et
+le nombre d’équipes (2 à 10), puis cliquez sur **Valider le format**.
+Le maître du jeu bénéficie d’une place supplémentaire une fois enregistré.
+La carte générée par défaut mesure 1 300 blocs de côté à dix joueurs.
 
 Les suggestions classent les cartes par nombre de bases. Les formats
 exacts passent en premier. S’il y a plus de bases que d’équipes, choisissez
@@ -268,40 +274,35 @@ suivantes décrivent le format prévu par leurs auteurs.
 | 5 | [GFight Invitational](https://endorah.net/fk-gfight-invitational/) | Endorah, temple maya |
 | 10 | [Fallen Kingdoms X](https://endorah.net/fallen-kingdoms-x/) | Endorah, bases en cercle |
 
-La sélection réserve votre choix et désactive la pré-génération initiale.
-Téléchargez vous-même le ZIP chez l’auteur. Vérifiez sa version, sa
-disponibilité et les consignes de la carte. Pour un monde généré,
-la taille dépend de l’effectif (1 300 × 1 300 blocs pour 10 joueurs).
-
-Ouvrez **Fallen Kingdom** dans la fiche du serveur. Le premier panneau
-regroupe les commandes et le calendrier prévu. Les cinq sections en
-dessous permettent de préparer la partie.
-
-Le bandeau **Prochaine étape** oriente vers la section à compléter.
-Vous pouvez aussi ouvrir directement **Carte et bases** pour explorer le monde.
-
 ### Avant le départ
 
-1. Dans **Équipes**, indiquez le nombre de joueurs puis choisissez le
-   format. À six, essayez par exemple trois équipes de deux. Une nouvelle
-   répartition remplace les équipes. Indiquez votre pseudo de maître du jeu,
-   hors équipe. Vous recevrez les droits d’opérateur lors de la préparation.
-2. Collez les pseudos dans **Répartition rapide** ou récupérez ceux de la
-   liste blanche ou des joueurs connectés. Répartissez la liste, déplacez
-   au besoin les joueurs puis enregistrez. Pour un tirage au hasard,
-   enregistrez d’abord. Le tirage inclut les joueurs de la liste blanche.
-3. Dans **Carte et bases**, gardez le monde actuel ou, serveur arrêté,
-   importez un ZIP puis choisissez le monde à utiliser. Le bouton d’import
-   crée un dossier séparé. Pour une nouvelle partie sur un autre monde,
-   terminez d’abord la partie du plugin. Les cartes avec un plan pour le bon
-   nombre d’équipes sont triées par proximité avec l’effectif prévu.
-   **Changer de monde ou ajuster la bordure** permet de retrouver la liste.
-4. Attendez la lecture des régions. Sélectionnez une équipe pour zoomer
-   sur sa base. Si les repères correspondent aux plateformes du monde
-   actif, cliquez sur **Utiliser les 3 bases** (le nombre varie selon les
-   équipes). Vérifiez la bordure indiquée avant de valider. Les centres
-   et les rayons sont enregistrés pour ce monde et ce format sans mur.
-   Cette étape configure MineControl. La pose en jeu vient à l’étape 6.
+1. Dans **Carte**, conservez le monde actuel ou choisissez un terrain,
+   serveur arrêté. **Installer** tente le téléchargement chez l’hébergeur
+   de l’auteur, vérifie le ZIP et active une nouvelle copie. Vérifiez la
+   compatibilité de la carte avec votre version. Si le lien exige une
+   connexion, un autre format ou une intervention, passez par **Site de
+   l’auteur**, préparez un ZIP contenant le monde puis utilisez **Importer
+   une carte** et **Choisir**. Le monde précédent reste dans la liste.
+   Pour une autre répartition, validez le nouveau format. Si vous réduisez
+   la capacité, retirez les équipes en trop avant d’installer la carte.
+2. Dans **Équipes**, donnez un nom et une couleur à chaque équipe puis
+   utilisez **Ajouter une équipe**. Vous pouvez aussi créer un ensemble
+   vide avec les noms par défaut. Indiquez votre pseudo de maître du jeu,
+   hors équipe, et enregistrez. MineControl transmet les commandes à
+   FallenKingdom quand vous cliquez sur **Préparer**.
+3. Dans **Bases**, vérifiez les plateformes reconnues. **Utiliser les
+   bases** enregistre les centres et les rayons proposés. Sélectionnez une
+   équipe pour zoomer et choisissez un autre site pour échanger deux bases.
+   Vous pouvez corriger le rayon ou cliquer sur un autre centre. Voir les
+   détails ci-dessous. La pose en jeu se fait à l’étape 6.
+4. Dans **Joueurs**, collez les pseudos dans **Répartition rapide**.
+   Serveur démarré, **Ajouter à la liste blanche** active la liste si
+   nécessaire et y ajoute les pseudos saisis, les équipes et le maître du
+   jeu. Vérifiez les ajouts confirmés. Choisissez l’équipe de chacun dans
+   la liste ou utilisez **Répartir la liste** pour alterner les équipes.
+   Pour un tirage au hasard, enregistrez puis cliquez sur **Répartir au
+   hasard**. Le tirage inclut les joueurs de la liste blanche, sauf le
+   maître du jeu. Contrôlez les anciens participants.
 5. Dans **Règles**, choisissez Classique, Rapide ou votre propre calendrier.
    Les modèles règlent les jours du PvP, du Nether, des assauts et de l’End
    ainsi que la durée du jour. Vérifiez aussi les règles de capture, les
@@ -310,8 +311,7 @@ Vous pouvez aussi ouvrir directement **Carte et bases** pour explorer le monde.
    l’arrêt sont envoyées une fois le serveur prêt.
 6. Démarrez le serveur puis utilisez **Préparer**. Les coches confirment
    l’envoi des commandes. Vérifiez leurs réponses dans la console. Connectez
-   le maître du jeu après son ajout à la liste blanche. Dans **Carte et
-   bases**, cliquez sur **Parcourir les bases**. Après chaque téléportation,
+   le maître du jeu après son ajout à la liste blanche. Dans **Bases**, cliquez sur **Parcourir les bases**. Après chaque téléportation,
    restez au centre, main vide pour éviter la construction de murs. Cliquez
    sur le lien du chat. Quand Paper journalise cette commande, MineControl
    enchaîne avec le centre suivant. Vérifiez le résultat dans le chat.
@@ -331,7 +331,8 @@ Vous pouvez aussi ouvrir directement **Carte et bases** pour explorer le monde.
   elle est dans le cadre. Le losange doré repère le coffre dans **Événements**.
 - La carte représente la surface du monde principal au dernier enregistrement.
   L’eau, les chemins, les bâtiments et le relief dépendent des blocs lus.
-  Les couleurs sont approximatives et les joueurs ne sont pas suivis.
+  Les couleurs sont approximatives. Le suivi des joueurs est disponible
+  dans **En jeu** avec le module facultatif.
   Utilisez **Relire la carte** après une construction ou un changement du
   monde sur le disque. La lecture couvre au maximum 2 048 × 2 048 blocs.
 - La détection cherche des plateformes carrées de même taille. Vérifiez
@@ -353,6 +354,62 @@ Vous pouvez aussi ouvrir directement **Carte et bases** pour explorer le monde.
   clic reconnu, utilisez **Aller à la base** pour chaque équipe concernée.
   Les anciennes versions peuvent décaler la téléportation de surface.
   Vérifiez la position avant de cliquer.
+
+### Repartir du terrain ou d’une sauvegarde
+
+Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.
+
+- Pour une nouvelle carte importée, MineControl conserve le terrain initial
+  dans le dossier des sauvegardes. Pour un monde généré ou importé avant
+  cette version, arrêtez le serveur et utilisez **Mémoriser le terrain actuel**
+  une fois. Vous ne pouvez pas reconstituer un état antérieur à cette opération.
+- **Reprendre la carte d’origine** demande le nom du serveur puis ouvre une
+  copie intacte dans un nouveau dossier. Le monde précédent reste disponible.
+  Les données du plugin sont conservées. Terminez la partie précédente et
+  vérifiez le plan des bases avant de jouer. Prévoyez de l’espace disque pour
+  la référence et les copies.
+- **Sauvegarder la partie** enregistre le serveur entier. Nommez par exemple
+  la sauvegarde « Bases prêtes ». Pour que les fichiers du plugin soient
+  à jour, arrêtez proprement le serveur avant l’opération. Sélectionnez un
+  point de reprise, recopiez le nom du serveur et utilisez **Restaurer le
+  serveur** à l’arrêt. Cette action remplace tous ses mondes. Une copie de
+  sécurité précède la restauration. Les nouvelles sauvegardes locales
+  contiennent aussi le format, les équipes, les règles et les plans FK
+  enregistrés dans MineControl. Les anciennes archives n’ont pas cet état.
+
+### Suivre les joueurs et remplir un coffre à crocheter
+
+Dans **En jeu** ou **Événements**, utilisez **Installer MineControlFK**
+serveur arrêté. Ce module Paper facultatif et indépendant demande Minecraft
+1.18 ou plus récent. La compilation depuis les sources utilise un JDK 17 ou
+plus récent. Redémarrez Paper. En 1.8.8, les commandes de téléportation et
+les liens restent utilisables. Le suivi et l’inventaire exigent le module.
+
+**En jeu** actualise les positions toutes les trois secondes quand le
+panneau est visible. Le terrain est une image du dernier enregistrement.
+Les joueurs des autres dimensions figurent dans la liste. **Rejoindre**
+téléporte le maître du jeu vers le joueur choisi. Les coordonnées et les
+objets transmis par le module figurent dans les journaux du serveur.
+
+1. Posez un coffre simple dans le monde principal et restez à proximité.
+   Dans **Événements**, choisissez le jour, la durée de crochetage en
+   secondes et un nom sans espaces. Visez le coffre puis cliquez sur le
+   lien envoyé au maître du jeu. Un opérateur peut également exécuter
+   `/fk chests add 2 30 CoffreJour2` directement.
+2. Le module enregistre le bloc visé et la commande observée. Vérifiez
+   dans le chat que FallenKingdom a accepté le coffre. Les commandes
+   antérieures à l’installation et la simple pose d’un bloc ne sont pas
+   détectées.
+3. Fermez le coffre en jeu. Cliquez sur **Ouvrir le coffre** dans l’app.
+   Cherchez un objet par son identifiant, choisissez la quantité et glissez
+   la pile vers une case. Sur téléphone, touchez l’objet puis la case.
+   Déplacez une pile pour l’échanger, ou choisissez **Effacer une case**.
+   Cliquez sur **Enregistrer le contenu**. En cas de conflit, relisez le
+   coffre. Les objets personnalisés sont protégés, les coffres doubles et les
+   coffres avec une table de butin sont exclus.
+
+MineControl ne crée pas de coffre admin dans une base. L’exclusion de ce
+coffre du calcul de la salle des coffres n’est pas garantie.
 
 ### ATH et annonces
 
@@ -402,6 +459,10 @@ un affichage décoratif sans butin peut rester sur la carte.
 ### Lancer et rejouer
 
 **Lancer** demande au moins deux équipes avec un joueur dans chacune.
+Si vous avez validé un format, respectez le nombre d’équipes et le plafond
+de joueurs. Après une modification de la répartition ou du plan, cliquez à
+nouveau sur **Préparer**. Les équipes dont le nom reste identique sont
+conservées. Vérifiez les réponses du plugin avant de lancer.
 MineControl crée la sauvegarde « Avant la partie » puis demande au plugin
 de démarrer. En cas d’échec de la sauvegarde ou de redémarrage du serveur
 pendant celle-ci, la demande n’est pas envoyée.

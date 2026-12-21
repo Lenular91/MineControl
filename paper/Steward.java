@@ -42,6 +42,22 @@ public final class Steward extends JavaPlugin implements Listener {
             getLogger().warning("Unreadable target registry");
         }
         getServer().getPluginManager().registerEvents(this, this);
+        // Produce the catalogue locally, from this Paper version. No game assets
+        // or external registry need to ship with the manager.
+        try {
+            Path folder = getDataFolder().toPath();
+            Files.createDirectories(folder);
+            List<String> items = new ArrayList<>();
+            for (Material material : Material.values()) {
+                if (material.name().startsWith("LEGACY_") || !material.isItem() || material.isAir()) continue;
+                items.add(material.name().toLowerCase(Locale.ROOT)+":"+material.getMaxStackSize());
+            }
+            Path tmp = Files.createTempFile(folder, "items", ".tmp");
+            Files.write(tmp, items);
+            Files.move(tmp, folder.resolve("items.txt"), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException e) {
+            getLogger().warning("Item catalogue unavailable");
+        }
     }
 
     // Observing a submitted command does not prove that FK accepted it.

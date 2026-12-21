@@ -128,6 +128,10 @@ def test_module_install_is_explicit_and_never_replaces_files(
     assert not game.service.module(sid).installed
     assert game.service.module(sid, True).installed
     target = game.servers_dir / sid / "plugins" / jar.name
+    catalog = target.parent / "MineControlFK" / "items.txt"
+    catalog.parent.mkdir()
+    catalog.write_text("diamond:64\nbad name:3\nnetherite_sword:1\n", encoding="ascii")
+    assert game.service.module(sid).items == {"diamond": 64, "netherite_sword": 1}
     target.write_bytes(b"existing")
     with pytest.raises(ConflictError):
         game.service.module(sid, True)

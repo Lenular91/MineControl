@@ -133,7 +133,7 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
         </div>}
         {active && editing && <div className="space-y-2 rounded-lg border p-3 text-sm">
           {scan && count > 0 && <label className="grid gap-1">Base de {active.name}
-            <select className="w-full rounded-md border bg-background p-2" value={scan.sites.findIndex(s => s.x === active.x && s.z === active.z)}
+            <select aria-label={`Base de ${active.name}`} className="w-full rounded-md border bg-background p-2" value={scan.sites.findIndex(s => s.x === active.x && s.z === active.z)}
               onChange={event => {
                 const site = scan.sites[Number(event.target.value)];
                 if (!site) return;
@@ -151,7 +151,7 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
             <span className="text-xs text-muted-foreground">Choisir une base occupée échange les deux emplacements.</span>
           </label>}
           <label className="flex flex-wrap items-center gap-2">Rayon de {active.name}
-            <input type="number" min={4} max={200} className="w-20 rounded-md border bg-background px-2 py-1"
+            <input aria-label={`Rayon de ${active.name}`} type="number" min={4} max={200} className="w-20 rounded-md border bg-background px-2 py-1"
               value={active.radius || ""} onChange={event => {
                 const radius = Number(event.target.value);
                 draft.setTeams(teams.map((team,i) => i === current ? {...team, radius} : team));

@@ -25,7 +25,9 @@ const palette = [
 const iconFor = (id: string) => palette.find(item => item[0] === id);
 const label = (item: Item) => `${iconFor(item.item)?.[1] ?? item.item} × ${String(item.amount)}${item.protected ? " · protégé" : ""}`;
 
-export function FkInventory({path,title}: {path:`/api/${string}`; title:string}) {
+interface Catalogue {items:Record<string,number>}
+
+export function FkInventory({path,title,items}: Catalogue & {path:`/api/${string}`; title:string}) {
   const read = useQuery({queryKey:["fk-inventory",path], queryFn:() => sendJson<Inventory>("POST",path),
     retry:false, gcTime:0, refetchOnWindowFocus:false, refetchOnReconnect:false});
   return <div className="space-y-3 border-t pt-3">
@@ -34,11 +36,11 @@ export function FkInventory({path,title}: {path:`/api/${string}`; title:string})
       <Button size="sm" variant="outline" disabled={read.isFetching} onClick={() => { void read.refetch(); }}>Relire et annuler les modifications</Button>
     </div>
     {read.isFetching ? <p role="status">Ouverture du coffre…</p> : read.error ? <ErrorState title="Lecture impossible" error={read.error} />
-      : read.data && <Editor key={read.data.token} path={path} initial={read.data} />}
+      : read.data && <Editor items={items} key={read.data.token} path={path} initial={read.data} />}
   </div>;
 }
 
-function Editor({path,initial}: {path:`/api/${string}`; initial:Inventory}) {
+function Editor({path,initial,items}: Catalogue & {path:`/api/${string}`; initial:Inventory}) {
   const [inventory,setInventory] = useState(initial);
   const [slots,setSlots] = useState(initial.slots);
   const [source,setSource] = useState<number | string | null>(null);
@@ -49,7 +51,13 @@ function Editor({path,initial}: {path:`/api/${string}`; initial:Inventory}) {
   const dirty = JSON.stringify(slots) !== JSON.stringify(inventory.slots);
   const item = typeof source === "number" ? slots[source]?.item : source;
   const quantity = Number(amount);
-  const valid = item && /^[a-z0-9_]{1,64}$/.test(item) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99;
+  const known = Object.keys(items);
+  const limit = (id: string) => Object.hasOwn(items,id) ? (items[id] ?? 0) : known.length ? 0 : 99;
+  function select(id:string) {
+    setSource(id);
+    if (quantity > limit(id)) setAmount(String(limit(id)));
+  }
+  const valid = item && /^[a-z0-9_]{1,64}$/.test(item) && Number.isInteger(quantity) && quantity > 0 && quantity <= limit(item);
   function place(index: number, from: string | number) {
     if (slots[index]?.protected || save.isPending) return;
     const updated = [...slots];
@@ -60,13 +68,14 @@ function Editor({path,initial}: {path:`/api/${string}`; initial:Inventory}) {
       updated[index] = current;
       setSource(null);
     } else {
-      if (from && (!/^[a-z0-9_]{1,64}$/.test(from) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99)) return;
+      if (from && (!/^[a-z0-9_]{1,64}$/.test(from) || !Number.isInteger(quantity) || quantity < 1 || quantity > limit(from))) return;
       updated[index] = from ? {item:from,amount:quantity,protected:false} : null;
     }
     setSlots(updated);
   }
   const transfer = "application/x-minecontrol-fk-slot";
   const filter = search.trim().toLowerCase().replace(/^minecraft:/,"");
+  const matching = known.filter(id => id.includes(filter.replaceAll(" ","_")) && !iconFor(id));
   return <fieldset disabled={save.isPending} className="min-w-0 space-y-3">
     <p className="text-xs text-muted-foreground">Glissez un objet vers une case ou choisissez un objet puis sa destination. Déplacez une pile pour échanger deux cases. Les objets personnalisés restent protégés.</p>
     <div className="grid items-start gap-4 @min-[48rem]/fk:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -96,27 +105,33 @@ function Editor({path,initial}: {path:`/api/${string}`; initial:Inventory}) {
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-xs">Quantité<Input type="number" value={amount} min={1} max={99} className="w-20" onChange={e => { setAmount(e.target.value); }} /></label>
+          <label className="flex items-center gap-2 text-xs">Quantité<Input type="number" value={amount} min={1} max={item ? limit(item) : 99} className="w-20" onChange={e => { setAmount(e.target.value); }} /></label>
           <Button size="sm" variant={source === "" ? "secondary" : "outline"} onClick={() => { setSource(""); }}><Trash2/>Effacer une case</Button>
         </div>
         <p className="text-xs text-muted-foreground wrap-anywhere">{typeof source === "number" ? `Déplacer la case ${String(source+1)}`
           : source === null ? "Choisissez un objet ou une pile." : source === "" ? "Cliquez sur une case à vider." : valid ? `Placer ${source} × ${amount}` : "Vérifiez la quantité et l’identifiant."}</p>
       </div>
       <div className="min-w-0 space-y-2">
+        {known.length > 0 && <p className="text-xs text-muted-foreground">{known.length} objets sur ce serveur · Recherche par identifiant</p>}
         <Input placeholder="Nom ou identifiant Minecraft" aria-label="Chercher un objet" value={search} onChange={e => { setSearch(e.target.value); }} />
         <div className="grid max-h-52 grid-cols-2 gap-1 overflow-y-auto p-1">
-          {palette.filter(([id,text]) => id.includes(filter) || text.toLowerCase().includes(filter)).map(([id,text,Icon,color]) =>
+          {palette.filter(([id,text]) => limit(id) && (id.includes(filter) || text.toLowerCase().includes(filter))).map(([id,text,Icon,color]) =>
             <button type="button" key={id} draggable aria-pressed={source === id} title={id}
               onDragStart={e => { e.dataTransfer.setData(transfer,"item:"+id); }}
-              onClick={() => { setSource(id); }}
+              onClick={() => { select(id); }}
               className="flex items-center gap-1 rounded-md border p-1 text-left text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10">
               <Icon color={color} className="size-5 shrink-0" aria-hidden />{text}
             </button>)}
+          {matching.slice(0,90).map(id => <button key={id} type="button" className="flex items-center gap-1 rounded-md border p-1 text-left text-xs wrap-anywhere hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10"
+            draggable aria-pressed={source === id} onDragStart={e => { e.dataTransfer.setData(transfer,"item:"+id); }}
+            onClick={() => { select(id); }}><Box className="size-4 shrink-0" aria-hidden />{id}</button>)}
+          {matching.length > 90 && <p className="col-span-2 text-xs text-muted-foreground">Précisez la recherche pour afficher les autres objets.</p>}
         </div>
-        {/^[a-z0-9_]{1,64}$/.test(filter) && !iconFor(filter) && <Button className="max-w-full" variant="outline" size="sm" onClick={() => { setSource(filter); }}>
+        {!known.length && /^[a-z0-9_]{1,64}$/.test(filter) && !iconFor(filter) && <Button className="max-w-full" variant="outline" size="sm" onClick={() => { setSource(filter); }}>
           <span className="truncate">Utiliser {filter}</span></Button>}
       </div>
     </div>
+    {item && !valid && <p role="alert" className="text-xs text-warning">Maximum par pile pour {item} · {limit(item)}</p>}
     <Button disabled={!dirty || save.isError} onClick={() => { save.mutate({token: inventory.token,slots}); }}>Enregistrer le contenu</Button>
     {save.isSuccess && !dirty && <p role="status">Contenu relu sur le serveur.</p>}
     {save.error && <ErrorState title="Relisez le coffre avant de réessayer" error={save.error} />}

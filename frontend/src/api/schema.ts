@@ -4112,6 +4112,10 @@ export interface components {
             installed: boolean;
             /** Supported */
             supported: boolean;
+            /** Items */
+            items: {
+                [key: string]: number;
+            };
         };
         /**
          * NeoForgeAvailability

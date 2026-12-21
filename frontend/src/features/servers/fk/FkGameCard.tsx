@@ -89,7 +89,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             <p className={cn("text-lg font-semibold", !running && "text-muted-foreground")}>
               {!running ? "Partie hors ligne" : pending ?? liveText(live)}
             </p>
-            <p className="text-sm text-muted-foreground">{count} / {view.expected_players} joueurs répartis · {view.teams.length} équipes</p>
+            <p className="text-sm text-muted-foreground">{count} / {view.expected_players} joueurs répartis · {view.teams.length} équipe{view.teams.length === 1 ? "" : "s"}</p>
           </div>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>

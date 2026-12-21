@@ -69,6 +69,25 @@ class Module(BaseModel):
     built: bool
     installed: bool
     supported: bool
+    items: dict[str, int]
+
+
+def _items(directory: Path) -> dict[str, int]:
+    path = locate(directory, "plugins/MineControlFK/items.txt")
+    try:
+        if not path.is_file():
+            return {}
+        with path.open("rb") as stream:
+            raw = stream.read(256001)
+        if len(raw) > 256000:
+            return {}
+        result = {}
+        for line in raw.decode("ascii").splitlines():
+            if match := re.fullmatch(r"([a-z0-9_]{1,64}):([1-9][0-9]?)", line):
+                result[match[1]] = int(match[2])
+        return result
+    except (OSError, ValueError):
+        return {}
 
 
 def info(directory: Path, version: str) -> Module:
@@ -77,6 +96,7 @@ def info(directory: Path, version: str) -> Module:
         built=JAR.is_file(),
         installed=locate(directory, "plugins/" + JAR.name).is_file(),
         supported=major >= (1, 18),
+        items=_items(directory),
     )
 
 

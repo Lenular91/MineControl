@@ -282,4 +282,11 @@
   - [x] Détecter les plateformes carrées et proposer les centres et rayons ensemble
   - [x] Guider la préparation et enchaîner les téléportations après les commandes du maître du jeu
   - [ ] Vérifier en partie les téléportations et les réponses du plugin, puis essayer des cartes de formes différentes
+- [ ] **Phase 42 - Organisation FK** (branche `phase-42/organisation-fk`) ([ADR 0050](adr/0050-organisation-fk.md))
+  - [x] Séparer la création du serveur du choix du terrain et des équipes
+  - [x] Installer les ZIP compatibles, restaurer le terrain ou une sauvegarde FK
+  - [x] Associer les plateformes, régler les rayons et répartir les joueurs
+  - [x] Proposer un module Paper pour les positions et les coffres à crocheter
+  - [ ] Vérifier les hébergeurs et essayer les commandes et les inventaires en partie réelle
+  - [ ] Vérifier une éventuelle exclusion des coffres admin par FallenKingdom
 - [ ] Plus tard : Forge avant 1.13

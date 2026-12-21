@@ -220,7 +220,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     if (path.startsWith("fk/locks/")) return route.fulfill({json:method === "PUT" ? body : {
       token:"1".repeat(24), slots:[{item:"book",amount:1,protected:true}, ...Array.from({length:26},() => null)]
     }});
-    if (path === "fk/module") return route.fulfill({ json:{supported:true, built:true, installed:state.installed ?? false} });
+    if (path === "fk/module") return route.fulfill({ json:{supported:true, built:true, installed:state.installed ?? false, items:{diamond:64,netherite_sword:1}} });
     if (path === "fk/teams/split") {
       const sizes = (body as { sizes: number[] }).sizes;
       const radius = 0.3 * side(state.expected);
@@ -803,6 +803,11 @@ test("Paper tracks players by world, sends host commands and checks the 27-slot 
   const cells=grid.getByRole("button");
   await expect(cells).toHaveCount(27);
   await expect(cells.first()).toBeDisabled();
+  await page.getByLabel("Chercher un objet").fill("netherite");
+  await page.getByRole("button",{name:"netherite_sword",exact:true}).click();
+  await expect(page.getByLabel("Quantité",{exact:true})).toHaveAttribute("max","1");
+  await page.getByLabel("Chercher un objet").fill("");
+  await page.getByRole("button",{name:"Diamant",exact:true}).click();
   await page.getByLabel("Quantité",{exact:true}).fill("4");
   await page.getByRole("button",{name:"Diamant",exact:true}).dragTo(cells.nth(1));
   await expect(cells.nth(1)).toHaveAccessibleName(/Diamant × 4/);
@@ -811,4 +816,23 @@ test("Paper tracks players by world, sends host commands and checks the 27-slot 
   await expect(page.getByText("Contenu relu sur le serveur.")).toBeVisible();
   const sent=last(state,"fk/locks/"+"a".repeat(32)) as {slots:unknown[]};
   expect(sent.slots.slice(0,3)).toEqual([{item:"book",amount:1,protected:true},null,{item:"diamond",amount:4,protected:false}]);
+});
+
+test("detected sites can be exchanged and a custom radius stays visible", async ({page}) => {
+  const state=await mockBackend(page,{running:false});
+  state.teams=fullTeams(); state.sites=platforms;
+  await open(page);
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await page.getByRole("button",{name:"Utiliser les 2 bases"}).click();
+  const site=page.getByRole("combobox",{name:"Base de Rouge",exact:true});
+  await site.selectOption("1");
+  const radius=page.getByRole("spinbutton",{name:"Rayon de Rouge",exact:true});
+  await radius.fill("15");
+  await page.getByRole("button",{name:"Enregistrer les bases"}).click();
+  await expect.poll(() => state.teams[0]).toMatchObject({...platforms[1],radius:15});
+  expect(state.teams[1]).toMatchObject({...platforms[0]});
+  await page.reload();
+  await page.getByRole("button",{name:"Bases",exact:true}).click();
+  await expect(site).toHaveValue("1");
+  await expect(radius).toHaveValue("15");
 });

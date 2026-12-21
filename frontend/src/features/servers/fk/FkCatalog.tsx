@@ -59,7 +59,7 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
           onClick={() => { update.mutate({ expected_players: n, teams: count }); }}>Valider le format</Button>
       </div>
       {!valid ? <p role="alert" className="text-sm text-warning">Prévoyez 2 à 40 joueurs et 2 à 10 équipes, avec au moins un joueur par équipe.</p>
-        : <p className="text-sm text-muted-foreground">{Math.floor(n/count)}{n%count ? ` à ${String(Math.ceil(n/count))}` : ""} joueurs par équipe · Maître du jeu en plus · Monde généré de {fkBorderSide(n)} blocs de côté si vous gardez le monde par défaut.</p>}
+        : <p className="text-sm text-muted-foreground">{Math.floor(n/count)}{n%count ? ` à ${String(Math.ceil(n/count))}` : ""} joueur{n === count ? "" : "s"} par équipe · Maître du jeu en plus · Monde généré de {fkBorderSide(n)} blocs de côté si vous gardez le monde par défaut.</p>}
       {update.error && <ErrorState title="Format non enregistré" error={update.error} />}
       {valid && <>
         <div className="border-t pt-3">
