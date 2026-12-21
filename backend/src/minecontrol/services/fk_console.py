@@ -76,6 +76,7 @@ _LINES = {
     "La partie reprend.": FkPhase.STARTED,
     "La partie n'est pas en pause.": FkPhase.STARTED,
     "La partie n'a pas encore commencé.": FkPhase.WAITING,
+    "La partie est déjà commencée.": FkPhase.STARTED,
 }
 _SAVED_STATES = {
     "BEFORE_STARTING": FkPhase.WAITING,

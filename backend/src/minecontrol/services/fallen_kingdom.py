@@ -1078,12 +1078,14 @@ class FallenKingdom:
             if action != "start":
                 live = self.live(server_id)
                 valid = {
-                    "pause": live.phase == FkPhase.STARTED,
+                    # The plugin is silent on start and saves every 5 minutes;
+                    # its answer to a pause tells the real state.
+                    "pause": live.phase == FkPhase.STARTED or live.pending == "start",
                     "resume": live.phase == FkPhase.PAUSED,
                     "stop": live.phase in _UNDERWAY or live.pending == "start",
                 }
                 if not valid[action] or (
-                    live.pending and not (live.pending == "start" and action == "stop")
+                    live.pending and not (live.pending == "start" and action in ("stop", "pause"))
                 ):
                     raise ConflictError(
                         "fk_phase", "Wait for the plugin to confirm the game state."

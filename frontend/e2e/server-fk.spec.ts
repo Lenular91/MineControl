@@ -568,7 +568,8 @@ test("only confirmed game phases allow pause and resume, including after a crash
   const pause = page.getByRole("button", { name:"Pause", exact:true });
   const resume = page.getByRole("button", { name:"Reprendre" });
   await expect(page.getByText("Lancement envoyé")).toBeVisible();
-  await expect(pause).toBeDisabled();
+  // The plugin is silent on start and saves every 5 minutes: its answer to a pause decides.
+  await expect(pause).toBeEnabled();
   await expect(resume).toBeDisabled();
   await expect(page.getByRole("button", { name:"Lancer" })).toBeDisabled();
   state.live = { phase:"started",day:4,day_source:"console",read_at:"2026-12-14T20:55:00Z" };
