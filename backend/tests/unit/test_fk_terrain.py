@@ -141,3 +141,21 @@ def test_select_distant_bases_and_respect_flags() -> None:
     sites = [BaseSite(x, 0, 15, flag) for x, flag in ((-200, "bleu"), (0, "vert"), (100, "rouge"))]
     assert distribute(sites, ["rouge", "bleu"]) == [sites[2], sites[0]]
     assert distribute(sites, ["bleu", "rouge", "vert", "rose"]) == []
+
+
+def test_half_generated_chunks_skip_empty_sections(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Chunks at the edge of what players explored have no height map yet.
+    air = {b"block_states": {b"palette": [b"minecraft:air"]}}
+    stone = {b"Y": 0, b"block_states": {b"palette": [b"minecraft:stone"]}}
+    chunk = {b"sections": [stone, *({**air, b"Y": y} for y in range(1, 20))]}
+    reads = 0
+    original = fk_anvil._Section.at
+
+    def counted(self: fk_anvil._Section, index: int) -> str:
+        nonlocal reads
+        reads += 1
+        return original(self, index)
+
+    monkeypatch.setattr(fk_anvil._Section, "at", counted)
+    assert fk_anvil.surface(chunk) == [(15, "stone")] * 256
+    assert reads == 256  # one block per column, not 300

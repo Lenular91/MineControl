@@ -91,6 +91,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The Fallen Kingdom map reads a widely explored world again: half generated
+  chunks at its edges skip their empty sections, which made the read about
+  three times faster on a real world.
 - « Arrêter la partie » stops a Fallen Kingdom game in one click: the plugin
   asks to type its stop command twice. An unconfirmed stop no longer locks the
   game controls for good.
