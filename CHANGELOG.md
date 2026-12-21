@@ -9,6 +9,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Follow connected players from the Fallen Kingdom map, filter them by team
+  and teleport the game master to a player. Position queries are optional,
+  require Minecraft 1.16 or later and print coordinates to the server log.
+  The in-game panel also opens lock chests and sends announcements.
 - Configure Fallen Kingdom after server creation. Select a match format,
   install supported maps or import a ZIP, create named teams, swap detected
   bases, adjust their radius and assign whitelisted players.
@@ -87,6 +91,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Verify all 27 slots after a lock chest edit. Report incomplete writes and
+  unknown lock states, reject old edits after a restart and center chest
+  teleports correctly at negative coordinates.
+- Preserve the cursor when typing immediately after applying a message style.
 - Fallen Kingdom no longer stops at « Plan non enregistré » when the world
   or the teams changed since the terrain analysis: it runs the analysis again
   and asks to check the bases before using them.
