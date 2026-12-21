@@ -53,6 +53,52 @@ _RULE_TYPED = re.compile(
     re.ASCII,
 )
 _PLUGIN_ANSWER = re.compile(_LINE + r"\[Fk\] ")
+# Words of the plugin's own answer to each rule (messages_fr and messages_en),
+# so an unrelated plugin line never counts as a confirmation.
+_RULE_ANSWERS = {
+    name.casefold(): re.compile(words, re.IGNORECASE)
+    for name, words in {
+        "pvpCap": r"Le PvP est maintenant actif|PvP is now enabled",
+        "netherCap": r"Le Nether est maintenant actif|Nether is now open",
+        "tntCap": r"Les assauts sont maintenant actifs|Assaults are now enabled",
+        "endCap": r"L'End est maintenant actif|End is now open",
+        "dayDuration": r"Un jour dure maintenant|One day now lasts",
+        "eternalDay": r"La nuit est maintenant|The night is now",
+        "pauseAfterDay": r"fin de chaque jour|end of each day",
+        "pauseAfterCapture": r"fin de chaque capture|pause after a capture",
+        "placeBlockInCave": r"en caverne|in cave",
+        "creeperSpawn": r"creeper",
+        "creeperDrop": r"creeper",
+        "creeperTnt": r"creeper",
+        "deepPause": r"La pause est désormais|The pause is now",
+        "tntJump": r"sauter d'une tnt|jump on tnts",
+        "enderpearlAssault": r"en se téléportant|using teleportation",
+        "netherAssault": r"portails du Nether|through Nether portals",
+        "bucketAssault": r"seau d'eau ou de lave|bucket of water or lava",
+        "blastProofBase": r"résistants aux explosions|Explosion-resistant",
+        "chestLimit": r"salles des coffres|chests? rooms?",
+        "captureRate": r"capture nécessite maintenant|capture now requires",
+        "friendlyFire": r"d'une même équipe|of the same team",
+        "healthBelowName": r"la vie des joueurs|player's hp",
+        "deathLimit": r"deathLimit|death limit",
+        "respawnAtHome": r"réapparaîtront|will respawn",
+        "privateChests": r"protection des coffres|protection of a team's chests",
+        "verticalLimit": r"hauteur (?:minimale|des bases)|height of a base",
+    }.items()
+}
+
+
+def _confirms(name: str, value: str, message: str) -> bool:
+    """The plugin's answer to ``/fk rules name value``: its words for that rule
+    and, for a number other than 0 (a removed limit), that number."""
+    words = _RULE_ANSWERS.get(name.casefold())
+    if words is None or not _PLUGIN_ANSWER.match(message) or not words.search(message):
+        return False
+    if value.isdigit() and int(value) != 0:
+        return re.search(rf"(?<!\d){int(value)}(?!\d)", message) is not None
+    return True
+
+
 _CHEST_CREATED = re.compile(
     _LINE + r"\[Fk\] (?:Un nouveau coffre à crocheter a été créé : (.{1,32}) à la position"
     r"|A new hookable chest has been placed: (.{1,32}) at)"
@@ -392,7 +438,6 @@ class FkTracker:
                         int(details[2]) * unit,
                         time.time(),
                     )
-                    self._removed.get(server_id, {}).pop(name.casefold(), None)
                     while len(added) > 256:
                         del added[next(iter(added))]
             if gone := _RULE_TYPED.fullmatch(message):
@@ -405,7 +450,7 @@ class FkTracker:
                     int(made[5]),
                 )
             callback = self.on_rule
-        if typed and callback and _PLUGIN_ANSWER.match(message):
+        if typed and callback and _confirms(*typed, message):
             callback(server_id, *typed)
 
     def run(self, server_id: str) -> object | None:
@@ -446,8 +491,13 @@ class FkTracker:
         ):
             with self._lock:
                 if server_id in self._runs:
+                    name = (gone[1] or gone[2]).casefold()
                     removed = self._removed.setdefault(server_id, {})
-                    removed[(gone[1] or gone[2]).casefold()] = time.time()
+                    removed[name] = time.time()
+                    # A chest made in game since the last save goes with its name.
+                    added = self._added.get(server_id, {})
+                    for key in [k for k, c in added.items() if c[0].casefold() == name]:
+                        del added[key]
                     while len(removed) > 256:
                         del removed[next(iter(removed))]
             return

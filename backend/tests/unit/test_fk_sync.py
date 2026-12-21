@@ -27,7 +27,7 @@ def test_a_rule_typed_in_game_is_kept_by_the_app(game: Game) -> None:
     game.tracker.line(sid, P + "Lenular91 issued server command: /fk rules pvpCap 1")
     game.tracker.line(sid, P + "[Fk] Le PvP est maintenant actif dès le jour 1 !")
     game.tracker.line(sid, P + "Lenular91 issued server command: /fk rules friendlyFire true")
-    game.tracker.line(sid, P + "[Fk] Le tir ami est maintenant activé.")
+    game.tracker.line(sid, P + "[Fk] Le PvP entre les membres d'une même équipe est activé !")
     assert _rules(game, sid)["pvpCap"] == 1
     assert _rules(game, sid)["friendlyFire"] is True
 
@@ -47,6 +47,36 @@ def test_a_refused_or_faked_rule_is_ignored(game: Game, answer: str) -> None:
     game.tracker.line(sid, answer)
     game.tracker.line(sid, P + "[Fk] Un jour dure maintenant 20 minutes.")
     assert _rules(game, sid)["pvpCap"] == 3
+
+
+@pytest.mark.parametrize(
+    ("typed", "unrelated"),
+    [
+        ("pvpCap 1", "[Fk] La partie est maintenant en pause."),
+        ("pvpCap 1", "[Fk] Un jour dure maintenant 20 minutes."),
+        ("friendlyFire true", "[Fk] La partie reprend."),
+        ("deathLimit 0", "[Fk] La partie est maintenant en pause."),
+    ],
+)
+def test_an_unrelated_plugin_line_does_not_confirm_a_rule(
+    game: Game, typed: str, unrelated: str
+) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.service.set_rules(sid, {"pvpCap": 3, "friendlyFire": False, "deathLimit": 4})
+    game.tracker.line(sid, P + f"Lenular91 issued server command: /fk rules {typed}")
+    game.tracker.line(sid, P + unrelated)
+    rules = _rules(game, sid)
+    assert (rules["pvpCap"], rules["friendlyFire"], rules["deathLimit"]) == (3, False, 4)
+
+
+def test_a_disabled_limit_typed_in_game_is_kept(game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
+    game.service.set_rules(sid, {"deathLimit": 4})
+    game.tracker.line(sid, P + "Lenular91 issued server command: /fk rules deathLimit 0")
+    game.tracker.line(sid, P + "[Fk] La deathLimit est maintenant désactivée !")
+    assert _rules(game, sid)["deathLimit"] == 0
 
 
 @pytest.mark.parametrize(
@@ -75,6 +105,19 @@ def test_a_chest_created_then_removed_is_not_listed(game: Game) -> None:
     game.tracker.line(sid, DETAILS)
     game.tracker.line(sid, P + "[Fk] Le coffre à crocheter Tour a été supprimé.")
     assert game.service.chests(sid) == [FIRST]
+
+
+def test_a_chest_removed_then_made_again_elsewhere_is_listed_once(game: Game) -> None:
+    sid = _chest_server(game)
+    game.tracker.line(sid, P + "[Fk] Le coffre à crocheter CoffreJour2 a été supprimé.")
+    game.tracker.line(
+        sid,
+        P + "[Fk] Un nouveau coffre à crocheter a été créé : CoffreJour2 à la position"
+        " x:21 y:138 z:-3",
+    )
+    game.tracker.line(sid, DETAILS)
+    moved = LockedChest("21-138--3", 21, 138, -3, 2, 30, "CoffreJour2", "LOCKED")
+    assert game.service.chests(sid) == [moved]
 
 
 def test_the_map_read_never_saves_the_world(game: Game, monkeypatch: pytest.MonkeyPatch) -> None:

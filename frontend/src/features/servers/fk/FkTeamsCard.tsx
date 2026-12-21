@@ -142,7 +142,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
             ))}
           </datalist>
           <p className="text-xs text-muted-foreground">
-            Il reste hors équipe. « Préparer » lui donne les droits d’opérateur.
+            Il peut aussi jouer si vous l’ajoutez à une équipe. « Préparer » lui donne les droits d’opérateur.
           </p>
         </div>
 
