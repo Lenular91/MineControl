@@ -1059,6 +1059,9 @@ class FallenKingdom:
         self.tracker.sent(server_id, action)
         try:
             lifecycle.send_internal(server_id, fk.game(action))
+            if action == "stop":
+                # The plugin asks to type the stop command again to confirm it.
+                lifecycle.send_internal(server_id, fk.game(action))
             if action == "start" and (events := self._current(server_id)):
                 events.last_day = 0
         except Exception:

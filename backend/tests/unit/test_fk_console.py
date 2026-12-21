@@ -127,6 +127,17 @@ def test_start_sent_by_minecontrol() -> None:
     assert tracker.state("s1", later).phase == FkPhase.STARTED
 
 
+def test_an_unconfirmed_stop_stops_blocking_the_controls() -> None:
+    tracker, clock = tracked()
+    file = saved("STARTED", 2, T0 - timedelta(minutes=1))
+    tracker.sent("s1", "stop")
+    clock.now = T0 + timedelta(seconds=119)
+    assert tracker.state("s1", file).pending == "stop"
+    clock.now = T0 + timedelta(seconds=121)
+    state = tracker.state("s1", file)
+    assert (state.pending, state.phase) == (None, FkPhase.STARTED)  # never a confirmation
+
+
 def test_confirmed_day_never_comes_from_chat_or_elapsed_time() -> None:
     tracker, clock = tracked()
     file = saved("STARTED", 2, T0)

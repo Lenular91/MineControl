@@ -91,6 +91,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- « Arrêter la partie » stops a Fallen Kingdom game in one click: the plugin
+  asks to type its stop command twice. An unconfirmed stop no longer locks the
+  game controls for good.
 - A lock chest removed in game with `/fk chests remove` leaves the map, the
   list and the item editor at once instead of after the plugin's next save.
 - Verify all 27 slots after a lock chest edit. Report incomplete writes and

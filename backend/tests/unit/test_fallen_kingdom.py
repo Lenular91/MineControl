@@ -443,7 +443,8 @@ def test_other_game_actions(game: Game) -> None:
     game.service.game(server_id, "resume")
     game.tracker.line(server_id, "[12:00:01 INFO]: [Fk] La partie reprend.")
     game.service.game(server_id, "stop")
-    assert game.sent == ["fk game pause", "fk game resume", "fk game stop"]
+    # The plugin only stops when the command is typed twice.
+    assert game.sent == ["fk game pause", "fk game resume", "fk game stop", "fk game stop"]
     assert game.service.view(server_id).live.pending == "stop"
 
 

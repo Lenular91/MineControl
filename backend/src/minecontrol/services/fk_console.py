@@ -84,6 +84,13 @@ _SAVED_STATES = {
     "PAUSE": FkPhase.PAUSED,
 }
 _PLAYING = (FkPhase.STARTED, FkPhase.PAUSED)
+# How long a sent action may lock the controls without an answer. A stop is only
+# confirmed by the plugin's next save, which can come a minute later.
+_PATIENCE = {
+    "pause": timedelta(seconds=10),
+    "resume": timedelta(seconds=10),
+    "stop": timedelta(minutes=2),
+}
 
 
 @dataclass(frozen=True)
@@ -421,8 +428,8 @@ class FkTracker:
                 action, at = waiting
                 # A pause/resume normally answers immediately. A lost answer
                 # must permit a retry, but can never count as confirmation.
-                if (saved and saved.at > at) or (
-                    action in ("resume", "pause") and self._clock() - at >= timedelta(seconds=10)
+                if (saved and saved.at > at) or self._clock() - at >= _PATIENCE.get(
+                    action, timedelta.max
                 ):
                     self._pending.pop(server_id, None)
                     waiting = None
