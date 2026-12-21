@@ -16,6 +16,7 @@ The tracker also tells when a server is ready (Minecraft's « Done (…)! »
 line), so rules saved while the server was stopped can be sent then.
 """
 
+import queue
 import re
 import threading
 from collections.abc import Callable
@@ -150,6 +151,8 @@ class FkTracker:
     """A console listener keeping each server's last game event for its current run."""
 
     def __init__(self, clock: Callable[[], datetime] = _now) -> None:
+        self._pieces: dict[tuple[str, str], str] = {}
+        self._responses: dict[tuple[str, str], queue.Queue[str]] = {}
         self._clock = clock
         self._lock = threading.Lock()
         self._events: dict[str, _Event] = {}
@@ -179,7 +182,41 @@ class FkTracker:
         with self._lock:
             return self._placements.get(sid)
 
+    def receive(self, sid: str, nonce: str) -> queue.Queue[str]:
+        inbox: queue.Queue[str] = queue.Queue(1)
+        with self._lock:
+            self._responses[sid, nonce] = inbox
+        return inbox
+
+    def forget(self, sid: str, nonce: str) -> None:
+        with self._lock:
+            self._responses.pop((sid, nonce), None)
+            self._pieces.pop((sid, nonce), None)
+
     def line(self, server_id: str, text: str) -> None:
+        if "MCFK " in text:
+            match = re.fullmatch(
+                r"(?:\[[^\]\r\n]{1,64}\] ?){1,2}: \[MineControlFK\] MCFK ([a-f0-9]{24}) ([a-zA-Z0-9_|,.:;\-]+)",
+                _ANSI.sub("", text).strip(),
+            )
+            if match:
+                with self._lock:
+                    key = (server_id, match[1])
+                    if key not in self._responses:
+                        return
+                    part = re.fullmatch(r"([0-9]{1,5}):([0-9]{1,5}):(.+)", match[2])
+                    if part is None:
+                        return
+                    prefix = self._pieces.get(key, "")
+                    if int(part[1]) != len(prefix):
+                        return
+                    combined = prefix + part[3]
+                    if len(combined) == int(part[2]):
+                        self._responses.pop(key).put_nowait(combined)
+                        self._pieces.pop(key, None)
+                    elif len(combined) < int(part[2]) <= 50000:
+                        self._pieces[key] = combined
+                return
         if "issued server command:" in text:
             match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
             if match:

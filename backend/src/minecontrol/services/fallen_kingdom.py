@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
 from minecontrol.services import fk_commands as fk
-from minecontrol.services import fk_events, fk_maps, fk_terrain
+from minecontrol.services import fk_events, fk_maps, fk_steward, fk_terrain
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
@@ -94,6 +95,8 @@ class FkState:
     automatic: bool
     prize: fk_events.PrizeStatus | None
     tour: fk_events.VisitStatus | None
+    target_teams: int | None
+    original: str | None
     can_drop: bool
 
 
@@ -240,6 +243,10 @@ class FallenKingdom:
             has_backup = game.pregame_backup_id is not None
             return FkState(
                 combat=game.combat,
+                target_teams=game.target_teams,
+                original=game.originals.get(
+                    fk_maps.world_name(self.layout.server_dir(server_id)).casefold()
+                ),
                 expected_players=game.expected_players,
                 border_side=fk_maps.shape(game).side,
                 arena=fk_maps.arena(game),
@@ -580,13 +587,18 @@ class FallenKingdom:
             ]
             session.commit()
 
-    def set_players(self, server_id: str, expected: int) -> None:
+    def set_players(self, server_id: str, expected: int, target: int | None = None) -> None:
         """The expected players may change at any time: map, slots, proposed bases."""
         with self._lock, self.backups.exclusive(server_id), self.database.session() as session:
             game = self._game(session, server_id)
             if server_id in self._launches.running:
                 raise ConflictError("game_launching", "The game is being launched.")
             server = game.server
+            if target is not None:
+                self._setup_allowed(server_id)
+                if not 2 <= target <= min(expected, MAX_TEAMS):
+                    raise RuleViolationError("invalid_split", "Too many teams for this group.")
+                game.target_teams = target
             side = border_side(expected)
             game.expected_players = expected
             game.border_side = side
@@ -708,14 +720,27 @@ class FallenKingdom:
             players = [player for team in teams for player in team.players]
             if players:
                 step("Joueurs dans la whitelist", [fk.whitelist_add(p) for p in players])
-            if game.prepared_teams:
+            # Keeping an existing team preserves its setBase and chest room when
+            # the host returns to the player step after the placement tour.
+            existing = set(game.prepared_teams)
+            obsolete = existing - {team.name for team in teams}
+            if obsolete:
                 step(
                     "Anciennes équipes retirées",
-                    [fk.team_remove(name) for name in game.prepared_teams],
+                    [fk.team_remove(name) for name in sorted(obsolete)],
                 )
+            assigned = {p.casefold(): team.name for team in teams for p in team.players}
+            removed = [
+                fk.remove_player(p)
+                for p, old in game.sent_roster.items()
+                if old not in obsolete and assigned.get(p.casefold()) != old
+            ]
+            if removed:
+                step("Retrait des anciennes affectations", removed)
             created: list[str] = []
             for team in teams:
-                commands = [fk.team_create(team.name), fk.team_color(team.name, team.color)]
+                commands = [] if team.name in existing else [fk.team_create(team.name)]
+                commands.append(fk.team_color(team.name, team.color))
                 commands += [fk.add_player(player, team.name) for player in team.players]
                 if step(f"Équipe {team.name}", commands):
                     created.append(team.name)
@@ -726,6 +751,7 @@ class FallenKingdom:
             if game.combat is FkCombat.MODERN_OLD_COMBAT:
                 steps.append(self._old_combat(lifecycle, server_id))
             game.prepared_teams = created
+            game.sent_roster = {p: t.name for t in teams if t.name in created for p in t.players}
             session.commit()
             return steps
 
@@ -842,6 +868,50 @@ class FallenKingdom:
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
 
+    def module(self, sid: str, install: bool = False) -> fk_steward.Module:
+        with self.database.session() as session:
+            game = self._game(session, sid)
+            version = game.server.minecraft_version
+            directory = self.layout.server_dir(sid)
+            if install:
+                with self._lock, self.backups.exclusive(sid):
+                    if self.lifecycle(session).status(sid).status != ServerStatus.STOPPED:
+                        raise ConflictError("server_running", "Stop Paper first.")
+                    fk_steward.install(directory, version)
+            return fk_steward.info(directory, version)
+
+    def interact(self, sid: str, body: fk_steward.Teleport | fk_steward.Lock) -> None:
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            online = {p.casefold() for p in self.online(sid) or []}
+            if master.casefold() not in online:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            if isinstance(body, fk_steward.Lock):
+                command = fk.lock_link(master, body.day, body.seconds, body.name)
+            else:
+                if body.player.casefold() not in online:
+                    raise ConflictError("player_offline", "Player not connected.")
+                command = f"minecraft:tp {fk.valid_player(master)} {fk.valid_player(body.player)}"
+            lifecycle.send_internal(sid, command)
+
+    def observe(
+        self,
+        sid: str,
+        action: Literal["scan", "open", "save"],
+        chest: str = "",
+        body: fk_steward.Inventory | None = None,
+    ) -> fk_steward.Scan | fk_steward.Inventory:
+        with self.database.session() as session:
+            self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            return fk_steward.request(self.tracker, lifecycle, sid, action, chest, body)
+
     def tool(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
         with self._lock, self.database.session() as session:
             game = self._game(session, server_id)
@@ -923,6 +993,11 @@ class FallenKingdom:
         check_teams(game.game_master, teams)
         if len(teams) < 2 or any(not team.players for team in teams):
             raise ConflictError("fk_roster", "Each of at least two teams needs a player.")
+        if game.target_teams and (
+            len(teams) != game.target_teams
+            or sum(len(t.players) for t in teams) > game.expected_players
+        ):
+            raise ConflictError("fk_roster", "Verify the match format.")
         fk_maps.check_ready(game)
 
     def _launch(self, server_id: str, job_id: str, run: object | None) -> None:

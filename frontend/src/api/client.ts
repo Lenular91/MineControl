@@ -259,6 +259,13 @@ const MESSAGES: Readonly<Record<string, string>> = {
   pregen_not_enabled: "La pré-génération n'est pas activée sur ce serveur.",
   invalid_radius: "Choisissez une zone de 1 000, 2 000, 3 000 ou 5 000 blocs.",
   // Fallen Kingdom (ADR 0042)
+  fk_bridge: "Le module MineControlFK ne répond pas. Vérifiez son installation et redémarrez Paper.",
+  fk_map_download: "Téléchargement indisponible. Passez par le site de l’auteur puis importez le ZIP du monde.",
+  fk_chest_unloaded: "La zone est déchargée. Approchez-vous du coffre en jeu.",
+  fk_chest_busy: "Fermez l’inventaire en jeu avant de continuer.",
+  fk_chest_changed: "Le contenu a changé. Rouvrez le coffre pour relire les objets.",
+  fk_chest_missing: "Vérifiez que le bloc est un coffre simple, sans table de butin.",
+  fk_chest_invalid: "Objet inconnu ou quantité trop grande pour une seule pile.",
   fk_needs_paper: "Un Fallen Kingdom tourne sur Paper.",
   fk_legacy_version: "Le combat ancien va avec Minecraft 1.8.8, et seulement lui.",
   fk_plugin_unavailable: "Le plugin FallenKingdom (ou OldCombatMechanics) n'a pas pu être installé : réessayez plus tard.",

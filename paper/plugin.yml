@@ -1,0 +1,12 @@
+name: MineControlFK
+version: '1.0'
+main: minecontrol.Steward
+api-version: '1.18'
+description: Local map and inventory controls for the MineControl host.
+commands:
+  mcfk:
+    description: Local MineControl console protocol
+    permission: minecontrol.fk.console
+permissions:
+  minecontrol.fk.console:
+    default: op

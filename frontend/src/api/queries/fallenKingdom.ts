@@ -61,8 +61,8 @@ export function useFkShuffle(serverId: string) {
 }
 
 export function useFkPlayers(serverId: string) {
-  return useFkMutation(serverId, (expected: number) =>
-    sendJson<FkView>("PUT", fkPath(serverId, "/players"), { expected_players: expected }),
+  return useFkMutation(serverId, (body: { expected_players: number; teams: number }) =>
+    sendJson<FkView>("PUT", fkPath(serverId, "/players"), body),
   );
 }
 

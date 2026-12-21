@@ -1,5 +1,3 @@
-import type { FkChoice } from "./form";
-
 export const teamNames = ["Rouge", "Bleu", "Vert", "Jaune", "Violet", "Orange", "Cyan", "Rose", "Aqua", "Blanc"];
 
 export const maps = [
@@ -14,33 +12,4 @@ export const maps = [
 export function supportsOldschool(version: string) {
   const [major = 0, minor = 0] = version.split(".").map(Number);
   return major > 26 || (major === 26 && minor >= 3);
-}
-
-export function namesOf(fk: FkChoice) {
-  return fk.roster.split(/[\s,;]+/u).filter(Boolean);
-}
-
-export function lineup(fk: FkChoice) {
-  const names = namesOf(fk);
-  return Array.from({ length: fk.count }, (_, i) =>
-    names.filter((_, n) => (fk.seats[n] ?? n % fk.count) === i));
-}
-
-export function rosterIssue(fk: FkChoice) {
-  const names = namesOf(fk);
-  if (fk.count > fk.expectedPlayers) return "Prévoyez au moins un joueur par équipe.";
-  if (names.length > fk.expectedPlayers) return "La liste contient plus de joueurs que prévu.";
-  if (fk.host) names.push(fk.host);
-  if (names.some((name) => !/^[a-zA-Z0-9_]{3,16}$/.test(name))) return "Les pseudos doivent contenir 3 à 16 lettres, chiffres ou traits de soulignement.";
-  if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) return "Un pseudo apparaît deux fois ou le maître du jeu figure dans une équipe.";
-  return "";
-}
-
-export function shuffledSeats(length: number, teams: number) {
-  const slots = Array.from({ length }, (_, i) => i % teams);
-  for (let i = length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [slots[i], slots[j]] = [slots[j] ?? j % teams, slots[i] ?? i % teams];
-  }
-  return slots;
 }

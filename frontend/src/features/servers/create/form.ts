@@ -1,4 +1,3 @@
-import { lineup, rosterIssue } from "./fkFormat";
 import type {
   Catalog,
   CatalogVersionDetail,
@@ -50,12 +49,6 @@ export function newestPaperRelease(catalog: Catalog): string | undefined {
 /** A Fallen Kingdom server: how the players fight and how many are expected. */
 export interface FkChoice {
   combat: FkCombat;
-  expectedPlayers: number;
-  count: number;
-  map: string;
-  roster: string;
-  host: string;
-  seats: number[];
 }
 
 export interface ServerForm {
@@ -108,7 +101,7 @@ export function freePort(servers: readonly ServerItem[]): number {
 export function initialForm(version: string, context: Context, fallenKingdom = false): ServerForm {
   // 1–2 Go by default, less on a very small machine.
   const max = Math.max(MIN_MEMORY_MB, Math.min(2048, floorToStep(context.systemMemoryMb / 2)));
-  const fk: FkChoice | null = fallenKingdom ? { combat: "modern", expectedPlayers: FK_DEFAULT_PLAYERS, count: 2, map: "", roster: "", host: "", seats: [] } : null;
+  const fk: FkChoice | null = fallenKingdom ? { combat: "modern" } : null;
   return {
     minecraftVersion: version,
     software: fk ? "paper" : "vanilla",
@@ -116,7 +109,7 @@ export function initialForm(version: string, context: Context, fallenKingdom = f
     memoryMinMb: Math.min(1024, max),
     memoryMaxMb: max,
     port: freePort(context.servers),
-    maxPlayers: fk ? fk.expectedPlayers : 20,
+    maxPlayers: fk ? FK_DEFAULT_PLAYERS : 20,
     gamemode: "survival",
     difficulty: "normal",
     motd: fk ? "Fallen Kingdom" : "Un serveur Minecraft",
@@ -165,11 +158,7 @@ export function validateSettings(form: ServerForm, context: Context): SettingsEr
     errors.port = "Un autre serveur utilise déjà ce port.";
   }
 
-  if (form.fk) {
-    if (!between(form.fk.expectedPlayers, FK_MIN_PLAYERS, FK_MAX_PLAYERS)) {
-      errors.expectedPlayers = `Entre ${String(FK_MIN_PLAYERS)} et ${String(FK_MAX_PLAYERS)} joueurs.`;
-    } else if (rosterIssue(form.fk)) errors.expectedPlayers = rosterIssue(form.fk);
-  } else if (!between(form.maxPlayers, 1, MAX_PLAYERS)) {
+  if (!form.fk && !between(form.maxPlayers, 1, MAX_PLAYERS)) {
     errors.maxPlayers = `Entre 1 et ${String(MAX_PLAYERS)}.`;
   }
   if (form.motd.split("\n").length > MOTD_LINES) errors.motd = "2 lignes maximum.";
@@ -275,7 +264,7 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     memory_min_mb: form.memoryMinMb,
     memory_max_mb: form.memoryMaxMb,
     port: form.port,
-    max_players: form.fk ? form.fk.expectedPlayers + Number(Boolean(form.fk.host)) : form.maxPlayers,
+    max_players: form.maxPlayers,
     gamemode: form.gamemode,
     difficulty: form.difficulty,
     motd: toSection(form.motd),
@@ -283,10 +272,9 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
     optimized: form.optimized && optimizable,
-    pregen: !form.fk?.map && form.pregen && canPregen(form.software, form.optimized && optimizable),
+    pregen: !form.fk && form.pregen && canPregen(form.software, form.optimized && optimizable),
     ...(form.fk ? { fallen_kingdom: {
-      combat: form.fk.combat, expected_players: form.fk.expectedPlayers, groups: lineup(form.fk),
-      map_id: form.fk.map, host: form.fk.host || null,
+      combat: form.fk.combat, expected_players: FK_DEFAULT_PLAYERS, groups: [], map_id: "", host: null,
     } } : {}),
   };
 }

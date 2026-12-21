@@ -16,6 +16,7 @@ interface Props {
   selected?: number;
   focus?: (Point & { radius: number }) | null;
   prize?: Point;
+  players?: (Point & { name: string })[];
   choose: ((x: number, z: number) => void) | undefined;
 }
 
@@ -64,7 +65,7 @@ export function FkMap(props: Props) {
   );
 }
 
-function Viewport({ terrain, view, teams, label, selected, prize, choose, focus }: Props) {
+function Viewport({ terrain, view, teams, label, selected, prize, players, choose, focus }: Props) {
   const scan = terrain.data?.world === view.world && !terrain.isError ? terrain.data : undefined;
   const [cam, setCam] = useState(home);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -187,6 +188,14 @@ function Viewport({ terrain, view, teams, label, selected, prize, choose, focus 
           {prize && <g transform={`translate(${String(X(prize.x))},${String(Z(prize.z))})`}>
             <path d="M0 -12L12 0 0 12 -12 0Z" fill="#ffce54" stroke="#1b1622" strokeWidth="3" /><circle r="2" />
           </g>}
+          {players?.map(p => {
+            const team = teams.find(t => t.players?.some(name => name.toLowerCase() === p.name.toLowerCase()));
+            const color = team && COLOR_LABELS[team.color]?.swatch;
+            return <g key={p.name} transform={`translate(${String(X(p.x))},${String(Z(p.z))})`}>
+              <circle r="6" fill={color ?? "white"} stroke="black" strokeWidth="2" />
+              <text y="-11" fill="white" stroke="black" strokeWidth="3" paintOrder="stroke" fontWeight="bold" fontSize="13" textAnchor="middle">{p.name}</text>
+            </g>;
+          })}
         </svg>
         {terrain.isFetching && !scan && <span className="pointer-events-none absolute inset-0 grid place-items-center bg-background/80 p-6 text-sm">
           <span className="flex flex-col items-center gap-2"><LoaderCircle className="animate-spin text-primary" />Recherche des bases…</span>

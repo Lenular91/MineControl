@@ -21,6 +21,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkTourRequest,
     FkView,
 )
+from minecontrol.services import fk_steward as steward
 from minecontrol.services.fallen_kingdom import FallenKingdom
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic, Prize, Spot
@@ -93,7 +94,7 @@ def shuffle_fk_teams(server_id: ServerId, service: FkDep) -> FkView:
     responses=_NOT_FOUND,
 )
 def put_fk_players(server_id: ServerId, body: FkPlayersUpdate, service: FkDep) -> FkView:
-    service.set_players(server_id, body.expected_players)
+    service.set_players(server_id, body.expected_players, body.teams)
     return FkView.build(service.view(server_id))
 
 
@@ -249,3 +250,40 @@ def fk_tour(server_id: ServerId, body: FkTourRequest, service: FkDep) -> FkView:
 @router.delete("/servers/{server_id}/fk/tour", status_code=204, responses=_NOT_FOUND)
 def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
     service.stop_visit(server_id)
+
+
+@router.get("/servers/{server_id}/fk/module")
+def module(server_id: ServerId, service: FkDep) -> steward.Module:
+    return service.module(server_id)
+
+
+@router.post("/servers/{server_id}/fk/module")
+def install_module(server_id: ServerId, service: FkDep) -> steward.Module:
+    return service.module(server_id, True)
+
+
+@router.post("/servers/{server_id}/fk/tp", status_code=204)
+def teleport(server_id: ServerId, body: steward.Teleport, service: FkDep) -> None:
+    service.interact(server_id, body)
+
+
+@router.post("/servers/{server_id}/fk/locks", status_code=204)
+def send_lock(server_id: ServerId, body: steward.Lock, service: FkDep) -> None:
+    service.interact(server_id, body)
+
+
+@router.post("/servers/{server_id}/fk/scan")
+def live_scan(server_id: ServerId, service: FkDep) -> steward.Scan:
+    return steward.Scan.model_validate(service.observe(server_id, "scan"))
+
+
+@router.post("/servers/{server_id}/fk/locks/{chest}")
+def read_chest(server_id: ServerId, chest: str, service: FkDep) -> steward.Inventory:
+    return steward.Inventory.model_validate(service.observe(server_id, "open", chest))
+
+
+@router.put("/servers/{server_id}/fk/locks/{chest}")
+def fill_chest(
+    server_id: ServerId, chest: str, body: steward.Inventory, service: FkDep
+) -> steward.Inventory:
+    return steward.Inventory.model_validate(service.observe(server_id, "save", chest, body))

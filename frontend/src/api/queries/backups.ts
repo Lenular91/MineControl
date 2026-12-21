@@ -36,6 +36,8 @@ export function useServerBackups(serverId: string) {
           (jobActive(before) || before?.job?.started_at !== list.job.started_at)) {
         void queryClient.invalidateQueries({ queryKey: ["fallen-kingdom", serverId] });
         void queryClient.invalidateQueries({ queryKey: ["server-worlds", serverId] });
+        void queryClient.invalidateQueries({ queryKey: ["fk-terrain", serverId] });
+        void queryClient.invalidateQueries({ queryKey: ["fk-module", serverId] });
       }
       return list;
     },

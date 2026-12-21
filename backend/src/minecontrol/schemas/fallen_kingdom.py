@@ -84,6 +84,7 @@ class FkArenaUpdate(BaseModel):
 
 
 class FkPlayersUpdate(BaseModel):
+    teams: int | None = Field(default=None, ge=2, le=10)
     expected_players: int = Field(ge=MIN_PLAYERS, le=MAX_PLAYERS)
 
 
@@ -142,6 +143,8 @@ class FkRuleView(BaseModel):
 
 
 class FkView(BaseModel):
+    target_teams: int | None
+    original: str | None
     world: str
     plans: list[Plan]
     arena: Arena | None
@@ -172,6 +175,8 @@ class FkView(BaseModel):
     def build(cls, state: FkState) -> "FkView":
         return cls(
             world=state.world,
+            target_teams=state.target_teams,
+            original=state.original,
             tour=state.tour,
             plans=state.plans,
             arena=state.arena,

@@ -219,6 +219,10 @@ def team_color(team: str, color: str) -> str:
     return f"fk team setColor {valid_team(team)} {valid_color(color)}"
 
 
+def remove_player(player: str) -> str:
+    return f"fk team removePlayer {valid_player(player)}"
+
+
 def add_player(player: str, team: str) -> str:
     return f"fk team addPlayer {valid_player(player)} {valid_team(team)}"
 
@@ -284,6 +288,16 @@ def base_link(player: str, team: str, radius: int, block: str | None) -> str:
     ``clickEvent`` (earlier versions)."""
     command = set_base_typed(team, radius, block)
     return _link(player, command, f"Cliquez ici pour poser la base de l'équipe {team}")
+
+
+def lock_link(master: str, day: int, duration: int, name: str) -> str:
+    if not (
+        1 <= day <= 99 and 1 <= duration <= 3600 and re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", name)
+    ):
+        raise RuleViolationError("fk_lock", "Invalid chest settings.")
+    return _link(
+        master, f"/fk chests add {day} {duration} {name}", f"Viser le coffre puis cliquer · {name}"
+    )
 
 
 def _link(player: str, command: str, label: str) -> str:
