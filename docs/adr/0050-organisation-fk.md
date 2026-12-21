@@ -1,11 +1,12 @@
-# 0050. Parcours FK après création et module Paper facultatif
+# 0050. Parcours FK après création et coffres à crocheter
 
 ## Contexte
 
 Le format d’une partie peut changer après l’installation du serveur. Le monde,
 la répartition, les bases et les règles doivent pouvoir évoluer séparément.
 La console de FallenKingdom ne fournit pas un inventaire éditable des coffres
-visés par le maître du jeu.
+à crocheter. Sa sauvegarde `plugins/FallenKingdom/save.yml` liste en revanche
+ces coffres et toutes les règles.
 
 ## Décisions
 
@@ -22,30 +23,37 @@ visés par le maître du jeu.
   répertoire des sauvegardes. La remise à zéro ouvre un dossier distinct.
   La migration 0024 associe aux nouvelles sauvegardes locales les réglages
   FK en base. Les fichiers internes du plugin restent sous son contrôle.
-- MineControlFK est une extension indépendante installée explicitement sur
-  Paper 1.18+. Elle ne dépend d’aucune classe FallenKingdom. Le script
-  `scripts/build_fk.py` utilise le JDK local et des déclarations minimales
-  des interfaces publiques Bukkit ou le chemin `MINECONTROL_BUKKIT_API`.
-  Le JAR contient uniquement les classes de MineControl et son manifeste.
-- L’extension observe la commande de coffre d’un opérateur et mémorise le
-  bloc dans son propre répertoire. Elle publie également sa liste de
-  matériaux. Les actions passent par la console locale, sans port réseau.
-  Les réponses sont associées au serveur, à son exécution et à une requête.
-  Les positions et inventaires sont présents dans les journaux. Le relevé
-  de position est limité aux écrans concernés. Une erreur retire les repères.
-- L’enregistrement d’un inventaire nécessite la même cible, une zone chargée,
-  un coffre simple fermé et un contenu inchangé depuis la lecture. Le module
-  garde au maximum 32 lectures récentes et 256 cibles observées. Les objets
-  avec métadonnées sont préservés. Seuls les identifiants simples et des
-  quantités valides sont acceptés. L’observation d’une commande ne garantit
-  ni son acceptation par FK ni le maintien du verrou.
+- Le module Paper MineControlFK, proposé d’abord, est retiré avec son script
+  de compilation. MineControl lit la liste des coffres dans `save.yml`
+  (lecture seule, `yaml.safe_load`, taille et coordonnées bornées) et ne
+  modifie aucun fichier du plugin.
+- Le contenu passe par les commandes vanilla de la console :
+  `data get block X Y Z Items` pour lire et `item replace block X Y Z
+  container.N with minecraft:id n` pour écrire (Minecraft 1.17 et plus).
+  Une seule requête de coffre à la fois par serveur, avec une attente de
+  trois secondes. Seules les lignes de la console du serveur au format exact
+  de la réponse sont acceptées, jamais le chat d’un joueur.
+- L’enregistrement relit le coffre et refuse toute différence avec la
+  lecture précédente (jeton propre au coffre). Seules les cases modifiées
+  sont écrites. Les objets avec composants ou étiquettes sont protégés.
+  Les identifiants suivent `[a-z0-9_]{1,64}` et les quantités vont de 1 à 99.
+- La téléportation vers un coffre vise le maître du jeu connecté.
+- Le catalogue d’objets et les icônes viennent du client Minecraft local
+  (Modrinth puis launcher officiel) de la version du serveur. Les noms
+  français passent par l’index des ressources du client. Aucun fichier de
+  Mojang n’est inclus dans le dépôt, l’installateur ou les tests.
+- Les règles affichées sont celles que le plugin a enregistrées. La limite
+  verticale devient modifiable (`fk rules verticalLimit`). Le préfixe du
+  chat, les blocs autorisés, les potions interdites et la salle des coffres
+  restent en lecture seule.
 
 ## Vérifications manuelles avant publication
 
 1. Utiliser le profil d’aperçu et un serveur de test. Vérifier les ZIP
    disponibles et la solution d’import manuel quand un hébergeur intervient.
-2. Sur Paper, vérifier au moins deux opérateurs, une reconnexion, une autre
-   dimension et un coffre modifié entre la lecture et l’enregistrement.
+2. Sur Paper, vérifier le format réel de `data get block`, l’ouverture d’un
+   coffre vide, une zone déchargée et un coffre modifié entre la lecture et
+   l’enregistrement.
 3. Contrôler dans le chat la pose manuelle des bases et le verrouillage réel
    du coffre, puis restaurer le serveur à l’arrêt et comparer les réglages.
 4. Garder les coffres admin physiques hors du parcours tant qu’une exclusion

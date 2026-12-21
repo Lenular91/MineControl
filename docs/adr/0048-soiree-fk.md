@@ -36,6 +36,11 @@ Il n’atteste pas que le plugin a accepté chaque règle. Il compare le dernier
 jour observé au suivant, sans extrapoler le temps de jeu. Aucun ancien
 jour n’est rejoué quand l’option est activée en cours de partie.
 
+Mise à jour (phase 42) : le coffre de ravitaillement programmé, son
+marqueur et son minuteur sont retirés. Les coffres à crocheter de
+FallenKingdom les remplacent ([ADR 0050](0050-organisation-fk.md)). Les
+paragraphes suivants décrivent l’ancien fonctionnement.
+
 Le minuteur du coffre vit dans le processus MineControl et dépend de
 l’identité de la session Java. Fermer l’onglet laisse le suivi actif.
 L’arrêt de la session termine l’événement. Les pauses et états incertains

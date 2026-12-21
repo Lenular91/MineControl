@@ -306,7 +306,10 @@ suivantes décrivent le format prévu par leurs auteurs.
 5. Dans **Règles**, choisissez Classique, Rapide ou votre propre calendrier.
    Les modèles règlent les jours du PvP, du Nether, des assauts et de l’End
    ainsi que la durée du jour. Vérifiez aussi les règles de capture, les
-   pauses automatiques et le combat. « Plugin » laisse le réglage au plugin.
+   pauses automatiques et le combat. Un champ vide garde la valeur du plugin, affichée en gris
+   avec la mention « valeur du plugin ». Le préfixe du chat, les blocs
+   autorisés, les potions interdites et les réglages de la salle des coffres
+   sont affichés en lecture seule.
    Enregistrez à l’arrêt ou appliquez en jeu. Les règles enregistrées à
    l’arrêt sont envoyées une fois le serveur prêt.
 6. Démarrez le serveur puis utilisez **Préparer**. Les coches confirment
@@ -328,11 +331,11 @@ suivantes décrivent le format prévu par leurs auteurs.
   doigts ou les boutons **+** et **−**. **Vue d’ensemble** (touche **0**)
   revient au cadrage initial. Le nord est en haut. Les numéros suivent
   l’ordre des équipes. Le trait discontinu indique la bordure quand
-  elle est dans le cadre. Le losange doré repère le coffre dans **Événements**.
+  elle est dans le cadre. Les carrés bruns repèrent les coffres à crocheter
+  dans **Événements**.
 - La carte représente la surface du monde principal au dernier enregistrement.
   L’eau, les chemins, les bâtiments et le relief dépendent des blocs lus.
-  Les couleurs sont approximatives. Le suivi des joueurs est disponible
-  dans **En jeu** avec le module facultatif.
+  Les couleurs sont approximatives.
   Utilisez **Relire la carte** après une construction ou un changement du
   monde sur le disque. La lecture couvre au maximum 2 048 × 2 048 blocs.
 - La détection cherche des plateformes carrées de même taille. Vérifiez
@@ -377,36 +380,32 @@ Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.
   contiennent aussi le format, les équipes, les règles et les plans FK
   enregistrés dans MineControl. Les anciennes archives n’ont pas cet état.
 
-### Suivre les joueurs et remplir un coffre à crocheter
+### Préparer et remplir les coffres à crocheter
 
-Dans **En jeu** ou **Événements**, utilisez **Installer MineControlFK**
-serveur arrêté. Ce module Paper facultatif et indépendant demande Minecraft
-1.18 ou plus récent. La compilation depuis les sources utilise un JDK 17 ou
-plus récent. Redémarrez Paper. En 1.8.8, les commandes de téléportation et
-les liens restent utilisables. Le suivi et l’inventaire exigent le module.
+1. Posez un coffre simple dans le monde principal et visez-le. Dans
+   **Événements**, choisissez le jour d’ouverture, la durée de crochetage en
+   secondes et un nom sans espaces, puis cliquez sur **Envoyer le lien**.
+   Cliquez sur le lien reçu par le maître du jeu. Un opérateur peut aussi
+   taper `/fk chests add 2 30 CoffreJour2`. Vous pouvez préparer les coffres
+   avant le début de la partie.
+2. FallenKingdom enregistre le coffre dans sa sauvegarde quelques instants
+   plus tard. Il apparaît alors sur la carte d’**Événements** et dans la liste
+   **Coffres déclarés**, avec son nom, son jour, sa durée et ses coordonnées.
+3. **Se téléporter** place le maître du jeu sur le coffre. **Ouvrir** (ou un
+   clic sur le coffre de la carte) affiche ses 27 cases comme en jeu. Le
+   serveur doit tourner en Minecraft 1.17 ou plus récent et la zone du coffre
+   doit être chargée : si aucun joueur n’est à proximité, téléportez-vous
+   puis rouvrez le coffre.
+4. Choisissez une case, une quantité, puis un objet dans le sélecteur (recherche
+   et catégories), ou glissez l’objet sur une case. Un clic droit vide une case.
+   Cliquez sur **Enregistrer**. Si le coffre a changé en jeu depuis
+   l’ouverture, rien n’est écrit : utilisez **Relire**. Les objets enchantés,
+   renommés ou personnalisés sont protégés et restent tels quels.
 
-**En jeu** actualise les positions toutes les trois secondes quand le
-panneau est visible. Le terrain est une image du dernier enregistrement.
-Les joueurs des autres dimensions figurent dans la liste. **Rejoindre**
-téléporte le maître du jeu vers le joueur choisi. Les coordonnées et les
-objets transmis par le module figurent dans les journaux du serveur.
-
-1. Posez un coffre simple dans le monde principal et restez à proximité.
-   Dans **Événements**, choisissez le jour, la durée de crochetage en
-   secondes et un nom sans espaces. Visez le coffre puis cliquez sur le
-   lien envoyé au maître du jeu. Un opérateur peut également exécuter
-   `/fk chests add 2 30 CoffreJour2` directement.
-2. Le module enregistre le bloc visé et la commande observée. Vérifiez
-   dans le chat que FallenKingdom a accepté le coffre. Les commandes
-   antérieures à l’installation et la simple pose d’un bloc ne sont pas
-   détectées.
-3. Fermez le coffre en jeu. Cliquez sur **Ouvrir le coffre** dans l’app.
-   Cherchez un objet par son identifiant, choisissez la quantité et glissez
-   la pile vers une case. Sur téléphone, touchez l’objet puis la case.
-   Déplacez une pile pour l’échanger, ou choisissez **Effacer une case**.
-   Cliquez sur **Enregistrer le contenu**. En cas de conflit, relisez le
-   coffre. Les objets personnalisés sont protégés, les coffres doubles et les
-   coffres avec une table de butin sont exclus.
+Les noms et les icônes des objets viennent du client Minecraft installé sur ce
+PC (launcher officiel ou Modrinth), dans la même version que le serveur.
+MineControl n’en distribue aucun. Sans ce client, saisissez l’identifiant
+de l’objet, par exemple `golden_apple`.
 
 MineControl ne crée pas de coffre admin dans une base. L’exclusion de ce
 coffre du calcul de la salle des coffres n’est pas garantie.
