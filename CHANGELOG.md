@@ -85,6 +85,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Connected players are counted again on servers before Minecraft 1.21.9
+  running plugins that hide join messages, such as FallenKingdom. The game
+  master is no longer reported offline while in game.
 - Automatic backups now report completion after pruning older copies, so
   the first refresh already reflects the retention limit.
 

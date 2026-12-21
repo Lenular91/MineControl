@@ -30,6 +30,13 @@ from minecontrol.services.msmp import MsmpEndpoint, MsmpSession, listening_endpo
 _PLAYER_EVENT = re.compile(
     r"^(?:\[[^\]]*\] ?){1,2}: (?P<name>[A-Za-z0-9_]{1,16}) (?P<event>joined|left) the game$"
 )
+# Plugins such as FallenKingdom replace or hide those messages. The server's
+# own login and disconnection lines stay: "Alex[/127.0.0.1:50441] logged in
+# with entity id 78 at (...)" and "Alex lost connection: Disconnected".
+_SESSION_EVENT = re.compile(
+    r"^(?:\[[^\]]*\] ?){1,2}: (?P<name>[A-Za-z0-9_]{1,16})"
+    r"(?:\[/[^\]\s]{1,64}\] (?P<login>logged in) with entity id \d+ at \(| lost connection: )"
+)
 
 
 class PlayerSource(StrEnum):
@@ -56,7 +63,11 @@ class ConsolePlayers:
 
     def line(self, server_id: str, text: str) -> None:
         match = _PLAYER_EVENT.match(text)
-        if match is None:
+        if match is not None:
+            joined = match["event"] == "joined"
+        elif session := _SESSION_EVENT.match(text):
+            match, joined = session, session["login"] is not None
+        else:
             return
         name = match["name"]
         with self._lock:
@@ -65,7 +76,7 @@ class ConsolePlayers:
                 return
             if name in players:
                 players.remove(name)
-            if match["event"] == "joined":
+            if joined:
                 players.append(name)
 
     def end(self, server_id: str) -> None:

@@ -114,9 +114,31 @@ def test_joined_and_left_lines_are_counted(template: str) -> None:
     assert players.names(SERVER) is None
 
 
+@pytest.mark.parametrize("template", [VANILLA, PAPER])
+def test_login_and_lost_connection_lines_are_counted(template: str) -> None:
+    # Plugins such as FallenKingdom replace or hide "joined the game"; the
+    # server's own login and disconnection lines remain.
+    players = ConsolePlayers()
+    players.begin(SERVER)
+
+    login = "{}[/127.0.0.1:50441] logged in with entity id 78 at ([FK_map]47.5, 134.0, 4.0)"
+    players.line(SERVER, template.format(login.format("Alex")))
+    players.line(SERVER, template.format(login.format("Steve")))
+    players.line(SERVER, template.format("Alex joined the game"))  # both lines: one entry
+    assert players.names(SERVER) == ["Steve", "Alex"]
+
+    players.line(SERVER, template.format("Steve lost connection: Disconnected"))
+    players.line(SERVER, template.format("Steve left the game"))  # both lines: no error
+    assert players.names(SERVER) == ["Alex"]
+
+
 @pytest.mark.parametrize(
     "text",
     [
+        VANILLA.format("<Bob> Eve[/1.2.3.4:5] logged in with entity id 1 at (0, 0, 0)"),
+        VANILLA.format("<Bob> Alex lost connection: Disconnected"),
+        VANILLA.format("Alex issued server command: /say Eve lost connection: x"),
+        PAPER.format("Bob issued server command: /msg Eve[/1:2] logged in with entity id 1"),
         VANILLA.format("<Bob> Alex joined the game"),  # chat
         VANILLA.format("[Not Secure] <Bob> Mallory joined the game"),
         "[12:00:00] [Server thread/INFO]: <Bob> x]: Eve joined the game",
