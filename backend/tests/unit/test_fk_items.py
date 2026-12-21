@@ -164,3 +164,20 @@ def test_item_routes(items_client: TestClient) -> None:
     assert items_client.get("/api/v1/fk/items/1.21.1/nothing.png").status_code == 404
     assert items_client.get("/api/v1/fk/items", params={"version": "../x"}).status_code == 422
     assert items_client.get("/api/v1/fk/items/1.21.1/Bad-Id.png").status_code in (404, 422)
+
+
+def test_a_client_installed_later_is_found(tmp_path: Path) -> None:
+    catalog = Catalog([tmp_path])
+    assert catalog.items("1.21.1") == []
+    _client(tmp_path)
+    assert any(item.id == "golden_apple" for item in catalog.items("1.21.1"))
+
+
+def test_versions_are_plain_names(tmp_path: Path) -> None:
+    assert find_client("..", [tmp_path]) is None
+    assert find_client("1..2", [tmp_path]) is None
+
+
+def test_item_route_refuses_dot_versions(items_client: TestClient) -> None:
+    assert items_client.get("/api/v1/fk/items", params={"version": ".."}).status_code == 422
+    assert items_client.get("/api/v1/fk/items/../golden_apple.png").status_code in (404, 422)

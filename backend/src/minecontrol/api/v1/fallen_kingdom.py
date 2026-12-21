@@ -276,7 +276,9 @@ def get_fk_items(request: Request) -> Catalog:
 
 
 ItemsDep = Annotated[Catalog, Depends(get_fk_items)]
-ClientVersion = Annotated[str, Query(pattern=r"^[0-9a-z.\-]{1,32}$")]
+ClientVersion = Annotated[
+    str, Query(pattern=r"^[0-9][0-9a-z\-]*(?:\.[0-9a-z\-]+)*$", max_length=32)
+]
 
 
 @router.get("/fk/items")
@@ -291,7 +293,7 @@ def fk_items(version: ClientVersion, catalog: ItemsDep) -> list[ItemInfo]:
     responses={200: {"content": {"image/png": {}}}, **_NOT_FOUND},
 )
 def fk_item_icon(
-    version: Annotated[str, Path(pattern=r"^[0-9a-z.\-]{1,32}$")],
+    version: Annotated[str, Path(pattern=r"^[0-9][0-9a-z\-]*(?:\.[0-9a-z\-]+)*$", max_length=32)],
     item: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,64}$")],
     catalog: ItemsDep,
 ) -> Response:

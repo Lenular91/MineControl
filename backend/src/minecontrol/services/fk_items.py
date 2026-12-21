@@ -30,7 +30,8 @@ Category = Literal[
 ]
 
 ITEM_ID = re.compile(r"[a-z0-9_]{1,64}")
-VERSION = re.compile(r"[0-9a-z.\-]{1,32}")
+VERSION = re.compile(r"(?=.{1,32}$)[0-9][0-9a-z\-]*(?:\.[0-9a-z\-]+)*")
+_INDEX = re.compile(r"(?!.*\.\.)[0-9a-z.\-]{1,32}")
 _MODELS = "assets/minecraft/models/"
 _TEXTURES = "assets/minecraft/textures/"
 _MAX_JSON = 256 * 1024
@@ -181,7 +182,7 @@ def _french(jar_path: Path) -> dict[str, str]:
     """``fr_fr.json`` through the asset index named by the version's JSON."""
     meta = _json(_small(jar_path.with_suffix(".json"), _MAX_JSON * 16))
     index_id = meta.get("assetIndex", {}).get("id") if isinstance(meta, dict) else None
-    if not isinstance(index_id, str) or not VERSION.fullmatch(index_id):
+    if not isinstance(index_id, str) or not _INDEX.fullmatch(index_id):
         return {}
     assets = jar_path.parent.parent.parent / "assets"
     index = _json(_small(assets / "indexes" / f"{index_id}.json", _MAX_LANG))
@@ -216,7 +217,7 @@ class Catalog:
     def __init__(self, roots: Sequence[Path] | None = None) -> None:
         self.roots = list(default_roots() if roots is None else roots)
         self._lock = threading.Lock()
-        self._clients: OrderedDict[str, _Client | None] = OrderedDict()
+        self._clients: OrderedDict[str, _Client] = OrderedDict()
         self._icons: OrderedDict[tuple[str, str], bytes | None] = OrderedDict()
 
     def _client(self, version: str) -> _Client | None:
@@ -225,6 +226,8 @@ class Catalog:
                 self._clients.move_to_end(version)
                 return self._clients[version]
         client = self._load(version)
+        if client is None:
+            return None  # not cached: the client may be installed later
         with self._lock:
             self._clients[version] = client
             while len(self._clients) > 4:
