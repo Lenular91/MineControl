@@ -19,6 +19,7 @@ line), so rules saved while the server was stopped can be sent then.
 import queue
 import re
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -31,6 +32,7 @@ import yaml
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.file_browser import locate
 from minecontrol.services.fk_commands import GameAction
+from minecontrol.services.fk_watch import Sample
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
@@ -294,6 +296,7 @@ class FkTracker:
         self._events: dict[str, _Event] = {}
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
+        self._samples: dict[str, Sample] = {}
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
@@ -304,6 +307,16 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
+            self._samples.pop(server_id, None)
+
+    def sample(self, sid: str, names: list[str]) -> tuple[Sample, bool]:
+        """Share a short observation across clients, independently of chest reads."""
+        with self._lock:
+            current = self._samples.get(sid)
+            if current is not None and time.monotonic() - current.started < 2:
+                return current, False
+            sample = self._samples[sid] = Sample(names)
+            return sample, True
 
     def run(self, server_id: str) -> object | None:
         with self._lock:
@@ -328,6 +341,9 @@ class FkTracker:
     def line(self, server_id: str, text: str) -> None:
         with self._lock:
             waiter = self._waiters.get(server_id)
+            sample = self._samples.get(server_id)
+        if sample is not None and "has the following entity data:" in text:
+            sample.feed(_ANSI.sub("", text).strip())
         if waiter is not None and (reply := waiter[0](text)) is not None:
             with self._lock:
                 if self._waiters.get(server_id) is waiter:
@@ -371,6 +387,7 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)
+            self._samples.pop(server_id, None)
 
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:

@@ -19,6 +19,11 @@ from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, 
 from minecontrol.services.fk_maps import Arena, Plan
 
 
+class FkJoinRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    target: str = Field(pattern=r"^[a-zA-Z0-9_]{3,16}$")
+
+
 class FkTeamBody(BaseModel):
     name: str = Field(max_length=16, description="1 to 16 letters (A-Z), digits or _")
     color: str = Field(max_length=16, description="The plugin's colour name (rouge, bleu…)")

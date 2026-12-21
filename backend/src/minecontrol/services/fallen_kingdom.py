@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
-from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain
+from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain, fk_watch
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
@@ -830,6 +830,56 @@ class FallenKingdom:
             lifecycle.send_internal(server_id, line)
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
+
+    def roster(self, sid: str, *, locate: bool) -> fk_watch.FkRoster:
+        """Snapshot only while an admin is viewing the live map."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            supported = fk.supports_positions(game.server.minecraft_version)
+            names = self.online(sid)
+            if names is None:
+                return fk_watch.FkRoster(supported, None)
+            names = [name for name in names if fk.is_player(name)]
+            if not locate or not supported or not names:
+                return fk_watch.FkRoster(
+                    supported, [fk_watch.FkOnlinePlayer(n, None) for n in names]
+                )
+            run = self.tracker.run(sid)
+            sample, fresh = self.tracker.sample(sid, names)
+            if fresh:
+                for command in fk_watch.QUERIES:
+                    lifecycle.send_internal(sid, command)
+
+        # Release the session and service lock before waiting for console replies.
+        points = sample.read()
+        if self.tracker.run(sid) is not run:
+            raise ConflictError("server_not_running", "The server run ended during the request.")
+        return fk_watch.FkRoster(
+            supported,
+            [fk_watch.FkOnlinePlayer(name, points.get(name.casefold())) for name in names],
+        )
+
+    def join_player(self, sid: str, target: str) -> None:
+        """Only the saved game master can move. Both names must still be online."""
+        with self._lock, self.database.session() as session:
+            master = self._game(session, sid).game_master
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            fk.valid_player(target)
+            online = {
+                name.casefold(): name for name in self.online(sid) or [] if fk.is_player(name)
+            }
+            if master.casefold() not in online:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            if target.casefold() == master.casefold() or target.casefold() not in online:
+                raise ConflictError("fk_target_unavailable", "Choose another online player.")
+            lifecycle.send_internal(
+                sid, fk.join_player(online[master.casefold()], online[target.casefold()])
+            )
 
     def chests(self, sid: str) -> list[fk_chests.LockedChest]:
         with self.database.session() as session:

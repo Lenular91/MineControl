@@ -265,6 +265,15 @@ def supports_chest_edit(version: str) -> bool:
     return _numbers(version) >= (1, 17)
 
 
+def supports_positions(version: str) -> bool:
+    """Dimension is a namespaced string from Java 1.16 onwards."""
+    return _numbers(version) >= (1, 16)
+
+
+def join_player(master: str, target: str) -> str:
+    return f"minecraft:tp {valid_player(master)} {valid_player(target)}"
+
+
 def teleport(player: str, x: int, y: int, z: int) -> str:
     """Puts ``player`` on top of the block at x y z."""
     return f"minecraft:tp {valid_player(player)} {x + 0.5} {y + 1} {z + 0.5}"
