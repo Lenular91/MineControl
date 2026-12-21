@@ -16,6 +16,7 @@ The tracker also tells when a server is ready (Minecraft's « Done (…)! »
 line), so rules saved while the server was stopped can be sent then.
 """
 
+import queue
 import re
 import threading
 from collections.abc import Callable
@@ -156,6 +157,7 @@ class FkTracker:
         self._pending: dict[str, tuple[GameAction, datetime]] = {}
         self._runs: dict[str, object] = {}
         self._placements: dict[str, tuple[str, str, object]] = {}
+        self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
 
     def begin(self, server_id: str) -> None:
@@ -173,7 +175,27 @@ class FkTracker:
         with self._lock:
             return self._placements.get(sid)
 
+    def expect(self, server_id: str, match: Callable[[str], str | None]) -> queue.SimpleQueue[str]:
+        """Hands the first console line ``match`` accepts to the returned queue,
+        until ``stop_expecting``. One waiter per server."""
+        replies: queue.SimpleQueue[str] = queue.SimpleQueue()
+        with self._lock:
+            self._waiters[server_id] = (match, replies)
+        return replies
+
+    def stop_expecting(self, server_id: str) -> None:
+        with self._lock:
+            self._waiters.pop(server_id, None)
+
     def line(self, server_id: str, text: str) -> None:
+        with self._lock:
+            waiter = self._waiters.get(server_id)
+        if waiter is not None and (reply := waiter[0](text)) is not None:
+            with self._lock:
+                if self._waiters.get(server_id) is waiter:
+                    del self._waiters[server_id]
+            waiter[1].put(reply)
+            return
         if "issued server command:" in text:
             match = _BASE_ISSUED.fullmatch(_ANSI.sub("", text).strip())
             if match:

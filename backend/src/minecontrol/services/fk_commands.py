@@ -252,6 +252,16 @@ def supports_oldschool(version: str) -> bool:
     return _numbers(version) >= (26, 3)
 
 
+def supports_chest_edit(version: str) -> bool:
+    """``item replace block`` exists since 1.17."""
+    return _numbers(version) >= (1, 17)
+
+
+def teleport(player: str, x: int, y: int, z: int) -> str:
+    """Puts ``player`` on top of the block at x y z."""
+    return f"minecraft:tp {valid_player(player)} {x}.5 {y + 1} {z}.5"
+
+
 def spread(player: str, x: int, z: int, version: str) -> list[str]:
     """Puts the player on the surface at x, z.
 

@@ -23,7 +23,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkView,
 )
 from minecontrol.services.fallen_kingdom import FallenKingdom
-from minecontrol.services.fk_chests import LockedChest
+from minecontrol.services.fk_chests import ChestContent, LockedChest
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic
 from minecontrol.services.fk_terrain import Survey
@@ -246,3 +246,23 @@ def send_lock(server_id: ServerId, body: FkLockRequest, service: FkDep) -> None:
 @router.get("/servers/{server_id}/fk/chests", responses=_NOT_FOUND)
 def fk_chests(server_id: ServerId, service: FkDep) -> list[LockedChest]:
     return service.chests(server_id)
+
+
+ChestKey = Annotated[str, Path(pattern=r"^-?\d{1,8}--?\d{1,4}--?\d{1,8}$")]
+
+
+@router.post("/servers/{server_id}/fk/chests/{key}/open", responses=_NOT_FOUND)
+def fk_open_chest(server_id: ServerId, key: ChestKey, service: FkDep) -> ChestContent:
+    return service.open_chest(server_id, key)
+
+
+@router.put("/servers/{server_id}/fk/chests/{key}", responses=_NOT_FOUND)
+def fk_save_chest(
+    server_id: ServerId, key: ChestKey, body: ChestContent, service: FkDep
+) -> ChestContent:
+    return service.save_chest(server_id, key, body)
+
+
+@router.post("/servers/{server_id}/fk/chests/{key}/tp", status_code=204, responses=_NOT_FOUND)
+def fk_chest_tp(server_id: ServerId, key: ChestKey, service: FkDep) -> None:
+    service.chest_tp(server_id, key)

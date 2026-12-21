@@ -8,10 +8,13 @@ first (« Avant la partie »), so the same map can be played again.
 """
 
 import logging
+import queue
 import random
+import secrets
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -204,6 +207,9 @@ class FallenKingdom:
         tracker.on_ready = self.on_ready
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
+        self._chest_turns: dict[str, threading.Lock] = {}
+        self._opened: dict[str, dict[str, tuple[str, list[fk_chests.ChestSlot | None]]]] = {}
+        self.chest_timeout = 3.0
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
 
@@ -818,6 +824,117 @@ class FallenKingdom:
         with self.database.session() as session:
             self._game(session, sid)
         return fk_chests.load_chests(self.layout.server_dir(sid))
+
+    # ------------------------------------------------------------ lock chests
+
+    def _chest(self, sid: str, key: str, *, editing: bool) -> fk_chests.LockedChest:
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            self._running(self.lifecycle(session), sid)
+            version = game.server.minecraft_version
+        chest = next(
+            (c for c in fk_chests.load_chests(self.layout.server_dir(sid)) if c.key == key), None
+        )
+        if chest is None:
+            raise NotFoundError("fk_chest_missing", "This lock chest is not in the plugin save.")
+        if editing and not fk.supports_chest_edit(version):
+            raise ConflictError("fk_chest_version", "Chests can be read from Minecraft 1.17.")
+        return chest
+
+    @contextmanager
+    def _chest_turn(self, sid: str) -> Iterator[None]:
+        with self._lock:
+            turn = self._chest_turns.setdefault(sid, threading.Lock())
+        if not turn.acquire(blocking=False):
+            raise ConflictError("fk_chest_busy", "Another chest request is running.")
+        try:
+            yield
+        finally:
+            turn.release()
+
+    def _read_chest(
+        self, sid: str, chest: fk_chests.LockedChest
+    ) -> list[fk_chests.ChestSlot | None]:
+        """Asks the server for the chest's items and waits for its answer, without
+        holding the service lock while waiting."""
+        x, y, z = chest.x, chest.y, chest.z
+        replies = self.tracker.expect(sid, lambda line: fk_chests.answer(line, x, y, z))
+        try:
+            with self._lock, self.database.session() as session:
+                lifecycle = self.lifecycle(session)
+                self._running(lifecycle, sid)
+                lifecycle.send_internal(sid, fk_chests.read_command(x, y, z))
+            try:
+                reply = replies.get(timeout=self.chest_timeout)
+            except queue.Empty as exc:
+                raise ConflictError("fk_chest_timeout", "The server did not answer.") from exc
+        finally:
+            self.tracker.stop_expecting(sid)
+        if reply == "unloaded":
+            raise ConflictError("fk_chest_unloaded", "Nobody is near this chest.")
+        if reply == "not_container":
+            raise ConflictError("fk_chest_missing", "There is no chest at this place.")
+        if reply == "":
+            return [None] * fk_chests.SLOTS
+        try:
+            return fk_chests.parse_items(reply)
+        except fk_chests.InvalidChestDataError as exc:
+            raise ConflictError(
+                "fk_chest_unreadable", "The chest content was not understood."
+            ) from exc
+
+    def _remember(self, sid: str, key: str, slots: list[fk_chests.ChestSlot | None]) -> str:
+        token = secrets.token_hex(12)
+        with self._lock:
+            opened = self._opened.setdefault(sid, {})
+            opened[token] = (key, slots)
+            while len(opened) > 32:
+                del opened[next(iter(opened))]
+        return token
+
+    def open_chest(self, sid: str, key: str) -> fk_chests.ChestContent:
+        chest = self._chest(sid, key, editing=True)
+        with self._chest_turn(sid):
+            slots = self._read_chest(sid, chest)
+        return fk_chests.ChestContent(token=self._remember(sid, key, slots), slots=slots)
+
+    def save_chest(
+        self, sid: str, key: str, content: fk_chests.ChestContent
+    ) -> fk_chests.ChestContent:
+        """Writes the slots changed since ``open_chest``, unless the chest changed
+        in game meanwhile."""
+        chest = self._chest(sid, key, editing=True)
+        with self._lock:
+            known = self._opened.get(sid, {}).get(content.token)
+        if known is None or known[0] != key:
+            raise ConflictError("fk_chest_changed", "The chest changed: open it again.")
+        with self._chest_turn(sid):
+            before = self._read_chest(sid, chest)
+            if before != known[1]:
+                raise ConflictError("fk_chest_changed", "The chest changed in game: open it again.")
+            commands = fk_chests.write_commands(chest.x, chest.y, chest.z, before, content.slots)
+            if commands:
+                with self._lock, self.database.session() as session:
+                    lifecycle = self.lifecycle(session)
+                    self._running(lifecycle, sid)
+                    for command in commands:
+                        lifecycle.send_internal(sid, command)
+            after = self._read_chest(sid, chest)
+        with self._lock:
+            self._opened.get(sid, {}).pop(content.token, None)
+        return fk_chests.ChestContent(token=self._remember(sid, key, after), slots=after)
+
+    def chest_tp(self, sid: str, key: str) -> None:
+        chest = self._chest(sid, key, editing=False)
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            lifecycle.send_internal(sid, fk.teleport(master, chest.x, chest.y, chest.z))
 
     def send_lock(self, sid: str, day: int, seconds: int, name: str) -> None:
         """Sends the game master the clickable « /fk chests add » link."""
