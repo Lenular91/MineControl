@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/api/client";
 import { useFkUseSites, type FkView, type TerrainQuery } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import type { detectPlan } from "./fkDetection";
@@ -76,6 +77,20 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
   const current = selected < draft.teams.length ? selected : 0;
   const [focus, setFocus] = useState<{ x: number; z: number; radius: number } | null>(null);
   const apply = useFkUseSites(serverId);
+  const [rescanned, setRescanned] = useState(false);
+  // The backend keeps only the latest analysis: when the world or the teams
+  // changed since, read the terrain again instead of showing a dead end.
+  const use = (token: string) => {
+    setRescanned(false);
+    apply.mutate(token, {
+      onError: (error) => {
+        if (!(error instanceof ApiError) || error.code !== "fk_scan_changed") return;
+        apply.reset();
+        setRescanned(true);
+        void terrain.refetch();
+      },
+    });
+  };
   const { scan, count, saved, mismatch, capacity, canSuggest, preview } = plan;
   const side = view.border_side;
   const area = view.arena;
@@ -164,7 +179,11 @@ export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual
             : `Bordure conservée · ${String(side)} blocs`}</p>
           {(hold || outside) && <p className="text-xs text-warning">{hold ? "Arrêtez le serveur pour adapter la bordure." : "Agrandissez la bordure pour inclure ces centres."}</p>}
           <Button type="button" className="w-full" disabled={hold || outside || terrain.isFetching || apply.isPending}
-            onClick={() => { apply.mutate(scan.token); }}>Utiliser les {teams.length} bases</Button>
+            onClick={() => { use(scan.token); }}>Utiliser les {teams.length} bases</Button>
+          {rescanned && <p role="status" className="text-xs text-muted-foreground">
+            {terrain.isFetching ? "Le monde ou les équipes ont changé : nouvelle analyse en cours…"
+              : "Le monde ou les équipes avaient changé : l’analyse a été relancée. Vérifiez les repères puis cliquez de nouveau."}
+          </p>}
           {apply.error && <ErrorState title="Plan non enregistré" error={apply.error} />}
         </div>}
         {!locked && !!count && !draft.dirty && teams.length >= 2 && <Button type="button" variant="outline" size="sm" onClick={() => { setManual(!manual); }}>
