@@ -289,6 +289,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   no_teams: "Choisissez d'abord une répartition des équipes.",
   no_game_master: "Choisissez d'abord le maître du jeu.",
   game_master_offline: "Le maître du jeu doit être connecté au serveur.",
+  fk_target_unavailable: "Ce joueur n’est plus disponible. Choisissez un autre joueur connecté.",
   fk_team_not_found: "Cette équipe n'existe plus.",
   fk_phase: "Attendez la confirmation du plugin avant de changer la phase de la partie.",
   fk_run_changed: "Le serveur ou la partie a changé pendant la sauvegarde. Vérifiez la situation avant de relancer.",

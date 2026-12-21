@@ -97,6 +97,9 @@ interface State {
   chests?: { key: string; x: number; y: number; z: number; day: number; seconds: number; name: string; state: string }[];
   plugin?: Record<string, unknown>;
   scans?: number;
+  locating?: boolean;
+  masterOffline?: boolean;
+  legacy?: boolean;
 }
 
 const ITEMS = [
@@ -232,6 +235,16 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
     if (path === "fk/locks") return route.fulfill({status:204});
+    if (path === "fk/roster") {
+      state.locating = new URL(request.url()).searchParams.get("locate") === "true";
+      const location = (dimension: string, x: number) => state.locating ? { dimension, x, y: 67, z: 31 } : null;
+      return route.fulfill({ json: { supported: !state.legacy, players: [
+        { name: "Alice", location: location("minecraft:overworld", -125) },
+        { name: "Bob", location: location("minecraft:the_nether", 23) },
+        ...(state.masterOffline ? [] : [{ name: "Maitre", location: location("minecraft:overworld", 176) }]),
+      ] } });
+    }
+    if (path === "fk/join") return route.fulfill({ status: 204 });
     if (path === "fk/chests") return route.fulfill({ json: state.chests ?? [] });
     if (path.endsWith("/open")) return route.fulfill({ json: chestContent() });
     if (path.endsWith("/tp")) return route.fulfill({ status: 204 });
@@ -816,6 +829,80 @@ test("detected sites can be exchanged and a custom radius stays visible", async 
 
 const CHEST = { key: "0-134-45", x: 0, y: 134, z: 45, day: 2, seconds: 30, name: "CoffreJour2", state: "LOCKED" };
 
+test("the director can locate a team, join a player and stop collecting positions", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  state.chests = [CHEST];
+  state.sites = platforms;
+  state.live = { phase: "started", day: 2, read_at: null };
+  await open(page);
+  const panel = page.getByRole("region", {name: "Poste du maître du jeu"});
+  const map = panel.getByRole("button", {name: "Carte des joueurs et des coffres"});
+  await expect(panel.getByRole("button", {name: "Rejoindre Alice"})).toBeEnabled();
+  expect(state.locating).toBe(false);
+  await expect(map.locator("[data-fk-player]")).toHaveCount(0);
+  await panel.getByRole("button", {name: "Suivre en direct"}).click();
+  await expect(map.locator("[data-fk-player]")).toHaveCount(2);
+  await expect(map.locator('[data-fk-player="Alice"] circle').last()).toHaveAttribute("fill", "#e5484d");
+  await expect(map.locator('[data-fk-player="Bob"]')).toHaveCount(0);
+  await expect(panel).toContainText("Nether · X 23");
+  await panel.getByLabel("Filtrer les joueurs par équipe").selectOption("Rouge");
+  await expect(map.locator("[data-fk-player]")).toHaveCount(1);
+  await panel.getByRole("button", {name: "Centrer sur Alice"}).click();
+  const pin = map.locator('[data-fk-player="Alice"]');
+  await expect.poll(() => pin.evaluate(node => {
+    const matrix = (node as SVGGElement).transform.baseVal.getItem(0).matrix;
+    return Math.hypot(matrix.e - 256, matrix.f - 256);
+  })).toBeLessThan(0.01);
+  await panel.getByRole("button", {name: "Rejoindre Alice"}).click();
+  await expect.poll(() => last(state, "fk/join")).toEqual({target: "Alice"});
+  await expect(panel).toContainText("Téléportation vers Alice demandée");
+  await panel.getByRole("button", {name: "Arrêter le suivi"}).click();
+  await expect(map.locator("[data-fk-player]")).toHaveCount(0);
+  await expect.poll(() => state.locating).toBe(false);
+  await page.getByLabel("Annonce à tous").fill("Le prochain coffre arrive !");
+  await panel.getByRole("button", {name: "Coffres (1)"}).click();
+  await expect(page.getByRole("button", {name: "Ouvrir CoffreJour2"})).toBeVisible();
+  await expect(page.getByLabel("Annonce à tous")).toHaveValue("Le prochain coffre arrive !");
+  await expect(panel).toHaveCount(0);
+});
+
+test("the director discards stale positions after a failed poll and on leaving the panel", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  await open(page);
+  const game = page.getByRole("button", {name: "En jeu", exact: true});
+  await game.click();
+  const panel = page.getByRole("region", {name: "Poste du maître du jeu"});
+  await panel.getByRole("button", {name: "Suivre en direct"}).click();
+  await expect(panel.locator("[data-fk-player]")).toHaveCount(2);
+  state.refuse["fk/roster"] = {status: 409, code: "server_not_running"};
+  await expect(panel.getByText("Joueurs indisponibles")).toBeVisible({timeout: 9000});
+  await expect(panel.locator("[data-fk-player]")).toHaveCount(0);
+  await page.getByRole("button", {name: "Événements", exact: true}).click();
+  delete state.refuse["fk/roster"];
+  await game.click();
+  await expect(panel.getByRole("button", {name: "Suivre en direct"})).toBeEnabled();
+  expect(state.locating).toBe(false);
+  await expect(panel.locator("[data-fk-player]")).toHaveCount(0);
+});
+
+test("watching is optional and an offline game master cannot teleport", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  state.masterOffline = true;
+  state.legacy = true;
+  await open(page);
+  await page.getByRole("button", {name: "En jeu", exact: true}).click();
+  await expect(page.getByText(/Positions à partir de Java/)).toBeVisible();
+  await expect(page.getByRole("button", {name: "Rejoindre Bob"})).toBeDisabled();
+  await expect(page.getByRole("button", {name: "Suivre en direct"})).toBeDisabled();
+  expect(state.locating).toBe(false);
+});
+
 test("lock chests: listed, opened like in game, filled from the picker and visited", async ({page}) => {
   const state=await mockBackend(page);
   state.teams=fullTeams(); state.master="Maitre"; state.chests=[CHEST];
@@ -846,7 +933,7 @@ test("a partial write keeps the draft visible and asks for a real reread", async
   state.refuse["fk/chests/0-134-45"] = {status: 409, code: "fk_chest_unconfirmed"};
   await open(page);
   await page.getByRole("button", {name: "Événements", exact: true}).click();
-  await expect(page.getByText("État inconnu", {exact: true})).toBeVisible();
+  await expect(page.getByRole("listitem").filter({hasText: "CoffreJour2"})).toContainText("État inconnu");
   await page.getByRole("button", {name: "Ouvrir CoffreJour2"}).click();
   const dialog = page.getByRole("dialog", {name: "CoffreJour2"});
   await dialog.getByRole("button", {name: "Case 2 : vide"}).click();

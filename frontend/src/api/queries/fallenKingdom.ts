@@ -158,6 +158,29 @@ export type FkChest = components["schemas"]["LockedChest"];
 export type FkChestContent = components["schemas"]["ChestContent"];
 export type FkChestSlot = components["schemas"]["ChestSlot"];
 export type FkItem = components["schemas"]["ItemInfo"];
+export type FkOnlinePlayer = components["schemas"]["FkOnlinePlayer"];
+
+/** Mount only in the game master's panel. Never reuse positions from another run. */
+export function useFkRoster(server: ServerItem, locate: boolean, enabled: boolean) {
+  return useQuery({
+    queryKey: ["fk-roster", server.id, server.process?.started_at, locate],
+    queryFn: () => sendJson<components["schemas"]["FkRoster"]>(
+      "POST", fkPath(server.id, locate ? "/roster?locate=true" : "/roster"),
+    ),
+    enabled,
+    gcTime: 0,
+    staleTime: 9_000,
+    refetchInterval: FK_REFRESH_MS,
+    refetchOnWindowFocus: "always",
+    retry: false,
+  });
+}
+
+export function useFkJoin(serverId: string) {
+  return useMutation({
+    mutationFn: (target: string) => sendJson("POST", fkPath(serverId, "/join"), { target }),
+  });
+}
 
 /** Lock chests read from the plugin's save, which it rewrites while it runs. */
 export function useFkChests(server: ServerItem) {

@@ -19,8 +19,11 @@ interface Props {
   /** Points shown on top of the bases; a click near one picks it instead of choosing a block. */
   markers?: Marker[];
   pick?: (key: string) => void;
+  players?: PlayerPin[];
+  inspect?: (name: string) => void;
 }
 export interface Marker { key: string; x: number; z: number; label: string }
+export interface PlayerPin extends Point { name: string; color: string; active: boolean }
 
 const center = { x: 0.5, z: 0.5 };
 const home = { ...center, zoom: 1 };
@@ -67,7 +70,7 @@ export function FkMap(props: Props) {
   );
 }
 
-function Viewport({ terrain, view, teams, label, selected, choose, focus, markers = [], pick }: Props) {
+function Viewport({ terrain, view, teams, label, selected, choose, focus, markers = [], pick, players = [], inspect }: Props) {
   const scan = terrain.data?.world === view.world && !terrain.isError ? terrain.data : undefined;
   const [cam, setCam] = useState(home);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -160,6 +163,11 @@ function Viewport({ terrain, view, teams, label, selected, choose, focus, marker
           const origin = start.current;
           start.current = null;
           if (Math.hypot(point.x-origin.x, point.z-origin.z)*e.currentTarget.clientWidth >= 5) return;
+          if (inspect) {
+            const near = players.map(p => ({ p, d: Math.hypot(X(p.x) - point.x*512, Z(p.z) - point.z*512) }))
+              .filter(({ d }) => d <= 12).sort((a, b) => a.d - b.d)[0];
+            if (near) { inspect(near.p.name); return; }
+          }
           if (pick) {
             const near = markers.map(m => ({ m, d: Math.hypot(X(m.x) - point.x*512, Z(m.z) - point.z*512) }))
               .filter(({ d }) => d <= 16).sort((a, b) => a.d - b.d)[0];
@@ -198,6 +206,15 @@ function Viewport({ terrain, view, teams, label, selected, choose, focus, marker
             <rect x="-1.5" y="-3" width="3" height="4" fill="#e8e3d0" />
             <text y="20" textAnchor="middle" fill="white" stroke="#11121d" strokeWidth="3" paintOrder="stroke" fontSize="11" fontWeight="600">{marker.label}</text>
           </g>)}
+          {players.map(p => (
+            <g key={p.name} data-fk-player={p.name} transform={`translate(${String(X(p.x))},${String(Z(p.z))})`}>
+              {p.active && <circle r="13" fill="none" stroke="white" strokeWidth="2" />}
+              <circle r="9" fill="#12131d" stroke="white" strokeWidth="1.5" />
+              <circle r="6.5" fill={p.color} />
+              <text y="-17" textAnchor="middle" fill="white" stroke="#11121d" strokeWidth="4"
+                paintOrder="stroke" fontSize={p.active ? 16 : 13} fontWeight="bold">{p.name}</text>
+            </g>
+          ))}
         </svg>
         {terrain.isFetching && !scan && <span className="pointer-events-none absolute inset-0 grid place-items-center bg-background/80 p-6 text-sm">
           <span className="flex flex-col items-center gap-2"><LoaderCircle className="animate-spin text-primary" />Recherche des bases…</span>
