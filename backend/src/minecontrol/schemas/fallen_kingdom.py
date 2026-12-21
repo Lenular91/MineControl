@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
-from minecontrol.services.fk_console import FkLive, FkPhase
+from minecontrol.services.fk_console import FkLive, FkPhase, PluginRule
 from minecontrol.services.fk_events import VisitStatus
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, TeamSplit
 from minecontrol.services.fk_maps import Arena, Plan
@@ -176,6 +176,9 @@ class FkView(BaseModel):
     )
     rule_specs: list[FkRuleView]
     colors: list[str]
+    plugin_rules: dict[str, PluginRule] | None = Field(
+        description="Every rule as the plugin saved it; null when there is no readable save"
+    )
 
     @classmethod
     def build(cls, state: FkState) -> "FkView":
@@ -202,6 +205,7 @@ class FkView(BaseModel):
             has_pregame_backup=state.has_pregame_backup,
             launching=state.launching,
             launch_error=state.launch_error,
+            plugin_rules=state.plugin_rules,
             rule_specs=[
                 FkRuleView(
                     name=spec.name,

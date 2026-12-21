@@ -33,7 +33,14 @@ from minecontrol.services.errors import (
     RuleViolationError,
     ServiceError,
 )
-from minecontrol.services.fk_console import FkLive, FkPhase, FkTracker, load_save
+from minecontrol.services.fk_console import (
+    FkLive,
+    FkPhase,
+    FkTracker,
+    PluginRule,
+    load_rules,
+    load_save,
+)
 from minecontrol.services.fk_layout import (
     MAX_TEAMS,
     TeamSplit,
@@ -99,6 +106,7 @@ class FkState:
     target_teams: int | None
     setup_pending: bool
     original: str | None
+    plugin_rules: dict[str, PluginRule] | None = None  # None: no readable save
 
 
 @dataclass
@@ -287,6 +295,7 @@ class FallenKingdom:
                 has_pregame_backup=has_backup,
                 launching=launching,
                 launch_error=launch_error,
+                plugin_rules=load_rules(self.layout.server_dir(server_id)),
                 world=fk_maps.world_name(self.layout.server_dir(server_id)),
                 plans=fk_maps.plans(game),
             )

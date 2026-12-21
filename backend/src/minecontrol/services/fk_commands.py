@@ -108,6 +108,14 @@ RULES: dict[str, RuleSpec] = {
         RuleSpec("deathLimit", "int", "combat", "Morts avant élimination (0 : aucune)", 0, 99),
         _flag("respawnAtHome", "divers", "Réapparition à la base"),
         _flag("privateChests", "divers", "Coffres privés"),
+        RuleSpec(
+            "verticalLimit",
+            "int",
+            "divers",
+            "Hauteur max. au-dessus de la base (0 : aucune)",
+            0,
+            320,
+        ),
     )
 }
 

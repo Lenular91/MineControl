@@ -120,6 +120,144 @@ def load_save(directory: Path) -> FkSaved | None:
         return None
 
 
+def _save_text(directory: Path) -> str | None:
+    try:
+        path = locate(directory, FK_SAVE)
+        stat = path.stat()
+        if stat.st_size > MAX_SAVE:
+            return None
+        with path.open("rb") as stream:
+            data = stream.read(MAX_SAVE + 1)
+        if len(data) > MAX_SAVE:
+            return None
+        return data.decode("utf-8-sig")
+    except (OSError, UnicodeError, RuleViolationError, ValueError):
+        return None
+
+
+PluginRule = int | bool | str | list[str] | dict[str, int | bool]
+
+# save.yml rule name -> MineControl rule name, for plain values.
+_SAVED_INTS = {
+    "PvpCap": "pvpCap",
+    "NetherCap": "netherCap",
+    "TntCap": "tntCap",
+    "EndCap": "endCap",
+    "ChestLimit": "chestLimit",
+    "CaptureRate": "captureRate",
+    "DeathLimit": "deathLimit",
+    "VerticalLimit": "verticalLimit",
+}
+_SAVED_FLAGS = {
+    "EternalDay": "eternalDay",
+    "PlaceBlockInCave": "placeBlockInCave",
+    "DeepPause": "deepPause",
+    "TntJump": "tntJump",
+    "EnderpearlAssault": "enderpearlAssault",
+    "NetherAssault": "netherAssault",
+    "BucketAssault": "bucketAssault",
+    "BlastProofBase": "blastProofBase",
+    "FriendlyFire": "friendlyFire",
+    "HealthBelowName": "healthBelowName",
+    "RespawnAtHome": "respawnAtHome",
+    "PrivateChests": "privateChests",
+}
+_ROOM = {
+    "CaptureTime": "captureTime",
+    "CoreHealth": "coreHealth",
+    "RegenerationPerMinute": "regeneration",
+    "RegenerationPerMinutePerAlly": "regenerationPerAlly",
+    "Offset": "offset",
+    "Enabled": "enabled",
+}
+_SAVED_NAME = re.compile(r"[A-Z0-9_]{1,64}")
+_MAX_NUMBER = 1_000_000_000
+
+
+def _number(value: object) -> int | None:
+    return value if type(value) is int and 0 <= value <= _MAX_NUMBER else None
+
+
+def _value(rules: dict[object, object], name: str) -> object:
+    entry = rules.get(name)
+    return entry.get("value") if isinstance(entry, dict) else None
+
+
+def read_rules(text: str) -> dict[str, PluginRule]:
+    """Every rule the plugin saved, under MineControl's names; values of the
+    wrong type are left out rather than guessed."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return {}
+    fkpi = data.get("FkPI") if isinstance(data, dict) else None
+    if not isinstance(fkpi, dict):
+        return {}
+    manager = fkpi.get("RulesManager")
+    rules = manager.get("Rules") if isinstance(manager, dict) else None
+    out: dict[str, PluginRule] = {}
+    if isinstance(rules, dict):
+        for saved, name in _SAVED_INTS.items():
+            if (number := _number(_value(rules, saved))) is not None:
+                out[name] = number
+        for saved, name in _SAVED_FLAGS.items():
+            if type(flag := _value(rules, saved)) is bool:
+                out[name] = flag
+        if (ticks := _number(_value(rules, "DayDuration"))) is not None:
+            out["dayDuration"] = round(ticks / 1200)
+        if (creepers := _number(_value(rules, "ChargedCreepers"))) is not None:
+            out["creeperSpawn"] = creepers // 1_000_000
+            out["creeperDrop"] = creepers // 1000 % 1000
+            out["creeperTnt"] = creepers % 1000
+        pause = rules.get("AutoPause")
+        if isinstance(pause, dict):
+            for saved, name in (
+                ("after-day", "pauseAfterDay"),
+                ("after-capture", "pauseAfterCapture"),
+            ):
+                if type(flag := pause.get(saved)) is bool:
+                    out[name] = flag
+        prefix = _value(rules, "GlobalChatPrefix")
+        if isinstance(prefix, str) and 0 < len(prefix) <= 16 and prefix.isprintable():
+            out["globalChatPrefix"] = prefix
+        blocks = _value(rules, "AllowedBlocks")
+        if isinstance(blocks, list):
+            out["allowedBlocks"] = [
+                b for b in blocks[:512] if isinstance(b, str) and _SAVED_NAME.fullmatch(b)
+            ]
+        potions = rules.get("DisabledPotions")
+        if isinstance(potions, dict):
+            out["disabledPotions"] = [
+                p["Type"]
+                for p in list(potions.values())[:128]
+                if isinstance(p, dict)
+                and isinstance(p.get("Type"), str)
+                and _SAVED_NAME.fullmatch(p["Type"])
+            ]
+    room = fkpi.get("ChestsRoomsManager")
+    if isinstance(room, dict):
+        settings: dict[str, int | bool] = {}
+        for saved, name in _ROOM.items():
+            value = room.get(saved)
+            if type(value) is bool:
+                settings[name] = value
+            elif (number := _number(value)) is not None:
+                settings[name] = number
+        out["chestsRoom"] = settings
+    return out
+
+
+def load_rules(directory: Path) -> dict[str, PluginRule] | None:
+    """The plugin's saved rules; None when there is no readable save."""
+    text = _save_text(directory)
+    if text is None:
+        return None
+    try:
+        return read_rules(text)
+    except RecursionError:
+        return None
+
+
 def read_save(text: str, at: datetime) -> FkSaved | None:
     """The game part of save.yml; None when it cannot be read."""
     try:
