@@ -3420,6 +3420,8 @@ export interface components {
         FkView: {
             /** Target Teams */
             target_teams: number | null;
+            /** Setup Pending */
+            setup_pending: boolean;
             /** Original */
             original: string | null;
             /** World */

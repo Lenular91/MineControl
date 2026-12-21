@@ -39,7 +39,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
   const players = useServerPlayers(server.id);
   const masterId = useId();
 
-  const placed = draft.teams.some((team) => team.players.length > 0 || team.manual);
+  const placed = draft.teams.length > 0;
   const [roster, setRoster] = useState("");
   const names = roster.trim().split(/[\s,;]+/u).filter(Boolean);
   const rosterError = names.length > 40 ? "40 joueurs maximum."
@@ -99,7 +99,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
         <NewTeam draft={draft} view={view} />
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">Répartitions proposées</p>
+          <p className="text-sm font-medium">Créer toutes les équipes en une fois</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Répartitions proposées">
             {view.splits.filter(item => !view.target_teams || item.sizes.length === view.target_teams).map((item) => (
               <Button
@@ -107,7 +107,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={split.isPending || draft.dirty}
+                disabled={split.isPending || draft.dirty || item.sizes.length > (view.arena?.capacity ?? 10)}
                 onClick={() => {
                   chooseSplit(item.sizes);
                 }}

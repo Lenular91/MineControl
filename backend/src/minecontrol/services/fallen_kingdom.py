@@ -96,6 +96,7 @@ class FkState:
     prize: fk_events.PrizeStatus | None
     tour: fk_events.VisitStatus | None
     target_teams: int | None
+    setup_pending: bool
     original: str | None
     can_drop: bool
 
@@ -136,6 +137,22 @@ def _row(team: FkTeam) -> dict[str, object]:
         "block": team.block,
         "manual": team.manual,
     }
+
+
+def _setup(game: FkGame) -> dict[str, object]:
+    # Only what we can send. FK confirms base placements separately, in game.
+    return {
+        "teams": game.teams,
+        "master": game.game_master,
+        "world": game.layout_world,
+        "border": fk_maps.shape(game).model_dump(),
+        "target": game.target_teams,
+    }
+
+
+def _setup_pending(game: FkGame) -> bool:
+    # Preserve the workflow of legacy games until a host chooses a format.
+    return game.target_teams is not None and game.sent_setup != _setup(game)
 
 
 def check_teams(game_master: str | None, teams: list[FkTeam]) -> None:
@@ -244,6 +261,7 @@ class FallenKingdom:
             return FkState(
                 combat=game.combat,
                 target_teams=game.target_teams,
+                setup_pending=_setup_pending(game),
                 original=game.originals.get(
                     fk_maps.world_name(self.layout.server_dir(server_id)).casefold()
                 ),
@@ -750,6 +768,7 @@ class FallenKingdom:
                     game.rules_pending = False
             if game.combat is FkCombat.MODERN_OLD_COMBAT:
                 steps.append(self._old_combat(lifecycle, server_id))
+            game.sent_setup = _setup(game) if all(step.ok for step in steps) else None
             game.prepared_teams = created
             game.sent_roster = {p: t.name for t in teams if t.name in created for p in t.players}
             session.commit()
@@ -999,6 +1018,8 @@ class FallenKingdom:
         ):
             raise ConflictError("fk_roster", "Verify the match format.")
         fk_maps.check_ready(game)
+        if _setup_pending(game):
+            raise ConflictError("fk_setup_pending", "Send the current setup first.")
 
     def _launch(self, server_id: str, job_id: str, run: object | None) -> None:
         """Once the backup is made: remember it, then start the game."""

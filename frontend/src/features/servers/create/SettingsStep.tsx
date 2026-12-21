@@ -74,6 +74,54 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
     },
   });
 
+  const portField = (
+      <Field
+        label="Port"
+        error={error("port")}
+        hint="25565 est le port par défaut de Minecraft. Chaque serveur doit avoir le sien."
+      >
+        {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
+      </Field>
+  );
+  const advanced = <>
+      <Field label="Difficulté">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.difficulty}
+            onChange={(event) => {
+              onChange({ difficulty: event.target.value as Difficulty });
+            }}
+          >
+            {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+      <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
+        {(props) => (
+          <NativeSelect
+            {...props}
+            value={form.jvmProfile}
+            onChange={(event) => {
+              onChange({ jvmProfile: event.target.value as JvmProfile });
+            }}
+          >
+            {Object.entries(JVM_PROFILE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+
+  </>;
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field label="Nom du serveur" error={error("name")} className="sm:col-span-2">
@@ -111,13 +159,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
         )}
       </Field>
 
-      <Field
-        label="Port"
-        error={error("port")}
-        hint="25565 est le port par défaut de Minecraft. Chaque serveur doit avoir le sien."
-      >
-        {(props) => <Input {...props} {...number("port")} min={MIN_PORT} max={MAX_PORT} />}
-      </Field>
+      {!form.fk && portField}
       {!form.fk && (
         <Field label="Joueurs maximum" error={error("maxPlayers")}>
           {(props) => <Input {...props} {...number("maxPlayers")} min={1} max={MAX_PLAYERS} />}
@@ -141,42 +183,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
           </NativeSelect>
         )}
       </Field>
-      <Field label="Difficulté">
-        {(props) => (
-          <NativeSelect
-            {...props}
-            value={form.difficulty}
-            onChange={(event) => {
-              onChange({ difficulty: event.target.value as Difficulty });
-            }}
-          >
-            {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
-
-      <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
-        {(props) => (
-          <NativeSelect
-            {...props}
-            value={form.jvmProfile}
-            onChange={(event) => {
-              onChange({ jvmProfile: event.target.value as JvmProfile });
-            }}
-          >
-            {Object.entries(JVM_PROFILE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
-
+      {!form.fk && advanced}
       <Field
         label="Message d'accueil (MOTD)"
         error={error("motd")}
@@ -199,6 +206,10 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
           />
         )}
       </Field>
+      {form.fk && <details className="sm:col-span-2" open={!!error("port")}>
+        <summary className="cursor-pointer text-sm font-medium text-primary">Options avancées · Port, difficulté et Java</summary>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">{portField}{advanced}</div>
+      </details>}
     </div>
   );
 }

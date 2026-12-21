@@ -59,6 +59,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
     : view.requested_map || missingBases || section === 0 ? { index: 5, text: "Vérifiez les centres et les rayons sur la carte avant de poser les bases." }
     : !ready ? { index: 6, text: "Autorisez les joueurs et affectez au moins un joueur à chaque équipe, dans la limite prévue." }
     : !running ? { index: 2, text: "Vérifiez les règles puis démarrez le serveur pour préparer la partie." }
+    : view.setup_pending ? {index: 2, text: "Cliquez sur « Préparer » pour envoyer les derniers changements. Vérifiez la réponse du plugin en jeu."}
     : view.tour?.state === "finished" ? { index: 5, text: "Vérifiez les réponses du plugin dans le chat avant le lancement." }
     : { index: 5, text: "Vérifiez vos règles, cliquez sur « Préparer » puis parcourez les bases en jeu." };
 
@@ -139,7 +140,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
           </Button>
           <Button
             type="button"
-            disabled={!canSetup || !ready || Boolean(missingBases)}
+            disabled={!canSetup || !ready || view.setup_pending || Boolean(missingBases)}
             onClick={() => {
               setDialog("start");
             }}
@@ -227,7 +228,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             ? "Certaines étapes de préparation ont échoué. Vérifiez-les avant de continuer. "
             : !prepare.data && "Si vous ne l’avez pas encore fait, utilisez « Préparer » avant de lancer. "}
           Vérifiez dans le jeu que les équipes et les bases sont en place. {count !== view.expected_players && `Vous avez réparti ${String(count)} joueurs sur ${String(view.expected_players)} prévus. `}
-          MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
+          Vérifiez dans le chat que le plugin a accepté les équipes et les bases. MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
           lance le compte à rebours.
         </ConfirmDialog>
       )}

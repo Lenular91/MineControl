@@ -144,6 +144,7 @@ class FkRuleView(BaseModel):
 
 class FkView(BaseModel):
     target_teams: int | None
+    setup_pending: bool
     original: str | None
     world: str
     plans: list[Plan]
@@ -176,6 +177,7 @@ class FkView(BaseModel):
         return cls(
             world=state.world,
             target_teams=state.target_teams,
+            setup_pending=state.setup_pending,
             original=state.original,
             tour=state.tour,
             plans=state.plans,

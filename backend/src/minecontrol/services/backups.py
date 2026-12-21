@@ -142,6 +142,7 @@ _FK_FIELDS = (
     "rules",
     "rules_pending",
     "prepared_teams",
+    "sent_setup",
     "sent_roster",
     "target_teams",
     "arenas",

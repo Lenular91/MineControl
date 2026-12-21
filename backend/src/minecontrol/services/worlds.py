@@ -34,6 +34,7 @@ from minecontrol.services.file_browser import is_link, locate
 from minecontrol.services.file_manager import PROTECTED_FILES, UPLOADS_DIR, FileManager
 from minecontrol.services.fk_maps import MAP_CAPACITY, switch_world
 from minecontrol.services.lifecycle import ServerStatus
+from minecontrol.services.map_export import TERRAIN
 from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
     read_properties,
@@ -192,7 +193,7 @@ def _unreadable(error: OSError) -> Never:
     raise ConflictError("world_unreadable", "Cannot read all files of this world.") from error
 
 
-def _duplicate(roots: dict[str, Path], staging: Path) -> None:
+def _duplicate(roots: dict[str, Path], staging: Path, *, terrain_only: bool = False) -> None:
     """A local copy includes player data, custom dimensions and datapacks. No links or locks."""
     files: list[tuple[Path, Path, int]] = []
     for key, root in roots.items():
@@ -209,6 +210,10 @@ def _duplicate(roots: dict[str, Path], staging: Path) -> None:
                 ):
                     continue
                 source = here / name
+                if terrain_only:
+                    relative = source.relative_to(root).as_posix()
+                    if relative != "level.dat" and not TERRAIN.fullmatch(relative):
+                        continue
                 info = source.stat(follow_symlinks=False)
                 if not stat.S_ISREG(info.st_mode):
                     raise ConflictError("world_unreadable", "Not a regular world file.")
@@ -326,7 +331,7 @@ class Worlds:
             return
         token = uuid.uuid4().hex
         path = self._original(server.id, token)
-        # Repack only the validated terrain. A ZIP can also contain executables,
+        # Repack only the selected terrain. A ZIP can also contain executables,
         # server settings or player information that must never enter the library.
         files = [p for p in staging.rglob("*") if p.is_file()]
         check_free_space(path.parent, sum(p.stat().st_size for p in files))
@@ -351,6 +356,19 @@ class Worlds:
                 raise ConflictError("world_changed", "World changed.")
             if self._pending(sid):
                 raise ConflictError("world_pregen_pending", "Finish pre-generation first.")
+            if key == "reference":
+                if expected.casefold() in game.originals:
+                    raise ConflictError("world_exists", "This world already has an original.")
+                with tempfile.TemporaryDirectory(
+                    dir=self.uploads(), ignore_cleanup_errors=True
+                ) as work:
+                    roots = _roots(directory, expected, paper=True)
+                    _duplicate(roots, Path(work), terrain_only=True)
+                    self._remember(server, expected, Path(work))
+                self._record(
+                    server, "world.reference", f"Terrain initial enregistré pour « {expected} »"
+                )
+                return expected
             reset = key == "original"
             if reset and (confirm or "").strip().casefold() != server.name.casefold():
                 raise RuleViolationError("confirmation_mismatch", "Confirm the server name.")

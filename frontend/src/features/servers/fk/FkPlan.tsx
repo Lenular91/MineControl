@@ -72,7 +72,8 @@ interface PlanProps {
 }
 
 export function FkPlan({ serverId, view, draft, terrain, stopped, locked, manual, setManual, plan }: PlanProps) {
-  const [current, setCurrent] = useState(0);
+  const [selected, setCurrent] = useState(0);
+  const current = selected < draft.teams.length ? selected : 0;
   const [focus, setFocus] = useState<{ x: number; z: number; radius: number } | null>(null);
   const apply = useFkUseSites(serverId);
   const { scan, count, saved, mismatch, capacity, canSuggest, preview } = plan;

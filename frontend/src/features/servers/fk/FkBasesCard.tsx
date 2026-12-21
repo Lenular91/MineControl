@@ -13,7 +13,7 @@ import type { TeamsDraft } from "@/features/servers/fk/FallenKingdomTab";
 
 function layoutIssue(teams: FkTeam[], side: number, x = 0, z = 0) {
   for (const [i, team] of teams.entries()) {
-    if (team.radius < 4 || team.radius > 200) return `${team.name} · choisissez un rayon de 4 à 200 blocs.`;
+    if (!Number.isInteger(team.radius) || team.radius < 4 || team.radius > 200) return `${team.name} · choisissez un rayon de 4 à 200 blocs.`;
     if (Math.max(Math.abs(team.x - x), Math.abs(team.z - z)) + team.radius >= side / 2)
       return `${team.name} · la base touche ou dépasse la bordure.`;
     const overlap = teams.slice(0, i).find((other) =>
@@ -28,7 +28,8 @@ export function FkBasesCard({ server, view, draft, underway, terrain }: { terrai
   const tour = useFkTour(server.id);
   const visit = view.tour;
   const visiting = visit?.state === "visiting";
-  const [manual, setManual] = useState(false);
+  // A corrected radius or an exchanged site must survive reopening this screen.
+  const [manual, setManual] = useState(() => view.teams.some(team => team.manual));
   const plan = detectPlan(view, draft, terrain, manual, underway || visiting);
   const pending = plan.preview;
   const go = useFkGoToBase(server.id);

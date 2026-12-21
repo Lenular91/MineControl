@@ -468,6 +468,7 @@ class FkGame(Base):
     rules: Mapped[dict[str, int | bool]] = mapped_column(JSON, default=dict)
     rules_pending: Mapped[bool] = mapped_column(Boolean, default=False)
     target_teams: Mapped[int | None] = mapped_column(Integer)
+    sent_setup: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     sent_roster: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     originals: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     prepared_teams: Mapped[list[str]] = mapped_column(JSON, default=list)

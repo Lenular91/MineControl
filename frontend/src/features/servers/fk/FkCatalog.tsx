@@ -36,6 +36,7 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
     mutationFn: (source: string) => sendJson<{ name: string }>("POST", `/api/v1/servers/${server.id}/worlds/fk-install`,
       { source, expected: view.world, confirm: source === "original" ? confirm : null }),
     onSuccess: async () => {
+      setReset(false);
       await Promise.all(["fallen-kingdom", "server-worlds", "fk-terrain"].map(key =>
         cache.invalidateQueries({ queryKey: [key, server.id] })));
     },
@@ -83,7 +84,8 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
         </div>
         <p className="text-xs text-muted-foreground">Sans bouton ou si le téléchargement échoue, récupérez la carte chez l’auteur puis importez le dossier du monde en ZIP ci-dessous.</p>
       </>}
-      {install.error && <ErrorState title="Installation impossible" error={install.error} />}
+      {install.error && <ErrorState title="Opération sur la carte impossible" error={install.error} />}
+      {install.isSuccess && install.variables === "reference" && <p role="status">Terrain de référence enregistré.</p>}
     </section>
     <details className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <summary className="cursor-pointer font-medium">Sauvegarder, restaurer ou réinitialiser</summary>
@@ -100,7 +102,9 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
         {backups.data?.items.map(b => <option value={b.id} key={b.id}>{b.label ?? b.kind} · {new Date(b.created_at).toLocaleString("fr-FR")}</option>)}
       </NativeSelect>
       <div className="space-y-2 border-t pt-3">
-        <p className="text-muted-foreground">{view.original ? "La carte d’origine ouvre une copie intacte du ZIP, sans supprimer le monde actuel. Les paramètres du serveur et les données du plugin sont conservés." : "La remise à zéro du terrain est disponible pour les nouveaux imports ZIP."}</p>
+        <p className="text-muted-foreground">{view.original ? "La carte d’origine ouvre une copie intacte du ZIP, sans supprimer le monde actuel. Les paramètres du serveur et les données du plugin sont conservés." : "Après avoir généré votre monde, vous pouvez définir son terrain actuel comme référence pour les remises à zéro. Cette référence ne sera pas remplacée."}</p>
+        {!view.original && <Button variant="outline" disabled={blocked}
+          onClick={() => { install.mutate("reference"); }}>Mémoriser le terrain actuel</Button>}
         {view.original && <Button variant="outline" disabled={blocked} onClick={() => { setReset(true); setBackupId(""); setConfirm(""); }}>Reprendre la carte d’origine</Button>}
         {!stopped && <p>Arrêtez le serveur pour restaurer une sauvegarde ou changer de carte.</p>}
       </div>

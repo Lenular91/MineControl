@@ -304,6 +304,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   fk_map_version: "La carte Oldschool demande Minecraft 26.3 ou plus récent.",
   fk_map_pending: "Confirmez votre carte dans Carte et bases avant de préparer la partie.",
   fk_wall: "Laissez les murs vides sur une carte aménagée.",
+  fk_setup_pending: "Cliquez sur Préparer pour envoyer les derniers changements.",
+  player_offline: "Ce joueur n’est plus connecté.",
   fk_roster: "Prévoyez au moins deux équipes avec un joueur dans chacune.",
   fk_border: "Une base touche ou dépasse la bordure. Rapprochez-la du centre ou réduisez son rayon.",
   fk_overlap: "Deux bases se touchent. Éloignez-les ou réduisez leur rayon.",

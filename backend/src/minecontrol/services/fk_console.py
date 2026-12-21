@@ -196,7 +196,8 @@ class FkTracker:
     def line(self, server_id: str, text: str) -> None:
         if "MCFK " in text:
             match = re.fullmatch(
-                r"(?:\[[^\]\r\n]{1,64}\] ?){1,2}: \[MineControlFK\] MCFK ([a-f0-9]{24}) ([a-zA-Z0-9_|,.:;\-]+)",
+                r"(?:\[[^\]\r\n]{1,64}\] ?){1,2}: \[MineControlFK\] MCFK ([a-f0-9]{24}) "
+                r"([a-zA-Z0-9_|,.:;\-]+)",
                 _ANSI.sub("", text).strip(),
             )
             if match:
