@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
+from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain
 from minecontrol.services import fk_commands as fk
-from minecontrol.services import fk_events, fk_maps, fk_terrain
 from minecontrol.services.backup_live import ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
@@ -813,6 +813,11 @@ class FallenKingdom:
             lifecycle.send_internal(server_id, line)
         lifecycle.send_internal(server_id, fk.base_link(master, team.name, team.radius, team.block))
         return command
+
+    def chests(self, sid: str) -> list[fk_chests.LockedChest]:
+        with self.database.session() as session:
+            self._game(session, sid)
+        return fk_chests.load_chests(self.layout.server_dir(sid))
 
     def send_lock(self, sid: str, day: int, seconds: int, name: str) -> None:
         """Sends the game master the clickable « /fk chests add » link."""

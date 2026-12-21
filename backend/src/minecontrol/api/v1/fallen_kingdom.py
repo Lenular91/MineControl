@@ -23,6 +23,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkView,
 )
 from minecontrol.services.fallen_kingdom import FallenKingdom
+from minecontrol.services.fk_chests import LockedChest
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_events import Announcement, Automatic
 from minecontrol.services.fk_terrain import Survey
@@ -240,3 +241,8 @@ def fk_cancel_tour(server_id: ServerId, service: FkDep) -> None:
 @router.post("/servers/{server_id}/fk/locks", status_code=204, responses=_NOT_FOUND)
 def send_lock(server_id: ServerId, body: FkLockRequest, service: FkDep) -> None:
     service.send_lock(server_id, body.day, body.seconds, body.name)
+
+
+@router.get("/servers/{server_id}/fk/chests", responses=_NOT_FOUND)
+def fk_chests(server_id: ServerId, service: FkDep) -> list[LockedChest]:
+    return service.chests(server_id)
