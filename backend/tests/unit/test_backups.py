@@ -14,7 +14,7 @@ from sqlalchemy import select
 from test_processes import World, until
 from test_server_create_api import Setup
 
-from minecontrol.db.models import Backup, InstallState, Server
+from minecontrol.db.models import Backup, InstallState, Server, ServerSoftware
 from minecontrol.services.backup_archive import (
     MANIFEST,
     BackupCancelledError,
@@ -24,7 +24,7 @@ from minecontrol.services.backup_archive import (
     source_files,
     write_archive,
 )
-from minecontrol.services.backup_live import _SAVED
+from minecontrol.services.backup_live import _SAVED, save_all, wait_written
 from minecontrol.services.backup_restore import check_archive, cleanup, swap
 from minecontrol.services.backups import BackupManager, _check_status
 from minecontrol.services.downloads import rename_with_retry
@@ -693,3 +693,75 @@ def test_ambiguous_legacy_swap_keeps_both_folders(tmp_path: Path, already_moved:
     [recovered] = tmp_path.glob(".recovery-*")
     assert (recovered / original.name / "world/level.dat").read_bytes() == b"old"
     assert (recovered / stage.name / "world/level.dat").read_bytes() == b"new"
+
+
+# --------------------------------------------------------------------------- old Paper
+
+
+def _set_version(world: World, server_id: str, software: ServerSoftware, version: str) -> None:
+    with _manager(world).database.session() as session:
+        server = session.get(Server, server_id)
+        assert server is not None
+        server.software, server.minecraft_version = software, version
+        session.commit()
+
+
+def test_an_old_paper_is_saved_without_flush(world: World) -> None:
+    """Paper 1.8.8 never ends « save-all flush »: its log grows and its watchdog kills it."""
+    server_id = _running(world)
+    _set_version(world, server_id, ServerSoftware.PAPER, "1.8.8")
+
+    listing = _backup(world, server_id)
+
+    assert listing["job"]["phase"] == "done", listing["job"]
+    output = world.manager.output(server_id)
+    assert [line for line in output if line.startswith("> save")][:2] == [
+        "> save-off",
+        "> save-all",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("software", "version", "command"),
+    [
+        ("paper", "1.8.8", "save-all"),
+        ("paper", "1.12.2", "save-all"),
+        ("paper", "1.13", "save-all flush"),
+        ("paper", "26.3", "save-all flush"),
+        ("vanilla", "1.8.8", "save-all flush"),
+    ],
+)
+def test_save_command(software: str, version: str, command: str) -> None:
+    assert save_all(software, version) == command
+
+
+def test_waits_until_the_regions_are_written(tmp_path: Path) -> None:
+    region = tmp_path / "world" / "region" / "r.0.0.mca"
+    region.parent.mkdir(parents=True)
+    region.write_bytes(bytes(8192))
+    stop = threading.Event()
+
+    def write() -> None:
+        for i in range(8):
+            with region.open("r+b") as stream:
+                stream.seek(4096)
+                stream.write(bytes([i + 1]))
+            stop.wait(0.05)
+
+    writer = threading.Thread(target=write)
+    writer.start()
+    wait_written(tmp_path, threading.Event(), quiet=0.2, poll=0.02)
+    assert not writer.is_alive()
+    assert region.read_bytes()[4096] == 8
+
+
+def test_regions_never_quiet_fail_the_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    states = iter(range(10**6))
+    monkeypatch.setattr("minecontrol.services.backup_live._regions", lambda _: next(states))
+    with pytest.raises(ConflictError) as raised:
+        wait_written(tmp_path, threading.Event(), quiet=0.05, poll=0.01, timeout=0.2)
+    assert raised.value.code == "save_not_confirmed"
+    cancelled = threading.Event()
+    cancelled.set()
+    with pytest.raises(BackupCancelledError):
+        wait_written(tmp_path, cancelled, quiet=0.05, poll=0.01)

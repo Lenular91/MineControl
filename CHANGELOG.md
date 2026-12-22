@@ -15,6 +15,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   attendre » skips it and the areas are released one minute after the start.
   Missing terrain can be generated beforehand (Minecraft 1.13.1 or later,
   migration `0025`). See [ADR 0052](docs/adr/0052-chargement-bases-fk.md).
+- Fallen Kingdom on Minecraft 1.8.8: the missing terrain around the bases is
+  generated before the game starts. Base walls accept the old block names and
+  their variants, such as `stained_clay:14`, with suggestions for the version.
 - Change a running server's difficulty from its configuration: it applies in
   game at once and is kept for the next start.
 - Follow connected players from the Fallen Kingdom map, filter them by team
@@ -104,6 +107,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Saving a running Paper 1.8.8 server no longer freezes it until it crashes:
+  its `save-all flush` command never ends. Backups, « Enregistrer le monde »
+  and the launch of a Fallen Kingdom game now use `save-all` on Paper before
+  1.13 and wait for the files to settle.
 - A rule typed in game is kept only when the plugin answers for that rule:
   an unrelated plugin message no longer counts as a confirmation.
 - A lock chest removed then made again elsewhere with the same name shows

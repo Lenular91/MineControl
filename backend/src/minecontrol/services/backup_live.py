@@ -9,12 +9,19 @@ These commands exist in every version: ``flush`` was added in 1.7 and is
 ignored before. The confirmation is ``Saved the game`` (1.13+), ``Saved the
 world`` (1.7 to 1.12) or ``Save complete.`` (older); only a line written by
 the server counts, not a player writing it in the chat.
+
+Paper 1.8.8 never ends ``save-all flush``: it repeats a line in its log until
+its watchdog kills it (seen on build 445). Old Paper servers get ``save-all``;
+their chunks are still written in the background after the confirmation, so
+MineControl then waits for the region files to stop changing.
 """
 
 import contextlib
+import hashlib
 import re
 import threading
 import time
+from pathlib import Path
 
 from minecontrol.services.backup_archive import BackupCancelledError
 from minecontrol.services.errors import ConflictError
@@ -26,6 +33,51 @@ POLL = 0.1
 _SAVED = re.compile(
     r"^(?:\[[^\]]*\] ?){1,2}: (?:System chat: )?(?:Saved the (?:game|world)|Save complete\.?)$"
 )
+
+
+_VERSION = re.compile(r"1\.(\d+)(?!\d)")
+
+
+def _flushes(software: str, version: str) -> bool:
+    match = _VERSION.match(version)
+    return software != "paper" or match is None or int(match[1]) >= 13
+
+
+def save_all(software: str, version: str) -> str:
+    """The command that writes the worlds now, safe for this server."""
+    return "save-all flush" if _flushes(software, version) else "save-all"
+
+
+def _regions(folder: Path) -> object:
+    """Changes with every chunk written: the tables at the head of each region.
+
+    The files' dates are not used: Windows updates them late while they are open."""
+    heads: dict[str, bytes] = {}
+    for path in folder.rglob("*.mca"):
+        with contextlib.suppress(FileNotFoundError), path.open("rb") as stream:
+            heads[str(path)] = hashlib.sha256(stream.read(8192)).digest()
+    return heads
+
+
+def wait_written(
+    folder: Path,
+    cancel: threading.Event,
+    *,
+    quiet: float = 2.0,
+    poll: float = 0.5,
+    timeout: float = SAVE_TIMEOUT,
+) -> None:
+    """Returns once no region of ``folder`` changed for ``quiet`` seconds."""
+    deadline = time.monotonic() + timeout
+    last, since = _regions(folder), time.monotonic()
+    while time.monotonic() - since < quiet:
+        if cancel.wait(poll):
+            raise BackupCancelledError
+        if time.monotonic() >= deadline:
+            raise ConflictError("save_not_confirmed", "The worlds are still being written.")
+        current = _regions(folder)
+        if current != last:
+            last, since = current, time.monotonic()
 
 
 class ConsoleSaver:
@@ -40,12 +92,14 @@ class ConsoleSaver:
         info = self.processes.info(server_id)
         return info.pid if info is not None and info.state is ProcessState.RUNNING else None
 
-    def pause(self, server_id: str, cancel: threading.Event) -> None:
-        """``save-off`` then ``save-all flush``, until the server says it saved."""
+    def pause(
+        self, server_id: str, cancel: threading.Event, command: str = "save-all flush"
+    ) -> None:
+        """``save-off`` then ``command``, until the server says it saved."""
         console = self.processes.console
         mark = self._last_seq(server_id)
         self.processes.send_command(server_id, "save-off")
-        self.processes.send_command(server_id, "save-all flush")
+        self.processes.send_command(server_id, command)
         deadline = time.monotonic() + self.timeout
         while True:
             read = console.read(server_id, run=None)

@@ -18,6 +18,7 @@ from minecontrol.services.errors import RuleViolationError
 _TEAM = re.compile(r"[A-Za-z0-9_]{1,16}")
 _PLAYER = re.compile(r"[A-Za-z0-9_]{3,16}")
 _BLOCK = re.compile(r"[a-z_]{1,40}")
+_WALL = re.compile(r"[a-z_]{1,37}(?::(?:1[0-5]|[0-9]))?|[a-z_]{1,40}")
 _OCM_DEFAULT = re.compile(r"^(\s+)__default__:.*$", re.MULTILINE)
 _OCM_OLD_ONLY = '[ "old" ]'
 
@@ -182,9 +183,15 @@ def _radius(radius: int) -> int:
 
 
 def _block(block: str | None) -> str | None:
-    if block is not None and not _BLOCK.fullmatch(block):
+    if block is not None and not _WALL.fullmatch(block):
         raise RuleViolationError("invalid_wall_block", "A wall block is a Minecraft block id.")
     return block
+
+
+def check_wall(block: str | None, version: str) -> None:
+    """« wool:14 »: a variant's number, before Minecraft 1.13 only."""
+    if block is not None and ":" in block and _numbers(version) >= (1, 13):
+        raise RuleViolationError("invalid_wall_block", "This version names each variant.")
 
 
 def rule_command(name: str, value: int | bool) -> str:
@@ -260,9 +267,16 @@ def supports_oldschool(version: str) -> bool:
     return _numbers(version) >= (26, 3)
 
 
-def supports_forceload(version: str) -> bool:
-    """``forceload`` exists since 1.13.1."""
-    return _numbers(version) >= (1, 13, 1)
+PreloadMode = Literal["load", "generate", "none"]
+
+
+def preload_mode(version: str) -> PreloadMode:
+    """How the bases are made ready before a game (ADR 0052): ``forceload``
+    exists since 1.13.1; from 1.8 to 1.10 a marker generates what is missing."""
+    numbers = _numbers(version)
+    if numbers >= (1, 13, 1):
+        return "load"
+    return "generate" if (1, 8) <= numbers < (1, 11) else "none"
 
 
 def supports_chest_edit(version: str) -> bool:

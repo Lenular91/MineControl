@@ -11,18 +11,22 @@ export function FkPreloadNote({ serverId, disabled }: { serverId: string; disabl
   const plan = useFkPreloadPlan(serverId);
   const generate = useFkGenerateBases(serverId);
   if (!plan.data) return null;
-  if (!plan.data.supported) {
+  if (plan.data.mode === "none") {
     return (
       <p className="text-xs text-muted-foreground">
-        Les bases ne peuvent pas être chargées à l’avance sur cette version : il faut Minecraft 1.13.1 ou plus récent.
+        Les bases ne peuvent pas être préparées à l’avance sur les versions 1.11 à 1.13.
       </p>
     );
   }
-  const { bases, chunks, missing } = plan.data;
+  const { mode, bases, chunks, missing } = plan.data;
   return (
     <div className="space-y-2 text-sm">
       <p className="text-xs text-muted-foreground">
-        Au lancement, {count(chunks)} chunks sont chargés autour des {bases} bases avant la téléportation, puis libérés une minute après.
+        {mode === "load"
+          ? `Au lancement, ${count(chunks)} chunks sont chargés autour des ${String(bases)} bases avant la téléportation, puis libérés une minute après.`
+          : missing > 0
+            ? "Sur cette version, le terrain manquant autour des bases est généré avant la téléportation."
+            : "Le terrain autour des bases est déjà généré : le serveur n’a plus qu’à le lire au départ."}
       </p>
       {missing > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3">

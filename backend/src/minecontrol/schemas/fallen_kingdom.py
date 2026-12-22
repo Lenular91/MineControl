@@ -171,16 +171,17 @@ class FkPreloadView(BaseModel):
 
 
 class FkPreloadPlanView(BaseModel):
-    supported: bool = Field(description="Minecraft 1.13.1 or later")
+    mode: fk.PreloadMode = Field(
+        description="load: loaded before each game (1.13.1 or later); generate: only the "
+        "missing terrain (1.8 to 1.10); none"
+    )
     bases: int
     chunks: int
     missing: int = Field(description="Chunks the saved world does not contain yet")
 
     @classmethod
     def build(cls, plan: FkPreloadPlan) -> "FkPreloadPlanView":
-        return cls(
-            supported=plan.supported, bases=plan.bases, chunks=plan.chunks, missing=plan.missing
-        )
+        return cls(mode=plan.mode, bases=plan.bases, chunks=plan.chunks, missing=plan.missing)
 
 
 class FkView(BaseModel):

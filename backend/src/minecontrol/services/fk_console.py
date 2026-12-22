@@ -41,7 +41,7 @@ _MESSAGE = re.compile(r"^(?:\[[^\]]*\] ?){1,2}: (?:\[Fk\] )?(?P<text>.*)$")
 _BASE_ISSUED = re.compile(
     r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): "
     r"([a-zA-Z0-9_]{3,16}) issued server command: "
-    r"(/fk team setBase [a-zA-Z0-9_]{1,16} [0-9]{1,3}(?: [a-z0-9_]{1,40})?)$",
+    r"(/fk team setBase [a-zA-Z0-9_]{1,16} [0-9]{1,3}(?: [a-z0-9_:]{1,40})?)$",
     re.IGNORECASE | re.ASCII,
 )
 _READY = re.compile(r"Done \([0-9.,]+s\)!")

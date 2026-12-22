@@ -35,7 +35,19 @@ ne sont ni ajoutés ni libérés. `forceload remove all` n’est jamais utilisé
 
 Sans réponse à la première question, la partie est lancée comme avant. Si le
 serveur cesse de répondre pendant le chargement, elle n’est pas lancée et
-l’erreur est affichée. Les versions sans `forceload` gardent le lancement direct.
+l’erreur est affichée. Les versions sans préparation gardent le lancement direct.
+
+## Minecraft 1.8 à 1.10
+
+`forceload` n’existe pas. Le serveur relit vite un terrain enregistré, mais
+fige en le créant : seul le terrain manquant est donc préparé. Un support
+d’armure invisible (`MineControlFK`) est déplacé avec `spreadplayers` de
+morceau en morceau, ce qui oblige le serveur à créer chaque zone, puis il est
+supprimé. Aucun chunk n’est retenu, il n’y a donc rien à libérer.
+
+Sur Paper 1.8.8, 714 chunks manquants sont générés en 26 s. Les versions 1.11
+à 1.13.0 n’ont aucune préparation : leurs commandes diffèrent et ces versions
+ne servent pas au combat ancien.
 
 ## Mesures
 

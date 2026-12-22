@@ -1,10 +1,11 @@
 import { Copy, Flag, Navigation, Save } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useFkGoToBase, useFkTour, type TerrainQuery, type FkTeam, type FkView, type ServerItem } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
 import { FkPlan } from "./FkPlan";
 import { detectPlan } from "./fkDetection";
+import { wallBlocks } from "./fkWalls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +31,8 @@ export function FkBasesCard({ server, view, draft, underway, terrain }: { terrai
   const visiting = visit?.state === "visiting";
   // A corrected radius or an exchanged site must survive reopening this screen.
   const [manual, setManual] = useState(() => view.teams.some(team => team.manual));
+  const walls = wallBlocks(server.minecraft_version);
+  const wallsId = useId();
   const plan = detectPlan(view, draft, terrain, manual, underway || visiting);
   const pending = plan.preview;
   const go = useFkGoToBase(server.id);
@@ -92,6 +95,12 @@ export function FkBasesCard({ server, view, draft, underway, terrain }: { terrai
           <details open={!terrain.data && !terrain.isFetching} className="space-y-3">
             <summary className="cursor-pointer text-sm font-medium text-primary">Réglages manuels et pose individuelle</summary>
             <p className="text-xs text-muted-foreground">X et Z indiquent le centre au sol. Le rayon est la distance au bord. Pour une base de 31 × 31 blocs, indiquez 15.</p>
+            {!view.arena && <>
+              <p className="text-xs text-muted-foreground">
+                Mur : le plugin pose seulement la première rangée de blocs sur le tour de la base, les joueurs montent la suite. Exemples pour Minecraft {server.minecraft_version} : {walls.slice(0, 4).join(", ")}.
+              </p>
+              <datalist id={wallsId}>{walls.map((block) => <option key={block} value={block} />)}</datalist>
+            </>}
             <fieldset disabled={visiting || underway || pending || terrain.isFetching} className="min-w-0">
             <ul className="grid gap-3 @min-[44rem]/fk:grid-cols-2">
             {draft.teams.map((team, index) => (
@@ -136,6 +145,7 @@ export function FkBasesCard({ server, view, draft, underway, terrain }: { terrai
                     aria-label={`Bloc du mur de ${team.name}`}
                     placeholder="Aucun mur"
                     maxLength={40}
+                    list={wallsId}
                     value={team.block ?? ""}
                     onChange={(event) => {
                       change(index, { block: event.target.value.trim() || null });
