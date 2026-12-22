@@ -1140,7 +1140,27 @@ class FallenKingdom:
                 raise ConflictError("game_master_offline", "Connect the game master first.")
             lifecycle.send_internal(sid, fk.lock_link(master, day, seconds, name))
 
+    def scoreboard(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
+        """Edits the plugin's scoreboard from the console, for every player."""
+        with self._lock, self.database.session() as session:
+            version = self._game(session, server_id).server.minecraft_version
+            self._running(self.lifecycle(session), server_id)
+            run = self.tracker.run(server_id)
+        if tool in ("hud", "reset"):
+            if self._ask(server_id, run, fk.board_reset, fk.BOARD_RESET) is None:
+                raise ConflictError("fk_scoreboard", "The plugin did not answer.")
+            commands = fk.board_model() if tool == "hud" else []
+        else:
+            commands = [fk.board_edit(tool, value, line, color, version)]
+        with self._lock, self.database.session() as session:
+            lifecycle = self.lifecycle(session)
+            for command in commands:
+                lifecycle.send_internal(server_id, command)
+
     def tool(self, server_id: str, tool: fk.Tool, value: str, line: int, color: str) -> None:
+        if tool in fk.BOARD_TOOLS:
+            self.scoreboard(server_id, tool, value, line, color)
+            return
         with self._lock, self.database.session() as session:
             game = self._game(session, server_id)
             lifecycle = self.lifecycle(session)
@@ -1154,11 +1174,7 @@ class FallenKingdom:
                 raise NotFoundError("fk_team_not_found", "This team does not exist.")
             if tool in ("crystal", "starter", "chests"):
                 self._setup_allowed(server_id)
-            if tool == "hud":
-                for slot in range(len(fk.HUD)):
-                    lifecycle.send_internal(server_id, fk.tool_link(master, tool, "", slot, "f"))
-                return
-            lifecycle.send_internal(server_id, fk.tool_link(master, tool, value, line, color))
+            lifecycle.send_internal(server_id, fk.tool_link(master, tool, value))
 
     def _send_action(self, lifecycle: Lifecycle, server_id: str, action: fk.GameAction) -> None:
         # The console listener may receive an immediate answer while writing.

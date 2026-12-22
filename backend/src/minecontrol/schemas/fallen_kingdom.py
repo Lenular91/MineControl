@@ -273,7 +273,9 @@ class FkToolRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     tool: fk.Tool
     value: str = Field(default="", max_length=40)
-    line: int = Field(default=1, ge=1, le=15)
+    line: int = Field(
+        default=0, ge=0, le=14, description="The plugin's own number: 0 is the last line"
+    )
     color: str = Field(default="f", pattern="^[0-9a-f]$")
 
 

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, NativeSelect } from "@/components/ui/input";
 
 import { TIMELINE } from "./fkLabels";
+import { oldNames } from "./fkWalls";
 
 interface Props {
   view: FkView;
@@ -20,7 +21,7 @@ interface Props {
 export function FkTools({ server, view, dirty, underway }: Props) {
   const action = useFkTool(server.id);
   const [text, setText] = useState("");
-  const [line, setLine] = useState(1);
+  const [line, setLine] = useState(0);
   const [color, setColor] = useState("f");
   const [block, setBlock] = useState("");
   const [prefix, setPrefix] = useState("!");
@@ -30,12 +31,14 @@ export function FkTools({ server, view, dirty, underway }: Props) {
   const send = (tool: FkTool, value = "") => {
     action.mutate({ tool, value, line, color });
   };
+  const lineLimit = oldNames(server.minecraft_version) ? 28 : 40;
+  const board = ["hud", "reset", "title", "line"].includes(action.variables?.tool ?? "");
   const valid = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 _.,!?+:()%'’-]{1,40}$/u.test(text.trim());
   const canBlock = /^[a-z_]{1,40}$/u.test(block);
   return (
     <div className="space-y-3">
       <FkAnnouncement view={view} />
-      <Notice>{reason || `Chaque bouton envoie un lien privé à ${view.game_master ?? ""}. Cliquez dessus dans le chat en tant qu’opérateur pour exécuter l’action.`}</Notice>
+      <Notice>{reason || `Chaque bouton envoie un lien privé à ${view.game_master ?? ""}. Cliquez dessus dans le chat en tant qu’opérateur pour exécuter l’action. Le tableau des scores change directement, sans lien.`}</Notice>
       <fieldset disabled={Boolean(reason) || action.isPending} className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[42rem]/fk:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Box aria-hidden className="size-4 text-primary" />Salles des coffres</CardTitle></CardHeader>
@@ -55,26 +58,21 @@ export function FkTools({ server, view, dirty, underway }: Props) {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><ListOrdered aria-hidden className="size-4 text-primary" />Tableau des scores</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="rounded-lg border bg-background p-3">
-              <p className="mb-2 text-xs text-muted-foreground">Aperçu de l’ATH · exemple</p>
-              <div className="space-y-1 border-l-2 border-amber-400 pl-3 font-mono text-xs">
-                <p className="text-sm font-bold"><span className="text-amber-300">FALLEN</span> KINGDOM</p>
-                <p>Jour 2 · 08h32</p><p>Équipe Rouge</p>
-                <p><span className="text-emerald-300">3 élim.</span> / <span className="text-red-300">1 mort</span></p>
-                <p>Base 142 m ↗</p>
-                <p className="text-amber-300">PvP · Assauts</p><p className="text-fuchsia-300">Nether · End</p>
-              </div>
-              <p className="my-3 text-xs text-muted-foreground">Ouvrez l’éditeur en jeu, puis cliquez dans l’ordre sur les neuf liens privés du modèle. Le plugin actualise les valeurs.</p>
-              <Button size="sm" onClick={() => { send("hud"); }}>Recevoir le modèle d’ATH</Button>
-            </div>
+            <FkBoardPreview />
+            <p className="text-xs text-muted-foreground">
+              Le modèle remplace tout le tableau du plugin, pour tous les joueurs. Il s’affiche une fois la partie lancée. Un joueur déjà connecté voit le nouveau titre à sa prochaine connexion.
+            </p>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => { send("score"); }}>Ouvrir l’éditeur</Button>
-              <Button size="sm" variant="outline" onClick={() => { send("leave"); }}>Quitter</Button>
+              <Button size="sm" onClick={() => { send("hud"); }}>Appliquer le modèle</Button>
+              <Button size="sm" variant="outline" onClick={() => { send("reset"); }}>Remettre le tableau du plugin</Button>
             </div>
             <label className="block space-y-1">Texte du titre ou de la ligne
               <Input value={text} placeholder="Ex. Les royaumes" maxLength={40} onChange={(e) => { setText(e.target.value); }} />
             </label>
             {!!text && !valid && <p className="text-xs text-warning">Utilisez des lettres, des chiffres et une ponctuation simple.</p>}
+            <p className="text-xs text-muted-foreground">
+              Le numéro d’une ligne est le chiffre rouge affiché à sa droite en jeu : 0 est tout en bas. Titre de 29 caractères au plus, ligne de {lineLimit}.
+            </p>
             <div className="grid gap-2 @min-[22rem]/fk:grid-cols-2">
               <label>Couleur
                 <NativeSelect className="w-full" value={color} onChange={(e) => { setColor(e.target.value); }}>
@@ -83,14 +81,18 @@ export function FkTools({ server, view, dirty, underway }: Props) {
               </label>
               <label>Numéro de ligne
                 <NativeSelect className="w-full" value={String(line)} onChange={(e) => { setLine(Number(e.target.value)); }}>
-                  {Array.from({ length: 15 },(_,i) => i+1).map((n) => <option key={n}>{n}</option>)}
+                  {Array.from({ length: 15 }, (_, i) => i).map((n) => <option key={n}>{n}</option>)}
                 </NativeSelect>
               </label>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={!valid} onClick={() => { send("title", text.trim()); }}>Changer le titre</Button>
-              <Button size="sm" disabled={!valid} onClick={() => { send("line", text.trim()); }}>Ligne {line}</Button>
-              <Button size="sm" variant="outline" onClick={() => { send("undo"); }}>Annuler la dernière édition</Button>
+              <Button size="sm" disabled={!valid || text.trim().length > 29} onClick={() => { send("title", text.trim()); }}>Changer le titre</Button>
+              <Button size="sm" disabled={!valid || text.trim().length > lineLimit} onClick={() => { send("line", text.trim()); }}>Changer la ligne {line}</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="basis-full text-xs text-muted-foreground">Pour voir les numéros en jeu, ouvrez l’éditeur du plugin par un lien privé.</span>
+              <Button size="sm" variant="outline" onClick={() => { send("score"); }}>Ouvrir l’éditeur</Button>
+              <Button size="sm" variant="outline" onClick={() => { send("leave"); }}>Quitter l’éditeur</Button>
             </div>
           </CardContent>
         </Card>
@@ -116,9 +118,39 @@ export function FkTools({ server, view, dirty, underway }: Props) {
           </CardContent>
         </Card>
       </fieldset>
-      {action.isError && <ErrorState title="Lien non envoyé" error={action.error} />}
-      {action.isSuccess && <Notice tone="success">Lien envoyé au maître du jeu. Validez-le dans le chat et vérifiez la réponse du plugin.</Notice>}
+      {action.isError && <ErrorState title={board ? "Tableau non modifié" : "Lien non envoyé"} error={action.error} />}
+      {action.isSuccess && <Notice tone="success">
+        {board ? "Tableau des scores envoyé au plugin." : "Lien envoyé au maître du jeu. Validez-le dans le chat et vérifiez la réponse du plugin."}
+      </Notice>}
     </div>
+  );
+}
+
+/** The model as players see it, with example values (the lines are in fk_commands.HUD). */
+function FkBoardPreview() {
+  const row = "flex gap-1.5";
+  const yes = <span className="text-green-500">✔</span>;
+  const no = <span className="text-red-500">✘</span>;
+  return (
+    <figure className="space-y-2">
+      <figcaption className="text-xs text-muted-foreground">Aperçu, avec des valeurs d’exemple</figcaption>
+      <div className="w-48 max-w-full rounded-sm bg-black/60 px-3 py-2 font-mono text-xs text-neutral-300">
+        <p className="text-center font-bold text-amber-400">FALLEN KINGDOM</p>
+        <p className="mt-3 text-yellow-200">Jour 2 <span className="text-neutral-500">-</span> <span className="text-white">08h32</span></p>
+        <div className="mt-3">
+          <p>Équipe : <span className="text-red-400">Rouge</span></p>
+          <p>Kills : <span className="text-green-400">3</span></p>
+          <p>Morts : <span className="text-red-400">1</span></p>
+          <p>Base : <span className="text-white">142 ↗</span></p>
+        </div>
+        <div className="mt-3">
+          <p className={row}>PvP {yes}</p>
+          <p className={row}>Assauts {yes}</p>
+          <p className={row}>Nether {no}</p>
+          <p className={row}>End {no}</p>
+        </div>
+      </div>
+    </figure>
   );
 }
 

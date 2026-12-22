@@ -36,6 +36,12 @@ Il n’atteste pas que le plugin a accepté chaque règle. Il compare le dernier
 jour observé au suivant, sans extrapoler le temps de jeu. Aucun ancien
 jour n’est rejoué quand l’option est activée en cours de partie.
 
+Mise à jour (22 décembre 2026) : le modèle d’ATH et les lignes sont envoyés
+par la console, sans lien. Le plugin numérote les lignes depuis le bas.
+MineControl remet donc le tableau à zéro, attend la réponse du plugin, pose
+ses lignes puis retire celles qui dépassent. La commande `undo` du plugin
+n’est plus proposée : elle devient fausse au-delà de dix modifications.
+
 Mise à jour (phase 42) : le coffre de ravitaillement programmé, son
 marqueur et son minuteur sont retirés. Les coffres à crocheter de
 FallenKingdom les remplacent ([ADR 0050](0050-organisation-fk.md)). Les

@@ -242,7 +242,7 @@ def fk_join(server_id: ServerId, body: FkJoinRequest, service: FkDep) -> None:
 @router.post(
     "/servers/{server_id}/fk/tools",
     status_code=204,
-    summary="Send a validated clickable FK action to the online game master",
+    summary="Edit the FK scoreboard, or send the game master a clickable FK action",
     responses=_NOT_FOUND,
 )
 def fk_tool(server_id: ServerId, body: FkToolRequest, service: FkDep) -> None:

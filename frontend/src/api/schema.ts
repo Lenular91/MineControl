@@ -1861,7 +1861,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a validated clickable FK action to the online game master */
+        /** Edit the FK scoreboard, or send the game master a clickable FK action */
         post: operations["fk_tool_api_v1_servers__server_id__fk_tools_post"];
         delete?: never;
         options?: never;
@@ -3570,7 +3570,7 @@ export interface components {
              * Tool
              * @enum {string}
              */
-            tool: "hud" | "chests" | "crystal" | "starter" | "potions" | "score" | "title" | "line" | "undo" | "leave" | "allow" | "deny" | "prefix";
+            tool: "hud" | "chests" | "crystal" | "starter" | "potions" | "score" | "title" | "line" | "reset" | "leave" | "allow" | "deny" | "prefix";
             /**
              * Value
              * @default
@@ -3578,7 +3578,8 @@ export interface components {
             value: string;
             /**
              * Line
-             * @default 1
+             * @description The plugin's own number: 0 is the last line
+             * @default 0
              */
             line: number;
             /**

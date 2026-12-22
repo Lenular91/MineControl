@@ -321,8 +321,8 @@ suivantes décrivent le format prévu par leurs auteurs.
    sur le lien du chat. Quand Paper journalise cette commande, MineControl
    enchaîne avec le centre suivant. Vérifiez le résultat dans le chat.
    **Arrêter le parcours** interrompt la suite des téléportations.
-7. Dans **En jeu**, utilisez les liens privés pour les salles des coffres,
-   l’inventaire de départ ou le tableau des scores. Chaque lien doit être
+7. Dans **En jeu**, utilisez les liens privés pour les salles des coffres
+   ou l’inventaire de départ. Chaque lien doit être
    validé par le maître du jeu dans Minecraft. **Annonce pour les joueurs**
    prépare un texte à copier avec les équipes et le calendrier enregistrés.
    Il ne contient ni adresse du serveur ni coordonnées des bases.
@@ -442,12 +442,16 @@ une équipe dans le filtre pour isoler ses membres.
 
 ### ATH et annonces
 
-Dans **En jeu**, ouvrez l’éditeur du tableau des scores à l’aide du lien
-privé. Cliquez sur **Recevoir le modèle d’ATH**, puis, dans le chat du maître
-du jeu, validez le titre et les huit lignes dans l’ordre. Le plugin remplit le
-jour et l’heure, l’équipe, les éliminations et morts, la distance et la
-direction de la base, puis les quatre étapes du calendrier. Contrôlez le
-résultat dans Minecraft avant de quitter l’éditeur.
+Dans **En jeu**, cliquez sur **Appliquer le modèle** : il remplace le tableau
+des scores de tous les joueurs, sans lien à valider. Il montre le jour et
+l’heure, l’équipe, les kills et les morts, la distance et la direction de la
+base, puis l’ouverture du PvP, des assauts, du Nether et de l’End. Avant le
+lancement, le plugin affiche à la place les équipes et les règles. Un joueur
+déjà connecté voit le nouveau titre à sa prochaine connexion.
+
+Pour changer une seule ligne, utilisez le chiffre rouge affiché à sa droite en
+jeu (0 est tout en bas). Sur une version récente, il apparaît dans l’éditeur du
+plugin. **Remettre le tableau du plugin** revient au tableau d’origine.
 
 Dans **En jeu** ou **Événements**, choisissez la couleur du préfixe et envoyez une annonce
 au chat de tous les joueurs. Pour annoncer automatiquement les étapes,
