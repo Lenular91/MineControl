@@ -335,4 +335,5 @@
   - [x] Logo en lanterne dans l'application, l'onglet et les icônes de Windows
   - [x] Une lanterne par serveur sur le tableau de bord, selon son état réel
   - [x] Contrastes et daltonisme calculés, captures du README et du guide refaites
+  - [x] README redessiné en soirée de hanami, en anglais et en français
 - [ ] Plus tard : Forge avant 1.13

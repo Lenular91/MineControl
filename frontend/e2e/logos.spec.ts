@@ -1,6 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 // The logos: MineControl's (ADR 0057), and each server software's (ADR 0036).
+
+async function faviconAddress(page: Page) {
+  return (await page.locator('link[rel="icon"]').getAttribute("href")) ?? "";
+}
+
+async function faviconDrawing(page: Page, request: APIRequestContext) {
+  return (await request.get(await faviconAddress(page))).text();
+}
 
 test("the menu shows the MineControl logo", async ({ page }) => {
   await page.goto("/");
@@ -8,16 +16,28 @@ test("the menu shows the MineControl logo", async ({ page }) => {
   await expect(page.locator('[data-logo="minecontrol"]').first()).toBeVisible();
 });
 
+// Firefox does not ask again for an icon whose address did not change: after a
+// new logo, the tab kept the old one until the user pressed Ctrl+F5.
+test("a new favicon has a new address", async ({ page, request }) => {
+  await page.goto("/");
+  const address = await faviconAddress(page);
+
+  expect(address).toMatch(/^\/assets\/favicon-[\w-]{8}\.svg$/);
+  const icon = await request.get(address);
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+  expect(await icon.text()).toContain("<svg");
+});
+
 test("the MineControl logo has no background tile", async ({ page, request }) => {
   await page.goto("/");
 
   await expect(page.locator('[data-logo="minecontrol"] rect[width="32"]')).toHaveCount(0);
-  expect(await (await request.get("/favicon.svg")).text()).not.toContain('width="32"');
+  expect(await faviconDrawing(page, request)).not.toContain('width="32"');
 });
 
 test("the favicon is the same drawing as the MineControl logo", async ({ page, request }) => {
   await page.goto("/");
-  const favicon = await (await request.get("/favicon.svg")).text();
+  const favicon = await faviconDrawing(page, request);
   const drawing = await page.locator('[data-logo="minecontrol"]').first().locator("path")
     .evaluateAll((paths) => paths.map((path) => path.getAttribute("d") ?? ""));
 

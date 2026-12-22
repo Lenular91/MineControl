@@ -75,8 +75,11 @@ couvertures des serveurs les utilisent aussi.
 
 - Qui avait vraiment choisi Crépuscule doit le choisir de nouveau, une fois.
 - `npm run check:contrast` vérifie aussi les textes posés sur le bas de la page.
-- Changer le logo : modifier `MineControlLogo.tsx` et `favicon.svg` ensemble (un
-  test les compare), lancer `npm run icon:app`, puis `write_icon` de
+- Changer le logo : modifier `MineControlLogo.tsx` et `src/assets/favicon.svg`
+  ensemble (un test les compare), lancer `npm run icon:app`, puis `write_icon` de
   `installer/build_installer.py` pour `MineControl.ico`.
+- L'icône de l'onglet est dans `src/assets/`, pas dans `public/` : son adresse
+  contient l'empreinte du fichier et change avec lui. À adresse égale, Firefox
+  garde l'ancienne icône tant qu'on n'appuie pas sur Ctrl+F5.
 - Changer le thème par défaut : l'ordre des thèmes dans `preferences.ts`, les
   attributs de `index.html` et le fond de la fenêtre dans `app_window.py`.
