@@ -1,0 +1,1332 @@
+"""Build what MineControl installs on a minigames server, from one list of games.
+
+    uv run --project ../../backend python build.py <folder with the four plugin jars>
+
+Writes ``minigames.zip`` (data pack, plugin settings, manifest) for the backend
+and the players' resource pack. The plugins are never copied: the manifest only
+holds the values that differ from the settings inside their jars.
+"""
+
+import json
+import shutil
+import sys
+import tempfile
+import uuid
+import zipfile
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+JARS = Path(sys.argv[1])
+S = Path(tempfile.mkdtemp())
+NS = "minijeux"
+GAME_VERSION = "26.1.2"
+BUNDLE = REPO / "backend/src/minecontrol/assets/minigames.zip"
+PACKS = REPO / "resource-packs"
+PACK_URL = "https://raw.githubusercontent.com/Lenular91/MineControl/main/resource-packs/"
+# Tested together, so pinned: Modrinth project, version
+PLUGINS = {
+    "BattleArena": ("ZivS3RMR", "aVIe2TqG"),
+    "ArenaSpleef": ("Fhmq1alH", "6ia5BMR9"),
+    "Akropolis": ("TSZZyvNu", "IPwPm1Da"),
+    "zMenu": ("XPQ42u1g", "v6xNp3NN"),
+}
+BASE = {}
+
+
+def base(plugin, member):
+    """A settings file as the plugin ships it, remembered to store only our changes."""
+    jar = next(j for j in JARS.glob("*.jar") if j.name.lower().startswith(plugin.lower()))
+    text = zipfile.ZipFile(jar).read(member).decode("utf-8")
+    BASE[f"plugins/{plugin}/{member}"] = (plugin, member, yaml.safe_load(text))
+    return text
+
+
+from arenas import GAMES, G
+from arenas import arena as build_arena
+from hub import PAG, POOL, RP, SPOTS7, TEA, hub
+
+ARENAS = {g["id"]: build_arena(g) for g in GAMES}  # also sets the balcony spot
+HUB, SPOTS = hub(GAMES)
+DIM = NS + ":arenes"
+WORLD = "world_" + NS + "_arenes"
+SPAWN = "0.5 101 9.5"
+SLOTS = 20
+MAP = 1  # MAP: raise it when the drawn map changes
+_SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
+SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
+W = lambda p, t: (
+    p.parent.mkdir(parents=True, exist_ok=True),
+    p.write_text(t, encoding="utf-8", newline="\n"),
+)
+J = lambda o: json.dumps(o, ensure_ascii=False, indent=1)
+SNBT = lambda o: json.dumps(o, ensure_ascii=False)
+
+# ---------------------------------------------------------------- plugin settings
+ba = S / "plugins/BattleArena"
+sp = S / "plugins/ArenaSpleef"
+
+
+def arena(g):
+    decay = g["game"] == "decay"
+    phase = lambda k: (
+        "run-command{command=function %s:phase/%s_%d;source=console}" % (NS, g["id"], k)
+    )  # tells the data pack
+    return {
+        "name": g["arena"],
+        "mode": "Spleef",
+        "type": "Match",
+        "team-options": {"named-teams": False, "team-size": 1, "team-amount": "2+", "team-selection": "none"},
+        "modules": ["scoreboards"],
+        "lives": {"enabled": False},
+        "victory-conditions": {"teams-alive": {"amount": 1}, "time-limit": {"time-limit": "5m"}},
+        "layer-decay-delay": "10m" if decay else "2m",
+        "layer-decay-time": "1m",
+        "game": "bow_spleef" if decay else g["game"],  # bow_spleef: no floor rule of its own
+        "events": {
+            "on-join": [
+                "store{types=all}",
+                "change-gamemode{gamemode=adventure}",
+                "flight{enabled=false}",
+                "teleport{location=waitroom}",
+            ],
+            # Watching happens on the balcony, in adventure mode, with the same way out as players
+            "on-spectate": [
+                "store{types=all}",
+                "change-gamemode{gamemode=adventure}",
+                "teleport{location=spectator}",
+                "flight{enabled=false}",
+            ],
+            "on-leave": ["clear-effects", "restore{types=all}"],
+            "on-death": [
+                "clear-inventory",
+                "respawn",
+                "delay{ticks=1}",
+                "change-gamemode{gamemode=adventure}",
+                "teleport{location=waitroom}",
+            ],
+        },
+        # Without block-interact, a click with the bed is ignored when the player looks at a near block; adventure mode protects the blocks
+        "options": [
+            "block-break{enabled=false}",
+            "block-place{enabled=false}",
+            "block-drops{enabled=false}",
+            "block-interact{enabled=true}",
+            "item-drops{enabled=false}",
+            "keep-inventory{enabled=true}",
+            "keep-experience{enabled=true}",
+            "damage-entities{option=never}",
+            "damage-players{option=never}",
+        ],
+        "initial-phase": "waiting",
+        "phases": {
+            "waiting": {"allow-join": True, "next-phase": "countdown", "events": {"on-start": [phase(0)]}},
+            "countdown": {
+                "allow-join": True,
+                "allow-spectate": True,
+                "revert-phase": True,
+                "next-phase": "ingame",
+                "countdown-time": "20s",
+                "events": {
+                    "on-start": ["paste-layers", phase(1)],
+                    "on-complete": [
+                        "teleport{location=team_spawn}",
+                        "play-sound{sound=block.note_block.pling;pitch=2;volume=1}",
+                    ],
+                },
+            },
+            "ingame": {
+                "allow-join": False,
+                "allow-spectate": True,
+                "next-phase": "victory",
+                "options": ["block-interact{enabled=true}"],
+                "events": {
+                    "on-start": ["change-gamemode{gamemode=survival}"]
+                    + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
+                    + [phase(2)]
+                },
+            },
+            "victory": {
+                "allow-join": False,
+                "allow-spectate": False,
+                "next-phase": "waiting",
+                "duration": "5s",
+                "events": {
+                    "on-start": [phase(3)],
+                    "on-complete": ["leave"],
+                    "on-victory": [
+                        "send-message{message=<green><bold>Bravo, tu as gagné !</bold></green>}",
+                        "play-sound{sound=entity.player.levelup;pitch=1;volume=1}",
+                    ],
+                    "on-lose": [
+                        "send-message{message=<red>Perdu, bien joué quand même !</red>}",
+                        "play-sound{sound=block.anvil.place;pitch=0;volume=1}",
+                    ],
+                    "on-draw": [
+                        "send-message{message=<yellow>Égalité !</yellow>}",
+                        "play-sound{sound=block.beacon.deactivate;pitch=0;volume=1}",
+                    ],
+                },
+            },
+        },
+    }
+
+
+def bounds(x1, y1, z1, x2, y2, z2):
+    return {"min-x": x1, "min-y": y1, "min-z": z1, "max-x": x2, "max-y": y2, "max-z": z2}
+
+
+def spawns(g):
+    """One spot per player, on the edge of the top floor, facing the middle."""
+    r, n = g["half"] - 2, SLOTS // 4
+    y = max(g["layers"]) + 1
+    out = []
+    for i in range(n):
+        d = -r + round(2 * r * i / n)
+        for x, z, yaw in ((d, -r, 0), (r, d, 90), (-d, r, 180), (-r, -d, -90)):
+            out.append(dict(x=g["x"] + x + 0.5, y=float(y), z=z + 0.5, yaw=float(yaw), pitch=0.0))
+    return out
+
+
+def gmap(g):
+    x, h = g["x"], g["half"]
+    wx, wy, wz = g["wait"]
+    wait = dict(x=wx + 0.5, y=float(wy), z=wz + 0.5, yaw=0.0, pitch=35.0)
+    z0, y1 = g["span"]
+    return {
+        "name": g["map"],
+        "arena": g["arena"],
+        "type": "static",
+        "world": WORLD,
+        "bounds": bounds(x - h - 2, 64, z0, x + h + 2, y1, h + 2),
+        "spawns": {
+            "waitroom": wait,
+            "spectator": dict(wait),
+            "team-spawns": {"Default": {"spawns": spawns(g)}},
+        },
+        "layers": [
+            {"bounds": bounds(x - h, y, -h, x + h, y, h), "block-data": "minecraft:" + g["block"]}
+            for y in g["layers"]
+        ],
+        "death-region": bounds(x - h - 1, 68, -h - 1, x + h + 1, 76, h + 1),
+    }
+
+
+D = lambda o: yaml.safe_dump(o, allow_unicode=True, sort_keys=False, width=1000)
+for g in GAMES:
+    W(sp / f"arenas/{g['id']}.yml", D(arena(g)))
+    W(ba / f"maps/{g['arena'].lower()}/{g['map'].lower()}.yml", D(gmap(g)))
+c = yaml.safe_load(base("BattleArena", "config.yml"))
+c["events"] = {}
+W(ba / "config.yml", D(c))
+c = yaml.safe_load(base("ArenaSpleef", "config.yml"))
+c["shovels"]["classic"] = (
+    "diamond_shovel{display-name=<aqua>Pelle à neige;enchantments=[unbreaking:10,efficiency:5]}"
+)
+W(sp / "config.yml", D(c))
+FR = {
+    "arena-already-in-arena": "<red>Tu es déjà dans une partie !</red>",
+    "arena-arena-with-name": "<red>Cette arène n'existe pas !</red>",
+    "arena-error": "<red>Erreur en rejoignant la partie : {} !</red>",
+    "arena-full": "<red>La partie est pleine !</red>",
+    "arena-joined": "<yellow>Tu as rejoint <gold>{}</gold> !</yellow>",
+    "arena-left": "<yellow>Tu as quitté <gold>{}</gold>.</yellow>",
+    "arena-kicked-player": "<red>Tu as été retiré de la partie !</red>",
+    "arena-no-open-arenas": "<red>Aucune partie ouverte !</red>",
+    "arena-no-open-maps-for-arena": "<red>Aucune carte pour ce jeu !</red>",
+    "arena-not-in-arena": "<red>Tu n'es dans aucune partie !</red>",
+    "arena-not-joinable": "<red>Partie en cours : attends la fin, ou regarde-la !</red>",
+    "arena-not-spectatable": "<red>Impossible de regarder cette partie pour le moment !</red>",
+    "arena-spectate": "<yellow>Tu regardes <gold>{}</gold>.</yellow>",
+    "arena-starts-cancelled": "<red>Départ annulé : il n'y a plus assez de joueurs.</red>",
+    "arena-starts-in": "<yellow>{} commence dans <gold>{}</gold> !</yellow>",
+    "cannot-leave-arena": "<red>Tu ne peux pas sortir de l'arène !</red>",
+    "command-no-permission": "<red>Tu n'as pas le droit d'utiliser cette commande !</red>",
+    "util-second": "seconde",
+    "util-seconds": "secondes",
+    "util-minute": "minute",
+    "util-minutes": "minutes",
+}
+W(ba / "messages.yml", D(FR))  # the plugin adds the others
+GRAD = "<gradient:#ff9ecf:#c77dff><b>%s</b></gradient>"
+nodes = {
+    f"battlearena.command.{g['arena'].lower()}.{n}": {"description": f"{g['name']}: {n}", "default": True}
+    for g in GAMES
+    for n in ("join", "join.map", "leave", "spectate")
+}
+nodes["minijeux.jamais"] = {"description": "Never granted: lets a menu act without opening", "default": False}
+W(S / "permissions.yml", D(nodes))
+
+# ---------------------------------------------------------------- data pack: menus and map
+pack = S / "world/datapacks/minecontrol-minijeux"
+if pack.exists():
+    shutil.rmtree(pack)
+W(
+    pack / "pack.mcmeta",
+    J(
+        {
+            "pack": {
+                "description": "Lobby des mini-jeux (MineControl)",
+                "min_format": [101, 0],
+                "max_format": [101, 1],
+            }
+        }
+    ),
+)
+
+# Second world, so that the hub plugin protects only the hub
+W(
+    pack / f"data/{NS}/dimension/arenes.json",
+    J(
+        {
+            "type": "minecraft:overworld",
+            "generator": {
+                "type": "minecraft:flat",
+                "settings": {
+                    "biome": "minecraft:the_void",
+                    "layers": [{"block": "minecraft:air", "height": 1}],
+                    "structure_overrides": [],
+                },
+            },
+        }
+    ),
+)
+W(
+    pack / f"data/{NS}/advancement/quitter.json",
+    J(
+        {
+            "criteria": {
+                "clic": {
+                    "trigger": "minecraft:using_item",
+                    "conditions": {"item": {"predicates": {"minecraft:custom_data": {"mj": "quitter"}}}},
+                }
+            },
+            "rewards": {"function": f"{NS}:quitter"},
+        }
+    ),
+)
+fn = pack / f"data/{NS}/function"
+# The way out: no window. A right click starts a 3 second countdown, another one cancels it.
+# The trigger fires on every tick while the button is held, so only a click after a pause counts.
+bar = lambda *t: "title @s actionbar " + SNBT(list(t))
+W(
+    fn / "quitter.mcfunction",
+    "\n".join(
+        [
+            f"advancement revoke @s only {NS}:quitter",
+            "execute store result score #now mj_clic run time query gametime",
+            "scoreboard players operation #ecart mj_clic = #now mj_clic",
+            "scoreboard players operation #ecart mj_clic -= @s mj_clic",
+            "scoreboard players operation @s mj_clic = #now mj_clic",
+            f"execute unless score #ecart mj_clic matches 0..5 run function {NS}:retour/clic",
+        ]
+    )
+    + "\n",
+)
+W(
+    fn / "retour/clic.mcfunction",
+    f"execute if score @s mj_retour matches 1.. run return run function {NS}:retour/annule\nscoreboard players set @s mj_retour 61\n",
+)
+W(
+    fn / "retour/annule.mcfunction",
+    "\n".join(
+        [
+            "scoreboard players reset @s mj_retour",
+            bar({"text": "✖ ", "color": "red"}, {"text": SC("retour annulé"), "color": "gray"}),
+            "playsound block.note_block.bass master @s ~ ~ ~ 0.7 0.8",
+        ]
+    )
+    + "\n",
+)
+L = ["scoreboard players remove @s mj_retour 1"]
+for t, n in ((60, 3), (40, 2), (20, 1)):
+    L += [
+        f"execute if score @s mj_retour matches {t} run "
+        + bar(
+            {"text": SC("retour au hub dans") + " ", "color": "white"},
+            {"text": str(n), "color": "#ff9ecf", "bold": True},
+            {"text": "   " + SC("reclique pour annuler"), "color": "gray", "bold": False},
+        ),
+        f"execute if score @s mj_retour matches {t} run playsound block.note_block.hat master @s ~ ~ ~ 0.8 1.4",
+    ]
+L += [
+    'execute if score @s mj_retour matches ..0 run title @s actionbar ""',
+    f'execute if score @s mj_retour matches ..0 run function {NS}:menu {{menu:"mj_quitter"}}',
+    "execute if score @s mj_retour matches ..0 run scoreboard players reset @s mj_retour",
+]
+W(fn / "retour/tick.mcfunction", "\n".join(L) + "\n")
+
+SOLIDLESS = (
+    "lantern",
+    "iron_chain",
+    "bamboo",
+    "firefly",
+    "light[",
+    "lily_pad",
+    "pink_carpet",
+    "lightning_rod",
+    "water",
+    "lava",
+    "pink_petals",
+    "short_grass",
+    "allium",
+    "lily",
+    "azure",
+    "end_rod",
+    "barrier",
+)
+FULL = set(json.load((HERE / "solid.json").open()))  # blocks that fill their whole cube
+LATE = (
+    "lantern",
+    "candle",
+    "carpet",
+    "petals",
+    "tulip",
+    "allium",
+    "bluet",
+    "lily",
+    "short_grass",
+    "fern",
+    "firefly",
+    "bush",
+    "azalea",
+    "banner",
+    "vines",
+    "hanging_roots",
+    "cluster",
+    "rod",
+    "pot",
+    "bell",
+    "water",
+    "lava",
+    "light[",
+)
+
+
+def commands(B, base):
+    """Few fill commands: hidden blocks get one material, then equal blocks are merged into boxes."""
+    clear = lambda b: b.split("[")[0].split("{")[0] not in FULL
+    hid = lambda x, y, z: all(
+        (n in B and not clear(B[n]))
+        for n in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1))
+    )
+    C = {k: (base if not clear(b) and hid(*k) else b) for k, b in B.items()}
+    done = set()
+    out = ([], [], [], [])
+    for k in sorted(C, key=lambda k: (k[1], k[2], k[0])):
+        if k in done:
+            continue
+        x, y, z = k
+        b = C[k]
+        same = lambda c: C.get(c) == b and c not in done
+        x2 = x
+        while same((x2 + 1, y, z)) and x2 - x < 60:
+            x2 += 1
+        z2 = z
+        while z2 - z < 60 and all(same((i, y, z2 + 1)) for i in range(x, x2 + 1)):
+            z2 += 1
+        y2 = y
+        while y2 - y < 7 and all(same((i, y2 + 1, j)) for i in range(x, x2 + 1) for j in range(z, z2 + 1)):
+            y2 += 1
+        done.update((i, m, j) for i in range(x, x2 + 1) for m in range(y, y2 + 1) for j in range(z, z2 + 1))
+        n = b.split("[")[0]
+        w = (
+            0
+            if n in FULL
+            else 3
+            if "vines" in n or n == "amethyst_cluster" and "down" in b
+            else 2
+            if any(q in b for q in LATE) or n in ("bamboo",)
+            else 1
+        )
+        out[w].append(
+            f"setblock {x} {y} {z} {b}"
+            if (x, y, z) == (x2, y2, z2)
+            else f"fill {x} {y} {z} {x2} {y2} {z2} {b}"
+        )
+    out[3].sort(key=lambda c: -int(c.split()[2]))  # vines hang from the block above
+    return out[0] + out[1] + out[2] + out[3]
+
+
+parts = []
+stats = {}
+
+
+def emit(name, L, dim):
+    stats[name] = len(L)
+    for i in range(0, len(L), 4000):
+        n = f"pose/{name}_{i // 4000}"
+        W(fn / f"{n}.mcfunction", "\n".join(L[i : i + 4000]) + "\n")
+        parts.append((n, dim))
+
+
+emit("hub", commands(HUB, "stone"), "minecraft:overworld")
+for g in GAMES:
+    emit(g["id"], commands(ARENAS[g["id"]], g["rock"][0][0]), DIM)
+FRAGILE = (
+    "candle",
+    "red_carpet",
+    "purple_carpet",
+    "yellow_carpet",
+    "moss_carpet",
+    "lime_carpet",
+    "cave_vines",
+    "hanging_roots",
+    "amethyst_cluster",
+    "potted",
+    "flower_pot",
+    "decorated_pot",
+    "bell",
+    "red_wall_banner",
+    "pink_tulip",
+    "white_tulip",
+    "fern",
+    "azalea",
+    "flowering_azalea",
+    "campfire",
+    "lantern",
+    "iron_chain",
+    "bamboo",
+    "lily_pad",
+    "pink_carpet",
+    "pink_petals",
+    "lightning_rod",
+    "short_grass",
+    "allium",
+    "lily",
+    "azure",
+    "firefly",
+    "dark_oak_fence",
+    "mangrove_fence",
+    "andesite_wall",
+)
+
+
+def verify(B, dim):
+    return [
+        f"execute in {dim} unless block {x} {y} {z} {b} run say MANQUE {x} {y} {z} {b}"
+        for (x, y, z), b in sorted(B.items())
+        if b.startswith(FRAGILE)
+    ]
+
+
+V = verify(HUB, "minecraft:overworld")
+STEP = 1
+W(fn / "verif.mcfunction", "\n".join(V + [f"say VERIF {len(V)} blocs"]) + "\n")
+T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
+deco = ["kill @e[tag=mj_deco]", "kill @e[type=armor_stand]", "kill @e[type=item]", "clear @a lantern"]
+TXT = lambda x, y, z, size, text, tags="mj_deco": (
+    f"summon text_display {x} {y} {z} "
+    + "{Tags:["
+    + tags
+    + "],billboard:vertical,background:0,shadow:1b,view_range:2f,brightness:{sky:15,block:15},"
+    + T % (size, size, size)
+    + ",text:"
+    + SNBT(text)
+    + "}"
+)
+for (x, z), g in zip(SPOTS, GAMES):
+    deco += [
+        f"summon item_display {x + 0.5} {G + 2.9} {z + 0.5} "
+        + '{Tags:[mj_deco,mj_spin],teleport_duration:2,item:{id:"minecraft:'
+        + g["icon"]
+        + '",count:1},'
+        + T % (1.5, 1.5, 1.5)
+        + "}",
+        f"summon interaction {x + 0.5} {G + 1} {z + 0.5} "
+        + "{Tags:[mj_deco,mj_"
+        + g["id"]
+        + "],width:3.2f,height:4f,response:1b}",
+        TXT(
+            x + 0.5,
+            G + 10.6,
+            z + 0.5,
+            3,
+            [{"text": SC(g["name"]), "color": g["color"], "bold": True}],
+            "mj_deco,mj_titre_" + g["id"],
+        ),
+    ]
+for x, z, _ in SPOTS7:
+    if (x, z) not in SPOTS:
+        deco.append(
+            TXT(x + 0.5, G + 10.4, z + 0.5, 2.2, [{"text": SC("bientôt"), "color": "gray", "bold": True}])
+        )
+deco += [
+    TXT(
+        0.5,
+        G + 15.5,
+        -21.5,
+        4.5,
+        [
+            {"text": "✿ " + SC("mini-jeux") + " ✿\n", "bold": True, "color": "#ff9ecf"},
+            {"text": SC("ouvre ta boussole"), "color": "white", "bold": False},
+        ],
+    )
+]
+
+
+# characters: still, silent, cannot be hurt
+def npc(x, y, z, yaw, name, sub, col, item):
+    a = lambda p, extra="": (
+        f'{p}:{{id:"minecraft:{item[p]}",count:1'
+        + (f',components:{{"minecraft:dyed_color":{col}}}' if item[p].startswith("leather") else "")
+        + "}"
+    )
+    return (
+        f"summon mannequin {x} {y} {z} "
+        + "{Tags:[mj_deco],immovable:1b,Invulnerable:1b,Silent:1b,NoGravity:1b,Rotation:[%sf,0f],CustomName:%s,CustomNameVisible:1b,description:%s,equipment:{%s}}"
+        % (
+            yaw,
+            SNBT({"text": name, "color": "#ff9ecf", "bold": True}),
+            SNBT({"text": sub, "color": "gray"}),
+            ",".join(a(p) for p in item),
+        )
+    )
+
+
+from pagoda import F0, PITCH
+
+px, pz = PAG
+deco += [
+    npc(
+        px + 4.5,
+        F0 + 1,
+        pz + 12.5,
+        -20,
+        "Gardien",
+        "Bienvenue à la pagode",
+        9180224,
+        {
+            "chest": "leather_chestplate",
+            "legs": "leather_leggings",
+            "feet": "leather_boots",
+            "head": "iron_helmet",
+            "mainhand": "iron_spear",
+        },
+    ),
+    npc(
+        TEA[0] + 3.5,
+        G + 2,
+        TEA[1] + 2.5,
+        90,
+        "Marchande",
+        "Maison de thé",
+        15961002,
+        {
+            "chest": "leather_chestplate",
+            "legs": "leather_leggings",
+            "feet": "leather_boots",
+            "mainhand": "flower_pot",
+        },
+    ),
+    npc(
+        px + 2.5,
+        F0 + 3 * PITCH + 1,
+        pz - 3.5,
+        0,
+        "Maître du dojo",
+        "Le dernier debout gagne",
+        1908001,
+        {
+            "chest": "leather_chestplate",
+            "legs": "leather_leggings",
+            "feet": "leather_boots",
+            "mainhand": "iron_sword",
+        },
+    ),
+]
+for z, k in ((-1, "iron"), (2, "golden")):
+    deco.append(
+        f"summon armor_stand {px + 6.5} {F0 + 3 * PITCH + 1} {pz + z + 0.5 - 0.5} "
+        + "{Tags:[mj_deco],Rotation:[90f,0f],Marker:1b,Invulnerable:1b,NoGravity:1b,DisabledSlots:4144959,equipment:{%s}}"
+        % ",".join(
+            f'{p}:{{id:"minecraft:{k}_{n}",count:1}}'
+            for p, n in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
+        )
+    )
+deco += [
+    TXT(
+        px - 3.5,
+        F0 + 2 * PITCH + 5.2,
+        pz + 6.8 - 0.0,
+        0.8,
+        [
+            {"text": SC("classements") + "\n", "color": "#ffd166", "bold": True},
+            {"text": SC("bientôt ici"), "color": "gray", "bold": False},
+        ],
+    ).replace("billboard:vertical", "billboard:fixed,Rotation:[180f,0f]")
+]
+# secrets: a place to step in, counted once per player
+SECRETS = {
+    "sanctuaire": (px + 2, F0 + 4 * PITCH + 1, pz, "Le petit sanctuaire"),
+    "cascade": (-77, G + 8, 2, "La source cachée"),
+    "bambous": (-47, G + 1, 17, "La clairière aux bambous"),
+    "cloche": (-66, G + 5, 46, "La cloche du soir"),
+}
+for k, (x, y, z, t) in SECRETS.items():
+    W(
+        pack / f"data/{NS}/advancement/secret/{k}.json",
+        J(
+            {
+                "criteria": {
+                    "ici": {
+                        "trigger": "minecraft:location",
+                        "conditions": {
+                            "player": [
+                                {
+                                    "condition": "minecraft:entity_properties",
+                                    "entity": "this",
+                                    "predicate": {
+                                        "location": {
+                                            "dimension": "minecraft:overworld",
+                                            "position": {
+                                                "x": {"min": x - 2, "max": x + 3},
+                                                "y": {"min": y - 1, "max": y + 3},
+                                                "z": {"min": z - 2, "max": z + 3},
+                                            },
+                                        }
+                                    },
+                                }
+                            ]
+                        },
+                    }
+                },
+                "rewards": {"function": f"{NS}:secret/{k}"},
+            }
+        ),
+    )
+    W(
+        fn / f"secret/{k}.mcfunction",
+        "\n".join(
+            [
+                "scoreboard players add @s mj_secret 1",
+                "title @s times 5 50 10",
+                "title @s subtitle " + SNBT({"text": t, "color": "white"}),
+                "title @s title " + SNBT({"text": SC("secret trouvé"), "color": "#ffd166", "bold": True}),
+                "tellraw @s "
+                + SNBT(
+                    [
+                        {"text": "✿ ", "color": "#ff9ecf"},
+                        {"text": t + " ", "color": "white"},
+                        {"score": {"name": "@s", "objective": "mj_secret"}, "color": "#ffd166"},
+                        {"text": f" sur {len(SECRETS)}", "color": "gray"},
+                    ]
+                ),
+                "playsound entity.player.levelup master @s ~ ~ ~ 0.7 1.4",
+                "execute at @s run particle cherry_leaves ~ ~2 ~ 1 1 1 0 40",
+            ]
+        )
+        + "\n",
+    )
+W(fn / "deco.mcfunction", "\n".join(deco) + "\n")
+RULES = {
+    "advance_time": "false",
+    "advance_weather": "false",
+    "spawn_mobs": "false",
+    "fall_damage": "false",
+    "respawn_radius": "0",
+    "block_drops": "false",
+    "show_advancement_messages": "false",
+    "show_death_messages": "false",
+    "random_tick_speed": "0",
+    "locator_bar": "false",
+    "tnt_explodes": "false",
+    "spawn_wandering_traders": "false",
+    "spawn_phantoms": "false",
+    "fire_spread_radius_around_player": "0",
+}
+load = (
+    [f"execute in {d} run gamerule {k} {v}" for d in ("minecraft:overworld", DIM) for k, v in RULES.items()]
+    + ["forceload add -100 -105 90 65"]
+    + [f"execute in {DIM} run forceload add {g['x'] - 40} -40 {g['x'] + 40} 40" for g in GAMES]
+)
+load += [
+    "time set 13000",
+    "weather clear",
+    "setworldspawn 0 101 9 180 0",
+    f"schedule function {NS}:pose 100t",
+]
+W(fn / "construire.mcfunction", "\n".join(load) + "\n")
+# One slice every few ticks: the game stops a chain at 65536 commands
+for i, (n, d) in enumerate(parts):
+    W(
+        fn / f"etape/{i}.mcfunction",
+        f"execute in {d} run function {NS}:{n}\nschedule function {NS}:"
+        + (f"etape/{i + 1}" if i + 1 < len(parts) else "fini")
+        + " 3t\n",
+    )
+W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
+W(
+    fn / "fini.mcfunction",
+    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+)
+BED = 'paper[item_model="minecraft:red_bed",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
+OUT = 'paper[custom_data~{mj:"quitter"}]'
+tick = [
+    "# Hub: bring back who falls, turn the icons, open the game window",
+    f"execute in minecraft:overworld as @a[x=-150,y=-64,z=-150,dx=300,dy=140,dz=300] run tp @s {SPAWN} 180 0",
+    "execute as @e[type=item_display,tag=mj_spin] at @s run tp @s ~ ~ ~ ~3 ~",
+]
+for g in GAMES:
+    e = f"@e[type=interaction,tag=mj_{g['id']}]"
+    go = f'run function {NS}:menu {{menu:"mj_{g["id"]}"}}'
+    tick += [
+        f"execute as {e} if data entity @s interaction on target {go}",
+        f"execute as {e} if data entity @s attack on attacker {go}",
+        f"execute as {e} if data entity @s interaction run data remove entity @s interaction",
+        f"execute as {e} if data entity @s attack run data remove entity @s attack",
+    ]
+W(fn / "menu.mcfunction", "$zmenu open $(menu) @s false\n")
+tnt = next(g for g in GAMES if g["game"] == "decay")
+X, H2 = tnt["x"], tnt["half"]
+BOX = f"x={X - H2 - 1},y=77,z={-H2 - 1},dx={2 * H2 + 2},dy=40,dz={2 * H2 + 2}"
+tick += [
+    "# TNT Run: the block under the feet lights up, then goes",
+    f"execute in {DIM} as @a[{BOX},gamemode=survival] at @s run function {NS}:tnt/joueur",
+    "scoreboard players reset @a[gamemode=!survival] mj_depart",
+    "execute as @e[type=marker,tag=mj_tnt] at @s run function minijeux:tnt/bloc",
+]
+say = lambda t, c, p: [
+    "title @s times 0 25 5",
+    'title @s subtitle ""',
+    f'title @s title {{text:"{t}",color:"{c}",bold:true}}',
+    f"playsound block.note_block.pling master @s ~ ~ ~ 1 {p}",
+]
+L = ["scoreboard players add @s mj_depart 1"]
+for n, (t, c, p) in {
+    1: ("3", "red", "0.8"),
+    20: ("2", "gold", "0.8"),
+    40: ("1", "yellow", "0.8"),
+    60: ("COURS !", "green", "1.6"),
+}.items():
+    L += [f"execute if score @s mj_depart matches {n} run {x}" for x in say(t, c, p)]
+L += [f"execute if score @s mj_depart matches 60.. positioned ~ ~-0.3 ~ run function {NS}:tnt/sol"]
+W(fn / "tnt/joueur.mcfunction", "\n".join(L) + "\n")
+near = [(0, 0), (0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3), (0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)]
+p = lambda a, b: f"~{a or ''} ~ ~{b or ''}"
+W(
+    fn / "tnt/sol.mcfunction",
+    "# The block under the middle of the player; at an edge, the one holding them\n"
+    + "\n".join(
+        [
+            f"execute positioned {p(a, b)} unless block ~ ~ ~ air run return run function {NS}:tnt/touche"
+            for a, b in near
+        ]
+    )
+    + "\n",
+)
+W(
+    fn / "tnt/touche.mcfunction",
+    f"execute if block ~ ~ ~ tnt align xyz positioned ~.5 ~.5 ~.5 run function {NS}:tnt/allume\n",
+)
+W(
+    fn / "tnt/allume.mcfunction",
+    "setblock ~ ~ ~ shroomlight\nsummon marker ~ ~ ~ {Tags:[mj_tnt]}\nplaysound block.note_block.hat block @a[distance=..12] ~ ~ ~ 0.4 1.6\n",
+)
+W(
+    fn / "tnt/bloc.mcfunction",
+    "scoreboard players add @s mj_depart 1\nexecute if score @s mj_depart matches 7.. if block ~ ~ ~ shroomlight run particle flame ~ ~ ~ 0.3 0.3 0.3 0.02 6\nexecute if score @s mj_depart matches 7.. if block ~ ~ ~ shroomlight run setblock ~ ~ ~ air\nexecute if score @s mj_depart matches 7.. run kill @s\n",
+)
+tick += ["# Arenas: a way out in the last slot, and respawn on the balcony"]
+tick += [
+    f"execute in {DIM} as @a[distance=0..] unless items entity @s hotbar.8 {OUT} run item replace entity @s hotbar.8 with {BED}"
+]
+for g in GAMES:
+    x, y, z = g["wait"]
+    tick += [
+        f"execute in {DIM} as @a[x={x - 60},y=-64,z=-60,dx=120,dy=380,dz=120,tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
+    ]
+    W(
+        fn / f"entre/{g['id']}.mcfunction",
+        "\n".join(
+            [f"tag @s remove mj_{o['id']}" for o in GAMES]
+            + [f"tag @s add mj_{g['id']}", f"spawnpoint @s {x} {y} {z} 0 35"]
+        )
+        + "\n",
+    )
+    tick += [f"execute in minecraft:overworld as @a[distance=0..,tag=mj_{g['id']}] run function {NS}:sort"]
+W(
+    fn / "sort.mcfunction",
+    "\n".join(
+        [f"tag @s remove mj_{g['id']}" for g in GAMES]
+        + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
+    )
+    + "\n",
+)
+tick += [
+    "# Going back to the hub",
+    f"execute as @a[scores={{mj_retour=1..}}] at @s run function {NS}:retour/tick",
+]
+tick += [
+    "# Bars and player counts, once a second",
+    "scoreboard players add #t mj_n 1",
+    f"execute if score #t mj_n matches 20.. run function {NS}:seconde",
+]
+charge = [
+    "scoreboard objectives add mj_depart dummy",
+    "scoreboard objectives add mj_secret dummy",
+    "scoreboard objectives add mj_clic dummy",
+    "scoreboard objectives add mj_retour dummy",
+    "scoreboard objectives add mj_n dummy",
+]
+# Pills at the top of the screen (hud.py): line 1 says where you are, line 2 is live. No side board.
+import hud
+from hud import pill, raw, row, seg
+
+ST = f"{NS}:hud"
+GR = "#c9cfdb"
+NEED = {"tnt_run": ("tnt", "#ff6b5e"), "spleef": ("neige", "#7fe3ff")}
+
+
+def newbar(b, name=None):
+    return [
+        f'bossbar add {b} ""',
+        f"bossbar set {b} color white",
+        f"bossbar set {b} max 1",
+        f"bossbar set {b} value 0",
+    ] + ([f"bossbar set {b} name " + SNBT(name)] if name else [])
+
+
+LOOK = [
+    f"data modify storage {ST} n set value " + SNBT([hud.join(str(i)) for i in range(100)]),
+    f"data modify storage {ST} z set value " + SNBT([hud.join(f"{i:02d}") for i in range(100)]),
+]
+charge += [
+    f"execute unless score #carte mj_n matches {MAP} run schedule function {NS}:construire 40t"
+]  # first start: draw the map
+charge += [
+    f"bossbar remove {NS}:{k}" for k in ("hub", *[g["id"] for g in GAMES])
+]  # bars of the older versions
+charge += LOOK + ["scoreboard players set #60 mj_n 60"]
+W(fn / "hud/lit.mcfunction", f"$data modify storage {ST} t.$(vers) set from storage {ST} $(table)[$(i)]\n")
+
+
+def put(score, to, table="n"):  # a score becomes ready-made digits
+    return [
+        f"execute store result storage {ST} a.i int 1 run scoreboard players get {score} mj_n",
+        f'data modify storage {ST} a merge value {{vers:"{to}",table:"{table}"}}',
+        f"function {NS}:hud/lit with storage {ST} a",
+    ]
+
+
+sec = [
+    "scoreboard players set #t mj_n 0",
+    *[
+        f"execute in minecraft:overworld run bossbar set {NS}:hub_{k} players @a[distance=0..]"
+        for k in (1, 2)
+    ],
+    "execute store result score #tous mj_n if entity @a",
+    *put("#tous", "tous"),
+]
+charge += newbar(f"{NS}:hub_1") + newbar(f"{NS}:hub_2")
+hubrow = []
+for g in GAMES:
+    i = g["id"]
+    b = f"{NS}:{i}"
+    ic, col = NEED[i]
+    sc = lambda n: {"score": {"name": n, "objective": "mj_n"}, "color": "white", "bold": True}
+    charge += newbar(
+        b + "_1", row(pill(ic, seg(g["name"], col)), pill("carte", seg(g["map"], "#8fe08f")))
+    ) + newbar(b + "_2")
+    hubrow.append(pill(ic, seg(g["name"] + " ", col), raw(f"$({i})", "white")))
+    # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
+    for k, t in ((0, 0), (1, 21), (2, 300), (3, 6)):
+        W(
+            fn / f"phase/{i}_{k}.mcfunction",
+            f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
+            + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else ""),
+        )
+    sec += [
+        f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
+        f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},gamemode=survival]",
+        f"execute if score #{i}_s mj_n matches 1.. run scoreboard players remove #{i}_s mj_n 1",
+        f"execute unless score #{i} mj_n matches 1.. run function {NS}:phase/{i}_0",
+        f"execute unless score #{i}_p mj_n matches 0..3 run function {NS}:phase/{i}_0",
+        f"execute if score #{i}_p mj_n matches 3 if score #{i}_s mj_n matches 0 run function {NS}:phase/{i}_0",
+        f"execute if score #{i}_p mj_n matches 2 run scoreboard players operation #{i}_d mj_n > #{i}_vie mj_n",
+        f"scoreboard players operation #m mj_n = #{i}_s mj_n",
+        "scoreboard players operation #m mj_n /= #60 mj_n",
+        f"scoreboard players operation #s mj_n = #{i}_s mj_n",
+        "scoreboard players operation #s mj_n %= #60 mj_n",
+        *put(f"#{i}", i),
+        *put(f"#{i}_vie", "v"),
+        *put(f"#{i}_d", "d"),
+        *put("#m", "m"),
+        *put("#s", "s", "z"),
+        *put("#s", "s1"),
+        *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
+        *[
+            f"execute if score #{i}_p mj_n matches {k} run function {NS}:hud/{i}_{k} with storage {ST} t"
+            for k in range(4)
+        ],
+        f"data modify entity @e[type=text_display,tag=mj_titre_{i},limit=1] text set value "
+        + SNBT(
+            [
+                {"text": SC(g["name"]) + "\n", "color": g["color"], "bold": True},
+                {"text": "● ", "color": "green", "bold": False},
+                sc(f"#{i}"),
+                {"text": " " + SC("joueurs"), "color": "gray", "bold": False},
+            ]
+        ),
+    ]
+    many = pill("gens", raw(f"$({i})", "white"), seg(f"/{SLOTS} joueurs", GR))
+    for k, r in enumerate(
+        (
+            row(many, pill("sablier", seg("En attente", GR))),
+            row(many, pill("sablier", seg("Départ dans ", GR), raw("$(s1)", "#ffd65c"))),
+            row(
+                pill("coeur", raw("$(v)", "#ff8a8a"), seg("/", GR), raw("$(d)", GR), seg(" en vie", GR)),
+                pill("horloge", raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c")),
+            ),
+            row(pill("coupe", seg("Partie finie", "#ffd65c"))),
+        )
+    ):
+        t = SNBT(r)
+        W(fn / f"hud/{i}_{k}.mcfunction", ("$" if "$(" in t else "") + f"bossbar set {b}_2 name {t}\n")
+W(
+    fn / "hud/hub.mcfunction",
+    f"$bossbar set {NS}:hub_1 name "
+    + SNBT(
+        row(
+            pill("fleur", seg("Mini-jeux", "#ff9ecf")),
+            pill("gens", raw("$(tous)", "white"), seg(" en ligne", GR)),
+        )
+    )
+    + f"\n$bossbar set {NS}:hub_2 name "
+    + SNBT(row(*hubrow))
+    + "\n",
+)
+sec.append(f"function {NS}:hud/hub with storage {ST} t")
+mist = [RP[i] for i in range(12, len(RP) - 10, 22)] + [(POOL[0] + 4, POOL[1] + 4), (POOL[0] - 4, POOL[1])]
+for x, z in mist:
+    sec.append(
+        f"execute in minecraft:overworld positioned {x:.1f} {G + 1.3} {z:.1f} if entity @a[distance=..40] run particle white_ash ~ ~ ~ 3 0.4 3 0 10 normal"
+    )
+sec += [
+    "scoreboard players add #son mj_n 1",
+    f"execute if score #son mj_n matches 9.. run function {NS}:sons",
+]
+snd = lambda x, y, z, n, v, p, d=24: (
+    f"execute in minecraft:overworld positioned {x} {y} {z} run playsound {n} ambient @a[distance=..{d}] ~ ~ ~ {v} {p}"
+)
+W(
+    fn / "sons.mcfunction",
+    "\n".join(
+        [
+            "scoreboard players set #son mj_n 0",
+            snd(POOL[0], G + 8, POOL[1], "block.amethyst_block.chime", 0.5, 0.7),
+            snd(9, G + 1, 29, "block.water.ambient", 0.25, 1),
+            snd(-80, G + 8, 2, "block.water.ambient", 0.4, 1),
+            snd(-46, G + 6, 12, "block.cherry_leaves.step", 0.5, 0.8),
+            snd(-66, G + 9, 46, "block.bell.use", 0.08, 0.7, 30),
+        ]
+    )
+    + "\n",
+)
+W(fn / "charge.mcfunction", "\n".join(charge) + "\n")
+W(fn / "seconde.mcfunction", "\n".join(sec) + "\n")
+W(pack / "data/minecraft/tags/function/load.json", J({"values": [f"{NS}:charge"]}))
+W(fn / "tick.mcfunction", "\n".join(tick) + "\n")
+W(pack / "data/minecraft/tags/function/tick.json", J({"values": [f"{NS}:tick"]}))
+
+# ---------------------------------------------------------------- hub plugin: compass, menu, board
+ak = S / "plugins/Akropolis"
+A = lambda n: yaml.safe_load(base("Akropolis", n))
+c = A("config.yml")
+c["disabled-worlds"] = {"invert": True, "worlds": ["world"]}  # active in the hub only
+for k in ("anti_wdl", "announcements", "anti_swear", "fight_mode", "groups", "launchpad"):
+    c[k]["enabled"] = False
+TITLE = GRAD % ("✿ " + SC("mini-jeux") + " ✿")
+c["scoreboard"]["enabled"] = False  # the pills replace it
+c["tablist"].update(
+    header=["", TITLE, "<dark_gray>" + "─" * 24],
+    footer=[
+        "<dark_gray>" + "─" * 24,
+        "<gray>"
+        + SC("en ligne")
+        + " <white><online>  <dark_gray>•  <gray>"
+        + SC("ping")
+        + " <white><ping> ms",
+        "",
+    ],
+)
+c["world_settings"]["disable_mob_spawning"] = False  # the game rule already stops mobs; characters need it
+c["double_jump"].update(cooldown=1, launch_power=1.1)
+c["join_leave_messages"].update(
+    join_message="<dark_gray>[<green>+<dark_gray>] <white><player>",
+    quit_message="<dark_gray>[<red>-<dark_gray>] <white><player>",
+)
+c["join_events"] = [
+    "[GAMEMODE] adventure",
+    f"[TITLE] {TITLE};<white>" + SC("ouvre ta boussole pour choisir un jeu") + ";1;3;1",
+    "[SOUND] ENTITY_PLAYER_LEVELUP",
+]
+c["join_settings"]["firework"]["enabled"] = False
+c["join_settings"]["clear_inventory"] = True
+c["custom_join_items"]["items"] = {
+    "boussole": {
+        "material": "COMPASS",
+        "amount": 1,
+        "slot": 4,
+        "glow": True,
+        "cooldown": 0,
+        "display_name": "<light_purple><b>Choisir un jeu</b> <gray>(clic droit)",
+        "lore": ["<gray>Ouvre le menu des mini-jeux"],
+        "actions": ["[MENU] jeux", "[SOUND] UI_BUTTON_CLICK"],
+    }
+}
+h = c["player_hider"]
+h["not_hidden"].update(
+    display_name="<gray>Joueurs : <green>visibles <gray>(clic droit)",
+    lore=["<gray>Clique pour cacher les autres"],
+)
+h["hidden"].update(
+    display_name="<gray>Joueurs : <red>cachés <gray>(clic droit)", lore=["<gray>Clique pour les revoir"]
+)
+W(ak / "config.yml", D(c))
+
+
+def slots(n):
+    """Centred columns on the middle row of a 45 slot chest."""
+    return {1: [4], 2: [3, 5], 3: [2, 4, 6], 4: [1, 3, 5, 7], 5: [0, 2, 4, 6, 8]}.get(
+        n, list(range(min(n, 9)))
+    )
+
+
+items = {}
+for col, g in zip(slots(len(GAMES)), GAMES):
+    a = g["arena"].lower()
+    items[g["id"]] = {
+        "material": g["icon"].upper(),
+        "amount": 1,
+        "slot": 18 + col,
+        "glow": True,
+        "display_name": f"<{g['hexa']}><b>{g['name']}</b>",
+        "item_flags": ["HIDE_ATTRIBUTES"],
+        "lore": [""]
+        + ["<gray>" + r for r in g["rules"]]
+        + ["", "<white>2 à 20 joueurs", "", "<green>Clique pour jouer"],
+        "actions": ["[CLOSE]", f"[COMMAND] {a} join"],
+    }
+    items[g["id"] + "_voir"] = {
+        "material": "ENDER_EYE",
+        "amount": 1,
+        "slot": 27 + col,
+        "display_name": "<yellow>Regarder",
+        "lore": [f"<gray>Voir la partie de {g['name']} en cours"],
+        "actions": ["[CLOSE]", f"[COMMAND] {a} spectate"],
+    }
+used = {i["slot"] for i in items.values()}
+edge = [s for s in range(45) if s // 9 in (0, 4) or s % 9 in (0, 8)]
+items["bord"] = {
+    "material": "PURPLE_STAINED_GLASS_PANE",
+    "display_name": " ",
+    "slots": [str(s) for s in edge if s not in used],
+}
+items["fond"] = {"material": "BLACK_STAINED_GLASS_PANE", "display_name": " ", "slot": -1}
+W(
+    ak / "menus/jeux.yml",
+    D(
+        {
+            "slots": 45,
+            "title": "<dark_purple><b>✿ " + SC("choisis ton jeu") + " ✿",
+            "refresh": {"enabled": False, "rate": 40},
+            "items": items,
+        }
+    ),
+)
+W(
+    ak / "data.yml",
+    D({"chat_locked": False})
+    + "spawn:\n  ==: org.bukkit.Location\n  world: world\n  x: 0.5\n  y: 101.0\n  z: 9.5\n  pitch: 0.0\n  yaw: 180.0\n",
+)
+c = A("commands.yml")
+c["custom_commands"] = {"jeux": {"aliases": ["menu"], "actions": ["[MENU] jeux"]}}
+W(ak / "commands.yml", D(c))
+m = base("Akropolis", "messages.yml")
+for x, y in {
+    "<gold><b>Akropolis <reset><dark_gray>||": "<light_purple><b>Mini-jeux <reset><dark_gray>|",
+    "You are forbidden to use this.": "Tu n'as pas le droit de faire ça.",
+    "You must wait <yellow><time>s <red>before doing this again!": "Attends encore <yellow><time>s<red>.",
+    "Player visibility disabled.": "Joueurs cachés.",
+    "Player visibility enabled.": "Joueurs visibles.",
+}.items():
+    assert x in m, x
+    m = m.replace(x, y)
+W(ak / "messages.yml", m)
+z = S / "plugins/zMenu"
+c = yaml.safe_load(base("zMenu", "config.yml"))
+c.update(
+    {
+        "generate-default-file": False,
+        "enable-information-message": False,
+        "skip-update-check": True,
+        "enable-player-open-inventory-logs": False,
+    }
+)
+W(z / "config.yml", D(c))
+for g in GAMES:
+    a = g["arena"].lower()
+    X = g["hexa"]
+    pane = g["glass"].upper() + "_PANE"
+    btn = lambda slots, mat, name, lore, cmds, **k: {
+        "slots": slots,
+        "item": {"material": mat, "name": name, "lore": lore, **k},
+        "sound": "UI_BUTTON_CLICK",
+        "actions": [{"type": "close"}] + ([{"type": "player_command", "commands": cmds}] if cmds else []),
+    }
+    it = {
+        "bord": {
+            "slots": ["0-3", "5-9", "17-18", "26-27", "35-39", "41-44"],
+            "item": {"material": pane, "name": " "},
+        },
+        "fond": {
+            "slots": ["10-16", "19", "21", "23", "25", "28-34"],
+            "item": {"material": "BLACK_STAINED_GLASS_PANE", "name": " "},
+        },
+        "infos": {
+            "slot": 4,
+            "item": {
+                "material": g["icon"].upper(),
+                "name": f"<{X}><b>{SC(g['name'])}</b>",
+                "glow": True,
+                "flags": ["HIDE_ATTRIBUTES"],
+                "lore": [""]
+                + ["<gray>" + l for l in g["rules"]]
+                + [
+                    "",
+                    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>2 à 20",
+                    f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}",
+                ],
+            },
+        },
+        "jouer": btn(
+            [20],
+            "LIME_CONCRETE",
+            "<green><b>▶ " + SC("jouer") + "</b>",
+            [
+                "",
+                "<gray>Départ 20 secondes après",
+                "<gray>le deuxième joueur",
+                "",
+                "<green>Clique pour rejoindre",
+            ],
+            [f"{a} join"],
+            glow=True,
+        ),
+        "voir": btn(
+            [22],
+            "ENDER_EYE",
+            "<yellow><b>" + SC("regarder") + "</b>",
+            ["", "<gray>Suis la partie depuis le balcon", "", "<yellow>Clique pour regarder"],
+            [f"{a} spectate"],
+        ),
+        "autres": btn(
+            [24],
+            "COMPASS",
+            "<#c77dff><b>" + SC("tous les jeux") + "</b>",
+            ["", "<gray>Ouvre la liste des mini-jeux"],
+            ["jeux"],
+        ),
+        "fermer": btn([40], "BARRIER", "<red>" + SC("fermer"), [], []),
+    }
+    W(
+        z / f"inventories/mj_{g['id']}.yml",
+        D({"size": 45, "name": f"<{X}><b>{SC(g['name'])}</b>", "items": it}),
+    )
+# Runs "leave" as the player: the requirement always fails, so no window opens
+W(
+    z / "inventories/mj_quitter.yml",
+    D(
+        {
+            "size": 9,
+            "name": " ",
+            "open-requirement": {
+                "requirements": [{"type": "permission", "permission": "minijeux.jamais"}],
+                "deny": [{"type": "player_command", "commands": [f"{GAMES[0]['arena'].lower()} leave"]}],
+            },
+            "items": {},
+        }
+    ),
+)
+print("commandes", stats, "morceaux", len(parts))
+W(S / "spigot.yml", "advancements:\n  disabled:\n  - minecraft\n")  # no recipe popups; ours (minijeux:*) stay
+
+
+# ---------------------------------------------------------------- the bundle
+def changes(old, new, at=()):
+    """[path, value] to set and paths to remove, to go from the plugin's file to ours."""
+    put, gone = [], []
+    for k in new:
+        if k in old and isinstance(old[k], dict) and isinstance(new[k], dict) and new[k]:
+            p, q = changes(old[k], new[k], (*at, k))
+            put += p
+            gone += q
+        elif k not in old or old[k] != new[k]:
+            put.append([[*at, k], new[k]])
+    return put, gone + [[*at, k] for k in old if k not in new]
+
+
+patches = []
+for path, (plugin, member, old) in BASE.items():
+    f = S / path
+    put, gone = changes(old, yaml.safe_load(f.read_text("utf-8")))
+    f.unlink()
+    patches.append(
+        {"path": path, "project_id": PLUGINS[plugin][0], "member": member, "set": put, "remove": gone}
+    )
+raw_pack = S.parent / f"{S.name}.zip"
+h = hud.build(raw_pack)
+PACKS.mkdir(exist_ok=True)
+name = f"minijeux-{h[:8]}.zip"
+shutil.move(raw_pack, PACKS / name)
+manifest = {
+    "minecraft_version": GAME_VERSION,
+    "plugins": [{"name": n, "project_id": p, "version_id": v} for n, (p, v) in PLUGINS.items()],
+    "games": [
+        {
+            "id": g["id"],
+            "name": g["name"],
+            "description": " ".join(g["rules"]),
+            "min_players": 2,
+            "max_players": SLOTS,
+        }
+        for g in GAMES
+    ],
+    "folders": ["plugins/BattleArena/arenas"],  # present and empty: no sample games
+    "patches": patches,
+    "properties": {
+        "level-type": "minecraft:flat",
+        "generator-settings": json.dumps(
+            {"layers": [{"block": "minecraft:air", "height": 1}], "biome": "minecraft:cherry_grove"}
+        ),
+        "generate-structures": "false",
+        "allow-nether": "false",
+        "force-gamemode": "true",
+        "spawn-protection": "0",
+        "view-distance": "10",
+        "simulation-distance": "6",
+        "resource-pack": PACK_URL + name,
+        "resource-pack-sha1": h,
+        "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
+        "require-resource-pack": "true",
+        "resource-pack-prompt": json.dumps(
+            {"text": "Affichage des mini-jeux : petit pack de textures, quelques Ko."}
+        ),
+    },
+}
+BUNDLE.parent.mkdir(exist_ok=True)
+with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+    entry = lambda n, data: out.writestr(
+        zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED, 9
+    )
+    entry("manifest.json", J(manifest))
+    [
+        entry("files/" + f.relative_to(S).as_posix(), f.read_bytes())
+        for f in sorted(S.rglob("*"))
+        if f.is_file()
+    ]
+shutil.rmtree(S)
+print("bundle", BUNDLE.stat().st_size, "octets, pack", name)
