@@ -215,7 +215,7 @@ export function ServerPage() {
       <ServerHeader key={server.id} server={server} />
       <ServerMetricTiles key={`metrics-${server.id}`} serverId={server.id} />
       <DiagnosticsPanel key={`diagnostics-${server.id}`} server={server} />
-      <ServerTabs key={server.id} server={server} />
+      <ServerTabs key={`tabs-${server.id}`} server={server} />
     </div>
   );
 }
