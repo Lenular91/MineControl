@@ -65,6 +65,12 @@ describe("widths", () => {
     expect(lineWidth("§lAli")).toBe(14);
   });
 
+  test("Japanese characters and symbols are wider than letters", () => {
+    expect(["花", "見", "「", "✿", "⛩", "★", "•", "é"].map((character) => charWidth(character, false))).toEqual([
+      9, 9, 9, 8, 8, 8, 3, 6,
+    ]);
+  });
+
   test("a line is too wide only past the list's width", () => {
     const full = "A".repeat(MOTD_WIDTH / 6);
     expect(tooWideLines(`${full}\n${full}i`)).toEqual([2]);
@@ -84,6 +90,16 @@ describe("centerMotd", () => {
   test("centring twice changes nothing more", () => {
     const once = centerMotd("Survie\n§6Entre amis");
     expect(centerMotd(once)).toBe(once);
+  });
+
+  test("codes typed with & take no room", () => {
+    const typed = "&7TNT Run &8| &7Spleef &8| &dEntre amis";
+    expect(centerMotd(typed)).toBe(fromSection(centerMotd(toSection(typed))));
+    expect(centerMotd(typed)).toMatch(/^ {16}&7TNT/);
+  });
+
+  test("spaces left at the end do not move the line", () => {
+    expect(centerMotd("Survie     ")).toBe(centerMotd("Survie"));
   });
 
   test("a full line gets no space", () => {

@@ -203,6 +203,22 @@ test("centring adds spaces in front of each line", async ({ page }) => {
   await expect(page.getByLabel("Ligne 1 du message")).toHaveValue(/^ {10,}Salut$/);
 });
 
+test("two coloured lines share the same middle once centred", async ({ page }) => {
+  await mockWizard(page);
+  await toSettings(page);
+
+  await page.getByLabel("Ligne 1 du message").fill("&d✿ &f&lHANAMI &d花見 ✿");
+  await page.getByLabel("Ligne 2 du message").fill("&7TNT Run &8| &7Spleef &8| &dEntre amis");
+  await page.getByRole("button", { name: "Centrer" }).click();
+
+  const edges = async (first: string, last: string) => {
+    const left = await preview(page).getByText(first, { exact: true }).first().boundingBox();
+    const right = await preview(page).getByText(last, { exact: true }).last().boundingBox();
+    return ((left?.x ?? 0) + (right?.x ?? 0) + (right?.width ?? 0)) / 2;
+  };
+  expect(Math.abs((await edges("✿", "✿")) - (await edges("T", "s")))).toBeLessThanOrEqual(8);
+});
+
 test("a line too wide is flagged", async ({ page }) => {
   await mockWizard(page);
   await toSettings(page);

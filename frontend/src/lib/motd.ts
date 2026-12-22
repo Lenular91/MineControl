@@ -108,23 +108,30 @@ export function parseMotdLine(line: string): MotdSegment[] {
   return segments;
 }
 
-// Advance of each character in Minecraft's default font, spacing included.
+// Advance of each character in Minecraft's font, spacing included, measured in
+// the game (1.21 to 26.x); the symbols are those people put in such messages.
 const WIDTHS: Record<string, number> = {};
 for (const [width, characters] of [
-  [2, "!.,:;'|i"],
-  [3, "`l"],
-  [4, " It[]\""],
-  [5, "fk<>(){}*"],
-  [7, "@~"],
+  [2, "!.,:;'|i·¡"],
+  [3, "`l‘’•ìí"],
+  [4, " It[]\"(){}*îïÌÍÎÏ☾►◄✓✗"],
+  [5, "fk<>°“”●"],
+  [7, "@~«»–€▶◀✔❖"],
+  [8, "…→←★☆✦✧✩✪✯✿❀❁❃✾✽✻❄❤⚔⛩☠♫➤"],
+  [9, "—─═☀☁☽▀▄█"],
+  [10, "æÆœŒ"],
 ] as const) {
   for (const character of characters) WIDTHS[character] = width;
 }
 const DEFAULT_WIDTH = 6;
 const SPACE_WIDTH = 4;
+/** Chinese, Japanese and Korean, drawn by the game with its wide font. */
+const WIDE = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff01-\uff60]/;
+const WIDE_WIDTH = 9;
 
 /** Advance of one character in the font's pixels; bold adds one. */
 export function charWidth(character: string, bold: boolean): number {
-  return (WIDTHS[character] ?? DEFAULT_WIDTH) + (bold ? 1 : 0);
+  return (WIDTHS[character] ?? (WIDE.test(character) ? WIDE_WIDTH : DEFAULT_WIDTH)) + (bold ? 1 : 0);
 }
 
 /** Width of one line in the font's pixels. */
@@ -180,13 +187,13 @@ export function applyCode(
   };
 }
 
-/** Spaces in front of each line put it in the middle of the list. */
+/** Spaces in front of each line put it in the middle of the list; codes may be « & » or « § ». */
 export function centerMotd(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      const content = line.replace(/^ +/, "");
-      const free = MOTD_WIDTH - lineWidth(content);
+      const content = line.replace(/^ +| +$/g, "");
+      const free = MOTD_WIDTH - lineWidth(toSection(content));
       if (free <= 0) return content;
       return " ".repeat(Math.round(free / 2 / SPACE_WIDTH)) + content;
     })

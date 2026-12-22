@@ -112,6 +112,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- « Centrer » puts coloured welcome messages in the middle: it counted the
+  colour codes as visible letters. Japanese characters and common symbols now
+  have their real width in the preview.
 - The Fallen Kingdom scoreboard model replaces the whole board in one click,
   without chat links. Its lines were sent upside down below the old ones and
   one was too long for Minecraft 1.8.8. Line numbers now match those shown in
