@@ -5,6 +5,7 @@ import io
 import zipfile
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,7 +23,10 @@ from test_server_export import _backup
 from test_server_import import _import, _package
 from test_worlds import LEVEL
 
+from minecontrol.api.deps import get_lifecycle
 from minecontrol.services import minigames
+from minecontrol.services.downloads import rename_with_retry
+from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
     MinigamesBundle,
@@ -32,7 +36,7 @@ from minecontrol.services.minigames import (
 )
 from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_package import PackageSettings
-from minecontrol.services.server_properties import read_properties
+from minecontrol.services.server_properties import read_properties, update_properties
 
 
 def _shipped(bundle: MinigamesBundle, project_id: str) -> dict[str, str]:
@@ -256,3 +260,112 @@ def test_only_a_world_holding_the_games_can_be_chosen(
     )
     assert refused.json()["error"]["code"] == "minigames_world"
     assert choose("Copie") == (204, "")
+
+
+# --------------------------------------------------------------------------- update (ADR 0054)
+
+
+def _older(client: TestClient, setup: Setup) -> tuple[str, Path]:
+    """A server made before the evening panel, with settings of its own."""
+    server_id = _minigames(client).json()["id"]
+    assert _wait(client, server_id)["phase"] == "done"
+    folder = setup.servers_dir / server_id
+    (folder / DATAPACK / "minecontrol.json").unlink()
+    (folder / DATAPACK / "old.txt").write_text("old", encoding="utf-8")
+    (folder / "plugins/Akropolis/config.yml").write_text("changed: by hand\n", encoding="utf-8")
+    (folder / "spigot.yml").write_text("changed: by hand\n", encoding="utf-8")
+    update_properties(folder, {"view-distance": "7", "resource-pack-sha1": "old"})
+    return server_id, folder
+
+
+def _update(client: TestClient, server_id: str) -> Any:
+    return client.post(f"/api/v1/servers/{server_id}/minigames/update")
+
+
+def test_an_older_server_is_updated(client: TestClient, setup: Setup, games: Modrinth) -> None:
+    server_id, folder = _older(client, setup)
+    view = client.get(f"/api/v1/servers/{server_id}/minigames").json()
+    assert view["update_available"] is True
+
+    response = _update(client, server_id)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["update_available"] is False
+    assert not (folder / DATAPACK / "old.txt").exists()
+    hub = yaml.safe_load((folder / "plugins/Akropolis/config.yml").read_text("utf-8"))
+    assert hub["kept"] == "by the plugin"
+    properties = read_properties(folder / "server.properties")
+    assert properties["view-distance"] == "7"  # the user's
+    assert properties["resource-pack-sha1"] == minigames_bundle().properties["resource-pack-sha1"]
+    assert (folder / "spigot.yml").read_text("utf-8") == "changed: by hand\n"
+    kept = folder / "minigames-previous"
+    assert (kept / DATAPACK / "old.txt").read_text("utf-8") == "old"
+    assert (kept / "plugins/Akropolis/config.yml").read_text("utf-8") == "changed: by hand\n"
+    assert "old" in (kept / "server.properties").read_text("utf-8")
+    assert not (folder / ".minigames.part").exists()
+
+    assert _update(client, server_id).status_code == 200  # again: same result
+
+
+def test_the_update_follows_the_chosen_world(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _older(client, setup)
+    (folder / "world").rename(folder / "Copie")
+    update_properties(folder, {"level-name": "Copie"})
+    assert _update(client, server_id).json()["update_available"] is False
+    assert (folder / "Copie/datapacks/minecontrol-minijeux/minecontrol.json").is_file()
+    assert not (folder / "world").exists()
+
+
+def test_a_failed_update_changes_nothing(
+    client: TestClient, setup: Setup, games: Modrinth, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server_id, folder = _older(client, setup)
+
+    def state() -> dict[str, bytes]:
+        files = [path for path in folder.rglob("*") if path.is_file()]
+        return {
+            path.relative_to(folder).as_posix(): path.read_bytes()
+            for path in files
+            if "minigames-previous" not in path.parts
+        }
+
+    before = state()
+    rename = rename_with_retry
+
+    def fail(source: Path, target: Path, **options: Any) -> None:
+        if target == folder / DATAPACK and ".minigames.part" in source.parts:
+            raise PermissionError("in use")
+        rename(source, target, **options)
+
+    monkeypatch.setattr(minigames, "rename_with_retry", fail)
+    response = _update(client, server_id)
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "server_files_in_use")
+    assert state() == before
+
+
+def test_the_update_needs_the_plugins(client: TestClient, setup: Setup, games: Modrinth) -> None:
+    server_id, folder = _older(client, setup)
+    next((folder / "plugins").glob("Akropolis*.jar")).unlink()
+    response = _update(client, server_id)
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        409,
+        "minigames_plugin_missing",
+    )
+    assert (folder / DATAPACK / "old.txt").exists()
+
+
+def test_the_update_needs_a_stopped_server(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _older(client, setup)
+    app: Any = client.app
+    running = StatusView(ServerStatus.RUNNING, None)
+    app.dependency_overrides[get_lifecycle] = lambda: SimpleNamespace(status=lambda _: running)
+    try:
+        response = _update(client, server_id)
+    finally:
+        app.dependency_overrides.clear()
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "server_running")
+    assert (folder / DATAPACK / "old.txt").exists()

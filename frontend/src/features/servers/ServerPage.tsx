@@ -22,6 +22,9 @@ import { cn } from "@/lib/utils";
 const FallenKingdomTab = lazy(async () => ({
   default: (await import("@/features/servers/fk/FallenKingdomTab")).FallenKingdomTab,
 }));
+const EveningTab = lazy(async () => ({
+  default: (await import("@/features/servers/minigames/EveningTab")).EveningTab,
+}));
 const ServerPlugins = lazy(async () => ({
   default: (await import("@/features/servers/plugins/ServerPlugins")).ServerPlugins,
 }));
@@ -52,7 +55,8 @@ function ServerTabs({ server }: { server: ServerItem }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get(TAB_PARAM);
   const fallenKingdom = Boolean(server.fallen_kingdom);
-  const tab: TabId = isTab(requested, server.software, fallenKingdom) ? requested : "console";
+  const purpose = { fallenKingdom, minigames: server.minigames };
+  const tab: TabId = isTab(requested, server.software, purpose) ? requested : "console";
   return (
     <Tabs
       value={tab}
@@ -69,10 +73,12 @@ function ServerTabs({ server }: { server: ServerItem }) {
           "grid w-full scroll-mt-16 grid-cols-2 gap-1 border-b p-0 pb-1 group-data-[orientation=horizontal]/tabs:h-auto",
           fallenKingdom
             ? "@min-[36rem]/server:grid-cols-4 @min-[71rem]/server:flex"
+            : server.minigames
+            ? "@min-[36rem]/server:grid-cols-4 @min-[68rem]/server:flex"
             : "@min-[36rem]/server:grid-cols-5 @min-[64rem]/server:flex",
         )}
       >
-        {tabsFor(server.software, fallenKingdom).map(({ id, label, icon: Icon }) => (
+        {tabsFor(server.software, purpose).map(({ id, label, icon: Icon }) => (
           <TabsTrigger
             key={id}
             value={id}
@@ -93,6 +99,11 @@ function ServerTabs({ server }: { server: ServerItem }) {
             {fallenKingdom && (
               <TabsContent value="fk" className="min-w-0">
                 <FallenKingdomTab server={server} />
+              </TabsContent>
+            )}
+            {server.minigames && (
+              <TabsContent value="soiree" className="min-w-0">
+                <EveningTab server={server} />
               </TabsContent>
             )}
             <TabsContent value="joueurs" className="min-w-0">

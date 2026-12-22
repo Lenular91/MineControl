@@ -1,0 +1,205 @@
+"""What happens in the minigames, read from the server's console (ADR 0054).
+
+MineControl's data pack and the arenas' settings print three kinds of lines:
+
+- « Running function minijeux:phase/spleef_2 »: a game changes phase;
+- « Bob has 2 [mj_lieu] »: where Bob is (0 the lobby, 1 the first game, 2 the
+  second, 101 the balcony of the first...);
+- « Bob has 3 [mj_rang] »: Bob left the round, three players were still in
+  (1: he won, 100: still in when the time was up, 0: nothing to count).
+
+A chat message never starts with those words: a player's name comes first,
+between brackets, and the whole line must match.
+"""
+
+import re
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+_LINE = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): (?:"
+    r"Running function minijeux:phase/(?P<game>[a-z0-9_]{1,32})_(?P<phase>[0-3])"
+    r"|(?P<name>[A-Za-z0-9_]{3,16}) has (?P<value>[0-9]{1,3}) \[mj_(?P<kind>rang|lieu)\])$",
+    re.ASCII,
+)
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_BALCONY = 100  # added to the game's number
+STILL_IN = 100  # rank of whoever was still in when the time was up
+END_SECONDS = 8.0  # the winner's screen lasts five seconds
+POINTS = {1: 3, 2: 2, 3: 1}
+
+
+class GamePhase(StrEnum):
+    WAITING = "waiting"
+    COUNTDOWN = "countdown"
+    PLAYING = "playing"
+    ENDED = "ended"  # the winner is shown
+
+
+_PHASES = (GamePhase.WAITING, GamePhase.COUNTDOWN, GamePhase.PLAYING, GamePhase.ENDED)
+
+
+@dataclass(frozen=True, slots=True)
+class RoundResult:
+    name: str
+    place: int
+    points: int
+
+
+@dataclass(frozen=True, slots=True)
+class GameState:
+    phase: GamePhase
+    players: list[str]
+    watching: list[str]
+
+
+def score(ranks: dict[str, int]) -> list[RoundResult]:
+    """3, 2 and 1 points for the first three, as long as they beat someone.
+    Time up: one point for each player still in. No winner: nothing to count."""
+    still_in = [name for name, rank in ranks.items() if rank == STILL_IN]
+    if len(ranks) < 2 or not (still_in or 1 in ranks.values()):
+        return []
+
+    def result(name: str, rank: int) -> RoundResult:
+        if still_in:
+            return RoundResult(name, *((1, 1) if rank == STILL_IN else (rank, 0)))
+        return RoundResult(name, rank, POINTS.get(rank, 0) if rank < len(ranks) else 0)
+
+    results = [result(name, rank) for name, rank in ranks.items()]
+    return sorted(results, key=lambda item: (item.place, item.name.casefold()))
+
+
+_Finished = tuple[str, list[RoundResult]]  # the game, and nothing when it does not count
+
+
+@dataclass
+class _Game:
+    phase: GamePhase = GamePhase.WAITING
+    since: float = 0.0
+    ranks: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class _Run:
+    games: dict[str, _Game]
+    places: dict[str, int] = field(default_factory=dict)
+
+
+def _ignore(_server_id: str, _game: str, _results: list[RoundResult]) -> None:
+    """Until the service listens."""
+
+
+class MinigamesTracker:
+    """A console listener; ``on_round`` is called once per finished round."""
+
+    def __init__(self, games: Sequence[str], clock: Callable[[], float] = time.monotonic) -> None:
+        self.games = tuple(games)  # in the order of their numbers
+        self.clock = clock
+        self.on_round: Callable[[str, str, list[RoundResult]], None] = _ignore
+        self._lock = threading.Lock()
+        self._runs: dict[str, _Run] = {}
+
+    def begin(self, server_id: str) -> None:
+        with self._lock:
+            self._runs[server_id] = self._new_run()
+
+    def line(self, server_id: str, text: str) -> None:
+        if "minijeux:phase/" not in text and "[mj_" not in text:
+            return
+        match = _LINE.fullmatch(_ANSI.sub("", text))
+        if match is None:
+            return
+        with self._lock:
+            run = self._runs.setdefault(server_id, self._new_run())
+            if match["game"] is not None:
+                finished = self._phase(run, match["game"], int(match["phase"]))
+            elif match["kind"] == "rang":
+                finished = []
+                self._rank(run, match["name"], int(match["value"]))
+            else:
+                finished = self._place(run, match["name"], int(match["value"]))
+        self._tell(server_id, finished)
+
+    def end(self, server_id: str) -> None:
+        with self._lock:
+            run = self._runs.pop(server_id, None)
+            finished = [] if run is None else [self._close(run, game) for game in run.games]
+        self._tell(server_id, finished)
+
+    def state(self, server_id: str) -> dict[str, GameState]:
+        """Each game's phase and players."""
+        with self._lock:
+            run = self._runs.get(server_id) or self._new_run()
+            return {
+                game: GameState(self._current(run, game), *self._people(run, number))
+                for number, game in enumerate(self.games, 1)
+            }
+
+    # ------------------------------------------------------------------ under the lock
+
+    def _new_run(self) -> _Run:
+        return _Run({game: _Game() for game in self.games})
+
+    def _people(self, run: _Run, number: int) -> tuple[list[str], list[str]]:
+        """Still in or waiting to play, then watching: from the balcony, or out."""
+        ranks = run.games[self.games[number - 1]].ranks
+        out = {name for name, rank in ranks.items() if rank not in (1, STILL_IN)}
+        players, watching = [], []
+        for name in sorted(run.places, key=str.casefold):
+            if run.places[name] == number and name not in out:
+                players.append(name)
+            elif run.places[name] % _BALCONY == number:
+                watching.append(name)
+        return players, watching
+
+    def _current(self, run: _Run, name: str) -> GamePhase:
+        game = run.games[name]
+        if game.phase is GamePhase.ENDED and self.clock() - game.since > END_SECONDS:
+            return GamePhase.WAITING
+        return game.phase
+
+    def _phase(self, run: _Run, name: str, number: int) -> list[_Finished]:
+        game = run.games.get(name)
+        if game is None:
+            return []
+        phase = _PHASES[number]
+        finished = []
+        if phase in (GamePhase.WAITING, GamePhase.COUNTDOWN):
+            finished = [self._close(run, name)]
+        game.phase, game.since = phase, self.clock()
+        return finished
+
+    def _rank(self, run: _Run, name: str, rank: int) -> None:
+        place = run.places.get(name, 0) % _BALCONY
+        if rank and 1 <= place <= len(self.games):
+            run.games[self.games[place - 1]].ranks.setdefault(name, rank)
+
+    def _place(self, run: _Run, name: str, place: int) -> list[_Finished]:
+        before = run.places.pop(name, 0) % _BALCONY
+        if place:
+            run.places[name] = place
+        if not 1 <= before <= len(self.games):
+            return []
+        game = self.games[before - 1]
+        if any(p % _BALCONY == before for n, p in run.places.items() if n in run.games[game].ranks):
+            return []  # the others are still leaving
+        if run.games[game].phase is GamePhase.ENDED:
+            if not run.games[game].ranks:
+                return []  # a spectator who left before the ranks were printed
+        elif before in run.places.values():
+            return []
+        run.games[game].phase = GamePhase.WAITING
+        return [self._close(run, game)]
+
+    def _close(self, run: _Run, name: str) -> _Finished:
+        results = score(run.games[name].ranks)
+        run.games[name].ranks = {}
+        return name, results
+
+    def _tell(self, server_id: str, finished: list[_Finished]) -> None:
+        for game, results in finished:
+            if results:
+                self.on_round(server_id, game, results)

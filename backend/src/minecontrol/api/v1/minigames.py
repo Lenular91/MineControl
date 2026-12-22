@@ -1,13 +1,43 @@
-"""The minigames MineControl can set up (ADR 0053)."""
+"""The minigames MineControl can set up (ADR 0053), and an evening on them (ADR 0054)."""
 
 from dataclasses import asdict
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request, Response, status
 
-from minecontrol.schemas.minigames import MinigameResponse, MinigamesResponse
+from minecontrol.api.v1.files import ManagerDep
+from minecontrol.api.v1.servers import ServerId
+from minecontrol.schemas.errors import ErrorResponse
+from minecontrol.schemas.minigames import (
+    EveningResponse,
+    MinigameResponse,
+    MinigamesResponse,
+    SendRequest,
+)
 from minecontrol.services.minigames import minigames_bundle
+from minecontrol.services.minigames_evening import MinigamesEvening
 
-router = APIRouter(tags=["servers"])
+router = APIRouter(tags=["minigames"])
+
+
+def get_evening(request: Request) -> MinigamesEvening:
+    service: MinigamesEvening = request.app.state.minigames_evening
+    return service
+
+
+EveningDep = Annotated[MinigamesEvening, Depends(get_evening)]
+
+
+def _responses(conflicts: str = "") -> dict[int | str, dict[str, Any]]:
+    responses: dict[int | str, dict[str, Any]] = {
+        404: {"model": ErrorResponse, "description": "server_not_found, not_minigames"}
+    }
+    if conflicts:
+        responses[409] = {"model": ErrorResponse, "description": conflicts}
+    return responses
+
+
+_RUNNING = "server_not_running, server_starting"
 
 
 @router.get("/minigames", summary="The games of a minigames server, and its Minecraft version")
@@ -18,3 +48,73 @@ def list_minigames() -> MinigamesResponse:
         plugins=[plugin.name for plugin in bundle.plugins],
         games=[MinigameResponse(**asdict(game)) for game in bundle.games],
     )
+
+
+@router.get(
+    "/servers/{server_id}/minigames",
+    summary="The evening: each game's players, the scores and the rounds played",
+    responses=_responses(),
+)
+def get_minigames_evening(server_id: ServerId, service: EveningDep) -> EveningResponse:
+    return EveningResponse.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/minigames/send",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Send everyone to a game",
+    responses={
+        **_responses(f"{_RUNNING}, minigames_update_needed, nobody_online, minigame_running"),
+        422: {"model": ErrorResponse, "description": "unknown_minigame"},
+    },
+)
+def send_to_minigame(server_id: ServerId, body: SendRequest, service: EveningDep) -> Response:
+    service.send(server_id, body.game)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/servers/{server_id}/minigames/recall",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Everyone back to the lobby; a round in progress does not count",
+    responses=_responses(f"{_RUNNING}, minigames_update_needed"),
+)
+def recall_players(server_id: ServerId, service: EveningDep) -> Response:
+    service.recall(server_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/servers/{server_id}/minigames/announce",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Show the ranking in the game's chat",
+    responses=_responses(f"{_RUNNING}, no_scores"),
+)
+def announce_ranking(server_id: ServerId, service: EveningDep) -> Response:
+    service.announce(server_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/servers/{server_id}/minigames/evenings",
+    summary="A new evening: the scores start again from zero, nothing is deleted",
+    responses=_responses(),
+)
+def start_evening(server_id: ServerId, service: EveningDep) -> EveningResponse:
+    service.new_evening(server_id)
+    return EveningResponse.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/minigames/update",
+    summary="Install this version's minigames files, on a stopped server",
+    responses=_responses(
+        "server_running, install_running, backup_running, server_files_in_use, "
+        "minigames_plugin_missing"
+    ),
+)
+def update_server_minigames(
+    server_id: ServerId, service: EveningDep, files: ManagerDep
+) -> EveningResponse:
+    service.update(server_id, files)
+    return EveningResponse.build(service.view(server_id))

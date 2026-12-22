@@ -42,6 +42,9 @@ from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
+from minecontrol.services.minigames import minigames_bundle
+from minecontrol.services.minigames_evening import MinigamesEvening
+from minecontrol.services.minigames_tracker import MinigamesTracker
 from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
@@ -189,7 +192,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.pregen,
     )
     app.state.fk_items = Catalog()
-    app.state.console = ConsoleHub(listeners=[console_players, app.state.pregen, fk_tracker])
+    # An evening on a minigames server: next game, players, scores (ADR 0054).
+    minigames_tracker = MinigamesTracker([game.id for game in minigames_bundle().games])
+    app.state.minigames_evening = MinigamesEvening(
+        database,
+        layout,
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+        minigames_tracker,
+        console_players.names,  # at once; the metrics are 5 seconds late
+    )
+    app.state.console = ConsoleHub(
+        listeners=[console_players, app.state.pregen, fk_tracker, minigames_tracker]
+    )
     app.state.server_installer.world_prep = app.state.pregen.prepare
     app.state.processes = ProcessManager(
         database,

@@ -6,6 +6,7 @@ import {
   LineChart,
   Map,
   Package,
+  PartyPopper,
   Puzzle,
   SlidersHorizontal,
   SquareTerminal,
@@ -20,6 +21,7 @@ export const TAB_PARAM = "onglet";
 export const TABS = [
   { id: "console", label: "Console", icon: SquareTerminal },
   { id: "fk", label: "Fallen Kingdom", icon: Castle },
+  { id: "soiree", label: "Soirée", icon: PartyPopper },
   { id: "joueurs", label: "Joueurs", icon: Users },
   { id: "statistiques", label: "Statistiques", icon: Trophy },
   { id: "mondes", label: "Mondes", icon: Map },
@@ -34,17 +36,25 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]["id"];
 
+/** What the server was made for. */
+export interface Purpose {
+  fallenKingdom?: boolean;
+  minigames?: boolean;
+}
+
 const MOD_LOADERS: ReadonlySet<string> = new Set(["fabric", "neoforge", "forge"]);
 
 /** A server with a mod loader has mods instead of plugins; the others never show mods.
- * Only a Fallen Kingdom server has the game master's tab. */
-export function tabsFor(software: string, fallenKingdom = false): readonly (typeof TABS)[number][] {
+ * Only a Fallen Kingdom server has the game master's tab, only a minigames server the evening's. */
+export function tabsFor(software: string, { fallenKingdom = false, minigames = false }: Purpose = {}): readonly (typeof TABS)[number][] {
   const hidden: TabId = MOD_LOADERS.has(software) ? "plugins" : "mods";
-  return TABS.filter((tab) => tab.id !== hidden && (fallenKingdom || tab.id !== "fk"));
+  return TABS.filter(
+    (tab) => tab.id !== hidden && (fallenKingdom || tab.id !== "fk") && (minigames || tab.id !== "soiree"),
+  );
 }
 
-export function isTab(value: string | null, software?: string, fallenKingdom = false): value is TabId {
-  const tabs = software === undefined ? TABS : tabsFor(software, fallenKingdom);
+export function isTab(value: string | null, software?: string, purpose: Purpose = {}): value is TabId {
+  const tabs = software === undefined ? TABS : tabsFor(software, purpose);
   return tabs.some((tab) => tab.id === value);
 }
 

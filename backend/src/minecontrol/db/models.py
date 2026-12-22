@@ -184,6 +184,8 @@ class Server(Base):
     )
     # The lobby and its games, on Paper (ADR 0053).
     minigames: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Scores are added up from there; None: from the first round (ADR 0054).
+    evening_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(
@@ -208,6 +210,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     installed_plugins: Mapped[list["InstalledPlugin"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    minigame_rounds: Mapped[list["MinigameRound"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     modpack: Mapped["ServerModpack | None"] = relationship(
@@ -486,6 +491,24 @@ class FkGame(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     server: Mapped[Server] = relationship(back_populates="fk_game")
+
+
+class MinigameRound(Base):
+    """A finished round of a minigame, with its points (ADR 0054).
+
+    ``results``: ``[{"name", "place", "points"}]``, best first.
+    """
+
+    __tablename__ = "minigame_rounds"
+    __table_args__ = (Index("ix_minigame_rounds_server_id_ended_at", "server_id", "ended_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    game: Mapped[str] = mapped_column(String(32))
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    results: Mapped[list[dict[str, str | int]]] = mapped_column(JSON)
+
+    server: Mapped[Server] = relationship(back_populates="minigame_rounds")
 
 
 class ServerModpack(Base):

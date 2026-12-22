@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- « Soirée » tab on minigames servers: send everyone to the next game, call
+  everyone back to the lobby, follow who plays or watches, and keep the evening's
+  scores, which can be shown in the chat (migration `0027`). Servers created
+  earlier get the new files with « Mettre à jour » once stopped.
+  See [ADR 0054](docs/adr/0054-panneau-soiree.md).
 - Server creation has two tabs, « Survie » and « Mini-jeux ». The second one
   creates a minigames server on Paper 26.1.2: a lobby named Hanami with portals, TNT Run
   and Spleef. The plugins come from Modrinth, and the lobby and arenas are drawn at
