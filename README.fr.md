@@ -7,8 +7,8 @@
 **Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application claire, sur Windows.**
 
 [![CI](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg)](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
-[![Licence : MIT](https://img.shields.io/badge/licence-MIT-8b5cf6)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v1.0.0-d8427f)](https://github.com/Lenular91/MineControl/releases/latest)
+[![Licence : MIT](https://img.shields.io/badge/licence-MIT-d8427f)](LICENSE)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 
 [English](README.md) · Français
@@ -41,6 +41,7 @@ tutoriel de redirection de ports.
 | **Fallen Kingdom** | Créez un serveur Fallen Kingdom et menez la partie en maître du jeu : carte à la taille du groupe, répartitions des équipes proposées, règles, bases posées d'un clic en jeu, état de la partie parfois estimé, rejouer sur la même carte. |
 | **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatre jeux et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
+| **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d’ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
 | **Transfert et partage** | Le transfert privé inclut les sauvegardes et les réglages Fallen Kingdom. L’export de carte seule fournit un ZIP des dimensions standard. |
 | **Fiabilité** | Relance après un plantage, redémarrage quotidien avec compte à rebours en jeu, démarrage avec MineControl. |
@@ -83,6 +84,20 @@ vous demandez de les effacer.
 </div>
 
 Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
+
+## À votre goût
+
+MineControl s'ouvre sur **Hanami**, le jardin japonais de son hub de mini-jeux.
+Sur le tableau de bord, chaque serveur a sa lanterne en papier, allumée quand il
+tourne.
+
+Envie d'une autre ambiance ? **Paramètres** propose trois autres paysages, huit
+couleurs d'accent, la taille de l'interface et le contenu du tableau de bord. Le
+changement est immédiat et chaque appareil garde ses choix.
+
+<div align="center">
+<img src="docs/images/themes.png" alt="Paramètres avec les quatre thèmes et les couleurs d'accent" width="900">
+</div>
 
 ## Soirée mini-jeux
 

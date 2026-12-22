@@ -3,7 +3,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Dark surfaces and accent colors are independent. The four scenes are local. */
+/* MineControl's name everywhere, the titles in Hanami (public/fonts/README.md).
+   The metrics center the capitals and keep the descenders inside the line. */
+@font-face {
+  font-family: "Kaisei Tokumin";
+  src: url("/fonts/kaisei-tokumin-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  ascent-override: 106%;
+  descent-override: 34%;
+}
+
+/* Dark surfaces and accent colors are independent. The four scenes are local.
+   These are the shared values and Crépuscule: each other theme changes its own. */
 :root {
   color-scheme: dark;
   --radius: 0.675rem;
@@ -31,7 +43,17 @@
   --input-border: oklch(1 0 0 / 39%);
   --ring: var(--primary);
 
-  /* Keep chart series distinct from each other regardless of the accent. */
+  /* The page behind the cards: a soft light of the accent. */
+  --sky: radial-gradient(65rem 25rem at 65% -10rem, color-mix(in srgb, var(--primary) 7%, transparent), transparent);
+  --sky-low: var(--background);
+  /* Subtle neon: a soft glow for focus and highlighted elements only. */
+  --glow: 0 0 0 1px color-mix(in srgb, var(--primary) 23%, transparent), 0 0 20px color-mix(in srgb, var(--primary) 10%, transparent);
+  --title-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --title-tracking: -0.025em;
+  /* The darker side of the lantern in MineControl's logo. */
+  --lantern: var(--primary-strong);
+
+  /* Keep chart series distinct from each other regardless of the accent, color-blind eyes included. */
   --chart-1: oklch(0.72 0.175 293);
   --chart-2: oklch(0.75 0.13 200);
   --sidebar: oklch(0.136 0.012 287);
@@ -44,6 +66,34 @@
   --sidebar-ring: var(--ring);
 }
 
+/* Hanami, the default: cherry trees lit by lanterns at night. The page is the
+   evening sky, indigo at the top and plum on the horizon. A running server
+   glows like a lit lantern. Vermilion stays in the pictures: here red means danger. */
+:root[data-theme="sakura"] {
+  --background: oklch(0.185 0.052 303);
+  --foreground: oklch(0.972 0.011 345);
+  --card: oklch(0.232 0.056 307);
+  --card-foreground: oklch(0.972 0.011 345);
+  --muted: oklch(0.285 0.06 310);
+  --muted-foreground: oklch(0.79 0.043 334);
+  --secondary: oklch(0.315 0.066 312);
+  --accent: oklch(0.33 0.074 317);
+  --console: oklch(0.13 0.034 297);
+  --border: oklch(0.85 0.09 345 / 15%);
+  --input: oklch(0.85 0.09 345 / 17%);
+  --input-border: oklch(0.86 0.07 345 / 44%);
+  --chart-1: oklch(0.8 0.13 355);
+  --chart-2: oklch(0.68 0.15 270);
+  --sidebar: oklch(0.16 0.046 297);
+  --sidebar-foreground: oklch(0.93 0.02 340);
+  --sidebar-accent: oklch(0.27 0.06 307);
+  --sidebar-border: oklch(0.85 0.09 345 / 13%);
+  --sky-low: oklch(0.232 0.068 326);
+  --sky: linear-gradient(to bottom, oklch(0.172 0.056 287), var(--background) 45%, var(--sky-low));
+  --glow: 0 0 0 1px oklch(0.86 0.12 78 / 42%), 0 0 26px oklch(0.8 0.14 68 / 20%);
+  --title-font: "Kaisei Tokumin", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --title-tracking: 0;
+}
 :root[data-theme="aurora"] {
   --background: oklch(0.16 0.016 226);
   --card: oklch(0.21 0.02 225);
@@ -52,15 +102,6 @@
   --sidebar-accent: oklch(0.25 0.02 225);
   --secondary: oklch(0.28 0.024 225);
   --accent: oklch(0.29 0.032 222);
-}
-:root[data-theme="sakura"] {
-  --background: oklch(0.16 0.015 345);
-  --card: oklch(0.208 0.019 345);
-  --muted: oklch(0.25 0.023 345);
-  --sidebar: oklch(0.14 0.015 345);
-  --sidebar-accent: oklch(0.25 0.023 345);
-  --secondary: oklch(0.28 0.023 345);
-  --accent: oklch(0.29 0.031 345);
 }
 :root[data-theme="obsidian"] {
   --background: oklch(0 0 0);
@@ -72,16 +113,18 @@
   --accent: oklch(0.29 0.004 260);
   --border: oklch(1 0 0 / 15%);
   --console: oklch(0 0 0);
+  --sky: none;
 }
 
-/* Also used on the swatches. Strong is the darker fill behind white text. */
+/* Also used on the swatches. Strong is the fill behind a text: dark behind white,
+   except for the cherry pink, light behind dark ink (never close to the red of danger). */
 [data-accent="violet"] { --primary: oklch(0.75 0.15 295); --primary-strong: oklch(0.525 0.208 293); }
 [data-accent="blue"]   { --primary: oklch(0.755 0.143 255); --primary-strong: oklch(0.50 0.17 257); }
 [data-accent="cyan"]   { --primary: oklch(0.8 0.13 210); --primary-strong: oklch(0.492 0.093 225); }
 [data-accent="mint"]   { --primary: oklch(0.8 0.14 166); --primary-strong: oklch(0.482 0.104 166); }
 [data-accent="honey"]  { --primary: oklch(0.84 0.148 82); --primary-strong: oklch(0.488 0.117 61); }
 [data-accent="coral"]  { --primary: oklch(0.765 0.148 38); --primary-strong: oklch(0.51 0.166 33); }
-[data-accent="pink"]   { --primary: oklch(0.765 0.163 350); --primary-strong: oklch(0.52 0.185 350); }
+[data-accent="pink"]   { --primary: oklch(0.83 0.105 355); --primary-strong: oklch(0.83 0.105 355); --primary-foreground: oklch(0.24 0.075 325); --lantern: oklch(0.6 0.19 1); }
 [data-accent="silver"] { --primary: oklch(0.89 0.021 255); --primary-strong: oklch(0.497 0.042 259); }
 
 :root[data-corners="square"] { --radius: 0.25rem; }
@@ -91,6 +134,7 @@
 @theme inline {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-brand: "Kaisei Tokumin", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -131,8 +175,13 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Subtle neon: a soft glow for focus and highlighted elements only. */
-  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 23%, transparent), 0 0 20px color-mix(in srgb, var(--primary) 10%, transparent);
+  --shadow-glow: var(--glow);
+}
+
+/* The name of a page or of a server, in the theme's own letters. */
+@utility font-title {
+  font-family: var(--title-font);
+  letter-spacing: var(--title-tracking);
 }
 
 @layer base {
@@ -145,6 +194,23 @@
     outline-width: 2px;
     outline-style: solid;
     outline-offset: 2px;
+  }
+  /* The boxes to tick wear the theme, not the browser's grey. */
+  input:is([type="checkbox"], [type="radio"]) {
+    @apply size-4 shrink-0 appearance-none rounded-[0.2rem] border border-input-border bg-input bg-center bg-no-repeat disabled:opacity-50;
+  }
+  input[type="radio"] {
+    @apply rounded-full;
+  }
+  input:is([type="checkbox"], [type="radio"]):checked {
+    @apply border-primary;
+  }
+  input[type="checkbox"]:checked {
+    background-color: var(--primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m3 7.4 2.7 2.7L11 4.3' fill='none' stroke='%231b0e24' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  input[type="radio"]:checked {
+    background-image: radial-gradient(circle, var(--primary) 45%, transparent 52%);
   }
   /* The system asks for less motion: nothing spins, pulses or slides, the
      loading icons stay still beside their text. */
@@ -168,11 +234,22 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-  }
-  :root:not([data-theme="obsidian"]) body {
-    background-image: radial-gradient(65rem 25rem at 65% -10rem, color-mix(in srgb, var(--primary) 7%, transparent), transparent);
+    background-image: var(--sky);
     background-attachment: fixed;
   }
+}
+
+/* One gust when the dashboard opens, then the scene is still again. */
+@keyframes mc-petal {
+  from { opacity: 0; transform: translate(0, 0); }
+  12%, 78% { opacity: 1; }
+  40% { transform: translate(-62px, 44px); }
+  60% { transform: translate(-104px, 52px); }
+  to { opacity: 0; transform: translate(-176px, 104px); }
+}
+.mc-petal {
+  opacity: 0;
+  animation: mc-petal ease-in-out 2;
 }
 
 .mc-log {

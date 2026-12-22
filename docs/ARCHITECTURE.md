@@ -498,16 +498,17 @@ pointent hors du dossier autorisé.
 - **États** : chacun est explicite (chargement, vide, erreur avec bouton
   Réessayer, données non actualisées). Aucune valeur simulée : le graphique ne
   montre que les mesures prises depuis l'ouverture de la page.
-- **Design** ([ADR 0022](adr/0022-design-system.md)) : thème sombre uniquement
-  (anthracite, accents violets), défini par des variables CSS dans
-  `src/index.css`, avec les composants shadcn/ui et Radix. Les contrastes du
-  thème sont calculés par `npm run check:contrast` (texte 4,5:1, contours et
+- **Design** ([ADR 0022](adr/0022-design-system.md)) : interface sombre, avec
+  quatre thèmes et huit accents définis par des variables CSS dans
+  `src/index.css`, et les composants shadcn/ui et Radix. Hanami est le thème
+  par défaut ([ADR 0057](adr/0057-theme-hanami.md)). Les contrastes de chaque
+  combinaison sont calculés par `npm run check:contrast` (texte 4,5:1, contours et
   focus 3:1) ; les couleurs des graphiques sont validées (contraste,
   daltonisme) ; ajouter une série demande de relancer la validation.
   Composants communs : `PageHeader`, `Notice`, `ConfirmDialog` (toute action
   destructrice), `Toaster` et `notify` (ce qui se termine en arrière-plan,
-  jamais les erreurs), `ServerLogo` et `MineControlLogo` ([ADR 0036](adr/0036-logos.md)). Sur un téléphone, la navigation est un
-  tiroir. La vitrine `/design` n'existe qu'en développement.
+  jamais les erreurs), `ServerLogo` ([ADR 0036](adr/0036-logos.md)) et `MineControlLogo` (ADR 0057).
+  Sur un téléphone, la navigation est un tiroir. La vitrine `/design` n'existe qu'en développement.
 - **Production** : une seule origine, car le backend sert `frontend/dist`
   ([ADR 0007](adr/0007-origine-unique-en-production.md)). En développement,
   Vite (`127.0.0.1:5173`) relaie `/api` et `/ws` vers le backend.

@@ -34,7 +34,7 @@ export function PageHeader({ title, description, badge, actions, back, icon }: P
           {icon}
           <div className="min-w-0 space-y-1">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight md:text-3xl" title={title}>
+              <h1 className="min-w-0 truncate font-title text-2xl font-bold md:text-3xl" title={title}>
                 {title}
               </h1>
               {badge}

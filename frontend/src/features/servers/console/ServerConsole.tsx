@@ -41,7 +41,7 @@ function ConnectionBadge({ connection, live }: { connection: Connection; live: b
       return <Badge variant="destructive">Indisponible</Badge>;
     case "open":
       return live ? (
-        <Badge className="shadow-[0_0_10px] shadow-primary/40">
+        <Badge variant="success">
           <span className="size-1.5 rounded-full bg-success" aria-hidden />
           En direct
         </Badge>

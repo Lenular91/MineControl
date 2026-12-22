@@ -1,6 +1,8 @@
 # 0044 - Préférences locales de l’interface
 
-Décision du 18 décembre 2026 pour la phase 36.
+Décision du 18 décembre 2026 pour la phase 36. Remplacée en partie par
+l’[ADR 0057](0057-theme-hanami.md) : Hanami devient le thème par défaut et les
+choix passent sous `minecontrol.appearance.v2`.
 
 ## Portée
 

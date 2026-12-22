@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePreferences } from "@/features/preferences/preferences";
 
 /** Shown instead of the interface to a device that reached MineControl remotely, signed out. */
 export function LoginPage() {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
+  const { prefs: { theme } } = usePreferences();
   const login = useRemoteLogin();
 
   function submit(event: SyntheticEvent) {
@@ -25,12 +27,14 @@ export function LoginPage() {
   const locked = error instanceof ApiError && error.code === "remote_locked";
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="items-center text-center">
+    <main className="flex min-h-svh items-center justify-center p-4">
+      <Card className="w-full max-w-sm overflow-hidden pt-0">
+        <img alt="" src={`/themes/${theme}.png`}
+          className="h-36 w-full object-cover [image-rendering:pixelated] [mask-image:linear-gradient(to_bottom,black_50%,transparent)]" />
+        <CardHeader className="relative -mt-14 text-center">
           <MineControlLogo className="mx-auto size-12" />
           <CardTitle>
-            <h1 className="text-xl font-bold">
+            <h1 className="font-brand text-2xl font-bold">
               Mine<span className="text-primary">Control</span>
             </h1>
           </CardTitle>
@@ -54,7 +58,7 @@ export function LoginPage() {
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                className="size-4 accent-primary"
+                className="size-4"
                 checked={remember}
                 onChange={(event) => {
                   setRemember(event.target.checked);

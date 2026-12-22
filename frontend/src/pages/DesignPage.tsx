@@ -29,8 +29,8 @@ const COLORS: { name: string; className: string; role: string }[] = [
   { name: "card", className: "bg-card", role: "Cartes" },
   { name: "muted", className: "bg-muted", role: "Zones discrètes" },
   { name: "console", className: "bg-console", role: "Console, lignes de journal" },
-  { name: "primary", className: "bg-primary", role: "Violet : texte, liens, focus" },
-  { name: "primary-strong", className: "bg-primary-strong", role: "Violet plein sous un texte : boutons, badges" },
+  { name: "primary", className: "bg-primary", role: "Accent : texte, liens, focus" },
+  { name: "primary-strong", className: "bg-primary-strong", role: "Accent plein sous un texte : boutons, badges" },
   { name: "accent", className: "bg-accent", role: "Survol, éléments actifs" },
   { name: "success", className: "bg-success", role: "État : réussi" },
   { name: "warning", className: "bg-warning", role: "État : attention" },
@@ -145,7 +145,7 @@ export function DesignPage() {
 
       <Section title="Typographie">
         <div className="space-y-2 rounded-lg border p-4">
-          <p className="text-2xl font-bold tracking-tight md:text-3xl">Titre de page (h1) — text-3xl bold</p>
+          <p className="font-title text-2xl font-bold md:text-3xl">Titre de page (h1) — text-3xl bold</p>
           <p className="text-lg font-semibold tracking-tight">Titre de section (h2) — text-lg semibold</p>
           <p className="font-medium">Titre de carte — font-medium</p>
           <p className="text-sm">Texte courant — text-sm</p>
@@ -204,6 +204,7 @@ export function DesignPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge>default</Badge>
           <Badge variant="secondary">secondary</Badge>
+          <Badge variant="success">success</Badge>
           <Badge variant="outline">outline</Badge>
           <Badge variant="destructive">destructive</Badge>
           {(["stopped", "starting", "running", "stopping", "orphaned"] as const).map((status) => (

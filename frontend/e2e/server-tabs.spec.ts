@@ -126,17 +126,33 @@ test("the whole server navigation fits on one line above the console and tools o
   expect(box && tools && start && start.y < box.y && box.y + box.height <= tools.y).toBe(true);
   expect(box && tools && box.x + box.width >= tools.x + tools.width - 1).toBe(true);
   await expect(header.locator('img[src^="/themes/"]')).toHaveCount(1);
-  await page.evaluate(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ banner: false })); });
+  await page.evaluate(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ banner: false })); });
   await page.reload();
   await expect(header).toBeVisible();
   await expect(header.locator('img[src^="/themes/"]')).toHaveCount(0);
+});
+
+test("moving straight from one server to another leaves nothing of the first", async ({ page }) => {
+  await mockBackend(page);
+  const second = { ...SERVER, id: "d".repeat(32), name: "Second" };
+  await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [SERVER, second], total: 2, running: 0 } }));
+  await page.goto(`/servers/${ID}`);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Onglets");
+  // As the browser does when a further page of its history is picked: no other page in between.
+  await page.evaluate((id) => {
+    history.pushState({ idx: 1 }, "", `/servers/${id}`);
+    dispatchEvent(new PopStateEvent("popstate", { state: { idx: 1 } }));
+  }, second.id);
+  await expect(page.getByRole("heading", { level: 1, name: "Second" })).toBeVisible();
+  await expect(title).toHaveCount(1);
 });
 
 test("a narrow phone with larger text can reach every Fallen Kingdom tab and the server tools", async ({ page }) => {
   await mockBackend(page);
   const server = { ...SERVER, fallen_kingdom: { combat: "legacy", expected_players: 10, border_side: 1300 } };
   await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [server], total: 1, running: 0 } }));
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`/servers/${ID}`);
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
@@ -201,7 +217,7 @@ test("duplicating keeps the current world until an explicit, confirmed switch", 
 
 test("mobile ZIP import reserves the ungenerated world, reports errors and keeps the original selection", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   await mockBackend(page);
   const worlds: ReturnType<typeof world>[] = [];
   const uploads: unknown[] = [];

@@ -68,7 +68,7 @@ export function FkVersionStep({ catalog, form, fk, onChange }: FkVersionStepProp
                 type="radio"
                 name="combat"
                 value={combat}
-                className="mt-1.5 accent-primary"
+                className="mt-1.5"
                 checked={fk.combat === combat}
                 onChange={() => {
                   choose(combat);

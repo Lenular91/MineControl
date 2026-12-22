@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const key = "minecontrol.appearance.v1";
+const key = "minecontrol.appearance.v2";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" });
 
 test("the palette applies instantly, persists across reloads and synchronizes tabs", async ({ page, context }) => {
@@ -22,8 +22,8 @@ test("the palette applies instantly, persists across reloads and synchronizes ta
   await expect(page.locator("html")).toHaveAttribute("data-accent", "silver");
   await page.getByRole("radio", { name: "Obsidienne" }).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sakura");
-  await expect(page.locator("html")).toHaveAttribute("data-accent", "pink");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "aurora");
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "mint");
 });
 
 test("the sidebar logo is rendered in each of the eight accent colors", async ({ page }) => {
@@ -105,20 +105,20 @@ test("blocked or malformed local storage cannot stop the app", async ({ page }) 
   await page.goto("/settings");
   await page.evaluate((k) => { localStorage.setItem(k, "{"); }, key);
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Crépuscule" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Hanami" })).toBeChecked();
   await page.evaluate((k) => { localStorage.setItem(k, JSON.stringify({ scale: -1, theme: "../bad", wrap: false, hideAddress: "false" })); }, key);
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dusk");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "sakura");
   await expect(page.locator("html")).toHaveCSS("font-size", "16px");
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", { get() { throw new DOMException("blocked"); } });
   });
   await page.reload();
-  await page.getByText("Sakura", { exact: true }).click();
+  await page.getByText("Boréal", { exact: true }).click();
   await expect(page.getByText(/Stockage indisponible/)).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sakura");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "aurora");
   await nav(page).getByRole("link", { name: "Serveurs" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sakura");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "aurora");
 });
 
 test("the mobile menu stays labelled and settings fit even at the largest scale", async ({ page }) => {

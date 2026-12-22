@@ -330,4 +330,9 @@
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
   - [x] Clochette pour faire soi-même un des neuf sons
   - [ ] Valider l'équilibre et l'affichage avec de vrais joueurs
+- [x] **Phase 49 - Thème Hanami** (branche `feat/theme-hanami`) ([ADR 0057](adr/0057-theme-hanami.md))
+  - [x] Hanami par défaut, les trois autres thèmes toujours au choix
+  - [x] Logo en lanterne dans l'application, l'onglet et les icônes de Windows
+  - [x] Une lanterne par serveur sur le tableau de bord, selon son état réel
+  - [x] Contrastes et daltonisme calculés, captures du README et du guide refaites
 - [ ] Plus tard : Forge avant 1.13

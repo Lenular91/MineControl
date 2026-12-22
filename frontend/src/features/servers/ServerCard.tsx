@@ -76,7 +76,7 @@ export function ServerCard({ server, categories }: { server: ServerItem; categor
             <div className="flex min-w-0 items-center gap-3">
               <ServerLogo server={server} className="ring-1 ring-border" />
               <div className="min-w-0">
-                <h2 className={cn("font-semibold tracking-tight", !list && "text-xl @min-[35rem]/tile:text-2xl @min-[55rem]/tile:text-3xl")}>
+                <h2 className={cn("font-semibold", list ? "tracking-tight" : "font-title text-xl @min-[35rem]/tile:text-2xl @min-[55rem]/tile:text-3xl")}>
                   <Link to={url} title={server.name} className="block truncate hover:text-primary hover:underline underline-offset-4">
                     {server.name}
                   </Link>

@@ -61,7 +61,7 @@ function ModRow({ item, checked, onToggle }: { item: ShareItem; checked: boolean
       <label className="flex min-w-0 items-center gap-2">
         <input
           type="checkbox"
-          className="size-4 accent-primary-strong"
+          className="size-4"
           checked={checked}
           disabled={item.locked}
           onChange={(event) => {

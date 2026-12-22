@@ -92,8 +92,9 @@ The main priority is to build a fully functional product, not a static dashboard
 MineControl uses a hybrid professional/gaming visual identity.
 
 - Dark interface.
-- Anthracite and black surfaces.
-- Purple accents.
+- Hanami is the default theme: a Japanese garden at night, lit by lanterns
+  (ADR 0057). Three other themes stay available.
+- Indigo and plum surfaces, cherry pink accents. Red only means danger.
 - Subtle neon details.
 - Clean typography.
 - Modern cards and charts.
@@ -187,7 +188,7 @@ Facts checked on version 2.24.10. Never modify or redistribute the plugin.
 
 ## Current status
 
-Phases 1 to 43 are in `main`, except the unchecked items of
+Phases 1 to 49 are in `main`, except the unchecked items of
 [the roadmap](docs/ROADMAP.md), which are mostly checks in a real game. Read the
 matching ADR in `docs/adr/` before changing a feature.
 

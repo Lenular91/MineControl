@@ -9,7 +9,7 @@ export function ServerStatusBadge({ server }: { server: ServerItem }) {
   switch (server.status) {
     case "running":
       return (
-        <Badge className="shadow-[0_0_10px] shadow-primary/40">
+        <Badge variant="success">
           <span className="size-1.5 rounded-full bg-success motion-safe:animate-pulse" aria-hidden />
           {SERVER_STATUS_LABELS.running}
         </Badge>

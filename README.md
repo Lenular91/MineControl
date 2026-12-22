@@ -7,8 +7,8 @@
 **Create, run and watch over your Minecraft servers from one clean app on Windows.**
 
 [![CI](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg)](https://github.com/Lenular91/MineControl/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-8b5cf6)](https://github.com/Lenular91/MineControl/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-8b5cf6)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v1.0.0-d8427f)](https://github.com/Lenular91/MineControl/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-d8427f)](LICENSE)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 
 English · [Français](README.fr.md)
@@ -42,6 +42,7 @@ guides.
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
 | **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, four games and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
+| **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
 | **Transfer and sharing** | Private transfers include backups and Fallen Kingdom settings. The map-only ZIP contains standard dimensions. |
 | **Reliability** | Restart after a crash, daily restart with an in-game countdown, start with MineControl. |
@@ -83,6 +84,19 @@ you ask to delete them.
 </div>
 
 The full user guide (in French) is in [docs/GUIDE.md](docs/GUIDE.md).
+
+## Make it yours
+
+MineControl opens in **Hanami**, the Japanese garden of its minigames lobby. On
+the dashboard, each server has its own paper lantern, lit while it runs.
+
+Prefer another mood? **Paramètres** (settings) has three more scenes, eight
+accent colors, the size of the interface and what the dashboard shows. Changes
+apply at once, and each device keeps its own.
+
+<div align="center">
+<img src="docs/images/themes.png" alt="Settings with the four themes and the accent colors" width="900">
+</div>
 
 ## Minigames evening
 

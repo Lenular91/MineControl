@@ -25,9 +25,11 @@ immédiatement. **Réinitialiser** demande confirmation avant de restaurer les
 quatre onglets. Les réglages de chaque serveur restent dans son onglet
 **Réglages**.
 
-- **Apparence** propose quatre paysages. Choisissez Obsidienne pour un fond
-  noir. La baguette associe la couleur d’accent au thème. Si vous choisissez
-  une des huit couleurs, elle reste la même quand vous changez de thème.
+- **Apparence** propose quatre thèmes. MineControl s’ouvre sur Hanami, un
+  jardin japonais la nuit. Crépuscule, Boréal et Obsidienne restent à un clic ;
+  Obsidienne a un fond noir. La baguette associe la couleur d’accent au thème.
+  Si vous choisissez une des huit couleurs, elle reste la même quand vous
+  changez de thème.
   Vous pouvez aussi ajuster la taille, les espacements et les coins des cartes,
   utiliser la pleine largeur ou réduire le menu à ses icônes sur ordinateur.
   MineControl respecte la réduction des animations demandée par le système.
@@ -48,6 +50,12 @@ préférences. Les onglets d’un même navigateur ouverts à la même adresse
 se synchronisent. Si le stockage local est bloqué, un message signale que
 les choix disparaîtront au rechargement. L’aperçu utilise une adresse
 distincte de la version installée.
+
+![Paramètres : les quatre thèmes et les couleurs d’accent](images/themes.png)
+
+Avec Hanami, chaque serveur a sa lanterne en haut du tableau de bord : allumée
+quand il tourne, à demi allumée quand il démarre ou s’arrête, éteinte quand il
+est arrêté. La bannière en montre huit au plus, sur un écran assez large.
 
 ## Créer un serveur
 

@@ -31,7 +31,8 @@ Direction artistique : hybride entre interface professionnelle et esthétique ga
 Principes :
 
 - Interface sombre par défaut.
-- Palette noire, gris anthracite et violet.
+- Thème Hanami par défaut : nuit indigo et prune, rose des cerisiers.
+- Autres thèmes et couleurs d'accent au choix.
 - Accents lumineux discrets.
 - Navigation latérale.
 - Cartes statistiques modernes.

@@ -44,7 +44,7 @@ export function Toggle({ checked, onChange, ...label }: LabelProps & {
         onCheckedChange={onChange}
         className="flex h-[1.45rem] w-[2.6rem] shrink-0 cursor-pointer items-center rounded-full bg-input-border p-[0.2rem] transition-colors data-[state=checked]:bg-primary-strong"
       >
-        <Switch.Thumb className="size-[1.05rem] rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-[1.15rem]" />
+        <Switch.Thumb className="size-[1.05rem] rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-[1.15rem] data-[state=checked]:bg-primary-foreground" />
       </Switch.Root>
     </label>
   );

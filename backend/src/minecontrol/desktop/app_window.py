@@ -22,7 +22,7 @@ from minecontrol.desktop.window_state import (
 logger = logging.getLogger(__name__)
 
 TITLE = "MineControl"
-BACKGROUND = "#09090b"  # the interface's background: no white flash on show
+BACKGROUND = "#180c25"  # the night of Hanami, the default theme: no white flash on show
 APP_USER_MODEL_ID = "MineControl.App"  # taskbar: MineControl's icon, not Python's
 
 

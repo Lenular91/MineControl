@@ -24,7 +24,7 @@ export function ServerHeader({ server }: { server: ServerItem }) {
             <img
               src={coverSource(cover, prefs.theme)}
               alt=""
-              className="absolute inset-y-0 right-0 h-full w-[75%] object-cover object-[center_45%] opacity-25 [&[src^='/themes/']]:[image-rendering:pixelated] [mask-image:linear-gradient(to_right,transparent,black)] @min-[54rem]/server:opacity-90 @min-[54rem]/server:[mask-image:linear-gradient(to_right,transparent_17%,black_48%,transparent_93%)]"
+              className="absolute inset-y-0 right-0 h-full w-[75%] object-cover object-[center_45%] opacity-25 [&[src^='/themes/']]:[image-rendering:pixelated] [mask-image:linear-gradient(to_right,transparent,black)] @min-[54rem]/server:right-[13%] @min-[54rem]/server:w-[62%] @min-[54rem]/server:opacity-90 @min-[54rem]/server:[mask-image:linear-gradient(to_right,transparent,black_38%,black_66%,transparent)]"
             />
           </div>
         )}
@@ -32,7 +32,7 @@ export function ServerHeader({ server }: { server: ServerItem }) {
           <ServerLogo server={server} className="size-12 ring-1 ring-border @min-[36rem]/server:size-14" />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 title={server.name} className="truncate text-2xl font-bold tracking-tight @min-[36rem]/server:text-3xl">
+              <h1 title={server.name} className="truncate font-title text-2xl font-bold @min-[36rem]/server:text-3xl">
                 {server.name}
               </h1>
               <ServerStatusBadge server={server} />

@@ -39,7 +39,7 @@ function DayTooltip({ active, payload, label }: TooltipContentProps) {
   );
 }
 
-/** Time played each day: one series, violet bars. */
+/** Time played each day: one series. */
 function DailyPlay({ player }: { player: Player }) {
   const days = player.daily_play;
   return (

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
-/** A toggle in a row of filters: one is pressed at a time, in solid purple. */
+/** A toggle in a row of filters: one is pressed at a time, in the solid accent. */
 export function FilterChip({
   active,
   onClick,

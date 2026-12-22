@@ -28,7 +28,7 @@ function Option({ label, checked, disabled, onChange, children }: OptionProps) {
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-primary"
+        className="mt-0.5 size-4 shrink-0"
         checked={checked}
         disabled={disabled}
         aria-describedby={`${id}-help`}

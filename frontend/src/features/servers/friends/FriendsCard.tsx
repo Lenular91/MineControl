@@ -134,7 +134,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
             <label className="flex cursor-pointer flex-row-reverse items-start justify-between gap-3 rounded-lg border bg-background/50 p-3 text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+                className="mt-0.5 size-4 shrink-0 cursor-pointer"
                 checked={ticked ?? friends.data.open_to_friends}
                 disabled={setFriends.isPending}
                 onChange={(event) => {

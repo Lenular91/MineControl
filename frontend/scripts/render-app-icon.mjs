@@ -1,4 +1,4 @@
-// Renders public/favicon.svg (the MineControl logo, ADR 0036) to the 256 px PNG
+// Renders public/favicon.svg (the MineControl logo, ADR 0057) to the 256 px PNG
 // the tray and the Windows icon are made from. Run: npm run icon:app
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

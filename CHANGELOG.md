@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- MineControl has a new look, Hanami: a Japanese garden at night, like the
+  minigames lobby. It is now the default theme; Crépuscule, Boréal and
+  Obsidienne stay one click away in the settings. On the dashboard, each server
+  has a paper lantern, lit while it runs. If you had picked Crépuscule yourself,
+  pick it again once. See [ADR 0057](docs/adr/0057-theme-hanami.md).
+- New logo, a lit paper lantern with a cherry blossom and the pixel « M », in the
+  app, the browser tab and the Windows icons.
 - Minigames: players who are out of TNT Run or Spleef now watch as spectators,
   free to fly around the arena, and can leave before the end by holding sneak and
   jump for a second. In the Jump, the others have one minute left once 30% of the
@@ -111,6 +118,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- « En cours d'exécution » and « En direct » are green in every theme, and
+  checkboxes take the colors of the theme.
 - Export and delete actions are in the server library's **…** menu. Deleting
   a server still requires typing its name.
 
@@ -135,6 +144,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Going straight from one server's page to another in the browser history no
+  longer leaves the name and buttons of the first one on screen.
 - A server stopped right after its launch could stay on « Arrêt… » for ever,
   because Paper loses a stop order read on its first tick. The order is now
   sent again until the server exits.
