@@ -33,6 +33,7 @@ The main priority is to build a fully functional product, not a static dashboard
 ### Testing
 
 - Pytest
+- Vitest (pure frontend logic, `src/**/*.test.ts`)
 - Playwright
 
 ## Architecture principles
@@ -141,12 +142,13 @@ See [the development guide](docs/DEVELOPMENT.md) for the full setup.
 | Backend checks | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` |
 | Backend tests | `uv run pytest tests/unit/test_x.py` (full suite: 6 to 7 minutes) |
 | Frontend checks | `npm run typecheck`, `npm run lint`, `npm run check:contrast`, `npm run build` |
-| Frontend tests | `npx playwright test e2e/x.spec.ts` (full suite: about 2 minutes) |
+| Frontend unit tests | `npm test` (under a second) |
+| Frontend page tests | `npx playwright test e2e/x.spec.ts` (full suite: about 2 minutes) |
 | API types | `npm run api:types` after any API change, then commit `schema.ts` |
 | Preview | `scripts\preview.cmd` from the root (port 8791, its own test profile) |
 
-- For a small fix, run the related tests, ruff, mypy, typecheck and lint. Run both
-  full suites before a push or a merge.
+- For a small fix, run the related tests, `npm test`, ruff, mypy, typecheck
+  and lint. Run every suite before a push or a merge.
 - The preview runs the user's test servers. Before restarting it, ask, then stop
   each server gracefully.
 - Do not run Prettier: the frontend has no Prettier setup.

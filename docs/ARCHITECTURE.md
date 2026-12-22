@@ -42,6 +42,7 @@ frontend/                    React 19, TypeScript 6 strict, Vite 8
                              feedback/ (notifications, confirmations), brand/ (bloc)
   src/lib/                   format, libellés, tons, notifications
   src/features/              une page fonctionnelle par dossier
+  src/**/*.test.ts           tests Vitest de la logique pure
   e2e/                       tests Playwright
   scripts/                   contrôle des contrastes du thème
 installer/                   build_installer.py et MineControl.iss (Inno Setup)

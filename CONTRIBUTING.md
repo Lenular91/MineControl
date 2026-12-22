@@ -28,6 +28,7 @@ uv run ruff check & uv run ruff format --check & uv run mypy & uv run pytest
 
 cd ..\frontend
 npm run typecheck & npm run lint & npm run check:contrast & npm run build
+npm test
 npm run test:e2e
 ```
 
