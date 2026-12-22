@@ -124,14 +124,70 @@ Before implementing a feature:
 6. Run relevant tests.
 7. Report modified files and remaining issues.
 
+For a bug, reproduce it with a failing test before fixing it. Review the branch
+diff before merging a phase, whoever wrote it.
+
 Never rewrite large parts of the project without justification.
 
 Never claim that a feature works without testing it.
 
-## Current development priority
+## Commands
 
-Phase 35 covers reliability and access controls. See [the roadmap](docs/ROADMAP.md)
-and [ADR 0043](docs/adr/0043-stabilisation.md) for scope and pending Windows checks.
-Use a separate data directory for tests. The preview launcher uses its own profile.
+Run backend commands from `backend/` and frontend commands from `frontend/`.
+See [the development guide](docs/DEVELOPMENT.md) for the full setup.
 
-Do not implement all Minecraft server management features at once. Build the foundations first.
+| Need | Command |
+|---|---|
+| Backend checks | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` |
+| Backend tests | `uv run pytest tests/unit/test_x.py` (full suite: 6 to 7 minutes) |
+| Frontend checks | `npm run typecheck`, `npm run lint`, `npm run check:contrast`, `npm run build` |
+| Frontend tests | `npx playwright test e2e/x.spec.ts` (full suite: about 2 minutes) |
+| API types | `npm run api:types` after any API change, then commit `schema.ts` |
+| Preview | `scripts\preview.cmd` from the root (port 8791, its own test profile) |
+
+- For a small fix, run the related tests, ruff, mypy, typecheck and lint. Run both
+  full suites before a push or a merge.
+- The preview runs the user's test servers. Before restarting it, ask, then stop
+  each server gracefully.
+- Do not run Prettier: the frontend has no Prettier setup.
+
+## Git
+
+- Work on a branch. Push or merge into `main` only when the user asks.
+- Put `[skip ci]` in the subject of commits and merges. Each push to `main` runs
+  the Windows CI and uses limited Actions minutes.
+- Stage files by name. The repository is public: no personal data in files,
+  commits or test data.
+- Publish a tag or a release only after the user agrees.
+
+Two Claude Code hooks in `.claude/` help with this: one formats and lints each
+backend Python file changed with Edit or Write, the other refuses a commit or a
+merge without `[skip ci]`. Files changed from a shell are not linted by the hook.
+
+## Language and texts
+
+- Answer the user in French. Write code, comments and commits in English.
+- The interface and the guides in `docs/` are in French, the changelog in English.
+- Do not use em dashes in published texts (README, changelog, docs, releases).
+- Update `CHANGELOG.md` (first section, `[Unreleased]`) with each visible change.
+
+## FallenKingdom plugin
+
+Facts checked on version 2.24.10. Never modify or redistribute the plugin.
+
+- It writes `save.yml` every 5 minutes and when it stops. Changes made in game are
+  followed from the console until then (`services/fk_console.py`).
+- `/fk game start` prints nothing in the console. `/fk game stop` must be sent twice.
+- Accepted commands answer with `[Fk]`, errors do not. Match the exact answer
+  expected for a command, never just any `[Fk]` line.
+- Lock chest names are not unique: identify a chest by its position.
+- Reading the map never saves the world. Only the user's button does.
+
+## Current status
+
+Phases 1 to 43 are in `main`, except the unchecked items of
+[the roadmap](docs/ROADMAP.md), which are mostly checks in a real game. Read the
+matching ADR in `docs/adr/` before changing a feature.
+
+Use a separate data directory for tests (`MINECONTROL_DATA_DIR`). Never use the
+user's real servers for a test.
