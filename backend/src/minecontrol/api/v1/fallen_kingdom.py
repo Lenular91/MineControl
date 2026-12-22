@@ -12,6 +12,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkJoinRequest,
     FkLockRequest,
     FkPlayersUpdate,
+    FkPreloadPlanView,
     FkPresetRequest,
     FkReplayRequest,
     FkRulesUpdate,
@@ -170,6 +171,38 @@ def go_to_fk_base(server_id: ServerId, team: TeamName, service: FkDep) -> FkBase
 )
 def fk_game_action(server_id: ServerId, action: GameAction, service: FkDep) -> FkView:
     service.game(server_id, action)
+    return FkView.build(service.view(server_id))
+
+
+@router.get("/servers/{server_id}/fk/preload", responses=_NOT_FOUND)
+def fk_preload_plan(server_id: ServerId, service: FkDep) -> FkPreloadPlanView:
+    """The chunks that launching loads around the bases, and those not generated yet."""
+    return FkPreloadPlanView.build(service.preload_plan(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/preload",
+    summary="Generate the terrain around the bases without starting the game",
+    responses={
+        **_NOT_FOUND,
+        409: {
+            "model": ErrorResponse,
+            "description": "server_not_running, game_launching, game_started, fk_preload_version",
+        },
+    },
+)
+def fk_generate_bases(server_id: ServerId, service: FkDep) -> FkView:
+    service.generate_bases(server_id)
+    return FkView.build(service.view(server_id))
+
+
+@router.post(
+    "/servers/{server_id}/fk/preload/skip",
+    summary="Stop loading the bases; a launch goes on without waiting",
+    responses={**_NOT_FOUND, 409: {"model": ErrorResponse, "description": "fk_no_preload"}},
+)
+def fk_skip_preload(server_id: ServerId, service: FkDep) -> FkView:
+    service.skip_preload(server_id)
     return FkView.build(service.view(server_id))
 
 

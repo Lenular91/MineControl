@@ -57,3 +57,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0049](0049-carte-fk.md) | Terrain Java, détection des bases et parcours du maître du jeu | Implémentée sur la branche de phase 41 |
 | [0050](0050-organisation-fk.md) | Parcours après création et coffres à crocheter | Implémentée sur la branche de phase 42 |
 | [0051](0051-suivi-fk.md) | Suivi des joueurs et vérification des coffres FK | Implémentée sur la branche de phase 43 |
+| [0052](0052-chargement-bases-fk.md) | Chargement des bases avant une partie FK | Implémentée sur la branche de phase 44 |

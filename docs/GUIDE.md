@@ -463,6 +463,15 @@ MineControl crée la sauvegarde « Avant la partie » puis demande au plugin
 de démarrer. En cas d’échec de la sauvegarde ou de redémarrage du serveur
 pendant celle-ci, la demande n’est pas envoyée.
 
+Entre la sauvegarde et le départ, MineControl charge les alentours de chaque
+base par petits morceaux, pour que le serveur n’ait pas à tout charger au
+moment de la téléportation. L’avancement s’affiche (« Bases prêtes : 2/4 ») et
+**Lancer sans attendre** démarre tout de suite. Une minute après le départ,
+ces zones sont libérées. Si des chunks ne sont pas encore générés, cliquez
+sur **Générer maintenant** avant l’arrivée des joueurs. Cette étape demande
+Minecraft 1.13.1 ou plus récent. Les joueurs reçoivent et affichent toujours
+la carte sur leur propre PC.
+
 Un ordre envoyé peut rester en attente. **Pause** nécessite une partie
 confirmée en cours, **Reprendre** une pause confirmée. Si les annonces du
 plugin sont visibles uniquement en jeu, la première confirmation et le jour

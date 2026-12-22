@@ -260,6 +260,11 @@ def supports_oldschool(version: str) -> bool:
     return _numbers(version) >= (26, 3)
 
 
+def supports_forceload(version: str) -> bool:
+    """``forceload`` exists since 1.13.1."""
+    return _numbers(version) >= (1, 13, 1)
+
+
 def supports_chest_edit(version: str) -> bool:
     """``item replace block`` exists since 1.17."""
     return _numbers(version) >= (1, 17)

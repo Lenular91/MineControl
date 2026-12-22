@@ -23,8 +23,8 @@ export function useFallenKingdom(server: ServerItem) {
     queryFn: ({ signal }) => getJson<FkView>(`/api/v1/servers/${server.id}/fk`, signal),
     refetchInterval: (query) => {
       const current = query.state.data;
-      if (current?.tour?.state === "visiting") return 1000;
-      return server.running || current?.launching ? FK_REFRESH_MS : false;
+      if (current?.tour?.state === "visiting" || current?.launching) return 1000;
+      return server.running ? FK_REFRESH_MS : false;
     },
   });
 }
@@ -91,6 +91,24 @@ export function useFkGame(serverId: string) {
   return useFkMutation(serverId, (action: FkGameAction) =>
     sendJson<FkView>("POST", fkPath(serverId, `/game/${action}`)),
   );
+}
+
+/** The chunks a launch loads around the bases; asked again while some are missing. */
+export function useFkPreloadPlan(serverId: string) {
+  return useQuery({
+    queryKey: [...fkKey(serverId), "preload"],
+    queryFn: ({ signal }) =>
+      getJson<components["schemas"]["FkPreloadPlanView"]>(`/api/v1/servers/${serverId}/fk/preload`, signal),
+    refetchInterval: (query) => (query.state.data?.missing ? 5_000 : false),
+  });
+}
+
+export function useFkGenerateBases(serverId: string) {
+  return useFkMutation(serverId, () => sendJson<FkView>("POST", fkPath(serverId, "/preload")));
+}
+
+export function useFkSkipPreload(serverId: string) {
+  return useFkMutation(serverId, () => sendJson<FkView>("POST", fkPath(serverId, "/preload/skip")));
 }
 
 export function useFkReplay(serverId: string) {

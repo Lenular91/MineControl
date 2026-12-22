@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Launching a Fallen Kingdom game first loads the terrain around each base,
+  a few chunks at a time, so the server does not load every base at once when
+  the plugin teleports the players. The progress is shown, « Lancer sans
+  attendre » skips it and the areas are released one minute after the start.
+  Missing terrain can be generated beforehand (Minecraft 1.13.1 or later,
+  migration `0025`). See [ADR 0052](docs/adr/0052-chargement-bases-fk.md).
 - Change a running server's difficulty from its configuration: it applies in
   game at once and is kept for the next start.
 - Follow connected players from the Fallen Kingdom map, filter them by team

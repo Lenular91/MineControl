@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
-from minecontrol.services import fk_chests, fk_events, fk_maps, fk_terrain, fk_watch
+from minecontrol.services import fk_chests, fk_events, fk_maps, fk_preload, fk_terrain, fk_watch
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.backup_live import _SAVED, ConsoleSaver
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
@@ -52,7 +52,11 @@ from minecontrol.services.fk_layout import (
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
 from minecontrol.services.player_lists import read_player_lists
 from minecontrol.services.pregen import PregenController
-from minecontrol.services.server_properties import PROPERTIES_FILE, update_properties
+from minecontrol.services.server_properties import (
+    PROPERTIES_FILE,
+    read_properties,
+    update_properties,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +64,7 @@ PREGAME_LABEL = "Avant la partie"
 OCM_CONFIG = Path("plugins") / "OldCombatMechanics" / "config.yml"
 _UNDERWAY = (FkPhase.STARTING, FkPhase.STARTED, FkPhase.PAUSED)
 _BACKUP_POLL_SECONDS = 0.5
+_RELEASE_SECONDS = 60.0  # the countdown and the teleportation are over by then
 
 
 @dataclass(frozen=True)
@@ -95,7 +100,7 @@ class FkState:
     splits: list[TeamSplit]
     live: FkLive
     has_pregame_backup: bool
-    launching: bool  # the backup before the game is being made
+    launching: bool  # the backup or the bases are being prepared
     launch_error: str | None  # an error code
     world: str
     plans: list[fk_maps.Plan]
@@ -108,12 +113,38 @@ class FkState:
     setup_pending: bool
     original: str | None
     plugin_rules: dict[str, PluginRule] | None = None  # None: no readable save
+    preload: "FkPreload | None" = None  # the bases are being loaded
+
+
+@dataclass(frozen=True)
+class FkPreload:
+    ready: int  # bases loaded
+    bases: int
+    launch: bool  # the game starts next
+
+
+@dataclass(frozen=True)
+class FkPreloadPlan:
+    supported: bool
+    bases: int
+    chunks: int
+    missing: int  # not generated yet
+
+
+@dataclass
+class _Preload:
+    bases: int
+    launch: bool
+    ready: int = 0
+    skip: threading.Event = field(default_factory=threading.Event)
 
 
 @dataclass
 class _Launches:
     running: set[str] = field(default_factory=set)
     errors: dict[str, str] = field(default_factory=dict)
+    preloads: dict[str, _Preload] = field(default_factory=dict)
+    releases: dict[str, float] = field(default_factory=dict)  # server -> when (monotonic)
 
 
 def _in_thread(task: Callable[[], None]) -> None:
@@ -221,6 +252,8 @@ class FallenKingdom:
         ] = {}
         self.chest_timeout = 3.0
         self.save_timeout = 30.0
+        self.preload_timeout = 30.0
+        self.preload_pause = 0.05
         self._closing = threading.Event()
         self._timer = threading.Thread(target=self._watch, name="fk-events", daemon=True)
 
@@ -258,6 +291,7 @@ class FallenKingdom:
             with self._lock:
                 launching = server_id in self._launches.running
                 launch_error = self._launches.errors.get(server_id)
+                loading = self._launches.preloads.get(server_id)
                 events = self._current(server_id)
                 tour = None
                 if events and events.tour:
@@ -298,6 +332,9 @@ class FallenKingdom:
                 has_pregame_backup=has_backup,
                 launching=launching,
                 launch_error=launch_error,
+                preload=FkPreload(loading.ready, loading.bases, loading.launch)
+                if loading
+                else None,
                 plugin_rules=load_rules(self.layout.server_dir(server_id)),
                 world=fk_maps.world_name(self.layout.server_dir(server_id)),
                 plans=fk_maps.plans(game),
@@ -309,7 +346,7 @@ class FallenKingdom:
         self._timer.start()
 
     def shutdown_events(self) -> None:
-        self._closing.set()
+        self.close_preloads()
         self._timer.join()
 
     def _current(self, sid: str) -> fk_events.SessionEvents | None:
@@ -327,6 +364,10 @@ class FallenKingdom:
 
     def _watch(self) -> None:
         while not self._closing.wait(1):
+            try:
+                self.release_due(time.monotonic())
+            except Exception:
+                logger.exception("Preloaded chunks not released")
             with self._lock:
                 watched = list(self._events)
             for sid in watched:
@@ -661,6 +702,7 @@ class FallenKingdom:
 
         Off the console's thread: sending writes to the console too."""
         self.run_later(lambda: self._send_pending(server_id))
+        self.run_later(lambda: self._release(server_id))
 
     def _send_pending(self, server_id: str) -> None:
         try:
@@ -1196,25 +1238,216 @@ class FallenKingdom:
                 code = job.error_code or "pregame_backup_failed"
                 raise ConflictError(code, "The backup before the game failed.")
             with self._lock, self.database.session() as session:
-                game = self._game(session, server_id)
-                lifecycle = self.lifecycle(session)
-                self._running(lifecycle, server_id)
-                if (
-                    self.tracker.run(server_id) is not run
-                    or self.live(server_id).phase in _UNDERWAY
-                ):
-                    raise ConflictError("fk_run_changed", "Server or game changed during backup.")
-                self._check_roster(game)
+                game = self._launchable(session, server_id, run)
                 game.pregame_backup_id = job.backup_id
                 session.commit()
-                self._send_action(lifecycle, server_id, "start")
+            self._preload(server_id, run, launch=True)
+            with self._lock, self.database.session() as session:
+                self._launchable(session, server_id, run)
+                if self._closing.is_set():
+                    raise ConflictError("fk_run_changed", "MineControl is closing.")
+                self._send_action(self.lifecycle(session), server_id, "start")
+                if server_id in self._launches.releases:
+                    self._launches.releases[server_id] = time.monotonic() + _RELEASE_SECONDS
         except ServiceError as exc:
             logger.warning("Fallen Kingdom game of %s not started: %s", server_id, exc.code)
             with self._lock:
                 self._launches.errors[server_id] = exc.code  # shown in French by the app
+            self._release(server_id)
         finally:
             with self._lock:
                 self._launches.running.discard(server_id)
+
+    def _launchable(self, session: Session, server_id: str, run: object | None) -> FkGame:
+        game = self._game(session, server_id)
+        self._running(self.lifecycle(session), server_id)
+        if self.tracker.run(server_id) is not run or self.live(server_id).phase in _UNDERWAY:
+            raise ConflictError("fk_run_changed", "Server or game changed meanwhile.")
+        self._check_roster(game)
+        return game
+
+    # ------------------------------------------------------------ bases loaded ahead
+
+    def _base_areas(self, game: FkGame) -> list[fk_preload.Area]:
+        directory = self.layout.server_dir(game.server_id)
+        try:
+            view = int(read_properties(directory / PROPERTIES_FILE).get("view-distance", "10"))
+        except (OSError, ValueError):
+            view = 10
+        size = fk_preload.radius(view, len(game.teams))
+        return [fk_preload.square(x, z, size) for _, x, z, _ in self._bases(game)]
+
+    def _missing(self, server_id: str, areas: list[fk_preload.Area]) -> set[fk_preload.Chunk]:
+        directory = self.layout.server_dir(server_id)
+        wanted = {chunk for area in areas for chunk in fk_preload.chunks(area)}
+        return fk_preload.missing(directory / fk_maps.world_name(directory), wanted)
+
+    def preload_plan(self, server_id: str) -> FkPreloadPlan:
+        """What launching will load, and what the world does not contain yet."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            supported = fk.supports_forceload(game.server.minecraft_version)
+            areas = self._base_areas(game) if supported else []
+            bases = len(game.teams)
+        chunks = {chunk for area in areas for chunk in fk_preload.chunks(area)}
+        missing = self._missing(server_id, areas) if areas else set()
+        return FkPreloadPlan(supported, bases, len(chunks), len(missing))
+
+    def generate_bases(self, server_id: str) -> None:
+        """Creates the terrain around the bases ahead of the game, without starting it."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, server_id)
+            self._running(self.lifecycle(session), server_id)
+            self._setup_allowed(server_id)
+            self._no_active_visit(server_id)
+            if not fk.supports_forceload(game.server.minecraft_version):
+                raise ConflictError("fk_preload_version", "Needs Minecraft 1.13.1 or later.")
+            fk_maps.check_ready(game)
+            run = self.tracker.run(server_id)
+            self._launches.running.add(server_id)
+            self._launches.errors.pop(server_id, None)
+        self.run_later(lambda: self._generate(server_id, run))
+
+    def _generate(self, server_id: str, run: object | None) -> None:
+        try:
+            self._preload(server_id, run, launch=False)
+        except ServiceError as exc:
+            logger.warning("Bases of %s not generated: %s", server_id, exc.code)
+            with self._lock:
+                self._launches.errors[server_id] = "fk_generation_failed"
+        finally:
+            self._release(server_id)
+            with self._lock:
+                self._launches.running.discard(server_id)
+
+    def skip_preload(self, server_id: str) -> None:
+        with self._lock:
+            loading = self._launches.preloads.get(server_id)
+            if loading is None:
+                raise ConflictError("fk_no_preload", "The bases are not being loaded.")
+            loading.skip.set()
+
+    def _preload(self, server_id: str, run: object | None, *, launch: bool) -> None:
+        """Loads the surroundings of each base, a tile at a time. Without an
+        answer to the first question, the server is left alone."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            if not fk.supports_forceload(game.server.minecraft_version):
+                return
+            areas = self._base_areas(game)
+        loading = _Preload(len(areas), launch)
+        with self._lock:
+            self._launches.preloads[server_id] = loading
+        try:
+            self._release(server_id)  # an earlier launch: never taken for someone else's
+            answer = self._ask(server_id, run, "forceload query", fk_preload.listed)
+            if answer is None:
+                logger.warning("Bases of %s not loaded ahead: no answer", server_id)
+                if not launch:
+                    raise ConflictError("fk_preload_failed", "The server did not answer.")
+                return
+            avoid = fk_preload.forced(answer)
+            missing = self._missing(server_id, areas)
+            self._hold(server_id, areas, avoid)
+            for area in areas:
+                for tile in self._steps(area, avoid, missing):
+                    if loading.skip.is_set() or self._closing.is_set():
+                        return
+                    began = time.monotonic()
+                    if self._ask(server_id, run, fk_preload.add(tile), fk_preload.added) is None:
+                        raise ConflictError("fk_preload_failed", "The server did not answer.")
+                    # At least half of the time stays for the game itself.
+                    loading.skip.wait(max(self.preload_pause, time.monotonic() - began))
+                loading.ready += 1
+        finally:
+            with self._lock:
+                self._launches.preloads.pop(server_id, None)
+
+    @staticmethod
+    def _steps(
+        area: fk_preload.Area, avoid: set[fk_preload.Chunk], missing: set[fk_preload.Chunk]
+    ) -> Iterator[fk_preload.Area]:
+        for tile in fk_preload.tiles(area, fk_preload.LOAD_SIDE, avoid):
+            if missing.isdisjoint(fk_preload.chunks(tile)):
+                yield tile
+            else:
+                yield from fk_preload.tiles(tile, fk_preload.GENERATE_SIDE)
+
+    def _ask(
+        self,
+        server_id: str,
+        run: object | None,
+        command: str,
+        match: Callable[[str], str | None],
+    ) -> str | None:
+        """Sends a command and waits for its answer; None when it never comes."""
+        with self._lock:
+            turn = self._chest_turns.setdefault(server_id, threading.Lock())
+        if not turn.acquire(timeout=self.preload_timeout):
+            return None
+        try:
+            replies = self.tracker.expect(server_id, match)
+            with self._lock, self.database.session() as session:
+                lifecycle = self.lifecycle(session)
+                self._running(lifecycle, server_id)
+                if self.tracker.run(server_id) is not run or self._closing.is_set():
+                    raise ConflictError("fk_run_changed", "The server restarted.")
+                lifecycle.send_internal(server_id, command)
+            return replies.get(timeout=self.preload_timeout)
+        except queue.Empty:
+            return None
+        finally:
+            self.tracker.stop_expecting(server_id)
+            turn.release()
+
+    def _hold(
+        self, server_id: str, areas: list[fk_preload.Area], avoid: set[fk_preload.Chunk]
+    ) -> None:
+        """Written before the first command: the world remembers forced chunks, so
+        they must be released even after a crash."""
+        kept = [
+            list(tile)
+            for area in areas
+            for tile in fk_preload.tiles(area, fk_preload.RELEASE_SIDE, avoid)
+        ]
+        with self._lock, self.database.session() as session:
+            game = self._game(session, server_id)
+            world = fk_maps.world_name(self.layout.server_dir(server_id))
+            game.preloaded = {**game.preloaded, world: kept}
+            session.commit()
+            self._launches.releases[server_id] = float("inf")  # until the game starts
+
+    def release_due(self, now: float) -> None:
+        with self._lock:
+            due = [sid for sid, at in self._launches.releases.items() if at <= now]
+        for server_id in due:
+            self._release(server_id)
+
+    def _release(self, server_id: str) -> None:
+        """Gives back the areas of the active world. If the server is stopped they
+        stay noted, and are released when it is ready again."""
+        try:
+            with self._lock, self.database.session() as session:
+                self._launches.releases.pop(server_id, None)
+                game = session.get(FkGame, server_id)
+                if game is None or not game.preloaded:
+                    return
+                world = fk_maps.world_name(self.layout.server_dir(server_id))
+                lifecycle = self.lifecycle(session)
+                for x1, z1, x2, z2 in game.preloaded.get(world, []):
+                    lifecycle.send_internal(server_id, fk_preload.remove((x1, z1, x2, z2)))
+                game.preloaded = {w: a for w, a in game.preloaded.items() if w != world}
+                session.commit()
+        except ServiceError as exc:
+            logger.warning("Bases of %s not released yet: %s", server_id, exc.code)
+
+    def close_preloads(self) -> None:
+        """MineControl is closing: release while the servers still run."""
+        with self._lock:
+            self._closing.set()
+            waiting = list(self._launches.releases)
+        for server_id in waiting:
+            self._release(server_id)
 
     def replay(self, server_id: str, confirm: str) -> None:
         """Destructive: the server's folder goes back to the backup made before the game."""

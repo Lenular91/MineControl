@@ -296,4 +296,9 @@
   - [x] Réunir la carte, les joueurs, les coffres et les annonces dans En jeu
   - [x] Rejoindre un joueur et afficher les positions à la demande sans extension Paper
   - [ ] Valider les réponses et les changements de dimension en partie réelle
+- [ ] **Phase 44 - Préparation des bases** (branche `phase-44/preparation-bases`) ([ADR 0052](adr/0052-chargement-bases-fk.md))
+  - [x] Charger les alentours des bases avant le départ, puis les libérer
+  - [x] Compter les chunks et générer ceux qui manquent
+  - [x] Mesurer le chargement des bases avec et sans préparation sur un vrai serveur
+  - [ ] Valider un lancement avec plusieurs joueurs en partie réelle
 - [ ] Plus tard : Forge avant 1.13

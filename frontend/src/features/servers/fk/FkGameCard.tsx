@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
+import { FkPreloadNote, FkPreloadProgress } from "@/features/servers/fk/FkPreload";
 import { TIMELINE, gameUnderway, liveText } from "@/features/servers/fk/fkLabels";
 import { FK_COMBAT_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
@@ -115,14 +116,18 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
           </ol>
         )}
 
-        {view.launching && (
+        {running && ready && !missingBases && !view.requested_map && notStarted && !view.launching && (
+          <FkPreloadNote serverId={server.id} disabled={!canSetup} />
+        )}
+        {view.preload && <FkPreloadProgress serverId={server.id} preload={view.preload} />}
+        {view.launching && !view.preload && (
           <p role="status" className="text-sm">
             Sauvegarde « Avant la partie » en cours. L’ordre de lancement sera envoyé après vérification.
           </p>
         )}
         {view.launch_error && (
           <p role="alert" className="text-sm text-destructive">
-            Partie non lancée : {codeMessage(view.launch_error, "la sauvegarde « Avant la partie » a échoué.")}
+            {view.launch_error !== "fk_generation_failed" && "Partie non lancée : "}{codeMessage(view.launch_error, "la sauvegarde « Avant la partie » a échoué.")}
           </p>
         )}
 
@@ -228,8 +233,8 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             ? "Certaines étapes de préparation ont échoué. Vérifiez-les avant de continuer. "
             : !prepare.data && "Si vous ne l’avez pas encore fait, utilisez « Préparer » avant de lancer. "}
           Vérifiez dans le jeu que les équipes et les bases sont en place. {count !== view.expected_players && `Vous avez réparti ${String(count)} joueurs sur ${String(view.expected_players)} prévus. `}
-          Vérifiez dans le chat que le plugin a accepté les équipes et les bases. MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, puis
-          lance le compte à rebours.
+          Vérifiez dans le chat que le plugin a accepté les équipes et les bases. MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, charge
+          les alentours des bases, puis lance le compte à rebours.
         </ConfirmDialog>
       )}
       {dialog === "stop" && (
