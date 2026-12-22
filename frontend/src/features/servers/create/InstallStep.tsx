@@ -141,6 +141,13 @@ export function InstallStep({ server }: { server: ServerItem }) {
         </p>
       )}
 
+      {done && server.minigames && (
+        <p className="text-sm text-muted-foreground">
+          Au premier démarrage, le hub et les arènes se construisent tout seuls : attendez une vingtaine de secondes
+          avant de vous connecter.
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {done && server.fallen_kingdom && <Button asChild>
           <Link to={`/servers/${server.id}?onglet=fk`}>Préparer le Fallen Kingdom</Link>

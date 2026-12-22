@@ -1,0 +1,225 @@
+"""Top of the screen "pills": our own pixel font and icons, sent to players as a small resource pack.
+Every glyph carries its own piece of dark background, so a pill always fits its text."""
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+RAW = """
+A .###. #...# #...# ##### #...# #...# #...#
+B ####. #...# #...# ####. #...# #...# ####.
+C .#### #.... #.... #.... #.... #.... .####
+D ####. #...# #...# #...# #...# #...# ####.
+E ##### #.... #.... ####. #.... #.... #####
+F ##### #.... #.... ####. #.... #.... #....
+G .#### #.... #.... #..## #...# #...# .####
+H #...# #...# #...# ##### #...# #...# #...#
+I ### .#. .#. .#. .#. .#. ###
+J ..### ...#. ...#. ...#. ...#. #..#. .##..
+K #...# #..#. #.#.. ##... #.#.. #..#. #...#
+L #.... #.... #.... #.... #.... #.... #####
+M #...# ##.## #.#.# #.#.# #...# #...# #...#
+N #...# ##..# ##..# #.#.# #..## #..## #...#
+O .###. #...# #...# #...# #...# #...# .###.
+P ####. #...# #...# ####. #.... #.... #....
+Q .###. #...# #...# #...# #.#.# #..#. .##.#
+R ####. #...# #...# ####. #.#.. #..#. #...#
+S .#### #.... #.... .###. ....# ....# ####.
+T ##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..
+U #...# #...# #...# #...# #...# #...# .###.
+V #...# #...# #...# #...# .#.#. .#.#. ..#..
+W #...# #...# #...# #.#.# #.#.# ##.## #...#
+X #...# #...# .#.#. ..#.. .#.#. #...# #...#
+Y #...# #...# .#.#. ..#.. ..#.. ..#.. ..#..
+Z ##### ....# ...#. ..#.. .#... #.... #####
+a ..... ..... .###. ....# .#### #...# .####
+b #.... #.... ####. #...# #...# #...# ####.
+c .... .... .### #... #... #... .###
+d ....# ....# .#### #...# #...# #...# .####
+e ..... ..... .###. #...# ##### #.... .####
+f ..## .#.. #### .#.. .#.. .#.. .#..
+g ..... ..... .#### #...# #...# #...# .#### ....# .###.
+h #.... #.... ####. #...# #...# #...# #...#
+i # . # # # # #
+j ..# ... ..# ..# ..# ..# ..# #.# .#.
+k #... #... #..# #.#. ##.. #.#. #..#
+l #. #. #. #. #. #. .#
+m ..... ..... ##.#. #.#.# #.#.# #.#.# #.#.#
+n ..... ..... ####. #...# #...# #...# #...#
+o ..... ..... .###. #...# #...# #...# .###.
+p ..... ..... ####. #...# #...# #...# ####. #.... #....
+q ..... ..... .#### #...# #...# #...# .#### ....# ....#
+r .... .... #.## ##.. #... #... #...
+s ..... ..... .#### #.... .###. ....# ####.
+t .#.. .#.. #### .#.. .#.. .#.. ..##
+u ..... ..... #...# #...# #...# #...# .####
+v ..... ..... #...# #...# #...# .#.#. ..#..
+w ..... ..... #...# #...# #.#.# #.#.# .#.#.
+x ..... ..... #...# .#.#. ..#.. .#.#. #...#
+y ..... ..... #...# #...# #...# #...# .#### ....# .###.
+z ..... ..... ##### ...#. ..#.. .#... #####
+é ...#. ..#.. .###. #...# ##### #.... .####
+è .#... ..#.. .###. #...# ##### #.... .####
+ê ..#.. .#.#. .###. #...# ##### #.... .####
+à .#... ..#.. .###. ....# .#### #...# .####
+ç .... .... .### #... #... #... .### .#.. ##..
+ô ..#.. .#.#. .###. #...# #...# #...# .###.
+0 .###. #...# #...# #...# #...# #...# .###.
+1 .#. ##. .#. .#. .#. .#. ###
+2 .###. #...# ....# ..##. .#... #.... #####
+3 .###. #...# ....# ..##. ....# #...# .###.
+4 ...#. ..##. .#.#. #..#. ##### ...#. ...#.
+5 ##### #.... ####. ....# ....# #...# .###.
+6 .###. #.... #.... ####. #...# #...# .###.
+7 ##### ....# ...#. ...#. ..#.. ..#.. ..#..
+8 .###. #...# #...# .###. #...# #...# .###.
+9 .###. #...# #...# .#### ....# ....# .###.
+/ ....# ....# ...#. ..#.. .#... #.... #....
+: . . # . . . #
+' # # . . . . .
+- .... .... .... #### .... .... ....
+. . . . . . . #
+! # # # # # . #
+"""
+GL = {}
+for l in RAW.strip().splitlines():
+    k, *r = l.split(" ")
+    GL[k] = [x.replace(".", "0").replace("#", "1") for x in r]
+PAL = {
+    "r": (226, 60, 52),
+    "R": (158, 30, 34),
+    "w": (255, 255, 255),
+    "l": (214, 219, 228),
+    "g": (150, 158, 172),
+    "k": (38, 38, 48),
+    "p": (255, 158, 207),
+    "P": (222, 104, 164),
+    "y": (255, 214, 92),
+    "o": (240, 150, 50),
+    "c": (150, 226, 255),
+    "b": (74, 160, 236),
+    "n": (134, 92, 58),
+    "v": (120, 214, 120),
+    "V": (66, 158, 82),
+}
+ICONS = {
+    "fleur": "...ppp... ..ppppp.. pp.pPp.pp ppppyPppp pPPyyyPPp .pppyppp. .pppPppp. .ppp.ppp. ..p...p..",
+    "gens": "......... ..ll..... .llll.gg. .llll.ggg ..ll..gg. ......... .lllll.gg lllllllgg lllllllgg",
+    "tnt": "....y.o.. ....ky... rrrrkrrrr rRrRrRrRr wwwwwwwww wkkwkwkkw wwkwkwkww wwwwwwwww rRrRrRrRr",
+    "neige": "....c.... .c.ccc.c. ..c.c.c.. .c.ccc.c. ccccwcccc .c.ccc.c. ..c.c.c.. .c.ccc.c. ....c....",
+    "carte": "vv......v vvvv.vvvv vVvvvvVvv vVvvbbVvv vvvbbbvvv vvVbbvvrv vvVvvvrvr .vVvvvvrv ....vv...",
+    "coeur": "......... .rr...rr. rwrr.rrrr rwrrrrrrr rrrrrrrrr .rrrrrRR. ..rrrRR.. ...rRR... ....R....",
+    "horloge": "..yyyyy.. .ywwwwwy. ywwwkwwwy ywwwkwwwy ywwwkkkwy ywwwwwwwy ywwwwwwwy .ywwwwwy. ..yyyyy..",
+    "sablier": "nnnnnnnnn .l.....l. .lyyyyyl. ..lyyyl.. ...lyl... ..l.y.l.. .l..y..l. .lyyyyyl. nnnnnnnnn",
+    "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
+}
+NEG, GAP = "\uf801", "\uf802"
+L, Rr, SP = "\ue000", "\ue001", "\ue002"
+IC = {k: chr(0xE010 + i) for i, k in enumerate(ICONS)}
+join = lambda s: "".join(SP + NEG if c == " " else c + NEG for c in s)
+
+
+def seg(t, col="white"):
+    assert all(c in GL or c == " " for c in t), t
+    return {"text": join(t), "color": col}
+
+
+raw = lambda macro, col: {"text": macro, "color": col}  # digits filled in by a macro: already joined
+
+
+def pill(icon, *parts):
+    return [
+        {"text": L + NEG + IC[icon] + NEG + SP + NEG, "color": "white"},
+        *parts,
+        {"text": Rr, "color": "white"},
+    ]
+
+
+def row(*pills):
+    o = []
+    for i, p in enumerate(pills):
+        o += ([{"text": GAP}] if i else []) + p
+    return {"text": "", "font": "minijeux:pastille", "shadow_color": 0, "extra": o}
+
+
+H, CW, TOP = 13, 12, 3
+BG = (12, 12, 18, 150)
+
+
+def cells():
+    C = {L: ("cap", 4), Rr: ("cap2", 3), SP: ("vide", 3)}
+    for k in GL:
+        C[k] = ("lettre", len(GL[k][0]) + 1)
+    for k in IC:
+        C[IC[k]] = ("icone", 10)
+    return C
+
+
+def draw():
+    from PIL import Image
+
+    C = cells()
+    ks = list(C)
+    rows = [ks[i : i + 16] for i in range(0, len(ks), 16)]
+    im = Image.new("RGBA", (16 * CW, len(rows) * H))
+    for j, r in enumerate(rows):
+        for i, k in enumerate(r):
+            t, w = C[k]
+            X, Y = i * CW, j * H
+            put = lambda x, y, c: im.putpixel((X + x, Y + y), c)
+            for x in range(w):
+                for y in range(H):
+                    if not (y in (0, H - 1) and ((t == "cap" and x == 0) or (t == "cap2" and x == w - 1))):
+                        put(x, y, BG)
+            if t == "lettre":
+                g = GL[k]
+                for col, d in (((58, 58, 62, 255), 1), ((255, 255, 255, 255), 0)):
+                    for y, l in enumerate(g):
+                        for x, c in enumerate(l):
+                            if c == "1":
+                                put(x + d, TOP + y + d, col)
+            if t == "icone":
+                n = [a for a in IC if IC[a] == k][0]
+                for y, l in enumerate(ICONS[n].split(" ")):
+                    assert len(l) == 9, (n, y, l)
+                    for x, c in enumerate(l):
+                        if c != ".":
+                            put(x, 2 + y, PAL[c] + (255,))
+    return im, ["".join(r + ["\0"] * (16 - len(r))) for r in rows]
+
+
+def build(out):
+    import io
+
+    from PIL import Image
+
+    im, chars = draw()
+    F = {}
+    png = lambda i: (b := io.BytesIO(), i.save(b, "PNG"), b.getvalue())[2]
+    F["pack.mcmeta"] = json.dumps(
+        {"pack": {"description": "Mini-jeux (MineControl)", "min_format": [84, 0], "max_format": [84, 99]}}
+    ).encode()
+    F["assets/minijeux/textures/font/pastille.png"] = png(im)
+    F["assets/minijeux/font/pastille.json"] = json.dumps(
+        {
+            "providers": [
+                {"type": "space", "advances": {NEG: -1, GAP: 4}},
+                {
+                    "type": "bitmap",
+                    "file": "minijeux:font/pastille.png",
+                    "height": H,
+                    "ascent": 7,
+                    "chars": chars,
+                },
+            ]
+        }
+    ).encode()
+    for n in ("background", "progress"):
+        F[f"assets/minecraft/textures/gui/sprites/boss_bar/white_{n}.png"] = png(
+            Image.new("RGBA", (182, 5))
+        )  # white bars carry the pills only
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for k in sorted(F):
+            z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k])
+    return hashlib.sha1(Path(out).read_bytes()).hexdigest()

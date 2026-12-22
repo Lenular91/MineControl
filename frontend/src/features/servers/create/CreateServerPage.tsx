@@ -6,10 +6,12 @@ import {
   useCatalog,
   useCatalogVersion,
   useCreateServer,
+  useMinigames,
   usePerformanceAvailability,
   useServers,
   useSystem,
   type Catalog,
+  type Minigames,
   type ServerItem,
 } from "@/api/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -20,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmStep } from "@/features/servers/create/ConfirmStep";
 import { InstallStep } from "@/features/servers/create/InstallStep";
+import { MinigamesStep } from "@/features/servers/create/MinigamesStep";
 import { CreateModeSwitch, Stepper } from "@/features/servers/create/Stepper";
 import { SettingsStep } from "@/features/servers/create/SettingsStep";
 import { IconPicker } from "@/features/servers/identity/IconPicker";
@@ -31,6 +34,7 @@ import {
   initialForm,
   javaFor,
   javaNeededToInstall,
+  minigamesForm,
   newestPaperRelease,
   toRequest,
   unavailableReason,
@@ -41,6 +45,7 @@ import {
 } from "@/features/servers/create/form";
 
 const STEPS = ["Version", "Réglages", "Confirmation", "Installation"] as const;
+const MINIGAMES_STEPS = ["Jeux", ...STEPS.slice(1)] as const;
 type Step = 0 | 1 | 2;
 const ALL_FIELDS: readonly SettingsField[] = [
   "name",
@@ -56,11 +61,14 @@ interface WizardProps {
   catalog: Catalog;
   context: Context;
   fallenKingdom: boolean;
+  minigames: Minigames | null;
 }
 
-function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
+function Wizard({ catalog, context, fallenKingdom, minigames }: WizardProps) {
+  const steps = minigames ? MINIGAMES_STEPS : STEPS;
   const [step, setStep] = useState<Step>(0);
   const [form, setForm] = useState<ServerForm>(() => {
+    if (minigames) return minigamesForm(minigames.minecraft_version, context);
     const latest = catalog.latest_release ?? catalog.versions[0]?.id ?? "";
     // Fallen Kingdom runs on Paper: start from a version Paper publishes.
     const version = fallenKingdom ? (newestPaperRelease(catalog) ?? latest) : latest;
@@ -92,7 +100,7 @@ function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
     return (
       <Card>
         <CardHeader className="space-y-4">
-          <Stepper steps={STEPS} current={3} />
+          <Stepper steps={steps} current={3} />
           <CardTitle className="sr-only">Installation</CardTitle>
         </CardHeader>
         <CardContent>
@@ -114,8 +122,8 @@ function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
   return (
     <Card>
       <CardHeader className="space-y-4">
-        <Stepper steps={STEPS} current={step} />
-        <CardTitle className="sr-only">{STEPS[step]}</CardTitle>
+        <Stepper steps={steps} current={step} />
+        <CardTitle className="sr-only">{steps[step]}</CardTitle>
       </CardHeader>
       <CardContent>
         <form
@@ -126,7 +134,12 @@ function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
           }}
           className="space-y-6"
         >
-          {step === 0 && <VersionStep catalog={catalog} form={form} onChange={change} />}
+          {step === 0 &&
+            (minigames ? (
+              <MinigamesStep minigames={minigames} form={form} />
+            ) : (
+              <VersionStep catalog={catalog} form={form} onChange={change} />
+            ))}
           {step === 1 && (
             <SettingsStep
               form={form}
@@ -187,13 +200,16 @@ function Wizard({ catalog, context, fallenKingdom }: WizardProps) {
   );
 }
 
-function WizardLoader({ fallenKingdom }: { fallenKingdom: boolean }) {
+type Kind = "classic" | "fallen-kingdom" | "minigames";
+
+function WizardLoader({ kind }: { kind: Kind }) {
   const location = useLocation();
   const catalog = useCatalog();
   const servers = useServers();
   const system = useSystem();
+  const minigames = useMinigames(kind === "minigames");
 
-  if (catalog.isPending || servers.isPending || system.isPending) {
+  if (catalog.isPending || servers.isPending || system.isPending || minigames.isLoading) {
     return <Skeleton className="h-96" aria-busy="true" aria-label="Chargement" />;
   }
   const failed = !catalog.data
@@ -202,7 +218,9 @@ function WizardLoader({ fallenKingdom }: { fallenKingdom: boolean }) {
       ? { title: "Impossible de charger les serveurs", query: servers }
       : !system.data
         ? { title: "Impossible de lire la mémoire de la machine", query: system }
-        : null;
+        : kind === "minigames" && !minigames.data
+          ? { title: "Impossible de charger la liste des mini-jeux", query: minigames }
+          : null;
   if (failed || !catalog.data || !servers.data || !system.data) {
     return (
       <ErrorState
@@ -224,7 +242,8 @@ function WizardLoader({ fallenKingdom }: { fallenKingdom: boolean }) {
       // a new visit (e.g. "create another server") starts from scratch
       key={location.key}
       catalog={catalog.data}
-      fallenKingdom={fallenKingdom}
+      fallenKingdom={kind === "fallen-kingdom"}
+      minigames={kind === "minigames" ? (minigames.data ?? null) : null}
       context={{
         systemMemoryMb: Math.floor(system.data.memory.total_bytes / 2 ** 20),
         servers: servers.data.items,
@@ -233,20 +252,31 @@ function WizardLoader({ fallenKingdom }: { fallenKingdom: boolean }) {
   );
 }
 
-export function CreateServerPage({ fallenKingdom = false }: { fallenKingdom?: boolean }) {
+const PAGES: Record<Kind, { title: string; description: string }> = {
+  classic: {
+    title: "Nouveau serveur",
+    description: "MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte.",
+  },
+  "fallen-kingdom": {
+    title: "Nouveau Fallen Kingdom",
+    description: "Un serveur Paper avec le plugin FallenKingdom : vous en êtes le maître du jeu.",
+  },
+  minigames: {
+    title: "Nouveau serveur de mini-jeux",
+    description: "Un hub prêt à jouer : vos amis arrivent sur l'île et choisissent un jeu.",
+  },
+};
+
+export function CreateServerPage({ kind = "classic" }: { kind?: Kind }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
-        title={fallenKingdom ? "Nouveau Fallen Kingdom" : "Nouveau serveur"}
-        description={
-          fallenKingdom
-            ? "Un serveur Paper avec le plugin FallenKingdom : vous en êtes le maître du jeu."
-            : "MineControl télécharge le serveur depuis sa source officielle et vérifie son empreinte."
-        }
+        title={PAGES[kind].title}
+        description={PAGES[kind].description}
         back={{ to: "/servers", label: "Serveurs" }}
       />
-      <CreateModeSwitch />
-      <WizardLoader fallenKingdom={fallenKingdom} />
+      <CreateModeSwitch category={kind === "minigames" ? "minigames" : "survival"} />
+      <WizardLoader kind={kind} />
     </div>
   );
 }

@@ -67,6 +67,7 @@ class PerformanceMod:
     name: str
     loaders: frozenset[ServerSoftware]
     source: PluginSource = PluginSource.MODRINTH
+    version_id: str | None = None  # only this version, tested with the others
 
 
 PERFORMANCE_MODS: tuple[PerformanceMod, ...] = (
@@ -229,9 +230,15 @@ def install_addons(
     done = set(present)
 
     def install(
-        project_id: str, name: str, source: PluginSource = PluginSource.MODRINTH
+        project_id: str,
+        name: str,
+        source: PluginSource = PluginSource.MODRINTH,
+        version_id: str | None = None,
     ) -> CatalogVersion:
-        version = choose(catalog.versions(source, project_id, minecraft_version))
+        versions = catalog.versions(source, project_id, minecraft_version)
+        if version_id is not None:
+            versions = [version for version in versions if version.version_id == version_id]
+        version = choose(versions)
         if version is None or version.file is None:
             raise _NoVersionError
         file_name = _download(client, server_dir, version.file, kind, cancel)
@@ -245,7 +252,7 @@ def install_addons(
         if software not in mod.loaders or mod.project_id in done:
             continue
         try:
-            version = install(mod.project_id, mod.name, mod.source)
+            version = install(mod.project_id, mod.name, mod.source, mod.version_id)
         except _NoVersionError:
             result.missing.append(mod.name)
             continue

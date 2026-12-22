@@ -62,6 +62,7 @@ class NewServer:
     # True only when the user explicitly accepted the Minecraft EULA.
     accept_eula: bool = False
     vanilla_optimized: bool = False  # a Fabric server shown as Vanilla (ADR 0038)
+    minigames: bool = False  # the lobby and its games (ADR 0053)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -186,6 +187,7 @@ class ServerService:
             jvm_profile=new.jvm_profile,
             eula_accepted_at=utc_now() if new.accept_eula else None,
             vanilla_optimized=new.vanilla_optimized,
+            minigames=new.minigames,
         )
         self.session.add(server)
         self.events.record(EventLevel.INFO, "server.created", f"Serveur « {name} » créé", server)

@@ -302,4 +302,10 @@
   - [x] Mesurer le chargement des bases avec et sans préparation sur un vrai serveur
   - [x] Préparer le terrain sur 1.8.8 et corriger l’enregistrement du monde sur les anciens Paper
   - [ ] Valider un lancement avec plusieurs joueurs en partie réelle, sur version récente et 1.8.8
+- [ ] **Phase 45 - Mini-jeux** (branche `phase-45/onglets-mini-jeux`) ([ADR 0053](adr/0053-mini-jeux.md))
+  - [x] Onglets « Survie » et « Mini-jeux » à la création
+  - [x] Hub, TNT Run et Spleef installés et dessinés automatiquement
+  - [ ] Valider l'affichage et les deux jeux avec plusieurs joueurs
+  - [ ] Panneau de soirée : jeu suivant, envoi des joueurs, scores
+  - [ ] Jump, Build Battle, Murder et autres jeux
 - [ ] Plus tard : Forge avant 1.13

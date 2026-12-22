@@ -89,6 +89,7 @@ class PackageSettings(BaseModel):
     backup_interval_hours: int | None
     backup_keep: int | None
     vanilla_optimized: bool = False  # absent from files exported before ADR 0038
+    minigames: bool = False  # absent from files exported before ADR 0053
 
 
 class PackageBackup(BaseModel):
@@ -187,6 +188,18 @@ def package_name(server_name: str, day: date) -> str:
     return f"{name}-{day.isoformat()}{SUFFIX}"
 
 
+def _unused_fields(manifest: PackageManifest) -> dict[str, Any]:
+    """Newer fields left out when they say nothing: older versions can read the file."""
+    unused: dict[str, Any] = {}
+    if manifest.fallen_kingdom is None:
+        unused["fallen_kingdom"] = True
+    elif not manifest.fallen_kingdom.arenas:
+        unused["fallen_kingdom"] = {"arenas", "layout_world"}
+    if not manifest.settings.minigames:
+        unused["settings"] = {"minigames"}
+    return unused
+
+
 def write_package(
     target: Path,
     manifest: PackageManifest,
@@ -206,13 +219,7 @@ def write_package(
                 MANIFEST_NAME,
                 manifest.model_dump_json(
                     indent=2,
-                    exclude=(
-                        {"fallen_kingdom"}
-                        if manifest.fallen_kingdom is None
-                        else {}
-                        if manifest.fallen_kingdom.arenas
-                        else {"fallen_kingdom": {"arenas", "layout_world"}}
-                    ),
+                    exclude=_unused_fields(manifest),
                 ),
                 compress_type=zipfile.ZIP_DEFLATED,
             )

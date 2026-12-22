@@ -18,7 +18,7 @@ from minecontrol.api.deps import (
     get_server_service,
 )
 from minecontrol.core.paths import DataLayout
-from minecontrol.db.models import FkGame, ServerSoftware
+from minecontrol.db.models import Difficulty, FkGame, GameMode, ServerSoftware
 from minecontrol.schemas.errors import ErrorResponse
 from minecontrol.schemas.servers import (
     DifficultyRequest,
@@ -44,6 +44,7 @@ from minecontrol.services.fk_setup import check_fk_server
 from minecontrol.services.forge import ForgeCatalog
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import STOPPED, Lifecycle, ServerStatus
+from minecontrol.services.minigames import check_minigames_server
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.paper import PaperCatalog
 from minecontrol.services.performance_mods import fabric_covers
@@ -148,6 +149,12 @@ def create_server(
                 "fk_map_version", "Oldschool requires Minecraft 26.3 or later."
             )
         max_players = fallen_kingdom.expected_players + int(bool(fallen_kingdom.host))
+    if request.minigames:
+        if fallen_kingdom is not None:
+            raise RuleViolationError(
+                "minigames_exclusive", "A server is either for Fallen Kingdom or for minigames."
+            )
+        check_minigames_server(software, request.minecraft_version)
     server = ServerCreation(service, mojang, paper, fabric, java, neoforge, forge).create(
         NewServer(
             name=request.name,
@@ -158,12 +165,13 @@ def create_server(
             memory_max_mb=request.memory_max_mb,
             port=request.port,
             max_players=max_players,
-            gamemode=request.gamemode,
-            difficulty=request.difficulty,
+            gamemode=GameMode.ADVENTURE if request.minigames else request.gamemode,
+            difficulty=Difficulty.PEACEFUL if request.minigames else request.difficulty,
             motd=request.motd,
             jvm_profile=request.jvm_profile,
             accept_eula=request.accept_eula,
             vanilla_optimized=vanilla_optimized,
+            minigames=request.minigames,
         )
     )
     if fallen_kingdom is not None:
@@ -195,6 +203,7 @@ def create_server(
         ),
         performance=performance,
         pregen=request.pregen
+        and not request.minigames
         and not (fallen_kingdom and fallen_kingdom.map_id)
         and pregen_available(server.software),
     )

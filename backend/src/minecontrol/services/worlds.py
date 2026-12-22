@@ -35,6 +35,7 @@ from minecontrol.services.file_manager import PROTECTED_FILES, UPLOADS_DIR, File
 from minecontrol.services.fk_maps import MAP_CAPACITY, switch_world
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.map_export import TERRAIN
+from minecontrol.services.minigames import DATAPACK
 from minecontrol.services.server_properties import (
     PROPERTIES_FILE,
     read_properties,
@@ -171,6 +172,11 @@ def prepare_world_switch(
                 raise ConflictError("world_exists", "This dimension already exists.")
     else:
         _roots(directory, name, paper=server.software == ServerSoftware.PAPER)
+    if server.minigames:
+        # The lobby, the arenas and their rules live in the world's data pack.
+        pack = locate(directory, f"{name}/{DATAPACK.partition('/')[2]}")
+        if not pack.is_dir():
+            raise ConflictError("minigames_world", "This world does not hold the minigames.")
     if server.fk_game is not None:
         switch_world(server.fk_game, directory, name)
     job = session.get(WorldPregen, server.id)

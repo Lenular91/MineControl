@@ -93,6 +93,8 @@ usercache.json
 
 # --- Java runtimes, archives and backups -------------------------------------
 *.zip
+!backend/src/minecontrol/assets/minigames.zip
+!resource-packs/*.zip
 *.tar
 *.tar.gz
 *.tgz

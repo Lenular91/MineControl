@@ -72,6 +72,8 @@ export interface ServerForm {
   pregen: boolean;
   /** A Fallen Kingdom server (Paper only); null for any other server. */
   fk: FkChoice | null;
+  /** A lobby with minigames (ADR 0053): Paper and one version, both fixed. */
+  minigames: boolean;
 }
 
 export type SettingsField =
@@ -119,6 +121,21 @@ export function initialForm(version: string, context: Context, fallenKingdom = f
     optimized: true, // the players install nothing: every mod is optional for them
     pregen: true, // friends join a world that is already there
     fk,
+    minigames: false,
+  };
+}
+
+/** A minigames server: everything about the game itself is already decided. */
+export function minigamesForm(version: string, context: Context): ServerForm {
+  return {
+    ...initialForm(version, context),
+    software: "paper",
+    gamemode: "adventure",
+    difficulty: "peaceful",
+    motd: "Mini-jeux",
+    optimized: false,
+    pregen: false, // the lobby floats in an empty world
+    minigames: true,
   };
 }
 
@@ -272,7 +289,8 @@ export function toRequest(form: ServerForm, optimizable = form.software !== "pap
     accept_eula: form.acceptEula,
     fabric_api: form.software === "fabric" && form.fabricApi,
     optimized: form.optimized && optimizable,
-    pregen: !form.fk && form.pregen && canPregen(form.software, form.optimized && optimizable),
+    minigames: form.minigames,
+    pregen: !form.fk && !form.minigames && form.pregen && canPregen(form.software, form.optimized && optimizable),
     ...(form.fk ? { fallen_kingdom: {
       combat: form.fk.combat, expected_players: FK_DEFAULT_PLAYERS, groups: [], map_id: "", host: null,
     } } : {}),
@@ -298,6 +316,7 @@ export function formFromServer(server: ServerItem): ServerForm {
     optimized: false, // only offered at creation
     pregen: false, // turned on from the server page
     fk: null, // only chosen at creation
+    minigames: server.minigames,
   };
 }
 

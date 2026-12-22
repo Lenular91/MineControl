@@ -28,6 +28,7 @@ const SERVER = {
   updated_at: "2026-12-04T17:00:00Z",
   reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
   vanilla_optimized: false,
+  minigames: false,
   fallen_kingdom: null,
   crash_restart: null,
   crash_restart_abandoned: false,

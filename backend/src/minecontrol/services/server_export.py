@@ -322,6 +322,7 @@ class ServerExporter:
                 backup_interval_hours=schedule.interval_hours if schedule else None,
                 backup_keep=schedule.keep if schedule else None,
                 vanilla_optimized=server.vanilla_optimized,
+                minigames=server.minigames,
             )
             game = session.get(FkGame, server_id)
             fk = PackageGame.model_validate(game) if game else None

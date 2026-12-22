@@ -51,7 +51,9 @@ distincte de la version installée.
 
 ## Créer un serveur
 
-« Serveurs » puis « Nouveau serveur » :
+« Serveurs » puis « Nouveau serveur ». L'onglet « Survie » crée un serveur
+classique ou un Fallen Kingdom ; l'onglet « Mini-jeux » est décrit
+[plus bas](#créer-un-serveur-de-mini-jeux). Pour un serveur classique :
 
 1. **Version** : le logiciel (Vanilla, Paper, Fabric, NeoForge ou Forge) et
    la version de Minecraft. Les versions sont classées en versions stables,
@@ -244,7 +246,8 @@ mettre en pause.
 
 ## Créer un Fallen Kingdom
 
-Dans « Nouveau serveur », choisissez la carte « Fallen Kingdom ». Choisissez
+Dans « Nouveau serveur », onglet « Survie », choisissez la carte « Fallen
+Kingdom ». Choisissez
 le combat : « Récent », « Récent, combat 1.8 » (sans temps de recharge, pour
 tout le monde) ou « Ancien (1.8.8) ». Avec ce dernier, les joueurs se
 connectent en 1.8.8 ou 1.8.9. MineControl installe Paper,
@@ -494,6 +497,26 @@ même carte**, arrêtez ensuite le serveur et confirmez son nom. La restauration
 remplace le dossier complet, y compris les autres mondes. Une sauvegarde de
 sécurité est créée avant le remplacement. Attendez la fin de la restauration
 et vérifiez les équipes, les bases et les règles avant de relancer.
+
+## Créer un serveur de mini-jeux
+
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
+jeux inclus : **TNT Run** et **Spleef**, de 2 à 20 joueurs. MineControl choisit
+la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
+le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
+l'EULA.
+
+Au premier démarrage, le hub et les arènes se dessinent en une dizaine de
+secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
+portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
+joueurs sont prêts et renvoie tout le monde au hub à la fin.
+
+À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
+les icônes de l'affichage. Il est nécessaire pour jouer.
+
+Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
+remplacer par un monde qui ne les contient pas. Les scores ne sont pas encore
+enregistrés.
 
 ## Icône et message d'accueil
 

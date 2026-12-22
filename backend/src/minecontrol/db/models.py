@@ -182,6 +182,8 @@ class Server(Base):
     vanilla_optimized: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("0")
     )
+    # The lobby and its games, on Paper (ADR 0053).
+    minigames: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(

@@ -84,7 +84,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
       </Field>
   );
   const advanced = <>
-      <Field label="Difficulté">
+      {!form.minigames && <Field label="Difficulté">
         {(props) => (
           <NativeSelect
             {...props}
@@ -100,7 +100,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
             ))}
           </NativeSelect>
         )}
-      </Field>
+      </Field>}
 
       <Field label="Options Java" hint={JVM_PROFILE_HINTS[form.jvmProfile]} className="sm:col-span-2">
         {(props) => (
@@ -166,7 +166,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
         </Field>
       )}
 
-      <Field label="Mode de jeu">
+      {!form.minigames && <Field label="Mode de jeu">
         {(props) => (
           <NativeSelect
             {...props}
@@ -182,7 +182,7 @@ export function SettingsStep({ form, errors, shown, systemMemoryMb, onChange, on
             ))}
           </NativeSelect>
         )}
-      </Field>
+      </Field>}
       {!form.fk && advanced}
       <Field
         label="Message d'accueil (MOTD)"
