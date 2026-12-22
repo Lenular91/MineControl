@@ -230,12 +230,17 @@ def test_the_secret_is_not_sent_to_another_program(
     layout: DataLayout, msmp_with_players: PlayersMsmp
 ) -> None:
     _enable_msmp(layout, msmp_with_players.port)
-    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-    try:
-        players = PlayerProbe(layout, ConsolePlayers()).players(SERVER, psutil.Process(other.pid))
-    finally:
-        other.kill()
-        other.wait(5)
+    with subprocess.Popen(
+        [sys.executable, "-c", "import time; print(flush=True); time.sleep(30)"],
+        stdout=subprocess.PIPE,
+    ) as other:
+        assert other.stdout is not None
+        other.stdout.readline()  # killed before it runs, it would stay frozen in memory
+        try:
+            process = psutil.Process(other.pid)
+            players = PlayerProbe(layout, ConsolePlayers()).players(SERVER, process)
+        finally:
+            other.kill()
 
     assert players is None  # this process does not listen on that port
     assert msmp_with_players.methods == []
