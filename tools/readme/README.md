@@ -20,8 +20,10 @@ A new screenshot in `docs/images/` gets the same round corners as the others wit
 - A picture cannot load anything, so each file holds its pixels and its letters.
 - A picture without a `viewBox` keeps its size in pixels at any width: the banner
   and the titles adapt to phones with the style sheet they contain.
-- The titles are plain paragraphs with an `<a name>`, not Markdown headings: a
-  heading made of a picture leaves an empty line in GitHub's outline.
+- The titles are plain paragraphs, not Markdown headings: a heading made of a
+  picture leaves an empty line in GitHub's outline. The `id` that the menu leads
+  to goes on the paragraph: on the link inside it, the page would stop at the
+  bottom of the picture, with the title hidden behind GitHub's bar.
 - A picture without a link gets one to its own file. The drawings have a useful
   link instead, and the screenshots keep this one to be seen in full size.
 - The petals fall for less than a minute, then the page costs nothing to show.

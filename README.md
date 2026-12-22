@@ -1,5 +1,5 @@
-<p align="center">
-<a name="top" href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/en/banner.svg" width="100%" alt="MineControl. Create, run and watch over your Minecraft servers from one clean app on Windows."></a>
+<p id="top" align="center">
+<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/en/banner.svg" width="100%" alt="MineControl. Create, run and watch over your Minecraft servers from one clean app on Windows."></a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ The app itself is in French.
 
 <img src="docs/images/dashboard.png" width="100%" alt="MineControl's dashboard: the servers, their lanterns and the latest events">
 
-<p><a name="features" href="#features"><img src="docs/readme/en/title-features.svg" width="100%" alt="Features"></a></p>
+<p id="features"><a href="#features"><img src="docs/readme/en/title-features.svg" width="100%" alt="Features"></a></p>
 
 <p align="center">
 <a href="#everything"><img src="docs/readme/en/stall-servers.svg" width="408" alt="Every server: Vanilla, Paper, Fabric, NeoForge and Forge, from official sources, with the right Java."></a>
@@ -46,8 +46,8 @@ The app itself is in French.
 <a href="#everything"><img src="docs/readme/en/stall-evenings.svg" width="408" alt="Game evenings: Lead a Fallen Kingdom game, or open a lobby of minigames that keeps the scores."></a>
 </p>
 
-<details>
-<summary><a name="everything"></a><b>Everything MineControl does, line by line</b></summary>
+<details id="everything">
+<summary><b>Everything MineControl does, line by line</b></summary>
 <br>
 
 | Feature | What it does |
@@ -76,7 +76,7 @@ Each server has its own page, with its console and its measures live:
 
 <img src="docs/images/server.png" width="100%" alt="A server's page: live console and measures">
 
-<p><a name="install" href="#install"><img src="docs/readme/en/title-install.svg" width="100%" alt="Install"></a></p>
+<p id="install"><a href="#install"><img src="docs/readme/en/title-install.svg" width="100%" alt="Install"></a></p>
 
 1. Download **`MineControl-Setup-<version>.exe`** from the
    [latest release](https://github.com/Lenular91/MineControl/releases/latest).
@@ -93,7 +93,7 @@ you ask to delete them.
 > and the import of worlds come with it. To try them today, run MineControl
 > [from its source](#build-from-source).
 
-<p><a name="your-first-server" href="#your-first-server"><img src="docs/readme/en/title-first-server.svg" width="100%" alt="Your first server"></a></p>
+<p id="your-first-server"><a href="#your-first-server"><img src="docs/readme/en/title-first-server.svg" width="100%" alt="Your first server"></a></p>
 
 Open **Serveurs**, click **Nouveau serveur** (new server), then:
 
@@ -110,7 +110,7 @@ Open **Serveurs**, click **Nouveau serveur** (new server), then:
 
 The full [user guide](docs/GUIDE.md) is in French.
 
-<p><a name="minigames-evening" href="#minigames-evening"><img src="docs/readme/en/title-minigames.svg" width="100%" alt="Minigames evening"></a></p>
+<p id="minigames-evening"><a href="#minigames-evening"><img src="docs/readme/en/title-minigames.svg" width="100%" alt="Minigames evening"></a></p>
 
 In **Nouveau serveur**, the **Mini-jeux** tab installs a Japanese lobby, the games
 and their settings. Your friends join and pick a portal:
@@ -127,7 +127,7 @@ and follow the scores.
 
 <img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server with its four games">
 
-<p><a name="make-it-yours" href="#make-it-yours"><img src="docs/readme/en/title-themes.svg" width="100%" alt="Make it yours"></a></p>
+<p id="make-it-yours"><a href="#make-it-yours"><img src="docs/readme/en/title-themes.svg" width="100%" alt="Make it yours"></a></p>
 
 MineControl opens in **Hanami**, the Japanese garden of its minigames lobby. On
 the dashboard, each server has its own paper lantern, lit while it runs.
@@ -138,7 +138,7 @@ apply at once, and each device keeps its own.
 
 <img src="docs/images/themes.png" width="100%" alt="Settings with the four themes and the accent colors">
 
-<p><a name="security" href="#security"><img src="docs/readme/en/title-security.svg" width="100%" alt="Security"></a></p>
+<p id="security"><a href="#security"><img src="docs/readme/en/title-security.svg" width="100%" alt="Security"></a></p>
 
 - MineControl listens on `127.0.0.1` only: the admin interface is never
   reachable from the Internet.
@@ -150,7 +150,7 @@ apply at once, and each device keeps its own.
 - Destructive actions ask for confirmation, and servers are always stopped
   gracefully first.
 
-<p><a name="build-from-source" href="#build-from-source"><img src="docs/readme/en/title-source.svg" width="100%" alt="Build from source"></a></p>
+<p id="build-from-source"><a href="#build-from-source"><img src="docs/readme/en/title-source.svg" width="100%" alt="Build from source"></a></p>
 
 You need Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) and Node.js 24
@@ -189,15 +189,15 @@ servers.
 <a href="https://github.com/giampaolo/psutil"><img src="docs/readme/stack/psutil.svg" alt="psutil"></a>
 </p>
 
-<p><a name="documentation" href="#documentation"><img src="docs/readme/en/title-documentation.svg" width="100%" alt="Documentation"></a></p>
+<p id="documentation"><a href="#documentation"><img src="docs/readme/en/title-documentation.svg" width="100%" alt="Documentation"></a></p>
 
 - [User guide](docs/GUIDE.md) (French)
 - [Architecture](docs/ARCHITECTURE.md) and [decision records](docs/adr/README.md) (French)
 - [Development](docs/DEVELOPMENT.md) and [roadmap](docs/ROADMAP.md) (French)
 - [Changelog](CHANGELOG.md)
 
-<p align="center">
-<a name="license" href="#top"><img src="docs/readme/en/farewell.svg" width="100%" alt="The sun is up. Your worlds are saved."></a>
+<p id="license" align="center">
+<a href="#top"><img src="docs/readme/en/farewell.svg" width="100%" alt="The sun is up. Your worlds are saved."></a>
 </p>
 
 <p align="center">

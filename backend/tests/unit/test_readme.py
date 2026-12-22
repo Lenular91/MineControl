@@ -20,7 +20,9 @@ def test_local_links_lead_somewhere(name: str) -> None:
             continue
         if path and not (ROOT / path).is_file():
             broken.append(link)
-        if not path and f'<a name="{section}"' not in page:
+        # A mark on the link around a drawn title is only as tall as a line of text, at the
+        # bottom of the picture: GitHub would stop there, with the title behind its own bar.
+        if not path and not re.search(rf'<(?:p|details) id="{re.escape(section)}"', page):
             broken.append(link)
     assert len(links) > 50
     assert broken == []

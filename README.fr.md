@@ -1,5 +1,5 @@
-<p align="center">
-<a name="top" href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/fr/banner.svg" width="100%" alt="MineControl. Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application, sur Windows."></a>
+<p id="top" align="center">
+<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/fr/banner.svg" width="100%" alt="MineControl. Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application, sur Windows."></a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ ports.
 
 <img src="docs/images/dashboard.png" width="100%" alt="Tableau de bord de MineControl : les serveurs, leurs lanternes et les derniers événements">
 
-<p><a name="fonctionnalités" href="#fonctionnalités"><img src="docs/readme/fr/title-features.svg" width="100%" alt="Fonctionnalités"></a></p>
+<p id="fonctionnalités"><a href="#fonctionnalités"><img src="docs/readme/fr/title-features.svg" width="100%" alt="Fonctionnalités"></a></p>
 
 <p align="center">
 <a href="docs/GUIDE.md#créer-un-serveur"><img src="docs/readme/fr/stall-servers.svg" width="408" alt="Tous les serveurs : Vanilla, Paper, Fabric, NeoForge et Forge, de source officielle, avec le bon Java."></a>
@@ -46,8 +46,8 @@ ports.
 <a href="docs/GUIDE.md#créer-un-fallen-kingdom"><img src="docs/readme/fr/stall-evenings.svg" width="408" alt="Soirées de jeu : Menez un Fallen Kingdom, ou ouvrez un hub de mini-jeux qui tient les scores."></a>
 </p>
 
-<details>
-<summary><a name="tout"></a><b>Tout ce que fait MineControl, ligne par ligne</b></summary>
+<details id="tout">
+<summary><b>Tout ce que fait MineControl, ligne par ligne</b></summary>
 <br>
 
 | Fonction | Ce qu'elle fait |
@@ -76,7 +76,7 @@ Chaque serveur a sa page, avec sa console et ses mesures en direct :
 
 <img src="docs/images/server.png" width="100%" alt="Page d'un serveur : console en direct et mesures">
 
-<p><a name="installer" href="#installer"><img src="docs/readme/fr/title-install.svg" width="100%" alt="Installer"></a></p>
+<p id="installer"><a href="#installer"><img src="docs/readme/fr/title-install.svg" width="100%" alt="Installer"></a></p>
 
 1. Téléchargez **`MineControl-Setup-<version>.exe`** depuis la
    [dernière release](https://github.com/Lenular91/MineControl/releases/latest).
@@ -94,7 +94,7 @@ vous demandez de les effacer.
 > l'import de mondes viennent avec elle. Pour les essayer dès maintenant, lancez
 > MineControl [depuis ses sources](#depuis-les-sources).
 
-<p><a name="votre-premier-serveur" href="#votre-premier-serveur"><img src="docs/readme/fr/title-first-server.svg" width="100%" alt="Votre premier serveur"></a></p>
+<p id="votre-premier-serveur"><a href="#votre-premier-serveur"><img src="docs/readme/fr/title-first-server.svg" width="100%" alt="Votre premier serveur"></a></p>
 
 Ouvrez **Serveurs**, cliquez sur **Nouveau serveur**, puis :
 
@@ -111,7 +111,7 @@ Ouvrez **Serveurs**, cliquez sur **Nouveau serveur**, puis :
 
 Tout est expliqué dans le [guide d'utilisation](docs/GUIDE.md).
 
-<p><a name="soirée-mini-jeux" href="#soirée-mini-jeux"><img src="docs/readme/fr/title-minigames.svg" width="100%" alt="Soirée mini-jeux"></a></p>
+<p id="soirée-mini-jeux"><a href="#soirée-mini-jeux"><img src="docs/readme/fr/title-minigames.svg" width="100%" alt="Soirée mini-jeux"></a></p>
 
 Dans **Nouveau serveur**, l'onglet **Mini-jeux** installe un hub japonais, les jeux
 et leurs réglages. Vos amis se connectent et choisissent un portail :
@@ -128,7 +128,7 @@ et suivez les scores.
 
 <img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les quatre jeux inclus">
 
-<p><a name="à-votre-goût" href="#à-votre-goût"><img src="docs/readme/fr/title-themes.svg" width="100%" alt="À votre goût"></a></p>
+<p id="à-votre-goût"><a href="#à-votre-goût"><img src="docs/readme/fr/title-themes.svg" width="100%" alt="À votre goût"></a></p>
 
 MineControl s'ouvre sur **Hanami**, le jardin japonais de son hub de mini-jeux.
 Sur le tableau de bord, chaque serveur a sa lanterne en papier, allumée quand il
@@ -140,7 +140,7 @@ changement est immédiat et chaque appareil garde ses choix.
 
 <img src="docs/images/themes.png" width="100%" alt="Paramètres avec les quatre thèmes et les couleurs d'accent">
 
-<p><a name="sécurité" href="#sécurité"><img src="docs/readme/fr/title-security.svg" width="100%" alt="Sécurité"></a></p>
+<p id="sécurité"><a href="#sécurité"><img src="docs/readme/fr/title-security.svg" width="100%" alt="Sécurité"></a></p>
 
 - MineControl n'écoute que sur `127.0.0.1` : l'interface d'administration
   n'est jamais accessible depuis Internet.
@@ -152,7 +152,7 @@ changement est immédiat et chaque appareil garde ses choix.
 - Les actions destructrices demandent une confirmation, et un serveur est
   toujours d'abord arrêté proprement.
 
-<p><a name="depuis-les-sources" href="#depuis-les-sources"><img src="docs/readme/fr/title-source.svg" width="100%" alt="Depuis les sources"></a></p>
+<p id="depuis-les-sources"><a href="#depuis-les-sources"><img src="docs/readme/fr/title-source.svg" width="100%" alt="Depuis les sources"></a></p>
 
 Il vous faut Windows 11, [uv](https://docs.astral.sh/uv/)
 (`winget install astral-sh.uv`) et Node.js 24
@@ -193,7 +193,7 @@ ses serveurs.
 <a href="https://github.com/giampaolo/psutil"><img src="docs/readme/stack/psutil.svg" alt="psutil"></a>
 </p>
 
-<p><a name="documentation" href="#documentation"><img src="docs/readme/fr/title-documentation.svg" width="100%" alt="Documentation"></a></p>
+<p id="documentation"><a href="#documentation"><img src="docs/readme/fr/title-documentation.svg" width="100%" alt="Documentation"></a></p>
 
 - [Guide d'utilisation](docs/GUIDE.md)
 - [Architecture](docs/ARCHITECTURE.md) et [décisions (ADR)](docs/adr/README.md)
@@ -201,8 +201,8 @@ ses serveurs.
 - [Spécifications](docs/SPECIFICATIONS.md)
 - [Journal des versions](CHANGELOG.md) (en anglais)
 
-<p align="center">
-<a name="licence" href="#top"><img src="docs/readme/fr/farewell.svg" width="100%" alt="Le jour se lève. Vos mondes sont sauvegardés."></a>
+<p id="licence" align="center">
+<a href="#top"><img src="docs/readme/fr/farewell.svg" width="100%" alt="Le jour se lève. Vos mondes sont sauvegardés."></a>
 </p>
 
 <p align="center">
