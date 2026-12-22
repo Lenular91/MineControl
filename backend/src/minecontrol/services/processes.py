@@ -72,6 +72,9 @@ UTF8_PROPERTIES = (
     "-Dstdin.encoding=UTF-8",
 )
 STOP_TIMEOUT_SECONDS = 60.0
+# Paper loses a "stop" read on its very first tick (the command fails): said again
+# until the process exits. A server already stopping ignores it.
+STOP_RETRY_SECONDS = 3.0
 READER_JOIN_SECONDS = 5.0
 
 
@@ -205,6 +208,7 @@ class ProcessManager:
         self.version_info = version_info
         self.system_memory_mb = system_memory_mb
         self.stop_timeout = stop_timeout
+        self.stop_retry = STOP_RETRY_SECONDS
         self.command = command
         self.available_memory_mb = available_memory_mb
         self.port_check = port_check
@@ -482,8 +486,18 @@ class ProcessManager:
         except Exception:
             logger.exception("Could not record that server %s is ready", managed.server_id)
 
+    def _exit_code(self, managed: _Managed) -> int:
+        """Wait for the exit, asking again for a stop already requested."""
+        while True:
+            try:
+                return managed.process.wait(self.stop_retry)
+            except subprocess.TimeoutExpired:
+                with self._lock:
+                    if managed.state is ProcessState.STOPPING:
+                        self._write_stop(managed)
+
     def _wait(self, managed: _Managed) -> None:
-        exit_code = managed.process.wait()
+        exit_code = self._exit_code(managed)
         if managed.reader is not None:
             managed.reader.join(READER_JOIN_SECONDS)
         self.console.end(managed.server_id)
@@ -553,6 +567,9 @@ class ProcessManager:
         managed.stop_reason = reason
         managed.stop_requested_at = utc_now()
         managed.stop_requested_monotonic = time.monotonic()
+        self._write_stop(managed)
+
+    def _write_stop(self, managed: _Managed) -> None:
         stdin = managed.process.stdin
         try:
             if stdin is None:  # pragma: no cover - always piped

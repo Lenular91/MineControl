@@ -117,6 +117,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- A server stopped right after its launch could stay on « Arrêt… » for ever,
+  because Paper loses a stop order read on its first tick. The order is now
+  sent again until the server exits.
 - « Centrer » puts coloured welcome messages in the middle: it counted the
   colour codes as visible letters. Japanese characters and common symbols now
   have their real width in the preview.

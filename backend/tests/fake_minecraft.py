@@ -11,7 +11,8 @@ note the state in ``saving.txt``; ``save-all`` writes ``world/level.dat``
 and says so (not in mode ``ignore-save``). ``tps`` and ``tick query`` answer as
 Paper and Vanilla do (not in mode ``no-tps``). ``fake-mode.txt`` in its folder picks a
 misbehaviour: ``crash`` (exits with 1 once ready), ``ignore-stop``, ``ignore-save``,
-``slow`` (never ready).
+``slow`` (never ready), ``lost-stop`` (the first ``stop`` fails, as Paper does when
+it reads it on its very first tick).
 """
 
 import io
@@ -141,6 +142,10 @@ def tps_command(line: str) -> bool:
 
 
 for line in sys.stdin:
+    if line.strip() == "stop" and mode == "lost-stop":
+        mode = ""
+        print("[Server thread/ERROR]: Command exception: /stop", flush=True)
+        continue
     if line.strip() == "stop" and mode != "ignore-stop":
         print("[Server thread/INFO]: Stopping the server", flush=True)
         time.sleep(0.05)

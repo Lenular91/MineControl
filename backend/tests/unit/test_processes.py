@@ -176,6 +176,19 @@ def test_force_stop_only_after_a_graceful_stop_timed_out(world: World) -> None:
     until(lambda: _events(world.client)[0] == "server.killed")
 
 
+def test_a_stop_the_server_lost_is_sent_again(world: World) -> None:
+    """Stopped right after its start, Paper fails on « stop » and keeps running."""
+    world.manager.stop_retry = 0.2
+    server_id = world.server(mode="lost-stop")
+    world.manager.start(server_id)
+    world.manager.stop(server_id)
+
+    until(lambda: world.manager.info(server_id) is None)
+
+    [run] = world.runs(server_id)
+    assert (run.exit_code, run.stop_reason) == (0, StopReason.REQUESTED)
+
+
 def test_restart(world: World) -> None:
     server_id = world.server()
     first = world.manager.start(server_id)
