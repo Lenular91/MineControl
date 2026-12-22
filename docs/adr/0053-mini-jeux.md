@@ -38,6 +38,19 @@ ils sont téléchargés depuis Modrinth et leur empreinte est vérifiée.
 - La liste des jeux vient de l'API (`GET /api/v1/minigames`). Un nouveau jeu
   s'ajoute dans le générateur, sans changer l'interface.
 
+## Joueurs éliminés
+
+À TNT Run et à Spleef, un joueur éliminé passe en mode spectateur sur le balcon
+de l'arène et vole où il veut. Aucun objet ne fonctionne dans ce mode : pour
+partir avant la fin, il maintient accroupi et saut pendant une seconde. Une
+barre lui rappelle les touches et montre où il en est.
+
+- Il est ramené au balcon s'il s'éloigne de l'arène ou change de monde, par
+  exemple en regardant par les yeux d'un joueur qui rentre au hub. Seules les
+  deux touches lui font quitter la partie.
+- À la fin, au rappel ou après une déconnexion, il retrouve au hub son mode de
+  jeu et ses objets.
+
 ## Pack de textures
 
 L'affichage en pastilles utilise une police et des icônes dessinées pour

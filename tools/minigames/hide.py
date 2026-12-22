@@ -19,7 +19,20 @@ DRESS = (
     ("legs", "leather_leggings"),
     ("feet", "leather_boots"),
 )
+# What a hidden player can make heard with the bell: [shown as, its name, the sound]
+SOUNDS = (
+    ("cat_spawn_egg", "Chat", "entity.cat.ambient"),
+    ("fox_spawn_egg", "Renard", "entity.fox.ambient"),
+    ("frog_spawn_egg", "Grenouille", "entity.frog.ambient"),
+    ("chicken_spawn_egg", "Poule", "entity.chicken.ambient"),
+    ("villager_spawn_egg", "Villageois", "entity.villager.ambient"),
+    ("witch_spawn_egg", "Rire", "entity.witch.celebrate"),
+    ("panda_spawn_egg", "Éternuement", "entity.panda.sneeze"),
+    ("bell", "Cloche", "block.bell.use"),
+    ("firework_rocket", "Feu d'artifice", "entity.firework_rocket.large_blast"),
+)
 MASK = 'paper[custom_data~{mj:"deguise"}]'
+BELL = 'paper[custom_data~{mj:"bruit"}]'
 LAMP = 'goat_horn[custom_data~{mj:"fouille"}]'
 VIOLET, GREY, GOLD, RED = "#d59bff", "gray", "#ffd65c", "#ff7a7a"
 
@@ -91,18 +104,28 @@ def rules(g, kit):
             "predicate": {"flags": {"is_on_ground": True}},
         },
     )
-    kit.data(
-        "advancement/deguise.json",
-        {
-            "criteria": {
-                "clic": {
-                    "trigger": "minecraft:using_item",
-                    "conditions": {"item": {"predicates": {"minecraft:custom_data": {"mj": "deguise"}}}},
-                }
+    for what, opens in (("deguise", "masque"), ("bruit", "bruits")):
+        kit.data(
+            f"advancement/{what}.json",
+            {
+                "criteria": {
+                    "clic": {
+                        "trigger": "minecraft:using_item",
+                        "conditions": {"item": {"predicates": {"minecraft:custom_data": {"mj": what}}}},
+                    }
+                },
+                "rewards": {"function": f"{NS}:{i}/clic_{what}"},
             },
-            "rewards": {"function": f"{NS}:{i}/ouvre"},
-        },
-    )
+        )
+        F(
+            f"clic_{what}",  # like the way out: a click after a pause, not a held button
+            f"advancement revoke @s only {NS}:{what}",
+            "execute store result score #now mj_clic run time query gametime",
+            "scoreboard players operation #ecart mj_clic = #now mj_clic",
+            "scoreboard players operation #ecart mj_clic -= @s mj_clic",
+            "scoreboard players operation @s mj_clic = #now mj_clic",
+            f"execute unless score #ecart mj_clic matches 0..5 if entity @s[tag=mj_hs_cache] run {call(opens)}",
+        )
     names = sorted({b.split("[")[0] for b in kit.map.values()})
     tag = lambda path, keep: kit.data(
         f"tags/block/{path}.json",
@@ -143,6 +166,7 @@ def rules(g, kit):
         "scoreboard players add #id mj_id 1",
         "scoreboard players operation @s mj_id = #id mj_id",
         "scoreboard players set @s mj_fixe 0",
+        "scoreboard players reset @s mj_bruit",
         "execute store result score @s mj_deg run random value 1..%d" % len(PROPS),
     )
     F(
@@ -199,18 +223,26 @@ def rules(g, kit):
             for k, (x, y, z) in enumerate(g["starts"], 1)
         ],
     )
+    # Only the player sees it; a right click opens a window
+    tool = lambda slot, model, name, lore, what: (
+        f"item replace entity @s hotbar.{slot} with paper["
+        f'item_model="{NS}:{model}",custom_name={{text:"{name}",color:"{VIOLET}",italic:false}},'
+        f'lore=[{{text:"Clic droit : {lore}",color:"gray",italic:false}}],'
+        f'custom_data={{mj:"{what}"}},max_stack_size=1,'
+        'consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
+    )
     F(
         "cache_toi",
         "team join mj_cache @s",
         "effect give @s invisibility infinite 0 true",
         "effect give @s resistance infinite 4 true",
-        "item replace entity @s hotbar.0 with paper["
-        f'item_model="{NS}:masque",custom_name={{text:"Changer de déguisement",color:"{VIOLET}",italic:false}},'
-        'lore=[{text:"Clic droit : choisir un objet du village",color:"gray",italic:false}],'
-        'custom_data={mj:"deguise"},max_stack_size=1,'
-        'consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]',
-        "scoreboard players set @s mj_choix 0",
-        "scoreboard players enable @s mj_choix",
+        tool(0, "masque", "Changer de déguisement", "choisir un objet du village", "deguise"),
+        tool(1, "clochette", "Faire du bruit", "choisir un son", "bruit"),
+        *[
+            line
+            for k in ("mj_choix", "mj_son")
+            for line in (f"scoreboard players set @s {k} 0", f"scoreboard players enable @s {k}")
+        ],
         call("apparait"),
         f"execute if score {n('seul')} matches 1 run return run {call('visite')}",
         *title("@s", "cache-toi !", f"choisis ton objet, tu as {HIDING} secondes", stay=60),
@@ -223,20 +255,29 @@ def rules(g, kit):
         + SNBT(
             [
                 {"text": "◆ ", "color": VIOLET},
-                {"text": "Tu es seul : découvre le village et les déguisements. ", "color": "white"},
+                {"text": "Tu es seul : découvre le village, les objets et les sons. ", "color": "white"},
                 {"text": "La partie commence dès qu'un autre joueur arrive.", "color": GREY},
             ]
         ),
     )
     F("masque", f'function {NS}:menu {{menu:"mj_deguise"}}')
+    F("bruits", f'function {NS}:menu {{menu:"mj_bruit"}}')
     F(
-        "ouvre",  # like the way out: a click after a pause, not a held button
-        f"advancement revoke @s only {NS}:deguise",
-        "execute store result score #now mj_clic run time query gametime",
-        "scoreboard players operation #ecart mj_clic = #now mj_clic",
-        "scoreboard players operation #ecart mj_clic -= @s mj_clic",
-        "scoreboard players operation @s mj_clic = #now mj_clic",
-        f"execute unless score #ecart mj_clic matches 0..5 if entity @s[tag=mj_hs_cache] run {call('masque')}",
+        "bruit",  # a sound was chosen; mj_bruit: seconds since then
+        "scoreboard players operation #c mj_n = @s mj_son",
+        "scoreboard players set @s mj_son 0",
+        "scoreboard players enable @s mj_son",
+        f"execute unless score #c mj_n matches 1..{len(SOUNDS)} run return 0",
+        # as a block: two seconds for what follows before « tu es un vrai bloc » comes back
+        "execute if entity @s[tag=mj_hs_pose] run scoreboard players set @s mj_fixe 3",
+        "execute if score @s mj_bruit matches ..2 run return run "
+        + bar({"text": "Attends un peu avant de refaire du bruit.", "color": GREY}),
+        "scoreboard players set @s mj_bruit 0",
+        *[
+            f"execute if score #c mj_n matches {k} run playsound {what} master {here} ~ ~ ~ 1 1"
+            for k, (*_, what) in enumerate(SOUNDS, 1)
+        ],
+        bar({"text": "♪ ", "color": VIOLET}, {"text": "On t'entend !", "color": "white"}),
     )
 
     # ------------------------------------------------------------------ disguise
@@ -387,8 +428,8 @@ def rules(g, kit):
         mine("tag=mj_hs_ent", "run kill @s"),
         "tag @s remove mj_hs_cache",
         "effect clear @s invisibility",
-        "scoreboard players reset @s mj_choix",
-        f"clear @s {MASK}",
+        *[f"scoreboard players reset @s mj_{k}" for k in ("choix", "son")],
+        *[f"clear @s {item}" for item in (MASK, BELL)],
         'title @s actionbar ""',
     )
 
@@ -433,6 +474,14 @@ def rules(g, kit):
         at(seekers, "lache"),
         f"clear {hidden} {MASK}",
         *title(hidden, "ils arrivent !", "ne bouge plus quand ils te regardent"),
+        f"tellraw {hidden} "
+        + SNBT(
+            [
+                {"text": "♪ ", "color": VIOLET},
+                {"text": "Nargue-les avec ta clochette. ", "color": "white"},
+                {"text": "Si tu ne t'en sers pas, tu miaules tout seul de temps en temps.", "color": GREY},
+            ]
+        ),
         sound(here, "block.bell.use", 0.8, 0.8),
     )
     F(
@@ -511,6 +560,7 @@ def rules(g, kit):
         ],
         f"execute if score {n('seul')} matches 0 if score {n('t')} matches {20 * HIDING} run {call('ouverture')}",
         at("@a[tag=mj_hs_cache,scores={mj_choix=1..}]", "choisit"),
+        at("@a[tag=mj_hs_cache,scores={mj_son=1..}]", "bruit"),
         at(hidden, "cache"),
         at("@a[tag=mj_hs_cherche,scores={mj_corne=1..}]", "fouille"),
         f"execute if score {n('t')} matches 6.. run {call('juge')}",
@@ -585,7 +635,9 @@ def rules(g, kit):
             "scoreboard players operation #k mj_n *= #7 mj_n",
             f"scoreboard players operation #k mj_n += {n('sec')}",
             f"scoreboard players operation #k mj_n %= #{every} mj_n",
-            f"execute if score #k mj_n matches 0 run playsound entity.cat.ambient master {here} ~ ~ ~ 1 1",
+            # not for who made a noise of their own a moment ago
+            f"execute if score #k mj_n matches 0 unless score @s mj_bruit matches ..{every - 1}"
+            f" run playsound entity.cat.ambient master {here} ~ ~ ~ 1 1",
         )
     F(
         "horloge",  # sec: since the seekers came in; m and s: the time left, for the bar
@@ -599,6 +651,7 @@ def rules(g, kit):
         "scoreboard players operation #m mj_n /= #60 mj_n",
         "scoreboard players operation #s mj_n %= #60 mj_n",
         f"effect give {alive} saturation 2 0 true",
+        "scoreboard players add @a[tag=mj_hs_cache,scores={mj_bruit=0..}] mj_bruit 1",
         f"execute if score {n('seul')} matches 1 run return 0",
         miaou(25, f"75..{SEEKING - 61}"),
         miaou(10, f"{SEEKING - 60}.."),
@@ -617,7 +670,7 @@ def rules(g, kit):
         *[f"tag @s remove mj_hs_{k}" for k in ("cache", "cherche", "pose", "premier", "classe")],
         *[f"execute if entity @s[team={t}] run team leave @s" for t in ("mj_cache", "mj_cherche")],
         *[f"effect clear @s {e}" for e in ("invisibility", "resistance", "glowing")],
-        "scoreboard players reset @s mj_choix",
+        *[f"scoreboard players reset @s mj_{k}" for k in ("choix", "son", "bruit")],
     )
     return dict(
         tick=[f"execute if score {n('p')} matches 2 run {call('partie')}"],
@@ -627,8 +680,8 @@ def rules(g, kit):
         ],
         load=[
             f"data modify storage {ST} formes set value {forms()}",
-            *(f"scoreboard objectives add {k} dummy" for k in ("mj_id", "mj_deg", "mj_fixe")),
-            "scoreboard objectives add mj_choix trigger",
+            *(f"scoreboard objectives add {k} dummy" for k in ("mj_id", "mj_deg", "mj_fixe", "mj_bruit")),
+            *(f"scoreboard objectives add {k} trigger" for k in ("mj_choix", "mj_son")),
             "scoreboard objectives add mj_corne minecraft.used:minecraft.goat_horn",
             *(f"scoreboard players set #{k} mj_n {k}" for k in (7, 10, 25, 100)),
             "team add mj_cache",

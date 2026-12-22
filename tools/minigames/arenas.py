@@ -193,6 +193,7 @@ GAMES = [
         rules=[
             "Grimpe jusqu'à la pagode, d'étape en étape.",
             "Une chute te ramène à la dernière étape : le premier en haut gagne !",
+            "Quand 30 % des joueurs sont en haut, il reste une minute aux autres.",
         ],
     ),
     dict(

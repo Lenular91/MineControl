@@ -139,6 +139,25 @@ MASK = """
 .....rwrrwr.....
 ......rrrr......
 """
+# Its noises: a suzu, the round bell of the shrines
+BELL = """
+......rrr.......
+.....r...r......
+.....r...r......
+......r.r.......
+.......r........
+.....yyyyy......
+....ywwyyyo.....
+...ywwyyyyyo....
+...ywyyyyyyo....
+...yyyyyyyyo....
+...nnnnnnnnn....
+...yyyyyyyyo....
+...yyykkkyyo....
+....yyykyyo.....
+.....ooooo......
+................
+"""
 NEG, GAP = "\uf801", "\uf802"
 L, Rr, SP = "\ue000", "\ue001", "\ue002"
 IC = {k: chr(0xE010 + i) for i, k in enumerate(ICONS)}
@@ -273,20 +292,20 @@ def build(out):
         F[f"assets/minecraft/textures/gui/sprites/boss_bar/white_{n}.png"] = png(
             Image.new("RGBA", (182, 5))
         )  # white bars carry the pills only
-    mask = Image.new("RGBA", (16, 16))
-    for y, line in enumerate(MASK.split()):
-        for x, c in enumerate(line):
-            if c != ".":
-                mask.putpixel((x, y), PAL[c] + (255,))
-    F["assets/minijeux/textures/item/masque.png"] = png(mask)
-    for path, content in {
-        "models/item/masque": {
+    models = {"items/lit": secret(bed())}
+    for name, art in (("masque", MASK), ("clochette", BELL)):
+        im = Image.new("RGBA", (16, 16))
+        for y, line in enumerate(art.split()):
+            for x, c in enumerate(line):
+                if c != ".":
+                    im.putpixel((x, y), PAL[c] + (255,))
+        F[f"assets/minijeux/textures/item/{name}.png"] = png(im)
+        models[f"models/item/{name}"] = {
             "parent": "minecraft:item/generated",
-            "textures": {"layer0": "minijeux:item/masque"},
-        },
-        "items/masque": secret({"type": "minecraft:model", "model": "minijeux:item/masque"}),
-        "items/lit": secret(bed()),
-    }.items():
+            "textures": {"layer0": f"minijeux:item/{name}"},
+        }
+        models[f"items/{name}"] = secret({"type": "minecraft:model", "model": f"minijeux:item/{name}"})
+    for path, content in models.items():
         F[f"assets/minijeux/{path}.json"] = json.dumps(content).encode()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k in sorted(F):

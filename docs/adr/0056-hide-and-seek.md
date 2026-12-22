@@ -20,7 +20,9 @@ l'attente, le compte à rebours et la sortie. Notre datapack porte les règles,
   chercheurs attendent dans une pièce fermée.
 - **Recherche** : 5 minutes. Un clic droit avec la lanterne fouille l'objet visé,
   une fois toutes les 1,5 seconde. Un joueur trouvé devient chercheur.
-- **Indices** : après 75 secondes, chaque joueur caché miaule toutes les
+- **Indices** : un joueur caché choisit un son parmi neuf avec sa clochette, au
+  plus un toutes les 3 secondes. Toute la partie l'entend, depuis sa cachette.
+  Un joueur silencieux miaule tout seul : après 75 secondes, toutes les
   25 secondes, puis toutes les 10 secondes pendant la dernière minute.
 - **Fin** : tous les joueurs sont trouvés, ou le temps est écoulé et les cachés
   gagnent. Si le dernier chercheur part, un autre est tiré au sort.
@@ -38,8 +40,8 @@ est trouvé, quitte la partie ou perd la connexion.
 
 Rien d'autre ne doit le trahir :
 
-- son nom, son armure et ses objets en main ne se voient pas. Le masque et le lit
-  ont pour cela leur propre modèle dans le pack de textures ;
+- son nom, son armure et ses objets en main ne se voient pas. Le masque, la
+  clochette et le lit ont pour cela leur propre modèle dans le pack de textures ;
 - un chercheur ne peut pas frapper : le bruit du coup révélerait un joueur
   invisible ;
 - la lanterne entoure tous les objets du village, vrais ou faux ;

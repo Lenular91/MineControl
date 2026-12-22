@@ -511,27 +511,35 @@ Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
 portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
 joueurs sont prêts (un seul pour le Jump) et renvoie tout le monde au hub à la
-fin.
+fin. Pour quitter une partie, faites un clic droit avec le lit.
+
+À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
+il veut autour de l'arène pour suivre la partie. Pour rentrer au hub avant la
+fin, il maintient pendant une seconde les touches pour s'accroupir et pour
+sauter, que l'écran lui rappelle.
 
 Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le
 parcours a six étapes, marquées par un torii : une chute ramène à la dernière
-étape atteinte. La course s'arrête quand tout le monde est arrivé, ou après
-8 minutes. Le serveur garde le meilleur temps de chacun et affiche le record du
-parcours au départ.
+étape atteinte. Dès que 30 % des joueurs sont en haut, les autres ont une minute
+pour y arriver, sinon c'est perdu. Une course dure au plus 8 minutes. Le serveur
+garde le meilleur temps de chacun et affiche le record du parcours au départ.
 
 À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
 objet. Un chercheur est tiré au sort pour environ cinq joueurs :
 
 - **Cachés** : vous avez 30 secondes pour choisir un objet et vous placer. Après
-  une seconde sans bouger, vous devenez un vrai bloc. Bougez pour repartir.
+  une seconde sans bouger, vous devenez un vrai bloc. Bougez pour repartir. Avec
+  la clochette, choisissez un des neuf sons pour narguer les chercheurs : ils
+  l'entendent là où vous êtes.
 - **Chercheurs** : vous avez 5 minutes. Avec la lanterne en main, faites un clic
   droit sur un objet pour savoir si c'est un joueur. Un joueur trouvé cherche
   avec vous.
 
-Les joueurs cachés miaulent de temps en temps, plus souvent pendant la dernière
-minute. Les cachés gagnent s'il en reste un à la fin. Un joueur qui arrive en
-cours de partie cherche avec les autres. Seul, vous pouvez visiter le village et
-essayer les déguisements : la partie commence dès qu'un ami vous rejoint.
+Un joueur caché qui ne se sert pas de sa clochette miaule de temps en temps, plus
+souvent pendant la dernière minute. Les cachés gagnent s'il en reste un à la fin.
+Un joueur qui arrive en cours de partie cherche avec les autres. Seul, vous
+pouvez visiter le village et essayer les déguisements et les sons : la partie
+commence dès qu'un ami vous rejoint.
 
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
