@@ -195,4 +195,28 @@ GAMES = [
             "Une chute te ramène à la dernière étape : le premier en haut gagne !",
         ],
     ),
+    dict(
+        id="hide_seek",
+        arena="HideSeek",
+        name="Hide and Seek",
+        color="light_purple",
+        hexa="#d59bff",
+        game="hide",  # our own rules (hide.py) in a village (village.py); alone, a visit
+        least=1,
+        minutes=12,  # a visit alone, then a whole game: each stops by itself after five and a half
+        x=-700,
+        half=70,
+        layers=[],
+        icon="spyglass",
+        glass="magenta_stained_glass",
+        floor="purple_concrete",
+        map="Village",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Change-toi en objet du village et ne bouge plus.",
+            "Les chercheurs ont 5 minutes ; un joueur trouvé cherche avec eux.",
+            "Seul, tu visites le village en attendant un ami.",
+        ],
+    ),
 ]

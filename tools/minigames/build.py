@@ -14,6 +14,7 @@ import tempfile
 import uuid
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import yaml
 
@@ -46,22 +47,28 @@ def base(plugin, member):
 
 from arenas import GAMES, G
 from arenas import arena as build_arena
+from hide import rules as hide_rules
+from hide import when as hide_when
 from jump import jump as build_jump
 from hub import PAG, POOL, RP, SPOTS7, TEA, hub
+from village import PROPS
+from village import village as build_village
 
-ARENAS = {  # also sets the balcony spot
-    g["id"]: build_jump(g) if g["game"] == "course" else build_arena(g) for g in GAMES
-}
+DRAW = {"course": build_jump, "hide": build_village}
+ARENAS = {g["id"]: DRAW.get(g["game"], build_arena)(g) for g in GAMES}  # also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 RACES = [g for g in GAMES if g["game"] == "course"]
+HIDE = [g for g in GAMES if g["game"] == "hide"]
+OWN = RACES + HIDE  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
 DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 3  # MAP: raise it when the drawn map changes
-REVISION = 4  # raise it with every change: MineControl then offers to update older servers
+MAP = 4  # raise it when the drawn map changes
+COURSE = 3  # the MAP that last changed the Jump: its records start again
+REVISION = 5  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -82,7 +89,7 @@ GROUNDED = ["change-gamemode{gamemode=survival}", "change-gamemode{gamemode=adve
 
 
 def arena(g):
-    decay, race = g["game"] == "decay", g["game"] == "course"
+    decay, own = g["game"] == "decay", g in OWN
     phase = lambda k: (
         "run-command{command=function %s:phase/%s_%d;source=console}" % (NS, g["id"], k)
     )  # tells the data pack
@@ -110,12 +117,12 @@ def arena(g):
         "modules": ["scoreboards"],
         "lives": {"enabled": False},
         "victory-conditions": {
-            "teams-alive": {"amount": 0 if race else 1},  # a race ends when everyone has left it
+            "teams-alive": {"amount": 0 if own else 1},
             "time-limit": {"time-limit": f"{g.get('minutes', 5)}m"},
         },
         "layer-decay-delay": "10m" if decay else "2m",
         "layer-decay-time": "1m",
-        "game": "bow_spleef" if decay or race else g["game"],  # bow_spleef: no floor rule of its own
+        "game": "bow_spleef" if decay or own else g["game"],  # bow_spleef: no floor rule of its own
         "events": {
             "on-join": [
                 "store{types=all}",
@@ -162,7 +169,7 @@ def arena(g):
                 "next-phase": "ingame",
                 "countdown-time": "20s",
                 "events": {
-                    "on-start": [*([] if race else ["paste-layers"]), phase(1)],
+                    "on-start": [*([] if own else ["paste-layers"]), phase(1)],
                     "on-complete": [
                         "teleport{location=team_spawn}",
                         "play-sound{sound=block.note_block.pling;pitch=2;volume=1}",
@@ -170,13 +177,13 @@ def arena(g):
                 },
             },
             "ingame": {
-                "allow-join": False,
+                "allow-join": g in HIDE,  # hide.py says what a late player does
                 "allow-spectate": True,
                 "next-phase": "victory",
                 "options": ["block-interact{enabled=true}"],
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
-                    + (GROUNDED if race else GROUNDED[:1])
+                    + (GROUNDED if own else GROUNDED[:1])
                     + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
                     + [phase(2)]
                 },
@@ -199,9 +206,9 @@ def arena(g):
                         "play-sound{sound=block.anvil.place;pitch=0;volume=1}",
                     ],
                     "on-draw": [
-                        *rank("fin" if race else "egal"),
+                        *rank("fin" if own else "egal"),
                         "send-message{message=<yellow>%s</yellow>}"
-                        % ("Temps écoulé, la course est finie !" if race else "Égalité !"),
+                        % ("Temps écoulé, la partie est finie !" if own else "Égalité !"),
                         "play-sound{sound=block.beacon.deactivate;pitch=0;volume=1}",
                     ],
                 },
@@ -210,7 +217,9 @@ def arena(g):
     }
 
 
-LOOK_FROM = lambda g: (180, 0) if g["game"] == "course" else (0, 35)  # what the balcony faces
+LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25)}.get(
+    g["game"], (0, 35)
+)  # what the balcony faces
 
 
 def bounds(x1, y1, z1, x2, y2, z2):
@@ -220,7 +229,8 @@ def bounds(x1, y1, z1, x2, y2, z2):
 def spawns(g):
     """One spot per player, on the edge of the top floor, facing the middle."""
     if "starts" in g:
-        return [dict(x=x + 0.5, y=float(y), z=z + 0.5, yaw=90.0, pitch=0.0) for x, y, z in g["starts"]]
+        yaw = 90.0 if g in RACES else 180.0
+        return [dict(x=x + 0.5, y=float(y), z=z + 0.5, yaw=yaw, pitch=0.0) for x, y, z in g["starts"]]
     r, n = g["half"] - 2, SLOTS // 4
     y = max(g["layers"]) + 1
     out = []
@@ -254,8 +264,8 @@ def gmap(g):
         ],
         "death-region": bounds(x - h - 1, 68, -h - 1, x + h + 1, 76, h + 1),
     }
-    if g["game"] == "course":
-        del out["death-region"]  # a fall only costs time
+    if g in OWN:
+        del out["death-region"]  # nobody is out by falling
     return out
 
 
@@ -509,7 +519,7 @@ def emit(name, L, dim):
 
 
 emit("hub", commands(HUB, "stone"), "minecraft:overworld")
-for g in RACES:  # a course that changed: its old pads must go, from the top so that no water is left falling
+for g in OWN:  # a drawing that changed: the old one must go, from the top so that no water is left falling
     cx, w = g["x"], g["half"]
     top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
     emit(
@@ -834,17 +844,21 @@ for i, (n, d) in enumerate(parts):
     )
 W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
 W(
-    fn / "fini.mcfunction",
-    # another course: the old times mean nothing
+    fn / "oublie_records.mcfunction",  # another course: the old times mean nothing
     "scoreboard players reset * mj_record\n"
     + "".join(
         f"scoreboard players reset #{g['id']}_record mj_n\n"
         f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
         for g in RACES
-    )
-    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    ),
 )
-BED = 'paper[item_model="minecraft:red_bed",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
+W(
+    fn / "fini.mcfunction",
+    f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
+    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+)
+# Our own model: a red bed nobody else sees in the hand, which would give an invisible player away
+BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
 OUT = 'paper[custom_data~{mj:"quitter"}]'
 tick = [
     "# Hub: bring back who falls, turn the icons, open the game window",
@@ -932,7 +946,8 @@ for g in GAMES:
 W(
     fn / "sort.mcfunction",
     "\n".join(
-        [f"tag @s remove mj_{g['id']}" for g in GAMES]
+        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in HIDE]
+        + [f"tag @s remove mj_{g['id']}" for g in GAMES]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
     )
@@ -1137,6 +1152,27 @@ charge += [
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
 ]
+hide_sec = []
+for g in HIDE:
+    lines = hide_rules(
+        g,
+        SimpleNamespace(
+            W=W,
+            fn=fn,
+            data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)),
+            NS=NS,
+            SC=SC,
+            SNBT=SNBT,
+            FULL=FULL,
+            bar=bar,
+            leave=leave,
+            number=GAMES.index(g) + 1,
+            map=ARENAS[g["id"]],
+        ),
+    )
+    tick += ["# Hide and Seek", *lines["tick"]]
+    hide_sec += lines["second"]
+    charge += lines["load"]
 # The evening, led from MineControl: send everyone to a game, call everyone back, places of a game.
 ANY = "".join(f",tag=!mj_{g['id']}" for g in GAMES)
 shout = lambda who, small, big, col: [
@@ -1157,15 +1193,17 @@ for g in GAMES:
         " run scoreboard players operation $(nom) mj_rang = #reste mj_n\n"
         f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
     )
-    if g in RACES:  # the place at the top; 101: did not get there
+    if g in OWN:  # the place we gave; 101: none
         who = f"@a[name=$(nom),tag=mj_vivant_{i}"
+        placed = "mj_arrive" if g in RACES else "mj_hs_classe"
         W(
             fn / f"soiree/fin_{i}.mcfunction",
             "$scoreboard players set $(nom) mj_rang 0\n"
             f"$execute if score #{i}_x mj_n matches 0 if entity {who}] run scoreboard players set $(nom) mj_rang 101\n"
-            f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag=mj_arrive]"
+            f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag={placed}]"
             " run scoreboard players operation $(nom) mj_rang = $(nom) mj_place\n"
-            f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
+            + (f"$execute as {who}] at @s run function {NS}:{i}/oublie\n" if g in HIDE else "")
+            + f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
         )
     for how, value in (("gagne", 1), ("egal", 100)):  # 100: still in when the time was up
         W(
@@ -1196,7 +1234,7 @@ W(
     "\n".join(
         [f"scoreboard players set #{g['id']}_x mj_n 1" for g in GAMES]
         + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
-        + [f"schedule clear {NS}:{g['id']}/sortie" for g in RACES]
+        + [f"schedule clear {NS}:{g['id']}/sortie" for g in OWN]
         + shout("@a", "retour au hub", NAME, "#ff9ecf")
         + [f"execute as @a[tag=mj_{g['id']}] at @s run {leave}" for g in GAMES]
     )
@@ -1208,7 +1246,12 @@ from hud import pill, raw, row, seg
 
 ST = f"{NS}:hud"
 GR = "#c9cfdb"
-NEED = {"tnt_run": ("tnt", "#ff6b5e"), "spleef": ("neige", "#7fe3ff"), "jump": ("torii", "#9be37a")}
+NEED = {
+    "tnt_run": ("tnt", "#ff6b5e"),
+    "spleef": ("neige", "#7fe3ff"),
+    "jump": ("torii", "#9be37a"),
+    "hide_seek": ("loupe", "#d59bff"),
+}
 
 
 def newbar(b, name=None):
@@ -1267,7 +1310,7 @@ for g in GAMES:
     ) + newbar(b + "_2")
     hubrow.append(pill(ic, seg(g["name"] + " ", col), raw(f"$({i})", "white")))
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
-    for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in RACES else 6)):
+    for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
             fn / f"phase/{i}_{k}.mcfunction",
             f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
@@ -1277,13 +1320,15 @@ for g in GAMES:
                 if k == 1
                 else ""
             )
-            + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in RACES and k in (1, 2) else ""),
+            + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in OWN and k in (1, 2) else ""),
         )
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
-        + (f"tag=mj_vivant_{i}]" if g in RACES else "gamemode=survival]"),
+        + (
+            "tag=mj_hs_cache]" if g in HIDE else f"tag=mj_vivant_{i}]" if g in RACES else "gamemode=survival]"
+        ),
         f"execute if score #{i}_s mj_n matches 1.. run scoreboard players remove #{i}_s mj_n 1",
         f"execute unless score #{i} mj_n matches 1.. run function {NS}:phase/{i}_0",
         f"execute unless score #{i}_p mj_n matches 0..3 run function {NS}:phase/{i}_0",
@@ -1293,7 +1338,7 @@ for g in GAMES:
         "scoreboard players operation #m mj_n /= #60 mj_n",
         f"scoreboard players operation #s mj_n = #{i}_s mj_n",
         "scoreboard players operation #s mj_n %= #60 mj_n",
-        *(race_clock(i) if g in RACES else ()),
+        *(race_clock(i) if g in RACES else hide_sec if g in HIDE else ()),
         *put(f"#{i}", i),
         *put(f"#{i}_vie", "v"),
         *put(f"#{i}_d", "d"),
@@ -1316,21 +1361,40 @@ for g in GAMES:
         ),
     ]
     many = pill("gens", raw(f"$({i})", "white"), seg(f"/{SLOTS} joueurs", GR))
-    for k, r in enumerate(
-        (
-            row(many, pill("sablier", seg("En attente", GR))),
-            row(many, pill("sablier", seg("Départ dans ", GR), raw("$(s1)", "#ffd65c"))),
-            row(
-                pill("coupe", raw("$(v)", "#9be37a"), seg("/", GR), raw("$(d)", GR), seg(" au sommet", GR))
-                if g in RACES
-                else pill("coeur", raw("$(v)", "#ff8a8a"), seg("/", GR), raw("$(d)", GR), seg(" en vie", GR)),
-                pill("horloge", raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c")),
+    left = lambda col, text: (raw("$(v)", col), seg("/", GR), raw("$(d)", GR), seg(text, GR))
+    time = (raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c"))
+    live = pill("horloge", *time)
+    playing = [("", row(pill("coeur", *left("#ff8a8a", " en vie")), live))]
+    if g in RACES:
+        playing = [("", row(pill("coupe", *left("#9be37a", " au sommet")), live))]
+    if g in HIDE:
+        alone, before = (f"execute {c} run " for c in hide_when(i))
+        playing = [
+            ("", row(pill("oeil", *left("#d59bff", " cachés")), live)),
+            (
+                before,
+                row(
+                    pill("oeil", raw("$(v)", "#d59bff"), seg(" cachés", GR)),
+                    pill("sablier", seg("Chercheurs dans ", GR), *time),
+                ),
             ),
-            row(pill("coupe", seg("Partie finie", "#ffd65c"))),
+            (alone, row(pill("oeil", seg("Visite libre", "#d59bff")), live)),
+        ]  # the last one that applies wins
+    for k, rows in enumerate(
+        (
+            [("", row(many, pill("sablier", seg("En attente", GR))))],
+            [("", row(many, pill("sablier", seg("Départ dans ", GR), raw("$(s1)", "#ffd65c"))))],
+            playing,
+            [("", row(pill("coupe", seg("Partie finie", "#ffd65c"))))],
         )
     ):
-        t = SNBT(r)
-        W(fn / f"hud/{i}_{k}.mcfunction", ("$" if "$(" in t else "") + f"bossbar set {b}_2 name {t}\n")
+        W(
+            fn / f"hud/{i}_{k}.mcfunction",
+            "".join(
+                ("$" if "$(" in (t := SNBT(r)) else "") + f"{when}bossbar set {b}_2 name {t}\n"
+                for when, r in rows
+            ),
+        )
 W(
     fn / "hud/hub.mcfunction",
     f"$bossbar set {NS}:hub_1 name "
@@ -1514,6 +1578,8 @@ c.update(
     }
 )
 W(z / "config.yml", D(c))
+# The titles of the windows are read on light grey
+ink = lambda c: "#" + "".join(f"{int(c[k : k + 2], 16) * 45 // 100:02x}" for k in (1, 3, 5))
 for g in GAMES:
     a = g["arena"].lower()
     X = g["hexa"]
@@ -1581,7 +1647,30 @@ for g in GAMES:
     }
     W(
         z / f"inventories/mj_{g['id']}.yml",
-        D({"size": 45, "name": f"<{X}><b>{SC(g['name'])}</b>", "items": it}),
+        D({"size": 45, "name": f"<{ink(X)}><b>{SC(g['name'])}</b>", "items": it}),
+    )
+# Hide and Seek: the objects one can turn into, on two rows
+for g in HIDE:
+    it = {
+        "bord": {"slots": ["0-8", "27-35"], "item": {"material": g["glass"].upper() + "_PANE", "name": " "}}
+    }
+    for k, (block, name) in enumerate(PROPS, 1):
+        it[f"objet_{k}"] = {
+            "slot": 8 + k,
+            "item": {
+                "material": block.split("[")[0].upper(),
+                "name": f"<{g['hexa']}><b>{name.split(' ', 1)[1].capitalize()}</b>",
+                "lore": ["", "<gray>Clique pour te déguiser"],
+            },
+            "sound": "UI_BUTTON_CLICK",
+            "actions": [
+                {"type": "close"},
+                {"type": "player_command", "commands": [f"trigger mj_choix set {k}"]},
+            ],
+        }
+    W(
+        z / "inventories/mj_deguise.yml",
+        D({"size": 36, "name": f"<{ink(g['hexa'])}><b>{SC('choisis ton objet')}</b>", "items": it}),
     )
 # Runs a command as the player: the requirement always fails, so no window opens
 for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [

@@ -29,7 +29,7 @@ from minecontrol.services.minigames_tracker import (
     score,
 )
 
-GAMES = ("tnt_run", "spleef", "jump")
+GAMES = ("tnt_run", "spleef", "jump", "hide_seek")
 SID = "a" * 32
 
 
@@ -97,6 +97,11 @@ def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
             _results(("Ana", 1, 3), ("Bob", 2, 2), ("Cyd", 3, 0), ("Dan", 3, 0)),
         ),
         ({"Ana": 1, "Bob": 101}, _results(("Ana", 1, 3), ("Bob", 2, 0))),
+        # Hide and Seek: the hidden players who were not found win together.
+        (
+            {"Ana": 1, "Bob": 1, "Cyd": 3, "Dan": 101},
+            _results(("Ana", 1, 3), ("Bob", 1, 3), ("Cyd", 3, 1), ("Dan", 4, 0)),
+        ),
         ({"Ana": 101, "Bob": 101}, []),  # nobody reached the top
         ({"Ana": 1}, []),  # alone: nobody was beaten
         ({"Cyd": 3}, []),  # cut short: no winner

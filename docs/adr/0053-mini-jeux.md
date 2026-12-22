@@ -31,7 +31,8 @@ ils sont téléchargés depuis Modrinth et leur empreinte est vérifiée.
   dans chaque plugin au lieu de les recopier.
 - L'installation est faite en entier ou pas du tout, et peut être relancée. Si
   le datapack est déjà là, elle ne touche plus aux réglages.
-- La carte est dessinée au premier démarrage, en une dizaine de secondes.
+- La carte est dessinée au premier démarrage, en une dizaine de secondes (une
+  trentaine depuis l'ajout du Jump et de Hide and Seek).
 - Le mode aventure et la difficulté paisible sont imposés. La pré-génération
   n'est pas proposée : le monde est vide autour du hub.
 - La liste des jeux vient de l'API (`GET /api/v1/minigames`). Un nouveau jeu

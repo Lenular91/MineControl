@@ -501,13 +501,13 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 ## Créer un serveur de mini-jeux
 
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
-jeux inclus : **TNT Run** et **Spleef**, de 2 à 20 joueurs, et le **Jump**,
-jouable dès 1 joueur. MineControl choisit
+jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
+et le **Jump**, jouable dès 1 joueur. MineControl choisit
 la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
 
-Au premier démarrage, le hub et les arènes se dessinent en une dizaine de
+Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
 portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
 joueurs sont prêts (un seul pour le Jump) et renvoie tout le monde au hub à la
@@ -518,6 +518,20 @@ parcours a six étapes, marquées par un torii : une chute ramène à la derniè
 étape atteinte. La course s'arrête quand tout le monde est arrivé, ou après
 8 minutes. Le serveur garde le meilleur temps de chacun et affiche le record du
 parcours au départ.
+
+À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
+objet. Un chercheur est tiré au sort pour environ cinq joueurs :
+
+- **Cachés** : vous avez 30 secondes pour choisir un objet et vous placer. Après
+  une seconde sans bouger, vous devenez un vrai bloc. Bougez pour repartir.
+- **Chercheurs** : vous avez 5 minutes. Avec la lanterne en main, faites un clic
+  droit sur un objet pour savoir si c'est un joueur. Un joueur trouvé cherche
+  avec vous.
+
+Les joueurs cachés miaulent de temps en temps, plus souvent pendant la dernière
+minute. Les cachés gagnent s'il en reste un à la fin. Un joueur qui arrive en
+cours de partie cherche avec les autres. Seul, vous pouvez visiter le village et
+essayer les déguisements : la partie commence dès qu'un ami vous rejoint.
 
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
@@ -537,7 +551,8 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
   chaque joueur encore en jeu gagne 1 point. Au Jump, ceux qui ne sont pas
-  arrivés n'ont pas de point.
+  arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
+  3 points ; si tous sont trouvés, ce sont les chercheurs du départ.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 

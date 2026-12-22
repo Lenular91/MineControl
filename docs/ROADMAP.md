@@ -307,6 +307,7 @@
   - [x] Hub, TNT Run et Spleef installés et dessinés automatiquement
   - [ ] Valider l'affichage et les deux jeux avec plusieurs joueurs
   - [x] Jump (phase 47)
+  - [x] Hide and Seek (phase 48)
   - [ ] Build Battle, Murder et autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
@@ -318,5 +319,12 @@
   - [x] Chaque saut vérifié à la construction, puis parcours grimpé par un robot sur un vrai serveur
   - [x] Classement de la course dans les scores de la soirée
   - [x] Après le premier essai : parcours plus dur, étapes dégagées, vol impossible
-  - [ ] Valider la difficulté et l'affichage avec de vrais joueurs
+  - [x] Valider la difficulté en jeu
+  - [ ] Valider une course avec plusieurs joueurs
+- [ ] **Phase 48 - Hide and Seek** (branche `phase-48/hide-and-seek`) ([ADR 0056](adr/0056-hide-and-seek.md))
+  - [x] Village japonais au crépuscule, vérifié à la construction
+  - [x] Déguisement en vrai bloc, fouille à la lanterne et miaulements
+  - [x] Classement dans les scores de la soirée
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Valider l'équilibre et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

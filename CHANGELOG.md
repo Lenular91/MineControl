@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have a fourth game, Hide and Seek, in a Japanese village at
+  dusk. Players choose one of 18 objects and become a real block when they stay
+  still, while the seekers search with a lantern. Found players and latecomers
+  join the seekers, and hidden players meow now and then. Existing servers get it
+  with « Mettre à jour » once stopped; the best times of the Jump are kept.
+  See [ADR 0056](docs/adr/0056-hide-and-seek.md).
 - Minigames servers have a third game, the Jump: a timed climb around a mountain
   up to a pagoda, playable alone or in a race. Falling brings the player back to
   the last of six stages, and nobody can fly there. The server keeps everyone's best time and shows the

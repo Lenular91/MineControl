@@ -2,6 +2,8 @@
 the data pack that draws the lobby (ADR 0053)."""
 
 import io
+import json
+import re
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -80,8 +82,8 @@ def _minigames(client: TestClient, **overrides: Any) -> Any:
 def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
-    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef", "jump"]
-    assert [game["min_players"] for game in body["games"]] == [2, 2, 1]
+    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef", "jump", "hide_seek"]
+    assert [game["min_players"] for game in body["games"]] == [2, 2, 1, 1]
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
 
@@ -196,26 +198,122 @@ def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
 
 
-def test_nobody_flies_in_a_race() -> None:
-    """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
+def _settings(end: str) -> Any:
+    """The settings file of a plugin, as the bundle ships it."""
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        name = next(n for n in archive.namelist() if n.endswith("ArenaSpleef/arenas/jump.yml"))
-        arena = yaml.safe_load(archive.read(name))
-    start = arena["phases"]["ingame"]["events"]["on-start"]
+        name = next(name for name in archive.namelist() if name.endswith(end))
+        return yaml.safe_load(archive.read(name))
+
+
+def _data_pack() -> dict[str, str]:
+    """The text files of the data pack, by their path in our namespace."""
+    root = f"files/{DATAPACK}/data/minijeux/"
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        return {
+            name.removeprefix(root): archive.read(name).decode("utf-8")
+            for name in archive.namelist()
+            if name.startswith(root) and name.endswith((".mcfunction", ".json"))
+        }
+
+
+def _players_pack() -> bytes:
+    name = minigames_bundle().properties["resource-pack"].rsplit("/", 1)[-1]
+    return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
+
+
+@pytest.mark.parametrize("game", ["jump", "hide_seek"])
+def test_nobody_flies_in_our_own_games(game: str) -> None:
+    """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
+    start = _settings(f"ArenaSpleef/arenas/{game}.yml")["phases"]["ingame"]["events"]["on-start"]
     survival = start.index("change-gamemode{gamemode=survival}")
     assert start[survival + 1] == "change-gamemode{gamemode=adventure}"
+
+
+def test_the_data_pack_only_calls_what_it_holds() -> None:
+    """The game skips a missing function without a word: a rule would just not apply."""
+    files = _data_pack()
+    kinds = {
+        r'\bfunction"?:? "?minijeux:([\w/]+)(?![\w/$])': "function/{}.mcfunction",
+        r"\bpredicate minijeux:([\w/]+)": "predicate/{}.json",
+        r"#minijeux:([\w/]+)": "tags/block/{}.json",
+    }
+    called = {
+        path.format(name)
+        for text in files.values()
+        for pattern, path in kinds.items()
+        for name in re.findall(pattern, text)
+    }
+    assert len(called) > 100
+    assert called - files.keys() == set()
+
+
+def test_each_object_of_the_window_gives_its_disguise() -> None:
+    """The window and the rules number the objects each on their own side."""
+    window = _settings("zMenu/inventories/mj_deguise.yml")["items"]
+    pack = _data_pack()
+    forms = pack["function/charge.mcfunction"].split("minijeux:cache formes set value ")[1]
+    objects = re.findall(r'bloc:"(\w+).*?nom:"([^"]+)"', forms.splitlines()[0])
+    assert len(objects) == len(window) - 1 == 18  # one entry is the border
+    for number, (block, name) in enumerate(objects, 1):
+        entry = window[f"objet_{number}"]
+        assert entry["item"]["material"] == block.upper()
+        assert name.split(" ", 1)[1].capitalize() in entry["item"]["name"]
+        assert entry["actions"][1]["commands"] == [f"trigger mj_choix set {number}"]
+    assert "matches 1..18 run return 0" in pack["function/hide_seek/choisit.mcfunction"]
+
+
+def test_a_friend_can_enter_while_somebody_visits_alone() -> None:
+    """The game then starts again: the arena's own limit leaves room for a visit and a game,
+    and at the end nobody stays behind, not even who came in at the last second."""
+    arena = _settings("ArenaSpleef/arenas/hide_seek.yml")
+    assert arena["phases"]["ingame"]["allow-join"] is True
+    assert arena["victory-conditions"]["time-limit"]["time-limit"] == "12m"
+    assert "mj_vivant" not in _data_pack()["function/hide_seek/sortie.mcfunction"]
+
+
+def test_a_block_that_leaves_the_game_stays_in_the_lobby() -> None:
+    """The arena moves the player first, then the block is put away: only a player who is
+    still beside it goes back to its cell."""
+    lines = _data_pack()["function/hide_seek/range.mcfunction"].splitlines()
+    moves = [line for line in lines if " run tp " in line]
+    assert len(moves) == 1
+    assert "distance=.." in moves[0]
+
+
+def test_nobody_sees_what_a_hidden_player_holds() -> None:
+    """An invisible player still shows the item in their hand to the seekers."""
+    models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
+    assert models == {"lit", "masque"}
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        for name in models:
+            model = json.loads(archive.read(f"assets/minijeux/items/{name}.json"))["model"]
+            assert model["property"] == "minecraft:display_context"
+            assert model["cases"] == [
+                {
+                    "when": ["thirdperson_lefthand", "thirdperson_righthand"],
+                    "model": {"type": "minecraft:empty"},
+                }
+            ]
+
+
+def test_hitboxes_do_not_show_who_is_a_block() -> None:
+    """F3+B draws an arrow for every entity that is not invisible, even inside a block."""
+    summoned = [
+        line
+        for line in _data_pack()["function/hide_seek/pose.mcfunction"].splitlines()
+        if line.startswith("summon ") and not line.startswith("summon marker ")  # never sent
+    ]
+    assert summoned
+    assert all('"Bukkit.invisible":1b' in line for line in summoned)
 
 
 def test_the_players_pack_is_the_published_one() -> None:
     """The game refuses a pack whose checksum differs from the server's settings."""
     import hashlib
 
-    properties = minigames_bundle().properties
-    name = properties["resource-pack"].rsplit("/", 1)[-1]
-    pack = Path(__file__).resolve().parents[3] / "resource-packs" / name
-    data = pack.read_bytes()
+    data = _players_pack()
     digest = hashlib.sha1(data, usedforsecurity=False).hexdigest()
-    assert digest == properties["resource-pack-sha1"]
+    assert digest == minigames_bundle().properties["resource-pack-sha1"]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         assert "pack.mcmeta" in archive.namelist()
 
