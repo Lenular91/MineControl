@@ -514,9 +514,9 @@ joueurs sont prêts (un seul pour le Jump) et renvoie tout le monde au hub à la
 fin.
 
 Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le
-parcours a quatre étapes, marquées par un torii : une chute ramène à la dernière
+parcours a six étapes, marquées par un torii : une chute ramène à la dernière
 étape atteinte. La course s'arrête quand tout le monde est arrivé, ou après
-6 minutes. Le serveur garde le meilleur temps de chacun et affiche le record du
+8 minutes. Le serveur garde le meilleur temps de chacun et affiche le record du
 parcours au départ.
 
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour

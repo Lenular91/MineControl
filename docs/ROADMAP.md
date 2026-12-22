@@ -317,5 +317,6 @@
   - [x] Parcours chronométré dans le style du hub, étapes et retour après une chute
   - [x] Chaque saut vérifié à la construction, puis parcours grimpé par un robot sur un vrai serveur
   - [x] Classement de la course dans les scores de la soirée
+  - [x] Après le premier essai : parcours plus dur, étapes dégagées, vol impossible
   - [ ] Valider la difficulté et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

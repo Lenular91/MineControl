@@ -5,7 +5,9 @@ from the last one is the wanted share of what a sprinting player can jump. ``che
 every jump is possible and that nothing is in the way, or stops the build.
 """
 
+import itertools
 import math
+import random
 
 from arenas import hsh, noise, pick
 from hub import LEAF, bed, rock, torii
@@ -18,83 +20,116 @@ R = 33  # radius of the path
 WAIT = (0, Y0 + 22, 57)  # where players wait and watch
 START = (0, 10, 29, 37)  # x1, x2, z1, z2
 AIR = ("light[", "pink_petals", "short_grass", "fern", "moss_carpet")
-# name, pads, share of the longest jump, one block up every so many pads
+# name, pads' look, share of the longest jump, chance of a one block pad, chance of a fence post
 SECTIONS = [
-    ("L'étang", "stone", 10, 0.52, (0, 1, 0, 1)),
-    ("Les bambous", "bamboo", 11, 0.60, (1, 0, 1, 1)),
-    ("Les cerisiers", "cherry", 11, 0.68, (1, 1, 0, 1)),
-    ("Les toits", "roof", 11, 0.74, (1, 1, 0, 1)),
-    ("Le ciel", "sky", 14, 0.78, (1, 1, 1, 0)),
+    ("L'étang", "stone", 0.66, 0.25, 0.0),
+    ("Les bambous", "bamboo", 0.74, 0.35, 0.15),
+    ("Les cerisiers", "cherry", 0.80, 0.45, 0.0),
+    ("Les toits", "roof", 0.82, 0.45, 0.15),
+    ("Les lanternes", "lamp", 0.84, 0.55, 0.0),
+    ("Le vieux temple", "temple", 0.86, 0.55, 0.2),
+    ("Le ciel", "sky", 0.88, 0.65, 0.2),
 ]
+MARGIN = 0.3  # never closer than that to the longest jump
+THIN = 0.375  # a fence post fills a quarter of its block, and stands half a block higher
 
 
-def reach(rise):
-    """Longest gap, edge to edge, of a sprinting jump that lands ``rise`` higher."""
-    v, vy, y, x = 0.2806, 0.42, 0.0, 0.0
+def reach(rise, room=1.0):
+    """Longest gap, edge to edge, of a sprinting jump that lands ``rise`` higher, after a run on ``room``."""
+    v, run = 0.0, room + 0.6  # half a player over each edge
+    while run > 0:
+        v = v * 0.546 + 0.1274
+        run -= v
+    vy, y, x = 0.42, 0.0, 0.0
     for t in range(1, 40):
         v = v * 0.546 + 0.3274 if t == 1 else v * (0.546 if t == 2 else 0.91) + 0.02548
         if vy < 0 and y + vy < rise:
-            return x + v + 0.6  # half a player over each edge
+            return x + v + 0.6
         x += v
         y += vy
         vy = (vy - 0.08) * 0.98
     raise AssertionError(rise)
 
 
-def gap(a, b):
-    """Shortest distance between two sets of cells."""
-    return min(math.hypot(max(0, abs(x - i) - 1), max(0, abs(z - j) - 1)) for x, z in a for i, j in b)
+class Stop:
+    """Something to stand on: its cells, and the height of its floor (a post is half a block up)."""
+
+    def __init__(self, cells, y, thin=False):
+        self.cells, self.y, self.thin = cells, y, thin
+        self.floor = y + 0.5 * thin
+
+    def limit(self, other):
+        return reach(other.floor - self.floor, 0.25 if self.thin else 1.0) - MARGIN
 
 
-def pad(kind, i, n):
+def gap(a, b, p=None, q=None):
+    """Shortest distance between two stops, or between two of their cells."""
+    less = 1 - THIN * (a.thin + b.thin)
+    return min(
+        math.hypot(max(0, abs(x - i) - less), max(0, abs(z - j) - less))
+        for x, z in ([p] if p else a.cells)
+        for i, j in ([q] if q else b.cells)
+    )
+
+
+def pad(kind, i, n, size):
     """Blocks of a pad around its middle, and the cells players stand on (at height 0)."""
     B = {}
     long = [(0, 0), (1, 0), (-1, 0)] if n % 2 == 0 else [(0, 0), (0, 1), (0, -1)]
     square = [(0, 0), (1, 0), (0, 1), (1, 1)]
-    cross = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
     axis = "x" if n % 2 == 0 else "z"
+    cells = [(0, 0)] if size in ("one", "thin") else square if i % 2 else long
+    post = size == "thin"
     if kind == "stone":
-        cells = cross if i % 3 == 0 else square
         for x, z in cells:
             B[x, 0, z] = "polished_andesite" if hsh(x + i * 7, z, 1) < 0.65 else "mossy_cobblestone"
         for k in range(1, 9):
             B[0, -k, 0] = "mossy_cobblestone" if k % 3 else "andesite"
     elif kind == "bamboo":
-        cells = [square, [(0, 0)], long][i % 3]
         for x, z in cells:
-            B[x, 0, z] = (
-                "bamboo_mosaic"
-                if i % 3 == 0
-                else f"stripped_bamboo_block[axis={'y' if i % 3 == 1 else axis}]"
-            )
+            B[x, 0, z] = "bamboo_fence" if post else "bamboo_mosaic" if len(cells) > 1 else "bamboo_block"
         for k in range(1, 5):
             B[0, -k, 0] = "bamboo_block"
-        if i % 3 != 1:
-            e = cells[-1]
-            B[e[0], -1, e[1]] = "iron_chain"
-            B[e[0], -2, e[1]] = "lantern[hanging=true]"
     elif kind == "cherry":
-        cells = [cross, long, square][i % 3]
         for x, z in cells:
-            B[x, 0, z] = LEAF if i % 3 == 0 else f"cherry_log[axis={axis}]" if i % 3 == 1 else "cherry_planks"
+            B[x, 0, z] = "cherry_planks" if len(cells) == 4 else f"cherry_log[axis={axis}]"
         B[0, -1, 0] = "cherry_wood"
-        for x, z in cross[1:]:
+        for x, z in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             if hsh(x + i, z, 5) < 0.7:
                 B[x, -1, z] = LEAF
         B[0, -2, 0] = "lantern[hanging=true]"
     elif kind == "roof":
-        cells = square if i % 2 == 0 else long
         for x, z in cells:
-            B[x, 0, z] = "deepslate_tiles" if i % 2 == 0 else f"stripped_mangrove_log[axis={axis}]"
-            B[x, -1, z] = "mangrove_planks" if i % 2 == 0 else "dark_oak_planks"
-        e = cells[-1]
-        B[e[0], -2, e[1]] = "lantern[hanging=true]"
-    else:
-        cells = [[(0, 0)], square, [(0, 0)], long][i % 4]
+            B[x, 0, z] = (
+                "mangrove_fence"
+                if post
+                else "deepslate_tiles"
+                if len(cells) != 3
+                else f"stripped_mangrove_log[axis={axis}]"
+            )
+            B[x, -1, z] = "mangrove_planks"
+        B[0, -2, 0] = "lantern[hanging=true]"
+    elif kind == "lamp":
         for x, z in cells:
-            B[x, 0, z] = ("pearlescent_froglight", "calcite", "amethyst_block", "smooth_quartz")[i % 4]
-        B[0, -1, 0] = "iron_chain" if i % 4 else "amethyst_block"
-        B[0, -2, 0] = "lantern[hanging=true]" if i % 4 else "amethyst_cluster[facing=down]"
+            B[x, 0, z] = "shroomlight" if (x + z) % 2 == 0 else "dark_oak_planks"
+        B[0, -1, 0] = "dark_oak_planks"
+        B[0, -2, 0] = "iron_chain"
+    elif kind == "temple":
+        for x, z in cells:
+            B[x, 0, z] = (
+                "nether_brick_fence" if post else "polished_blackstone" if i % 3 else "red_nether_bricks"
+            )
+        for k in range(1, 4):
+            B[0, -k, 0] = "red_nether_bricks" if k < 3 else "nether_brick_fence"
+    else:  # nothing pale: the sky behind is
+        for x, z in cells:
+            B[x, 0, z] = (
+                "mangrove_fence"
+                if post
+                else ("amethyst_block", "purpur_block", "red_nether_bricks", "waxed_cut_copper")[i % 4]
+            )
+        B[0, -1, 0] = "polished_blackstone" if post else "iron_chain"
+        B[0, -2, 0] = "lantern[hanging=true]"
     return B, cells
 
 
@@ -135,6 +170,11 @@ def cherry(B, x, z, y, kind, s=0):
             B[k] = n if n == "cherry_wood" else B.get(k, n)
 
 
+def round_cells(x, z, r):
+    n = range(-r, r + 1)
+    return [(x + a, z + b) for a in n for b in n if math.hypot(a, b) <= r + 0.4]
+
+
 def quarter(phi):
     """The quarter turn a gate needs so that the path at that angle goes through it."""
     return 1 if abs(math.cos(phi)) > abs(math.sin(phi)) else 0
@@ -151,42 +191,83 @@ def gate(B, x, y, z, w, h, n):
         B[x + a, b, z + c] = turn(k, n)
 
 
-def course():
-    """[(section, middle, cells, floor, blocks)], the checkpoints, and where the path ends."""
-    x1, x2, z1, z2 = START
-    last, y, phi = [(x, z) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1)], Y0, 0.0
-    path = [(0, (5, 33), last, Y0, {})]
-    checks = [(5, Y0, 33)]
-    r = float(R)
-    for s, (_, kind, count, share, rises) in enumerate(SECTIONS):
-        for i in range(count + (s + 1 < len(SECTIONS))):
-            island_ = i == count
-            up = 0 if island_ else rises[i % len(rises)]
-            want = share * reach(up)
-            if s == len(SECTIONS) - 1:
-                r = R - (R - 16) * (i + 1) / count  # the last pads close in on the summit
-            sides = (0, 1, -1, 2, -2, 3, -3) if s + 1 < len(SECTIONS) else (0, -1, 1, -2)
-            tries = ((phi + k * 0.004, side) for k in range(16, 200) for side in sides)
-            for angle, side in tries:  # a step aside when the grid makes the jump too long
-                c = (round(-(r + side) * math.sin(angle)), round((r + side) * math.cos(angle)))
-                if island_:
-                    B, cells = (
-                        {},
-                        [(a, b) for a in range(-3, 4) for b in range(-3, 4) if math.hypot(a, b) <= 3.4],
+def section(rnd, s, path, phi, ground):
+    """One try at a section after ``path``: its [(section, middle, stop, blocks)] and the angle, or None."""
+    _, kind, share, single, post = SECTIONS[s]
+    final = s + 1 == len(SECTIONS)
+    goal = (s + 1) * math.pi / 2
+    ahead = (round(-math.cos(goal)), round(-math.sin(goal)))  # which way the path goes at the next stage
+    path = path[-2:]
+    old = len(path)
+    for i in range(24):
+        last, before = path[-1][2], path[-2][2] if len(path) > 1 else None
+        if final and i > 6 and not last.thin:
+            up = Stop(ground, last.y + 1)
+            if 1.8 <= gap(last, up) <= last.limit(up):
+                return path[old:], phi
+        if not final and phi > goal - 0.4 and not last.thin:
+            for along in range(-3, 4):
+                for r in (33, 34, 32, 35, 31):
+                    c = (
+                        round(-r * math.sin(goal)) + ahead[0] * along,
+                        round(r * math.cos(goal)) + ahead[1] * along,
                     )
-                else:
-                    B, cells = pad(kind, i, quarter(angle) + 1)
-                here = [(c[0] + a, c[1] + b) for a, b in cells]
-                if want - 0.4 <= gap(last, here) <= min(want + 0.8, reach(up) - 0.45):
-                    break
-            else:
-                raise AssertionError(("no place", s, i))
-            phi = angle
-            y += up
-            path.append((s, c, here, y, B))
-            last = here
-            if island_:
-                checks.append((c[0], y, c[1]))
+                    stop = Stop(round_cells(*c, 5), last.y)
+                    if 2.0 <= gap(last, stop) <= last.limit(stop) and gap(before, stop) > 4.3:
+                        return [*path[old:], (s, c, stop, {})], goal
+        if phi > goal + 0.25:
+            return None
+        fresh = i == 0 and s > 0  # just after a stage: straight on, through its gate
+        size = "wide"
+        if i:
+            roll = rnd.random()
+            size = "thin" if roll < post and not last.thin else "one" if roll < post + single else "wide"
+        y = last.y + (1 if last.thin else 0 if size == "thin" else int(rnd.random() < 0.62))
+        options = []
+        for k in range(8, 80):
+            angle = phi + k * 0.004
+            r = R - (R - 16) * max(0, angle - goal + math.pi / 2) / (math.pi / 2) * final
+            for side in (0, 1, -1, 2, -2, 3, -3)[: 5 if final else 7]:
+                c = (round(-(r + side) * math.sin(angle)), round((r + side) * math.cos(angle)))
+                if fresh:
+                    away = (c[0] - path[-1][1][0], c[1] - path[-1][1][1])
+                    came = (round(-math.cos(phi)), round(-math.sin(phi)))
+                    if abs(away[0] * came[1] - away[1] * came[0]) > 1:
+                        continue
+                B, cells = pad(kind, i, quarter(angle) + 1, size)
+                here = Stop([(c[0] + a, c[1] + b) for a, b in cells], y, size == "thin")
+                d, most = gap(last, here), last.limit(here)
+                if not share * (most + MARGIN) - 0.2 <= d <= most:
+                    continue
+                if before and gap(before, here) < 4.3:
+                    continue  # no pad can be skipped
+                options.append((abs(d - share * (most + MARGIN) - 0.2) + 0.12 * abs(side), angle, c, here, B))
+        if not options:
+            return None
+        _, phi, c, here, B = min(options, key=lambda o: o[:3])
+        path.append((s, c, here, B))
+    return None
+
+
+def course(top=13):
+    """[(section, middle, stop, blocks)], the checkpoints and the last angle; always the same course."""
+    x1, x2, z1, z2 = START
+    first = Stop([(x, z) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1)], Y0)
+    ground = round_cells(0, 0, top)
+
+    def climb(s, path, phi):
+        """The rest of the course from section ``s``, taking another way when one leads nowhere."""
+        if s == len(SECTIONS):
+            return path, phi
+        tries = (section(random.Random(1000 * s + seed), s, path, phi, ground) for seed in range(150))
+        found = sorted(  # one or two posts where they are wanted, and as many jumps as possible
+            itertools.islice(filter(None, tries), 8),
+            key=lambda f: (-min(2, sum(p[2].thin for p in f[0])), -len(f[0])),
+        )
+        return next(filter(None, (climb(s + 1, path + more, end) for more, end in found)), None)
+
+    path, phi = climb(0, [(0, (5, 33), first, {})], 0.0)
+    checks = [(x, stop.y, z) for _, (x, z), stop, blocks in path if not blocks]
     return path, checks, phi
 
 
@@ -396,9 +477,10 @@ def shutter():
     return (x1, Y0 + 1, z1 + 1, x1, Y0 + 4, z2 - 1)
 
 
-def crossing(B, a, b, low, high):
-    """The shortest clear jump from the cells ``a`` to the cells ``b``, or None."""
-    most = reach(high - low) - 0.45
+def crossing(B, a, b):
+    """The shortest clear jump from one stop to the next, as (distance, from, to), or None."""
+    most = a.limit(b)
+    low, high = a.floor, b.floor
 
     def clear(p, q):
         for k in range(21):
@@ -406,24 +488,24 @@ def crossing(B, a, b, low, high):
                 for oz in (-0.31, 0.31):
                     x = math.floor(p[0] + 0.5 + (q[0] - p[0]) * k / 20 + ox)
                     z = math.floor(p[1] + 0.5 + (q[1] - p[1]) * k / 20 + oz)
-                    for y in range(max(low, high) + 1, low + 5):
+                    for y in range(math.floor(max(low, high)) + 1, math.floor(low) + 5):
                         if not B.get((x, y, z), "light[").startswith(AIR):
                             return False
         return True
 
-    steps = sorted((gap([p], [q]), p, q) for p in a for q in b)
-    return next((d for d, p, q in steps if d <= most and clear(p, q)), None)
+    steps = sorted((gap(a, b, p, q), p, q) for p in a.cells for q in b.cells)
+    return next(((d, p, q) for d, p, q in steps if d <= most and clear(p, q)), None)
 
 
 def check(B, path, finish):
     """Every jump, one after the other: near enough, and nothing in the way."""
-    stops = [(cells, y) for _, _, cells, y, _ in path] + [finish]
+    stops = [p[2] for p in path] + [finish]
     hardest = 0.0
-    for i, ((a, low), (b, high)) in enumerate(zip(stops, stops[1:], strict=False)):
-        assert high - low <= 1 and all((x, high, z) in B for x, z in b), ("no floor", i + 1)
-        d = crossing(B, a, b, low, high)
-        assert d is not None, ("no way", i, a[0], b[0])
-        hardest = max(hardest, d / reach(high - low))
+    for i, (a, b) in enumerate(zip(stops, stops[1:], strict=False)):
+        assert b.floor - a.floor <= 1 and all((x, b.y, z) in B for x, z in b.cells), ("no floor", i + 1)
+        found = crossing(B, a, b)
+        assert found, ("no way", i, a.cells[0], b.cells[0])
+        hardest = max(hardest, found[0] / (a.limit(b) + MARGIN))
     return hardest
 
 
@@ -431,88 +513,63 @@ def jump(g):
     """The blocks; fills ``g`` with what the rules need."""
     TREES.clear()
     path, checks, phi = course()
-    y1, top = path[-1][3] + 1, 13
+    y1, top = path[-1][2].y + 1, 13
     B = {}
     mountain(B, y1, top)
     summit(B, y1, phi, top)
     tight = {}
-    for s, c, _, y, blocks in path[1:]:
-        if not blocks:
-            island(B, c[0], y, c[1], 3)
-            a = math.atan2(c[1], c[0])
-            tx, tz = round(c[0] + 6 * math.cos(a)), round(c[1] + 6 * math.sin(a))
-            island(B, tx, y, tz, 2)
-            cherry(B, tx, tz, y, "petit", s)
-    for _, c, cells, y, _ in path[1:]:  # keep the air free around the path
-        for x, z in cells:
+    stages = [p for p in path[1:] if not p[3]]
+    for k, (_, (x, z), stop, _) in enumerate(stages):
+        island(B, x, stop.y, z, 5)
+        d = math.hypot(x, z)
+        tx, tz = round(x * (1 + 8 / d)), round(z * (1 + 8 / d))
+        island(B, tx, stop.y, tz, 3)
+        cherry(B, tx, tz, stop.y, "petit", k)
+    for _, _, stop, _ in path[1:]:  # keep the air free around the path
+        for x, z in stop.cells:
             for a in range(-2, 3):
                 for b in range(-2, 3):
                     for k in range(1, 6):
                         if math.hypot(x + a, z + b) > top + 0.5:
-                            B.pop((x + a, y + k, z + b), None)
-    for s, c, _, y, blocks in path[1:]:
+                            B.pop((x + a, stop.y + k, z + b), None)
+    for _, c, stop, blocks in path[1:]:
         for (a, k, b), n in blocks.items():
-            if s == 0 or y + k > WATER:
-                tight[c[0] + a, y + k, c[1] + b] = n
+            tight[c[0] + a, stop.y + k, c[1] + b] = n
         if blocks:
-            tight[c[0], y + 2, c[1]] = "light[level=12]"
+            tight[c[0], stop.y + 2, c[1]] = "light[level=12]"
     for (x, y, z), n in tight.items():
         if B.get((x, y, z)) not in ("sand", "gravel", "clay"):
             B[x, y, z] = n
-    for before, here, after in zip(path, path[1:], path[2:], strict=False):
-        if here[4]:
-            continue
-        x, z = here[1]  # a gate across the way players come from, unless it closes the way out
-        n = 1 if abs(x - before[1][0]) > abs(z - before[1][1]) else 0
-        for turned in (n, 1 - n):
-            gate(new := {}, x, here[3], z, 3, 8, turned)
-            both = B | new
-            if all(crossing(both, a[2], b[2], a[3], b[3]) for a, b in ((before, here), (here, after))):
-                B.update(new)
-                break
-        else:
-            raise AssertionError(("no gate", x, z))
+    for k, (_, (x, z), stop, _) in enumerate(stages):  # a wide gate, open towards the next pad
+        gate(B, x, stop.y, z, 4, 8, k % 2)
     start(B)
     lodge(B)
     out = (-math.sin(phi), math.cos(phi))
-    n = quarter(phi)
-    gate(B, round(out[0] * 10), y1, round(out[1] * 10), 3, 9, n)
-    ground = [
-        (x, z)
-        for x in range(-top - 1, top + 2)
-        for z in range(-top - 1, top + 2)
-        if math.hypot(x, z) <= top + 0.4
-    ]
-    ground = [(x, z) for x, z in ground if (x, y1 + 1, z) not in B]
-    hardest = check(B, path, (ground, y1))
-    floors = [min(p[3] for p in path if p[0] == s) for s in range(len(SECTIONS))]
-    after = lambda c: next(
-        p for p, q in zip(path[1:], path) if q[1] == (c[0], c[2]) or q is path[0] and c is checks[0]
-    )
+    n = quarter(phi + math.pi / 2)  # the last jump goes inwards
+    ex, ez = path[-1][1]  # in front of the last pad
+    gate(B, round(out[0] * 10) if n else ex, y1, ez if n else round(out[1] * 10), 3, 9, n)
+    ground = [(x, z) for x, z in round_cells(0, 0, top) if (x, y1 + 1, z) not in B]
+    hardest = check(B, path, Stop(ground, y1))
     cx = g["x"]
-    g["checks"] = [
-        (
-            cx + x,
-            y + 1,
-            z,
-            round(
-                math.degrees(
-                    math.atan2(
-                        -(after((x, y, z) if i else checks[0])[1][0] - x),
-                        after((x, y, z) if i else checks[0])[1][1] - z,
-                    )
-                )
-            ),
-            low - 1,
+    g["checks"] = []
+    for k, (x, y, z) in enumerate(checks):
+        first = next(i for i, p in enumerate(path) if p[1] == (x, z)) + 1
+        floor = min(p[2].y for p in path if p[0] == k)
+        if k:  # behind the gate, looking through it
+            a = k * math.pi / 2
+            x, z = x + 2 * round(math.cos(a)), z + 2 * round(math.sin(a))
+        to = path[first][1]
+        g["checks"].append(
+            (cx + x, y + 1, z, round(math.degrees(math.atan2(x - to[0], to[1] - z))), min(floor, y) - 1)
         )
-        for i, ((x, y, z), low) in enumerate(zip(checks, floors, strict=True))
-    ]
-    assert max(p[3] for p in path) < y1  # standing that high means being on the summit
-    g["finish"] = (cx, y1 + 1, 0, top + 1)
+    assert max(p[2].floor for p in path) < y1  # standing that high means being on the summit
+    g["finish"] = (cx, y1 + 1, 0, top + 2)  # its rim included
     g["shutter"] = tuple(v + cx * (i in (0, 3)) for i, v in enumerate(shutter()))
     g["wait"] = (cx + WAIT[0], WAIT[1], WAIT[2])
     g["starts"] = [(cx + x, Y0 + 1, z) for z in (30, 32, 34, 36) for x in (2, 4, 6, 8, 9)]
-    print(f"jump: {len(path) - 1} pads, {y1 - Y0} up, {math.degrees(phi):.0f} degrees, hardest {hardest:.0%}")
+    print(
+        f"jump: {len(path) - 1} pads, {sum(p[2].thin for p in path)} posts, {y1 - Y0} up, {math.degrees(phi):.0f} degrees, hardest {hardest:.0%}"
+    )
     return {(x + cx, y, z): b for (x, y, z), b in B.items()}
 
 

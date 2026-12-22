@@ -60,8 +60,8 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 2  # MAP: raise it when the drawn map changes
-REVISION = 3  # raise it with every change: MineControl then offers to update older servers
+MAP = 3  # MAP: raise it when the drawn map changes
+REVISION = 4  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -74,6 +74,11 @@ SNBT = lambda o: json.dumps(o, ensure_ascii=False)
 # ---------------------------------------------------------------- plugin settings
 ba = S / "plugins/BattleArena"
 sp = S / "plugins/ArenaSpleef"
+
+
+# The lobby's double jump is a right to fly, given again on the way to an arena: only a real change of game
+# mode takes it away. Those who wait or watch lose it within a second (« sol »).
+GROUNDED = ["change-gamemode{gamemode=survival}", "change-gamemode{gamemode=adventure}"]
 
 
 def arena(g):
@@ -115,7 +120,6 @@ def arena(g):
             "on-join": [
                 "store{types=all}",
                 "change-gamemode{gamemode=adventure}",
-                "flight{enabled=false}",
                 "teleport{location=waitroom}",
                 *place(number),
             ],
@@ -124,7 +128,6 @@ def arena(g):
                 "store{types=all}",
                 "change-gamemode{gamemode=adventure}",
                 "teleport{location=spectator}",
-                "flight{enabled=false}",
                 *place(100 + number),
             ],
             "on-leave": [*rank("fin"), *place(0), "clear-effects", "restore{types=all}"],
@@ -173,7 +176,7 @@ def arena(g):
                 "options": ["block-interact{enabled=true}"],
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
-                    + ([] if race else ["change-gamemode{gamemode=survival}"])
+                    + (GROUNDED if race else GROUNDED[:1])
                     + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
                     + [phase(2)]
                 },
@@ -506,6 +509,19 @@ def emit(name, L, dim):
 
 
 emit("hub", commands(HUB, "stone"), "minecraft:overworld")
+for g in RACES:  # a course that changed: its old pads must go, from the top so that no water is left falling
+    cx, w = g["x"], g["half"]
+    top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
+    emit(
+        f"vide_{g['id']}",
+        [
+            f"fill {x} {y - 3} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
+            for y in range(top, 45, -4)
+            for x in range(cx - w, cx + w + 1, 64)
+            for z in range(-w, w + 1, 64)
+        ],
+        DIM,
+    )
 for g in GAMES:
     emit(g["id"], commands(ARENAS[g["id"]], g["rock"][0][0]), DIM)
 FRAGILE = (
@@ -802,6 +818,7 @@ load = (
 )
 load += [
     "time set 13000",
+    f"execute in {DIM} run time set 13000",  # each dimension has its own clock
     "weather clear",
     "setworldspawn 0 101 9 180 0",
     f"schedule function {NS}:pose 100t",
@@ -818,7 +835,14 @@ for i, (n, d) in enumerate(parts):
 W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
 W(
     fn / "fini.mcfunction",
-    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    # another course: the old times mean nothing
+    "scoreboard players reset * mj_record\n"
+    + "".join(
+        f"scoreboard players reset #{g['id']}_record mj_n\n"
+        f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
+        for g in RACES
+    )
+    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
 )
 BED = 'paper[item_model="minecraft:red_bed",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
 OUT = 'paper[custom_data~{mj:"quitter"}]'
@@ -1220,8 +1244,10 @@ def put(score, to, table="n"):  # a score becomes ready-made digits
     ]
 
 
+W(fn / "sol.mcfunction", "gamemode survival @s\ngamemode adventure @s\n")
 sec = [
     "scoreboard players set #t mj_n 0",
+    f"execute in {DIM} as @a[distance=0..,gamemode=adventure,nbt={{abilities:{{mayfly:1b}}}}] run function {NS}:sol",
     *[
         f"execute in minecraft:overworld run bossbar set {NS}:hub_{k} players @a[distance=0..]"
         for k in (1, 2)

@@ -196,6 +196,16 @@ def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
 
 
+def test_nobody_flies_in_a_race() -> None:
+    """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("ArenaSpleef/arenas/jump.yml"))
+        arena = yaml.safe_load(archive.read(name))
+    start = arena["phases"]["ingame"]["events"]["on-start"]
+    survival = start.index("change-gamemode{gamemode=survival}")
+    assert start[survival + 1] == "change-gamemode{gamemode=adventure}"
+
+
 def test_the_players_pack_is_the_published_one() -> None:
     """The game refuses a pack whose checksum differs from the server's settings."""
     import hashlib
