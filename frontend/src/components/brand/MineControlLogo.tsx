@@ -13,7 +13,7 @@ const LETTER = "M10 10h2v2h2v2h4v-2h2v-2h2v12h-2v-6h-2v2h-4v-2h-2v6h-2Z";
 /**
  * MineControl's logo (ADR 0057): a lit paper lantern, a cherry blossom printed
  * on it, and the pixel "M" in ink as a shop writes its name on its own. The
- * paper takes the accent color. Same drawing as public/favicon.svg.
+ * paper takes the accent color. Same drawing as src/assets/favicon.svg.
  * Decorative: the name is next to it.
  */
 export function MineControlLogo({ className }: { className?: string }) {

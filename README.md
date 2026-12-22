@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="frontend/public/favicon.svg" alt="MineControl logo" width="96" height="96">
+<img src="frontend/src/assets/favicon.svg" alt="MineControl logo" width="96" height="96">
 
 # MineControl
 

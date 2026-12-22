@@ -144,6 +144,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The browser tab takes a new MineControl logo at once. Firefox kept the previous
+  one until Ctrl+F5, because the icon kept the same address.
 - Going straight from one server's page to another in the browser history no
   longer leaves the name and buttons of the first one on screen.
 - A server stopped right after its launch could stay on « Arrêt… » for ever,
