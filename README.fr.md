@@ -39,6 +39,7 @@ tutoriel de redirection de ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Créez un serveur Fallen Kingdom et menez la partie en maître du jeu : carte à la taille du groupe, répartitions des équipes proposées, règles, bases posées d'un clic en jeu, état de la partie parfois estimé, rejouer sur la même carte. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatre jeux et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Jouer avec des amis** | Activez la liste blanche avant d’ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
 | **Transfert et partage** | Le transfert privé inclut les sauvegardes et les réglages Fallen Kingdom. L’export de carte seule fournit un ZIP des dimensions standard. |
@@ -82,6 +83,23 @@ vous demandez de les effacer.
 </div>
 
 Le guide complet est dans [docs/GUIDE.md](docs/GUIDE.md).
+
+## Soirée mini-jeux
+
+Dans **Nouveau serveur**, l'onglet **Mini-jeux** installe le hub, les jeux et
+leurs réglages. Vos amis se connectent et choisissent un portail :
+
+- **TNT Run** : le sol disparaît sous vos pas, le dernier debout gagne ;
+- **Spleef** : cassez la neige sous les autres sans tomber vous-même ;
+- **Jump** : une course de sauts jusqu'à la pagode, seul ou à plusieurs ;
+- **Hide and Seek** : changez-vous en objet du village et ne bougez plus.
+
+Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
+et suivez les scores.
+
+<div align="center">
+<img src="docs/images/minigames.png" alt="Création d'un serveur de mini-jeux avec les quatre jeux inclus" width="900">
+</div>
 
 ## Sécurité
 

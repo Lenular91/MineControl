@@ -40,6 +40,7 @@ guides.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, four games and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
 | **Transfer and sharing** | Private transfers include backups and Fallen Kingdom settings. The map-only ZIP contains standard dimensions. |
@@ -82,6 +83,23 @@ you ask to delete them.
 </div>
 
 The full user guide (in French) is in [docs/GUIDE.md](docs/GUIDE.md).
+
+## Minigames evening
+
+In **New server**, the **Mini-jeux** tab installs the lobby, the games and their
+settings. Your friends join and pick a portal:
+
+- **TNT Run**: the floor disappears under your feet, the last one standing wins;
+- **Spleef**: break the snow under the others without falling yourself;
+- **Jump**: a parkour race up to the pagoda, alone or with others;
+- **Hide and Seek**: turn into an object of the village and stay still.
+
+From the server's **Soirée** (evening) tab, you send everyone to the next game
+and follow the scores.
+
+<div align="center">
+<img src="docs/images/minigames.png" alt="Creating a minigames server with its four games" width="900">
+</div>
 
 ## Security
 
