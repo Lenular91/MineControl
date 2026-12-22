@@ -55,10 +55,14 @@ uv run ruff check & uv run ruff format --check & uv run mypy & uv run pytest
 
 cd ..\frontend
 npm run typecheck & npm run lint & npm run check:contrast & npm run build
+npm test
 npm run test:e2e
 ```
 
 - `pytest` traite tout avertissement comme une erreur.
+- `npm test` lance Vitest sur les fichiers `src/**/*.test.ts`, placés à côté du
+  code testé. Il est réservé à la logique pure (calculs, validations, formats),
+  sans page ni backend. Ce qui passe par l'interface se teste avec Playwright.
 - `test:e2e` construit l'interface puis lance le vrai backend sur le port 8790,
   avec un dossier de données jetable dans `node_modules\.tmp\e2e-data`.
   La première fois, installez le navigateur : `npx playwright install chromium`.

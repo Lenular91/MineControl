@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // The backend only accepts browser requests from its own port and from this
 // dev server (MINECONTROL_DEV_FRONTEND_PORT, 5173): keep both in sync.
@@ -34,4 +34,6 @@ export default defineConfig({
     },
   },
   preview: { host: "127.0.0.1", port: devPort, strictPort: true },
+  // Unit tests of the pure logic, in Node: what needs a page stays in e2e/ (Playwright).
+  test: { include: ["src/**/*.test.ts"], environment: "node", unstubGlobals: true },
 });
