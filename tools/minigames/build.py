@@ -47,6 +47,7 @@ def base(plugin, member):
 
 from arenas import GAMES, G
 from arenas import arena as build_arena
+from hide import SOUNDS
 from hide import rules as hide_rules
 from hide import when as hide_when
 from jump import jump as build_jump
@@ -68,7 +69,7 @@ SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 4  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 5  # raise it with every change: MineControl then offers to update older servers
+REVISION = 6  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -143,8 +144,9 @@ def arena(g):
                 "clear-inventory",
                 "respawn",
                 "delay{ticks=1}",
-                "change-gamemode{gamemode=adventure}",
+                "change-gamemode{gamemode=spectator}",
                 "teleport{location=waitroom}",
+                console(f"execute as %player% at @s run function {NS}:spectre/debut"),
             ],
         },
         # Without block-interact, a click with the bed is ignored when the player looks at a near block; adventure mode protects the blocks
@@ -367,6 +369,7 @@ fn = pack / f"data/{NS}/function"
 # The way out: no window. A right click starts a 3 second countdown, another one cancels it.
 # The trigger fires on every tick while the button is held, so only a click after a pause counts.
 bar = lambda *t: "title @s actionbar " + SNBT(list(t))
+leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
 W(
     fn / "quitter.mcfunction",
     "\n".join(
@@ -409,10 +412,84 @@ for t, n in ((60, 3), (40, 2), (20, 1)):
     ]
 L += [
     'execute if score @s mj_retour matches ..0 run title @s actionbar ""',
-    f'execute if score @s mj_retour matches ..0 run function {NS}:menu {{menu:"mj_quitter"}}',
+    f"execute if score @s mj_retour matches ..0 run {leave}",
     "execute if score @s mj_retour matches ..0 run scoreboard players reset @s mj_retour",
 ]
 W(fn / "retour/tick.mcfunction", "\n".join(L) + "\n")
+# Who is out watches in spectator mode, where no item works: two keys held for a second are the way out.
+# Up and down at once: the player stays where they are meanwhile.
+KEYS = ("sneak", "jump")
+WATCH = f"gamemode=spectator,scores={{mj_lieu=1..{len(GAMES)}}}"
+BALCONY = lambda g: "{} {} {} {} {}".format(
+    g["wait"][0] + 0.5, g["wait"][1], g["wait"][2] + 0.5, *LOOK_FROM(g)
+)
+W(
+    pack / f"data/{NS}/predicate/partir.json",
+    J(
+        {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {"type_specific": {"type": "minecraft:player", "input": dict.fromkeys(KEYS, True)}},
+        }
+    ),
+)
+pressed = [{"keybind": f"key.{k}", "color": "#ff9ecf", "bold": True} for k in KEYS]
+W(
+    fn / "spectre/aide.mcfunction",
+    bar(
+        {"text": SC("maintiens") + " ", "color": "white"},
+        pressed[0],
+        {"text": " + ", "color": "gray"},
+        pressed[1],
+        {"text": " " + SC("pour quitter la partie"), "color": "white"},
+    )
+    + "\n",
+)
+W(
+    fn / "spectre/debut.mcfunction",
+    "\n".join(
+        [
+            "scoreboard players set @s mj_tenu 0",
+            "title @s times 5 50 15",
+            "title @s subtitle " + SNBT({"text": "vole où tu veux pour suivre la partie", "color": "white"}),
+            "title @s title " + SNBT({"text": SC("éliminé !"), "color": "#ff7a7a", "bold": True}),
+            "playsound block.note_block.bass master @s ~ ~ ~ 1 0.7",
+            f"function {NS}:spectre/aide",
+        ]
+    )
+    + "\n",
+)
+W(
+    fn / "spectre/rappel.mcfunction",
+    "".join(
+        f"execute if score @s mj_lieu matches {n} run tp @s {BALCONY(g)}\n" for n, g in enumerate(GAMES, 1)
+    ),
+)
+L = [
+    *[
+        f"execute if score @s mj_lieu matches {n} unless entity"
+        f" @s[x={g['x'] - 70},y=30,z=-70,dx=140,dy=250,dz=140] run function {NS}:spectre/rappel"
+        for n, g in enumerate(GAMES, 1)
+    ],
+    f"execute unless predicate {NS}:partir if score @s mj_tenu matches 1.. run function {NS}:spectre/aide",
+    f"execute unless predicate {NS}:partir run return run scoreboard players set @s mj_tenu 0",
+    "scoreboard players add @s mj_tenu 1",
+]
+for k in range(4):
+    L += [
+        f"execute if score @s mj_tenu matches {5 * k + 1} run "
+        + bar(
+            {"text": SC("retour au hub") + "  ", "color": "white"},
+            {"text": "■" * (k + 1), "color": "#ff9ecf"},
+            {"text": "■" * (3 - k), "color": "dark_gray"},
+        ),
+        f"execute if score @s mj_tenu matches {5 * k + 1} run playsound block.note_block.hat master @s ~ ~ ~ 0.8 1.4",
+    ]
+L += [
+    'execute if score @s mj_tenu matches 20 run title @s actionbar ""',
+    f"execute if score @s mj_tenu matches 20 run {leave}",
+]
+W(fn / "spectre/tick.mcfunction", "\n".join(L) + "\n")
 
 SOLIDLESS = (
     "lantern",
@@ -929,6 +1006,11 @@ tick += ["# Arenas: a way out in the last slot, and respawn on the balcony"]
 tick += [
     f"execute in {DIM} as @a[distance=0..] unless items entity @s hotbar.8 {OUT} run item replace entity @s hotbar.8 with {BED}"
 ]
+tick += [
+    "# Spectators stay around their arena: the game itself can take them to the lobby, through a player's eyes",
+    f"execute in minecraft:overworld as @a[distance=0..,{WATCH}] in {DIM} run function {NS}:spectre/rappel",
+    f"execute in {DIM} as @a[distance=0..,{WATCH}] at @s run function {NS}:spectre/tick",
+]
 for g in GAMES:
     x, y, z = g["wait"]
     tick += [
@@ -967,6 +1049,7 @@ charge = [
     "scoreboard objectives add mj_secret dummy",
     "scoreboard objectives add mj_clic dummy",
     "scoreboard objectives add mj_retour dummy",
+    "scoreboard objectives add mj_tenu dummy",
     "scoreboard objectives add mj_n dummy",
     "scoreboard objectives add mj_rang dummy",
     "scoreboard objectives add mj_lieu dummy",
@@ -975,6 +1058,7 @@ charge = [
 ]
 # Races (jump.py): a gate that opens, stages, falls back to the last stage, a clock and records.
 # The arena only knows who is in; it ends when the last player has left.
+LAST, SHARE = 1200, 30  # ticks left to the others once this percentage of the players is at the top
 CLOCK = f"{NS}:course"
 clock = lambda path="txt", col="#ffd65c": {"storage": CLOCK, "nbt": path, "interpret": True, "color": col}
 
@@ -984,7 +1068,7 @@ def race(g):
     racers = f"@a[tag=mj_vivant_{i},tag=!mj_arrive]"
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
-    zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "ta"]
+    zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "taf"]
     F("pret", *zero, gate % "pink_stained_glass", f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
@@ -1009,7 +1093,56 @@ def race(g):
         *L,
         f"execute if score #{i}_t mj_n matches 60 run " + gate % "air",
         f"execute as {racers} at @s run function {NS}:{i}/joueur",
-        f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run function {NS}:{i}/termine",
+        f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run return run function {NS}:{i}/termine",
+        f"execute if score #{i}_f mj_n matches 1.. run return run function {NS}:{i}/compte",
+        f"execute if score #{i}_a mj_n matches 1.. run function {NS}:{i}/part",
+        # the arena stops by itself after some minutes: the last one is announced as well
+        f"execute if score #{i}_f mj_n matches 0 if score #{i}_t mj_n matches {1200 * g['minutes'] - LAST - 40}.."
+        f" run function {NS}:{i}/derniere",
+    )
+    F(
+        "part",  # share of the players in the race, those who left aside, who are at the top
+        f"execute store result score #n mj_n if entity {racers}",
+        f"scoreboard players operation #n mj_n += #{i}_a mj_n",
+        f"scoreboard players operation #u mj_n = #{i}_a mj_n",
+        "scoreboard players operation #u mj_n *= #100 mj_n",
+        "scoreboard players operation #u mj_n /= #n mj_n",
+        f"execute if score #u mj_n matches {SHARE}.. run function {NS}:{i}/derniere",
+    )
+    F(
+        "derniere",
+        f"scoreboard players set #{i}_f mj_n {LAST}",
+        f"title {racers} times 5 50 10",
+        f"title {racers} subtitle " + SNBT({"text": "vite, jusqu'au sommet", "color": "white"}),
+        f"title {racers} title " + SNBT({"text": SC("dernière minute !"), "color": "#ffd65c", "bold": True}),
+        f"tellraw @a[tag=mj_{i}] "
+        + SNBT(
+            [
+                "",
+                {"text": "⛩ ", "color": "#ff9ecf"},
+                {"text": "Plus qu'une minute pour atteindre le sommet !", "color": "#ffd65c"},
+            ]
+        ),
+        f"execute as @a[tag=mj_{i}] at @s run playsound block.bell.use master @s ~ ~ ~ 0.8 1.2",
+    )
+    F(
+        "compte",
+        f"scoreboard players remove #{i}_f mj_n 1",
+        *[  # no title: they are in the middle of a jump
+            f"execute if score #{i}_f mj_n matches {20 * k} as {racers} at @s"
+            f" run playsound block.note_block.hat master @s ~ ~ ~ 1 {1.8 if k < 4 else 1.2}"
+            for k in (30, 10, 5, 4, 3, 2, 1)
+        ],
+        f"execute if score #{i}_f mj_n matches ..0 run function {NS}:{i}/termine",
+    )
+    F(
+        "perdu",  # once, for who is still climbing at the end: nothing catches those who fall any more
+        "scoreboard players reset @s mj_etape",
+        f"tp @s {BALCONY(g)}",
+        "title @s times 5 50 15",
+        "title @s subtitle " + SNBT({"text": "le temps est écoulé", "color": "white"}),
+        "title @s title " + SNBT({"text": SC("perdu !"), "color": "#ff7a7a", "bold": True}),
+        "execute at @s run playsound block.note_block.bass master @s ~ ~ ~ 1 0.7",
     )
     last = len(checks) - 1
     x, y, z, r = g["finish"]
@@ -1127,12 +1260,14 @@ def race(g):
 
 
 def race_clock(i):
-    """During a race, the bar counts the time up, and those who arrived."""
+    """During a race, the bar counts the time up, then the last minute down, and those who arrived."""
     L = [
         f"scoreboard players operation #{i}_vie mj_n = #{i}_a mj_n",
         f"scoreboard players operation #s mj_n = #{i}_t mj_n",
         "scoreboard players remove #s mj_n 60",
         "execute if score #s mj_n matches ..0 run scoreboard players set #s mj_n 0",
+        f"execute if score #{i}_f mj_n matches 1.. run scoreboard players operation #s mj_n = #{i}_f mj_n",
+        f"execute if score #{i}_f mj_n matches 1.. run scoreboard players add #s mj_n 19",  # rounded up
         "scoreboard players operation #s mj_n /= #20 mj_n",
         "scoreboard players operation #m mj_n = #s mj_n",
         "scoreboard players operation #m mj_n /= #60 mj_n",
@@ -1143,12 +1278,11 @@ def race_clock(i):
     return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
 
 
-leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
 for g in RACES:
     tick += ["# Race", *race(g)]
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
-    *(f"scoreboard players set #{n} mj_n {n}" for n in (5, 20, 1200)),
+    *(f"scoreboard players set #{n} mj_n {n}" for n in (5, 20, 100, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
 ]
@@ -1291,6 +1425,8 @@ W(fn / "sol.mcfunction", "gamemode survival @s\ngamemode adventure @s\n")
 sec = [
     "scoreboard players set #t mj_n 0",
     f"execute in {DIM} as @a[distance=0..,gamemode=adventure,nbt={{abilities:{{mayfly:1b}}}}] run function {NS}:sol",
+    f"execute in {DIM} as @a[distance=0..,{WATCH}] unless score @s mj_tenu matches 1.."
+    f" unless score @s mj_retour matches 1.. run function {NS}:spectre/aide",
     *[
         f"execute in minecraft:overworld run bossbar set {NS}:hub_{k} players @a[distance=0..]"
         for k in (1, 2)
@@ -1320,7 +1456,12 @@ for g in GAMES:
                 if k == 1
                 else ""
             )
-            + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in OWN and k in (1, 2) else ""),
+            + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in OWN and k in (1, 2) else "")
+            + (
+                f"execute as @a[tag=mj_vivant_{i},tag=!mj_arrive,scores={{mj_etape=0..}}] at @s run function {NS}:{i}/perdu\n"
+                if g in RACES and k == 3
+                else ""
+            ),
         )
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
@@ -1362,11 +1503,20 @@ for g in GAMES:
     ]
     many = pill("gens", raw(f"$({i})", "white"), seg(f"/{SLOTS} joueurs", GR))
     left = lambda col, text: (raw("$(v)", col), seg("/", GR), raw("$(d)", GR), seg(text, GR))
-    time = (raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c"))
+    digits = lambda col: (raw("$(m)", col), seg(":", col), raw("$(s)", col))
+    time = digits("#ffd65c")
     live = pill("horloge", *time)
+    # the last one that applies wins
     playing = [("", row(pill("coeur", *left("#ff8a8a", " en vie")), live))]
     if g in RACES:
-        playing = [("", row(pill("coupe", *left("#9be37a", " au sommet")), live))]
+        top = pill("coupe", *left("#9be37a", " au sommet"))
+        playing = [
+            ("", row(top, live)),
+            (
+                f"execute if score #{i}_f mj_n matches 1.. run ",
+                row(top, pill("sablier", seg("Fin dans ", GR), *digits("#ff8a8a"))),
+            ),
+        ]
     if g in HIDE:
         alone, before = (f"execute {c} run " for c in hide_when(i))
         playing = [
@@ -1379,7 +1529,7 @@ for g in GAMES:
                 ),
             ),
             (alone, row(pill("oeil", seg("Visite libre", "#d59bff")), live)),
-        ]  # the last one that applies wins
+        ]
     for k, rows in enumerate(
         (
             [("", row(many, pill("sablier", seg("En attente", GR))))],
@@ -1649,29 +1799,46 @@ for g in GAMES:
         z / f"inventories/mj_{g['id']}.yml",
         D({"size": 45, "name": f"<{ink(X)}><b>{SC(g['name'])}</b>", "items": it}),
     )
-# Hide and Seek: the objects one can turn into, on two rows
+# Hide and Seek: the objects one can turn into, and the sounds one can make
 for g in HIDE:
-    it = {
-        "bord": {"slots": ["0-8", "27-35"], "item": {"material": g["glass"].upper() + "_PANE", "name": " "}}
-    }
-    for k, (block, name) in enumerate(PROPS, 1):
-        it[f"objet_{k}"] = {
-            "slot": 8 + k,
-            "item": {
-                "material": block.split("[")[0].upper(),
-                "name": f"<{g['hexa']}><b>{name.split(' ', 1)[1].capitalize()}</b>",
-                "lore": ["", "<gray>Clique pour te déguiser"],
-            },
-            "sound": "UI_BUTTON_CLICK",
-            "actions": [
-                {"type": "close"},
-                {"type": "player_command", "commands": [f"trigger mj_choix set {k}"]},
-            ],
+    for file, title, lore, order, found, extra in (
+        (
+            "deguise",
+            "choisis ton objet",
+            "Clique pour te déguiser",
+            "mj_choix",
+            [(block.split("[")[0], name.split(" ", 1)[1].capitalize()) for block, name in PROPS],
+            {"sound": "UI_BUTTON_CLICK"},
+        ),
+        # no click on top of the sound itself
+        ("bruit", "fais du bruit", "Clique pour te faire entendre", "mj_son", [s[:2] for s in SOUNDS], {}),
+    ):
+        size = 18 + -(-len(found) // 9) * 9  # whole rows of nine between two borders
+        it = {
+            "bord": {
+                "slots": ["0-8", f"{size - 9}-{size - 1}"],
+                "item": {"material": g["glass"].upper() + "_PANE", "name": " "},
+            }
         }
-    W(
-        z / "inventories/mj_deguise.yml",
-        D({"size": 36, "name": f"<{ink(g['hexa'])}><b>{SC('choisis ton objet')}</b>", "items": it}),
-    )
+        for k, (icon, name) in enumerate(found, 1):
+            it[f"objet_{k}"] = {
+                "slot": 8 + k,
+                "item": {
+                    "material": icon.upper(),
+                    "name": f"<{g['hexa']}><b>{name}</b>",
+                    "flags": ["HIDE_ADDITIONAL_TOOLTIP"],  # how long the firework flies
+                    "lore": ["", f"<gray>{lore}"],
+                },
+                **extra,
+                "actions": [
+                    {"type": "close"},
+                    {"type": "player_command", "commands": [f"trigger {order} set {k}"]},
+                ],
+            }
+        W(
+            z / f"inventories/mj_{file}.yml",
+            D({"size": size, "name": f"<{ink(g['hexa'])}><b>{SC(title)}</b>", "items": it}),
+        )
 # Runs a command as the player: the requirement always fails, so no window opens
 for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [
     (f"entrer_{g['id']}", f"{g['arena'].lower()} join") for g in GAMES

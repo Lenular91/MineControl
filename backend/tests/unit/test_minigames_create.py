@@ -229,6 +229,87 @@ def test_nobody_flies_in_our_own_games(game: str) -> None:
     assert start[survival + 1] == "change-gamemode{gamemode=adventure}"
 
 
+@pytest.mark.parametrize("game", ["tnt_run", "spleef"])
+def test_who_is_out_watches_as_a_spectator(game: str) -> None:
+    out = _settings(f"ArenaSpleef/arenas/{game}.yml")["events"]["on-death"]
+    modes = [action for action in out if action.startswith("change-gamemode")]
+    assert modes == ["change-gamemode{gamemode=spectator}"]
+
+
+def test_a_spectator_always_knows_the_way_out() -> None:
+    """Items do not work in spectator mode: two keys are held instead, and the screen names them."""
+    pack = _data_pack()
+    term = json.loads(pack["predicate/partir.json"])
+    keys = term["predicate"]["type_specific"]["input"]
+    assert keys == {"sneak": True, "jump": True}  # up and down: the player stays where they are
+    shown = set(re.findall(r'"keybind": "key\.(\w+)"', pack["function/spectre/aide.mcfunction"]))
+    assert shown == set(keys)
+    assert "function minijeux:spectre/aide" in pack["function/seconde.mcfunction"]
+    held = pack["function/spectre/tick.mcfunction"]
+    assert "predicate minijeux:partir" in held
+    assert 'menu:"mj_quitter"' in held
+
+
+def test_a_spectator_stays_around_their_game() -> None:
+    """The game itself takes them to the lobby with the player whose eyes they borrow, or from
+    its own menu: they come back to the balcony, only the two keys lead out."""
+    pack = _data_pack()
+    lines = pack["function/tick.mcfunction"].splitlines()
+    lobby = [line for line in lines if "minecraft:overworld" in line and "spectator" in line]
+    assert len(lobby) == 1
+    assert lobby[0].endswith(" in minijeux:arenes run function minijeux:spectre/rappel")
+    leaves = next(k for k, line in enumerate(lines) if "minijeux:sort" in line)
+    assert lines.index(lobby[0]) < leaves
+    back = pack["function/spectre/rappel.mcfunction"]
+    assert re.findall(r"score @s mj_lieu matches (\d) run tp @s ", back) == ["1", "2", "3", "4"]
+
+
+def _last_minute(arrived: int, climbing: int) -> bool:
+    """Runs the rule's own commands with these players in the race."""
+    score = {"#jump_a": arrived, "#100": 100}
+    for line in _data_pack()["function/jump/part.mcfunction"].splitlines():
+        if line.startswith("execute store result score #n mj_n if entity "):
+            assert line.endswith("@a[tag=mj_vivant_jump,tag=!mj_arrive]")
+            score["#n"] = climbing
+        elif step := re.fullmatch(
+            r"scoreboard players operation (\S+) mj_n (\S+) (\S+) mj_n", line
+        ):
+            to, sign, value = step[1], step[2], score[step[3]]
+            before = score.get(to, 0)
+            score[to] = {
+                "=": value,
+                "+=": before + value,
+                "*=": before * value,
+                "/=": before // value,
+            }[sign]
+        elif test := re.fullmatch(
+            r"execute if score (\S+) mj_n matches (\d+)\.\. run function minijeux:jump/derniere",
+            line,
+        ):
+            return score[test[1]] >= int(test[2])
+        else:
+            raise AssertionError(line)
+    return False
+
+
+@pytest.mark.parametrize(
+    ("players", "needed"), [(2, 1), (3, 1), (4, 2), (6, 2), (7, 3), (10, 3), (11, 4), (20, 6)]
+)
+def test_the_last_minute_starts_at_thirty_percent(players: int, needed: int) -> None:
+    started = [n for n in range(1, players) if _last_minute(n, players - n)]
+    assert started == list(range(needed, players))
+
+
+def test_the_race_is_over_after_the_last_minute() -> None:
+    pack = _data_pack()
+    assert "set #jump_f mj_n 1200" in pack["function/jump/derniere.mcfunction"]
+    end = pack["function/jump/compte.mcfunction"].splitlines()[-1]
+    assert end == "execute if score #jump_f mj_n matches ..0 run function minijeux:jump/termine"
+    # whoever is still climbing: brought to a safe place, there is nothing to catch them any more
+    assert "minijeux:jump/perdu" in pack["function/phase/jump_3.mcfunction"]
+    assert "tp @s " in pack["function/jump/perdu.mcfunction"]
+
+
 def test_the_data_pack_only_calls_what_it_holds() -> None:
     """The game skips a missing function without a word: a rule would just not apply."""
     files = _data_pack()
@@ -262,6 +343,35 @@ def test_each_object_of_the_window_gives_its_disguise() -> None:
     assert "matches 1..18 run return 0" in pack["function/hide_seek/choisit.mcfunction"]
 
 
+def test_each_sound_of_the_window_is_played() -> None:
+    window = _settings("zMenu/inventories/mj_bruit.yml")["items"]
+    rules = _data_pack()["function/hide_seek/bruit.mcfunction"]
+    played = re.findall(r"if score #c mj_n matches (\d+) run playsound (\S+) ", rules)
+    assert [int(number) for number, _ in played] == list(range(1, len(window)))  # and the border
+    assert len({sound for _, sound in played}) == len(played) >= 6
+    for number, _ in played:
+        entry = window[f"objet_{number}"]
+        assert entry["actions"][1]["commands"] == [f"trigger mj_son set {number}"]
+        assert "sound" not in entry  # a click heard on top of the chosen sound
+    assert f"unless score #c mj_n matches 1..{len(played)} run return 0" in rules
+
+
+@pytest.mark.parametrize("every", [25, 10])
+def test_who_makes_no_noise_still_meows(every: int) -> None:
+    """The automatic sound only waits for those who used the item a moment ago."""
+    last = _data_pack()[f"function/hide_seek/indice_{every}.mcfunction"].splitlines()[-1]
+    assert f"unless score @s mj_bruit matches ..{every - 1} run playsound" in last
+
+
+def test_a_found_player_keeps_nothing_of_the_hidden_ones() -> None:
+    pack = _data_pack()
+    given = re.findall(r'custom_data={mj:"(\w+)"}', pack["function/hide_seek/cache_toi.mcfunction"])
+    taken = re.findall(
+        r'clear @s \w+\[custom_data~{mj:"(\w+)"}\]', pack["function/hide_seek/oublie.mcfunction"]
+    )
+    assert sorted(given) == sorted(taken) == ["bruit", "deguise"]
+
+
 def test_a_friend_can_enter_while_somebody_visits_alone() -> None:
     """The game then starts again: the arena's own limit leaves room for a visit and a game,
     and at the end nobody stays behind, not even who came in at the last second."""
@@ -283,7 +393,7 @@ def test_a_block_that_leaves_the_game_stays_in_the_lobby() -> None:
 def test_nobody_sees_what_a_hidden_player_holds() -> None:
     """An invisible player still shows the item in their hand to the seekers."""
     models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
-    assert models == {"lit", "masque"}
+    assert models == {"lit", "masque", "clochette"}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
         for name in models:
             model = json.loads(archive.read(f"assets/minijeux/items/{name}.json"))["model"]

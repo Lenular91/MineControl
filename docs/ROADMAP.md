@@ -305,6 +305,7 @@
 - [ ] **Phase 45 - Mini-jeux** (branche `phase-45/onglets-mini-jeux`) ([ADR 0053](adr/0053-mini-jeux.md))
   - [x] Onglets « Survie » et « Mini-jeux » à la création
   - [x] Hub, TNT Run et Spleef installés et dessinés automatiquement
+  - [x] Joueurs éliminés en spectateurs, libres de partir avant la fin
   - [ ] Valider l'affichage et les deux jeux avec plusieurs joueurs
   - [x] Jump (phase 47)
   - [x] Hide and Seek (phase 48)
@@ -320,11 +321,13 @@
   - [x] Classement de la course dans les scores de la soirée
   - [x] Après le premier essai : parcours plus dur, étapes dégagées, vol impossible
   - [x] Valider la difficulté en jeu
+  - [x] Une minute aux autres dès que 30 % des joueurs sont arrivés
   - [ ] Valider une course avec plusieurs joueurs
 - [ ] **Phase 48 - Hide and Seek** (branche `phase-48/hide-and-seek`) ([ADR 0056](adr/0056-hide-and-seek.md))
   - [x] Village japonais au crépuscule, vérifié à la construction
   - [x] Déguisement en vrai bloc, fouille à la lanterne et miaulements
   - [x] Classement dans les scores de la soirée
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [x] Clochette pour faire soi-même un des neuf sons
   - [ ] Valider l'équilibre et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

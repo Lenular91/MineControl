@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: players who are out of TNT Run or Spleef now watch as spectators,
+  free to fly around the arena, and can leave before the end by holding sneak and
+  jump for a second. In the Jump, the others have one minute left once 30% of the
+  players are at the top. In Hide and Seek, hidden players get a bell to make one
+  of nine sounds; those who stay silent still meow now and then. Existing servers
+  get this with « Mettre à jour » once stopped, and their map is not drawn again.
 - Minigames servers have a fourth game, Hide and Seek, in a Japanese village at
   dusk. Players choose one of 18 objects and become a real block when they stay
   still, while the seekers search with a lantern. Found players and latecomers
