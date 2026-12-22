@@ -1,7 +1,7 @@
 # Guide d'utilisation
 
 Ce guide décrit MineControl fonction par fonction. Pour une présentation,
-voir le [README](../README.fr.md).
+voir le [README](../README.md).
 
 ## Installer MineControl
 

@@ -1,4 +1,4 @@
-"""Draws every picture of README.md and README.fr.md into docs/readme. See README.md."""
+"""Draws every picture of README.md and README.en.md into docs/readme. See README.md."""
 
 import re
 from collections.abc import Callable
@@ -17,7 +17,7 @@ from titles import title
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "readme"
-PAGES = {"en": "README.md", "fr": "README.fr.md"}
+PAGES = {"fr": "README.md", "en": "README.en.md"}
 
 
 class Picture(NamedTuple):
