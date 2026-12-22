@@ -155,6 +155,14 @@ La CLI shadcn 4.24 se trompe sur ce projet : elle importe `cn` depuis un paquet
 - TypeScript reste en 6.0.x, car typescript-eslint ne supporte pas TS 7
   ([ADR 0004](adr/0004-outillage-et-dependances.md)).
 
+### Modifier le README
+
+Les images de `docs/readme/` sont dessinées par `tools/readme` : changer le texte
+dans `tools/readme/texts.py`, puis relancer la commande de
+[sa notice](../tools/readme/README.md). Elle signale toute image oubliée dans
+`README.md` ou `README.fr.md`, et tout texte alternatif différent de ce qui est
+dessiné. `test_readme.py` vérifie que chaque lien mène quelque part.
+
 ## Conventions
 
 - **Python** : annotations partout (mypy strict), ruff, `pathlib`, aucune

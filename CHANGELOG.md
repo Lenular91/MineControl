@@ -118,6 +118,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The README is a walk through a Hanami evening: the name on eleven lanterns, the
+  features as festival stalls and the four minigames, in English and French. It
+  also says what is not in the 1.0.0 download yet.
 - « En cours d'exécution » and « En direct » are green in every theme, and
   checkboxes take the colors of the theme.
 - Export and delete actions are in the server library's **…** menu. Deleting

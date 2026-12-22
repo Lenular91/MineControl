@@ -30,3 +30,6 @@
 # Lock files: no merge noise in diffs.
 package-lock.json -diff linguist-generated
 uv.lock           -diff linguist-generated
+
+# Drawn by tools/readme.
+docs/readme/**/*.svg -diff linguist-generated
