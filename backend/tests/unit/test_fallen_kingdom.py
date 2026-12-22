@@ -132,6 +132,7 @@ class Game:
             self.pregen,  # type: ignore[arg-type]
             run_later=lambda task: task(),
         )
+        self.service.preload_timeout = 0.01
 
     def server(
         self,
@@ -375,7 +376,7 @@ def test_start_makes_pregame_backup_first(game: Game) -> None:
     game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
 
-    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+    assert game.sent == ["<backup Avant la partie>", "forceload query", "fk game start"]
     assert game.row(server_id).pregame_backup_id == game.backups.made[-1]
     view = game.service.view(server_id)
     assert view.has_pregame_backup is True

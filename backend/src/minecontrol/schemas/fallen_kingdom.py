@@ -12,7 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from minecontrol.db.models import FkCombat
 from minecontrol.services import fk_commands as fk
-from minecontrol.services.fallen_kingdom import FkState, FkStep, FkTeam
+from minecontrol.services.fallen_kingdom import (
+    FkPreload,
+    FkPreloadPlan,
+    FkState,
+    FkStep,
+    FkTeam,
+)
 from minecontrol.services.fk_console import FkLive, FkPhase, PluginRule
 from minecontrol.services.fk_events import VisitStatus
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, TeamSplit
@@ -154,6 +160,29 @@ class FkRuleView(BaseModel):
     maximum: int | None
 
 
+class FkPreloadView(BaseModel):
+    ready: int
+    bases: int
+    launch: bool = Field(description="The game starts next; false: generation only")
+
+    @classmethod
+    def build(cls, state: FkPreload) -> "FkPreloadView":
+        return cls(ready=state.ready, bases=state.bases, launch=state.launch)
+
+
+class FkPreloadPlanView(BaseModel):
+    supported: bool = Field(description="Minecraft 1.13.1 or later")
+    bases: int
+    chunks: int
+    missing: int = Field(description="Chunks the saved world does not contain yet")
+
+    @classmethod
+    def build(cls, plan: FkPreloadPlan) -> "FkPreloadPlanView":
+        return cls(
+            supported=plan.supported, bases=plan.bases, chunks=plan.chunks, missing=plan.missing
+        )
+
+
 class FkView(BaseModel):
     target_teams: int | None
     setup_pending: bool
@@ -175,7 +204,8 @@ class FkView(BaseModel):
     splits: list[FkSplitView]
     live: FkLiveView
     has_pregame_backup: bool
-    launching: bool = Field(description="The backup before the game is being made")
+    launching: bool = Field(description="The backup or the bases are being prepared")
+    preload: FkPreloadView | None = Field(description="The bases are being loaded")
     launch_error: str | None = Field(
         description="Why the last launch failed: an error code (save_not_confirmed…)"
     )
@@ -209,6 +239,7 @@ class FkView(BaseModel):
             live=FkLiveView.build(state.live),
             has_pregame_backup=state.has_pregame_backup,
             launching=state.launching,
+            preload=FkPreloadView.build(state.preload) if state.preload else None,
             launch_error=state.launch_error,
             plugin_rules=state.plugin_rules,
             rule_specs=[

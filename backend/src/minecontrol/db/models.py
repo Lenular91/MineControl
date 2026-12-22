@@ -479,6 +479,8 @@ class FkGame(Base):
     pregame_backup_id: Mapped[str | None] = mapped_column(
         ForeignKey("backups.id", ondelete="SET NULL")
     )
+    # World folder -> chunk areas kept loaded around the bases, until released.
+    preloaded: Mapped[dict[str, list[list[int]]]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     server: Mapped[Server] = relationship(back_populates="fk_game")

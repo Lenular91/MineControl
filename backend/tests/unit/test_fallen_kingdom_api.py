@@ -182,7 +182,7 @@ def test_game_actions(client: TestClient, game: Game) -> None:
     body = client.post(_url(server_id, "/game/start")).json()
 
     assert body["has_pregame_backup"] is True
-    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+    assert game.sent == ["<backup Avant la partie>", "forceload query", "fk game start"]
 
 
 def test_replay(client: TestClient, game: Game) -> None:

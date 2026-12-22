@@ -100,6 +100,8 @@ interface State {
   locating?: boolean;
   masterOffline?: boolean;
   legacy?: boolean;
+  plan?: { supported: boolean; bases: number; chunks: number; missing: number };
+  preload?: { ready: number; bases: number; launch: boolean } | null;
 }
 
 const ITEMS = [
@@ -138,7 +140,8 @@ function view(state: State) {
     splits: splits(state.expected),
     live: state.live,
     has_pregame_backup: state.backup,
-    launching: false,
+    launching: Boolean(state.preload),
+    preload: state.preload ?? null,
     launch_error: state.launchError,
     rule_specs: RULE_SPECS,
     plugin_rules: state.plugin ?? null,
@@ -234,6 +237,11 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     if (refused) {
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
+    if (path === "fk/preload" && method === "GET") {
+      return route.fulfill({ json: state.plan ?? { supported: true, bases: 2, chunks: 882, missing: 0 } });
+    }
+    if (path === "fk/preload") state.preload = { ready: 0, bases: 2, launch: false };
+    if (path === "fk/preload/skip") state.preload = null;
     if (path === "fk/locks") return route.fulfill({status:204});
     if (path === "fk/roster") {
       state.locating = new URL(request.url()).searchParams.get("locate") === "true";
@@ -446,6 +454,40 @@ test("rules saved while stopped wait for the start", async ({ page }) => {
   await expect(page.getByText("À appliquer au démarrage")).toBeVisible();
   await expect(page.getByRole("button", { name: "Préparer" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Lancer" })).toBeDisabled();
+});
+
+test("the bases are loaded before the launch, with progress and a way not to wait", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  state.plan = { supported: true, bases: 2, chunks: 1764, missing: 120 };
+  await open(page);
+  await expect(page.getByText(/1.764 chunks sont chargés autour des 2 bases/)).toBeVisible();
+  await expect(page.getByText(/120 chunks autour des bases ne sont pas encore générés/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Générer maintenant" }).click();
+  await expect(page.getByText("Bases générées : 0/2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeDisabled();
+  state.plan.missing = 0;
+  await page.getByRole("button", { name: "Arrêter la génération" }).click();
+  await expect(page.getByText("Bases générées : 0/2")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Générer maintenant" })).toHaveCount(0);
+
+  state.preload = { ready: 1, bases: 2, launch: true };
+  await expect(page.getByText("Bases prêtes : 1/2")).toBeVisible({ timeout: 8000 });
+  await page.getByRole("button", { name: "Lancer sans attendre" }).click();
+  await expect(page.getByText("Bases prêtes : 1/2")).toHaveCount(0);
+  expect(state.requests.map((request) => request.path)).toEqual(["fk/preload", "fk/preload/skip", "fk/preload/skip"]);
+});
+
+test("an old version says that the bases cannot be loaded ahead", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  state.plan = { supported: false, bases: 2, chunks: 0, missing: 0 };
+  await open(page);
+  await expect(page.getByText(/il faut Minecraft 1.13.1 ou plus récent/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Générer maintenant" })).toHaveCount(0);
 });
 
 test("the game: prepare, launch, pause, resume, stop, and its live state", async ({ page }) => {
