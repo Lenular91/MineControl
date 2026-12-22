@@ -273,7 +273,8 @@ def test_generate_only_loads_and_releases_without_starting(game: Game) -> None:
     game.service.generate_bases(sid)
     assert "fk game start" not in game.sent
     assert "<backup Avant la partie>" not in game.sent
-    assert sum(c.startswith("forceload add") for c in game.sent) > 100
+    steps = [c for c in game.sent if c.startswith("forceload add")]
+    assert len(steps) == 2 * 6 * 6  # 21 chunks a side, by 4 at most: no terrain yet
     assert world.forced == set()
     assert game.service.view(sid).launch_error is None
 

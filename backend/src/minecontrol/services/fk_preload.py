@@ -22,7 +22,7 @@ MIN_RADIUS = 2
 MAX_RADIUS = 10  # chunks around a base; further ones reach the players gradually
 MAX_CHUNKS = 4000
 LOAD_SIDE = 8  # saved chunks: 64 per command
-GENERATE_SIDE = 2  # chunks to create are much slower: 4 per command
+GENERATE_SIDE = 4  # chunks to create are slower: 16 per command (measured, ADR 0052)
 RELEASE_SIDE = 16  # forceload takes 256 chunks at most
 
 # Only the server's own line: neither a player's chat nor another operator's command.

@@ -16,7 +16,7 @@ attend cette réponse avant d’envoyer la suivante.
 
 - Rayon : la distance d’affichage du serveur, entre 2 et 10 chunks, réduit
   pour rester sous 4 000 chunks au total. Le reste arrive progressivement.
-- Taille : 64 chunks déjà enregistrés par commande, 4 s’ils sont à générer.
+- Taille : 64 chunks déjà enregistrés par commande, 16 s’ils sont à générer.
   Une pause au moins égale au temps de réponse sépare deux commandes.
 - Les chunks à générer sont comptés dans les en-têtes des fichiers de région.
   « Générer maintenant » fait le même parcours sans lancer la partie.
@@ -36,6 +36,21 @@ ne sont ni ajoutés ni libérés. `forceload remove all` n’est jamais utilisé
 Sans réponse à la première question, la partie est lancée comme avant. Si le
 serveur cesse de répondre pendant le chargement, elle n’est pas lancée et
 l’erreur est affichée. Les versions sans `forceload` gardent le lancement direct.
+
+## Mesures
+
+Paper 1.21.1 sur un PC récent, 4 bases, 1 764 chunks, sans joueur connecté.
+La durée est le plus long blocage du serveur observé.
+
+| Cas | D’un coup | Avec préparation |
+|---|---|---|
+| Carte déjà générée | 1,0 à 1,1 s | 0,23 s au plus, en 4,5 s |
+| Terrain à générer | 3,0 s | 0,18 s au plus, en 15,5 s |
+
+Une fois les bases prêtes, les demander à nouveau toutes ensemble prend moins
+de 0,05 s. Des morceaux de 4 chunks à générer prenaient 49 s sans réduire le
+blocage, et ceux de 64 chunks le portaient à 0,43 s. Ces mesures ne
+reproduisent pas la téléportation d’un groupe de joueurs.
 
 ## Limites
 
