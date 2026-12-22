@@ -46,17 +46,22 @@ def base(plugin, member):
 
 from arenas import GAMES, G
 from arenas import arena as build_arena
+from jump import jump as build_jump
 from hub import PAG, POOL, RP, SPOTS7, TEA, hub
 
-ARENAS = {g["id"]: build_arena(g) for g in GAMES}  # also sets the balcony spot
+ARENAS = {  # also sets the balcony spot
+    g["id"]: build_jump(g) if g["game"] == "course" else build_arena(g) for g in GAMES
+}
+LEAST = lambda g: g.get("least", 2)  # players needed to start
+RACES = [g for g in GAMES if g["game"] == "course"]
 HUB, SPOTS = hub(GAMES)
 DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 1  # MAP: raise it when the drawn map changes
-REVISION = 2  # raise it with every change: MineControl then offers to update older servers
+MAP = 3  # MAP: raise it when the drawn map changes
+REVISION = 4  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -71,8 +76,13 @@ ba = S / "plugins/BattleArena"
 sp = S / "plugins/ArenaSpleef"
 
 
+# The lobby's double jump is a right to fly, given again on the way to an arena: only a real change of game
+# mode takes it away. Those who wait or watch lose it within a second (« sol »).
+GROUNDED = ["change-gamemode{gamemode=survival}", "change-gamemode{gamemode=adventure}"]
+
+
 def arena(g):
-    decay = g["game"] == "decay"
+    decay, race = g["game"] == "decay", g["game"] == "course"
     phase = lambda k: (
         "run-command{command=function %s:phase/%s_%d;source=console}" % (NS, g["id"], k)
     )  # tells the data pack
@@ -91,18 +101,25 @@ def arena(g):
         "name": g["arena"],
         "mode": "Spleef",
         "type": "Match",
-        "team-options": {"named-teams": False, "team-size": 1, "team-amount": "2+", "team-selection": "none"},
+        "team-options": {
+            "named-teams": False,
+            "team-size": 1,
+            "team-amount": f"{LEAST(g)}+",
+            "team-selection": "none",
+        },
         "modules": ["scoreboards"],
         "lives": {"enabled": False},
-        "victory-conditions": {"teams-alive": {"amount": 1}, "time-limit": {"time-limit": "5m"}},
+        "victory-conditions": {
+            "teams-alive": {"amount": 0 if race else 1},  # a race ends when everyone has left it
+            "time-limit": {"time-limit": f"{g.get('minutes', 5)}m"},
+        },
         "layer-decay-delay": "10m" if decay else "2m",
         "layer-decay-time": "1m",
-        "game": "bow_spleef" if decay else g["game"],  # bow_spleef: no floor rule of its own
+        "game": "bow_spleef" if decay or race else g["game"],  # bow_spleef: no floor rule of its own
         "events": {
             "on-join": [
                 "store{types=all}",
                 "change-gamemode{gamemode=adventure}",
-                "flight{enabled=false}",
                 "teleport{location=waitroom}",
                 *place(number),
             ],
@@ -111,7 +128,6 @@ def arena(g):
                 "store{types=all}",
                 "change-gamemode{gamemode=adventure}",
                 "teleport{location=spectator}",
-                "flight{enabled=false}",
                 *place(100 + number),
             ],
             "on-leave": [*rank("fin"), *place(0), "clear-effects", "restore{types=all}"],
@@ -146,7 +162,7 @@ def arena(g):
                 "next-phase": "ingame",
                 "countdown-time": "20s",
                 "events": {
-                    "on-start": ["paste-layers", phase(1)],
+                    "on-start": [*([] if race else ["paste-layers"]), phase(1)],
                     "on-complete": [
                         "teleport{location=team_spawn}",
                         "play-sound{sound=block.note_block.pling;pitch=2;volume=1}",
@@ -160,7 +176,7 @@ def arena(g):
                 "options": ["block-interact{enabled=true}"],
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
-                    + ["change-gamemode{gamemode=survival}"]
+                    + (GROUNDED if race else GROUNDED[:1])
                     + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
                     + [phase(2)]
                 },
@@ -183,8 +199,9 @@ def arena(g):
                         "play-sound{sound=block.anvil.place;pitch=0;volume=1}",
                     ],
                     "on-draw": [
-                        *rank("egal"),
-                        "send-message{message=<yellow>Égalité !</yellow>}",
+                        *rank("fin" if race else "egal"),
+                        "send-message{message=<yellow>%s</yellow>}"
+                        % ("Temps écoulé, la course est finie !" if race else "Égalité !"),
                         "play-sound{sound=block.beacon.deactivate;pitch=0;volume=1}",
                     ],
                 },
@@ -193,12 +210,17 @@ def arena(g):
     }
 
 
+LOOK_FROM = lambda g: (180, 0) if g["game"] == "course" else (0, 35)  # what the balcony faces
+
+
 def bounds(x1, y1, z1, x2, y2, z2):
     return {"min-x": x1, "min-y": y1, "min-z": z1, "max-x": x2, "max-y": y2, "max-z": z2}
 
 
 def spawns(g):
     """One spot per player, on the edge of the top floor, facing the middle."""
+    if "starts" in g:
+        return [dict(x=x + 0.5, y=float(y), z=z + 0.5, yaw=90.0, pitch=0.0) for x, y, z in g["starts"]]
     r, n = g["half"] - 2, SLOTS // 4
     y = max(g["layers"]) + 1
     out = []
@@ -212,9 +234,10 @@ def spawns(g):
 def gmap(g):
     x, h = g["x"], g["half"]
     wx, wy, wz = g["wait"]
-    wait = dict(x=wx + 0.5, y=float(wy), z=wz + 0.5, yaw=0.0, pitch=35.0)
-    z0, y1 = g["span"]
-    return {
+    yaw, pitch = LOOK_FROM(g)
+    wait = dict(x=wx + 0.5, y=float(wy), z=wz + 0.5, yaw=float(yaw), pitch=float(pitch))
+    z0, y1 = g.get("span", (-h, 300))
+    out = {
         "name": g["map"],
         "arena": g["arena"],
         "type": "static",
@@ -231,6 +254,9 @@ def gmap(g):
         ],
         "death-region": bounds(x - h - 1, 68, -h - 1, x + h + 1, 76, h + 1),
     }
+    if g["game"] == "course":
+        del out["death-region"]  # a fall only costs time
+    return out
 
 
 D = lambda o: yaml.safe_dump(o, allow_unicode=True, sort_keys=False, width=1000)
@@ -249,6 +275,7 @@ FR = {
     "arena-already-in-arena": "<red>Tu es déjà dans une partie !</red>",
     "arena-arena-with-name": "<red>Cette arène n'existe pas !</red>",
     "arena-error": "<red>Erreur en rejoignant la partie : {} !</red>",
+    "arena-fight": "<green><bold>C'est parti !</bold></green>",
     "arena-full": "<red>La partie est pleine !</red>",
     "arena-joined": "<yellow>Tu as rejoint <gold>{}</gold> !</yellow>",
     "arena-left": "<yellow>Tu as quitté <gold>{}</gold>.</yellow>",
@@ -482,6 +509,19 @@ def emit(name, L, dim):
 
 
 emit("hub", commands(HUB, "stone"), "minecraft:overworld")
+for g in RACES:  # a course that changed: its old pads must go, from the top so that no water is left falling
+    cx, w = g["x"], g["half"]
+    top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
+    emit(
+        f"vide_{g['id']}",
+        [
+            f"fill {x} {y - 3} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
+            for y in range(top, 45, -4)
+            for x in range(cx - w, cx + w + 1, 64)
+            for z in range(-w, w + 1, 64)
+        ],
+        DIM,
+    )
 for g in GAMES:
     emit(g["id"], commands(ARENAS[g["id"]], g["rock"][0][0]), DIM)
 FRAGILE = (
@@ -584,6 +624,17 @@ deco += [
         ],
     )
 ]
+
+
+# The record of each race, in front of its gate; kept by updates, unlike the other signs
+RECORD = {"text": SC("record du parcours") + "\n", "color": "#ff9ecf", "bold": True}
+for g in (g for g in GAMES if g["game"] == "course"):
+    x1, y, z1, _, _, z2 = g["shutter"]
+    tag = "mj_record_" + g["id"]
+    text = TXT(
+        x1 - 1.5, y + 3.2, (z1 + z2 + 1) / 2, 1, [RECORD, {"text": SC("à prendre"), "color": "white"}], tag
+    )
+    deco.append(f"execute in {DIM} unless entity @e[type=text_display,tag={tag}] run {text}")
 
 
 # characters: still, silent, cannot be hurt
@@ -759,10 +810,15 @@ RULES = {
 load = (
     [f"execute in {d} run gamerule {k} {v}" for d in ("minecraft:overworld", DIM) for k, v in RULES.items()]
     + ["forceload add -100 -105 90 65"]
-    + [f"execute in {DIM} run forceload add {g['x'] - 40} -40 {g['x'] + 40} 40" for g in GAMES]
+    + [
+        f"execute in {DIM} run forceload add {g['x'] - w} {-w} {g['x'] + w} {w}"
+        for g in GAMES
+        for w in (max(40, g["half"]),)
+    ]
 )
 load += [
     "time set 13000",
+    f"execute in {DIM} run time set 13000",  # each dimension has its own clock
     "weather clear",
     "setworldspawn 0 101 9 180 0",
     f"schedule function {NS}:pose 100t",
@@ -779,7 +835,14 @@ for i, (n, d) in enumerate(parts):
 W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
 W(
     fn / "fini.mcfunction",
-    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    # another course: the old times mean nothing
+    "scoreboard players reset * mj_record\n"
+    + "".join(
+        f"scoreboard players reset #{g['id']}_record mj_n\n"
+        f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
+        for g in RACES
+    )
+    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
 )
 BED = 'paper[item_model="minecraft:red_bed",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
 OUT = 'paper[custom_data~{mj:"quitter"}]'
@@ -855,13 +918,13 @@ tick += [
 for g in GAMES:
     x, y, z = g["wait"]
     tick += [
-        f"execute in {DIM} as @a[x={x - 60},y=-64,z=-60,dx=120,dy=380,dz=120,tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
+        f"execute in {DIM} as @a[x={g['x'] - 70},y=-64,z=-70,dx=140,dy=380,dz=140,tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
     ]
     W(
         fn / f"entre/{g['id']}.mcfunction",
         "\n".join(
             [f"tag @s remove mj_{o['id']}" for o in GAMES]
-            + [f"tag @s add mj_{g['id']}", f"spawnpoint @s {x} {y} {z} 0 35"]
+            + [f"tag @s add mj_{g['id']}", "spawnpoint @s {} {} {} {} {}".format(x, y, z, *LOOK_FROM(g))]
         )
         + "\n",
     )
@@ -870,6 +933,7 @@ W(
     fn / "sort.mcfunction",
     "\n".join(
         [f"tag @s remove mj_{g['id']}" for g in GAMES]
+        + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
     )
     + "\n",
@@ -894,9 +958,187 @@ charge = [
     # Operators would read every order MineControl gives; the console still shows them
     *(f"execute in {d} run gamerule send_command_feedback false" for d in ("minecraft:overworld", DIM)),
 ]
+# Races (jump.py): a gate that opens, stages, falls back to the last stage, a clock and records.
+# The arena only knows who is in; it ends when the last player has left.
+CLOCK = f"{NS}:course"
+clock = lambda path="txt", col="#ffd65c": {"storage": CLOCK, "nbt": path, "interpret": True, "color": col}
+
+
+def race(g):
+    i, checks = g["id"], g["checks"]
+    racers = f"@a[tag=mj_vivant_{i},tag=!mj_arrive]"
+    gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
+    F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
+    zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "ta"]
+    F("pret", *zero, gate % "pink_stained_glass", f"schedule clear {NS}:{i}/sortie")
+    F(
+        "depart",
+        *zero,
+        gate % "pink_stained_glass",
+        "tag @a remove mj_arrive",
+        f"scoreboard players set @a[tag=mj_vivant_{i}] mj_etape 0",
+        f"team join mj_course @a[tag=mj_vivant_{i}]",
+    )
+    L = [f"scoreboard players add #{i}_t mj_n 1"]
+    for n, (t, col, pitch) in {
+        1: ("3", "red", "0.8"),
+        20: ("2", "gold", "0.8"),
+        40: ("1", "yellow", "0.8"),
+        60: ("GRIMPE !", "green", "1.6"),
+    }.items():
+        L += [
+            f"execute if score #{i}_t mj_n matches {n} as {racers} at @s run {x}" for x in say(t, col, pitch)
+        ]
+    F(
+        "course",
+        *L,
+        f"execute if score #{i}_t mj_n matches 60 run " + gate % "air",
+        f"execute as {racers} at @s run function {NS}:{i}/joueur",
+        f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run function {NS}:{i}/termine",
+    )
+    last = len(checks) - 1
+    x, y, z, r = g["finish"]
+    at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
+    player = [
+        f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
+        for k, (*_, low) in enumerate(checks)
+    ]
+    for k, (a, b, c, yaw, _) in enumerate(checks):
+        F(
+            f"retour_{k}",
+            f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
+            f"execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
+        )
+        if k:
+            player.append(
+                f"{at(k - 1)} @s[x={a - 3},y={b - 1},z={c - 3},dx=6,dy=3,dz=6] run return run function {NS}:{i}/etape_{k}"
+            )
+            F(
+                f"etape_{k}",
+                f"scoreboard players set @s mj_etape {k}",
+                f"function {NS}:{i}/temps",
+                bar(
+                    {"text": "⛩ ", "color": "#ff9ecf"},
+                    {"text": SC("étape") + f" {k} " + SC("sur") + f" {last}", "color": "white"},
+                    {"text": "   ", "color": "gray"},
+                    clock(),
+                ),
+                "playsound block.note_block.bell master @s ~ ~ ~ 1 1.4",
+                "particle cherry_leaves ~ ~2 ~ 1 1 1 0 25",
+            )
+    landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
+    player.append(  # standing anywhere on the summit
+        f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
+        f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
+    )
+    F("joueur", *player)
+    F(
+        "temps",  # ticks since the gate opened, as 1:03.25
+        f"scoreboard players operation #u mj_n = #{i}_t mj_n",
+        "scoreboard players remove #u mj_n 60",
+        "scoreboard players operation #m mj_n = #u mj_n",
+        "scoreboard players operation #m mj_n /= #1200 mj_n",
+        "scoreboard players operation #s mj_n = #u mj_n",
+        "scoreboard players operation #s mj_n /= #20 mj_n",
+        "scoreboard players operation #s mj_n %= #60 mj_n",
+        "scoreboard players operation #c mj_n = #u mj_n",
+        "scoreboard players operation #c mj_n %= #20 mj_n",
+        "scoreboard players operation #c mj_n *= #5 mj_n",
+        f'data modify storage {CLOCK} a set value {{y:"",z:""}}',
+        *[
+            f"execute store result storage {CLOCK} a.{k} int 1 run scoreboard players get #{k} mj_n"
+            for k in "msc"
+        ],
+        f'execute if score #s mj_n matches ..9 run data modify storage {CLOCK} a.y set value "0"',
+        f'execute if score #c mj_n matches ..9 run data modify storage {CLOCK} a.z set value "0"',
+        f"function {NS}:{i}/ecrit with storage {CLOCK} a",
+    )
+    F("ecrit", f'$data modify storage {CLOCK} txt set value "$(m):$(y)$(s).$(z)$(c)"')
+    who = {"selector": "@s", "color": "white"}
+    place = [
+        {"score": {"name": "@s", "objective": "mj_place"}, "color": "#ffd65c", "bold": True},
+        clock("rang"),
+    ]
+    F(
+        "arrivee",
+        "tag @s add mj_arrive",
+        f"scoreboard players add #{i}_a mj_n 1",
+        f"scoreboard players operation @s mj_place = #{i}_a mj_n",
+        f"function {NS}:{i}/temps",
+        "scoreboard players operation @s mj_temps = #u mj_n",
+        f'data modify storage {CLOCK} rang set value "e"',
+        f'execute if score @s mj_place matches 1 run data modify storage {CLOCK} rang set value "er"',
+        "title @s times 5 60 15",
+        "title @s subtitle " + SNBT(["", *place, {"text": "  •  ", "color": "gray"}, clock()]),
+        "title @s title " + SNBT({"text": SC("au sommet !"), "color": g["hexa"], "bold": True}),
+        f"tellraw @a[tag=mj_{i}] "
+        + SNBT(
+            ["", {"text": "⛩ ", "color": "#ff9ecf"}, who, {"text": " arrive ", "color": "gray"}, *place]
+            + [{"text": " en ", "color": "gray"}, clock()]
+        ),
+        "playsound ui.toast.challenge_complete master @s ~ ~ ~ 0.7 1.2",
+        "particle cherry_leaves ~ ~3 ~ 2 1 2 0 80",
+        "particle end_rod ~ ~1 ~ 0.5 1 0.5 0.1 40",
+        # unless: also true for whoever has no time yet
+        f"execute unless score @s mj_record <= @s mj_temps run function {NS}:{i}/perso",
+        f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
+    )
+    F(
+        "perso",
+        "scoreboard players operation @s mj_record = @s mj_temps",
+        "tellraw @s " + SNBT({"text": "  Ton meilleur temps !", "color": g["hexa"]}),
+    )
+    F(
+        "record",
+        f"scoreboard players operation #{i}_record mj_n = @s mj_temps",
+        f"data modify storage {CLOCK} {i} set from storage {CLOCK} txt",
+        f"tellraw @a[tag=mj_{i}] " + SNBT({"text": "  Nouveau record du serveur !", "color": "#ffd65c"}),
+        "tag @s add mj_champion",
+        f"data modify entity @e[type=text_display,tag=mj_record_{i},limit=1] text set value "
+        + SNBT(
+            [RECORD, {"selector": "@a[tag=mj_champion,limit=1]", "color": "white"}, {"text": "  "}, clock(i)]
+        ),
+        "tag @s remove mj_champion",
+    )
+    F(
+        "termine",
+        f"function {NS}:phase/{i}_3",
+        f"tellraw @a[tag=mj_{i}] "
+        + SNBT({"text": "Course finie, retour au hub dans 8 secondes.", "color": "gray"}),
+        f"schedule function {NS}:{i}/sortie 160t",
+    )
+    F("sortie", f"execute as @a[tag=mj_{i},tag=mj_vivant_{i}] at @s run {leave}")
+    return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/course"]
+
+
+def race_clock(i):
+    """During a race, the bar counts the time up, and those who arrived."""
+    L = [
+        f"scoreboard players operation #{i}_vie mj_n = #{i}_a mj_n",
+        f"scoreboard players operation #s mj_n = #{i}_t mj_n",
+        "scoreboard players remove #s mj_n 60",
+        "execute if score #s mj_n matches ..0 run scoreboard players set #s mj_n 0",
+        "scoreboard players operation #s mj_n /= #20 mj_n",
+        "scoreboard players operation #m mj_n = #s mj_n",
+        "scoreboard players operation #m mj_n /= #60 mj_n",
+        "scoreboard players operation #s mj_n %= #60 mj_n",
+        f"effect give @a[tag=mj_vivant_{i}] saturation 2 0 true",  # hungry players cannot sprint
+    ]
+    W(fn / f"{i}/horloge.mcfunction", "\n".join(L) + "\n")
+    return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
+
+
+leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
+for g in RACES:
+    tick += ["# Race", *race(g)]
+charge += [
+    *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
+    *(f"scoreboard players set #{n} mj_n {n}" for n in (5, 20, 1200)),
+    "team add mj_course",
+    "team modify mj_course collisionRule never",  # nobody pushes anybody off
+]
 # The evening, led from MineControl: send everyone to a game, call everyone back, places of a game.
 ANY = "".join(f",tag=!mj_{g['id']}" for g in GAMES)
-leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
 shout = lambda who, small, big, col: [
     f"title {who} times 5 45 10",
     f"title {who} subtitle " + SNBT({"text": big, "color": col, "bold": True}),
@@ -915,6 +1157,16 @@ for g in GAMES:
         " run scoreboard players operation $(nom) mj_rang = #reste mj_n\n"
         f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
     )
+    if g in RACES:  # the place at the top; 101: did not get there
+        who = f"@a[name=$(nom),tag=mj_vivant_{i}"
+        W(
+            fn / f"soiree/fin_{i}.mcfunction",
+            "$scoreboard players set $(nom) mj_rang 0\n"
+            f"$execute if score #{i}_x mj_n matches 0 if entity {who}] run scoreboard players set $(nom) mj_rang 101\n"
+            f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag=mj_arrive]"
+            " run scoreboard players operation $(nom) mj_rang = $(nom) mj_place\n"
+            f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
+        )
     for how, value in (("gagne", 1), ("egal", 100)):  # 100: still in when the time was up
         W(
             fn / f"soiree/{how}_{i}.mcfunction",
@@ -944,6 +1196,7 @@ W(
     "\n".join(
         [f"scoreboard players set #{g['id']}_x mj_n 1" for g in GAMES]
         + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
+        + [f"schedule clear {NS}:{g['id']}/sortie" for g in RACES]
         + shout("@a", "retour au hub", NAME, "#ff9ecf")
         + [f"execute as @a[tag=mj_{g['id']}] at @s run {leave}" for g in GAMES]
     )
@@ -955,7 +1208,7 @@ from hud import pill, raw, row, seg
 
 ST = f"{NS}:hud"
 GR = "#c9cfdb"
-NEED = {"tnt_run": ("tnt", "#ff6b5e"), "spleef": ("neige", "#7fe3ff")}
+NEED = {"tnt_run": ("tnt", "#ff6b5e"), "spleef": ("neige", "#7fe3ff"), "jump": ("torii", "#9be37a")}
 
 
 def newbar(b, name=None):
@@ -991,8 +1244,10 @@ def put(score, to, table="n"):  # a score becomes ready-made digits
     ]
 
 
+W(fn / "sol.mcfunction", "gamemode survival @s\ngamemode adventure @s\n")
 sec = [
     "scoreboard players set #t mj_n 0",
+    f"execute in {DIM} as @a[distance=0..,gamemode=adventure,nbt={{abilities:{{mayfly:1b}}}}] run function {NS}:sol",
     *[
         f"execute in minecraft:overworld run bossbar set {NS}:hub_{k} players @a[distance=0..]"
         for k in (1, 2)
@@ -1012,7 +1267,7 @@ for g in GAMES:
     ) + newbar(b + "_2")
     hubrow.append(pill(ic, seg(g["name"] + " ", col), raw(f"$({i})", "white")))
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
-    for k, t in ((0, 0), (1, 21), (2, 300), (3, 6)):
+    for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in RACES else 6)):
         W(
             fn / f"phase/{i}_{k}.mcfunction",
             f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
@@ -1021,12 +1276,14 @@ for g in GAMES:
                 f"scoreboard players set #{i}_g mj_n 0\nscoreboard players set #{i}_x mj_n 0\ntag @a remove mj_vivant_{i}\n"
                 if k == 1
                 else ""
-            ),
+            )
+            + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in RACES and k in (1, 2) else ""),
         )
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
-        f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},gamemode=survival]",
+        f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
+        + (f"tag=mj_vivant_{i}]" if g in RACES else "gamemode=survival]"),
         f"execute if score #{i}_s mj_n matches 1.. run scoreboard players remove #{i}_s mj_n 1",
         f"execute unless score #{i} mj_n matches 1.. run function {NS}:phase/{i}_0",
         f"execute unless score #{i}_p mj_n matches 0..3 run function {NS}:phase/{i}_0",
@@ -1036,6 +1293,7 @@ for g in GAMES:
         "scoreboard players operation #m mj_n /= #60 mj_n",
         f"scoreboard players operation #s mj_n = #{i}_s mj_n",
         "scoreboard players operation #s mj_n %= #60 mj_n",
+        *(race_clock(i) if g in RACES else ()),
         *put(f"#{i}", i),
         *put(f"#{i}_vie", "v"),
         *put(f"#{i}_d", "d"),
@@ -1063,7 +1321,9 @@ for g in GAMES:
             row(many, pill("sablier", seg("En attente", GR))),
             row(many, pill("sablier", seg("Départ dans ", GR), raw("$(s1)", "#ffd65c"))),
             row(
-                pill("coeur", raw("$(v)", "#ff8a8a"), seg("/", GR), raw("$(d)", GR), seg(" en vie", GR)),
+                pill("coupe", raw("$(v)", "#9be37a"), seg("/", GR), raw("$(d)", GR), seg(" au sommet", GR))
+                if g in RACES
+                else pill("coeur", raw("$(v)", "#ff8a8a"), seg("/", GR), raw("$(d)", GR), seg(" en vie", GR)),
                 pill("horloge", raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c")),
             ),
             row(pill("coupe", seg("Partie finie", "#ffd65c"))),
@@ -1194,7 +1454,7 @@ for col, g in zip(slots(len(GAMES)), GAMES):
         "item_flags": ["HIDE_ATTRIBUTES"],
         "lore": [""]
         + ["<gray>" + r for r in g["rules"]]
-        + ["", "<white>2 à 20 joueurs", "", "<green>Clique pour jouer"],
+        + ["", f"<white>{LEAST(g)} à {SLOTS} joueurs", "", "<green>Clique pour jouer"],
         "actions": ["[CLOSE]", f"[COMMAND] {a} join"],
     }
     items[g["id"] + "_voir"] = {
@@ -1284,7 +1544,7 @@ for g in GAMES:
                 + ["<gray>" + l for l in g["rules"]]
                 + [
                     "",
-                    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>2 à 20",
+                    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{LEAST(g)} à {SLOTS}",
                     f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}",
                 ],
             },
@@ -1296,7 +1556,7 @@ for g in GAMES:
             [
                 "",
                 "<gray>Départ 20 secondes après",
-                "<gray>le deuxième joueur",
+                "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur",
                 "",
                 "<green>Clique pour rejoindre",
             ],
@@ -1381,7 +1641,7 @@ manifest = {
             "id": g["id"],
             "name": g["name"],
             "description": " ".join(g["rules"]),
-            "min_players": 2,
+            "min_players": LEAST(g),
             "max_players": SLOTS,
         }
         for g in GAMES

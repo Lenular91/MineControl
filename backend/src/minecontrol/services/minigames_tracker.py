@@ -6,7 +6,8 @@ MineControl's data pack and the arenas' settings print three kinds of lines:
 - « Bob has 2 [mj_lieu] »: where Bob is (0 the lobby, 1 the first game, 2 the
   second, 101 the balcony of the first...);
 - « Bob has 3 [mj_rang] »: Bob left the round, three players were still in
-  (1: he won, 100: still in when the time was up, 0: nothing to count).
+  (1: won, 100: still in when the time was up, 0: nothing to count). In a race
+  it is the place at the finish, 101 for whoever did not get there.
 
 A chat message never starts with those words: a player's name comes first,
 between brackets, and the whole line must match.
@@ -28,6 +29,7 @@ _LINE = re.compile(
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _BALCONY = 100  # added to the game's number
 STILL_IN = 100  # rank of whoever was still in when the time was up
+NOT_ARRIVED = 101  # rank of whoever did not finish a race
 END_SECONDS = 8.0  # the winner's screen lasts five seconds
 POINTS = {1: 3, 2: 2, 3: 1}
 
@@ -58,14 +60,19 @@ class GameState:
 
 def score(ranks: dict[str, int]) -> list[RoundResult]:
     """3, 2 and 1 points for the first three, as long as they beat someone.
-    Time up: one point for each player still in. No winner: nothing to count."""
+    Time up: one point for each player still in. Not at the finish of a race: last, no
+    point. No winner: nothing to count."""
     still_in = [name for name, rank in ranks.items() if rank == STILL_IN]
     if len(ranks) < 2 or not (still_in or 1 in ranks.values()):
         return []
 
+    arrived = sum(rank != NOT_ARRIVED for rank in ranks.values())
+
     def result(name: str, rank: int) -> RoundResult:
         if still_in:
             return RoundResult(name, *((1, 1) if rank == STILL_IN else (rank, 0)))
+        if rank == NOT_ARRIVED:
+            return RoundResult(name, arrived + 1, 0)
         return RoundResult(name, rank, POINTS.get(rank, 0) if rank < len(ranks) else 0)
 
     results = [result(name, rank) for name, rank in ranks.items()]

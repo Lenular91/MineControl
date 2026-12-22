@@ -29,7 +29,7 @@ from minecontrol.services.minigames_tracker import (
     score,
 )
 
-GAMES = ("tnt_run", "spleef")
+GAMES = ("tnt_run", "spleef", "jump")
 SID = "a" * 32
 
 
@@ -91,6 +91,13 @@ def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
             {"Cyd": 3, "Bob": 100, "Ana": 100},
             _results(("Ana", 1, 1), ("Bob", 1, 1), ("Cyd", 3, 0)),
         ),
+        # A race: whoever did not reach the top is last and scores nothing.
+        (
+            {"Ana": 1, "Bob": 2, "Cyd": 101, "Dan": 101},
+            _results(("Ana", 1, 3), ("Bob", 2, 2), ("Cyd", 3, 0), ("Dan", 3, 0)),
+        ),
+        ({"Ana": 1, "Bob": 101}, _results(("Ana", 1, 3), ("Bob", 2, 0))),
+        ({"Ana": 101, "Bob": 101}, []),  # nobody reached the top
         ({"Ana": 1}, []),  # alone: nobody was beaten
         ({"Cyd": 3}, []),  # cut short: no winner
     ],
@@ -136,6 +143,34 @@ def test_whoever_fell_watches_the_end() -> None:
     console.rank("Bob", 2)
     state = console.tracker.state(SID)["spleef"]
     assert (state.players, state.watching) == (["Ana"], ["Bob", "Cyd"])
+
+
+def test_a_race_counts_when_the_last_player_has_left() -> None:
+    console = Console()
+    console.play("Ana", "Bob", "Cyd", game="jump")
+    console.rank("Cyd", 101)  # gives up
+    console.place(0, "Cyd")
+    assert console.tracker.state(SID)["jump"].players == ["Ana", "Bob"]
+    console.rank("Bob", 1)
+    console.place(0, "Bob")
+    assert console.rounds == []
+    console.rank("Ana", 2)
+    console.place(0, "Ana")
+    console.phase("jump", 3)  # the arena notices that it is empty
+    console.phase("jump", 0)
+    assert console.rounds == [(SID, "jump", _results(("Bob", 1, 3), ("Ana", 2, 2), ("Cyd", 3, 0)))]
+
+
+def test_a_race_stopped_by_the_clock() -> None:
+    console = Console()
+    console.play("Ana", "Bob", game="jump")
+    console.phase("jump", 3)
+    console.rank("Ana", 1)
+    console.rank("Bob", 101)
+    for name in ("Ana", "Bob"):
+        console.rank(name, 0)
+        console.place(0, name)
+    assert console.rounds == [(SID, "jump", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
 
 
 def test_a_player_leaving_during_the_round_is_ranked() -> None:
@@ -391,7 +426,7 @@ def test_an_older_server_must_be_updated_first(evening: Evening) -> None:
     server_id = evening.server(functions=False)
     body = evening.get(server_id)
     assert body["update_available"] is True
-    assert [game["ready"] for game in body["games"]] == [False, False]
+    assert [game["ready"] for game in body["games"]] == [False] * len(GAMES)
     for path, payload in (("/send", {"game": "spleef"}), ("/recall", {})):
         assert _refusal(evening.post(server_id, path, **payload)) == (
             409,

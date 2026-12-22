@@ -80,7 +80,8 @@ def _minigames(client: TestClient, **overrides: Any) -> Any:
 def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
-    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef"]
+    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef", "jump"]
+    assert [game["min_players"] for game in body["games"]] == [2, 2, 1]
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
 
@@ -193,6 +194,16 @@ def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
     assert not [name for name in names if name.endswith((".jar", ".class"))]
     for name in names:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
+
+
+def test_nobody_flies_in_a_race() -> None:
+    """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("ArenaSpleef/arenas/jump.yml"))
+        arena = yaml.safe_load(archive.read(name))
+    start = arena["phases"]["ingame"]["events"]["on-start"]
+    survival = start.index("change-gamemode{gamemode=survival}")
+    assert start[survival + 1] == "change-gamemode{gamemode=adventure}"
 
 
 def test_the_players_pack_is_the_published_one() -> None:
