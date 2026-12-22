@@ -207,6 +207,7 @@ class ServerResponse(BaseModel):
     fallen_kingdom: FkSummary | None = Field(
         description="A server made for Fallen Kingdom (ADR 0042); None: a classic server"
     )
+    minigames: bool = Field(description="A lobby with minigames (ADR 0053)")
     crash_restart: CrashRestartResponse | None = Field(
         description="Set while a crashed server waits to be started again"
     )
@@ -266,6 +267,7 @@ class ServerResponse(BaseModel):
             open_to_friends=server.open_to_friends,
             vanilla_optimized=server.vanilla_optimized,
             fallen_kingdom=FkSummary.build(server.fk_game),
+            minigames=server.minigames,
             crash_restart=(
                 CrashRestartResponse(
                     at=view.crash_restart.at,
@@ -343,6 +345,11 @@ class ServerCreateRequest(BaseModel):
         default=None,
         description="Make a Fallen Kingdom server (Paper only); max_players becomes the "
         "expected players",
+    )
+    minigames: bool = Field(
+        default=False,
+        description="Make a minigames server (ADR 0053): Paper and the version given by "
+        "/minigames only; game mode, difficulty and pre-generation are then ignored",
     )
 
 

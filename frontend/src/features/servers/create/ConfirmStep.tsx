@@ -40,7 +40,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   // The loader's build the installer will set up: NeoForge's stable one, Forge's recommended one.
   const loader = modpack ? null : loaderBuild(form.software, detail.data);
   const availability = usePerformanceAvailability(form.software, form.minecraftVersion, !modpack);
-  const pregen = !modpack && !form.fk && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
+  const pregen = !modpack && !form.fk && !form.minigames && canPregen(form.software, form.optimized && canOptimize(form.software, availability.data));
   const rows: [string, ReactNode][] = [
     ["Nom", form.name.trim()],
     ["Logiciel", `${SOFTWARE_LABELS[form.software]} ${form.minecraftVersion}`],
@@ -54,6 +54,10 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
   if (form.fk) {
     rows.splice(2, 0, ["Type", "Fallen Kingdom"], ["Combat", FK_COMBAT_LABELS[form.fk.combat]]);
     rows.splice(rows.findIndex(([label]) => label === "Joueurs maximum"), 1);
+  }
+  if (form.minigames) {
+    rows.splice(2, 0, ["Type", "Mini-jeux"]);
+    rows.splice(rows.findIndex(([label]) => label === "Mode"), 1);
   }
   if (modpack) {
     rows.splice(1, 1, ["Modpack", `${modpack.name} ${modpack.version}`], [

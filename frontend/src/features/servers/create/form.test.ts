@@ -10,6 +10,7 @@ import {
   formFromServer,
   freePort,
   initialForm,
+  minigamesForm,
   joinNames,
   toRequest,
   toUpdate,
@@ -58,6 +59,15 @@ describe("initialForm", () => {
 
   test("a Fallen Kingdom server runs on Paper", () => {
     expect(initialForm("26.3", EMPTY, true)).toMatchObject({ software: "paper", fk: { combat: "modern" } });
+  });
+
+  test("a minigames server fixes everything about the game", () => {
+    const start = minigamesForm("26.1.2", EMPTY);
+    expect(start).toMatchObject({
+      software: "paper", minecraftVersion: "26.1.2", gamemode: "adventure", difficulty: "peaceful", acceptEula: false,
+    });
+    expect(toRequest(start)).toMatchObject({ minigames: true, pregen: false, optimized: false });
+    expect(toRequest(form()).minigames).toBe(false);
   });
 
   test("takes the first free port", () => {

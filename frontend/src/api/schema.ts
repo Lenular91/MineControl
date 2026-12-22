@@ -2114,6 +2114,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/minigames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The games of a minigames server, and its Minecraft version */
+        get: operations["list_minigames_api_v1_minigames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/icon": {
         parameters: {
             query?: never;
@@ -4042,6 +4059,40 @@ export interface components {
              */
             players: number | null;
         };
+        /** MinigameResponse */
+        MinigameResponse: {
+            /**
+             * Id
+             * @example tnt_run
+             */
+            id: string;
+            /**
+             * Name
+             * @example TNT Run
+             */
+            name: string;
+            /** Description */
+            description: string;
+            /** Min Players */
+            min_players: number;
+            /** Max Players */
+            max_players: number;
+        };
+        /** MinigamesResponse */
+        MinigamesResponse: {
+            /**
+             * Minecraft Version
+             * @description The only version the games are made for
+             */
+            minecraft_version: string;
+            /**
+             * Plugins
+             * @description Installed with the server, from Modrinth
+             */
+            plugins: string[];
+            /** Games */
+            games: components["schemas"]["MinigameResponse"][];
+        };
         /**
          * ModPlayersResponse
          * @description What players need of each installed mod, when known.
@@ -5189,6 +5240,12 @@ export interface components {
             pregen: boolean;
             /** @description Make a Fallen Kingdom server (Paper only); max_players becomes the expected players */
             fallen_kingdom?: components["schemas"]["FkCreate"] | null;
+            /**
+             * Minigames
+             * @description Make a minigames server (ADR 0053): Paper and the version given by /minigames only; game mode, difficulty and pre-generation are then ignored
+             * @default false
+             */
+            minigames: boolean;
         };
         /** ServerDatapacksResponse */
         ServerDatapacksResponse: {
@@ -5494,6 +5551,11 @@ export interface components {
             vanilla_optimized: boolean;
             /** @description A server made for Fallen Kingdom (ADR 0042); None: a classic server */
             fallen_kingdom: components["schemas"]["FkSummary"] | null;
+            /**
+             * Minigames
+             * @description A lobby with minigames (ADR 0053)
+             */
+            minigames: boolean;
             /** @description Set while a crashed server waits to be started again */
             crash_restart: components["schemas"]["CrashRestartResponse"] | null;
             /**
@@ -16161,6 +16223,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_minigames_api_v1_minigames_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigamesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unexpected error */

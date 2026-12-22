@@ -67,6 +67,7 @@ from minecontrol.services.fk_setup import FK_PROPERTIES, fk_addons
 from minecontrol.services.forge_install import install_forge
 from minecontrol.services.java_runtimes import InstallPhase, RuntimeStore
 from minecontrol.services.loader_install import Popen
+from minecontrol.services.minigames import install_minigames
 from minecontrol.services.modpack_installs import (
     ModpackUploads,
     PackProgress,
@@ -324,6 +325,7 @@ class ServerInstaller:
                 apply_pack = modpack is not None and modpack.applied_at is None
                 fk_game = session.get(FkGame, server_id)
                 fk_combat = fk_game.combat if fk_game is not None else None
+                minigames = server.minigames
             jar = self.resolver().resolve(software, version, loader=loader)
             directory = self._directory(server_id)
             if jar.neoforge is not None:
@@ -358,6 +360,7 @@ class ServerInstaller:
                 if fk_combat is not None
                 else None
             )
+            games_plugins = self._install_minigames(directory, cancel) if minigames else None
             contents = (
                 self._install_modpack(server_id, directory, progress, cancel)
                 if apply_pack
@@ -375,6 +378,8 @@ class ServerInstaller:
                 if fk_plugins is not None:
                     session.add_all(addon_rows(server.id, fk_plugins))
                     update_properties(directory, FK_PROPERTIES)
+                if games_plugins is not None:
+                    session.add_all(addon_rows(server.id, games_plugins))
                 if contents is not None:
                     self._record_modpack(session, server, contents)
                 update_properties(directory, managed_properties(server))
@@ -472,6 +477,18 @@ class ServerInstaller:
                 f"{names} could not be installed for Minecraft {version}.",
             )
         return result
+
+    def _install_minigames(
+        self, directory: Path, cancel: threading.Event
+    ) -> PerformanceResult | None:
+        """The lobby and its games (ADR 0053); a failure fails the installation."""
+        if self.mods is None:
+            raise UnavailableError(
+                "minigames_plugin_unavailable", "No plugin catalogue configured."
+            )
+        return install_minigames(
+            self.mods(ServerSoftware.PAPER), self.client, directory, cancel=cancel
+        )
 
     def _record_chunky(
         self, session: Session, server: Server, result: PerformanceResult | ServiceError

@@ -6,6 +6,7 @@ import { type components } from "@/api/schema";
 import { type ServerList, type ServerItem } from "./overview";
 import { INSTALL_REFRESH_MS, isFinished } from "./java";
 
+export type Minigames = components["schemas"]["MinigamesResponse"];
 export type ServerCreate = components["schemas"]["ServerCreateRequest"];
 export type ServerInstall = components["schemas"]["ServerInstallResponse"];
 
@@ -21,6 +22,16 @@ export function useServersChanged() {
 }
 
 /** Creates a server; the backend then installs its files in the background. */
+/** The games of a minigames server: part of the application, they never change while it runs. */
+export function useMinigames(enabled: boolean) {
+  return useQuery({
+    queryKey: ["minigames"],
+    queryFn: ({ signal }) => getJson<Minigames>("/api/v1/minigames", signal),
+    staleTime: Infinity,
+    enabled,
+  });
+}
+
 export function useCreateServer() {
   const changed = useServersChanged();
   return useMutation({

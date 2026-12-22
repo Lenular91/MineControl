@@ -80,6 +80,7 @@ function server(overrides: Record<string, unknown> = {}) {
     reliability: { restart_on_crash: false, daily_restart_time: null, start_with_app: false },
     open_to_friends: false,
     vanilla_optimized: false,
+  minigames: false,
     fallen_kingdom: null,
     crash_restart: null,
     crash_restart_abandoned: false,

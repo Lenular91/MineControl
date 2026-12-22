@@ -14,6 +14,7 @@ from minecontrol.api.v1 import (
     health,
     java,
     metrics,
+    minigames,
     modpacks,
     mods,
     players,
@@ -63,6 +64,7 @@ router.include_router(stats.router)
 router.include_router(datapacks.router)
 router.include_router(pregen.router)
 router.include_router(fallen_kingdom.router)
+router.include_router(minigames.router)
 router.include_router(server_icon.router)
 router.include_router(catalog.router)
 router.include_router(java.router)

@@ -396,6 +396,8 @@ class ServerImporter:
             if rows.modpack is not None:
                 session.add(ServerModpack(server_id=server_id, **rows.modpack))
             imported = session.get(Server, server_id)
+            if imported is not None:  # not before: its plugins come from the file
+                imported.minigames = manifest.settings.minigames
             EventService(session).record(
                 EventLevel.INFO,
                 "server.imported",
