@@ -841,6 +841,7 @@ def hub(games):
     GAMES2 = {
         "tnt_run": ("shroomlight", "red_stained_glass"),
         "spleef": ("sea_lantern", "blue_stained_glass"),
+        "jump": ("verdant_froglight", "lime_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))

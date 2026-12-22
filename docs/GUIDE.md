@@ -501,7 +501,8 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 ## Créer un serveur de mini-jeux
 
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
-jeux inclus : **TNT Run** et **Spleef**, de 2 à 20 joueurs. MineControl choisit
+jeux inclus : **TNT Run** et **Spleef**, de 2 à 20 joueurs, et le **Jump**,
+jouable dès 1 joueur. MineControl choisit
 la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
@@ -509,7 +510,14 @@ l'EULA.
 Au premier démarrage, le hub et les arènes se dessinent en une dizaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
 portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
-joueurs sont prêts et renvoie tout le monde au hub à la fin.
+joueurs sont prêts (un seul pour le Jump) et renvoie tout le monde au hub à la
+fin.
+
+Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le
+parcours a quatre étapes, marquées par un torii : une chute ramène à la dernière
+étape atteinte. La course s'arrête quand tout le monde est arrivé, ou après
+6 minutes. Le serveur garde le meilleur temps de chacun et affiche le record du
+parcours au départ.
 
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
@@ -528,7 +536,8 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
-  chaque joueur encore en jeu gagne 1 point.
+  chaque joueur encore en jeu gagne 1 point. Au Jump, ceux qui ne sont pas
+  arrivés n'ont pas de point.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 
@@ -536,7 +545,8 @@ Gardez MineControl ouvert pendant la soirée : il lit les résultats dans la
 console et ne compte pas les manches jouées sans lui.
 
 Si l'onglet propose une **mise à jour des mini-jeux**, arrêtez le serveur puis
-cliquez sur « Mettre à jour ». Le monde et les scores sont gardés. Les réglages
+cliquez sur « Mettre à jour ». Le monde et les scores sont gardés. Si la carte a
+changé, le hub et les arènes sont redessinés au démarrage suivant. Les réglages
 des plugins de mini-jeux reviennent à ceux de MineControl ; les anciens fichiers
 restent dans le dossier `minigames-previous` du serveur.
 

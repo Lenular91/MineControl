@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have a third game, the Jump: a timed climb around a mountain
+  up to a pagoda, playable alone or in a race. Falling brings the player back to
+  the last of four stages. The server keeps everyone's best time and shows the
+  record at the start. Existing servers get it with « Mettre à jour » once stopped;
+  the lobby and arenas are then drawn again at the next start.
+  See [ADR 0055](docs/adr/0055-jump.md).
 - « Soirée » tab on minigames servers: send everyone to the next game, call
   everyone back to the lobby, follow who plays or watches, and keep the evening's
   scores, which can be shown in the chat (migration `0027`). Servers created

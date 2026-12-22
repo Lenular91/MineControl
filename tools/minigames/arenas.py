@@ -172,4 +172,27 @@ GAMES = [
         peak=18,
         rules=["Casse la neige sous les autres avec ta pelle.", "Le dernier qui n'est pas tombé gagne !"],
     ),
+    dict(
+        id="jump",
+        arena="Jump",
+        name="Jump",
+        color="green",
+        hexa="#9be37a",
+        game="course",  # a race: first to the top (jump.py), playable alone
+        least=1,
+        minutes=6,
+        x=700,
+        half=70,
+        layers=[],
+        icon="feather",
+        glass="lime_stained_glass",
+        floor="lime_concrete",
+        map="Ascension",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Grimpe jusqu'à la pagode, d'étape en étape.",
+            "Une chute te ramène à la dernière étape : le premier en haut gagne !",
+        ],
+    ),
 ]

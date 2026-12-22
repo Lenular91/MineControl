@@ -306,10 +306,16 @@
   - [x] Onglets « Survie » et « Mini-jeux » à la création
   - [x] Hub, TNT Run et Spleef installés et dessinés automatiquement
   - [ ] Valider l'affichage et les deux jeux avec plusieurs joueurs
-  - [ ] Jump, Build Battle, Murder et autres jeux
+  - [x] Jump (phase 47)
+  - [ ] Build Battle, Murder et autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
   - [x] Scores de la soirée, manches jouées, classement dans le chat
   - [x] Mise à jour d'un serveur de mini-jeux déjà créé
   - [ ] Valider une soirée complète avec plusieurs joueurs
+- [ ] **Phase 47 - Jump** (branche `phase-47/jump`) ([ADR 0055](adr/0055-jump.md))
+  - [x] Parcours chronométré dans le style du hub, étapes et retour après une chute
+  - [x] Chaque saut vérifié à la construction, puis parcours grimpé par un robot sur un vrai serveur
+  - [x] Classement de la course dans les scores de la soirée
+  - [ ] Valider la difficulté et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

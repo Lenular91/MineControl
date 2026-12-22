@@ -29,7 +29,8 @@ imiter.
 
 - Victoire 3 points, deuxième 2, troisième 1. Le dernier n'a rien : à deux
   joueurs, seul le vainqueur marque.
-- Temps écoulé : 1 point pour chaque joueur encore en jeu.
+- Temps écoulé : 1 point pour chaque joueur encore en jeu. Une course suit
+  d'autres règles ([ADR 0055](0055-jump.md)).
 - Une manche sans vainqueur (rappel, arrêt du serveur) n'est pas gardée.
 
 Chaque manche est une ligne de `minigame_rounds` (migration `0027`). « Nouvelle

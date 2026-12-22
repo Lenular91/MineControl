@@ -80,7 +80,8 @@ def _minigames(client: TestClient, **overrides: Any) -> Any:
 def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
-    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef"]
+    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef", "jump"]
+    assert [game["min_players"] for game in body["games"]] == [2, 2, 1]
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
 

@@ -112,6 +112,10 @@ ICONS = {
     "coeur": "......... .rr...rr. rwrr.rrrr rwrrrrrrr rrrrrrrrr .rrrrrRR. ..rrrRR.. ...rRR... ....R....",
     "horloge": "..yyyyy.. .ywwwwwy. ywwwkwwwy ywwwkwwwy ywwwkkkwy ywwwwwwwy ywwwwwwwy .ywwwwwy. ..yyyyy..",
     "sablier": "nnnnnnnnn .l.....l. .lyyyyyl. ..lyyyl.. ...lyl... ..l.y.l.. .l..y..l. .lyyyyyl. nnnnnnnnn",
+    "torii": "rrrrrrrrr RRRRRRRRR ..r...r.. .rrrrrrr. ..R...R.. ..r...r.. ..r...r.. ..r...r.. .kk...kk.",
+    # ready for the next games: a published pack is never changed
+    "pinceau": ".......nn ......nnn .....nnn. ....nnn.. ...gnn... ..ppg.... .pppp.... .ppp..... pp.......",
+    "dague": ".......lw ......lwl .....lwl. ....lwl.. .y.lwl... .yywl.... ..yy..... .nnyy.... nn.......",
     "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
 }
 NEG, GAP = "\uf801", "\uf802"

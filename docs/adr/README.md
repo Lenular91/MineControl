@@ -60,3 +60,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0052](0052-chargement-bases-fk.md) | Chargement des bases avant une partie FK | Implémentée sur la branche de phase 44 |
 | [0053](0053-mini-jeux.md) | Serveur de mini-jeux | Implémentée sur la branche de phase 45 |
 | [0054](0054-panneau-soiree.md) | Panneau de soirée des mini-jeux | Implémentée sur la branche de phase 46 |
+| [0055](0055-jump.md) | Jump : course chronométrée des mini-jeux | Implémentée sur la branche de phase 47 |
