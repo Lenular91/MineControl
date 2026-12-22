@@ -7,6 +7,7 @@ export * from "./queries/fallenKingdom";
 export * from "./queries/files";
 export * from "./queries/friends";
 export * from "./queries/java";
+export * from "./queries/minigames";
 export * from "./queries/modpacks";
 export * from "./queries/monitoring";
 export * from "./queries/overview";

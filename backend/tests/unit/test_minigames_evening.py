@@ -1,0 +1,439 @@
+"""The evening panel of a minigames server: console tracker, points, scores and
+orders sent to the game (ADR 0054)."""
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+
+from minecontrol.db.database import Database
+from minecontrol.db.models import (
+    Difficulty,
+    GameMode,
+    InstallState,
+    MinigameRound,
+    Server,
+    ServerSoftware,
+)
+from minecontrol.services.errors import ConflictError
+from minecontrol.services.lifecycle import ServerStatus, StatusView
+from minecontrol.services.minigames import DATAPACK, minigames_bundle
+from minecontrol.services.minigames_evening import MinigamesEvening
+from minecontrol.services.minigames_tracker import (
+    GamePhase,
+    MinigamesTracker,
+    RoundResult,
+    score,
+)
+
+GAMES = ("tnt_run", "spleef")
+SID = "a" * 32
+
+
+class Console:
+    """What a real server prints, line by line."""
+
+    def __init__(self, server_id: str = SID, tracker: MinigamesTracker | None = None) -> None:
+        self.now = 0.0
+        self.rounds: list[tuple[str, str, list[RoundResult]]] = []
+        self.tracker = tracker or MinigamesTracker(GAMES, clock=lambda: self.now)
+        if tracker is None:
+            self.tracker.on_round = lambda sid, game, results: self.rounds.append(
+                (sid, game, results)
+            )
+        self.server_id = server_id
+        self.tracker.begin(server_id)
+
+    def say(self, *messages: str) -> None:
+        for message in messages:
+            self.tracker.line(self.server_id, f"[17:28:04] [Server thread/INFO]: {message}")
+
+    def phase(self, game: str, number: int) -> None:
+        self.say(f"Running function minijeux:phase/{game}_{number}")
+
+    def place(self, number: int, *names: str) -> None:
+        self.say(*(f"{name} has {number} [mj_lieu]" for name in names))
+
+    def rank(self, name: str, number: int) -> None:
+        self.say(f"{name} has {number} [mj_rang]")
+
+    def play(self, *names: str, game: str = "spleef") -> None:
+        """``names`` start a round together."""
+        self.place(GAMES.index(game) + 1, *names)
+        self.phase(game, 1)
+        self.phase(game, 2)
+
+
+def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
+    return [RoundResult(*row) for row in rows]
+
+
+# --------------------------------------------------------------------------- points
+
+
+@pytest.mark.parametrize(
+    ("ranks", "expected"),
+    [
+        ({"Bob": 2, "Ana": 1}, _results(("Ana", 1, 3), ("Bob", 2, 0))),
+        (
+            {"Cyd": 3, "Bob": 2, "Ana": 1},
+            _results(("Ana", 1, 3), ("Bob", 2, 2), ("Cyd", 3, 0)),
+        ),
+        (
+            {"Dan": 4, "Cyd": 3, "Bob": 2, "Ana": 1},
+            _results(("Ana", 1, 3), ("Bob", 2, 2), ("Cyd", 3, 1), ("Dan", 4, 0)),
+        ),
+        # Time is up: whoever is still in shares the first place, one point each.
+        (
+            {"Cyd": 3, "Bob": 100, "Ana": 100},
+            _results(("Ana", 1, 1), ("Bob", 1, 1), ("Cyd", 3, 0)),
+        ),
+        ({"Ana": 1}, []),  # alone: nobody was beaten
+        ({"Cyd": 3}, []),  # cut short: no winner
+    ],
+)
+def test_points(ranks: dict[str, int], expected: list[RoundResult]) -> None:
+    assert score(ranks) == expected
+
+
+# --------------------------------------------------------------------------- tracker
+
+
+def test_a_round_as_the_server_prints_it() -> None:
+    console = Console()
+    console.play("Ana", "Bob", "Cyd")
+    console.rank("Cyd", 3)
+    console.place(102, "Cyd")
+    assert console.tracker.state(SID)["spleef"].phase is GamePhase.PLAYING
+    assert console.tracker.state(SID)["spleef"].players == ["Ana", "Bob"]
+    assert console.tracker.state(SID)["spleef"].watching == ["Cyd"]
+    console.phase("spleef", 3)
+    console.rank("Ana", 1)
+    console.rank("Bob", 2)  # the loser's line comes after the winner's
+    console.place(102, "Bob")
+    assert console.rounds == []
+    for name in ("Ana", "Bob", "Cyd"):
+        console.rank(name, 0)  # printed again when leaving
+        console.place(0, name)
+    assert console.rounds == [
+        (SID, "spleef", _results(("Ana", 1, 3), ("Bob", 2, 2), ("Cyd", 3, 0)))
+    ]
+    state = console.tracker.state(SID)["spleef"]
+    assert (state.phase, state.players, state.watching) == (GamePhase.WAITING, [], [])
+
+
+def test_whoever_fell_watches_the_end() -> None:
+    console = Console()
+    console.play("Ana", "Bob", "Cyd")
+    console.rank("Cyd", 3)  # out, still in the arena as a spectator
+    state = console.tracker.state(SID)["spleef"]
+    assert (state.players, state.watching) == (["Ana", "Bob"], ["Cyd"])
+    console.phase("spleef", 3)
+    console.rank("Ana", 1)
+    console.rank("Bob", 2)
+    state = console.tracker.state(SID)["spleef"]
+    assert (state.players, state.watching) == (["Ana"], ["Bob", "Cyd"])
+
+
+def test_a_player_leaving_during_the_round_is_ranked() -> None:
+    console = Console()
+    console.play("Ana", "Bob")
+    console.rank("Bob", 2)
+    console.place(0, "Bob")
+    console.phase("spleef", 3)
+    console.rank("Ana", 1)
+    console.rank("Ana", 0)
+    console.place(0, "Ana")
+    assert [result.name for result in console.rounds[0][2]] == ["Ana", "Bob"]
+
+
+def test_two_games_at_once_do_not_mix() -> None:
+    console = Console()
+    console.play("Ana", "Bob", game="tnt_run")
+    console.play("Cyd", "Dan", game="spleef")
+    console.rank("Bob", 2)
+    console.rank("Dan", 2)
+    console.phase("tnt_run", 3)
+    console.rank("Ana", 1)
+    console.place(0, "Bob", "Ana")
+    assert [(game, [r.name for r in results]) for _, game, results in console.rounds] == [
+        ("tnt_run", ["Ana", "Bob"])
+    ]
+    assert console.tracker.state(SID)["spleef"].phase is GamePhase.PLAYING
+
+
+def test_a_recalled_round_is_not_counted() -> None:
+    console = Console()
+    console.play("Ana", "Bob", "Cyd")
+    console.rank("Cyd", 3)
+    console.rank("Ana", 0)
+    console.place(0, "Ana", "Bob", "Cyd")
+    console.play("Ana", "Bob")
+    console.phase("spleef", 3)
+    console.rank("Ana", 1)
+    console.rank("Bob", 2)
+    console.tracker.end(SID)
+    assert [[r.name for r in results] for _, _, results in console.rounds] == [["Ana", "Bob"]]
+
+
+def test_the_next_round_closes_the_previous_one() -> None:
+    console = Console()
+    console.play("Ana", "Bob")
+    console.phase("spleef", 3)
+    console.rank("Ana", 1)
+    console.rank("Bob", 2)
+    console.phase("spleef", 1)
+    console.phase("spleef", 0)
+    assert len(console.rounds) == 1
+
+
+def test_the_end_of_a_round_expires() -> None:
+    console = Console()
+    console.play("Ana", "Bob")
+    console.phase("spleef", 3)
+    assert console.tracker.state(SID)["spleef"].phase is GamePhase.ENDED
+    console.now = 20
+    assert console.tracker.state(SID)["spleef"].phase is GamePhase.WAITING
+
+
+def test_players_cannot_forge_a_result() -> None:
+    console = Console()
+    console.play("Ana", "Bob")
+    console.say(
+        "<Eve> Running function minijeux:phase/spleef_3",
+        "[Not Secure] <Eve> Eve has 1 [mj_rang]",
+        "<Eve> x]: Eve has 1 [mj_rang]",
+        "* Eve has 1 [mj_rang]",
+        "Eve has 1 [mj_rang] ",
+        "[Eve] Ana has 0 [mj_lieu]",
+    )
+    state = console.tracker.state(SID)["spleef"]
+    assert (state.phase, state.players) == (GamePhase.PLAYING, ["Ana", "Bob"])
+    console.tracker.end(SID)
+    assert console.rounds == []
+
+
+def test_a_new_run_forgets_the_old_one() -> None:
+    console = Console()
+    console.play("Ana", "Bob")
+    console.tracker.end(SID)
+    console.tracker.begin(SID)
+    assert console.tracker.state(SID)["spleef"].players == []
+
+
+# --------------------------------------------------------------------------- service and API
+
+
+class FakeLifecycle:
+    def __init__(self, evening: "Evening") -> None:
+        self.evening = evening
+
+    def status(self, server_id: str) -> StatusView:
+        return StatusView(self.evening.status, None)
+
+    def send_internal(self, server_id: str, command: str) -> None:
+        if self.evening.status is not ServerStatus.RUNNING:
+            raise ConflictError("server_not_running", "Not running.")
+        self.evening.sent.append(command)
+
+
+class Evening:
+    def __init__(self, client: TestClient) -> None:
+        app: Any = client.app
+        self.client = client
+        self.database: Database = app.state.database
+        self.servers_dir = app.state.layout.servers_dir
+        self.status = ServerStatus.RUNNING
+        self.online: list[str] | None = ["Ana", "Bob"]
+        self.sent: list[str] = []
+        self.tracker = MinigamesTracker(GAMES)
+        self.now = datetime(2026, 12, 22, 20, 0, tzinfo=UTC)
+        app.state.minigames_evening = MinigamesEvening(
+            self.database,
+            app.state.layout,
+            lambda _session: FakeLifecycle(self),  # type: ignore[arg-type, return-value]
+            self.tracker,
+            lambda _server_id: self.online,
+            now=lambda: self.now,
+        )
+
+    def server(self, *, minigames: bool = True, functions: bool = True) -> str:
+        with self.database.session() as session:
+            server = Server(
+                name="Soirée",
+                software=ServerSoftware.PAPER,
+                minecraft_version="26.1.2",
+                java_major=25,
+                memory_min_mb=1024,
+                memory_max_mb=2048,
+                port=25565,
+                max_players=20,
+                gamemode=GameMode.ADVENTURE,
+                difficulty=Difficulty.PEACEFUL,
+                minigames=minigames,
+                install_state=InstallState.INSTALLED,
+            )
+            session.add(server)
+            session.commit()
+            server_id = server.id
+        pack = self.servers_dir / server_id / DATAPACK
+        pack.mkdir(parents=True)
+        if functions:
+            folder = pack / "data/minijeux/function/soiree"
+            folder.mkdir(parents=True)
+            for name in (*(f"aller_{game}" for game in GAMES), "rappel"):
+                (folder / f"{name}.mcfunction").write_text("say\n", encoding="utf-8")
+            revision = minigames_bundle().revision
+            (pack / "minecontrol.json").write_text(
+                json.dumps({"revision": revision}), encoding="utf-8"
+            )
+        return server_id
+
+    def round(self, server_id: str, *names: str, game: str = "spleef") -> None:
+        """``names`` in their order of arrival."""
+        console = Console(server_id, self.tracker)
+        console.play(*names, game=game)
+        for number, name in reversed(list(enumerate(names, 1))):
+            if number == 1:
+                console.phase(game, 3)
+            console.rank(name, number)
+        console.place(0, *names)
+
+    def get(self, server_id: str) -> dict[str, Any]:
+        response = self.client.get(_url(server_id))
+        assert response.status_code == 200, response.text
+        body: dict[str, Any] = response.json()
+        return body
+
+    def post(self, server_id: str, path: str, **body: Any) -> httpx2.Response:
+        return self.client.post(_url(server_id, path), json=body or None)
+
+
+def _url(server_id: str, path: str = "") -> str:
+    return f"/api/v1/servers/{server_id}/minigames{path}"
+
+
+def _refusal(response: httpx2.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
+
+
+@pytest.fixture
+def evening(client: TestClient) -> Evening:
+    return Evening(client)
+
+
+def test_only_for_minigames_servers(evening: Evening) -> None:
+    server_id = evening.server(minigames=False)
+    assert _refusal(evening.client.get(_url(server_id))) == (404, "not_minigames")
+    assert _refusal(evening.post(server_id, "/send", game="spleef")) == (404, "not_minigames")
+    assert _refusal(evening.client.get(_url("0" * 32))) == (404, "server_not_found")
+
+
+def test_the_scores_add_up_and_survive_a_restart(evening: Evening) -> None:
+    server_id = evening.server()
+    assert evening.get(server_id)["standings"] == []
+
+    evening.round(server_id, "Ana", "Bob", "Cyd")
+    evening.round(server_id, "Bob", "Ana", game="tnt_run")
+
+    body = evening.get(server_id)
+    rows = [(r["place"], r["name"], r["points"], r["wins"], r["played"]) for r in body["standings"]]
+    assert rows == [(1, "Bob", 5, 1, 2), (2, "Ana", 3, 1, 2), (3, "Cyd", 0, 0, 1)]
+    assert [entry["game"] for entry in body["rounds"]] == ["tnt_run", "spleef"]  # newest first
+    assert body["rounds"][0]["results"][0] == {"name": "Bob", "place": 1, "points": 3}
+
+
+def test_equal_scores_share_a_place(evening: Evening) -> None:
+    server_id = evening.server()
+    evening.round(server_id, "Ana", "Bob")
+    evening.round(server_id, "Bob", "Ana")
+    standings = evening.get(server_id)["standings"]
+    assert [(row["place"], row["name"]) for row in standings] == [(1, "Ana"), (1, "Bob")]
+
+
+def test_a_new_evening_starts_from_zero_and_deletes_nothing(evening: Evening) -> None:
+    server_id = evening.server()
+    evening.round(server_id, "Ana", "Bob")
+    evening.now = datetime(2026, 12, 29, 20, 0, tzinfo=UTC)
+    response = evening.post(server_id, "/evenings")
+    assert response.status_code == 200, response.text
+    assert (response.json()["standings"], response.json()["rounds"]) == ([], [])
+    evening.round(server_id, "Bob", "Ana")
+    assert [row["name"] for row in evening.get(server_id)["standings"]] == ["Bob", "Ana"]
+    with evening.database.session() as session:
+        assert session.query(MinigameRound).count() == 2
+
+
+def test_send_everyone_to_a_game(evening: Evening) -> None:
+    server_id = evening.server()
+    response = evening.post(server_id, "/send", game="spleef")
+    assert response.status_code == 204, response.text
+    assert evening.sent == ["function minijeux:soiree/aller_spleef"]
+
+
+def test_what_send_refuses(evening: Evening) -> None:
+    server_id = evening.server()
+    assert _refusal(evening.post(server_id, "/send", game="op Eve")) == (422, "unknown_minigame")
+    evening.online = []
+    assert _refusal(evening.post(server_id, "/send", game="spleef")) == (409, "nobody_online")
+    evening.online = ["Ana", "Bob"]
+    Console(server_id, evening.tracker).play("Ana", "Bob")
+    assert _refusal(evening.post(server_id, "/send", game="tnt_run")) == (409, "minigame_running")
+    evening.status = ServerStatus.STOPPED
+    assert _refusal(evening.post(server_id, "/send", game="spleef")) == (409, "server_not_running")
+    assert evening.sent == []
+
+
+def test_an_older_server_must_be_updated_first(evening: Evening) -> None:
+    server_id = evening.server(functions=False)
+    body = evening.get(server_id)
+    assert body["update_available"] is True
+    assert [game["ready"] for game in body["games"]] == [False, False]
+    for path, payload in (("/send", {"game": "spleef"}), ("/recall", {})):
+        assert _refusal(evening.post(server_id, path, **payload)) == (
+            409,
+            "minigames_update_needed",
+        )
+
+
+def test_recall(evening: Evening) -> None:
+    server_id = evening.server()
+    assert evening.post(server_id, "/recall").status_code == 204
+    assert evening.sent == ["function minijeux:soiree/rappel"]
+
+
+def test_the_ranking_is_announced_in_the_chat(evening: Evening) -> None:
+    server_id = evening.server()
+    assert _refusal(evening.post(server_id, "/announce")) == (409, "no_scores")
+    evening.round(server_id, "Ana", "Bob")
+    assert evening.post(server_id, "/announce").status_code == 204
+    assert all(command.startswith("minecraft:tellraw @a ") for command in evening.sent)
+    text = json.dumps(
+        [json.loads(command.split(" ", 2)[2]) for command in evening.sent], ensure_ascii=False
+    )
+    assert "Ana" in text and "3 points" in text and "Bob" in text
+
+
+def test_live_state(evening: Evening) -> None:
+    server_id = evening.server()
+    Console(server_id, evening.tracker).play("Ana", "Bob")
+    body = evening.get(server_id)
+    assert body["update_available"] is False
+    game = next(game for game in body["games"] if game["id"] == "spleef")
+    assert (game["name"], game["phase"], game["players"]) == ("Spleef", "playing", ["Ana", "Bob"])
+    assert body["online"] == ["Ana", "Bob"]
+
+
+def test_a_disconnected_player_is_no_longer_in_a_game(evening: Evening) -> None:
+    server_id = evening.server()
+    Console(server_id, evening.tracker).place(2, "Ana", "Bob")
+    evening.online = ["Ana"]
+    game = next(g for g in evening.get(server_id)["games"] if g["id"] == "spleef")
+    assert game["players"] == ["Ana"]
+
+
+def test_a_deleted_server_does_not_break_the_console(evening: Evening) -> None:
+    evening.round("f" * 32, "Ana", "Bob")  # nothing raised in the console's thread

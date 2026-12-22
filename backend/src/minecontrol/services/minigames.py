@@ -24,19 +24,27 @@ import yaml
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.downloads import rename_with_retry
-from minecontrol.services.errors import RuleViolationError, UnavailableError
+from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
+from minecontrol.services.file_browser import locate
 from minecontrol.services.performance_mods import (
     PerformanceMod,
     PerformanceResult,
     install_addons,
 )
 from minecontrol.services.plugin_catalog import PluginCatalog
-from minecontrol.services.server_properties import update_properties
+from minecontrol.services.server_properties import (
+    PROPERTIES_FILE,
+    read_properties,
+    update_properties,
+)
 
 BUNDLE = Path(__file__).resolve().parents[1] / "assets" / "minigames.zip"
 DATAPACK = "world/datapacks/minecontrol-minijeux"
 _PAPER = frozenset({ServerSoftware.PAPER})
 _FILES = "files/"
+_STAGING = ".minigames.part"
+PREVIOUS = "minigames-previous"  # what the last update replaced
+_KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe changed since
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +69,7 @@ class SettingsPatch:
 
 @dataclass(frozen=True, slots=True)
 class MinigamesBundle:
+    revision: int  # raised with every change of the files
     minecraft_version: str
     plugins: tuple[PerformanceMod, ...]
     games: tuple[Minigame, ...]
@@ -74,6 +83,7 @@ def minigames_bundle() -> MinigamesBundle:
     with zipfile.ZipFile(BUNDLE) as archive:
         raw = json.loads(archive.read("manifest.json"))
     return MinigamesBundle(
+        revision=raw["revision"],
         minecraft_version=raw["minecraft_version"],
         plugins=tuple(
             PerformanceMod(item["project_id"], item["name"], _PAPER, version_id=item["version_id"])
@@ -182,22 +192,123 @@ def patch_settings(settings: dict[str, Any], patch: SettingsPatch) -> dict[str, 
     return settings
 
 
+def _extract(archive: zipfile.ZipFile, name: str, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(archive.read(_FILES + name))
+
+
+def _bundle_files(archive: zipfile.ZipFile) -> list[str]:
+    return [
+        entry.filename.removeprefix(_FILES)
+        for entry in archive.infolist()
+        if not entry.is_dir() and entry.filename.startswith(_FILES)
+    ]
+
+
 def _write_files(directory: Path) -> None:
     """The bundle's own files; the data pack last and at once: it marks the end."""
-    staging = directory / ".minigames.part"
+    staging = directory / _STAGING
     shutil.rmtree(staging, ignore_errors=True)
     try:
         with zipfile.ZipFile(BUNDLE) as archive:
-            for entry in archive.infolist():
-                if entry.is_dir() or not entry.filename.startswith(_FILES):
-                    continue
-                name = entry.filename.removeprefix(_FILES)
+            for name in _bundle_files(archive):
                 root = staging if name.startswith(DATAPACK) else directory
-                target = root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(archive.read(entry))
+                _extract(archive, name, root / name)
         final = directory / DATAPACK
         final.parent.mkdir(parents=True, exist_ok=True)
         rename_with_retry(staging / DATAPACK, final)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------- update (ADR 0054)
+
+
+def _datapack_path(directory: Path) -> str:
+    """In the world the server uses, which may be a copy under another name."""
+    world = read_properties(directory / PROPERTIES_FILE).get("level-name") or "world"
+    return f"{world}/{DATAPACK.partition('/')[2]}"
+
+
+def current_datapack(directory: Path) -> Path:
+    return directory / _datapack_path(directory)
+
+
+def installed_revision(datapack: Path) -> int:
+    """Of the files on the server. The first ones did not say it: 1."""
+    try:
+        return int(json.loads((datapack / "minecontrol.json").read_text("utf-8"))["revision"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1
+
+
+def update_minigames(directory: Path, jars: dict[str, str]) -> None:
+    """This version's data pack and settings, on a stopped server.
+
+    ``jars`` gives the file name of each plugin MineControl installed. Everything
+    is prepared aside, then put in place, the data pack last. What is replaced
+    goes to ``minigames-previous``, and comes back if a file cannot be changed.
+    """
+    bundle = minigames_bundle()
+    pack = _datapack_path(directory)
+    staging = directory / _STAGING
+    shutil.rmtree(staging, ignore_errors=True)
+    try:
+        staging.mkdir()
+        _write_settings(staging, bundle, _installed_jars(directory, bundle, jars))
+        with zipfile.ZipFile(BUNDLE) as archive:
+            for name in _bundle_files(archive):
+                if name not in _KEPT_ON_UPDATE:
+                    _extract(archive, name, staging / name.replace(DATAPACK, pack, 1))
+        shutil.copy2(directory / PROPERTIES_FILE, staging / PROPERTIES_FILE)
+        display = {k: v for k, v in bundle.properties.items() if "resource-pack" in k}
+        update_properties(staging, display)
+        files = [
+            path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file()
+        ]
+        names = [name for name in files if not name.startswith(f"{pack}/")]
+        _swap(directory, staging, [*sorted(names), pack])
+    except OSError as exc:
+        raise ConflictError(
+            "server_files_in_use", "A file of this server is used by another program."
+        ) from exc
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _installed_jars(
+    directory: Path, bundle: MinigamesBundle, jars: dict[str, str]
+) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    for plugin in bundle.plugins:
+        name = jars.get(plugin.project_id)
+        path = None if name is None else locate(directory, f"plugins/{name}")
+        if path is None or not path.is_file():
+            raise ConflictError(
+                "minigames_plugin_missing", f"{plugin.name} is missing or disabled on this server."
+            )
+        found[plugin.project_id] = path
+    return found
+
+
+def _swap(directory: Path, staging: Path, names: list[str]) -> None:
+    """Each name (a file, or the data pack's folder) from ``staging`` to the server."""
+    targets = {name: locate(directory, name) for name in names}  # refuses links
+    previous = locate(directory, PREVIOUS)
+    if previous.exists():
+        shutil.rmtree(previous)
+    moved: list[tuple[Path, Path]] = []  # source, target: undone in reverse
+    try:
+        for name, target in targets.items():
+            if target.exists():
+                kept = previous / name
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                rename_with_retry(target, kept)
+                moved.append((target, kept))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            rename_with_retry(staging / name, target)
+            moved.append((staging / name, target))
+    except BaseException:
+        for source, target in reversed(moved):
+            rename_with_retry(target, source)
+        raise

@@ -515,8 +515,30 @@ joueurs sont prêts et renvoie tout le monde au hub à la fin.
 les icônes de l'affichage. Il est nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
-remplacer par un monde qui ne les contient pas. Les scores ne sont pas encore
-enregistrés.
+remplacer par un monde qui ne les contient pas.
+
+### Mener une soirée
+
+Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
+
+- **Envoyer tout le monde** annonce le jeu à l'écran puis y emmène tous les
+  joueurs, même ceux qui attendaient ou regardaient ailleurs. Le bouton est
+  bloqué pendant une manche.
+- **Rappeler tout le monde au hub** arrête la manche en cours après
+  confirmation. Elle ne compte pas dans les scores.
+- **Classement de la soirée** : 3 points pour une victoire, 2 pour le
+  deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
+  chaque joueur encore en jeu gagne 1 point.
+- **Afficher dans le chat** montre les cinq premiers aux joueurs.
+- **Nouvelle soirée** remet le classement à zéro.
+
+Gardez MineControl ouvert pendant la soirée : il lit les résultats dans la
+console et ne compte pas les manches jouées sans lui.
+
+Si l'onglet propose une **mise à jour des mini-jeux**, arrêtez le serveur puis
+cliquez sur « Mettre à jour ». Le monde et les scores sont gardés. Les réglages
+des plugins de mini-jeux reviennent à ceux de MineControl ; les anciens fichiers
+restent dans le dossier `minigames-previous` du serveur.
 
 ## Icône et message d'accueil
 

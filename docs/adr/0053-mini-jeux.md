@@ -53,6 +53,5 @@ monde qui ne le contient pas est refusé. Une copie du monde reste utilisable.
 ## Limites
 
 - Une seule version de Minecraft, à faire évoluer avec les plugins.
-- Une fois le serveur créé, une nouvelle version de la carte ou des réglages
-  ne lui est pas appliquée.
-- Les scores ne sont pas enregistrés et ne sont donc affichés nulle part.
+- Les scores et la mise à jour d'un serveur déjà créé sont décrits dans
+  l'[ADR 0054](0054-panneau-soiree.md).

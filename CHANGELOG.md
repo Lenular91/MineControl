@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- « Soirée » tab on minigames servers: send everyone to the next game, call
+  everyone back to the lobby, follow who plays or watches, and keep the evening's
+  scores, which can be shown in the chat (migration `0027`). Servers created
+  earlier get the new files with « Mettre à jour » once stopped.
+  See [ADR 0054](docs/adr/0054-panneau-soiree.md).
 - Server creation has two tabs, « Survie » and « Mini-jeux ». The second one
   creates a minigames server on Paper 26.1.2: a lobby named Hanami with portals, TNT Run
   and Spleef. The plugins come from Modrinth, and the lobby and arenas are drawn at
@@ -112,6 +117,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- A server stopped right after its launch could stay on « Arrêt… » for ever,
+  because Paper loses a stop order read on its first tick. The order is now
+  sent again until the server exits.
 - « Centrer » puts coloured welcome messages in the middle: it counted the
   colour codes as visible letters. Japanese characters and common symbols now
   have their real width in the preview.

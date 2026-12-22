@@ -56,6 +56,7 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 1  # MAP: raise it when the drawn map changes
+REVISION = 2  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -75,6 +76,17 @@ def arena(g):
     phase = lambda k: (
         "run-command{command=function %s:phase/%s_%d;source=console}" % (NS, g["id"], k)
     )  # tells the data pack
+    # « Bob has 2 [mj_rang] » in the console: MineControl keeps the scores of the evening
+    console = lambda c: "run-command{command=%s;source=console}" % c
+    rank = lambda how: [
+        console('function %s:soiree/%s_%s {nom:"%%player%%"}' % (NS, how, g["id"])),
+        console("scoreboard players get %player% mj_rang"),
+    ]
+    place = lambda n: [
+        console(f"scoreboard players set %player% mj_lieu {n}"),
+        console("scoreboard players get %player% mj_lieu"),
+    ]
+    number = GAMES.index(g) + 1  # where a player is: 0 the hub, 1.. a game, 101.. its balcony
     return {
         "name": g["arena"],
         "mode": "Spleef",
@@ -92,6 +104,7 @@ def arena(g):
                 "change-gamemode{gamemode=adventure}",
                 "flight{enabled=false}",
                 "teleport{location=waitroom}",
+                *place(number),
             ],
             # Watching happens on the balcony, in adventure mode, with the same way out as players
             "on-spectate": [
@@ -99,9 +112,11 @@ def arena(g):
                 "change-gamemode{gamemode=adventure}",
                 "teleport{location=spectator}",
                 "flight{enabled=false}",
+                *place(100 + number),
             ],
-            "on-leave": ["clear-effects", "restore{types=all}"],
+            "on-leave": [*rank("fin"), *place(0), "clear-effects", "restore{types=all}"],
             "on-death": [
+                *rank("fin"),
                 "clear-inventory",
                 "respawn",
                 "delay{ticks=1}",
@@ -144,7 +159,8 @@ def arena(g):
                 "next-phase": "victory",
                 "options": ["block-interact{enabled=true}"],
                 "events": {
-                    "on-start": ["change-gamemode{gamemode=survival}"]
+                    "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
+                    + ["change-gamemode{gamemode=survival}"]
                     + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
                     + [phase(2)]
                 },
@@ -158,6 +174,7 @@ def arena(g):
                     "on-start": [phase(3)],
                     "on-complete": ["leave"],
                     "on-victory": [
+                        *rank("gagne"),
                         "send-message{message=<green><bold>Bravo, tu as gagné !</bold></green>}",
                         "play-sound{sound=entity.player.levelup;pitch=1;volume=1}",
                     ],
@@ -166,6 +183,7 @@ def arena(g):
                         "play-sound{sound=block.anvil.place;pitch=0;volume=1}",
                     ],
                     "on-draw": [
+                        *rank("egal"),
                         "send-message{message=<yellow>Égalité !</yellow>}",
                         "play-sound{sound=block.beacon.deactivate;pitch=0;volume=1}",
                     ],
@@ -871,7 +889,66 @@ charge = [
     "scoreboard objectives add mj_clic dummy",
     "scoreboard objectives add mj_retour dummy",
     "scoreboard objectives add mj_n dummy",
+    "scoreboard objectives add mj_rang dummy",
+    "scoreboard objectives add mj_lieu dummy",
+    # Operators would read every order MineControl gives; the console still shows them
+    *(f"execute in {d} run gamerule send_command_feedback false" for d in ("minecraft:overworld", DIM)),
 ]
+# The evening, led from MineControl: send everyone to a game, call everyone back, places of a game.
+ANY = "".join(f",tag=!mj_{g['id']}" for g in GAMES)
+leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
+shout = lambda who, small, big, col: [
+    f"title {who} times 5 45 10",
+    f"title {who} subtitle " + SNBT({"text": big, "color": col, "bold": True}),
+    f"title {who} title " + SNBT({"text": SC(small), "color": "white"}),
+    f"execute as {who} at @s run playsound block.note_block.chime master @s ~ ~ ~ 1 1.2",
+]
+for g in GAMES:
+    i = g["id"]
+    alive = f"@a[tag=mj_vivant_{i}]"
+    W(
+        fn / f"soiree/fin_{i}.mcfunction",  # out of the game: as many players were left, winner included
+        "$scoreboard players set $(nom) mj_rang 0\n"
+        f"execute store result score #reste mj_n if entity {alive}\n"
+        f"scoreboard players operation #reste mj_n += #{i}_g mj_n\n"
+        f"$execute if score #{i}_x mj_n matches 0 if entity @a[name=$(nom),tag=mj_vivant_{i}]"
+        " run scoreboard players operation $(nom) mj_rang = #reste mj_n\n"
+        f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
+    )
+    for how, value in (("gagne", 1), ("egal", 100)):  # 100: still in when the time was up
+        W(
+            fn / f"soiree/{how}_{i}.mcfunction",
+            "$scoreboard players set $(nom) mj_rang 0\n"
+            f"$execute if score #{i}_x mj_n matches 0 if entity @a[name=$(nom),tag=mj_vivant_{i}]"
+            f" run scoreboard players set $(nom) mj_rang {value}\n"
+            f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n"
+            + (f"scoreboard players set #{i}_g mj_n 1\n" if value == 1 else ""),
+        )
+    others = [o["id"] for o in GAMES if o is not g]
+    free = "".join(f",tag=!mj_vivant_{o['id']}" for o in GAMES)
+    W(
+        fn / f"soiree/aller_{i}.mcfunction",
+        "\n".join(
+            shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
+            + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
+            + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
+        )
+        + "\n",
+    )
+    W(
+        fn / f"soiree/entrer_{i}.mcfunction",
+        f'execute as @a[{ANY[1:]}] at @s run function {NS}:menu {{menu:"mj_entrer_{i}"}}\n',
+    )
+W(
+    fn / "soiree/rappel.mcfunction",  # nobody scores in a game cut short
+    "\n".join(
+        [f"scoreboard players set #{g['id']}_x mj_n 1" for g in GAMES]
+        + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
+        + shout("@a", "retour au hub", NAME, "#ff9ecf")
+        + [f"execute as @a[tag=mj_{g['id']}] at @s run {leave}" for g in GAMES]
+    )
+    + "\n",
+)
 # Pills at the top of the screen (hud.py): line 1 says where you are, line 2 is live. No side board.
 import hud
 from hud import pill, raw, row, seg
@@ -895,8 +972,10 @@ LOOK = [
     f"data modify storage {ST} z set value " + SNBT([hud.join(f"{i:02d}") for i in range(100)]),
 ]
 charge += [
-    f"execute unless score #carte mj_n matches {MAP} run schedule function {NS}:construire 40t"
-]  # first start: draw the map
+    f"execute unless score #carte mj_n matches {MAP} run schedule function {NS}:construire 40t",
+    f"execute if score #carte mj_n matches {MAP} unless score #revision mj_n matches {REVISION} run schedule function {NS}:deco 200t",
+    f"scoreboard players set #revision mj_n {REVISION}",
+]  # first start: draw the map; after an update: its signs and characters
 charge += [
     f"bossbar remove {NS}:{k}" for k in ("hub", *[g["id"] for g in GAMES])
 ]  # bars of the older versions
@@ -937,8 +1016,14 @@ for g in GAMES:
         W(
             fn / f"phase/{i}_{k}.mcfunction",
             f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
-            + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else ""),
+            + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else "")
+            + (
+                f"scoreboard players set #{i}_g mj_n 0\nscoreboard players set #{i}_x mj_n 0\ntag @a remove mj_vivant_{i}\n"
+                if k == 1
+                else ""
+            ),
         )
+    sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},gamemode=survival]",
@@ -1030,6 +1115,7 @@ W(fn / "charge.mcfunction", "\n".join(charge) + "\n")
 W(fn / "seconde.mcfunction", "\n".join(sec) + "\n")
 W(pack / "data/minecraft/tags/function/load.json", J({"values": [f"{NS}:charge"]}))
 W(fn / "tick.mcfunction", "\n".join(tick) + "\n")
+W(pack / "minecontrol.json", J({"revision": REVISION}))
 W(pack / "data/minecraft/tags/function/tick.json", J({"values": [f"{NS}:tick"]}))
 
 # ---------------------------------------------------------------- hub plugin: compass, menu, board
@@ -1237,21 +1323,24 @@ for g in GAMES:
         z / f"inventories/mj_{g['id']}.yml",
         D({"size": 45, "name": f"<{X}><b>{SC(g['name'])}</b>", "items": it}),
     )
-# Runs "leave" as the player: the requirement always fails, so no window opens
-W(
-    z / "inventories/mj_quitter.yml",
-    D(
-        {
-            "size": 9,
-            "name": " ",
-            "open-requirement": {
-                "requirements": [{"type": "permission", "permission": "minijeux.jamais"}],
-                "deny": [{"type": "player_command", "commands": [f"{GAMES[0]['arena'].lower()} leave"]}],
-            },
-            "items": {},
-        }
-    ),
-)
+# Runs a command as the player: the requirement always fails, so no window opens
+for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [
+    (f"entrer_{g['id']}", f"{g['arena'].lower()} join") for g in GAMES
+]:
+    W(
+        z / f"inventories/mj_{name}.yml",
+        D(
+            {
+                "size": 9,
+                "name": " ",
+                "open-requirement": {
+                    "requirements": [{"type": "permission", "permission": "minijeux.jamais"}],
+                    "deny": [{"type": "player_command", "commands": [command]}],
+                },
+                "items": {},
+            }
+        ),
+    )
 print("commandes", stats, "morceaux", len(parts))
 W(S / "spigot.yml", "advancements:\n  disabled:\n  - minecraft\n")  # no recipe popups; ours (minijeux:*) stay
 
@@ -1284,6 +1373,7 @@ PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
 shutil.move(raw_pack, PACKS / name)
 manifest = {
+    "revision": REVISION,
     "minecraft_version": GAME_VERSION,
     "plugins": [{"name": n, "project_id": p, "version_id": v} for n, (p, v) in PLUGINS.items()],
     "games": [

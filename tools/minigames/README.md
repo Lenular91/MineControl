@@ -11,5 +11,7 @@ Run from the repository root, with a folder holding the four plugin jars
 
     backend/.venv/Scripts/python tools/minigames/build.py <folder>
 
-Raise `MAP` in `build.py` when the drawn map changes. Keep the published
+Raise `REVISION` in `build.py` with every change: MineControl then offers the
+update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).
+Raise `MAP` too when the drawn map changes. Keep the published
 resource packs: existing servers still point to them.
