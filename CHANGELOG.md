@@ -10,8 +10,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 ### Added
 
 - Server creation has two tabs, « Survie » and « Mini-jeux ». The second one
-  creates a minigames server on Paper 26.1.2: a lobby with portals, TNT Run and
-  Spleef. The plugins come from Modrinth, and the lobby and arenas are drawn at
+  creates a minigames server on Paper 26.1.2: a lobby named Hanami with portals, TNT Run
+  and Spleef. The plugins come from Modrinth, and the lobby and arenas are drawn at
   the first start. Players download a small resource pack from this repository
   (migration `0026`). See [ADR 0053](docs/adr/0053-mini-jeux.md).
 - Launching a Fallen Kingdom game first loads the terrain around each base,

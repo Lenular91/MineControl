@@ -54,6 +54,7 @@ DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
+NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 1  # MAP: raise it when the drawn map changes
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
@@ -560,7 +561,7 @@ deco += [
         -21.5,
         4.5,
         [
-            {"text": "✿ " + SC("mini-jeux") + " ✿\n", "bold": True, "color": "#ff9ecf"},
+            {"text": f"✿ {SC(NAME)} {KANJI} ✿\n", "bold": True, "color": "#ff9ecf"},
             {"text": SC("ouvre ta boussole"), "color": "white", "bold": False},
         ],
     )
@@ -990,7 +991,7 @@ W(
     f"$bossbar set {NS}:hub_1 name "
     + SNBT(
         row(
-            pill("fleur", seg("Mini-jeux", "#ff9ecf")),
+            pill("fleur", seg(NAME, "#ff9ecf")),
             pill("gens", raw("$(tous)", "white"), seg(" en ligne", GR)),
         )
     )
@@ -1038,7 +1039,7 @@ c = A("config.yml")
 c["disabled-worlds"] = {"invert": True, "worlds": ["world"]}  # active in the hub only
 for k in ("anti_wdl", "announcements", "anti_swear", "fight_mode", "groups", "launchpad"):
     c[k]["enabled"] = False
-TITLE = GRAD % ("✿ " + SC("mini-jeux") + " ✿")
+TITLE = GRAD % f"✿ {SC(NAME)} {KANJI} ✿"
 c["scoreboard"]["enabled"] = False  # the pills replace it
 c["tablist"].update(
     header=["", TITLE, "<dark_gray>" + "─" * 24],
@@ -1147,7 +1148,7 @@ c["custom_commands"] = {"jeux": {"aliases": ["menu"], "actions": ["[MENU] jeux"]
 W(ak / "commands.yml", D(c))
 m = base("Akropolis", "messages.yml")
 for x, y in {
-    "<gold><b>Akropolis <reset><dark_gray>||": "<light_purple><b>Mini-jeux <reset><dark_gray>|",
+    "<gold><b>Akropolis <reset><dark_gray>||": f"<light_purple><b>{NAME} <reset><dark_gray>|",
     "You are forbidden to use this.": "Tu n'as pas le droit de faire ça.",
     "You must wait <yellow><time>s <red>before doing this again!": "Attends encore <yellow><time>s<red>.",
     "Player visibility disabled.": "Joueurs cachés.",
