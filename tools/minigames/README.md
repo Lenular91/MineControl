@@ -12,10 +12,13 @@ Run from the repository root, with a folder holding the four plugin jars
     backend/.venv/Scripts/python tools/minigames/build.py <folder>
 
 The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
-or blocked. A new icon in `hud.py` changes the resource pack: push it to `main`
-before players need it.
+or blocked. The village of Hide and Seek is in `village.py` and its rules in
+`hide.py`: the build stops if a place is too dark or out of bounds, a house is
+closed, or an object is too rare to hide among. A new icon or item in `hud.py`
+changes the resource pack: push it to `main` before players need it.
 
 Raise `REVISION` in `build.py` with every change: MineControl then offers the
 update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).
-Raise `MAP` too when the drawn map changes. Keep the published
+Raise `MAP` too when the drawn map changes, and set `COURSE` to the same number
+when the Jump itself changed: its best times then start again. Keep the published
 resource packs: existing servers still point to them.

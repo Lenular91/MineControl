@@ -117,7 +117,28 @@ ICONS = {
     "pinceau": ".......nn ......nnn .....nnn. ....nnn.. ...gnn... ..ppg.... .pppp.... .ppp..... pp.......",
     "dague": ".......lw ......lwl .....lwl. ....lwl.. .y.lwl... .yywl.... ..yy..... .nnyy.... nn.......",
     "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
+    "loupe": "..llll... .lccccl.. lcwwcccl. lcwccccl. lccccccl. lccccccl. .lccccl.. ..llllnn. .......nn",
+    "oeil": "......... ..wwwww.. .wwPPPww. wwPPkPPww wwPkkkPww wwPPkPPww .wwPPPww. ..wwwww.. .........",
 }
+# The disguise of Hide and Seek: a fox mask, as at the festivals
+MASK = """
+.rr..........rr.
+.rwr........rwr.
+.rwwr......rwwr.
+.rwpwr....rwpwr.
+.rwppwrrrrwppwr.
+.rwwwwwrrwwwwwr.
+.rwrrwwrrwwrrwr.
+.rwwwwwwwwwwwwr.
+.rwkkkwwwwkkkwr.
+.rwwkkkwwkkkwwr.
+..rwwwwwwwwwwr..
+..rrrwwwwwwrrr..
+...rwrrwwrrwr...
+....rwwkkwwr....
+.....rwrrwr.....
+......rrrr......
+"""
 NEG, GAP = "\uf801", "\uf802"
 L, Rr, SP = "\ue000", "\ue001", "\ue002"
 IC = {k: chr(0xE010 + i) for i, k in enumerate(ICONS)}
@@ -193,6 +214,35 @@ def draw():
     return im, ["".join(r + ["\0"] * (16 - len(r))) for r in rows]
 
 
+def bed():
+    """The game's own red bed, but not in the hands of the others: an invisible player still shows them."""
+    half = lambda part, z: {
+        "type": "minecraft:special",
+        "base": "minecraft:item/red_bed",
+        "model": {"type": "minecraft:bed", "part": part, "texture": "minecraft:red"},
+        "transformation": {
+            "left_rotation": [0.0, -0.70710677, 0.70710677, 0.0],
+            "right_rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [1.0, 1.0, 1.0],
+            "translation": [1.0, 0.5625, z],
+        },
+    }
+    return {"type": "minecraft:composite", "models": [half("head", 1.0), half("foot", 0.0)]}
+
+
+def secret(model):
+    """An item only its owner sees."""
+    hands = ["thirdperson_lefthand", "thirdperson_righthand"]
+    return {
+        "model": {
+            "type": "minecraft:select",
+            "property": "minecraft:display_context",
+            "cases": [{"when": hands, "model": {"type": "minecraft:empty"}}],
+            "fallback": model,
+        }
+    }
+
+
 def build(out):
     import io
 
@@ -223,6 +273,21 @@ def build(out):
         F[f"assets/minecraft/textures/gui/sprites/boss_bar/white_{n}.png"] = png(
             Image.new("RGBA", (182, 5))
         )  # white bars carry the pills only
+    mask = Image.new("RGBA", (16, 16))
+    for y, line in enumerate(MASK.split()):
+        for x, c in enumerate(line):
+            if c != ".":
+                mask.putpixel((x, y), PAL[c] + (255,))
+    F["assets/minijeux/textures/item/masque.png"] = png(mask)
+    for path, content in {
+        "models/item/masque": {
+            "parent": "minecraft:item/generated",
+            "textures": {"layer0": "minijeux:item/masque"},
+        },
+        "items/masque": secret({"type": "minecraft:model", "model": "minijeux:item/masque"}),
+        "items/lit": secret(bed()),
+    }.items():
+        F[f"assets/minijeux/{path}.json"] = json.dumps(content).encode()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k in sorted(F):
             z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k])

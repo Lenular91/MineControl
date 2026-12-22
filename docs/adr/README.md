@@ -61,3 +61,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0053](0053-mini-jeux.md) | Serveur de mini-jeux | Implémentée sur la branche de phase 45 |
 | [0054](0054-panneau-soiree.md) | Panneau de soirée des mini-jeux | Implémentée sur la branche de phase 46 |
 | [0055](0055-jump.md) | Jump : course chronométrée des mini-jeux | Implémentée sur la branche de phase 47 |
+| [0056](0056-hide-and-seek.md) | Hide and Seek : joueurs changés en objets d'un village | Implémentée sur la branche de phase 48 |
