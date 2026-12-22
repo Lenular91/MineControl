@@ -40,7 +40,7 @@ export function PropertyField({ item, value, changed, disabled, onChange }: Prop
         <input
           id={id}
           type="checkbox"
-          className="mt-0.5 size-4 shrink-0 accent-primary"
+          className="mt-0.5 size-4 shrink-0"
           checked={value === "true"}
           disabled={disabled}
           aria-describedby={describedBy}

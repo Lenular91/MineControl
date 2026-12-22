@@ -12,7 +12,7 @@ const FILES: Record<Exclude<ServerItem["software"], "vanilla">, { src: string; p
 
 /**
  * A server's icon (ADR 0036): its software's logo on a tile, shown as it is
- * (never recolored or distorted), with a violet glow around the tile while it
+ * (never recolored or distorted), with the theme's glow around the tile while it
  * runs. Decorative: the software is written next to it.
  */
 export function ServerLogo({ server, className }: { server: ServerItem; className?: string }) {

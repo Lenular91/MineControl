@@ -97,7 +97,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
           <Label className="items-start leading-normal font-normal">
             <input
               type="checkbox"
-              className="mt-1 accent-primary"
+              className="mt-1"
               checked={form.pregen}
               onChange={(event) => {
                 onChange({ pregen: event.target.checked });
@@ -118,7 +118,7 @@ export function ConfirmStep({ form, onChange, modpack }: ConfirmStepProps) {
         <Label className="items-start leading-normal font-normal">
           <input
             type="checkbox"
-            className="mt-1 accent-primary"
+            className="mt-1"
             checked={form.acceptEula}
             onChange={(event) => {
               onChange({ acceptEula: event.target.checked });

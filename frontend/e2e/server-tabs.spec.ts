@@ -126,7 +126,7 @@ test("the whole server navigation fits on one line above the console and tools o
   expect(box && tools && start && start.y < box.y && box.y + box.height <= tools.y).toBe(true);
   expect(box && tools && box.x + box.width >= tools.x + tools.width - 1).toBe(true);
   await expect(header.locator('img[src^="/themes/"]')).toHaveCount(1);
-  await page.evaluate(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ banner: false })); });
+  await page.evaluate(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ banner: false })); });
   await page.reload();
   await expect(header).toBeVisible();
   await expect(header.locator('img[src^="/themes/"]')).toHaveCount(0);
@@ -152,7 +152,7 @@ test("a narrow phone with larger text can reach every Fallen Kingdom tab and the
   await mockBackend(page);
   const server = { ...SERVER, fallen_kingdom: { combat: "legacy", expected_players: 10, border_side: 1300 } };
   await page.route("**/api/v1/servers", (route) => route.fulfill({ json: { items: [server], total: 1, running: 0 } }));
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`/servers/${ID}`);
   const tabs = page.getByRole("tablist", { name: "Sections du serveur" }).getByRole("tab");
@@ -217,7 +217,7 @@ test("duplicating keeps the current world until an explicit, confirmed switch", 
 
 test("mobile ZIP import reserves the ungenerated world, reports errors and keeps the original selection", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   await mockBackend(page);
   const worlds: ReturnType<typeof world>[] = [];
   const uploads: unknown[] = [];

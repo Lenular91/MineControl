@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-// Only allow known values. No server data, paths, credentials or arbitrary CSS.
+// Only allow known values, the first is the default. No server data, paths, credentials or arbitrary CSS.
 const choices = {
-  theme: ["dusk", "aurora", "sakura", "obsidian"],
+  theme: ["sakura", "dusk", "aurora", "obsidian"],
   accent: ["auto", "violet", "blue", "cyan", "mint", "honey", "coral", "pink", "silver"],
   density: ["comfortable", "compact"],
   scale: [100, 90, 110, 120],
@@ -30,14 +30,16 @@ export type Preferences = { -readonly [K in keyof typeof choices]: (typeof choic
 export type Theme = Preferences["theme"];
 export type Accent = Exclude<Preferences["accent"], "auto">;
 
+/** Server covers are stored under these ids too: an id never changes, its name can. */
 export const themes: Record<Theme, { name: string; accent: Accent }> = {
+  sakura: { name: "Hanami", accent: "pink" },
   dusk: { name: "Crépuscule", accent: "violet" },
   aurora: { name: "Boréal", accent: "mint" },
-  sakura: { name: "Sakura", accent: "pink" },
   obsidian: { name: "Obsidienne", accent: "silver" },
 };
 
-const KEY = "minecontrol.appearance.v1";
+const KEY = "minecontrol.appearance.v2";
+const OLD_KEY = "minecontrol.appearance.v1";
 const keys = Object.keys(choices) as (keyof Preferences)[];
 
 function decode(raw: string | null): Preferences {
@@ -75,6 +77,14 @@ function apply(prefs: Preferences) {
   root.style.fontSize = String(prefs.scale) + "%";
 }
 
+/** Any change saves every value: under the old key, "dusk" was the default theme more often than a choice. */
+function read(): Preferences {
+  const raw = localStorage.getItem(KEY);
+  if (raw !== null) return decode(raw);
+  const old = decode(localStorage.getItem(OLD_KEY));
+  return old.theme === "dusk" ? { ...old, theme: defaults.theme } : old;
+}
+
 const listeners = new Set<() => void>();
 let state = { prefs: defaults, saved: true };
 
@@ -86,7 +96,7 @@ function publish(prefs: Preferences, saved: boolean) {
 
 function load() {
   try {
-    publish(decode(localStorage.getItem(KEY)), true);
+    publish(read(), true);
   } catch {
     publish(state.prefs, false);
   }

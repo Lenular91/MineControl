@@ -44,7 +44,7 @@ export function FkEvents({ server, view, dirty }: Props) {
           {post.error && <ErrorState title="Annonce non envoyée" error={post.error} />}
           <div className="border-t pt-3">
             <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" className="size-4 accent-primary" checked={automatic.isPending ? automatic.variables : view.automatic} aria-busy={automatic.isPending} disabled={offline || dirty || automatic.isPending || (!calendar && !view.automatic)}
+              <input type="checkbox" className="size-4" checked={automatic.isPending ? automatic.variables : view.automatic} aria-busy={automatic.isPending} disabled={offline || dirty || automatic.isPending || (!calendar && !view.automatic)}
                 onChange={(e) => { automatic.mutate(e.target.checked); }} />
               Annoncer les étapes du calendrier
             </label>

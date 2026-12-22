@@ -89,10 +89,10 @@ describe("clearing", () => {
   });
 
   test("clearing the library leaves the other settings", async () => {
-    stored.set("minecontrol.appearance.v1", "{}");
+    stored.set("minecontrol.appearance.v2", "{}");
     const { clearLibrary } = await open({ a: BLANK, b: BLANK });
     expect(clearLibrary()).toBe(true);
-    expect([...stored.keys()]).toEqual(["minecontrol.appearance.v1"]);
+    expect([...stored.keys()]).toEqual(["minecontrol.appearance.v2"]);
   });
 });
 

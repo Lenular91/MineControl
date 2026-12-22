@@ -49,7 +49,7 @@ function EulaPanel({ server, onClose }: { server: ServerItem; onClose: () => voi
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-1 accent-primary"
+          className="mt-1"
           checked={checked}
           onChange={(event) => {
             setChecked(event.target.checked);

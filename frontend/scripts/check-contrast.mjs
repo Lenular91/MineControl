@@ -20,6 +20,7 @@ function readPalette(...selectors) {
         aliases.set(name, alias);
         continue;
       }
+      aliases.delete(name);
       const [l, c, h, , a] = value.replace("/", " / ").split(/\s+/).filter(Boolean);
       vars[name] = { l: +l, c: +c, h: +h, a: a ? parseFloat(a) / (a.endsWith("%") ? 100 : 1) : 1 };
     }

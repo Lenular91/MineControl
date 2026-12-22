@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The logos (ADR 0036): MineControl's, and each server software's.
+// The logos: MineControl's (ADR 0057), and each server software's (ADR 0036).
 
 test("the menu shows the MineControl logo", async ({ page }) => {
   await page.goto("/");
@@ -15,11 +15,14 @@ test("the MineControl logo has no background tile", async ({ page, request }) =>
   expect(await (await request.get("/favicon.svg")).text()).not.toContain('width="32"');
 });
 
-test("the favicon is the MineControl logo", async ({ request }) => {
-  const response = await request.get("/favicon.svg");
+test("the favicon is the same drawing as the MineControl logo", async ({ page, request }) => {
+  await page.goto("/");
+  const favicon = await (await request.get("/favicon.svg")).text();
+  const drawing = await page.locator('[data-logo="minecontrol"]').first().locator("path")
+    .evaluateAll((paths) => paths.map((path) => path.getAttribute("d") ?? ""));
 
-  expect(response.ok()).toBe(true);
-  expect(await response.text()).toContain("27.5 9.4v13.2");
+  expect(drawing.length).toBeGreaterThan(5);
+  for (const path of drawing) expect(favicon).toContain(`d="${path}"`);
 });
 
 const SOFTWARE = ["vanilla", "paper", "fabric", "neoforge", "forge"] as const;

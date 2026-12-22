@@ -106,7 +106,6 @@ function ClassicVersionStep({ catalog, form, onChange }: VersionStepProps) {
           <Label className="ml-2 font-normal text-muted-foreground">
             <input
               type="checkbox"
-              className="accent-primary"
               checked={historical}
               onChange={(event) => {
                 setHistorical(event.target.checked);
@@ -159,7 +158,7 @@ function ClassicVersionStep({ catalog, form, onChange }: VersionStepProps) {
                   type="radio"
                   name="software"
                   value={software}
-                  className="mt-1.5 accent-primary"
+                  className="mt-1.5"
                   checked={form.software === software}
                   disabled={disabled}
                   onChange={() => {
@@ -182,7 +181,7 @@ function ClassicVersionStep({ catalog, form, onChange }: VersionStepProps) {
             <Label className="items-start leading-normal font-normal">
               <input
                 type="checkbox"
-                className="mt-1 accent-primary"
+                className="mt-1"
                 checked={form.fabricApi}
                 onChange={(event) => {
                   onChange({ fabricApi: event.target.checked });
@@ -220,7 +219,7 @@ function OptimizedOption({ form, onChange }: Omit<VersionStepProps, "catalog">) 
       <Label className={cn("items-start leading-normal font-normal", !possible && "opacity-60")}>
         <input
           type="checkbox"
-          className="mt-1 accent-primary"
+          className="mt-1"
           checked={possible && form.optimized}
           disabled={!possible}
           onChange={(event) => {

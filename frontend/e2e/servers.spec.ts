@@ -328,7 +328,7 @@ test("cover and category belong to the server id and follow the user between tab
   await dialog.getByLabel("Catégorie").fill("  Équipe  ");
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(other.getByRole("article").first().locator('img[src="/themes/aurora.png"]')).toBeVisible();
-  await expect(other.getByRole("article").last().locator('img[src="/themes/dusk.png"]')).toBeVisible();
+  await expect(other.getByRole("article").last().locator('img[src="/themes/sakura.png"]')).toBeVisible();
   await page.getByRole("combobox", { name: "Catégorie" }).selectOption("Équipe");
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(active).toContainText("Équipe");
@@ -378,7 +378,7 @@ test("the library rejects external artwork and preserves the draft when storage 
   await mockServers(page);
   await page.goto("/servers");
   const active = page.getByRole("article").first();
-  await expect(active.locator('img[src="/themes/dusk.png"]')).toBeVisible();
+  await expect(active.locator('img[src="/themes/sakura.png"]')).toBeVisible();
   await expect(active.getByRole("button", { name: "Ajouter aux favoris" })).toBeVisible();
   await active.getByRole("button", { name: "Personnaliser la fiche" }).click();
   const dialog = page.getByRole("dialog");
@@ -407,13 +407,13 @@ test("the last valid visit and its artwork reach the dashboard, starting only on
   await page.goto("/servers");
   const card = page.getByRole("article", { name: "Serveur Créatif" });
   await card.getByRole("button", { name: "Personnaliser la fiche" }).click();
-  await page.getByRole("button", { name: "Sakura" }).click();
+  await page.getByRole("button", { name: "Boréal" }).click();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await card.getByRole("link", { name: "Créatif" }).click();
   // The list card has the same heading: wait for the server page itself and its recorded visit.
   await expect(page).toHaveURL(new RegExp(`/servers/${target.id}$`));
   await expect(page.getByRole("tablist", { name: "Sections du serveur" })).toBeVisible();
-  await expect(card.locator('img[src="/themes/sakura.png"]')).toBeVisible();
+  await expect(card.locator('img[src="/themes/aurora.png"]')).toBeVisible();
   await expect.poll(() => page.evaluate((id) => {
     const raw = localStorage.getItem("minecontrol.library.v1." + id);
     return raw ? (JSON.parse(raw) as { visited: number }).visited : 0;
@@ -422,7 +422,7 @@ test("the last valid visit and its artwork reach the dashboard, starting only on
   const recent = page.getByRole("list", { name: "État des serveurs" }).getByRole("listitem").first();
   await expect(recent).toContainText("Dernier serveur consulté");
   await expect(recent.getByRole("link", { name: "Ouvrir" })).toHaveAttribute("href", "/servers/" + target.id);
-  await expect(recent.locator('img[src="/themes/sakura.png"]')).toBeVisible();
+  await expect(recent.locator('img[src="/themes/aurora.png"]')).toBeVisible();
   expect(starts).toBe(0);
   await recent.getByRole("button", { name: "Démarrer" }).click();
   await expect(recent.getByRole("alert")).toContainText("Démarrage impossible");
@@ -448,7 +448,7 @@ test("the dashboard leaves Internet access, license and installation decisions o
 
 test("small screens keep all actions, filters and artwork controls within reach at 120%", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   await mockServers(page);
   await page.goto("/servers");
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -532,7 +532,7 @@ test("the dashboard starts the only eligible server and reflects its new state",
 });
 
 test("the library opens the export panel and respects the banner preference", async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ banner: false })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ banner: false })); });
   await page.setViewportSize({ width: 320, height: 760 });
   await mockServers(page);
   await page.route("**/api/v1/servers/*/export", (route) => route.fulfill({ json: null }));

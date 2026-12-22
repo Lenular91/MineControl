@@ -104,7 +104,7 @@ function SurvivalModes() {
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{label}</span>
-                <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+                <span className="block text-xs text-pretty text-muted-foreground">{hint}</span>
               </span>
             </>
           )}

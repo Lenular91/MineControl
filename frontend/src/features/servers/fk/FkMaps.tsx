@@ -125,7 +125,7 @@ function Terrain({ server, view, disabled }: Omit<Props, "dirty" | "compact"> & 
         </div>
         {invalid || arena.capacity < view.teams.length
           ? <p role="alert" className="text-xs text-warning">Prévoyez 2 à 10 bases, au moins une par équipe, et un côté de 100 à 10 000 blocs.</p>
-          : <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary" checked={verified} onChange={(e) => { setVerified(e.target.checked); }} />
+          : <label className="flex items-center gap-2"><input type="checkbox" checked={verified} onChange={(e) => { setVerified(e.target.checked); }} />
             J’ai vérifié le monde « {view.world} » et sa bordure.</label>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={invalid || arena.capacity < view.teams.length || !verified}

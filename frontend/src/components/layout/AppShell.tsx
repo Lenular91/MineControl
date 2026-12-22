@@ -33,7 +33,7 @@ const groups = [
 
 function Logo({ small = false }: { small?: boolean }) {
   return (
-    <span className="flex items-center gap-2 text-xl font-bold tracking-tight">
+    <span className="flex items-center gap-2 font-brand text-xl font-bold">
       <MineControlLogo className="size-9" />
       <span className={small ? "sr-only" : undefined}>
         Mine<span className="text-primary">Control</span>
@@ -47,7 +47,7 @@ function NavLinks({ small = false, onNavigate }: { small?: boolean; onNavigate?:
     <nav aria-label="Navigation principale" className="space-y-7">
       {groups.map((group) => (
         <div key={group.label} className="flex flex-col gap-1">
-          <div className={cn("mb-1.5 px-3 text-[0.67rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase", small && "sr-only")}>
+          <div className={cn("mb-1.5 px-3 text-xs font-medium text-muted-foreground", small && "sr-only")}>
             {group.label}
           </div>
           {group.links.map(({ to, label, icon: Icon }) => (

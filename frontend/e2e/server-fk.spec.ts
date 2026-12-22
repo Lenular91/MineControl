@@ -694,7 +694,7 @@ test("FK offers the matching map, then asks before switching", async ({ page }) 
 
 test("game master links and the seven sections fit on a narrow phone", async ({ page }) => {
   await page.setViewportSize({width:320,height:740});
-  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v1", JSON.stringify({ scale: 120 })); });
+  await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   const state=await mockBackend(page);
   state.master="Maitre";
   state.teams=fullTeams();
