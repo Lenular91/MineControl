@@ -50,8 +50,12 @@ et la restauration des mondes. La phase 11 devait trancher :
      qui l'écrit dans le chat ;
   4. copie des fichiers ;
   5. `save-on`, toujours, même en cas d'échec.
-- `flush` existe depuis la 1.7 et les versions plus anciennes l'ignorent :
-  ces commandes marchent pour toutes les versions.
+- `flush` existe depuis la 1.7 et les versions plus anciennes l'ignorent.
+- **Exception, Paper avant 1.13** : sur Paper 1.8.8, `save-all flush` ne se
+  termine jamais et le serveur finit arrêté par sa propre surveillance.
+  MineControl envoie `save-all` seul, puis attend que les fichiers de région
+  ne changent plus pendant 2 s. Constaté sur la 1.8.8, appliqué par prudence
+  aux versions 1.9 à 1.12, non vérifiées.
 - Si le serveur s'arrête ou redémarre pendant la copie, la sauvegarde échoue :
   il a enregistré ses mondes entre-temps, et l'archive pourrait mélanger
   anciens et nouveaux fichiers.

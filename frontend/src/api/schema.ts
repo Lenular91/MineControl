@@ -3397,10 +3397,11 @@ export interface components {
         /** FkPreloadPlanView */
         FkPreloadPlanView: {
             /**
-             * Supported
-             * @description Minecraft 1.13.1 or later
+             * Mode
+             * @description load: loaded before each game (1.13.1 or later); generate: only the missing terrain (1.8 to 1.10); none
+             * @enum {string}
              */
-            supported: boolean;
+            mode: "load" | "generate" | "none";
             /** Bases */
             bases: number;
             /** Chunks */

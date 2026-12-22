@@ -14,7 +14,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -25,7 +25,7 @@ from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
 from minecontrol.services import fk_chests, fk_events, fk_maps, fk_preload, fk_terrain, fk_watch
 from minecontrol.services import fk_commands as fk
-from minecontrol.services.backup_live import _SAVED, ConsoleSaver
+from minecontrol.services.backup_live import _SAVED, ConsoleSaver, save_all, wait_written
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
 from minecontrol.services.errors import (
     ConflictError,
@@ -125,7 +125,7 @@ class FkPreload:
 
 @dataclass(frozen=True)
 class FkPreloadPlan:
-    supported: bool
+    mode: fk.PreloadMode
     bases: int
     chunks: int
     missing: int  # not generated yet
@@ -247,6 +247,8 @@ class FallenKingdom:
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
+        # Generated during this run: the server writes them to the disk later.
+        self._generated: dict[str, tuple[object | None, str, set[fk_preload.Chunk]]] = {}
         self._opened: dict[
             str, dict[str, tuple[str, list[fk_chests.ChestSlot | None], object | None]]
         ] = {}
@@ -436,7 +438,8 @@ class FallenKingdom:
         """Only on the user's request: a running server writes its loaded chunks,
         so the next map read shows recent changes. Never during a backup."""
         with self.database.session() as session:
-            self._game(session, sid)
+            server = self._game(session, sid).server
+            command = save_all(server.software.value, server.minecraft_version)
             self._running(self.lifecycle(session), sid)
         with self._chest_turn(sid), self.backups.exclusive(sid):
             replies = self.tracker.expect(
@@ -444,7 +447,7 @@ class FallenKingdom:
             )
             try:
                 with self.database.session() as session:
-                    self.lifecycle(session).send_internal(sid, "save-all flush")
+                    self.lifecycle(session).send_internal(sid, command)
                 replies.get(timeout=self.save_timeout)
             except queue.Empty as exc:
                 raise ConflictError(
@@ -452,6 +455,8 @@ class FallenKingdom:
                 ) from exc
             finally:
                 self.tracker.stop_expecting(sid)
+            if command == "save-all":  # chunks still being written: the map would miss them
+                wait_written(self.layout.server_dir(sid), threading.Event())
 
     def _no_active_visit(self, sid: str) -> None:
         current = self._current(sid)
@@ -536,6 +541,8 @@ class FallenKingdom:
         check_teams(game_master, teams)
         with self._lock, self.backups.exclusive(server_id), self.database.session() as session:
             game = self._game(session, server_id)
+            for team in teams:
+                fk.check_wall(team.block, game.server.minecraft_version)
             if server_id in self._launches.running:
                 raise ConflictError("game_launching", "The game is being launched.")
             world = fk_maps.world_name(self.layout.server_dir(server_id))
@@ -1279,19 +1286,30 @@ class FallenKingdom:
 
     def _missing(self, server_id: str, areas: list[fk_preload.Area]) -> set[fk_preload.Chunk]:
         directory = self.layout.server_dir(server_id)
+        world = fk_maps.world_name(directory)
         wanted = {chunk for area in areas for chunk in fk_preload.chunks(area)}
-        return fk_preload.missing(directory / fk_maps.world_name(directory), wanted)
+        run, name, made = self._generated.get(server_id, (None, "", set()))
+        if run is not None and run is self.tracker.run(server_id) and name == world:
+            wanted -= made
+        return fk_preload.missing(directory / world, wanted)
+
+    def _made(self, server_id: str, run: object | None, tile: fk_preload.Area) -> None:
+        world = fk_maps.world_name(self.layout.server_dir(server_id))
+        known = self._generated.get(server_id)
+        if known is None or known[0] is not run or known[1] != world:
+            known = self._generated[server_id] = (run, world, set())
+        known[2].update(fk_preload.chunks(tile))
 
     def preload_plan(self, server_id: str) -> FkPreloadPlan:
         """What launching will load, and what the world does not contain yet."""
         with self.database.session() as session:
             game = self._game(session, server_id)
-            supported = fk.supports_forceload(game.server.minecraft_version)
-            areas = self._base_areas(game) if supported else []
+            mode = fk.preload_mode(game.server.minecraft_version)
+            areas = self._base_areas(game) if mode != "none" else []
             bases = len(game.teams)
         chunks = {chunk for area in areas for chunk in fk_preload.chunks(area)}
         missing = self._missing(server_id, areas) if areas else set()
-        return FkPreloadPlan(supported, bases, len(chunks), len(missing))
+        return FkPreloadPlan(mode, bases, len(chunks), len(missing))
 
     def generate_bases(self, server_id: str) -> None:
         """Creates the terrain around the bases ahead of the game, without starting it."""
@@ -1300,8 +1318,8 @@ class FallenKingdom:
             self._running(self.lifecycle(session), server_id)
             self._setup_allowed(server_id)
             self._no_active_visit(server_id)
-            if not fk.supports_forceload(game.server.minecraft_version):
-                raise ConflictError("fk_preload_version", "Needs Minecraft 1.13.1 or later.")
+            if fk.preload_mode(game.server.minecraft_version) == "none":
+                raise ConflictError("fk_preload_version", "This version cannot do it.")
             fk_maps.check_ready(game)
             run = self.tracker.run(server_id)
             self._launches.running.add(server_id)
@@ -1332,15 +1350,19 @@ class FallenKingdom:
         answer to the first question, the server is left alone."""
         with self.database.session() as session:
             game = self._game(session, server_id)
-            if not fk.supports_forceload(game.server.minecraft_version):
+            mode = fk.preload_mode(game.server.minecraft_version)
+            if mode == "none":
                 return
             areas = self._base_areas(game)
         loading = _Preload(len(areas), launch)
         with self._lock:
             self._launches.preloads[server_id] = loading
         try:
+            if mode == "generate":
+                self._walk_bases(server_id, run, areas, loading)
+                return
             self._release(server_id)  # an earlier launch: never taken for someone else's
-            answer = self._ask(server_id, run, "forceload query", fk_preload.listed)
+            answer = self._ask(server_id, run, fk_preload.listed, "forceload query")
             if answer is None:
                 logger.warning("Bases of %s not loaded ahead: no answer", server_id)
                 if not launch:
@@ -1354,14 +1376,63 @@ class FallenKingdom:
                     if loading.skip.is_set() or self._closing.is_set():
                         return
                     began = time.monotonic()
-                    if self._ask(server_id, run, fk_preload.add(tile), fk_preload.added) is None:
+                    if self._ask(server_id, run, fk_preload.added, fk_preload.add(tile)) is None:
                         raise ConflictError("fk_preload_failed", "The server did not answer.")
+                    if not missing.isdisjoint(fk_preload.chunks(tile)):
+                        self._made(server_id, run, tile)
                     # At least half of the time stays for the game itself.
                     loading.skip.wait(max(self.preload_pause, time.monotonic() - began))
                 loading.ready += 1
         finally:
             with self._lock:
                 self._launches.preloads.pop(server_id, None)
+
+    def _walk_bases(
+        self,
+        server_id: str,
+        run: object | None,
+        areas: list[fk_preload.Area],
+        loading: _Preload,
+    ) -> None:
+        """Versions without forceload: an invisible marker visits the chunks to
+        generate. Saved chunks need nothing, these servers load them in the background."""
+        missing = self._missing(server_id, areas)
+        if not missing:
+            return
+        directory = self.layout.server_dir(server_id)
+        spawn = fk_preload.spawn(directory / fk_maps.world_name(directory))
+        if spawn is None:
+            raise ConflictError("fk_preload_failed", "The world's spawn is unknown.")
+
+        def summon() -> None:
+            commands = (fk_preload.kill(), fk_preload.summon(*spawn))
+            if self._ask(server_id, run, fk_preload.summoned, *commands) != "summoned":
+                raise ConflictError("fk_preload_failed", "The marker did not appear.")
+
+        summon()
+        try:
+            for area in areas:
+                for tile in fk_preload.tiles(area, fk_preload.GENERATE_SIDE):
+                    wanted = sorted(fk_preload.chunks(tile) & missing)
+                    if not wanted:
+                        continue
+                    if loading.skip.is_set() or self._closing.is_set():
+                        return
+                    began = time.monotonic()
+                    commands = [fk_preload.visit(chunk) for chunk in wanted]
+                    for attempt in range(2):
+                        answer = self._ask(server_id, run, fk_preload.visited(wanted), *commands)
+                        if answer == "done":
+                            break
+                        if answer is None or attempt:
+                            raise ConflictError("fk_preload_failed", "The server did not answer.")
+                        summon()  # its chunk was unloaded meanwhile
+                    self._made(server_id, run, tile)
+                    loading.skip.wait(max(self.preload_pause, time.monotonic() - began))
+                loading.ready += 1
+        finally:
+            with suppress(ServiceError), self._lock, self.database.session() as session:
+                self.lifecycle(session).send_internal(server_id, fk_preload.kill())
 
     @staticmethod
     def _steps(
@@ -1377,10 +1448,10 @@ class FallenKingdom:
         self,
         server_id: str,
         run: object | None,
-        command: str,
         match: Callable[[str], str | None],
+        *commands: str,
     ) -> str | None:
-        """Sends a command and waits for its answer; None when it never comes."""
+        """Sends commands and waits for their answer; None when it never comes."""
         with self._lock:
             turn = self._chest_turns.setdefault(server_id, threading.Lock())
         if not turn.acquire(timeout=self.preload_timeout):
@@ -1392,7 +1463,8 @@ class FallenKingdom:
                 self._running(lifecycle, server_id)
                 if self.tracker.run(server_id) is not run or self._closing.is_set():
                     raise ConflictError("fk_run_changed", "The server restarted.")
-                lifecycle.send_internal(server_id, command)
+                for command in commands:
+                    lifecycle.send_internal(server_id, command)
             return replies.get(timeout=self.preload_timeout)
         except queue.Empty:
             return None

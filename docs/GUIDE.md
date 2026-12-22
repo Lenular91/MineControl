@@ -246,7 +246,8 @@ mettre en pause.
 
 Dans « Nouveau serveur », choisissez la carte « Fallen Kingdom ». Choisissez
 le combat : « Récent », « Récent, combat 1.8 » (sans temps de recharge, pour
-tout le monde) ou « Ancien (1.8.8) ». MineControl installe Paper,
+tout le monde) ou « Ancien (1.8.8) ». Avec ce dernier, les joueurs se
+connectent en 1.8.8 ou 1.8.9. MineControl installe Paper,
 le plugin FallenKingdom et, si besoin, OldCombatMechanics.
 
 Choisissez la version, le nom, la mémoire, le mode de jeu et le message
@@ -358,6 +359,9 @@ suivantes décrivent le format prévu par leurs auteurs.
   clic reconnu, utilisez **Aller à la base** pour chaque équipe concernée.
   Les anciennes versions peuvent décaler la téléportation de surface.
   Vérifiez la position avant de cliquer.
+- Pour un mur, indiquez le bloc dans **Bloc du mur**. Le plugin pose seulement
+  la première rangée sur le tour de la base. Sur 1.8.8, les blocs ont leur
+  ancien nom (`smooth_brick`, `wood`) et une variante s’écrit `stained_clay:14`.
 
 ### Repartir du terrain ou d’une sauvegarde
 
@@ -468,9 +472,11 @@ base par petits morceaux, pour que le serveur n’ait pas à tout charger au
 moment de la téléportation. L’avancement s’affiche (« Bases prêtes : 2/4 ») et
 **Lancer sans attendre** démarre tout de suite. Une minute après le départ,
 ces zones sont libérées. Si des chunks ne sont pas encore générés, cliquez
-sur **Générer maintenant** avant l’arrivée des joueurs. Cette étape demande
-Minecraft 1.13.1 ou plus récent. Les joueurs reçoivent et affichent toujours
-la carte sur leur propre PC.
+sur **Générer maintenant** avant l’arrivée des joueurs. Les joueurs
+reçoivent et affichent toujours la carte sur leur propre PC.
+
+Sur Minecraft 1.8.8, seul le terrain manquant est généré avant le départ. Les
+versions 1.11 à 1.13 n’ont pas cette préparation.
 
 Un ordre envoyé peut rester en attente. **Pause** nécessite une partie
 confirmée en cours, **Reprendre** une pause confirmée. Si les annonces du

@@ -300,5 +300,6 @@
   - [x] Charger les alentours des bases avant le départ, puis les libérer
   - [x] Compter les chunks et générer ceux qui manquent
   - [x] Mesurer le chargement des bases avec et sans préparation sur un vrai serveur
-  - [ ] Valider un lancement avec plusieurs joueurs en partie réelle
+  - [x] Préparer le terrain sur 1.8.8 et corriger l’enregistrement du monde sur les anciens Paper
+  - [ ] Valider un lancement avec plusieurs joueurs en partie réelle, sur version récente et 1.8.8
 - [ ] Plus tard : Forge avant 1.13

@@ -1,6 +1,8 @@
 """Loading the surroundings of the bases before a Fallen Kingdom game (ADR 0052)."""
 
+import gzip
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,7 +12,7 @@ from test_fallen_kingdom import game as game  # the fixture
 
 from minecontrol.db.models import FkGame, Server
 from minecontrol.services import fk_preload as pre
-from minecontrol.services.errors import ConflictError
+from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.lifecycle import ServerStatus
 
 HEAD = "[12:00:00] [Server thread/INFO]: "
@@ -245,9 +247,9 @@ def test_old_versions_start_as_before(game: Game) -> None:
     with game.database.session() as session:
         server = session.get(Server, sid)
         assert server is not None
-        server.minecraft_version = "1.8.8"
+        server.minecraft_version = "1.12.2"
         session.commit()
-    assert game.service.preload_plan(sid).supported is False
+    assert game.service.preload_plan(sid).mode == "none"
     game.service.game(sid, "start")
     assert game.sent == ["<backup Avant la partie>", "fk game start"]
     with pytest.raises(ConflictError):
@@ -262,7 +264,7 @@ def test_plan_counts_chunks_and_those_not_generated(game: Game) -> None:
     region.mkdir(parents=True)
     (region / "r.0.0.mca").write_bytes(b"\x00\x00\x02\x01" * 1024)
     plan = game.service.preload_plan(sid)
-    assert (plan.supported, plan.bases, plan.chunks) == (True, 2, 2 * 11 * 11)
+    assert (plan.mode, plan.bases, plan.chunks) == ("load", 2, 2 * 11 * 11)
     # Red: chunks 19..29 by -5..5; only z >= 0 is in the saved region.
     assert plan.missing == 11 * 11 + 11 * 5
 
@@ -299,7 +301,7 @@ def test_api(game: Game, client: TestClient) -> None:
     base = f"/api/v1/servers/{sid}/fk"
     plan = client.get(f"{base}/preload")
     assert plan.status_code == 200
-    assert plan.json() == {"supported": True, "bases": 2, "chunks": BASES, "missing": BASES}
+    assert plan.json() == {"mode": "load", "bases": 2, "chunks": BASES, "missing": BASES}
     assert client.post(f"{base}/preload/skip").status_code == 409
     made = client.post(f"{base}/preload")
     assert made.status_code == 200
@@ -310,3 +312,117 @@ def test_api(game: Game, client: TestClient) -> None:
 def test_model_default(game: Game) -> None:
     assert isinstance(game.row(game.server()), FkGame)
     assert held(game, game.server(name="B")) == {}
+
+
+# ---------------------------------------------------------------- 1.8.8
+
+
+class OldWorld:
+    """Answers like Paper 1.8.8: a marker visits the chunks, no forceload."""
+
+    def __init__(self, game: Game, sid: str) -> None:
+        self.game, self.sid = game, sid
+        self.marker = False
+        self.made: list[tuple[int, int]] = []
+        self.lose_at: int | None = None
+        root = game.servers_dir / sid / "world"
+        root.mkdir(exist_ok=True)
+        spawn = b"".join(
+            b"\x03\x00\x06" + n + v.to_bytes(4, "big", signed=True)
+            for n, v in ((b"SpawnX", 149), (b"SpawnY", 64), (b"SpawnZ", -251))
+        )
+        (root / "level.dat").write_bytes(gzip.compress(b"\x0a\x00\x00" + spawn + b"\x00"))
+        with game.database.session() as session:
+            server = session.get(Server, sid)
+            assert server is not None
+            server.minecraft_version = "1.8.8"
+            session.commit()
+        game.reply = self.reply
+        game.service.preload_pause = 0
+
+    def reply(self, command: str) -> str | None:
+        if command.startswith("kill "):
+            self.marker = False
+        elif command.startswith("summon "):
+            assert command.startswith("summon ArmorStand 149 64 -251 ")
+            self.marker = True
+            return HEAD + "Object successfully summoned"
+        elif command.startswith("spreadplayers "):
+            if self.lose_at is not None and len(self.made) >= self.lose_at:
+                self.lose_at, self.marker = None, False
+            if not self.marker:
+                return HEAD + "That entity cannot be found"
+            x, z = (int(v) for v in command.split()[1:3])
+            self.made.append((x >> 4, z >> 4))
+            if len(self.made) % 2:
+                return f"{HEAD}Could not spread 1 players around {x + 0.5},{z + 0.5} (too many)"
+            # Minecraft prints the middle of the block: -200 is -199.5.
+            return f"{HEAD}Successfully spread 1 players around {x + 0.5},{z + 0.5}"
+        else:
+            assert "forceload" not in command
+        return None
+
+
+def test_old_version_generates_only_what_is_missing(game: Game) -> None:
+    sid = ready_game(game)
+    world = OldWorld(game, sid)
+    region = game.servers_dir / sid / "world" / "region"
+    region.mkdir()
+    (region / "r.0.0.mca").write_bytes(b"\x00\x00\x02\x01" * 1024)
+    plan = game.service.preload_plan(sid)
+    assert (plan.mode, plan.chunks) == ("generate", BASES)
+
+    game.service.game(sid, "start")
+
+    assert game.sent[-1] == "fk game start"
+    assert len(world.made) == len(set(world.made)) == plan.missing
+    assert not any(0 <= x < 32 and 0 <= z < 32 for x, z in world.made)
+    assert world.marker is False
+    # Not on the disk yet, but known: nothing to do again during this run.
+    assert game.service.preload_plan(sid).missing == 0
+    game.tracker.end(sid)
+    game.tracker.begin(sid)
+    assert game.service.preload_plan(sid).missing == plan.missing
+
+
+def test_old_version_with_saved_terrain_starts_at_once(game: Game) -> None:
+    sid = ready_game(game)
+    OldWorld(game, sid)
+    region = game.servers_dir / sid / "world" / "region"
+    region.mkdir()
+    for name in (f"r.{x}.{z}" for x in (-2, -1, 0, 1) for z in (-1, 0)):
+        (region / f"{name}.mca").write_bytes(b"\x00\x00\x02\x01" * 1024)
+    game.sent.clear()
+    game.service.game(sid, "start")
+    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+
+
+def test_old_version_recalls_a_lost_marker(game: Game) -> None:
+    sid = ready_game(game)
+    world = OldWorld(game, sid)
+    world.lose_at = 50
+    game.service.generate_bases(sid)
+    assert game.service.view(sid).launch_error is None
+    assert len(set(world.made)) == BASES
+    assert world.marker is False
+
+
+def test_old_version_without_a_known_spawn(game: Game) -> None:
+    sid = ready_game(game)
+    OldWorld(game, sid)
+    (game.servers_dir / sid / "world" / "level.dat").write_bytes(b"broken")
+    game.service.generate_bases(sid)
+    assert game.service.view(sid).launch_error == "fk_generation_failed"
+
+
+def test_wall_block_names_follow_the_version(game: Game) -> None:
+    sid = ready_game(game)
+    walls = [replace(team, block="wool:14") for team in TEAMS]
+    with pytest.raises(RuleViolationError):
+        game.service.set_teams(sid, "Maitre", walls)
+    OldWorld(game, sid)
+    game.service.set_teams(sid, "Maitre", walls)
+    assert game.row(sid).teams[0]["block"] == "wool:14"
+    for block in ("wool:16", "wool:", ":1", "wool:1 x"):
+        with pytest.raises(RuleViolationError):
+            game.service.set_teams(sid, "Maitre", [replace(TEAMS[0], block=block)])

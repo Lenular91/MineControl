@@ -100,7 +100,7 @@ interface State {
   locating?: boolean;
   masterOffline?: boolean;
   legacy?: boolean;
-  plan?: { supported: boolean; bases: number; chunks: number; missing: number };
+  plan?: { mode: "load" | "generate" | "none"; bases: number; chunks: number; missing: number };
   preload?: { ready: number; bases: number; launch: boolean } | null;
 }
 
@@ -238,7 +238,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       return route.fulfill({ status: refused.status, json: { error: { code: refused.code, message: "x", details: [] } } });
     }
     if (path === "fk/preload" && method === "GET") {
-      return route.fulfill({ json: state.plan ?? { supported: true, bases: 2, chunks: 882, missing: 0 } });
+      return route.fulfill({ json: state.plan ?? { mode: "load", bases: 2, chunks: 882, missing: 0 } });
     }
     if (path === "fk/preload") state.preload = { ready: 0, bases: 2, launch: false };
     if (path === "fk/preload/skip") state.preload = null;
@@ -460,7 +460,7 @@ test("the bases are loaded before the launch, with progress and a way not to wai
   const state = await mockBackend(page);
   state.master = "Maitre";
   state.teams = fullTeams();
-  state.plan = { supported: true, bases: 2, chunks: 1764, missing: 120 };
+  state.plan = { mode: "load", bases: 2, chunks: 1764, missing: 120 };
   await open(page);
   await expect(page.getByText(/1.764 chunks sont chargés autour des 2 bases/)).toBeVisible();
   await expect(page.getByText(/120 chunks autour des bases ne sont pas encore générés/)).toBeVisible();
@@ -480,14 +480,29 @@ test("the bases are loaded before the launch, with progress and a way not to wai
   expect(state.requests.map((request) => request.path)).toEqual(["fk/preload", "fk/preload/skip", "fk/preload/skip"]);
 });
 
-test("an old version says that the bases cannot be loaded ahead", async ({ page }) => {
+test("Minecraft 1.11 to 1.13 says that the bases cannot be loaded ahead", async ({ page }) => {
   const state = await mockBackend(page);
   state.master = "Maitre";
   state.teams = fullTeams();
-  state.plan = { supported: false, bases: 2, chunks: 0, missing: 0 };
+  state.plan = { mode: "none", bases: 2, chunks: 0, missing: 0 };
   await open(page);
-  await expect(page.getByText(/il faut Minecraft 1.13.1 ou plus récent/)).toBeVisible();
+  await expect(page.getByText(/ne peuvent pas être préparées à l’avance/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Générer maintenant" })).toHaveCount(0);
+});
+
+test("Minecraft 1.8.8 generates only the missing terrain before the launch", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  state.plan = { mode: "generate", bases: 2, chunks: 882, missing: 714 };
+  await open(page);
+  await expect(page.getByText(/terrain manquant autour des bases est généré avant/)).toBeVisible();
+  await expect(page.getByText(/chunks sont chargés/)).toHaveCount(0);
+  state.plan.missing = 0;
+  await page.getByRole("button", { name: "Générer maintenant" }).click();
+  await expect(page.getByText("Bases générées : 0/2")).toBeVisible();
+  await page.getByRole("button", { name: "Arrêter la génération" }).click();
+  await expect(page.getByText(/est déjà généré/)).toBeVisible();
 });
 
 test("the game: prepare, launch, pause, resume, stop, and its live state", async ({ page }) => {

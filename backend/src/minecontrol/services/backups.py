@@ -44,7 +44,7 @@ from minecontrol.services.backup_archive import (
     source_files,
     write_archive,
 )
-from minecontrol.services.backup_live import ConsoleSaver
+from minecontrol.services.backup_live import ConsoleSaver, save_all, wait_written
 from minecontrol.services.backup_restore import STAGING_PREFIX, check_archive, extract, swap
 from minecontrol.services.backup_restore import cleanup as restore_cleanup
 from minecontrol.services.errors import (
@@ -430,7 +430,10 @@ class BackupManager:
             else:
                 self._update(server_id, phase=BackupPhase.SAVING)
                 try:
-                    request.saver.pause(server_id, cancel)
+                    command = save_all(request.software, request.minecraft_version)
+                    request.saver.pause(server_id, cancel, command)
+                    if command == "save-all":
+                        wait_written(self.layout.server_dir(server_id), cancel)
                     backup = self._archive(request, cancel)
                 finally:
                     request.saver.resume(server_id)

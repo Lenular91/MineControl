@@ -6,8 +6,11 @@ so MineControl loads them beforehand, a tile at a time. Pure functions: the
 service sends the commands and waits for the answers.
 """
 
+import gzip
 import re
-from collections.abc import Collection
+import struct
+import zlib
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from minecontrol.services import fk_anvil, fk_terrain
@@ -97,6 +100,78 @@ def listed(line: str) -> str | None:
 
 def forced(positions: str) -> set[Chunk]:
     return {(int(x), int(z)) for x, z in _POSITION.findall(positions)}
+
+
+# ------------------------------------------------ 1.8 to 1.10, without forceload
+
+MARKER = "MineControlFK"
+_MARKER = f"@e[type=ArmorStand,name={MARKER}]"
+_MAX_LEVEL = 8 * 1024**2
+
+
+def spawn(root: Path) -> tuple[int, int, int] | None:
+    """The world's spawn, where chunks always stay loaded, from level.dat."""
+    try:
+        with gzip.open(locate(root, "level.dat")) as stream:
+            data = stream.read(_MAX_LEVEL)
+    except (OSError, EOFError, zlib.error, ServiceError):
+        return None
+    found = []
+    for name in (b"SpawnX", b"SpawnY", b"SpawnZ"):
+        at = data.find(b"\x03\x00\x06" + name)  # an NBT int with this name
+        if at < 0 or len(data) < at + 13:
+            return None
+        found.append(int(struct.unpack_from(">i", data, at + 9)[0]))
+    return found[0], found[1], found[2]
+
+
+def summon(x: int, y: int, z: int) -> str:
+    tags = f'{{CustomName:"{MARKER}",NoGravity:1b,Invisible:1b,Marker:1b,Invulnerable:1b}}'
+    return f"summon ArmorStand {x} {y} {z} {tags}"
+
+
+def kill() -> str:
+    return f"kill {_MARKER}"
+
+
+def visit(chunk: Chunk) -> str:
+    """Moves the marker: looking for its ground generates the chunk, even when
+    the command then fails (over water, for instance)."""
+    return f"spreadplayers {chunk[0] * 16 + 8} {chunk[1] * 16 + 8} 0 1 false {_MARKER}"
+
+
+_SUMMON = re.compile(_HEAD + r"(?:(?P<done>Object successfully summoned)|Cannot summon .+)")
+_VISIT = re.compile(
+    _HEAD + r"(?:(?:Successfully spread|Could not spread) \d+ players around "
+    r"(?P<x>-?\d+\.5),(?P<z>-?\d+\.5)(?: \(.*)?|(?P<lost>That entity cannot be found))"
+)
+
+
+def summoned(line: str) -> str | None:
+    match = _SUMMON.fullmatch(_ANSI.sub("", line).strip())
+    return None if match is None else "summoned" if match["done"] else "refused"
+
+
+def visited(wanted: Sequence[Chunk]) -> Callable[[str], str | None]:
+    """Reads the answers to a ``visit`` of each chunk: « done » once all came,
+    « lost » when the marker was not there."""
+    left = {(f"{x * 16 + 8.5}", f"{z * 16 + 8.5}") for x, z in wanted}
+    lost = 0
+
+    def read(line: str) -> str | None:
+        nonlocal lost
+        match = _VISIT.fullmatch(_ANSI.sub("", line).strip())
+        if match is None:
+            return None
+        if match["lost"]:
+            lost += 1
+        else:
+            left.discard((match["x"], match["z"]))
+        if len(left) > lost:
+            return None
+        return "lost" if lost else "done"
+
+    return read
 
 
 def missing(root: Path, wanted: set[Chunk]) -> set[Chunk]:

@@ -19,7 +19,7 @@ const COMBAT_TEXT: Record<FkCombat, string> = {
   modern: "Une version récente de Paper, avec le combat actuel (temps de recharge des attaques).",
   modern_old_combat:
     "Une version récente de Paper avec OldCombatMechanics : tout le monde a le combat 1.8, sans temps de recharge.",
-  legacy: `Minecraft ${FK_LEGACY_VERSION} avec Paper et Java 8 : le combat d'origine, comme sur les FK d'avant.`,
+  legacy: `Minecraft ${FK_LEGACY_VERSION} avec Paper et Java 8 : le combat d'origine. Les joueurs se connectent avec Minecraft 1.8.8 ou 1.8.9.`,
 };
 
 const COMBATS: readonly FkCombat[] = ["modern", "modern_old_combat", "legacy"];
