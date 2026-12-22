@@ -704,8 +704,29 @@ test("game master links and the seven sections fit on a narrow phone", async ({ 
   }
   await page.getByLabel("Texte du titre ou de la ligne").fill("Notre FK");
   await page.getByRole("button",{name:"Changer le titre"}).click();
+  await expect(page.getByText("Tableau des scores envoyé au plugin.")).toBeVisible();
+  expect(last(state,"fk/tools")).toEqual({tool:"title",value:"Notre FK",line:0,color:"f"});
+});
+
+test("the scoreboard model is applied in one click and lines keep the plugin numbers", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  await open(page);
+  await page.getByRole("button", { name: "En jeu", exact: true }).click();
+  await page.getByRole("button", { name: "Appliquer le modèle" }).click();
+  await expect(page.getByText("Tableau des scores envoyé au plugin.")).toBeVisible();
+  expect(last(state, "fk/tools")).toMatchObject({ tool: "hud" });
+  await page.getByLabel("Texte du titre ou de la ligne").fill("Bonne chance");
+  await page.getByLabel("Numéro de ligne").selectOption("12");
+  await page.getByRole("button", { name: "Changer la ligne 12" }).click();
+  await expect.poll(() => last(state, "fk/tools")).toEqual({ tool: "line", value: "Bonne chance", line: 12, color: "f" });
+  await page.getByLabel("Texte du titre ou de la ligne").fill("a".repeat(30));
+  await expect(page.getByRole("button", { name: "Changer le titre" })).toBeDisabled();
+  await page.getByRole("button", { name: "Remettre le tableau du plugin" }).click();
+  await expect.poll(() => last(state, "fk/tools")).toMatchObject({ tool: "reset" });
+  await page.getByRole("button", { name: "Ouvrir l’éditeur" }).click();
   await expect(page.getByText(/Lien envoyé au maître/)).toBeVisible();
-  expect(last(state,"fk/tools")).toEqual({tool:"title",value:"Notre FK",line:1,color:"f"});
 });
 
 test("the local FK announcement only includes the saved schedule and teams", async ({ page }) => {

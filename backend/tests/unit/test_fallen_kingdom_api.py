@@ -8,6 +8,7 @@ from test_fallen_kingdom import game as game  # fixture
 from test_plugins import _code
 
 from minecontrol.db.models import FkCombat, Server
+from minecontrol.services.fk_commands import HUD
 
 
 def _url(server_id: str, path: str = "") -> str:
@@ -268,7 +269,8 @@ def test_in_game_links_have_fixed_commands_and_online_recipient(
         {"tool": "stop"},
         {"tool": "title", "value": "a\nop Eve"},
         {"tool": "deny", "value": "stone;stop"},
-        {"tool": "line", "value": "ok", "line": 16},
+        {"tool": "line", "value": "ok", "line": 15},
+        {"tool": "line", "value": "ok", "line": -1},
         {"tool": "line", "value": "/op Eve"},
         {"tool": "line", "value": "test", "color": "@a"},
         {"tool": "score", "command": "op Eve"},
@@ -277,11 +279,6 @@ def test_in_game_links_have_fixed_commands_and_online_recipient(
     assert game.sent == []
     for payload, cmd in [
         (body, "/fk team chestsRoom spawn Rouge"),
-        ({"tool": "title", "value": "Mon FK", "color": "b"}, "/fk scoreboard setName &bMon FK"),
-        # Lines are shown 1 to 15; the plugin numbers them 0 to 14.
-        ({"tool": "line", "line": 5, "value": "Equipe"}, "/fk scoreboard setLine 4 &fEquipe"),
-        ({"tool": "line", "line": 1, "value": "Haut"}, "/fk scoreboard setLine 0 &fHaut"),
-        ({"tool": "line", "line": 15, "value": "Bas"}, "/fk scoreboard setLine 14 &fBas"),
         ({"tool": "starter"}, "/fk game starterInv save"),
         ({"tool": "chests"}, "/fk team chestsRoom enabled true"),
         ({"tool": "allow", "value": "torch"}, "/fk rules allowBlock torch"),
@@ -332,17 +329,105 @@ def test_imported_map_centres_and_capacity(client: TestClient, game: Game) -> No
     assert "worldborder set 1200" in game.sent
 
 
-def test_private_hud_and_public_chat(client: TestClient, game: Game) -> None:
+class Board:
+    """The scoreboard of FallenKingdom 2.24.10, as its commands change it: lines
+    are numbered from the bottom, and a number above the top adds lines."""
+
+    def __init__(self, game: Game, limit: int) -> None:
+        self.limit = limit
+        self.title, self.lines = "[Fk]", [f"old {i}" for i in range(13)]
+        self.errors: list[str] = []
+        self.silent = False
+        game.reply = self.reply
+
+    def reply(self, command: str) -> str | None:
+        assert command.startswith("fk scoreboard ")
+        verb, _, rest = command.removeprefix("fk scoreboard ").partition(" ")
+        if verb == "reset":
+            if self.silent:
+                return None
+            self.title, self.lines = "[Fk]", [f"default {i}" for i in range(13)]
+            return "[12:00:00] [Server thread/INFO]: Le scoreboard a été réinitialisé !"
+        if verb == "setName":
+            self.title = rest
+            if len(rest) >= 32:
+                self.errors.append(command)
+            return None
+        number, _, text = rest.partition(" ")
+        at = len(self.lines) - int(number) - 1
+        if verb == "removeLine":
+            if not 0 <= at < len(self.lines):
+                self.errors.append(command)
+            else:
+                del self.lines[at]
+            return None
+        assert verb == "setLine"
+        if len(text) > self.limit:
+            self.errors.append(command)
+        elif at < 0:
+            self.lines = [text, *[""] * (-at - 1), *self.lines]
+        else:
+            self.lines[at] = text
+        return None
+
+
+def _old(game: Game, sid: str) -> None:
+    with game.database.session() as session:
+        server = session.get(Server, sid)
+        assert server is not None
+        server.minecraft_version = "1.8.8"
+        session.commit()
+
+
+def test_scoreboard_model_replaces_the_whole_board(client: TestClient, game: Game) -> None:
     sid = game.server()
-    client.put(_url(sid, "/teams"), json=_teams("Maitre", RED))
+    _old(game, sid)
+    board = Board(game, limit=32)
+    tool = _url(sid, "/tools")
+    assert _code(client.post(tool, json={"tool": "hud"})) == "server_not_running"
+    game.run(sid)
+
+    # Nobody needs to be online: the console does it.
+    for _ in range(2):
+        assert client.post(tool, json={"tool": "hud"}).status_code == 204
+        assert board.errors == []
+        assert board.title == "&6&lFALLEN KINGDOM"
+        assert board.lines == HUD
+    assert "Jour {D}" in board.lines[1] and "{END?}" in board.lines[-1]
+
+    assert client.post(tool, json={"tool": "reset"}).status_code == 204
+    assert board.lines[0] == "default 0"
+
+    board.silent = True
+    game.sent.clear()
+    assert _code(client.post(tool, json={"tool": "hud"})) == "fk_scoreboard"
+    assert game.sent == ["fk scoreboard reset"]
+
+
+def test_scoreboard_lines_use_the_plugin_numbers(client: TestClient, game: Game) -> None:
+    sid = game.server()
     game.run(sid)
     tool = _url(sid, "/tools")
-    assert _code(client.post(tool, json={"tool": "hud"})) == "game_master_offline"
-    game.online = ["Maitre"]
-    assert client.post(tool, json={"tool": "hud"}).status_code == 204
-    assert len(game.sent) == 9
-    assert all("Maitre" in s and "/fk scoreboard " in s and "@a" not in s for s in game.sent)
-    assert "{D}" in game.sent[1] and "{END?}" in game.sent[-1]
+    board = Board(game, limit=64)
+    body = {"tool": "line", "line": 0, "value": "Bas"}
+    assert client.post(tool, json=body).status_code == 204
+    assert client.post(tool, json={**body, "line": 12, "value": "Haut"}).status_code == 204
+    assert (board.lines[-1], board.lines[0], len(board.lines)) == ("&fBas", "&fHaut", 13)
+    title = {"tool": "title", "color": "b"}
+    assert client.post(tool, json={**title, "value": "Mon FK"}).status_code == 204
+    assert board.title == "&bMon FK"
+    assert _code(client.post(tool, json={**title, "value": "a" * 30})) == "fk_score_length"
+    assert client.post(tool, json={**body, "value": "a" * 40}).status_code == 204
+    _old(game, sid)
+    board.limit = 32
+    assert _code(client.post(tool, json={**body, "value": "a" * 29})) == "fk_score_length"
+    assert client.post(tool, json={**body, "value": "a" * 28}).status_code == 204
+    assert board.errors == []
+
+
+def test_public_chat(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    game.run(sid)
     chat = _url(sid, "/chat")
     game.sent.clear()
     for msg in (" ", "hello\nop Eve", "/kill", '{"text":"hi"}', "a" * 181):

@@ -310,6 +310,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   fk_border: "Une base touche ou dépasse la bordure. Rapprochez-la du centre ou réduisez son rayon.",
   fk_overlap: "Deux bases se touchent. Éloignez-les ou réduisez leur rayon.",
   fk_world_in_use: "Le plugin a enregistré une partie non terminée. Terminez-la sur la carte actuelle avant de changer de monde.",
+  fk_scoreboard: "Le plugin n’a pas répondu : le tableau des scores n’a pas été remplacé. Vérifiez la console puis réessayez.",
+  fk_score_length: "Ce texte est trop long pour le tableau des scores.",
   invalid_fk_tool: "Vérifiez les caractères et les valeurs de cette action en jeu.",
   game_started: "La partie a déjà commencé : « Préparer » n'est plus possible.",
   game_launching: "La partie est en cours de lancement.",

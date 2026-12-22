@@ -366,7 +366,7 @@ Tool = Literal[
     "score",
     "title",
     "line",
-    "undo",
+    "reset",
     "leave",
     "allow",
     "deny",
@@ -377,33 +377,76 @@ _TOOLS: dict[str, tuple[str, str]] = {
     "starter": ("game starterInv save", "Prendre mon inventaire comme équipement de départ"),
     "potions": ("rules disabledPotions", "Choisir les potions interdites"),
     "score": ("scoreboard edit", "Éditer le tableau des scores"),
-    "undo": ("scoreboard undo", "Annuler la dernière modification du tableau"),
     "leave": ("scoreboard leaveEdit", "Quitter l'édition du tableau"),
 }
 _SCORE_TEXT = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9 _.,!?+:()%'\u2019-]{1,40}")
 
 
-# Fixed templates only. The plugin resolves the placeholders, not MineControl.
+# The scoreboard, from the top. The plugin fills in the placeholders. Minecraft
+# before 1.13 takes 32 characters a line, colour codes and placeholders included.
+HUD_TITLE = "&6&lFALLEN KINGDOM"
 HUD = [
-    "&6&lFALLEN &f&lKINGDOM",
-    "&eJour {D} &8| &f{H}h{M}",
-    "&7Équipe &f{TEAM}",
-    "&a{KILLS} élim. &8/ &c{DEATHS} morts",
-    "&7Base &f{DIST} {ARROW}",
-    "&6PvP &f{PVP?}",
-    "&6Assauts &f{TNT?}",
-    "&dNether &f{NETHER?}",
-    "&5End &f{END?}",
+    "&r",
+    "&eJour {D} &8- &f{H}h{M}",
+    "&r",
+    "&7Équipe : {TEAM}",
+    "&7Kills : &a{KILLS}",
+    "&7Morts : &c{DEATHS}",
+    "&7{BASE_PORTAL} &f{DIST} {ARROW}",
+    "&r",
+    "&7PvP {PVP?}",
+    "&7Assauts {TNT?}",
+    "&7Nether {NETHER?}",
+    "&7End {END?}",
 ]
+_LAST_LINE = 14
+BOARD_RESET = "fk scoreboard reset"
+BOARD_TOOLS = ("hud", "reset", "title", "line")
+_BOARD_ANSWER = re.compile(
+    r".*(?:Le scoreboard a été réinitialisé !|The scoreboard has been reset!)\s*"
+)
 
 
-def tool_link(player: str, tool: Tool, value: str, line: int, color: str) -> str:
+def board_reset(line: str) -> str | None:
+    """The plugin's answer to ``BOARD_RESET``, in its two languages."""
+    text = re.sub(r"\x1b\[[0-9;]*m|§.", "", line)
+    return "reset" if _BOARD_ANSWER.fullmatch(text) and "<" not in text else None
+
+
+def board_model() -> list[str]:
+    """The whole model, after a reset. The plugin numbers its lines from the
+    bottom, 0 being the last: what is left above the model is removed, once the
+    board was extended to a known height."""
+    bottom_up = enumerate(reversed(HUD))
+    return [
+        f"fk scoreboard setName {HUD_TITLE}",
+        *(f"fk scoreboard setLine {number} {text}" for number, text in bottom_up),
+        f"fk scoreboard setLine {_LAST_LINE} &r",
+        *(f"fk scoreboard removeLine {n}" for n in range(_LAST_LINE, len(HUD) - 1, -1)),
+    ]
+
+
+def board_edit(tool: Tool, value: str, line: int, color: str, version: str) -> str:
+    """The title or one line, by the number the plugin shows beside it."""
+    # The plugin cuts what it shows at 30 characters before 1.13, colour included.
+    limit = 29 if tool == "title" else 28 if _numbers(version) < (1, 13) else 40
+    if (
+        tool not in ("title", "line")
+        or not _SCORE_TEXT.fullmatch(value)
+        or not value.strip()
+        or not 0 <= line <= _LAST_LINE
+        or not re.fullmatch("[0-9a-f]", color)
+    ):
+        raise RuleViolationError("invalid_fk_tool", "Invalid in-game action.")
+    if len(value) > limit:
+        raise RuleViolationError("fk_score_length", f"At most {limit} characters.")
+    field = "setName" if tool == "title" else f"setLine {line}"
+    return f"fk scoreboard {field} &{color}{value}"
+
+
+def tool_link(player: str, tool: Tool, value: str) -> str:
     """Only predefined FK actions and bounded arguments, never a free-form command."""
-    if tool == "hud" and 0 <= line < len(HUD):
-        field = "setName" if not line else f"setLine {line - 1}"
-        command = f"scoreboard {field} {HUD[line]}"
-        label = "Titre de l'ATH" if not line else f"ATH · ligne {line}"
-    elif tool in _TOOLS:
+    if tool in _TOOLS:
         command, label = _TOOLS[tool]
     elif tool == "crystal":
         command = f"team chestsRoom spawn {valid_team(value)}"
@@ -413,21 +456,6 @@ def tool_link(player: str, tool: Tool, value: str, line: int, color: str) -> str
         label = f"Autoriser le bloc {value}" if tool == "allow" else f"Interdire le bloc {value}"
     elif tool == "prefix" and value in ("!", "$", "#", "@"):
         command, label = f"rules globalChatPrefix {value}", f"Préfixe de discussion globale {value}"
-    elif (
-        tool in ("title", "line")
-        and _SCORE_TEXT.fullmatch(value)
-        and value.strip()
-        and 1 <= line <= 15
-        and re.fullmatch("[0-9a-f]", color)
-    ):
-        # Shown 1 to 15 in MineControl; the plugin's setLine takes 0 to 14.
-        field = "setName" if tool == "title" else f"setLine {line - 1}"
-        command = f"scoreboard {field} &{color}{value}"
-        label = (
-            f"Modifier le titre · {value}"
-            if tool == "title"
-            else f"Modifier la ligne {line} · {value}"
-        )
     else:
         raise RuleViolationError("invalid_fk_tool", "Invalid in-game action.")
     return _link(player, f"/fk {command}", label)

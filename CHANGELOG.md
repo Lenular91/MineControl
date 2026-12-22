@@ -107,6 +107,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The Fallen Kingdom scoreboard model replaces the whole board in one click,
+  without chat links. Its lines were sent upside down below the old ones and
+  one was too long for Minecraft 1.8.8. Line numbers now match those shown in
+  game, and « Remettre le tableau du plugin » restores the default board.
 - Saving a running Paper 1.8.8 server no longer freezes it until it crashes:
   its `save-all flush` command never ends. Backups, « Enregistrer le monde »
   and the launch of a Fallen Kingdom game now use `save-all` on Paper before
