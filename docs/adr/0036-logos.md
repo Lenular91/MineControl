@@ -2,6 +2,8 @@
 
 - **Statut** : acceptée, implémentée (phase 29) — 2026-12-10
 - **Précisée par** : [ADR 0040](0040-identite-du-serveur.md) (icône choisie par l'utilisateur)
+- **Remplacée en partie par** : [ADR 0057](0057-theme-hanami.md) (logo de
+  MineControl et lueur d'un serveur en marche)
 - **Conception** : [logos](../superpowers/specs/2026-12-10-logos-design.md)
 
 ## Contexte

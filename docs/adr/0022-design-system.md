@@ -4,7 +4,8 @@
 - **Précise** : la partie « Design » de l'[architecture](../ARCHITECTURE.md)
   posée en phase 1
 - **Remplacée en partie par** : [ADR 0036](0036-logos.md) (les blocs
-  `Block`, `ServerBlock` et `--block-*` laissent place aux logos)
+  `Block`, `ServerBlock` et `--block-*` laissent place aux logos) et
+  [ADR 0057](0057-theme-hanami.md) (couleurs, lueur et titres)
 
 ## Contexte
 
