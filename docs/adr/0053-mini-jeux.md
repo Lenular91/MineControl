@@ -38,6 +38,13 @@ ils sont téléchargés depuis Modrinth et leur empreinte est vérifiée.
 - La liste des jeux vient de l'API (`GET /api/v1/minigames`). Un nouveau jeu
   s'ajoute dans le générateur, sans changer l'interface.
 
+## Pelle de Spleef
+
+La pelle est une corne de chèvre qui en a l'apparence. Un clic droit lance une boule de
+neige par seconde, qui casse la neige touchée : s'enfermer dans un coin ne protège plus.
+Le projectile est un œuf à l'image d'une boule de neige, car ArenaSpleef ne traite que
+les œufs.
+
 ## Joueurs éliminés
 
 À TNT Run et à Spleef, un joueur éliminé passe en mode spectateur sur le balcon

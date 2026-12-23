@@ -366,7 +366,9 @@ def test_each_object_of_the_window_gives_its_disguise() -> None:
 def test_each_sound_of_the_window_is_played() -> None:
     window = _settings("zMenu/inventories/mj_bruit.yml")["items"]
     rules = _data_pack()["function/hide_seek/bruit.mcfunction"]
-    played = re.findall(r"if score #c mj_n matches (\d+) run playsound (\S+) ", rules)
+    played = re.findall(
+        r"if score #c mj_n matches (\d+) run playsound (\S+) master @a\[tag=mj_hs_cherche\]", rules
+    )
     assert [int(number) for number, _ in played] == list(range(1, len(window)))  # and the border
     assert len({sound for _, sound in played}) == len(played) >= 6
     for number, _ in played:
@@ -374,6 +376,34 @@ def test_each_sound_of_the_window_is_played() -> None:
         assert entry["actions"][1]["commands"] == [f"trigger mj_son set {number}"]
         assert "sound" not in entry  # a click heard on top of the chosen sound
     assert f"unless score #c mj_n matches 1..{len(played)} run return 0" in rules
+
+
+def test_the_seekers_hear_every_sound_from_anywhere() -> None:
+    """A sound reaches 16 blocks for each point of volume; the village is 140 wide."""
+    pack = _data_pack()
+    for name, count in (("bruit", 9), ("indice_25", 1), ("indice_10", 1)):
+        text = pack[f"function/hide_seek/{name}.mcfunction"]
+        loud = re.findall(r"playsound \S+ master @a\[tag=mj_hs_cherche\] ~ ~ ~ (\d+) 1", text)
+        assert len(loud) == count
+        assert min(int(volume) for volume in loud) * 16 >= 2 * 140 * 2**0.5
+
+
+def test_a_right_click_with_the_spleef_shovel_throws_a_snowball() -> None:
+    pack = _data_pack()
+    shovel = pack["function/spleef/pelle.mcfunction"]
+    assert "give @s goat_horn[" in shovel  # a click counts, digging does not: it is no tool
+    assert "tool=" not in shovel
+    assert "minecraft:block_break_speed" in shovel
+    assert "use_cooldown={seconds:1f" in shovel
+    assert (
+        "scores={mj_tir=1..}] at @s run function minijeux:spleef/lance"
+        in pack["function/tick.mcfunction"]
+    )
+    assert "Owner set from entity @s UUID" in pack["function/spleef/lance.mcfunction"]
+    changed = [change for patch in minigames_bundle().patches for change in patch.set]
+    assert (["projectiles-break-blocks"], True) in changed
+    start = _settings("ArenaSpleef/arenas/spleef.yml")["phases"]["ingame"]["events"]["on-start"]
+    assert any("minijeux:spleef/pelle" in action for action in start)
 
 
 @pytest.mark.parametrize("every", [25, 10])
@@ -416,7 +446,7 @@ def _dropper(name: str) -> str:
 
 def test_the_water_of_a_well_leads_to_the_next_one() -> None:
     lines = _dropper("joueur").splitlines()
-    water = [line for line in lines if "if block ~ ~ ~ water" in line]
+    water = [line for line in lines if "if score #eau mj_n matches 1 " in line]
     assert [line.rsplit("/", 1)[1] for line in water] == [
         *(f"suite_{number}" for number in range(1, 6)),
         "arrivee",
@@ -426,15 +456,34 @@ def test_the_water_of_a_well_leads_to_the_next_one() -> None:
         assert f"set @s mj_etape {number}\n" in _dropper(f"etape_{number}")
 
 
+def test_a_foot_in_the_water_counts() -> None:
+    """Landing on the edge of the pool with half of the body over the water."""
+    lines = _dropper("joueur").splitlines()
+    assert lines[0] == "scoreboard players set #eau mj_n 0"
+    corners = re.findall(r"if block (~\S+) ~-\.5 (~\S+) water run", "\n".join(lines))
+    assert set(corners) == set(product(("~0.3", "~-0.3"), repeat=2))
+
+
+def test_a_miss_is_said_and_never_sounds_like_water() -> None:
+    """The user took the same well coming back for a bug."""
+    for number in range(6):
+        text = _dropper(f"rate_{number}")
+        assert f"tu recommences le puits {number + 1} sur 6" in text
+        assert "splash" not in text
+
+
 def test_a_missed_well_starts_again_from_its_own_top() -> None:
     lines = _dropper("joueur").splitlines()
-    missed = [line for line in lines if "is_on_ground:true" in line]
+    missed = [line for line in lines if "dropper/rate_" in line]
+    assert all("is_on_ground:true" in line for line in missed)
     assert len(missed) == 6
     tops = set()
     for number, line in enumerate(missed):
         assert f"mj_etape matches {number} " in line
-        assert line.endswith(f"dropper/retour_{number}")
-        tops.add(re.findall(r"tp @s (\S+) \S+ (\S+)", _dropper(f"retour_{number}"))[0])
+        assert line.endswith(f"dropper/rate_{number}")
+        top = re.findall(r"tp @s .*", _dropper(f"rate_{number}"))
+        assert top == re.findall(r"tp @s .*", _dropper(f"retour_{number}"))
+        tops.add(top[0])
     assert len(tops) == 6
 
 

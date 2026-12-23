@@ -16,7 +16,8 @@ précédents, aucun plugin de plus.
   Ses records sont séparés de ceux du Jump.
 - **Six puits** de 148 blocs, dessinés par `tools/minigames/puits.py` : lanternes,
   cerisier géant, torii, bambouseraie, pagode et dragon. L'eau mène au puits suivant ;
-  toucher autre chose ramène en haut du même puits, sans dégâts.
+  toucher autre chose ramène en haut du même puits, sans dégâts. L'écran le dit : sans
+  message, l'utilisateur a pris ce retour pour un bug. Un pied dans l'eau suffit.
 - **Toujours faisable** : la construction simule la chute d'un joueur et creuse les
   obstacles autour de son passage. Elle s'arrête si le puits fini n'a pas de passage
   avec de la marge. Elle ferme aussi les lignes droites, dans chaque puits : il

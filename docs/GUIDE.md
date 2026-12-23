@@ -525,6 +525,10 @@ seulement les jeux où quelqu'un joue. La partie démarre quand deux
 joueurs sont prêts (un seul pour le Jump et le Dropper, trois pour Build Battle, quatre pour
 Murder, six pour le Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
 
+À **Spleef**, le clic gauche casse la neige avec la pelle. Le clic droit lance une boule
+de neige, une par seconde : elle casse le bloc touché, même loin. S'enfermer dans un coin
+ne protège donc plus.
+
 À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
 il veut autour de l'arène pour suivre la partie. Pour rentrer au hub avant la
 fin, il maintient pendant une seconde les touches pour s'accroupir et pour
@@ -538,7 +542,8 @@ garde le meilleur temps de chacun et affiche le record du parcours au départ.
 
 Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
 Les passages sont étroits : attendez-vous à recommencer. Laissez-vous tomber, évitez les obstacles et finissez dans l'eau : elle mène au puits
-suivant. Si vous touchez autre chose, vous repartez en haut du même puits. Comme au
+suivant. Si vous touchez autre chose, l'écran affiche « Raté ! » et
+vous recommencez le même puits. Comme au
 Jump, les derniers ont une minute dès que 30 % des joueurs ont fini, une course dure
 au plus 15 minutes et les meilleurs temps sont gardés.
 
@@ -556,7 +561,7 @@ objet. Un chercheur est tiré au sort pour environ cinq joueurs :
 - **Cachés** : vous avez 30 secondes pour choisir un objet et vous placer. Après
   une seconde sans bouger, vous devenez un vrai bloc. Bougez pour repartir. Avec
   la clochette, choisissez un des neuf sons pour narguer les chercheurs : ils
-  l'entendent là où vous êtes.
+  l'entendent de partout dans le village, et savent de quelle direction il vient.
 - **Chercheurs** : vous avez 5 minutes. Avec la lanterne en main, faites un clic
   droit sur un objet pour savoir si c'est un joueur. Un joueur trouvé cherche
   avec vous.

@@ -148,6 +148,14 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames, after the first games with players:
+  - Spleef: a right click with the shovel throws a snowball, one every second, that
+    breaks the block it touches. Hiding in a corner no longer protects anybody.
+  - Hide and Seek: the seekers hear every sound of the hidden players from anywhere in
+    the village, and can tell its direction.
+  - Dropper: a miss is now announced (« Raté ! ») with the number of the well that
+    starts again, each new well shows its name, and landing on the edge of the pool with
+    one foot in the water counts.
 - Minigames: the list of games takes less room. The top of the lobby's screen only
   names the games somebody plays, and the creation page shows one line for each
   game, with its rules one click away.
