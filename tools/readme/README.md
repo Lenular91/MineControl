@@ -1,9 +1,9 @@
 # README pictures
 
-Draws the pictures of [README.md](../../README.md) and
-[README.fr.md](../../README.fr.md) into `docs/readme/`: the banner, the titles,
-the stalls, the games, the wooden plaques and the sunrise. Never edit those files:
-change the code here, then run from the repository root:
+Draws the pictures of [README.md](../../README.md) (French, the home page of the
+repository) and [README.en.md](../../README.en.md) (English) into `docs/readme/`:
+the banner, the titles, the stalls, the games, the wooden plaques and the sunrise.
+Never edit those files: change the code here, then run from the repository root:
 
     uv run --no-project --with fonttools --with brotli --with uharfbuzz --with numpy --with pillow python tools/readme/build.py
 

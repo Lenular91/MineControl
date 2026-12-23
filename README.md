@@ -1,177 +1,181 @@
 <p id="top" align="center">
-<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/en/banner.svg" width="100%" alt="MineControl. Create, run and watch over your Minecraft servers from one clean app on Windows."></a>
+<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/fr/banner.svg" width="100%" alt="MineControl. Créez, lancez et surveillez vos serveurs Minecraft depuis une seule application, sur Windows."></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/en/button-download.svg" alt="Download for Windows"></a>
-<a href="README.fr.md"><img src="docs/readme/en/button-language.svg" alt="Lire en français"></a>
+<a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="docs/readme/fr/button-download.svg" alt="Télécharger pour Windows"></a>
+<a href="README.en.md"><img src="docs/readme/fr/button-language.svg" alt="Read in English"></a>
 </p>
 
 <p align="center">
 <a href="https://github.com/Lenular91/MineControl/actions/workflows/ci.yml"><img src="https://github.com/Lenular91/MineControl/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <a href="https://github.com/Lenular91/MineControl/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-d8427f" alt="Release v1.0.0"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d8427f" alt="License: MIT"></a>
-<a href="#install"><img src="https://img.shields.io/badge/Windows-11-7f5789" alt="Windows 11"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-d8427f" alt="Licence : MIT"></a>
+<a href="#installer"><img src="https://img.shields.io/badge/Windows-11-7f5789" alt="Windows 11"></a>
 </p>
 
 <p align="center">
-<a href="#features">技&nbsp;Features</a> &ensp;
-<a href="#install">入&nbsp;Install</a> &ensp;
-<a href="#your-first-server">始&nbsp;First&nbsp;server</a> &ensp;
-<a href="#minigames-evening">遊&nbsp;Minigames</a> &ensp;
-<a href="#make-it-yours">彩&nbsp;Themes</a> &ensp;
-<a href="#security">守&nbsp;Security</a> &ensp;
-<a href="#build-from-source">作&nbsp;Source</a> &ensp;
+<a href="#fonctionnalités">技&nbsp;Fonctionnalités</a> &ensp;
+<a href="#installer">入&nbsp;Installer</a> &ensp;
+<a href="#votre-premier-serveur">始&nbsp;Débuter</a> &ensp;
+<a href="#soirée-mini-jeux">遊&nbsp;Mini-jeux</a> &ensp;
+<a href="#à-votre-goût">彩&nbsp;Thèmes</a> &ensp;
+<a href="#sécurité">守&nbsp;Sécurité</a> &ensp;
+<a href="#depuis-les-sources">作&nbsp;Sources</a> &ensp;
 <a href="#documentation">書&nbsp;Docs</a>
 </p>
 
-MineControl runs on your PC and gives you a single place to host Minecraft Java
-servers for you and your friends. Pick a version and click create: MineControl
-downloads the server from its official source, checks it, finds the right Java
-and starts it. Then follow it live, manage players, back it up, add mods and
-share it with friends. No command line, no port forwarding guides.
+MineControl tourne sur votre PC et réunit en un seul endroit tout ce qu'il faut
+pour héberger des serveurs Minecraft Java, pour vous et vos amis. Choisissez une
+version et cliquez sur «&nbsp;Créer&nbsp;» : MineControl télécharge le serveur depuis sa
+source officielle, le vérifie, trouve le bon Java et le démarre. Suivez-le
+ensuite en direct, gérez les joueurs, sauvegardez, ajoutez des mods et
+partagez-le avec vos amis, sans ligne de commande ni tutoriel de redirection de
+ports.
 
-The app itself is in French.
+<img src="docs/images/dashboard.png" width="100%" alt="Tableau de bord de MineControl : les serveurs, leurs lanternes et les derniers événements">
 
-<img src="docs/images/dashboard.png" width="100%" alt="MineControl's dashboard: the servers, their lanterns and the latest events">
-
-<p id="features"><a href="#features"><img src="docs/readme/en/title-features.svg" width="100%" alt="Features"></a></p>
+<p id="fonctionnalités"><a href="#fonctionnalités"><img src="docs/readme/fr/title-features.svg" width="100%" alt="Fonctionnalités"></a></p>
 
 <p align="center">
-<a href="#everything"><img src="docs/readme/en/stall-servers.svg" width="408" alt="Every server: Vanilla, Paper, Fabric, NeoForge and Forge, from official sources, with the right Java."></a>
-<a href="#everything"><img src="docs/readme/en/stall-live.svg" width="408" alt="Live: Console, players, memory and TPS as they happen, and the reason for a crash."></a>
-<a href="#everything"><img src="docs/readme/en/stall-worlds.svg" width="408" alt="Worlds and backups: Import a map, back it up even while you play, and restore it with every file checked."></a>
-<a href="#everything"><img src="docs/readme/en/stall-mods.svg" width="408" alt="Mods and plugins: Modrinth and Hangar in the app, updates offered, and a pack ready for your players."></a>
-<a href="#everything"><img src="docs/readme/en/stall-friends.svg" width="408" alt="With friends: Open your server to a whitelist, and look after it from your phone, on a private network."></a>
-<a href="#everything"><img src="docs/readme/en/stall-evenings.svg" width="408" alt="Game evenings: Lead a Fallen Kingdom game, or open a lobby of minigames that keeps the scores."></a>
+<a href="docs/GUIDE.md#créer-un-serveur"><img src="docs/readme/fr/stall-servers.svg" width="408" alt="Tous les serveurs : Vanilla, Paper, Fabric, NeoForge et Forge, de source officielle, avec le bon Java."></a>
+<a href="docs/GUIDE.md#gérer-un-serveur"><img src="docs/readme/fr/stall-live.svg" width="408" alt="En direct : Console, joueurs, mémoire et TPS en temps réel, et la raison d'un plantage."></a>
+<a href="docs/GUIDE.md#choisir-dupliquer-ou-importer-un-monde"><img src="docs/readme/fr/stall-worlds.svg" width="408" alt="Mondes et sauvegardes : Importez une carte, sauvegardez même en pleine partie, restaurez avec chaque fichier vérifié."></a>
+<a href="docs/GUIDE.md#donner-les-mods-à-ses-amis"><img src="docs/readme/fr/stall-mods.svg" width="408" alt="Mods et plugins : Modrinth et Hangar dans l'app, mises à jour proposées, et un pack prêt pour vos joueurs."></a>
+<a href="docs/GUIDE.md#jouer-avec-des-amis"><img src="docs/readme/fr/stall-friends.svg" width="408" alt="Entre amis : Ouvrez votre serveur à une liste blanche et gérez-le depuis votre téléphone, en réseau privé."></a>
+<a href="docs/GUIDE.md#créer-un-fallen-kingdom"><img src="docs/readme/fr/stall-evenings.svg" width="408" alt="Soirées de jeu : Menez un Fallen Kingdom, ou ouvrez un hub de mini-jeux qui tient les scores."></a>
 </p>
 
-<details id="everything">
-<summary><b>Everything MineControl does, line by line</b></summary>
+<details id="tout">
+<summary><b>Tout ce que fait MineControl, ligne par ligne</b></summary>
 <br>
 
-| Feature | What it does |
+| Fonction | Ce qu'elle fait |
 |---|---|
-| **Every server type** | Vanilla, Paper, Fabric, NeoForge and Forge, for every Minecraft version they support. Releases, snapshots and old versions are told apart. |
-| **Verified downloads** | Official sources only, checked against published checksums. The right Java (Temurin) is installed in one click. |
-| **Live console** | Coloured output, search, commands with history. |
-| **Monitoring** | CPU, memory, players, uptime and TPS per server, charts of the last hour, crash diagnosis. |
-| **Players** | Whitelist, operators, bans, kicks, and player statistics with records and rankings. |
-| **Worlds** | Import a Java map ZIP, duplicate a local world and choose which one loads on the next start. |
-| **Backups** | Manual or scheduled, even while the server runs; verified restore. |
-| **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
-| **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
-| **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, four games and scores kept by MineControl. |
-| **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
-| **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
-| **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
-| **Transfer and sharing** | Private transfers include backups and Fallen Kingdom settings. The map-only ZIP contains standard dimensions. |
-| **Reliability** | Restart after a crash, daily restart with an in-game countdown, start with MineControl. |
-| **Remote access** | Manage your servers from your phone through a private Tailscale network, password protected and off by default. |
+| **Tous les serveurs** | Vanilla, Paper, Fabric, NeoForge et Forge, pour toutes les versions de Minecraft qu'ils prennent en charge. Versions stables, snapshots et anciennes versions sont bien distinguées. |
+| **Téléchargements vérifiés** | Sources officielles uniquement, empreintes publiées contrôlées. Le bon Java (Temurin) s'installe en un clic. |
+| **Console en direct** | Sortie colorée, recherche, commandes avec historique. |
+| **Surveillance** | Processeur, mémoire, joueurs, durée et TPS de chaque serveur, graphiques de la dernière heure, diagnostic des plantages. |
+| **Joueurs** | Liste blanche, opérateurs, bannissements, expulsions, et statistiques des joueurs avec records et classements. |
+| **Mondes** | Import d'une carte Java au format ZIP, duplication d'un monde et choix de celui qui se charge au prochain démarrage. |
+| **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
+| **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
+| **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
+| **Fallen Kingdom** | Répartissez les joueurs en équipes, importez une carte, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatre jeux et un classement tenu par MineControl. |
+| **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
+| **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
+| **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
+| **Transfert et partage** | Le transfert privé inclut les sauvegardes et les réglages Fallen Kingdom. L'export de carte seule fournit un ZIP des dimensions standard. |
+| **Fiabilité** | Relance après un plantage, redémarrage quotidien avec compte à rebours en jeu, démarrage avec MineControl. |
+| **Accès à distance** | Gérez vos serveurs depuis votre téléphone par un réseau privé Tailscale, protégé par mot de passe et désactivé par défaut. |
 
 </details>
 
-Each server has its own page, with its console and its measures live:
+Chaque serveur a sa page, avec sa console et ses mesures en direct :
 
-<img src="docs/images/server.png" width="100%" alt="A server's page: live console and measures">
+<img src="docs/images/server.png" width="100%" alt="Page d'un serveur : console en direct et mesures">
 
-<p id="install"><a href="#install"><img src="docs/readme/en/title-install.svg" width="100%" alt="Install"></a></p>
+<p id="installer"><a href="#installer"><img src="docs/readme/fr/title-install.svg" width="100%" alt="Installer"></a></p>
 
-1. Download **`MineControl-Setup-<version>.exe`** from the
-   [latest release](https://github.com/Lenular91/MineControl/releases/latest).
-2. Run it. The installer is not signed: if Windows shows *“Windows protected
-   your PC”*, click **More info**, then **Run anyway**.
-3. MineControl opens in its own window. Closing it keeps it running in the
-   background, with an icon next to the clock.
+1. Téléchargez **`MineControl-Setup-<version>.exe`** depuis la
+   [dernière release](https://github.com/Lenular91/MineControl/releases/latest).
+2. Lancez-le. L'installateur n'est pas signé : si Windows affiche
+   «&nbsp;Windows a protégé votre ordinateur&nbsp;», cliquez sur **Informations
+   complémentaires**, puis **Exécuter quand même**.
+3. MineControl s'ouvre dans sa propre fenêtre. La fermer le laisse tourner en
+   arrière-plan, avec une icône près de l'horloge.
 
-Your servers, worlds and backups live in `%LOCALAPPDATA%\MineControl`.
-Updating MineControl never touches them, and uninstalling keeps them unless
-you ask to delete them.
+Vos serveurs, mondes et sauvegardes sont dans `%LOCALAPPDATA%\MineControl`.
+Une mise à jour ne les touche pas, et la désinstallation les garde sauf si
+vous demandez de les effacer.
 
-> **Version 1.1.0 is on its way.** The Hanami look, the minigames, Fallen Kingdom
-> and the import of worlds come with it. To try them today, run MineControl
-> [from its source](#build-from-source).
+> **La version 1.1.0 arrive.** Le décor Hanami, les mini-jeux, Fallen Kingdom et
+> l'import de mondes viennent avec elle. Pour les essayer dès maintenant, lancez
+> MineControl [depuis ses sources](#depuis-les-sources).
 
-<p id="your-first-server"><a href="#your-first-server"><img src="docs/readme/en/title-first-server.svg" width="100%" alt="Your first server"></a></p>
+<p id="votre-premier-serveur"><a href="#votre-premier-serveur"><img src="docs/readme/fr/title-first-server.svg" width="100%" alt="Votre premier serveur"></a></p>
 
-Open **Serveurs**, click **Nouveau serveur** (new server), then:
+Ouvrez **Serveurs**, cliquez sur **Nouveau serveur**, puis :
 
-1. choose the software and the Minecraft version;
-2. set the name, memory, port, players, message and icon;
-3. read and accept the [Minecraft EULA](https://aka.ms/MinecraftEULA)
-   (MineControl never accepts it for you);
-4. MineControl installs everything and the server is ready to start.
-
-<p align="center">
-<a href="docs/images/create-server.png"><img src="docs/images/create-server.png" width="408" alt="Server creation, step by step"></a>
-<a href="docs/images/identity.png"><img src="docs/images/identity.png" width="408" alt="Server icon and coloured message, with their preview"></a>
-</p>
-
-The full [user guide](docs/GUIDE.md) is in French.
-
-<p id="minigames-evening"><a href="#minigames-evening"><img src="docs/readme/en/title-minigames.svg" width="100%" alt="Minigames evening"></a></p>
-
-In **Nouveau serveur**, the **Mini-jeux** tab installs a Japanese lobby, the games
-and their settings. Your friends join and pick a portal:
+1. choisissez le logiciel et la version de Minecraft ;
+2. réglez le nom, la mémoire, le port, les joueurs, le message et l'icône ;
+3. lisez et acceptez le [CLUF de Minecraft](https://aka.ms/MinecraftEULA)
+   (MineControl ne l'accepte jamais à votre place) ;
+4. MineControl installe tout, le serveur est prêt à démarrer.
 
 <p align="center">
-<a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="408" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="408" alt="Spleef: Break the snow under the others without falling yourself."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="408" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="408" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
+<a href="docs/images/create-server.png"><img src="docs/images/create-server.png" width="408" alt="Création d'un serveur, étape par étape"></a>
+<a href="docs/images/identity.png"><img src="docs/images/identity.png" width="408" alt="Icône et message d'accueil en couleurs, avec leur aperçu"></a>
 </p>
 
-From the server's **Soirée** (evening) tab, you send everyone to the next game
-and follow the scores.
+Tout est expliqué dans le [guide d'utilisation](docs/GUIDE.md).
 
-<img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server with its four games">
+<p id="soirée-mini-jeux"><a href="#soirée-mini-jeux"><img src="docs/readme/fr/title-minigames.svg" width="100%" alt="Soirée mini-jeux"></a></p>
 
-<p id="make-it-yours"><a href="#make-it-yours"><img src="docs/readme/en/title-themes.svg" width="100%" alt="Make it yours"></a></p>
+Dans **Nouveau serveur**, l'onglet **Mini-jeux** installe un hub japonais, les jeux
+et leurs réglages. Vos amis se connectent et choisissent un portail :
 
-MineControl opens in **Hanami**, the Japanese garden of its minigames lobby. On
-the dashboard, each server has its own paper lantern, lit while it runs.
+<p align="center">
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="408" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="408" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="408" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="408" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
+</p>
 
-Prefer another mood? **Paramètres** (settings) has three more scenes, eight
-accent colors, the size of the interface and what the dashboard shows. Changes
-apply at once, and each device keeps its own.
+Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
+et suivez les scores.
 
-<img src="docs/images/themes.png" width="100%" alt="Settings with the four themes and the accent colors">
+<img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les quatre jeux inclus">
 
-<p id="security"><a href="#security"><img src="docs/readme/en/title-security.svg" width="100%" alt="Security"></a></p>
+<p id="à-votre-goût"><a href="#à-votre-goût"><img src="docs/readme/fr/title-themes.svg" width="100%" alt="À votre goût"></a></p>
 
-- MineControl listens on `127.0.0.1` only: the admin interface is never
-  reachable from the Internet.
-- Remote access goes through your own private Tailscale network, with a
-  password, and is off until you turn it on.
-- The Minecraft EULA is only ever accepted by you.
-- Server processes are started directly, never through a shell; file
-  operations stay inside MineControl's folders.
-- Destructive actions ask for confirmation, and servers are always stopped
-  gracefully first.
+MineControl s'ouvre sur **Hanami**, le jardin japonais de son hub de mini-jeux.
+Sur le tableau de bord, chaque serveur a sa lanterne en papier, allumée quand il
+tourne.
 
-<p id="build-from-source"><a href="#build-from-source"><img src="docs/readme/en/title-source.svg" width="100%" alt="Build from source"></a></p>
+Envie d'une autre ambiance ? **Paramètres** propose trois autres paysages, huit
+couleurs d'accent, la taille de l'interface et le contenu du tableau de bord. Le
+changement est immédiat et chaque appareil garde ses choix.
 
-You need Windows 11, [uv](https://docs.astral.sh/uv/)
-(`winget install astral-sh.uv`) and Node.js 24
-(`winget install OpenJS.NodeJS.LTS`). Then, in the folder of the repository:
+<img src="docs/images/themes.png" width="100%" alt="Paramètres avec les quatre thèmes et les couleurs d'accent">
+
+<p id="sécurité"><a href="#sécurité"><img src="docs/readme/fr/title-security.svg" width="100%" alt="Sécurité"></a></p>
+
+- MineControl n'écoute que sur `127.0.0.1` : l'interface d'administration
+  n'est jamais accessible depuis Internet.
+- L'accès à distance passe par votre propre réseau privé Tailscale, avec un
+  mot de passe, et reste désactivé tant que vous ne l'activez pas.
+- Le CLUF de Minecraft n'est jamais accepté par quelqu'un d'autre que vous.
+- Les serveurs sont lancés directement, jamais par un interpréteur de
+  commandes ; les fichiers restent dans les dossiers de MineControl.
+- Les actions destructrices demandent une confirmation, et un serveur est
+  toujours d'abord arrêté proprement.
+
+<p id="depuis-les-sources"><a href="#depuis-les-sources"><img src="docs/readme/fr/title-source.svg" width="100%" alt="Depuis les sources"></a></p>
+
+Il vous faut Windows 11, [uv](https://docs.astral.sh/uv/)
+(`winget install astral-sh.uv`) et Node.js 24
+(`winget install OpenJS.NodeJS.LTS`). Ensuite, dans le dossier du dépôt :
 
 ```bat
 start.cmd
 ```
 
-The upcoming 1.1.0 opens at http://127.0.0.1:8791. It keeps its data in
-`%LOCALAPPDATA%\MineControl-preview`, away from an installed MineControl and its
-servers.
+La future 1.1.0 s'ouvre sur http://127.0.0.1:8791. Elle garde ses données dans
+`%LOCALAPPDATA%\MineControl-preview`, à l'écart d'un MineControl installé et de
+ses serveurs.
 
-- **Your own data folder.** If `MINECONTROL_DATA_DIR` is set on your PC, run
-  `scripts\preview.cmd` instead: it ignores this variable. `start.cmd` and
-  `scripts\app.cmd` refuse the standard folder of the installed version.
-- **Before upgrading**, back up your data: version 1.0.0 cannot reopen a database
-  migrated to revision 0021.
-- **To build the installer**, add [Inno Setup](https://jrsoftware.org/isinfo.php)
-  and run `scripts\build-installer.cmd`. [CONTRIBUTING.md](CONTRIBUTING.md) lists
-  the checks to run.
+- **Votre propre dossier de données.** Si `MINECONTROL_DATA_DIR` est définie sur
+  votre PC, lancez plutôt `scripts\preview.cmd`, qui ignore cette variable.
+  `start.cmd` et `scripts\app.cmd` refusent le dossier standard de la version
+  installée.
+- **Avant une mise à niveau**, gardez une copie de vos données : la version 1.0.0
+  ne peut pas rouvrir une base migrée en révision 0021.
+- **Pour fabriquer l'installateur**, ajoutez
+  [Inno Setup](https://jrsoftware.org/isinfo.php) et lancez
+  `scripts\build-installer.cmd`. Les vérifications à lancer sont dans
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 <p align="center">
 <a href="https://react.dev"><img src="docs/readme/stack/react.svg" alt="React"></a>
@@ -189,18 +193,19 @@ servers.
 <a href="https://github.com/giampaolo/psutil"><img src="docs/readme/stack/psutil.svg" alt="psutil"></a>
 </p>
 
-<p id="documentation"><a href="#documentation"><img src="docs/readme/en/title-documentation.svg" width="100%" alt="Documentation"></a></p>
+<p id="documentation"><a href="#documentation"><img src="docs/readme/fr/title-documentation.svg" width="100%" alt="Documentation"></a></p>
 
-- [User guide](docs/GUIDE.md) (French)
-- [Architecture](docs/ARCHITECTURE.md) and [decision records](docs/adr/README.md) (French)
-- [Development](docs/DEVELOPMENT.md) and [roadmap](docs/ROADMAP.md) (French)
-- [Changelog](CHANGELOG.md)
+- [Guide d'utilisation](docs/GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md) et [décisions (ADR)](docs/adr/README.md)
+- [Développement](docs/DEVELOPMENT.md) et [feuille de route](docs/ROADMAP.md)
+- [Spécifications](docs/SPECIFICATIONS.md)
+- [Journal des versions](CHANGELOG.md) (en anglais)
 
-<p id="license" align="center">
-<a href="#top"><img src="docs/readme/en/farewell.svg" width="100%" alt="The sun is up. Your worlds are saved."></a>
+<p id="licence" align="center">
+<a href="#top"><img src="docs/readme/fr/farewell.svg" width="100%" alt="Le jour se lève. Vos mondes sont sauvegardés."></a>
 </p>
 
 <p align="center">
-<a href="LICENSE">MIT license</a> © 2026 Lenular91. MineControl is not affiliated with Mojang Studios or Microsoft.<br>
-Minecraft is a trademark of Mojang Synergies AB.
+<a href="LICENSE">Licence MIT</a> © 2026 Lenular91. MineControl n'est pas affilié à Mojang Studios ni à Microsoft.<br>
+Minecraft est une marque de Mojang Synergies AB.
 </p>
