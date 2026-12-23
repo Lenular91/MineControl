@@ -310,7 +310,8 @@
   - [x] Jump (phase 47)
   - [x] Hide and Seek (phase 48)
   - [x] Murder (phase 50)
-  - [ ] Build Battle, Loup-garou et autres jeux
+  - [x] Loup-garou (phase 51)
+  - [ ] Build Battle et autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
   - [x] Scores de la soirée, manches jouées, classement dans le chat
@@ -343,4 +344,10 @@
   - [x] Visite libre à moins de 4 joueurs, retardataires en spectateurs
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
   - [ ] Valider l'équilibre et l'affichage avec de vrais joueurs
+- [ ] **Phase 51 - Loup-garou** (branche `feat/loup-garou`) ([ADR 0059](adr/0059-loup-garou.md))
+  - [x] Hameau japonais : vingt maisons autour d'un feu, sanctuaire et ciel qui change
+  - [x] Sept rôles, menus avec les têtes des joueurs, chat des loups et vote
+  - [x] Visite libre à moins de 6 joueurs, retardataires en spectateurs
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Valider les durées, l'équilibre et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

@@ -1,4 +1,4 @@
-"""The five minigames, each in its arena, with players that belong to this page only."""
+"""The six minigames, each in its arena, with players that belong to this page only."""
 
 import numpy as np
 
@@ -112,6 +112,34 @@ B.HSSSESE.IT
 .LL..LL.....
 .LL...LL....
 .FF...FF....""",
+    "sit": """
+...HHHHH....
+..HHHHHHH...
+.BBBBBBBB...
+B.HSSSESE...
+..HSSSSSS...
+...SSSSS....
+..CCCCC.....
+..DCWCCSS...
+..DCWCC.....
+..LLLLLLLL..
+.IIIIIIIFFI.
+.IIIIIIIIII.""",
+    "vote": """
+...HHHHH....
+..HHHHHHH...
+.BBBBBBBB...
+B.HSSSESE...
+..HSSSSSS...
+...SSSSS....
+..CCCCCCCSS.
+..DCWCC.....
+.SDCWCC.....
+..DCCCC.....
+..LLLLL.....
+..LL.LL.....
+..LL.LL.....
+..FF.FF.....""",
 }
 
 
@@ -446,12 +474,59 @@ def murder() -> Art:
     return art
 
 
+def _wolf(art: Art, x: int, y: int) -> None:
+    """Two eyes and two ears in the dark, by the corner of a house."""
+    art.rect(x - 7, y - 12, x + 7, y, "150c26")
+    art.rect(x - 7, y - 16, x - 4, y - 12, "150c26")
+    art.rect(x + 4, y - 16, x + 7, y - 12, "150c26")
+    art.rect(x - 9, y - 6, x + 9, y, "150c26")
+    for side in (-4, 3):
+        art.rect(x + side, y - 9, x + side + 1, y - 8, "ff5a5a")
+        art.light(x + side, y - 9, [(3, 0.12)], "ff5a5a")
+    art.rect(x - 2, y - 4, x + 2, y - 4, "e9d9e6")
+
+
+def loup_garou() -> Art:
+    art = Art(W, H)
+    ground = 62
+    _night(art, ["0d0a26", "1a1240", "2a1a52", "44265f", "6b3667", "8d4a6a"], (152, 19, 11), 21)
+    hills = np.round(np.interp(np.arange(W), [0, 50, 100, 150, 204], [44, 36, 46, 38, 46]))
+    art.ramp((art.y - 34) / 34, ["2a1a4a", "351f57", "44265f"], (art.y >= hills[art.x]) & (art.y < ground))
+    _home(art, ground, 30, 28, 27, "9a7480")
+    _home(art, ground, 178, 28, 25, "8f6c7c")
+    art.paint(art.y >= ground, "2f2145")
+    art.paint((art.y >= ground) & (art.noise(4, 5) > 0.6), "382850")
+    art.rect(0, ground, W, ground, "4a3560")
+    _wolf(art, 137, ground)
+    ring = ((art.x - 98) / 78) ** 2 + ((art.y - 77) / 17) ** 2  # the light of the fire on the ground
+    art.tint((ring <= 1) & (art.y >= ground), "ff9a4a", np.clip(0.55 * (1 - ring), 0, 1))
+    for x in range(86, 111, 6):  # stones, then logs
+        art.rect(x, 79, x + 4, 82, "6b5a72")
+        art.rect(x, 79, x + 4, 79, "8a7690")
+    art.rect(88, 76, 108, 78, "4a2a24")
+    art.rect(91, 74, 105, 75, "6b3a2a")
+    for half, tall, color in [(10, 30, "e0522f"), (7, 23, "ff8a3a"), (4, 15, "ffc65c"), (2, 8, "fff1cf")]:
+        up = (76 - art.y) / tall
+        sway = np.round(2 * np.sin(art.y / 4))
+        art.paint(
+            (up >= 0) & (up <= 1) & (np.abs(art.x - 98 - sway) <= half * np.clip(1 - up, 0, 1) ** 0.7), color
+        )
+    for x, y in [(90, 44), (105, 38), (96, 33), (110, 50)]:
+        art.dot(x, y, "ffc65c")
+    art.light(98, 64, [(52, 0.07), (34, 0.10), (20, 0.14)], "ffb060")
+    _player(art, "sit", 50, 78, "3f7fc4", tool="b04a78")
+    _player(art, "sit", 71, 82, "4f9a5b", tool="b04a78")
+    _player(art, "vote", 141, 84, "d43a35", left=True)
+    return art
+
+
 ARENAS = {
     "tnt-run": tnt_run,
     "spleef": spleef,
     "jump": jump,
     "hide-and-seek": hide_and_seek,
     "murder": murder,
+    "loup-garou": loup_garou,
 }
 
 

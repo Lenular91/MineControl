@@ -64,3 +64,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0056](0056-hide-and-seek.md) | Hide and Seek : joueurs changés en objets d'un village | Implémentée sur la branche de phase 48 |
 | [0057](0057-theme-hanami.md) | Hanami : thème par défaut, logo en lanterne et une lanterne par serveur selon son état | Implémentée sur la branche `feat/theme-hanami` |
 | [0058](0058-murder.md) | Murder : un tueur, un détective et des innocents dans une auberge japonaise | Implémentée sur la branche `feat/murder` |
+| [0059](0059-loup-garou.md) | Loup-garou : rôles secrets, nuits et votes dans un hameau japonais | Implémentée sur la branche `feat/loup-garou` |

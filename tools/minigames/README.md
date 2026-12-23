@@ -16,7 +16,9 @@ or blocked. The village of Hide and Seek is in `village.py` and its rules in
 `hide.py`: the build stops if a place is too dark or out of bounds, a house is
 closed, or an object is too rare to hide among. The inn of Murder is in `ryokan.py`
 and its rules in `murder.py`: the build stops if a room has a single way out, a
-corner is dark or a secret passage cannot be reached. A new icon or item in `hud.py`
+corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou is in
+`hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
+or is dark. A new icon or item in `hud.py`
 changes the resource pack: push it to `main` before players need it.
 
 Raise `REVISION` in `build.py` with every change: MineControl then offers the
