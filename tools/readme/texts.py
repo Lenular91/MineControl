@@ -136,6 +136,10 @@ GAMES = {
         "en": ("Loup-garou", ["Werewolves among the villagers:", "debate by the fire, then vote."]),
         "fr": ("Loup-garou", ["Des loups parmi les villageois :", "débattez autour du feu, puis votez."]),
     },
+    "build-battle": {
+        "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
+        "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),
+    },
 }
 
 # File name, technology.

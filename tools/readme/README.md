@@ -9,7 +9,8 @@ Never edit those files: change the code here, then run from the repository root:
 
 Every sentence is in `texts.py`, in both languages. The build ends with an error
 when a README forgets a picture, or gives it an alternative text that is not
-exactly what the picture says.
+exactly what the picture says. The card of a game only shows its name: its rule
+goes in the alternative text and in the folded list under the cards.
 
 A new screenshot in `docs/images/` gets the same round corners as the others with:
 

@@ -1,13 +1,13 @@
-"""The six minigames, each in its arena, with players that belong to this page only."""
+"""The minigames, each in its arena, with players that belong to this page only."""
 
 import numpy as np
 
 from art import NIGHT, RIM, Art, branch, canopy, mix, petals, stars
-from lettering import TEXT, Lettering
+from lettering import Lettering
 from texts import GAMES
 
 W, H = 204, 92
-TALL = 252  # the picture, then its name and its rule
+TALL = 236  # the picture, then its name: four cards fit in a row
 
 # H hair, B headband, S skin, E eye, O mouth, C coat, D its shade, W belt, L trousers, F sandals, T handle, I tool
 POSES = {
@@ -520,6 +520,85 @@ def loup_garou() -> Art:
     return art
 
 
+def _blocks(art: Art, x: int, ground: int, shape: str, colors: dict[str, str], size: int = 5) -> None:
+    """A construction seen from the front, one sign for each block; x is its left side."""
+    rows = shape.strip("\n").split("\n")
+    for j, row in enumerate(rows):
+        for i, sign in enumerate(row):
+            if sign in colors:
+                a, b, color = x + i * size, ground - (len(rows) - j) * size, colors[sign]
+                art.rect(a, b, a + size - 1, b + size - 1, color)
+                art.rect(a, b, a + size - 1, b, mix(color, "ffffff", 0.3))
+                art.rect(a + size - 1, b, a + size - 1, b + size - 1, mix(color, NIGHT, 0.3))
+
+
+CAT = """
+P...P...
+PPPPP...
+PEPEP..P
+PPNPP..P
+.PPPPPPP
+.PPPPPP.
+.P.PP.P."""
+
+PAGODA = """
+..RRRRR..
+...WYW...
+...WYW...
+.RRRRRRR.
+..WYWYW..
+..WYWYW..
+RRRRRRRRR
+.WYWYWYW.
+.WYWYWYW."""
+
+TORII = """
+TTTTTTTTT
+.TTTTTTT.
+..T...T..
+.TTTTTTT.
+..T...T..
+..T...T..
+..T...T.."""
+
+
+def build_battle() -> Art:
+    art = Art(W, H)
+    ground = 70
+    _night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (22, 18, 11), 17)
+    hills = np.round(np.interp(np.arange(W), [0, 45, 100, 150, 204], [50, 42, 52, 40, 48]))
+    art.ramp((art.y - 40) / 32, ["3f2563", "52306f", "6b3d78"], (art.y >= hills[art.x]) & (art.y < ground))
+    art.paint(art.y >= ground, "5b4a6e")  # the alleys, then a lawn for each builder
+    art.paint((art.y >= ground) & (art.noise(3, 4) > 0.6), "6b587e")
+    for x0, x1 in [(6, 62), (74, 130), (142, 198)]:
+        art.rect(x0, ground, x1, ground + 15, "4f8a4a")
+        art.rect(x0, ground, x1, ground, "8fcf6b")
+        art.paint(
+            (art.x >= x0)
+            & (art.x <= x1)
+            & (art.y > ground)
+            & (art.y < ground + 16)
+            & (art.noise(3, 8) > 0.62),
+            "457c44",
+        )
+        art.rect(x0, ground + 16, x1, ground + 19, "6b4336")
+    for x in (68, 136):  # a stone lantern in each alley
+        art.rect(x - 1, ground - 8, x + 1, ground + 2, "8a7a9c")
+        art.rect(x - 4, ground - 15, x + 4, ground - 9, "a797b5")
+        art.rect(x - 2, ground - 14, x + 2, ground - 10, "ffd98a")
+        art.rect(x - 6, ground - 17, x + 6, ground - 16, "6f5f86")
+        art.light(x, ground - 12, [(17, 0.10), (9, 0.16)], "ffd98a")
+    _blocks(art, 14, ground, CAT, {"P": "ffb08a", "E": "2a1430", "N": "ff7ba6"})
+    _blocks(art, 79, ground, PAGODA, {"R": "c83532", "W": "fff1e0", "Y": "ffc65c"})
+    _blocks(art, 148, ground, TORII, {"T": "e0522f"})
+    _blocks(art, 109, ground - 45, "R", {"R": "ff8a7a"})  # the block that is being placed
+    _player(art, "vote", 95, ground - 46, "3f7fc4")
+    _player(art, "run", 54, ground + 13, "4f9a5b", "5a3020", left=True)
+    _player(art, "jump", 184, 32, "8a4a9e", left=True)
+    petals(art, 26, 12, 84)
+    return art
+
+
 ARENAS = {
     "tnt-run": tnt_run,
     "spleef": spleef,
@@ -527,15 +606,16 @@ ARENAS = {
     "hide-and-seek": hide_and_seek,
     "murder": murder,
     "loup-garou": loup_garou,
+    "build-battle": build_battle,
 }
 
 
 def game(name: str, lang: str) -> str:
-    title, lines = GAMES[name][lang]
+    """One card. Its rule is only in the alternative text: with every game it would hide the page."""
+    title, _ = GAMES[name][lang]
     letters = Lettering()
     w = W * 2
-    head = letters.line(title, 18, 197, 25)
-    text = "".join(letters.line(row, 18, 219 + k * 19, 15, TEXT, room=w - 36) for k, row in enumerate(lines))
+    head = letters.line(title, w / 2, 218, 38, anchor="middle", room=w - 40)
     art = ARENAS[name]()
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {TALL}" width="{w}" height="{TALL}" role="img" aria-label="{title}">'
@@ -543,7 +623,7 @@ def game(name: str, lang: str) -> str:
         f'<stop offset="0" stop-color="#{NIGHT}" stop-opacity="0"/><stop offset="1" stop-color="#{NIGHT}"/></linearGradient>'
         f'<clipPath id="r"><rect width="{w}" height="{TALL}" rx="12"/></clipPath>{letters.defs()}</defs>'
         f'<g clip-path="url(#r)"><rect width="{w}" height="{TALL}" fill="#{NIGHT}"/>'
-        f'<image class="s" width="{w}" height="{H * 2}" href="{art.uri()}"/><rect y="152" width="{w}" height="33" fill="url(#a)"/>'
-        f'<g fill="#ffb9d1">{head}</g><g fill="#f6e6ef">{text}</g><rect x="1" y="1" width="{w - 2}" height="{TALL - 2}" rx="11" '
+        f'<image class="s" width="{w}" height="{H * 2}" href="{art.uri()}"/><rect y="150" width="{w}" height="35" fill="url(#a)"/>'
+        f'<g fill="#ffb9d1">{head}</g><rect x="1" y="1" width="{w - 2}" height="{TALL - 2}" rx="11" '
         f'fill="none" stroke="#{RIM}" stroke-opacity=".6" stroke-width="2"/></g></svg>\n'
     )

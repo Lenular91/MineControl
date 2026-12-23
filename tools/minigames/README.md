@@ -18,8 +18,11 @@ closed, or an object is too rare to hide among. The inn of Murder is in `ryokan.
 and its rules in `murder.py`: the build stops if a room has a single way out, a
 corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou is in
 `hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
-or is dark. A new icon or item in `hud.py`
-changes the resource pack: push it to `main` before players need it.
+or is dark. The garden of Build Battle is in `jardins.py` and its rules in
+`batir.py`: the build stops if a plot is not flat and empty.
+
+A new icon or item in `hud.py` changes the resource pack: push it to `main` before
+players need it.
 
 Raise `REVISION` in `build.py` with every change: MineControl then offers the
 update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).

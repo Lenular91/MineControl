@@ -311,7 +311,8 @@
   - [x] Hide and Seek (phase 48)
   - [x] Murder (phase 50)
   - [x] Loup-garou (phase 51)
-  - [ ] Build Battle et autres jeux
+  - [x] Build Battle (phase 52)
+  - [ ] Autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
   - [x] Scores de la soirée, manches jouées, classement dans le chat
@@ -350,4 +351,11 @@
   - [x] Visite libre à moins de 6 joueurs, retardataires en spectateurs
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
   - [ ] Valider les durées, l'équilibre et l'affichage avec de vrais joueurs
+- [ ] **Phase 52 - Build Battle** (branche `feat/build-battle`) ([ADR 0060](adr/0060-build-battle.md))
+  - [x] Liste des jeux compacte en haut de l'écran, à la création et dans les README
+  - [x] Jardin japonais de vingt parcelles, remises à neuf à chaque partie
+  - [x] Thème au hasard, 5 minutes de construction, visite, notes et podium
+  - [x] Atelier libre à moins de 3 joueurs, retardataires en spectateurs
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Valider les durées, les notes et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

@@ -47,10 +47,13 @@ def base(plugin, member):
 
 from arenas import GAMES, G
 from arenas import arena as build_arena
+from batir import rules as build_rules
+from batir import when as build_when
 from hameau import hameau as build_hameau
 from hide import SOUNDS
 from hide import rules as hide_rules
 from hide import when as hide_when
+from jardins import jardins as build_jardins
 from jump import jump as build_jump
 from hub import PAG, POOL, RP, SPOTS7, TEA, hub
 from murder import rules as murder_rules
@@ -65,6 +68,7 @@ from village import PROPS
 from village import village as build_village
 
 DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan, "loup": build_hameau}
+DRAW["build"] = build_jardins
 ARENAS = {g["id"]: DRAW.get(g["game"], build_arena)(g) for g in GAMES}  # also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
@@ -72,8 +76,10 @@ RACES = [g for g in GAMES if g["game"] == "course"]
 HIDE = [g for g in GAMES if g["game"] == "hide"]
 MURDER = [g for g in GAMES if g["game"] == "murder"]
 LOUP = [g for g in GAMES if g["game"] == "loup"]
-FLYING = MURDER + LOUP  # who watches flies: walls would hide everything from the balcony
+BUILD = [g for g in GAMES if g["game"] == "build"]
+FLYING = MURDER + LOUP + BUILD  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = HIDE + FLYING  # their rules say what a late player does
+AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
 DIM = NS + ":arenes"
@@ -81,9 +87,9 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 6  # raise it when the drawn map changes
+MAP = 7  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 8  # raise it with every change: MineControl then offers to update older servers
+REVISION = 9  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -202,7 +208,16 @@ def arena(g):
                 "allow-join": g in LATE_JOIN,
                 "allow-spectate": True,
                 "next-phase": "victory",
-                "options": ["block-interact{enabled=true}"],
+                "options": ["block-interact{enabled=true}"]
+                + (
+                    [
+                        "block-break{enabled=true}",
+                        "block-place{enabled=true}",
+                        "damage-entities{option=always}",  # to take back a frame or an armor stand
+                    ]
+                    if g in BUILD
+                    else []
+                ),
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
                     + (GROUNDED if own else GROUNDED[:1])
@@ -239,8 +254,8 @@ def arena(g):
     }
 
 
-LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15), "loup": (180, 25)}.get(
-    g["game"], (0, 35)
+LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15)}.get(
+    g["game"], (180, 25) if g in OWN else (0, 35)
 )  # what the balcony faces
 
 
@@ -489,8 +504,9 @@ W(
 L = [
     *[
         f"execute if score @s mj_lieu matches {n} unless entity"
-        f" @s[x={g['x'] - 70},y=30,z=-70,dx=140,dy=250,dz=140] run function {NS}:spectre/rappel"
+        f" @s[x={g['x'] - w},y=30,z={-w},dx={2 * w},dy=250,dz={2 * w}] run function {NS}:spectre/rappel"
         for n, g in SEEN_FROM
+        for w in (AREA(g),)
     ],
     f"execute unless predicate {NS}:partir if score @s mj_tenu matches 1.. run function {NS}:spectre/aide",
     f"execute unless predicate {NS}:partir run return run scoreboard players set @s mj_tenu 0",
@@ -631,7 +647,7 @@ for g in OWN:  # a drawing that changed: the old one must go, from the top so th
         DIM,
     )
 for g in GAMES:
-    emit(g["id"], commands(ARENAS[g["id"]], g["rock"][0][0]), DIM)
+    emit(g["id"], commands(ARENAS[g["id"]], g["rock"][0][0]) + g.get("copy", []), DIM)
 FRAGILE = (
     "candle",
     "red_carpet",
@@ -1041,8 +1057,9 @@ tick += [
 ]
 for g in GAMES:
     x, y, z = g["wait"]
+    w = AREA(g)
     tick += [
-        f"execute in {DIM} as @a[x={g['x'] - 70},y=-64,z=-70,dx=140,dy=380,dz=140,tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
+        f"execute in {DIM} as @a[x={g['x'] - w},y=-64,z={-w},dx={2 * w},dy=380,dz={2 * w},tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
     ]
     W(
         fn / f"entre/{g['id']}.mcfunction",
@@ -1316,7 +1333,9 @@ charge += [
 ]
 own_sec = {}
 for g in LATE_JOIN:
-    lines = (hide_rules if g in HIDE else murder_rules if g in MURDER else loup_rules)(
+    lines = (
+        {"hide": hide_rules, "murder": murder_rules, "loup": loup_rules, "build": build_rules}[g["game"]]
+    )(
         g,
         SimpleNamespace(
             W=W,
@@ -1360,7 +1379,9 @@ for g in GAMES:
         placed = (
             "mj_arrive"
             if g in RACES
-            else {"hide": "mj_hs_classe", "murder": "mj_mu_classe", "loup": "mj_lg_classe"}[g["game"]]
+            else {"hide": "mj_hs_classe", "murder": "mj_mu_classe", "loup": "mj_lg_classe"}.get(
+                g["game"], "mj_bb_classe"
+            )
         )
         W(
             fn / f"soiree/fin_{i}.mcfunction",
@@ -1419,6 +1440,7 @@ NEED = {
     "hide_seek": ("loupe", "#d59bff"),
     "murder": ("dague", "#ff85a8"),
     "loup_garou": ("loup", "#ffb35c"),
+    "build_battle": ("pinceau", "#ffd65c"),
 }
 
 
@@ -1469,7 +1491,7 @@ sec = [
     *put("#tous", "tous"),
 ]
 charge += newbar(f"{NS}:hub_1") + newbar(f"{NS}:hub_2")
-hubrow = []
+sec.append(f"data modify storage {ST} t.jeux set value []")
 for g in GAMES:
     i = g["id"]
     b = f"{NS}:{i}"
@@ -1478,7 +1500,18 @@ for g in GAMES:
     charge += newbar(
         b + "_1", row(pill(ic, seg(g["name"], col)), pill("carte", seg(g["map"], "#8fe08f")))
     ) + newbar(b + "_2")
-    hubrow.append(pill(ic, seg(g["name"] + " ", col), raw(f"$({i})", "white")))
+    # In the lobby, line 2 only names the games somebody plays: it stays short whatever their number
+    W(
+        fn / f"hud/{i}_hub.mcfunction",
+        f"$data modify storage {ST} t.jeux append value "
+        + SNBT(
+            {
+                "text": "",
+                "extra": [*pill(ic, seg(g["name"] + " ", col), raw(f"$({i})", "white")), {"text": hud.GAP}],
+            }
+        )
+        + "\n",
+    )
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
     for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
@@ -1514,6 +1547,8 @@ for g in GAMES:
             if g in MURDER
             else "tag=mj_lg_vivant]"
             if g in LOUP
+            else "tag=mj_bb_joue]"
+            if g in BUILD
             else f"tag=mj_vivant_{i}]"
             if g in RACES
             else "gamemode=survival]"
@@ -1529,11 +1564,13 @@ for g in GAMES:
         "scoreboard players operation #s mj_n %= #60 mj_n",
         *(race_clock(i) if g in RACES else own_sec.get(i, ())),
         *put(f"#{i}", i),
+        f"execute if score #{i} mj_n matches 1.. run function {NS}:hud/{i}_hub with storage {ST} t",
         *put(f"#{i}_vie", "v"),
         *put(f"#{i}_d", "d"),
         *put("#m", "m"),
         *put("#s", "s", "z"),
         *put("#s", "s1"),
+        *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
         *[
             f"execute if score #{i}_p mj_n matches {k} run function {NS}:hud/{i}_{k} with storage {ST} t"
@@ -1611,6 +1648,24 @@ for g in GAMES:
                 ),
             ),
         ]
+    if g in BUILD:
+        visit, states = build_when(i)
+        what = pill("pinceau", raw("$(theme)", "#ffd65c"))
+        count = lambda text: pill("sablier", seg(text, GR), *time)
+        votes = pill("oeil", seg("Notes ", GR), raw("$(a)", "white"), seg("/", GR), raw("$(b)", GR))
+        playing = [
+            ("", row(what)),
+            (f"execute {states[1]} run ", row(what, count("Départ dans "))),
+            (f"execute {states[2]} run ", row(what, live)),
+            (f"execute {states[4]} run ", row(what, votes, count(""))),
+            (
+                f"execute {visit} run ",
+                row(
+                    pill("pinceau", seg("Atelier libre ", "#ffd65c"), raw(f"$({i})", "white"), seg("/3", GR)),
+                    live,
+                ),
+            ),
+        ]
     for k, rows in enumerate(
         (
             [("", row(many, pill("sablier", seg("En attente", GR))))],
@@ -1635,8 +1690,17 @@ W(
             pill("gens", raw("$(tous)", "white"), seg(" en ligne", GR)),
         )
     )
-    + f"\n$bossbar set {NS}:hub_2 name "
-    + SNBT(row(*hubrow))
+    + f"\nexecute store success score #jeux mj_n if data storage {ST} t.jeux[0]"
+    f"\nexecute if score #jeux mj_n matches 0 run bossbar set {NS}:hub_2 visible false"
+    f"\nexecute if score #jeux mj_n matches 1 run bossbar set {NS}:hub_2 visible true"
+    f"\nexecute if score #jeux mj_n matches 1 run function {NS}:hud/jeux with storage {ST} t\n",
+)
+W(
+    fn / "hud/jeux.mcfunction",
+    f"$bossbar set {NS}:hub_2 name "
+    + SNBT({"text": "", "font": "minijeux:pastille", "shadow_color": 0, "extra": "$(jeux)"}).replace(
+        '"$(jeux)"', "$(jeux)"
+    )
     + "\n",
 )
 sec.append(f"function {NS}:hud/hub with storage {ST} t")
@@ -1732,9 +1796,15 @@ W(ak / "config.yml", D(c))
 
 def slots(n):
     """Centred columns on the middle row of a 45 slot chest."""
-    return {1: [4], 2: [3, 5], 3: [2, 4, 6], 4: [1, 3, 5, 7], 5: [0, 2, 4, 6, 8], 6: [1, 2, 3, 5, 6, 7]}.get(
-        n, list(range(min(n, 9)))
-    )
+    return {
+        1: [4],
+        2: [3, 5],
+        3: [2, 4, 6],
+        4: [1, 3, 5, 7],
+        5: [0, 2, 4, 6, 8],
+        6: [1, 2, 3, 5, 6, 7],
+        7: list(range(1, 8)),
+    }.get(n, list(range(min(n, 9))))
 
 
 items = {}

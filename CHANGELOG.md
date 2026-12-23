@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have a seventh game, Build Battle, in a Japanese garden of
+  twenty plots, from 3 players. Everybody builds the same random theme for
+  5 minutes in creative mode, then all fly from plot to plot and give a mark; the
+  builder's name is only shown after the vote. With fewer players, it is a free
+  workshop. Existing servers get it with « Mettre à jour » once stopped; the best
+  times of the Jump are kept, and players have no new texture pack to download.
+  See [ADR 0060](docs/adr/0060-build-battle.md).
 - Minigames servers have a sixth game, Loup-garou (Werewolf), in a Japanese hamlet
   around a fire, from 6 players. Seven secret roles, nights with a black screen for
   those who sleep, a chat for the wolves (`/loup`), then a debate and a vote. The
@@ -132,8 +139,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the list of games takes less room. The top of the lobby's screen only
+  names the games somebody plays, and the creation page shows one line for each
+  game, with its rules one click away.
 - The README is a walk through a Hanami evening: the name on eleven lanterns, the
-  features as festival stalls and the four minigames. It opens in French, with the
+  features as festival stalls and the minigames. It opens in French, with the
   English page one click away (`README.en.md`), and says what is not in the 1.0.0
   download yet.
 - « En cours d'exécution » and « En direct » are green in every theme, and
@@ -162,6 +172,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Loup-garou: the messages of `/loup` are no longer shown between quotation marks.
 - The browser tab takes a new MineControl logo at once. Firefox kept the previous
   one until Ctrl+F5, because the icon kept the same address.
 - Going straight from one server's page to another in the browser history no

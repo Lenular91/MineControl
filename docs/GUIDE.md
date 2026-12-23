@@ -510,16 +510,18 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
 jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
-**Murder**, de 4 à 20 joueurs, le **Loup-garou**, de 6 à 20 joueurs, et le **Jump**,
-jouable dès 1 joueur. MineControl choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
+**Murder**, de 4 à 20 joueurs, le **Loup-garou**, de 6 à 20 joueurs,
+**Build Battle**, de 3 à 20 joueurs, et le **Jump**, jouable dès 1 joueur. Cliquez
+sur un jeu pour lire ses règles. MineControl choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
-portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
-joueurs sont prêts (un seul pour le Jump, quatre pour Murder, six pour le
-Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
+portail ou la boussole ouvre le choix des jeux. En haut de l'écran, le hub indique
+seulement les jeux où quelqu'un joue. La partie démarre quand deux
+joueurs sont prêts (un seul pour le Jump, trois pour Build Battle, quatre pour
+Murder, six pour le Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
 
 À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
 il veut autour de l'arène pour suivre la partie. Pour rentrer au hub avant la
@@ -597,6 +599,23 @@ Sur Discord, coupez tous vos micros la nuit ; les morts les gardent coupés jusq
 la fin. N'écrivez pas non plus dans le chat ordinaire la nuit : le jeu ne peut pas
 le bloquer.
 
+À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
+les autres. Chacun a sa parcelle dans un jardin japonais :
+
+- **Construction** (5 minutes) : vous êtes en mode créatif, avec tous les blocs.
+  Un double saut fait voler. Personne ne peut toucher la parcelle d'un autre.
+- **Visite** (15 secondes par construction) : volez autour, choisissez une note dans
+  votre barre, de « Bof » à « Superbe », puis faites un clic droit. Vous pouvez
+  changer d'avis jusqu'à la fin du temps. Sans note de votre part, c'est « Bien »
+  qui compte. Personne ne note sa propre construction, et le nom du constructeur
+  n'apparaît qu'après le vote.
+- **Podium** : la meilleure moyenne gagne. Les ex æquo partagent leur place.
+
+Seuls les animaux calmes sont permis, et la TNT n'explose pas. Les allées se
+réparent toutes seules. Un joueur arrivé en retard regarde la partie en volant. À
+moins de 3 joueurs, c'est un atelier libre : la partie commence dès que vous êtes 3,
+sur des parcelles neuves.
+
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
 
@@ -619,7 +638,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts.
+  même ses morts. À Build Battle, les moyennes des notes font le podium.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 

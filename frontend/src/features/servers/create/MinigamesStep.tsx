@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 
 import type { Minigames } from "@/api/queries";
 import { joinNames, type ServerForm } from "@/features/servers/create/form";
@@ -10,17 +10,24 @@ export function MinigamesStep({ minigames, form }: { minigames: Minigames; form:
     <div className="space-y-6">
       <section className="space-y-3" aria-labelledby="minigames-title">
         <h2 id="minigames-title" className="text-sm font-medium">
-          Jeux installés avec le hub
+          {minigames.games.length} jeux installés avec le hub
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <p className="text-sm text-muted-foreground">Cliquez sur un jeu pour lire ses règles.</p>
+        <ul className="grid items-start gap-2 sm:grid-cols-2">
           {minigames.games.map((game) => (
-            <li key={game.id} className="space-y-1.5 rounded-lg border p-3">
-              <p className="font-medium">{game.name}</p>
-              <p className="text-sm text-muted-foreground">{game.description}</p>
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Users className="size-3.5" aria-hidden />
-                {game.min_players} à {game.max_players} joueurs
-              </p>
+            <li key={game.id}>
+              <details className="group rounded-lg border open:bg-muted/40">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+                  <span className="min-w-0 flex-1 font-medium">{game.name}</span>
+                  <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                    <Users className="size-3.5" aria-hidden />
+                    {game.min_players} à {game.max_players}
+                    <span className="sr-only">joueurs</span>
+                  </span>
+                </summary>
+                <p className="px-3 pb-3 pl-9 text-sm text-muted-foreground">{game.description}</p>
+              </details>
             </li>
           ))}
         </ul>

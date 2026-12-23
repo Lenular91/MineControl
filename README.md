@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, importez une carte, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, six jeux et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, sept jeux et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
@@ -117,18 +117,32 @@ Dans **Nouveau serveur**, l'onglet **Mini-jeux** installe un hub japonais, les j
 et leurs réglages. Vos amis se connectent et choisissent un portail :
 
 <p align="center">
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="408" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="408" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="408" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="408" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="408" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="408" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="200" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="200" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="200" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="200" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="200" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="200" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-build-battle.svg" width="200" alt="Build Battle : Tout le monde construit le même thème, puis note les autres."></a>
 </p>
+
+<details>
+<summary>Les règles en une phrase</summary>
+
+- **TNT Run** : le sol disparaît sous vos pas, le dernier debout gagne.
+- **Spleef** : cassez la neige sous les autres sans tomber vous-même.
+- **Jump** : une course de sauts jusqu'à la pagode, seul ou à plusieurs.
+- **Hide and Seek** : changez-vous en objet du village et ne bougez plus.
+- **Murder** : un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard.
+- **Loup-garou** : des loups parmi les villageois, débattez autour du feu, puis votez.
+- **Build Battle** : tout le monde construit le même thème, puis note les autres.
+
+</details>
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
 et suivez les scores.
 
-<img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les six jeux inclus">
+<img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec la liste des jeux inclus">
 
 <p id="à-votre-goût"><a href="#à-votre-goût"><img src="docs/readme/fr/title-themes.svg" width="100%" alt="À votre goût"></a></p>
 
