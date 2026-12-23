@@ -52,24 +52,30 @@ from hide import rules as hide_rules
 from hide import when as hide_when
 from jump import jump as build_jump
 from hub import PAG, POOL, RP, SPOTS7, TEA, hub
+from murder import rules as murder_rules
+from murder import when as murder_when
+from ryokan import ryokan as build_ryokan
 from village import PROPS
 from village import village as build_village
 
-DRAW = {"course": build_jump, "hide": build_village}
+DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan}
 ARENAS = {g["id"]: DRAW.get(g["game"], build_arena)(g) for g in GAMES}  # also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
+SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
 RACES = [g for g in GAMES if g["game"] == "course"]
 HIDE = [g for g in GAMES if g["game"] == "hide"]
-OWN = RACES + HIDE  # our own rules: the arena only knows who is in, and ends when it is empty
+MURDER = [g for g in GAMES if g["game"] == "murder"]
+LATE_JOIN = HIDE + MURDER  # their rules say what a late player does
+OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
 DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 4  # raise it when the drawn map changes
+MAP = 5  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 6  # raise it with every change: MineControl then offers to update older servers
+REVISION = 7  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -137,6 +143,12 @@ def arena(g):
                 "change-gamemode{gamemode=adventure}",
                 "teleport{location=spectator}",
                 *place(100 + number),
+                # walls hide everything from the balcony
+                *(
+                    [console(f"execute as %player% at @s run function {NS}:{g['id']}/regarde")]
+                    if g in MURDER
+                    else []
+                ),
             ],
             "on-leave": [*rank("fin"), *place(0), "clear-effects", "restore{types=all}"],
             "on-death": [
@@ -179,7 +191,7 @@ def arena(g):
                 },
             },
             "ingame": {
-                "allow-join": g in HIDE,  # hide.py says what a late player does
+                "allow-join": g in LATE_JOIN,
                 "allow-spectate": True,
                 "next-phase": "victory",
                 "options": ["block-interact{enabled=true}"],
@@ -219,7 +231,7 @@ def arena(g):
     }
 
 
-LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25)}.get(
+LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15)}.get(
     g["game"], (0, 35)
 )  # what the balcony faces
 
@@ -419,7 +431,8 @@ W(fn / "retour/tick.mcfunction", "\n".join(L) + "\n")
 # Who is out watches in spectator mode, where no item works: two keys held for a second are the way out.
 # Up and down at once: the player stays where they are meanwhile.
 KEYS = ("sneak", "jump")
-WATCH = f"gamemode=spectator,scores={{mj_lieu=1..{len(GAMES)}}}"
+WATCH = "gamemode=spectator,scores={mj_lieu=1..}"  # only a murder has spectators from the balcony
+SEEN_FROM = [*enumerate(GAMES, 1), *((101 + GAMES.index(g), g) for g in MURDER)]
 BALCONY = lambda g: "{} {} {} {} {}".format(
     g["wait"][0] + 0.5, g["wait"][1], g["wait"][2] + 0.5, *LOOK_FROM(g)
 )
@@ -461,15 +474,13 @@ W(
 )
 W(
     fn / "spectre/rappel.mcfunction",
-    "".join(
-        f"execute if score @s mj_lieu matches {n} run tp @s {BALCONY(g)}\n" for n, g in enumerate(GAMES, 1)
-    ),
+    "".join(f"execute if score @s mj_lieu matches {n} run tp @s {BALCONY(g)}\n" for n, g in SEEN_FROM),
 )
 L = [
     *[
         f"execute if score @s mj_lieu matches {n} unless entity"
         f" @s[x={g['x'] - 70},y=30,z=-70,dx=140,dy=250,dz=140] run function {NS}:spectre/rappel"
-        for n, g in enumerate(GAMES, 1)
+        for n, g in SEEN_FROM
     ],
     f"execute unless predicate {NS}:partir if score @s mj_tenu matches 1.. run function {NS}:spectre/aide",
     f"execute unless predicate {NS}:partir run return run scoreboard players set @s mj_tenu 0",
@@ -711,6 +722,13 @@ deco += [
         ],
     )
 ]
+
+for g in MURDER:  # the bookcases one walks through: a picture where the wall has a hole
+    deco += [
+        f"execute in {DIM} run summon block_display {x} {y} {z} "
+        + '{Tags:[mj_deco],block_state:{Name:"minecraft:bookshelf"}}'
+        for x, y, z in g["false"]
+    ]
 
 
 # The record of each race, in front of its gate; kept by updates, unlike the other signs
@@ -1028,7 +1046,7 @@ for g in GAMES:
 W(
     fn / "sort.mcfunction",
     "\n".join(
-        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in HIDE]
+        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN]
         + [f"tag @s remove mj_{g['id']}" for g in GAMES]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
@@ -1286,9 +1304,9 @@ charge += [
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
 ]
-hide_sec = []
-for g in HIDE:
-    lines = hide_rules(
+own_sec = {}
+for g in LATE_JOIN:
+    lines = (hide_rules if g in HIDE else murder_rules)(
         g,
         SimpleNamespace(
             W=W,
@@ -1304,8 +1322,8 @@ for g in HIDE:
             map=ARENAS[g["id"]],
         ),
     )
-    tick += ["# Hide and Seek", *lines["tick"]]
-    hide_sec += lines["second"]
+    tick += [f"# {g['name']}", *lines["tick"]]
+    own_sec[g["id"]] = lines["second"]
     charge += lines["load"]
 # The evening, led from MineControl: send everyone to a game, call everyone back, places of a game.
 ANY = "".join(f",tag=!mj_{g['id']}" for g in GAMES)
@@ -1329,14 +1347,14 @@ for g in GAMES:
     )
     if g in OWN:  # the place we gave; 101: none
         who = f"@a[name=$(nom),tag=mj_vivant_{i}"
-        placed = "mj_arrive" if g in RACES else "mj_hs_classe"
+        placed = "mj_arrive" if g in RACES else "mj_hs_classe" if g in HIDE else "mj_mu_classe"
         W(
             fn / f"soiree/fin_{i}.mcfunction",
             "$scoreboard players set $(nom) mj_rang 0\n"
             f"$execute if score #{i}_x mj_n matches 0 if entity {who}] run scoreboard players set $(nom) mj_rang 101\n"
             f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag={placed}]"
             " run scoreboard players operation $(nom) mj_rang = $(nom) mj_place\n"
-            + (f"$execute as {who}] at @s run function {NS}:{i}/oublie\n" if g in HIDE else "")
+            + (f"$execute as {who}] at @s run function {NS}:{i}/oublie\n" if g in LATE_JOIN else "")
             + f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
         )
     for how, value in (("gagne", 1), ("egal", 100)):  # 100: still in when the time was up
@@ -1385,6 +1403,7 @@ NEED = {
     "spleef": ("neige", "#7fe3ff"),
     "jump": ("torii", "#9be37a"),
     "hide_seek": ("loupe", "#d59bff"),
+    "murder": ("dague", "#ff85a8"),
 }
 
 
@@ -1468,7 +1487,13 @@ for g in GAMES:
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
         + (
-            "tag=mj_hs_cache]" if g in HIDE else f"tag=mj_vivant_{i}]" if g in RACES else "gamemode=survival]"
+            "tag=mj_hs_cache]"
+            if g in HIDE
+            else "tag=mj_mu_vivant]"
+            if g in MURDER
+            else f"tag=mj_vivant_{i}]"
+            if g in RACES
+            else "gamemode=survival]"
         ),
         f"execute if score #{i}_s mj_n matches 1.. run scoreboard players remove #{i}_s mj_n 1",
         f"execute unless score #{i} mj_n matches 1.. run function {NS}:phase/{i}_0",
@@ -1479,7 +1504,7 @@ for g in GAMES:
         "scoreboard players operation #m mj_n /= #60 mj_n",
         f"scoreboard players operation #s mj_n = #{i}_s mj_n",
         "scoreboard players operation #s mj_n %= #60 mj_n",
-        *(race_clock(i) if g in RACES else hide_sec if g in HIDE else ()),
+        *(race_clock(i) if g in RACES else own_sec.get(i, ())),
         *put(f"#{i}", i),
         *put(f"#{i}_vie", "v"),
         *put(f"#{i}_d", "d"),
@@ -1529,6 +1554,20 @@ for g in GAMES:
                 ),
             ),
             (alone, row(pill("oeil", seg("Visite libre", "#d59bff")), live)),
+        ]
+    if g in MURDER:
+        visit, before = (f"execute {c} run " for c in murder_when(i))
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        playing = [
+            ("", row(lives, live)),
+            (before, row(lives, pill("sablier", seg("Armes dans ", GR), *time))),
+            (
+                visit,
+                row(
+                    pill("oeil", seg("Visite libre ", "#ff85a8"), raw(f"$({i})", "white"), seg("/4", GR)),
+                    live,
+                ),
+            ),
         ]
     for k, rows in enumerate(
         (
@@ -1668,7 +1707,7 @@ for col, g in zip(slots(len(GAMES)), GAMES):
         "item_flags": ["HIDE_ATTRIBUTES"],
         "lore": [""]
         + ["<gray>" + r for r in g["rules"]]
-        + ["", f"<white>{LEAST(g)} à {SLOTS} joueurs", "", "<green>Clique pour jouer"],
+        + ["", f"<white>{SHOWN(g)} à {SLOTS} joueurs", "", "<green>Clique pour jouer"],
         "actions": ["[CLOSE]", f"[COMMAND] {a} join"],
     }
     items[g["id"] + "_voir"] = {
@@ -1760,7 +1799,7 @@ for g in GAMES:
                 + ["<gray>" + l for l in g["rules"]]
                 + [
                     "",
-                    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{LEAST(g)} à {SLOTS}",
+                    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{SHOWN(g)} à {SLOTS}",
                     f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}",
                 ],
             },
@@ -1783,7 +1822,12 @@ for g in GAMES:
             [22],
             "ENDER_EYE",
             "<yellow><b>" + SC("regarder") + "</b>",
-            ["", "<gray>Suis la partie depuis le balcon", "", "<yellow>Clique pour regarder"],
+            [
+                "",
+                f"<gray>Suis la partie {'en volant' if g in MURDER else 'depuis le balcon'}",
+                "",
+                "<yellow>Clique pour regarder",
+            ],
             [f"{a} spectate"],
         ),
         "autres": btn(
@@ -1897,7 +1941,7 @@ manifest = {
             "id": g["id"],
             "name": g["name"],
             "description": " ".join(g["rules"]),
-            "min_players": LEAST(g),
+            "min_players": SHOWN(g),
             "max_players": SLOTS,
         }
         for g in GAMES
