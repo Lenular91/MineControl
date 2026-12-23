@@ -66,3 +66,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0058](0058-murder.md) | Murder : un tueur, un détective et des innocents dans une auberge japonaise | Implémentée sur la branche `feat/murder` |
 | [0059](0059-loup-garou.md) | Loup-garou : rôles secrets, nuits et votes dans un hameau japonais | Implémentée sur la branche `feat/loup-garou` |
 | [0060](0060-build-battle.md) | Build Battle : construire sur un thème, visiter et noter | Implémentée sur la branche `feat/build-battle` |
+| [0061](0061-dropper-de-a-coudre.md) | Dropper et Dé à coudre : chute dans six puits et sauts à tour de rôle dans un bassin | Implémentée sur la branche `feat/dropper-de-a-coudre` |

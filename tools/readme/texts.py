@@ -140,6 +140,14 @@ GAMES = {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
         "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),
     },
+    "dropper": {
+        "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),
+        "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),
+    },
+    "de-a-coudre": {
+        "en": ("Dé à coudre", ["Jump into the pool in turn:", "each jump leaves less water."]),
+        "fr": ("Dé à coudre", ["Sautez dans le bassin à tour de rôle :", "chaque saut laisse moins d'eau."]),
+    },
 }
 
 # File name, technology.

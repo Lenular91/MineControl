@@ -312,6 +312,7 @@
   - [x] Murder (phase 50)
   - [x] Loup-garou (phase 51)
   - [x] Build Battle (phase 52)
+  - [x] Dropper et Dé à coudre (phase 53)
   - [ ] Autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
@@ -358,4 +359,11 @@
   - [x] Atelier libre à moins de 3 joueurs, retardataires en spectateurs
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
   - [ ] Valider les durées, les notes et l'affichage avec de vrais joueurs
+- [ ] **Phase 53 - Dropper et Dé à coudre** (branche `feat/dropper-de-a-coudre`) ([ADR 0061](adr/0061-dropper-de-a-coudre.md))
+  - [x] Six puits, chacun vérifié à la construction : un passage existe jusqu'à l'eau
+  - [x] Source chaude et plongeoir, tours, vies, trous d'un bloc et bassin qui rétrécit
+  - [x] Entraînement seul, retardataires en spectateurs, scores de la soirée
+  - [x] Vieux puits et petit bain comme entrées dans le hub
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Valider la difficulté des puits et la durée des tours avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

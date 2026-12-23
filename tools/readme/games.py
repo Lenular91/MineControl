@@ -599,6 +599,94 @@ def build_battle() -> Art:
     return art
 
 
+def dropper() -> Art:
+    """Straight down a well: square rings, darker and darker, then the lit water."""
+    art = Art(W, H)
+    cx, cy = 102, 44
+    far = np.maximum(np.abs(art.x - cx) / 102, np.abs(art.y - cy) / 48)
+    depth = np.clip(1 - far, 0, 1)
+    art.ramp(depth, ["8a5a8c", "6b4379", "4d2f66", "352152", "221640", "17102f"])
+    side = np.abs(art.x - cx) / 102 > np.abs(art.y - cy) / 48
+    along = np.where(side, (art.y - cy) / 48, (art.x - cx) / 102) / np.maximum(far, 0.05)
+    ring = np.log(np.maximum(far, 0.05)) * 7  # courses of stone, closer and closer
+    course = np.floor(ring)
+    joint = np.abs((along * 3 + course * 0.5) % 1 - 0.5) > 0.47
+    art.tint((ring - course < 0.13) | joint, NIGHT, 0.38)
+    art.tint(side, "140a22", 0.22)
+    for corner in (1, -1):
+        edge = np.abs((art.x - cx) / 102 - corner * (art.y - cy) / 48) < 0.02
+        art.tint(edge, NIGHT, 0.45)
+    art.light(cx, cy, [(46, 0.12), (34, 0.16), (25, 0.22)], "5fc4e8")
+    art.rect(cx - 15, cy - 7, cx + 15, cy + 7, "3f9fd6")
+    art.rect(cx - 13, cy - 6, cx + 13, cy + 6, "6fd0f0")
+    for x, y, long in [(-9, -3, 6), (2, 0, 8), (-6, 3, 5), (5, -5, 4)]:
+        art.rect(cx + x, cy + y, cx + x + long, cy + y, "d6f6ff")
+    for x0, y0, x1, y1 in [(0, 62, 74, 67), (128, 18, 203, 23)]:  # red beams across the well
+        art.rect(x0, y0 + 3, x1, y1 + 3, "3a1430")
+        art.rect(x0, y0, x1, y1, "c83532")
+        art.rect(x0, y0, x1, y0 + 1, "ff7a5c")
+    for x, y in [(60, 68), (142, 24), (26, 14), (180, 64)]:  # paper lanterns
+        art.light(x, y + 5, [(20, 0.12), (11, 0.2)], "ffd98a")
+        art.rect(x - 2, y, x + 2, y, "4a2438")
+        art.rect(x - 4, y + 1, x + 4, y + 9, "ffb45c")
+        art.rect(x - 2, y + 2, x + 2, y + 8, "ffe7a8")
+        art.rect(x - 2, y + 10, x + 2, y + 10, "4a2438")
+    _player(art, "fall", 102, 38, "d43a35")
+    _player(art, "fall", 36, 50, "3f7fc4", "5a3020")
+    _player(art, "fall", 164, 88, "4f9a5b")
+    petals(art, 30, 14, 90)
+    return art
+
+
+def de_a_coudre() -> Art:
+    art = Art(W, H)
+    _night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (30, 20, 12), 21)
+    hills = np.round(np.interp(np.arange(W), [0, 50, 95, 150, 204], [44, 34, 46, 32, 42]))
+    art.ramp((art.y - 34) / 40, ["3f2563", "52306f", "6b3d78"], art.y >= hills[art.x])
+    art.paint(art.y >= 66, "5b4a6e")
+    art.paint((art.y >= 66) & (art.noise(3, 4) > 0.6), "6b587e")
+    center = (92, 38)
+    squares = [(i, j) for i in range(8) for j in range(8)]
+    blocks = {
+        (1, 5): "e0522f",
+        (2, 5): "3f7fc4",
+        (2, 2): "4f9a5b",
+        (5, 6): "ffc65c",
+        (6, 5): "e0522f",
+        (5, 1): "ff7ba6",
+        (6, 2): "8a4a9e",
+        (3, 6): "3f7fc4",
+    }
+
+    def color(i: int, j: int) -> tuple[str, str, str]:
+        if i in (0, 7) or j in (0, 7):  # the stone edge
+            return ("a797b5" if (i + j) % 2 else "9a89ab"), "6f5f86", "584a70"
+        block = blocks.get((i, j))
+        if block:
+            return block, mix(block, "140a22", 0.35), mix(block, "140a22", 0.5)
+        return ("6fd0f0" if (i + j) % 2 else "5bbfe6"), "2f7fb5", "2a6a9e"
+
+    _floor(art, center, squares, color, 8)
+    for x, y in [(70, 62), (104, 56), (92, 82)]:  # it is a hot spring
+        for k in range(4):
+            art.tint(np.hypot(art.x - x - k * 2 % 5, (art.y - y + k * 6) * 1.5) < 6 - k, "ffffff", 0.2)
+    for x in (178, 196):  # the diving tower
+        art.rect(x, 21, x + 2, 86, "8d2a30")
+        art.rect(x, 21, x, 86, "d4493f")
+    for y in range(29, 84, 9):
+        art.rect(180, y, 196, y + 1, "7a4a3a")
+    art.rect(140, 18, 200, 21, "c98a5a")
+    art.rect(140, 18, 200, 18, "ffcf9a")
+    art.rect(172, 22, 203, 23, "8d2a30")
+    _player(art, "run", 188, 17, "4f9a5b", "5a3020", left=True)
+    _player(art, "fall", 114, 38, "d43a35")
+    x, y = _at(center, 4, 4)
+    art.rect(x - 9, y - 1, x + 9, y, "d6f6ff")  # where the player is about to fall
+    _player(art, "vote", 16, 74, "3f7fc4")
+    petals(art, 26, 5, 80)
+    return art
+
+
 ARENAS = {
     "tnt-run": tnt_run,
     "spleef": spleef,
@@ -607,6 +695,8 @@ ARENAS = {
     "murder": murder,
     "loup-garou": loup_garou,
     "build-battle": build_battle,
+    "dropper": dropper,
+    "de-a-coudre": de_a_coudre,
 }
 
 
