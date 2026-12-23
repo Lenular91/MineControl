@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, seven games and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, nine games and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
@@ -123,6 +123,8 @@ and their settings. Your friends join and pick a portal:
 <a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="200" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="200" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-build-battle.svg" width="200" alt="Build Battle: Everybody builds the same theme, then gives a mark to the others."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="200" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="200" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
 </p>
 
 <details>
@@ -135,6 +137,8 @@ and their settings. Your friends join and pick a portal:
 - **Murder**: one murderer hides in a Japanese inn, unmask them before it is too late.
 - **Loup-garou**: werewolves among the villagers, debate by the fire, then vote.
 - **Build Battle**: everybody builds the same theme, then gives a mark to the others.
+- **Dropper**: fall down six wells, dodge everything and land in the water.
+- **Dé à coudre**: jump into the pool in turn, each jump leaves less water.
 
 </details>
 

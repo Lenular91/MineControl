@@ -49,6 +49,7 @@ from arenas import GAMES, G
 from arenas import arena as build_arena
 from batir import rules as build_rules
 from batir import when as build_when
+from bassin import bassin as build_bassin
 from hameau import hameau as build_hameau
 from hide import SOUNDS
 from hide import rules as hide_rules
@@ -63,13 +64,18 @@ from loup import NOTHING, POISON, SAVE
 from loup import SIX as LOUP_PLAYERS
 from loup import rules as loup_rules
 from loup import when as loup_when
+from plongeon import rules as dac_rules
+from plongeon import when as dac_when
+from puits import puits as build_puits
 from ryokan import ryokan as build_ryokan
 from village import PROPS
 from village import village as build_village
 
 DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan, "loup": build_hameau}
-DRAW["build"] = build_jardins
-ARENAS = {g["id"]: DRAW.get(g["game"], build_arena)(g) for g in GAMES}  # also sets the balcony spot
+DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
+ARENAS = {
+    g["id"]: DRAW.get(g["id"], DRAW.get(g["game"], build_arena))(g) for g in GAMES
+}  # also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
 RACES = [g for g in GAMES if g["game"] == "course"]
@@ -77,8 +83,10 @@ HIDE = [g for g in GAMES if g["game"] == "hide"]
 MURDER = [g for g in GAMES if g["game"] == "murder"]
 LOUP = [g for g in GAMES if g["game"] == "loup"]
 BUILD = [g for g in GAMES if g["game"] == "build"]
-FLYING = MURDER + LOUP + BUILD  # who watches flies: walls would hide everything from the balcony
-LATE_JOIN = HIDE + FLYING  # their rules say what a late player does
+DAC = [g for g in GAMES if g["game"] == "dac"]
+WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
+FLYING = MURDER + LOUP + BUILD + WELLS  # who watches flies: walls would hide everything from the balcony
+LATE_JOIN = HIDE + MURDER + LOUP + BUILD + DAC  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
@@ -87,9 +95,9 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 9  # raise it when the drawn map changes
+MAP = 10  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 11  # raise it with every change: MineControl then offers to update older servers
+REVISION = 12  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -267,7 +275,10 @@ def spawns(g):
     """One spot per player, on the edge of the top floor, facing the middle."""
     if "starts" in g:
         yaw = 90.0 if g in RACES else 180.0
-        return [dict(x=x + 0.5, y=float(y), z=z + 0.5, yaw=yaw, pitch=0.0) for x, y, z in g["starts"]]
+        return [
+            dict(x=x + 0.5, y=float(y), z=z + 0.5, yaw=float(own[0] if own else yaw), pitch=0.0)
+            for x, y, z, *own in g["starts"]
+        ]
     r, n = g["half"] - 2, SLOTS // 4
     y = max(g["layers"]) + 1
     out = []
@@ -730,7 +741,7 @@ for (x, z), g in zip(SPOTS, GAMES):
         + "],width:3.2f,height:4f,response:1b}",
         TXT(
             x + 0.5,
-            G + 10.6,
+            G + (10.6 if (x, z, 0) in SPOTS7 or (x, z, 1) in SPOTS7 or (x, z, 3) in SPOTS7 else 10.2),
             z + 0.5,
             3,
             [{"text": SC(g["name"]), "color": g["color"], "bold": True}],
@@ -765,11 +776,14 @@ for g in MURDER:  # the bookcases one walks through: a picture where the wall ha
 
 # The record of each race, in front of its gate; kept by updates, unlike the other signs
 RECORD = {"text": SC("record du parcours") + "\n", "color": "#ff9ecf", "bold": True}
-for g in (g for g in GAMES if g["game"] == "course"):
+for g in RACES:
     x1, y, z1, _, _, z2 = g["shutter"]
     tag = "mj_record_" + g["id"]
     text = TXT(
-        x1 - 1.5, y + 3.2, (z1 + z2 + 1) / 2, 1, [RECORD, {"text": SC("à prendre"), "color": "white"}], tag
+        *g.get("sign", (x1 - 1.5, y + 3.2, (z1 + z2 + 1) / 2)),
+        1,
+        [RECORD, {"text": SC("à prendre"), "color": "white"}],
+        tag,
     )
     deco.append(f"execute in {DIM} unless entity @e[type=text_display,tag={tag}] run {text}")
 
@@ -977,6 +991,7 @@ W(
         f"scoreboard players reset #{g['id']}_record mj_n\n"
         f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
         for g in RACES
+        if "best" not in g
     ),
 )
 W(
@@ -1115,7 +1130,14 @@ clock = lambda path="txt", col="#ffd65c": {"storage": CLOCK, "nbt": path, "inter
 
 
 def race(g):
-    i, checks = g["id"], g["checks"]
+    i, checks, best = g["id"], g["checks"], g.get("best", "mj_record")
+    words = g.get("words") or dict(
+        go="GRIMPE !",
+        hurry="vite, jusqu'au sommet",
+        minute="Plus qu'une minute pour atteindre le sommet !",
+        stage="étape",
+        done="au sommet !",
+    )
     racers = f"@a[tag=mj_vivant_{i},tag=!mj_arrive]"
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
@@ -1134,7 +1156,7 @@ def race(g):
         1: ("3", "red", "0.8"),
         20: ("2", "gold", "0.8"),
         40: ("1", "yellow", "0.8"),
-        60: ("GRIMPE !", "green", "1.6"),
+        60: (words["go"], "green", "1.6"),
     }.items():
         L += [
             f"execute if score #{i}_t mj_n matches {n} as {racers} at @s run {x}" for x in say(t, col, pitch)
@@ -1164,14 +1186,14 @@ def race(g):
         "derniere",
         f"scoreboard players set #{i}_f mj_n {LAST}",
         f"title {racers} times 5 50 10",
-        f"title {racers} subtitle " + SNBT({"text": "vite, jusqu'au sommet", "color": "white"}),
+        f"title {racers} subtitle " + SNBT({"text": words["hurry"], "color": "white"}),
         f"title {racers} title " + SNBT({"text": SC("dernière minute !"), "color": "#ffd65c", "bold": True}),
         f"tellraw @a[tag=mj_{i}] "
         + SNBT(
             [
                 "",
                 {"text": "⛩ ", "color": "#ff9ecf"},
-                {"text": "Plus qu'une minute pour atteindre le sommet !", "color": "#ffd65c"},
+                {"text": words["minute"], "color": "#ffd65c"},
             ]
         ),
         f"execute as @a[tag=mj_{i}] at @s run playsound block.bell.use master @s ~ ~ ~ 0.8 1.2",
@@ -1196,40 +1218,60 @@ def race(g):
         "execute at @s run playsound block.note_block.bass master @s ~ ~ ~ 1 0.7",
     )
     last = len(checks) - 1
-    x, y, z, r = g["finish"]
     at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
-    player = [
-        f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
-        for k, (*_, low) in enumerate(checks)
-    ]
+    landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
+    if g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
+        player = [
+            f"execute if score @s mj_etape matches {k} if block ~ ~ ~ water run return run function {NS}:{i}/"
+            + ("arrivee" if k == last else f"suite_{k + 1}")
+            for k in range(last + 1)
+        ] + [
+            f"{at(k)} @s[y=-64,dy={low + 63}] if {landed} run return run function {NS}:{i}/retour_{k}"
+            for k, (*_, low) in enumerate(checks)
+        ]
+    else:
+        player = [
+            f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
+            for k, (*_, low) in enumerate(checks)
+        ]
     for k, (a, b, c, yaw, _) in enumerate(checks):
         F(
             f"retour_{k}",
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
             "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
         )
-        if k:
+        if k and g in WELLS:
+            F(f"suite_{k}", f"function {NS}:{i}/retour_{k}", f"execute at @s run function {NS}:{i}/etape_{k}")
+        elif k:
             player.append(
                 f"{at(k - 1)} @s[x={a - 3},y={b - 1},z={c - 3},dx=6,dy=3,dz=6] run return run function {NS}:{i}/etape_{k}"
             )
+        if k:
             F(
                 f"etape_{k}",
                 f"scoreboard players set @s mj_etape {k}",
                 f"function {NS}:{i}/temps",
                 bar(
                     {"text": "⛩ ", "color": "#ff9ecf"},
-                    {"text": SC("étape") + f" {k} " + SC("sur") + f" {last}", "color": "white"},
+                    {
+                        "text": SC(words["stage"])
+                        + (f" {k + 1} " if g in WELLS else f" {k} ")
+                        + SC("sur")
+                        + (f" {last + 1}" if g in WELLS else f" {last}"),
+                        "color": "white",
+                    },
                     {"text": "   ", "color": "gray"},
                     clock(),
                 ),
                 "playsound block.note_block.bell master @s ~ ~ ~ 1 1.4",
                 "particle cherry_leaves ~ ~2 ~ 1 1 1 0 25",
             )
-    landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
-    player.append(  # standing anywhere on the summit
-        f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
-        f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
-    )
+    if g not in WELLS:
+        x, y, z, r = g["finish"]
+        player.append(  # standing anywhere on the summit
+            f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
+            f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
+        )
     F("joueur", *player)
     F(
         "temps",  # ticks since the gate opened, as 1:03.25
@@ -1269,7 +1311,7 @@ def race(g):
         f'execute if score @s mj_place matches 1 run data modify storage {CLOCK} rang set value "er"',
         "title @s times 5 60 15",
         "title @s subtitle " + SNBT(["", *place, {"text": "  •  ", "color": "gray"}, clock()]),
-        "title @s title " + SNBT({"text": SC("au sommet !"), "color": g["hexa"], "bold": True}),
+        "title @s title " + SNBT({"text": SC(words["done"]), "color": g["hexa"], "bold": True}),
         f"tellraw @a[tag=mj_{i}] "
         + SNBT(
             ["", {"text": "⛩ ", "color": "#ff9ecf"}, who, {"text": " arrive ", "color": "gray"}, *place]
@@ -1279,12 +1321,22 @@ def race(g):
         "particle cherry_leaves ~ ~3 ~ 2 1 2 0 80",
         "particle end_rod ~ ~1 ~ 0.5 1 0.5 0.1 40",
         # unless: also true for whoever has no time yet
-        f"execute unless score @s mj_record <= @s mj_temps run function {NS}:{i}/perso",
+        f"execute unless score @s {best} <= @s mj_temps run function {NS}:{i}/perso",
         f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
+        # nothing to do at the bottom of a well: they watch the others
+        *([f"function {NS}:{i}/regarde"] if g in WELLS else []),
     )
+    if g in WELLS:
+        F(
+            "regarde",
+            "gamemode spectator @s",
+            "scoreboard players set @s mj_tenu 0",
+            f"execute if entity @s[tag=!mj_arrive] run tp @s {checks[0][0] + 0.5} {checks[0][1] + 2} {checks[0][2] + 0.5} 180 40",
+            f"function {NS}:spectre/aide",
+        )
     F(
         "perso",
-        "scoreboard players operation @s mj_record = @s mj_temps",
+        f"scoreboard players operation @s {best} = @s mj_temps",
         "tellraw @s " + SNBT({"text": "  Ton meilleur temps !", "color": g["hexa"]}),
     )
     F(
@@ -1333,6 +1385,7 @@ for g in RACES:
     tick += ["# Race", *race(g)]
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
+    *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
     *(f"scoreboard players set #{n} mj_n {n}" for n in (5, 20, 100, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
@@ -1340,7 +1393,13 @@ charge += [
 own_sec = {}
 for g in LATE_JOIN:
     lines = (
-        {"hide": hide_rules, "murder": murder_rules, "loup": loup_rules, "build": build_rules}[g["game"]]
+        {
+            "hide": hide_rules,
+            "murder": murder_rules,
+            "loup": loup_rules,
+            "build": build_rules,
+            "dac": dac_rules,
+        }[g["game"]]
     )(
         g,
         SimpleNamespace(
@@ -1386,9 +1445,12 @@ for g in GAMES:
         placed = (
             "mj_arrive"
             if g in RACES
-            else {"hide": "mj_hs_classe", "murder": "mj_mu_classe", "loup": "mj_lg_classe"}.get(
-                g["game"], "mj_bb_classe"
-            )
+            else {
+                "dac": "mj_dc_classe",
+                "hide": "mj_hs_classe",
+                "murder": "mj_mu_classe",
+                "loup": "mj_lg_classe",
+            }.get(g["game"], "mj_bb_classe")
         )
         W(
             fn / f"soiree/fin_{i}.mcfunction",
@@ -1448,6 +1510,8 @@ NEED = {
     "murder": ("dague", "#ff85a8"),
     "loup_garou": ("loup", "#ffb35c"),
     "build_battle": ("pinceau", "#ffd65c"),
+    "dropper": ("puits", "#7fb2ff"),
+    "de_a_coudre": ("goutte", "#5fe0c8"),
 }
 
 
@@ -1556,6 +1620,8 @@ for g in GAMES:
             if g in LOUP
             else "tag=mj_bb_joue]"
             if g in BUILD
+            else "tag=mj_dc_joue]"
+            if g in DAC
             else f"tag=mj_vivant_{i}]"
             if g in RACES
             else "gamemode=survival]"
@@ -1601,7 +1667,7 @@ for g in GAMES:
     # the last one that applies wins
     playing = [("", row(pill("coeur", *left("#ff8a8a", " en vie")), live))]
     if g in RACES:
-        top = pill("coupe", *left("#9be37a", " au sommet"))
+        top = pill("coupe", *left("#9be37a", g.get("words", {}).get("top", " au sommet")))
         playing = [
             ("", row(top, live)),
             (
@@ -1654,6 +1720,17 @@ for g in GAMES:
                     live,
                 ),
             ),
+        ]
+    if g in DAC:
+        alone, turn = dac_when(i)
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        jump = pill("sablier", seg("Saut dans ", GR), raw("$(s1)", "#ffd65c"))
+        train = pill("goutte", seg("Entraînement", "#5fe0c8"))
+        playing = [
+            ("", row(lives)),
+            (f"execute {turn} run ", row(lives, jump)),
+            (f"execute {alone} run ", row(train)),
+            (f"execute {alone} {turn} run ", row(train, jump)),
         ]
     if g in BUILD:
         visit, states = build_when(i)

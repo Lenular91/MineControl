@@ -511,16 +511,18 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
 jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
 **Murder**, de 4 à 20 joueurs, le **Loup-garou**, de 6 à 20 joueurs,
-**Build Battle**, de 3 à 20 joueurs, et le **Jump**, jouable dès 1 joueur. Cliquez
+**Build Battle**, de 3 à 20 joueurs, le **Dé à coudre**, de 2 à 20 joueurs, et deux
+courses jouables dès 1 joueur, le **Jump** et le **Dropper**. Cliquez
 sur un jeu pour lire ses règles. MineControl choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
-portail ou la boussole ouvre le choix des jeux. En haut de l'écran, le hub indique
+portail ou la boussole ouvre le choix des jeux. Le Dropper s'ouvre aussi en cliquant
+sur le vieux puits du hub, et le Dé à coudre sur le petit bain. En haut de l'écran, le hub indique
 seulement les jeux où quelqu'un joue. La partie démarre quand deux
-joueurs sont prêts (un seul pour le Jump, trois pour Build Battle, quatre pour
+joueurs sont prêts (un seul pour le Jump et le Dropper, trois pour Build Battle, quatre pour
 Murder, six pour le Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
 
 À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
@@ -533,6 +535,21 @@ parcours a six étapes, marquées par un torii : une chute ramène à la derniè
 étape atteinte. Dès que 30 % des joueurs sont en haut, les autres ont une minute
 pour y arriver, sinon c'est perdu. Une course dure au plus 8 minutes. Le serveur
 garde le meilleur temps de chacun et affiche le record du parcours au départ.
+
+Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
+Laissez-vous tomber, évitez les obstacles et finissez dans l'eau : elle mène au puits
+suivant. Si vous touchez autre chose, vous repartez en haut du même puits. Comme au
+Jump, les derniers ont une minute dès que 30 % des joueurs ont fini, une course dure
+au plus 12 minutes et les meilleurs temps sont gardés.
+
+Au **Dé à coudre**, chacun saute à son tour d'un grand plongeoir dans une source
+chaude. Vous avez 12 secondes pour sauter. Là où vous tombez, un bloc à votre couleur
+remplace l'eau : il reste de moins en moins de place. Rater l'eau ou attendre trop
+longtemps coûte une vie. Chacun commence avec 3 vies, 2 à partir de 7 joueurs et 1 à
+partir de 13. Sauter dans un trou d'un seul bloc, c'est un « dé à coudre » : il
+rapporte une vie, jusqu'à 5. Quand le bassin est plein, il se remplit de nouveau, en
+plus petit. Le dernier en vie gagne. Si vous êtes seul, c'est un entraînement : la
+partie commence dès qu'un ami arrive.
 
 À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
 objet. Un chercheur est tiré au sort pour environ cinq joueurs :
@@ -634,7 +651,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
-  chaque joueur encore en jeu gagne 1 point. Au Jump, ceux qui ne sont pas
+  chaque joueur encore en jeu gagne 1 point. Au Jump et au Dropper, ceux qui ne sont pas
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est

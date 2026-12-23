@@ -92,6 +92,8 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "murder": 4,
         "loup_garou": 6,
         "build_battle": 3,
+        "dropper": 1,
+        "de_a_coudre": 2,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
@@ -230,7 +232,9 @@ def _players_pack() -> bytes:
     return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
 
 
-@pytest.mark.parametrize("game", ["jump", "hide_seek", "murder", "loup_garou"])
+@pytest.mark.parametrize(
+    "game", ["jump", "hide_seek", "murder", "loup_garou", "dropper", "de_a_coudre"]
+)
 def test_nobody_flies_in_our_own_games(game: str) -> None:
     """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
     start = _settings(f"ArenaSpleef/arenas/{game}.yml")["phases"]["ingame"]["events"]["on-start"]
@@ -271,10 +275,11 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 8)),
+        *(str(number) for number in range(1, 10)),
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
+        "108",  # or the wells
     ]
 
 
@@ -403,6 +408,111 @@ def test_a_block_that_leaves_the_game_stays_in_the_lobby() -> None:
     moves = [line for line in lines if " run tp " in line]
     assert len(moves) == 1
     assert "distance=.." in moves[0]
+
+
+def _dropper(name: str) -> str:
+    return _data_pack()[f"function/dropper/{name}.mcfunction"]
+
+
+def test_the_water_of_a_well_leads_to_the_next_one() -> None:
+    lines = _dropper("joueur").splitlines()
+    water = [line for line in lines if "if block ~ ~ ~ water" in line]
+    assert [line.rsplit("/", 1)[1] for line in water] == [
+        *(f"suite_{number}" for number in range(1, 6)),
+        "arrivee",
+    ]
+    for number in range(1, 6):
+        assert f"dropper/retour_{number}" in _dropper(f"suite_{number}")  # its top
+        assert f"set @s mj_etape {number}\n" in _dropper(f"etape_{number}")
+
+
+def test_a_missed_well_starts_again_from_its_own_top() -> None:
+    lines = _dropper("joueur").splitlines()
+    missed = [line for line in lines if "is_on_ground:true" in line]
+    assert len(missed) == 6
+    tops = set()
+    for number, line in enumerate(missed):
+        assert f"mj_etape matches {number} " in line
+        assert line.endswith(f"dropper/retour_{number}")
+        tops.add(re.findall(r"tp @s (\S+) \S+ (\S+)", _dropper(f"retour_{number}"))[0])
+    assert len(tops) == 6
+
+
+def test_the_wells_keep_their_own_best_times() -> None:
+    """The records of the Jump are older: a time in the wells must never replace one."""
+    pack = _data_pack()
+    wells = "".join(text for path, text in pack.items() if "/dropper/" in path)
+    assert "mj_record_puits" in wells
+    assert not re.search(r"\bmj_record\b", wells)
+    assert "mj_record_puits" not in pack["function/jump/perso.mcfunction"]
+
+
+def _pool(name: str) -> str:
+    return _data_pack()[f"function/de_a_coudre/{name}.mcfunction"]
+
+
+def _lives(players: int) -> int:
+    ranges = re.findall(
+        r"if score #n mj_n matches (\d+)\.\.(\d+) run scoreboard players set \S+ mj_dc_vies (\d)",
+        _pool("tirage"),
+    )
+    return next(int(n) for low, high, n in ranges if int(low) <= players <= int(high))
+
+
+@pytest.mark.parametrize(("players", "lives"), [(1, 3), (6, 3), (7, 2), (12, 2), (13, 1), (20, 1)])
+def test_a_big_group_has_fewer_lives(players: int, lives: int) -> None:
+    assert _lives(players) == lives
+
+
+def test_each_pool_is_smaller_and_its_cells_are_counted() -> None:
+    """A wrong count would leave somebody above a pool without water, or refill it too soon."""
+    counts = []
+    for number in range(5):
+        text = _pool(f"bassin_{number}")
+        cells = {
+            (x, int(z))
+            for x1, z, x2 in re.findall(r"fill (\d+) \d+ (-?\d+) (\d+) \d+ -?\d+ water", text)
+            for x in range(int(x1), int(x2) + 1)
+        }
+        assert f"set #de_a_coudre_libre mj_n {len(cells)}\n" in text
+        counts.append(len(cells))
+    assert counts == sorted(set(counts), reverse=True)
+    assert counts[-1] >= 20  # one jump each, even at twenty
+
+
+def test_a_hole_of_one_block_gives_a_life() -> None:
+    lines = _pool("pose").splitlines()
+    around = next(line for line in lines if line.count("unless block") == 4)
+    assert set(re.findall(r"unless block (\S+ \S+ \S+) water", around)) == {
+        "~1 ~ ~",
+        "~-1 ~ ~",
+        "~ ~ ~1",
+        "~ ~ ~-1",
+    }
+    colours = [k for k, line in enumerate(lines) if "if score @s mj_dc_id matches" in line]
+    assert len(colours) == 20
+    assert lines.index(around) < colours[0]
+    stop = next(k for k, line in enumerate(lines) if "#de mj_n matches 0 run return" in line)
+    won = next(k for k, line in enumerate(lines) if "add @s mj_dc_vies 1" in line)
+    assert stop < won
+    assert "matches ..4 run" in lines[won]  # five at most
+
+
+def test_who_leaves_in_the_middle_of_a_jump_does_not_stop_the_game() -> None:
+    lines = _pool("partie").splitlines()
+    gone = next(k for k, line in enumerate(lines) if "de_a_coudre/absent" in line)
+    jump = next(k for k, line in enumerate(lines) if "de_a_coudre/saut" in line)
+    assert gone < jump
+    assert "unless entity @a[tag=mj_dc_saute]" in lines[gone]
+
+
+def test_the_last_one_alive_wins_and_alone_it_is_a_training() -> None:
+    lines = _pool("passe").splitlines()
+    assert "matches 0 run return run function minijeux:de_a_coudre/bilan" in lines[1]
+    assert "if score #de_a_coudre_seul mj_n matches 0 if score #n mj_n matches 1 " in lines[2]
+    assert lines[2].endswith("de_a_coudre/gagne")
+    # a training gives no point: nobody is ranked by it
+    assert "mj_dc_classe" not in _pool("bilan")
 
 
 def _murder(name: str) -> str:
@@ -636,11 +746,16 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
     return blocks, stands
 
 
+# The old well and the small bath: seven gates are enough around the lobby.
+SIDE_ENTRANCES = {(-22, 7), (16, 12)}
+
+
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    assert len(stands) == 7
-    for x, z in stands:
+    gates = [spot for spot in stands if spot not in SIDE_ENTRANCES]
+    assert (len(stands), len(gates)) == (9, 7)
+    for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
         def at(
@@ -723,7 +838,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+) mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 7
+    assert len(named) == 9
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

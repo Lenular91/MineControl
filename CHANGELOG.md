@@ -9,6 +9,15 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have two more games, nine in all. In the Dropper, alone or with
+  others, you fall down six wells, from paper lanterns to a dragon: dodge everything
+  and land in the water, or start the same well again. In Dé à coudre, from 2 players,
+  everybody jumps in turn from a high board into a hot spring, and each jump turns
+  one cell of water into a block; missing costs a life, and a hole of a single block
+  gives one back. In the lobby, click the old well or the small bath, or use the
+  compass. Existing servers get them with « Mettre à jour » once stopped; the best
+  times of the Jump are kept, and players download a new texture pack of a few KB.
+  See [ADR 0061](docs/adr/0061-dropper-de-a-coudre.md).
 - Minigames servers have a seventh game, Build Battle, from 3 players.
   Everybody builds the same random theme for 5 minutes in creative mode, hidden in
   their own Japanese room, then all are taken from room to room to discover the
