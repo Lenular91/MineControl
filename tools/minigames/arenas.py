@@ -292,8 +292,8 @@ GAMES = [
         shovel=False,
         rock=[("stone", 1.0)],
         rules=[
-            "Un thème tiré au hasard, 5 minutes et tous les blocs : construis sur ta parcelle.",
-            "Ensuite, tout le monde visite chaque construction et lui donne une note.",
+            "Un thème tiré au hasard, 5 minutes et tous les blocs : construis dans ta salle, sans être vu.",
+            "À la fin, on découvre les constructions salle par salle et on les note.",
             "La meilleure moyenne gagne !",
             "À moins de 3, tu construis ce que tu veux.",
         ],

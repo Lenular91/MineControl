@@ -1,11 +1,9 @@
 """Build Battle: the rules, as functions of the data pack (the garden is in jardins.py).
 
-Everybody builds the same theme in creative mode, each on their own plot, then all fly from plot to plot and give
-a mark. A creative player could break anything within reach: the alleys are repaired from their copy, a few items
+Everybody builds the same theme in creative mode, each in their own closed room, then all are taken from room to room
+and give a mark. A creative player could break anything within reach: the walls are repaired from their copy, a few items
 and most entities vanish at once, and out of the building time their arms are too short to touch a block.
 """
-
-import math
 
 import hud
 from jardins import DEEP, GAP, PLOT, ROOF, Y
@@ -15,11 +13,11 @@ FREE = 1800  # seconds
 THEME, BUILD, PAUSE, VOTE, SHOW = range(1, 6)
 LAST = {THEME: 8, BUILD: 300, PAUSE: 4, VOTE: 15, SHOW: 4}  # seconds of each state
 ROSE, GREY, YELLOW, GREEN = "#ff9ecf", "gray", "#ffd65c", "#9be37a"
-WALK, WATCH = 3, GAP  # how far from a plot its builder goes, then the visitors
-SKY = 24  # how high they fly
+WALK = 1  # how far from their plot players go: up to the wall
+SKY = 20  # how high they fly: what they place stays under the top of the walls
 # Item, word, colour: worth 1 to 5
 MARKS = [
-    ("coal", "Bof", "#b0b0b8"),
+    ("coal", "Nul", "#b0b0b8"),
     ("copper_ingot", "Moyen", "#ffab7a"),
     ("iron_ingot", "Bien", "#ffffff"),
     ("gold_ingot", "Très bien", "#ffd65c"),
@@ -47,6 +45,13 @@ PIECES = 8  # of the alley around a plot (jardins.py), repaired one after the ot
 BANNED = (
     "end_crystal respawn_anchor end_portal_frame ender_eye dragon_egg tnt_minecart ender_pearl chorus_fruit"
 )
+
+
+def along(t):
+    """A place by the walls of a room, from the middle; t goes from 0 to 4, once around."""
+    far, step = PLOT + 1, (t % 1) * 2 - 1
+    x, z = [(step, 1), (1, -step), (-step, -1), (-1, step)][int(t)]
+    return x * far, z * far
 
 
 def when(i):
@@ -104,6 +109,7 @@ def rules(g, kit):
     F(
         "depart",
         call("pret"),
+        "team modify mj_batir nametagVisibility never",  # names show through walls
         f"tag {playing} remove mj_bb_joue",
         f"tag {playing} remove mj_bb_classe",
         f"tag {playing} remove mj_bb_regarde",
@@ -112,6 +118,8 @@ def rules(g, kit):
     )
     F(
         "nettoie",  # the plots of the last game, one after the other
+        # while the map is being drawn, the copy is still the old one: try again later
+        f"execute unless score #carte mj_n matches {kit.MAP} run return run schedule function {NS}:{i}/nettoie 20t",
         "scoreboard players add #bb_net mj_n 1",
         f"execute if score #bb_net mj_n matches 1 in {DIM} run kill @e[type=!player,{ground}]",
         *[
@@ -121,6 +129,7 @@ def rules(g, kit):
         ],
         f"execute if score #bb_net mj_n matches ..{2 * len(plots) - 1} run schedule function {NS}:{i}/nettoie 1t",
     )
+    drawn = f"execute unless score #carte mj_n matches {kit.MAP} run return 0"
     p, r = PLOT, PLOT + GAP
     for k, (x, z) in enumerate(plots, 1):
         box = f"{x - p} %d {z - p} {x + p} %d {z + p}"
@@ -147,7 +156,7 @@ def rules(g, kit):
             # who digs through the bottom would open a way to the void
             f"execute if score #bb_cote mj_n matches 0 run fill {box % (Y - DEEP - 1, Y - DEEP - 1)} stone",
         )
-        for name, far in (("pres", WALK), ("loin", WATCH)):
+        for name, far in (("pres", WALK), ("loin", WALK)):
             e = PLOT + 0.5 + far
             low, high = Y - DEEP, Y + SKY
             side = lambda sel, to: f"execute unless entity @s[{sel}] at @s run tp @s {to}"
@@ -161,7 +170,7 @@ def rules(g, kit):
                 side(f"x=-9999,y={high - 9999},z=-999,dx=19999,dy=9998,dz=9999", f"~ {high} ~"),
                 bar(
                     say(
-                        "Reste près de ta parcelle" if name == "pres" else "Reste près de la construction",
+                        "Reste dans ta salle" if name == "pres" else "Reste dans la salle",
                         ROSE,
                     )
                 ),
@@ -208,7 +217,7 @@ def rules(g, kit):
         "visite",
         call("libre"),
         *title("@s", "atelier libre", "construis ce que tu veux"),
-        tell("@s", say(f"La partie commence dès que vous êtes {THREE}, sur des parcelles neuves.", "white")),
+        tell("@s", say(f"La partie commence dès que vous êtes {THREE}, dans des salles neuves.", "white")),
     )
     F(
         "arrive",  # somebody enters while the game is on
@@ -270,7 +279,7 @@ def rules(g, kit):
             here,
             say("Thème : ", "white"),
             theme,
-            say(". Vous avez 5 minutes, chacun sur sa parcelle, puis tout le monde note."),
+            say(". Vous avez 5 minutes, chacun caché dans sa salle. Ensuite, tout le monde visite et note."),
         ),
         sound(here, "block.note_block.chime", 1, 1.2),
     )
@@ -286,10 +295,11 @@ def rules(g, kit):
     F(
         f"etat_{PAUSE}",
         *enter(PAUSE),
+        "team modify mj_batir nametagVisibility always",
         f"execute as {B} run {call('lie')}",
         at(B, "ferme"),
         f"clear {B}",
-        *title(B, "stop !", "place à la visite", YELLOW),
+        *title(B, "stop !", "on découvre tout, salle par salle", YELLOW),
         sound(here, "block.bell.use", 1, 0.8),
     )
     F(f"fin_{PAUSE}", call("suivant"))
@@ -315,7 +325,7 @@ def rules(g, kit):
         sound(here, "block.note_block.chime", 1, 1),
     )
     F(
-        "place",  # everybody in a circle around the plot, looking at it
+        "place",  # everybody along the walls of the room, looking at the middle
         *[
             f"execute if score {n('tour')} matches {k} as {B} in {DIM} positioned {x + 0.5} {Y + 6} {z + 0.5} run {call('cercle')}"
             for k, (x, z) in enumerate(plots, 1)
@@ -325,9 +335,9 @@ def rules(g, kit):
     F(
         "cercle",
         *[
-            f"execute if score @s mj_bb_id matches {k} run tp @s ~{16 * math.sin(a):.2f} ~ ~{16 * math.cos(a):.2f} facing ~ ~-3 ~"
+            f"execute if score @s mj_bb_id matches {k} run tp @s ~{a:.2f} ~ ~{b:.2f} facing ~ ~-3 ~"
             for k in numbers
-            for a in (2 * math.pi * (k * 7 % 20) / 20,)
+            for a, b in (along(k * 7 % 20 / 5),)
         ],
     )
     horn = lambda v: (
@@ -547,12 +557,13 @@ def rules(g, kit):
     F(
         "bornes_visite",
         *[
-            f"execute if score {n('tour')} matches {k} in {DIM} as {B} {beyond(k, WATCH, 'loin')}"
+            f"execute if score {n('tour')} matches {k} in {DIM} as {B} {beyond(k, WALK, 'loin')}"
             for k in numbers
         ],
     )
     F(
         "repare",  # one piece of one alley in a tick, around the plots in use
+        drawn,
         "scoreboard players add #bb_haie mj_n 1",
         f"scoreboard players set #8 mj_n {PIECES}",
         "scoreboard players set #a mj_n 2",

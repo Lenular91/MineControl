@@ -600,21 +600,22 @@ la fin. N'écrivez pas non plus dans le chat ordinaire la nuit : le jeu ne peut 
 le bloquer.
 
 À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
-les autres. Chacun a sa parcelle dans un jardin japonais :
+les autres. Chacun construit caché dans sa propre salle, et on découvre tout à la fin :
 
 - **Construction** (5 minutes) : vous êtes en mode créatif, avec tous les blocs.
-  Un double saut fait voler. Personne ne peut toucher la parcelle d'un autre.
-- **Visite** (15 secondes par construction) : volez autour, choisissez une note dans
-  votre barre, de « Bof » à « Superbe », puis faites un clic droit. Vous pouvez
+  Un double saut fait voler. Des murs peints cachent les salles des autres : la
+  surprise est pour la fin.
+- **Visite** (15 secondes par construction) : tout le monde est emmené de salle en
+  salle. Volez autour, choisissez une note dans votre barre, de « Nul » à « Superbe », puis faites un clic droit. Vous pouvez
   changer d'avis jusqu'à la fin du temps. Sans note de votre part, c'est « Bien »
   qui compte. Personne ne note sa propre construction, et le nom du constructeur
   n'apparaît qu'après le vote.
 - **Podium** : la meilleure moyenne gagne. Les ex æquo partagent leur place.
 
-Seuls les animaux calmes sont permis, et la TNT n'explose pas. Les allées se
-réparent toutes seules. Un joueur arrivé en retard regarde la partie en volant. À
+Seuls les animaux calmes sont permis, et la TNT n'explose pas. Les murs se
+réparent tout seuls. Un joueur arrivé en retard regarde la partie en volant. À
 moins de 3 joueurs, c'est un atelier libre : la partie commence dès que vous êtes 3,
-sur des parcelles neuves.
+dans des salles neuves.
 
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.

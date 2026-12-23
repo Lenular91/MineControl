@@ -1,8 +1,8 @@
-"""Build Battle: a Japanese garden cut into twenty plots, drawn around (0, 0).
+"""Build Battle: twenty rooms open to the sky, one for each builder, drawn around (0, 0).
 
-Alleys as wide as an arm is long twice over: from the edge of their plot, nobody reaches the next one. ``check``
-stops the build when a plot is not empty and flat, or when the alleys can be told from their copy (batir.py
-repairs the alleys from it).
+Painted walls hide each plot from the others until the visit. They are thicker than an arm is long, and higher
+than anybody flies (batir.py), which also repairs them from their copy. ``check`` stops the build when a plot is
+not empty and flat, or when a wall has a hole.
 """
 
 import math
@@ -10,11 +10,12 @@ import math
 from arenas import hsh, noise, pick
 from hub import bed
 from jump import WAIT, cherry, gate, lodge
-from village import holds, lamp, paving
+from village import holds, paving
 
 Y = 84  # ground
 PLOT = 11  # half width: 23 blocks
-GAP = 9  # alley between two plots
+GAP = 9  # between two plots: a path, the wall, a path
+WALL = range(2, 6)  # how far from the nearest plot: seven blocks between two rooms
 PITCH = 2 * PLOT + 1 + GAP
 COLUMNS, ROWS = (-64, -32, 0, 32, 64), (-62, -30, 2, 34)
 BACK = 12  # the lodge stands further than on the other islands
@@ -42,12 +43,6 @@ def away(x, z):
     return max(dx, dz)
 
 
-def crossings():
-    xs = [a + PITCH // 2 for a in COLUMNS[:-1]]
-    zs = [b + PITCH // 2 for b in ROWS[:-1]]
-    return [(x, z) for x in xs for z in zs]
-
-
 def land(B):
     mid = sum(Z_ENDS) / 2
     for x in range(-88, 89):
@@ -68,16 +63,68 @@ def land(B):
 
 
 def alleys(B):
-    half = GAP // 2
     for x in range(-X_END, X_END + 1):
         for z in range(Z_ENDS[0], Z_ENDS[1] + 1):
             d = away(x, z)
             if d == 1:
                 B[x, Y, z] = "stripped_dark_oak_log[axis=x]" if (x + z) % 6 else "polished_andesite"
-            elif half <= d <= half + 2:
+            elif d > WALL[-1]:
                 B[x, Y, z] = paving(x, z)
-            elif d == half - 1 and hsh(x, z, 75) < 0.5:
-                B[x, Y, z] = "gravel"
+
+
+# The painted wall, from the horizon up: the sky of the arenas goes on above it
+SKIES = ("cherry_planks", "magenta_terracotta", "purple_terracotta", "blue_terracotta", "black_terracotta")
+
+
+def painted(u, h, side):
+    """A block of a room's wall: paper doors, then hills at dusk like on a folding screen."""
+    if h in (1, 5, ROOF - Y):
+        return "dark_oak_planks"
+    if h < 5:
+        return "stripped_dark_oak_log" if u % 5 == 0 else "smooth_quartz"
+    far = 7 + 6 * noise(u + 300 + 60 * side, 40, 9, 78)
+    near = 5 + 5 * noise(u + 500 + 60 * side, 40, 6, 79)
+    if h <= near:
+        return "black_terracotta"
+    if h <= far:
+        return "blue_terracotta"
+    if side == 0 and math.hypot(u - 6, h - 19) <= 3.3:  # the moon, in front of who arrives
+        return "birch_planks" if math.hypot(u - 7, h - 18) <= 1.2 else "smooth_sandstone"
+    if h > 15 and hsh(u + 70 * side, h, 80) < 0.02:
+        return "white_concrete"
+    t = (h - 8) / 17 * len(SKIES) + (noise(u + 90 * side, h * 3, 5, 81) - 0.5) * 0.7
+    return SKIES[min(len(SKIES) - 1, max(0, int(t)))]
+
+
+def outside(u, h):
+    """The other face of the garden, seen from the lodge: a white wall with dark beams and lit windows."""
+    if u % 8 == 0 or h in (1, 10, 19, ROOF - Y):
+        return "dark_oak_planks"
+    return "ochre_froglight" if h % 9 in (5, 6) and u % 8 in (3, 4, 5) else "calcite"
+
+
+def walls(B):
+    """Nobody sees what the others build before the visit."""
+    for x in range(-X_END, X_END + 1):
+        for z in range(Z_ENDS[0], Z_ENDS[1] + 1):
+            d = away(x, z)
+            if d not in WALL:
+                continue
+            a, b = min(plots(), key=lambda c: max(abs(x - c[0]), abs(z - c[1])))
+            dx, dz = abs(x - a) - PLOT, abs(z - b) - PLOT
+            across = dx > dz
+            u = z - b if across else x - a
+            side = (0 if z < b else 1) if not across else (2 if x < a else 3)
+            outer = d == WALL[-1] and (
+                abs(x) == COLUMNS[-1] + PLOT + d or z in (Z_ENDS[0] + GAP - d, Z_ENDS[1] - GAP + d)
+            )
+            for h in range(1, ROOF - Y + 1):
+                if d == WALL[0] and dx != dz:
+                    B[x, Y + h, z] = painted(u, h, side)
+                elif outer:
+                    B[x, Y + h, z] = outside(z if across else x, h)
+                else:
+                    B[x, Y + h, z] = "dark_oak_planks"
 
 
 def corners(B):
@@ -92,38 +139,21 @@ def corners(B):
 
 
 def trees(B):
-    """Cherry trees where alleys meet; no branch hangs over a plot."""
+    """Cherry trees around the walls."""
     T = {}
-    for i, (x, z) in enumerate(crossings()):
-        if i % 2:
-            for a in (-1, 0, 1):
-                for b in (-1, 0, 1):
-                    B[x + a, Y, z + b] = "moss_block"
-            lamp(B, x, z, Y)
-            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                B[x + a, Y + 1, z + b] = "pink_petals[flower_amount=4]"
-            continue
-        for a in range(-2, 3):
-            for b in range(-2, 3):
-                if abs(a) + abs(b) < 4:
-                    B[x + a, Y, z + b] = "moss_block"
-        T.clear()
-        T.update({(x + a, Y, z + b): B[x + a, Y, z + b] for a in range(-4, 5) for b in range(-4, 5)})
-        cherry(T, x, z, Y, "petit", i)
-        B.update({c: b for c, b in T.items() if not inside(c[0], c[2])})
-    edge = [(x, z) for x in (-X_END + 1, X_END - 1) for z in (-46, -14, 18)]
-    edge += [(x, Z_ENDS[0] + 1) for x in (-48, -16, 16, 48)] + [(x, Z_ENDS[1] - 1) for x in (-48, 48)]
+    edge = [(x, z) for x in (-X_END - 1, X_END + 1) for z in (-46, -14, 18)]
+    edge += [(x, Z_ENDS[0] - 1) for x in (-48, -16, 16, 48)] + [(x, Z_ENDS[1] + 1) for x in (-48, 48)]
     for i, (x, z) in enumerate(edge):
         T.clear()
         T.update({(x + a, Y, z + b): "moss_block" for a in range(-1, 2) for b in range(-1, 2)})
         cherry(T, x, z, Y, "moyen", i)
-        B.update({c: b for c, b in T.items() if not inside(c[0], c[2])})
+        B.update({c: b for c, b in T.items() if away(c[0], c[2]) > WALL[-1]})
 
 
 def ground(B):
     for x in range(-X_END - 4, X_END + 5):
         for z in range(Z_ENDS[0] - 4, Z_ENDS[1] + 5):
-            if away(x, z) < 2 or B.get((x, Y, z)) not in ("grass_block", "moss_block"):
+            if away(x, z) <= WALL[-1] or B.get((x, Y, z)) not in ("grass_block", "moss_block"):
                 continue
             if (x, Y + 1, z) in B:
                 continue
@@ -149,9 +179,10 @@ def jardins(g):
     B = {}
     land(B)
     alleys(B)
-    gate(B, 0, Y, Z_ENDS[1] - 3, 3, 7, 0)
+    gate(B, 0, Y, Z_ENDS[1] - 2, 3, 7, 0)
     for i, x in enumerate((-10, 10)):
-        bed(B, x, Z_ENDS[1] - 4, Y, 2, i)
+        bed(B, x, Z_ENDS[1] - 1, Y, 2, i)
+    walls(B)
     trees(B)
     corners(B)
     ground(B)
@@ -195,6 +226,10 @@ def check(B):
         for x1, z1, x2, z2 in strips(a, b):
             assert (x2 - x1 + 1) * (z2 - z1 + 1) * (ROOF - Y + DEEP + 1) <= 32768, "too much for one clone"
             assert not any(inside(x, z) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1)), "on a plot"
+        for x in range(a - REACH, a + REACH + 1):
+            for z in range(b - REACH, b + REACH + 1):
+                if away(x, z) in WALL:
+                    assert all((x, y, z) in B for y in range(Y - DEEP, ROOF + 1)), ("a hole", x, z)
     assert min(y for _, y, _ in B) > ROOF + COPY, "the copy is inside the island"
     holds(B)
 

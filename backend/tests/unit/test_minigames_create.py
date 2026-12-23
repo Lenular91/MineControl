@@ -603,7 +603,55 @@ def test_each_builder_goes_to_their_plot_of_the_arenas() -> None:
     places = [re.findall(r"tp @s (\S+) \S+ (\S+)", line)[0] for line in moves]
     spots = [(float(x), float(z)) for x, z in places]
     gaps = [max(abs(a - c), abs(b - d)) for a, b in spots for c, d in spots if (a, b) != (c, d)]
-    assert min(gaps) >= 32  # 23 blocks for a plot, then an alley too wide to reach the neighbour
+    assert min(gaps) >= 32  # 23 blocks for a plot, then the paths and the wall
+
+
+def _walls() -> list[tuple[list[int], str]]:
+    """The boxes of blocks of the drawing of the rooms."""
+    pack = _data_pack()
+    out = []
+    for path, text in pack.items():
+        if path.startswith("function/pose/build_battle_"):
+            for box, block in re.findall(r"^(?:fill|setblock)((?: -?\d+)+) (\S+)$", text, re.M):
+                spot = [int(n) for n in box.split()]
+                out.append((spot if len(spot) == 6 else spot * 2, block))
+    return out
+
+
+def test_nobody_sees_the_others_build() -> None:
+    """Walls without a hole, thicker than an arm is long and higher than anybody flies."""
+    boxes = _walls()
+    moves = _garden("installe").splitlines()
+    spots = [re.findall(r"tp @s (\S+) (\S+) (\S+)", line)[0] for line in moves if " tp @s " in line]
+    x, floor, z = (
+        int(float(n) // 1) for n in spots[0]
+    )  # the room in the middle has four neighbours
+    low, tall = re.findall(r"y=(\d+),.*?dy=(\d+)", _garden("bornes"))[0]
+    highest = int(low) + int(tall) + 1  # their feet
+    for side in (1, -1):
+        for depth in range(13, 20):
+            for along in range(-12, 13):
+                for y in (floor, floor + 9, highest, highest + 6):
+                    spot = (x + side * depth, y, z + along)
+                    assert any(
+                        all(box[k] <= spot[k] <= box[k + 3] for k in range(3))
+                        and "air" not in block
+                        for box, block in boxes
+                    ), spot
+
+
+def test_names_do_not_show_through_the_walls() -> None:
+    hide, show = (f"team modify mj_batir nametagVisibility {when}" for when in ("never", "always"))
+    assert hide in _garden("depart")
+    assert show in _garden("etat_3")
+
+
+def test_walls_are_not_repaired_while_the_map_is_drawn() -> None:
+    """Their copy is still the one of the previous map: it would erase the new walls."""
+    assert re.match(
+        r"execute unless score #carte mj_n matches \d+ run return 0\n", _garden("repare")
+    )
+    assert _garden("nettoie").startswith("execute unless score #carte mj_n matches ")
 
 
 def test_texts_kept_in_a_storage_are_shown_without_quotes() -> None:
