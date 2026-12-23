@@ -6,6 +6,7 @@ import json
 import re
 import zipfile
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -604,6 +605,60 @@ def test_each_builder_goes_to_their_plot_of_the_arenas() -> None:
     spots = [(float(x), float(z)) for x, z in places]
     gaps = [max(abs(a - c), abs(b - d)) for a, b in spots for c, d in spots if (a, b) != (c, d)]
     assert min(gaps) >= 32  # 23 blocks for a plot, then the paths and the wall
+
+
+def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
+    """The last block drawn at each place around the stands, and where the stands are."""
+    pack = _data_pack()
+    icons = re.findall(
+        r"^summon interaction (\S+) \S+ (\S+) \{Tags:\[mj_deco,mj_",
+        pack["function/deco.mcfunction"],
+        re.M,
+    )
+    stands = [(int(float(x) // 1), int(float(z) // 1)) for x, z in icons]
+    blocks = {}
+    steps = [n for n in pack if re.fullmatch(r"function/etape/\d+\.mcfunction", n)]
+    for step in sorted(steps, key=lambda n: int(re.findall(r"\d+", n)[0])):
+        world, part = re.findall(
+            r"^execute in (\S+) run function minijeux:(\S+)$", pack[step], re.M
+        )[0]
+        if world != "minecraft:overworld":
+            continue
+        for box, block in re.findall(
+            r"^(?:fill|setblock)((?: -?\d+)+) (\S+)", pack[f"function/{part}.mcfunction"], re.M
+        ):
+            spot = [int(n) for n in box.split()]
+            x1, y1, z1, x2, y2, z2 = spot if len(spot) == 6 else spot * 2
+            if y2 <= 100:
+                continue
+            for x, y, z in product(range(x1, x2 + 1), range(y1, y2 + 1), range(z1, z2 + 1)):
+                blocks[x, y, z] = block
+    return blocks, stands
+
+
+def test_the_gates_of_the_lobby_are_whole() -> None:
+    """Neighbours stand close: none may cut the next one, and no tree may grow through."""
+    blocks, stands = _lobby()
+    assert len(stands) == 7
+    for x, z in stands:
+        turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
+
+        def at(
+            side: int, up: int, back: int, x: int = x, z: int = z, t: tuple[int, int] = turned
+        ) -> str:
+            return blocks.get(
+                (x + t[0] * back - t[1] * side, 100 + up, z + t[1] * back + t[0] * side), "air"
+            )
+
+        for side in (-3, 3):
+            for up in range(2, 8):
+                assert at(side, up, 3).startswith("stripped_mangrove"), (x, z, side, up)
+        for side in range(-6, 7):  # the roof, up to its ends
+            assert "deepslate_tile" in at(side, 9, 3) + at(side, 10, 3), (x, z, side)
+        for side, up, back in product(range(-2, 3), range(1, 6), range(-3, 4)):
+            assert not at(side, up, back).startswith("cherry"), (x, z, side, up, back)
+        for side, up in product(range(-2, 3), range(1, 6)):
+            assert at(side, up, 3).endswith("_stained_glass"), (x, z, side, up)
 
 
 def _walls() -> list[tuple[list[int], str]]:

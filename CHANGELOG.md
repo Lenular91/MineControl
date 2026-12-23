@@ -172,6 +172,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames lobby: the gates of Hide and Seek, TNT Run and the Jump are whole again.
+  Each gate cut a corner of its neighbour, and a cherry branch grew through TNT Run.
+  Existing servers get this with « Mettre à jour » once stopped; the lobby and arenas
+  are then drawn again, and the best times of the Jump are kept.
 - Loup-garou: the messages of `/loup` are no longer shown between quotation marks.
 - The browser tab takes a new MineControl logo at once. Firefox kept the previous
   one until Ctrl+F5, because the icon kept the same address.
