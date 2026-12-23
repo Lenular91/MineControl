@@ -65,3 +65,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0057](0057-theme-hanami.md) | Hanami : thème par défaut, logo en lanterne et une lanterne par serveur selon son état | Implémentée sur la branche `feat/theme-hanami` |
 | [0058](0058-murder.md) | Murder : un tueur, un détective et des innocents dans une auberge japonaise | Implémentée sur la branche `feat/murder` |
 | [0059](0059-loup-garou.md) | Loup-garou : rôles secrets, nuits et votes dans un hameau japonais | Implémentée sur la branche `feat/loup-garou` |
+| [0060](0060-build-battle.md) | Build Battle : construire sur un thème, visiter et noter | Implémentée sur la branche `feat/build-battle` |
