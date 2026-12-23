@@ -63,6 +63,7 @@ z ..... ..... ##### ...#. ..#.. .#... #####
 è .#... ..#.. .###. #...# ##### #.... .####
 ê ..#.. .#.#. .###. #...# ##### #.... .####
 à .#... ..#.. .###. ....# .#### #...# .####
+î .#. #.# ... .#. .#. .#. .#.
 ç .... .... .### #... #... #... .### .#.. ##..
 ô ..#.. .#.#. .###. #...# #...# #...# .###.
 0 .###. #...# #...# #...# #...# #...# .###.
@@ -118,6 +119,8 @@ ICONS = {
     "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
     "loupe": "..llll... .lccccl.. lcwwcccl. lcwccccl. lccccccl. lccccccl. .lccccl.. ..llllnn. .......nn",
     "loup": "g.......g gg.....gg gPg...gPg ggggggggg gyygggyyg ggggggggg .llgkgll. ..lkkkl.. ...lll...",
+    "puits": "...RRR... .RRRRRRR. RRRRRRRRR .n.....n. .n.....n. ggggggggg glcccccgl glcbbbcgl .ggggggg.",
+    "goutte": "....b.... ...bbb... ...bcb... ..bbcbb.. .bbcbbbb. .bbcbbbb. .bbbbbbb. ..bbbbb.. .........",
     "oeil": "......... ..wwwww.. .wwPPPww. wwPPkPPww wwPkkkPww wwPPkPPww .wwPPPww. ..wwwww.. .........",
 }
 # The disguise of Hide and Seek: a fox mask, as at the festivals

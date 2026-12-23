@@ -423,7 +423,85 @@ def stand(B, x, z, n, g):
         B[x + a, y, z + b] = turn(k, n)
 
 
-STANDS = set().union(*(room(*s) for s in SPOTS7))
+# The seven gates are taken: the next games have their own small building in the garden
+SIDES = [(-22, 7), (16, 12)]
+STANDS = set().union(
+    *(room(*s) for s in SPOTS7),
+    {
+        (x + a, G + k, z + b)
+        for x, z in SIDES
+        for a in range(-3, 4)
+        for b in range(-3, 4)
+        for k in range(1, 14)
+    },
+)
+
+
+def paved(d, g):
+    for a in range(-3, 4):
+        for b in range(-3, 4):
+            if abs(a) + abs(b) < 6:
+                rim = max(abs(a), abs(b)) == 3 or abs(a) + abs(b) == 5
+                d.p(
+                    a,
+                    G,
+                    b,
+                    g["floor"] if rim and (a + b) % 2 else "polished_andesite" if rim else "smooth_stone",
+                )
+
+
+def old_well(B, x, z, g):
+    """The way to the Dropper: a covered well."""
+    d = Draw()
+    paved(d, g)
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            if max(abs(a), abs(b)) == 2:
+                corner = abs(a) == abs(b)
+                d.p(a, G + 1, b, "polished_blackstone" if corner else "mossy_stone_brick_wall")
+                if corner:
+                    for k in range(2, 5):
+                        d.p(a, G + k, b, RED)
+            else:
+                d.p(a, G, b, "water")
+                d.p(a, G - 1, b, g["light"])
+    for k in range(4):  # a roof with its corners turned up
+        for a in range(-3 + k, 4 - k):
+            for b in range(-3 + k, 4 - k):
+                rim = max(abs(a), abs(b)) == 3 - k
+                corner = abs(a) == abs(b) == 3
+                d.p(a, G + 5 + k, b, "deepslate_tiles" if rim or k == 3 else "dark_oak_planks")
+                if corner:
+                    d.p(a, G + 6, b, "deepslate_tile_slab")
+    d.p(0, G + 9, 0, "gold_block")
+    for a, b in ((3, 3), (-3, 3), (3, -3), (-3, -3)):
+        d.p(a, G + 4, b, "lantern[hanging=true]")
+    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def small_bath(B, x, z, g):
+    """The way to the Dé à coudre: a small pool under its diving board."""
+    d = Draw()
+    paved(d, g)
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            if abs(a) + abs(b) < 4:
+                d.p(a, G, b, "water")
+                d.p(a, G - 1, b, g["light"])
+    for b in (-1, 1):
+        for k in range(1, 6):
+            d.p(3, G + k, b, RED)
+        d.p(3, G + 7, b, "mangrove_fence")
+        d.p(3, G + 8, b, "lantern")
+    for a in (2, 3):
+        for b in (-1, 0, 1):
+            d.p(a, G + 6, b, "dark_oak_planks")
+    for a in (0, 1):
+        d.p(a, G + 6, 0, "birch_planks" if a else "gold_block")
+    d.p(3, G + 3, 0, "stripped_mangrove_log[axis=z]")
+    for a, b in ((-3, 2), (-2, 3), (2, 3), (-2, -3), (-3, -2), (2, -3)):
+        d.p(a, G + 1, b, "bamboo_fence")
+    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
 
 
 def bed(B, x, z, y, r, s):
@@ -853,14 +931,18 @@ def hub(games):
         "spleef": ("sea_lantern", "blue_stained_glass"),
         "jump": ("verdant_froglight", "lime_stained_glass"),
         "hide_seek": ("pearlescent_froglight", "magenta_stained_glass"),
+        "dropper": ("sea_lantern", "blue_stained_glass"),
+        "de_a_coudre": ("sea_lantern", "cyan_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
-    names = {ORDER[i]: g for i, g in enumerate(games)}
+    names = {ORDER[i]: g for i, g in enumerate(games[: len(ORDER)])}
     for c in STANDS:  # all of them first: they stand so close that one would cut the next
         B.pop(c, None)
     for i, (x, z, n) in enumerate(SPOTS7):
         stand(B, x, z, n, names.get(i))
+    for draw, (x, z), g in zip((old_well, small_bath), SIDES, games[len(ORDER) :]):
+        draw(B, x, z, g)
     # ---- trees
     LOW.update(PATH)
     LOW.update(WAT)
@@ -1185,4 +1267,4 @@ def hub(games):
                 )
                 if f:
                     B[x, y + 1, z] = f
-    return B, [(*SPOTS7[ORDER[i]][:2],) for i in range(len(games))]
+    return B, [(*SPOTS7[i][:2],) for i in ORDER[: len(games)]] + SIDES[: max(0, len(games) - len(ORDER))]

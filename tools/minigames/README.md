@@ -20,7 +20,9 @@ corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou i
 `hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
 or is dark. The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall
-between two rooms has a hole.
+between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
+stops if a simulated player cannot reach the water of one. The pool of Dé à coudre is
+in `bassin.py` and its rules in `plongeon.py`.
 
 A new icon or item in `hud.py` changes the resource pack: push it to `main` before
 players need it.
