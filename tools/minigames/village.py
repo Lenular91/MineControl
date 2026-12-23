@@ -670,9 +670,9 @@ def scatter(B, seen):
         n += 1
 
 
-def cells(B, start):
+def cells(B, start, through=OPEN):
     """Where a player can stand, from ``start``: up one block at a time, down from anywhere."""
-    solid = lambda c: c in B and not B[c].startswith(OPEN)
+    solid = lambda c: c in B and not B[c].startswith(through)
     seen, todo = {start}, deque([start])
     while todo:
         x, y, z = todo.popleft()
@@ -680,6 +680,8 @@ def cells(B, start):
         near = [(x + a, y, z + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]
         if "ladder" in B.get((x, y, z), "") and not solid((x, y + 2, z)):
             near.append((x, y + 1, z))
+        if "ladder" in B.get((x, y - 1, z), ""):
+            near.append((x, y - 1, z))
         for c in near:
             a, k, b = c
             if solid(c):
@@ -892,6 +894,11 @@ def check(B, seen):
             count[b] += 1
     rare = {p: count[p] for p, _ in PROPS if count[p] < 12}
     assert not rare, ("too rare", rare)
+    holds(B)
+
+
+def holds(B):
+    """Water stays in its basin, everything has its support, nothing reacts to a click."""
     for (x, y, z), b in B.items():
         name = b.split("[")[0]
         if b == "water":

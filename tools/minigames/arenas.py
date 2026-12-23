@@ -220,4 +220,30 @@ GAMES = [
             "Seul, tu visites le village en attendant un ami.",
         ],
     ),
+    dict(
+        id="murder",
+        arena="Murder",
+        name="Murder",
+        color="dark_red",
+        hexa="#e8577e",
+        game="murder",  # our own rules (murder.py) in an inn (ryokan.py); below four players, a visit
+        least=1,
+        players=4,
+        minutes=12,  # a visit, then a whole game: each stops by itself after five minutes
+        x=1100,
+        half=70,
+        layers=[],
+        icon="iron_sword",
+        glass="pink_stained_glass",
+        floor="black_concrete",
+        map="Auberge",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Un tueur, un détective et des innocents : chacun ne connaît que son rôle.",
+            "10 lingots donnent un arc et une flèche ; tuer un innocent te tue aussi.",
+            "Le tueur a 5 minutes pour éliminer tout le monde.",
+            "À moins de 4, tu visites l'auberge et tu essaies les armes.",
+        ],
+    ),
 ]

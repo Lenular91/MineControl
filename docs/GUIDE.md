@@ -510,15 +510,15 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
 jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
-et le **Jump**, jouable dès 1 joueur. MineControl choisit
-la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
+**Murder**, de 4 à 20 joueurs, et le **Jump**, jouable dès 1 joueur. MineControl
+choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
 portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
-joueurs sont prêts (un seul pour le Jump) et renvoie tout le monde au hub à la
+joueurs sont prêts (un seul pour le Jump, quatre pour Murder) et renvoie tout le monde au hub à la
 fin. Pour quitter une partie, faites un clic droit avec le lit.
 
 À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
@@ -549,6 +549,26 @@ Un joueur qui arrive en cours de partie cherche avec les autres. Seul, vous
 pouvez visiter le village et essayer les déguisements et les sons : la partie
 commence dès qu'un ami vous rejoint.
 
+À **Murder**, un tueur se cache parmi vous dans une auberge japonaise, la nuit.
+Chacun ne voit que son propre rôle, et les armes arrivent après 10 secondes :
+
+- **Tueur** : éliminez tout le monde sans vous faire voir. Avec le couteau, un clic
+  gauche frappe de près et un clic droit le lance (une fois toutes les 6 secondes).
+- **Détective** : trouvez le tueur. Un clic droit tire tout de suite, sans charger
+  l'arc, puis il faut attendre 5 secondes. S'il meurt, son arc reste au sol : un
+  innocent peut le reprendre.
+- **Innocents** : survivez et ramassez les lingots. Dix lingots donnent un arc avec
+  une seule flèche.
+
+Tout coup tue. Qui abat un innocent par erreur meurt aussi. Le tueur gagne s'il ne
+reste personne ; les autres gagnent s'il meurt, s'il part ou si les 5 minutes
+passent. Pendant la dernière minute, tout le monde brille à travers les murs.
+Certaines bibliothèques se traversent et certains placards cachent une échelle.
+
+Un joueur éliminé ou arrivé en retard vole dans l'auberge pour suivre la partie. À
+moins de 4 joueurs, c'est une visite libre : essayez les armes et cherchez les
+passages, la partie commence dès que vous êtes 4.
+
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
 
@@ -568,7 +588,9 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
   chaque joueur encore en jeu gagne 1 point. Au Jump, ceux qui ne sont pas
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
-  3 points ; si tous sont trouvés, ce sont les chercheurs du départ.
+  3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
+  innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
+  premier, suivi du dernier éliminé.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 

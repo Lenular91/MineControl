@@ -309,7 +309,8 @@
   - [ ] Valider l'affichage et les deux jeux avec plusieurs joueurs
   - [x] Jump (phase 47)
   - [x] Hide and Seek (phase 48)
-  - [ ] Build Battle, Murder et autres jeux
+  - [x] Murder (phase 50)
+  - [ ] Build Battle, Loup-garou et autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
   - [x] Scores de la soirée, manches jouées, classement dans le chat
@@ -336,4 +337,10 @@
   - [x] Une lanterne par serveur sur le tableau de bord, selon son état réel
   - [x] Contrastes et daltonisme calculés, captures du README et du guide refaites
   - [x] README redessiné en soirée de hanami, en anglais et en français
+- [ ] **Phase 50 - Murder** (branche `feat/murder`) ([ADR 0058](adr/0058-murder.md))
+  - [x] Auberge japonaise la nuit : 18 pièces, cour, jardin et passages secrets
+  - [x] Un tueur, un détective et des innocents, arc sans charge avec une pause entre deux flèches
+  - [x] Visite libre à moins de 4 joueurs, retardataires en spectateurs
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Valider l'équilibre et l'affichage avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

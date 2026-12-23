@@ -82,8 +82,8 @@ def _minigames(client: TestClient, **overrides: Any) -> Any:
 def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
-    assert [game["id"] for game in body["games"]] == ["tnt_run", "spleef", "jump", "hide_seek"]
-    assert [game["min_players"] for game in body["games"]] == [2, 2, 1, 1]
+    games = {game["id"]: game["min_players"] for game in body["games"]}
+    assert games == {"tnt_run": 2, "spleef": 2, "jump": 1, "hide_seek": 1, "murder": 4}
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
 
@@ -221,7 +221,7 @@ def _players_pack() -> bytes:
     return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
 
 
-@pytest.mark.parametrize("game", ["jump", "hide_seek"])
+@pytest.mark.parametrize("game", ["jump", "hide_seek", "murder"])
 def test_nobody_flies_in_our_own_games(game: str) -> None:
     """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
     start = _settings(f"ArenaSpleef/arenas/{game}.yml")["phases"]["ingame"]["events"]["on-start"]
@@ -261,7 +261,10 @@ def test_a_spectator_stays_around_their_game() -> None:
     leaves = next(k for k, line in enumerate(lines) if "minijeux:sort" in line)
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
-    assert re.findall(r"score @s mj_lieu matches (\d) run tp @s ", back) == ["1", "2", "3", "4"]
+    assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
+        *(str(number) for number in range(1, 6)),
+        "105",  # who watches a murder is a spectator from the start: walls hide everything
+    ]
 
 
 def _last_minute(arrived: int, climbing: int) -> bool:
@@ -388,6 +391,83 @@ def test_a_block_that_leaves_the_game_stays_in_the_lobby() -> None:
     moves = [line for line in lines if " run tp " in line]
     assert len(moves) == 1
     assert "distance=.." in moves[0]
+
+
+def _murder(name: str) -> str:
+    return _data_pack()[f"function/murder/{name}.mcfunction"]
+
+
+def test_a_murder_needs_four_players() -> None:
+    """Below, it is a visit: the draw waits, and a fourth player makes the game start again."""
+    draw = _murder("tirage").splitlines()
+    visit = next(k for k, line in enumerate(draw) if "murder/visites" in line)
+    assert "if score #n mj_n matches ..3 run return run" in draw[visit]
+    assert min(k for k, line in enumerate(draw) if "murder/designe" in line) > visit
+    assert "matches 4.. run return run function minijeux:murder/reprise" in _murder("rejoint")
+    arena = _settings("ArenaSpleef/arenas/murder.yml")
+    assert arena["phases"]["ingame"]["allow-join"] is True
+    assert arena["team-options"]["team-amount"] == "1+"
+
+
+def test_nothing_gives_the_roles_away_before_the_end() -> None:
+    """Whatever everybody reads must not name a player by their role."""
+    pack = _data_pack()
+    told = {
+        path.rsplit("/", 1)[-1].removesuffix(".mcfunction")
+        for path, text in pack.items()
+        if path.startswith("function/murder/")
+        for line in text.splitlines()
+        if re.search(r'"selector": "@a\[[^"]*mj_mu_(tueur|detective|heros)', line)
+    }
+    assert told == {"revele"}
+    assert "murder/revele" in _murder("fin")
+    assert pack["function/charge.mcfunction"].count("mj_mystere nametagVisibility never") == 1
+
+
+def test_the_bow_fires_at_once_then_reloads() -> None:
+    """One click, no drawing: the horn below the bow only gives the click and its pause."""
+    bow = next(line for line in _murder("arc").splitlines() if 'item_model="minecraft:bow"' in line)
+    assert "goat_horn[" in bow
+    reload = re.search(r"use_duration:([\d.]+)f", bow)
+    assert reload and 2 <= float(reload[1]) <= 6
+    assert "mj_tir=1.." in _murder("partie")
+    assert "murder/tire" in _murder("clic")
+
+
+def test_ten_ingots_make_a_bow_with_one_arrow() -> None:
+    won = _murder("gagne_or")
+    assert "if entity @s[tag=!mj_mu_tueur,tag=!mj_mu_arc] if score @s mj_or matches 10.." in won
+    made = _murder("fabrique")
+    assert "scoreboard players remove @s mj_or 10" in made
+    assert "scoreboard players add @s mj_fleches 1" in made
+    shot = _murder("tire")
+    assert "scoreboard players remove @s mj_fleches 1" in shot
+    assert "if score @s mj_fleches matches ..0 run clear @s" in shot
+
+
+def test_who_shoots_an_innocent_dies_too() -> None:
+    kill = _murder("tue").splitlines()
+    wrong = [line for line in kill if "murder/faute" in line]
+    assert len(wrong) == 1
+    assert "if score #arme mj_n matches 2" in wrong[0]  # the bow, never the knife
+    assert "if score #coupable mj_n matches 0" in wrong[0]
+    assert "murder/mort" in _murder("faute")
+
+
+def test_the_knife_strikes_on_a_left_click() -> None:
+    """The arena stops every real blow: an enchantment of ours tells the click."""
+    pack = _data_pack()
+    effects = json.loads(pack["enchantment/lame.json"])["effects"]
+    (effect,) = effects["minecraft:post_piercing_attack"]
+    assert effect["effect"]["function"] == "minijeux:murder/frappe"
+    knife = _murder("couteau")
+    assert "piercing_weapon=" in knife
+    assert '"minijeux:lame":1' in knife
+
+
+def test_the_detective_bow_is_never_lost() -> None:
+    assert "murder/pose_arc" in _murder("mort")
+    assert "murder/pose_arc" in _murder("juge")  # its bearer left the game
 
 
 def test_nobody_sees_what_a_hidden_player_holds() -> None:

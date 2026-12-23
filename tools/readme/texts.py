@@ -128,6 +128,10 @@ GAMES = {
         "en": ("Hide and Seek", ["Turn into an object of the village", "and stay still."]),
         "fr": ("Hide and Seek", ["Changez-vous en objet du village", "et ne bougez plus."]),
     },
+    "murder": {
+        "en": ("Murder", ["One murderer hides in a Japanese inn,", "unmask them before it is too late."]),
+        "fr": ("Murder", ["Un tueur se cache dans une auberge,", "démasquez-le avant qu'il soit trop tard."]),
+    },
 }
 
 # File name, technology.

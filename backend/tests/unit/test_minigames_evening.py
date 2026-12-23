@@ -29,7 +29,7 @@ from minecontrol.services.minigames_tracker import (
     score,
 )
 
-GAMES = ("tnt_run", "spleef", "jump", "hide_seek")
+GAMES = ("tnt_run", "spleef", "jump", "hide_seek", "murder")
 SID = "a" * 32
 
 
