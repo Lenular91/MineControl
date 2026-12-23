@@ -399,6 +399,7 @@ def puits(g):
         for a, b in around
     ]
     g["sign"] = (cx + x + 0.5, TOP + 4.2, z - 6.5)
+    g["names"] = [name for name, *_ in WELLS]
     g["water"] = [WATER] * len(PLACES)
     for a, y, b, _ in g["starts"]:
         assert B.get((a - cx, y - 1, b)) and (a - cx, y, b) not in B, ("bad start", a - cx, b)

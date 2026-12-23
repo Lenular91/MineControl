@@ -21,7 +21,8 @@ l'attente, le compte à rebours et la sortie. Notre datapack porte les règles,
 - **Recherche** : 5 minutes. Un clic droit avec la lanterne fouille l'objet visé,
   une fois toutes les 1,5 seconde. Un joueur trouvé devient chercheur.
 - **Indices** : un joueur caché choisit un son parmi neuf avec sa clochette, au
-  plus un toutes les 3 secondes. Toute la partie l'entend, depuis sa cachette.
+  plus un toutes les 3 secondes. Les chercheurs l'entendent de tout le village, avec sa
+  direction ; les autres joueurs, seulement de près.
   Un joueur silencieux miaule tout seul : après 75 secondes, toutes les
   25 secondes, puis toutes les 10 secondes pendant la dernière minute.
 - **Fin** : tous les joueurs sont trouvés, ou le temps est écoulé et les cachés

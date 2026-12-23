@@ -31,6 +31,7 @@ SOUNDS = (
     ("bell", "Cloche", "block.bell.use"),
     ("firework_rocket", "Feu d'artifice", "entity.firework_rocket.large_blast"),
 )
+EVERYWHERE = 25  # volume: 16 blocks for each 1, so it still has two thirds of its strength across the village
 MASK = 'paper[custom_data~{mj:"deguise"}]'
 BELL = 'paper[custom_data~{mj:"bruit"}]'
 LAMP = 'goat_horn[custom_data~{mj:"fouille"}]'
@@ -64,6 +65,8 @@ def rules(g, kit):
     alive = f"@a[tag=mj_vivant_{i}]"
     inside = f"tag=mj_{i},scores={{mj_lieu={kit.number}}}"  # not those who watch from the balcony
     hidden, seekers = "@a[tag=mj_hs_cache]", "@a[tag=mj_hs_cherche]"
+    # who hears a hidden player, and how loud: the seekers from one end of the village to the other
+    ears = (seekers, EVERYWHERE), (f"@a[tag=mj_{i},tag=!mj_hs_cherche]", 1)
     n = lambda k: f"#{i}_{k} mj_n"
     call = lambda name: f"function {NS}:{i}/{name}"
     F = lambda name, *lines: kit.W(kit.fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
@@ -274,8 +277,9 @@ def rules(g, kit):
         + bar({"text": "Attends un peu avant de refaire du bruit.", "color": GREY}),
         "scoreboard players set @s mj_bruit 0",
         *[
-            f"execute if score #c mj_n matches {k} run playsound {what} master {here} ~ ~ ~ 1 1"
+            f"execute if score #c mj_n matches {k} run playsound {what} master {who} ~ ~ ~ {loud} 1"
             for k, (*_, what) in enumerate(SOUNDS, 1)
+            for who, loud in ears
         ],
         bar({"text": "♪ ", "color": VIOLET}, {"text": "On t'entend !", "color": "white"}),
     )
@@ -636,8 +640,11 @@ def rules(g, kit):
             f"scoreboard players operation #k mj_n += {n('sec')}",
             f"scoreboard players operation #k mj_n %= #{every} mj_n",
             # not for who made a noise of their own a moment ago
-            f"execute if score #k mj_n matches 0 unless score @s mj_bruit matches ..{every - 1}"
-            f" run playsound entity.cat.ambient master {here} ~ ~ ~ 1 1",
+            *[
+                f"execute if score #k mj_n matches 0 unless score @s mj_bruit matches ..{every - 1}"
+                f" run playsound entity.cat.ambient master {who} ~ ~ ~ {loud} 1"
+                for who, loud in ears
+            ],
         )
     F(
         "horloge",  # sec: since the seekers came in; m and s: the time left, for the bar

@@ -170,7 +170,11 @@ GAMES = [
         deck="stripped_spruce_wood",
         lamp="sea_lantern",
         peak=18,
-        rules=["Casse la neige sous les autres avec ta pelle.", "Le dernier qui n'est pas tombé gagne !"],
+        rules=[
+            "Casse la neige sous les autres avec ta pelle.",
+            "Clic droit : lance une boule de neige, elle casse le bloc touché.",
+            "Le dernier qui n'est pas tombé gagne !",
+        ],
     ),
     dict(
         id="jump",

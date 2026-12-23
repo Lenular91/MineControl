@@ -98,7 +98,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 11  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 13  # raise it with every change: MineControl then offers to update older servers
+REVISION = 14  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -230,7 +230,11 @@ def arena(g):
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]
                     + (GROUNDED if own else GROUNDED[:1])
-                    + (["give-shovel{shovel=classic}"] if g["shovel"] else [])
+                    + (
+                        [console(f"execute as %player% run function {NS}:spleef/pelle")]
+                        if g["shovel"]
+                        else []
+                    )
                     + [phase(2)]
                 },
             },
@@ -326,9 +330,7 @@ c = yaml.safe_load(base("BattleArena", "config.yml"))
 c["events"] = {}
 W(ba / "config.yml", D(c))
 c = yaml.safe_load(base("ArenaSpleef", "config.yml"))
-c["shovels"]["classic"] = (
-    "diamond_shovel{display-name=<aqua>Pelle à neige;enchantments=[unbreaking:10,efficiency:5]}"
-)
+c["projectiles-break-blocks"] = True  # only the snow of the arena: the plugin checks it
 W(sp / "config.yml", D(c))
 FR = {
     "arena-already-in-arena": "<red>Tu es déjà dans une partie !</red>",
@@ -1029,6 +1031,47 @@ tick += [
     "scoreboard players reset @a[gamemode=!survival] mj_depart",
     "execute as @e[type=marker,tag=mj_tnt] at @s run function minijeux:tnt/bloc",
 ]
+# Spleef: a horn that looks like a shovel, so that a right click throws a snowball. It is no tool: digging
+# with it does not count as a use, only a click does (mj_tir).
+SNOW = 1  # seconds between two snowballs
+tick += [
+    f"execute if score #spleef_p mj_n matches 2 as @a[tag=mj_vivant_spleef,scores={{mj_tir=1..}}] at @s run function {NS}:spleef/lance",
+    # The plugin only looks at eggs: ours has the picture of a snowball, and no chick may come out
+    f"execute if score #spleef_p mj_n matches 2 in {DIM} positioned -300 100 0 run kill @e[type=chicken,distance=..60]",
+]
+W(
+    fn / "spleef/pelle.mcfunction",
+    "scoreboard players set @s mj_tir 0\n"
+    'give @s goat_horn[item_model="minecraft:diamond_shovel",custom_name={text:"Pelle à neige",color:"aqua",italic:false},'
+    'lore=[{text:"Clic gauche : casser la neige",color:"gray",italic:false},{text:"Clic droit : lancer une boule de neige",color:"gray",italic:false}],'
+    'custom_data={mj:"pelle"},max_stack_size=1,'
+    'attribute_modifiers=[{type:"minecraft:block_break_speed",id:"minijeux:pelle",amount:110,operation:"add_value",slot:"mainhand"}],'
+    f'instrument={{sound_event:"minecraft:intentionally_empty",use_duration:{SNOW}f,range:1f,description:""}},'
+    f'use_cooldown={{seconds:{SNOW}f,cooldown_group:"{NS}:pelle"}},'
+    "tooltip_display={hidden_components:[instrument,attribute_modifiers]},"
+    "use_effects={can_sprint:true,speed_multiplier:1f,interact_vibrations:false}]\n",
+)
+W(
+    fn / "spleef/lance.mcfunction",
+    "scoreboard players set @s mj_tir 0\n"
+    'execute anchored eyes positioned ^ ^ ^ run summon egg ~ ~ ~ {Tags:[mj_neige],Item:{id:"minecraft:snowball",count:1}}\n'
+    "data modify entity @e[type=egg,tag=mj_neige,limit=1] Owner set from entity @s UUID\n"
+    f"execute anchored eyes positioned ^ ^ ^1.5 summon marker run function {NS}:spleef/vise\n"
+    "tag @e[type=egg,tag=mj_neige] remove mj_neige\n"
+    "playsound entity.snowball.throw master @a[tag=mj_spleef] ~ ~ ~ 0.6 1\n",
+)
+BALL = "entity @e[type=egg,tag=mj_neige,limit=1]"
+W(
+    fn / "spleef/vise.mcfunction",  # as a point 1.5 blocks ahead: a tick of flight, like a real one
+    "".join(
+        f"execute store result score #a mj_n run data get entity @s Pos[{k}] 1000\n"
+        f"execute store result score #b mj_n run data get {BALL} Pos[{k}] 1000\n"
+        "scoreboard players operation #a mj_n -= #b mj_n\n"
+        f"execute store result {BALL} Motion[{k}] double 0.001 run scoreboard players get #a mj_n\n"
+        for k in range(3)
+    )
+    + "kill @s\n",
+)
 say = lambda t, c, p: [
     "title @s times 0 25 5",
     'title @s subtitle ""',
@@ -1224,12 +1267,23 @@ def race(g):
     at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
     landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
     if g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
+        touch = "scoreboard players set #eau mj_n"
         player = [
-            f"execute if score @s mj_etape matches {k} if block ~ ~ ~ water run return run function {NS}:{i}/"
+            f"{touch} 0",
+            f"execute if block ~ ~ ~ water run {touch} 1",
+            # on the edge with a foot in the water: it counts
+            *[
+                f"execute if {landed} if block ~{a} ~-.5 ~{b} water run {touch} 1"
+                for a in (0.3, -0.3)
+                for b in (0.3, -0.3)
+            ],
+        ]
+        player += [
+            f"execute if score @s mj_etape matches {k} if score #eau mj_n matches 1 run return run function {NS}:{i}/"
             + ("arrivee" if k == last else f"suite_{k + 1}")
             for k in range(last + 1)
         ] + [
-            f"{at(k)} @s[y=-64,dy={low + 63}] if {landed} run return run function {NS}:{i}/retour_{k}"
+            f"{at(k)} @s[y=-64,dy={low + 63}] if {landed} run return run function {NS}:{i}/rate_{k}"
             for k, (*_, low) in enumerate(checks)
         ]
     else:
@@ -1243,8 +1297,26 @@ def race(g):
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
             "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
         )
+        if g in WELLS:  # without a word, the same well again looks like a bug
+            F(
+                f"rate_{k}",
+                f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
+                "title @s times 0 22 6",
+                "title @s subtitle "
+                + SNBT({"text": f"tu recommences le puits {k + 1} sur {last + 1}", "color": "white"}),
+                "title @s title " + SNBT({"text": SC("raté !"), "color": "#ff7a7a", "bold": True}),
+                "execute at @s run playsound block.note_block.bass master @s ~ ~ ~ 1 0.7",
+            )
         if k and g in WELLS:
-            F(f"suite_{k}", f"function {NS}:{i}/retour_{k}", f"execute at @s run function {NS}:{i}/etape_{k}")
+            F(
+                f"suite_{k}",
+                f"function {NS}:{i}/retour_{k}",
+                "title @s times 3 30 8",
+                "title @s subtitle " + SNBT({"text": g["names"][k], "color": "white"}),
+                "title @s title "
+                + SNBT({"text": SC(f"puits {k + 1} sur {last + 1}"), "color": g["hexa"], "bold": True}),
+                f"execute at @s run function {NS}:{i}/etape_{k}",
+            )
         elif k:
             player.append(
                 f"{at(k - 1)} @s[x={a - 3},y={b - 1},z={c - 3},dx=6,dy=3,dz=6] run return run function {NS}:{i}/etape_{k}"
