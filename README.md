@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, importez une carte, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatre jeux et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, cinq jeux et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
@@ -121,12 +121,13 @@ et leurs réglages. Vos amis se connectent et choisissent un portail :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="408" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="408" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="408" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="408" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
 </p>
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
 et suivez les scores.
 
-<img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les quatre jeux inclus">
+<img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les cinq jeux inclus">
 
 <p id="à-votre-goût"><a href="#à-votre-goût"><img src="docs/readme/fr/title-themes.svg" width="100%" alt="À votre goût"></a></p>
 

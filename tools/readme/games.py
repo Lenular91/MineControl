@@ -1,4 +1,4 @@
-"""The four minigames, each in its arena, with players that belong to this page only."""
+"""The five minigames, each in its arena, with players that belong to this page only."""
 
 import numpy as np
 
@@ -82,6 +82,36 @@ B.HSSSESE...
 ..LL.LL..T..
 ..LL.LL.....
 ..FF.FF.....""",
+    "aim": """
+...HHHHH.T..
+..HHHHHHH.T.
+.BBBBBBBB.IT
+B.HSSSESE.IT
+..HSSSSSS.IT
+...SSSSS..IT
+..CCCCSSSSST
+..DCWCC...IT
+..DCWCC...IT
+..DCCCC...IT
+..LLLLL...T.
+..LL.LL..T..
+.LL...LL....
+.FF...FF....""",
+    "stab": """
+...HHHHH....
+..HHHHHHH..I
+.HHHHHHHH..I
+..HSSSESE..I
+..HSSSSSS.II
+...SSSSS.TT.
+..CCCCCCSS..
+..DCWCCSS...
+..DCWCC.....
+..DCCCC.....
+..LLLLL.....
+.LL..LL.....
+.LL...LL....
+.FF...FF....""",
 }
 
 
@@ -358,7 +388,71 @@ def hide_and_seek() -> Art:
     return art
 
 
-ARENAS = {"tnt-run": tnt_run, "spleef": spleef, "jump": jump, "hide-and-seek": hide_and_seek}
+def _shadow(art: Art, pose: str, x: int, y: int, scale: int) -> None:
+    """Somebody behind the paper: only their shape."""
+    rows = POSES[pose].strip("\n").split("\n")
+    for j, row in enumerate(rows):
+        for i, sign in enumerate(row):
+            if sign != ".":
+                a, b = x + (i - 5) * scale, y + (j - len(rows)) * scale
+                art.rect(a, b, a + scale - 1, b + scale - 1, "8d2032" if sign == "I" else "3a1d33")
+
+
+def murder() -> Art:
+    art = Art(W, H)
+    ground = 70
+    wood, dark, light = "4a2a3c", "2c1830", "6b4048"
+    art.paint(art.y < ground, dark)
+    art.rect(0, 0, W, 5, "1d1038")
+    art.rect(0, 6, W, 8, light)
+    far = np.hypot(art.x - 102, (art.y - 40) * 1.3)
+    glow = np.clip(1.02 - far / 170, 0, 1)
+    for k in range(5):  # sliding doors of paper, lit from the room behind
+        x0 = 2 + k * 40
+        door = (art.x >= x0 + 2) & (art.x <= x0 + 37) & (art.y >= 13) & (art.y <= ground - 5)
+        art.rect(x0, 11, x0 + 39, ground - 1, wood)
+        art.ramp(glow, ["8a4a50", "c9784f", "f0b060", "ffd98a", "ffedc0"], door, between=2)
+    _shadow(art, "stab", 100, ground - 5, 3)
+    for k in range(5):
+        x0 = 2 + k * 40
+        for x in (x0 + 13, x0 + 25):
+            art.rect(x, 13, x, ground - 5, wood)
+        for y in (24, 36, 48):
+            art.rect(x0 + 2, y, x0 + 37, y, wood)
+        art.rect(x0, ground - 12, x0 + 39, ground - 1, wood)
+        art.rect(x0 + 3, ground - 10, x0 + 36, ground - 3, "5b3344")
+        art.rect(x0, 11, x0, ground - 1, dark)
+    art.ramp((art.y - ground) / 24, ["8a5548", "6b4048", "4a2a3c", "35203a"], art.y >= ground, between=2)
+    for y in (ground + 5, ground + 12):
+        art.rect(0, y, W, y, "3a2036")
+    for x, y in [(30, 0), (74, 6), (130, 0), (168, 6), (52, 13), (110, 13), (190, 13)]:
+        art.rect(x, ground + y, x, ground + y + 5, "3a2036")
+    art.tint((art.y >= ground) & (np.abs(art.x - 102) < 62 - (art.y - ground)), "ffb060", 0.22)
+    for x in (22, 182):  # two lanterns under the beam
+        art.rect(x, 9, x, 13, "1d1038")
+        art.rect(x - 5, 14, x + 5, 27, "e8577e")
+        art.rect(x - 4, 13, x + 4, 28, "ff85a8")
+        art.rect(x - 2, 16, x + 2, 25, "ffe9b4")
+        art.rect(x - 3, 12, x + 3, 13, "1d1038")
+        art.rect(x - 3, 28, x + 3, 29, "1d1038")
+        art.light(x, 20, [(24, 0.10), (14, 0.16)], "ffb9d1")
+    _player(art, "aim", 38, 84, "3f7fc4", tool="fff1cf")
+    _player(art, "run", 172, 83, "4f9a5b", "5a3020")
+    for x, y in [(146, 85), (120, 80)]:  # ingots left on the floor
+        art.rect(x - 4, y - 2, x + 4, y, "e0a030")
+        art.rect(x - 3, y - 4, x + 3, y - 3, "ffd65c")
+        art.rect(x - 2, y - 4, x, y - 4, "fff1cf")
+        art.light(x, y - 2, [(9, 0.14)], "ffd65c")
+    return art
+
+
+ARENAS = {
+    "tnt-run": tnt_run,
+    "spleef": spleef,
+    "jump": jump,
+    "hide-and-seek": hide_and_seek,
+    "murder": murder,
+}
 
 
 def game(name: str, lang: str) -> str:

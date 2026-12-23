@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have a fifth game, Murder, in a Japanese inn at night, from
+  4 players. One murderer with a knife, one detective with a bow, and everyone only
+  sees their own role. Ten gold ingots give an innocent a bow with one arrow, and
+  whoever kills an innocent dies too. The bow shoots at the first click, then needs
+  5 seconds. With fewer players, the inn and its secret passages are free to visit.
+  Existing servers get it with « Mettre à jour » once stopped; the best times of the
+  Jump are kept. See [ADR 0058](docs/adr/0058-murder.md).
 - MineControl has a new look, Hanami: a Japanese garden at night, like the
   minigames lobby. It is now the default theme; Crépuscule, Boréal and
   Obsidienne stay one click away in the settings. On the dashboard, each server
