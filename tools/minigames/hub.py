@@ -191,7 +191,8 @@ TREES = {
 }
 
 
-def cherry(B, x, z, y, kind, s=0, lamps=1):
+def cherry(B, x, z, y, kind, s=0, lamps=1, away=frozenset()):
+    """A cherry tree. Its branches are cut where they would enter the places « away »."""
     m = TREES[kind]
     rnd = random.Random(x * 911 + z * 37 + s)
     h = m["h"]
@@ -269,10 +270,13 @@ def cherry(B, x, z, y, kind, s=0, lamps=1):
                 if ty - 1 - k > y + 2:
                     L[ex, ty - 1 - k, ez] = 1
         L[tx, ty + 1, tz] = 2
+    W = {c: 1 for c in W if c not in away}
     for c in L:
-        if any(abs(c[0] - a) <= r and abs(c[2] - b) <= r for a, b, r in ((*PAG, 16), (*TEA, 10))) or c[
-            1
-        ] < G + (8 if (c[0], c[2]) in LOW else 0):
+        if (
+            c in away
+            or any(abs(c[0] - a) <= r and abs(c[2] - b) <= r for a, b, r in ((*PAG, 16), (*TEA, 10)))
+            or c[1] < G + (8 if (c[0], c[2]) in LOW else 0)
+        ):
             continue
         B.setdefault(c, LEAF if L[c] == 1 else "pearlescent_froglight")
     for c in W:
@@ -360,6 +364,18 @@ def gate(B, x, z, w, h, n=0):
         B[x + a, y, z + b] = turn(k, n)
 
 
+def room(x, z, n):
+    """The place of a stand, up to the ends of its roof: nothing else may be there."""
+    out = set()
+    for a in range(-6, 7):
+        for b in range(-5, 6):
+            p, q = a, b
+            for _ in range(n):
+                p, q = -q, p
+            out.update((x + p, G + k, z + q) for k in range(1, 14))
+    return out
+
+
 def stand(B, x, z, n, g):
     d = Draw()
     for a in range(-5, 6):
@@ -401,19 +417,13 @@ def stand(B, x, z, n, g):
     d.p(0, G + 1, 0, "chiseled_deepslate")
     for a, b, f in ((1, 0, "west"), (-1, 0, "east"), (0, 1, "north"), (0, -1, "south")):
         d.p(a, G + 1, b, f"deepslate_tile_stairs[facing={f}]")
-    for a, y, b in list(d.B):
-        pass
-    for a in range(-5, 6):
-        for b in range(-5, 6):
-            p, q = a, b
-            for _ in range(n):
-                p, q = -q, p
-            for k in range(1, 14):
-                B.pop((x + p, G + k, z + q), None)
     for (a, y, b), k in d.B.items():
         for _ in range(n):
             a, b = -b, a
         B[x + a, y, z + b] = turn(k, n)
+
+
+STANDS = set().union(*(room(*s) for s in SPOTS7))
 
 
 def bed(B, x, z, y, r, s):
@@ -847,6 +857,8 @@ def hub(games):
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
     names = {ORDER[i]: g for i, g in enumerate(games)}
+    for c in STANDS:  # all of them first: they stand so close that one would cut the next
+        B.pop(c, None)
     for i, (x, z, n) in enumerate(SPOTS7):
         stand(B, x, z, n, names.get(i))
     # ---- trees
@@ -862,7 +874,7 @@ def hub(games):
         y = top(x, z)
         if y is None or B.get((x, y, z)) not in ("grass_block", "moss_block") or (x, y + 1, z) in B:
             return False
-        cherry(B, x, z, y, k, len(placed), l)
+        cherry(B, x, z, y, k, len(placed), l, STANDS)
         placed.append((x, z, k))
         return True
 

@@ -55,7 +55,7 @@ from hide import rules as hide_rules
 from hide import when as hide_when
 from jardins import jardins as build_jardins
 from jump import jump as build_jump
-from hub import PAG, POOL, RP, SPOTS7, TEA, hub
+from hub import PAG, POOL, RP, SPOTS7, STANDS, TEA, hub
 from murder import rules as murder_rules
 from murder import when as murder_when
 from loup import MENUS as LOUP_MENUS
@@ -87,9 +87,9 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 8  # raise it when the drawn map changes
+MAP = 9  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 10  # raise it with every change: MineControl then offers to update older servers
+REVISION = 11  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -632,6 +632,12 @@ def emit(name, L, dim):
         parts.append((n, dim))
 
 
+# The lobby is drawn over the old one: what grew where the stands are must go
+emit(
+    "vide_hub",
+    [f"fill {x} {G + 1} {z} {x} {G + 13} {z} air" for x, z in sorted({(x, z) for x, _, z in STANDS})],
+    "minecraft:overworld",
+)
 emit("hub", commands(HUB, "stone"), "minecraft:overworld")
 for g in OWN:  # a drawing that changed: the old one must go, from the top so that no water is left falling
     cx, w = g["x"], g["half"]
