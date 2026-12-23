@@ -90,6 +90,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "hide_seek": 1,
         "murder": 4,
         "loup_garou": 6,
+        "build_battle": 3,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
@@ -269,9 +270,10 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 7)),
+        *(str(number) for number in range(1, 8)),
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
+        "107",  # or the garden
     ]
 
 
@@ -327,8 +329,9 @@ def test_the_data_pack_only_calls_what_it_holds() -> None:
     kinds = {
         r'\bfunction"?:? "?minijeux:([\w/]+)(?![\w/$])': "function/{}.mcfunction",
         r"\bpredicate minijeux:([\w/]+)": "predicate/{}.json",
-        r"#minijeux:([\w/]+)": "tags/block/{}.json",
+        r"#minijeux:([\w/]+)": "tags/{}.json",
     }
+    held = {re.sub(r"^tags/(block|item|entity_type)/", "tags/", path) for path in files}
     called = {
         path.format(name)
         for text in files.values()
@@ -336,7 +339,7 @@ def test_the_data_pack_only_calls_what_it_holds() -> None:
         for name in re.findall(pattern, text)
     }
     assert len(called) > 100
-    assert called - files.keys() == set()
+    assert called - held == set()
 
 
 def test_each_object_of_the_window_gives_its_disguise() -> None:
@@ -552,6 +555,74 @@ def test_a_window_left_open_closes_with_its_moment() -> None:
     assert "loup_garou/ferme" in _wolves("fin")
     closing = _settings("zMenu/inventories/mj_lg_ferme.yml")["open-requirement"]
     assert closing["deny"] == [{"type": "close"}]
+
+
+def _garden(name: str) -> str:
+    return _data_pack()[f"function/build_battle/{name}.mcfunction"]
+
+
+def test_a_garden_needs_three_players() -> None:
+    """Below, it is a free workshop; the third player makes the game start."""
+    draw = _garden("tirage").splitlines()
+    visit = next(k for k, line in enumerate(draw) if "build_battle/visites" in line)
+    assert "if score #n mj_n matches ..2 run return run" in draw[visit]
+    assert next(k for k, line in enumerate(draw) if "build_battle/theme" in line) > visit
+    assert "matches 3.. run return run function minijeux:build_battle/reprise" in _garden("rejoint")
+
+
+def test_building_is_only_allowed_during_the_game() -> None:
+    phases = _settings("ArenaSpleef/arenas/build_battle.yml")["phases"]
+    allowed = {
+        name
+        for name, phase in phases.items()
+        if any(option.startswith("block-place") for option in phase.get("options", []))
+    }
+    assert allowed == {"ingame"}
+
+
+def test_hands_are_tied_out_of_the_building_time() -> None:
+    """In creative mode, a visitor would break what they came to look at."""
+    assert "build_battle/libre" in _garden("etat_2")
+    assert "build_battle/lie" in _garden("installe")
+    assert "build_battle/lie" in _garden("etat_3")
+    assert "build_battle/libre" in _garden("sort")
+
+
+def test_nobody_marks_their_own_building() -> None:
+    assert "if entity @s[tag=mj_bb_auteur] run return 0" in _garden("clic")
+    assert "tag=!mj_bb_auteur" in next(
+        line for line in _garden("fin_4").splitlines() if "build_battle/compte" in line
+    )
+
+
+def test_each_builder_goes_to_their_plot_of_the_arenas() -> None:
+    """The tick function runs in the lobby's world: without a dimension, they would land there."""
+    moves = [line for line in _garden("installe").splitlines() if " run tp @s " in line]
+    assert len(moves) == 20
+    assert all(" in minijeux:arenes run tp @s " in line for line in moves)
+    places = [re.findall(r"tp @s (\S+) \S+ (\S+)", line)[0] for line in moves]
+    spots = [(float(x), float(z)) for x, z in places]
+    gaps = [max(abs(a - c), abs(b - d)) for a, b in spots for c, d in spots if (a, b) != (c, d)]
+    assert min(gaps) >= 32  # 23 blocks for a plot, then an alley too wide to reach the neighbour
+
+
+def test_texts_kept_in_a_storage_are_shown_without_quotes() -> None:
+    for path, text in _data_pack().items():
+        for line in text.splitlines():
+            if line.startswith(("tellraw", "execute", "title")) and '"nbt"' in line:
+                assert '"interpret": true' in line, path
+
+
+def test_the_lobby_only_names_the_games_somebody_plays() -> None:
+    """With every game, the line would not fit on the screen."""
+    pack = _data_pack()
+    named = re.findall(
+        r"if score #(\w+) mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
+        pack["function/seconde.mcfunction"],
+    )
+    assert len(named) == 7
+    assert all(score == game for score, game in named)
+    assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 
 
 def test_the_other_arenas_get_their_evening_back() -> None:

@@ -272,4 +272,30 @@ GAMES = [
             "À moins de 6, tu visites le hameau.",
         ],
     ),
+    dict(
+        id="build_battle",
+        arena="BuildBattle",
+        name="Build Battle",
+        color="yellow",
+        hexa="#ffd65c",
+        game="build",  # our own rules (batir.py) in a garden of plots (jardins.py); below three, free building
+        least=1,
+        players=3,
+        minutes=60,  # a safety only: half an hour of free building, then a whole game
+        x=1500,
+        half=88,
+        layers=[],
+        icon="brush",
+        glass="yellow_stained_glass",
+        floor="yellow_concrete",
+        map="Jardins",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Un thème tiré au hasard, 5 minutes et tous les blocs : construis sur ta parcelle.",
+            "Ensuite, tout le monde visite chaque construction et lui donne une note.",
+            "La meilleure moyenne gagne !",
+            "À moins de 3, tu construis ce que tu veux.",
+        ],
+    ),
 ]

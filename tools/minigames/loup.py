@@ -552,7 +552,7 @@ def rules(g, kit):
         f" run return run {call('dit_meute')}",
         'tellraw @s {text:"Seuls les loups se parlent, et seulement la nuit.",color:"gray"}',
     )
-    heard = {"storage": ST, "nbt": "dit", "color": "white", "bold": False}
+    heard = {"storage": ST, "nbt": "dit", "interpret": True, "color": "white", "bold": False}
     F(
         "dit_meute",
         f"tellraw {one('loup', 'vivant')} " + SNBT(["", say("[meute] ", RED), me, say(" : "), heard]),
