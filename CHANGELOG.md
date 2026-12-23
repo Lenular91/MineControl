@@ -13,8 +13,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   others, you fall down six wells, from paper lanterns to a dragon: dodge everything
   and land in the water, or start the same well again. In Dé à coudre, from 2 players,
   everybody jumps in turn from a high board into a hot spring, and each jump turns
-  one cell of water into a block; missing costs a life, and a hole of a single block
-  gives one back. In the lobby, click the old well or the small bath, or use the
+  one cell of water into a block; you are out at the first miss, but landing in a hole
+  of a single block gives a spare life. In the lobby, click the old well or the small bath, or use the
   compass. Existing servers get them with « Mettre à jour » once stopped; the best
   times of the Jump are kept, and players download a new texture pack of a few KB.
   See [ADR 0061](docs/adr/0061-dropper-de-a-coudre.md).

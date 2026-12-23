@@ -306,7 +306,7 @@ GAMES = [
         hexa="#7fb2ff",
         game="course",  # the race of the Jump, down six wells (puits.py), playable alone
         least=1,
-        minutes=12,
+        minutes=15,
         x=-1500,
         half=44,
         layers=[],
@@ -352,7 +352,7 @@ GAMES = [
         rock=[("stone", 1.0)],
         rules=[
             "Chacun saute à son tour du plongeoir : ta couleur prend la place de l'eau.",
-            "Raté l'eau ? Tu perds une vie. Le dernier en vie gagne !",
+            "Une seule chance : si tu rates l'eau, tu es éliminé. Le dernier en vie gagne !",
             "Tomber dans un trou d'une seule case est un dé à coudre : une vie de plus.",
             "Seul, tu t'entraînes en attendant un ami.",
         ],
