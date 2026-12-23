@@ -115,6 +115,10 @@ test("creates a minigames server from its own tab", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Fallen Kingdom|modpack/ })).toHaveCount(0);
   await expect(page.getByText("TNT Run")).toBeVisible();
   await expect(page.getByText("Spleef")).toBeVisible();
+  // the rules only open on demand: the list stays short whatever the number of games
+  await expect(page.getByText("Casse la neige.")).toBeHidden();
+  await page.getByText("Spleef").click();
+  await expect(page.getByText("Casse la neige.")).toBeVisible();
   await expect(page.getByText("BattleArena et Akropolis")).toBeVisible();
   await expect(page.getByLabel("Version", { exact: true })).toHaveCount(0);
   await next(page).click();
