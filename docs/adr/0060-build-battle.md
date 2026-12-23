@@ -17,31 +17,44 @@ n'autorise à construire que pendant la partie. Notre datapack porte les règles
 écrites par `tools/minigames/batir.py` :
 
 1. **Thème** (8 s) : tiré au hasard. Aucun ne revient avant tous les autres.
-2. **Construction** (5 min) : chacun sur sa parcelle, en créatif.
-3. **Visite** : pour chaque construction, 15 s pour noter de 1 à 5 avec les objets de
-   la barre, puis 4 s pour découvrir l'auteur. Le vote se termine en 2 s dès que tout
-   le monde a noté.
+2. **Construction** (5 min) : chacun caché dans sa salle, en créatif.
+3. **Visite** : tout le monde est téléporté de salle en salle. Pour chacune, 15 s pour
+   noter de 1 à 5 avec les objets de la barre, puis 4 s pour découvrir l'auteur. Le vote
+   se termine en 2 s dès que tout le monde a noté.
 4. **Podium** : la moyenne décide, les ex æquo partagent leur place.
 
 - **Sans note** : le joueur compte pour « Bien » (3 sur 5) : s'abstenir ne
   pénalise pas une construction.
-- **Départ d'un joueur** : sa parcelle est sautée. La partie s'arrête s'il ne reste
+- **Départ d'un joueur** : sa salle est sautée. La partie s'arrête s'il ne reste
   qu'une personne.
 - **Atelier libre** : à moins de 3 joueurs, on construit sans thème ni note. La partie
-  commence au troisième, sur des parcelles neuves.
+  commence au troisième, dans des salles neuves.
 - **Retardataires** : ils suivent la partie en spectateurs.
+
+### Vingt salles fermées
+
+Dans la première version, un jardin ouvert laissait voir les constructions des autres
+avant la visite. Au premier essai, l'utilisateur a demandé des salles séparées.
+
+- Un mur plein de 7 blocs sépare deux salles : la portée d'un joueur est de 5 blocs, il
+  ne peut donc pas le percer.
+- Les murs montent à 27 blocs et les joueurs volent jusqu'à 20 : rien ne dépasse et
+  personne ne regarde par-dessus. Le haut reste ouvert sur le ciel.
+- Côté salle, ils imitent un paravent : panneaux de papier, collines et ciel peints.
+- Les noms des joueurs, visibles à travers les murs, sont masqués pendant la
+  construction.
 
 ### Protection de l'arène
 
-- Un joueur reste à moins de 3 blocs de sa parcelle et ne peut pas atteindre celle du
-  voisin.
-- Les allées sont comparées à une copie cachée sous le jardin et réparées si besoin,
-  un morceau à la fois.
+- Un joueur ne peut pas sortir de sa salle, même en volant.
+- Les murs sont comparés à une copie cachée sous les salles et réparés en moins d'une
+  seconde, un morceau à la fois. Rien n'est réparé pendant que la carte se dessine : la
+  copie serait encore l'ancienne.
 - Hors du temps de construction, la portée des joueurs est nulle : ils volent sans
   pouvoir toucher un bloc.
 - Les objets qui font sortir ou qui explosent malgré les règles sont retirés, comme
   les monstres. Les animaux calmes restent, immobiles.
-- Les parcelles sont nettoyées au début de la partie suivante, en 2 secondes.
+- Les salles sont nettoyées au début de la partie suivante, en 2 secondes.
 
 ### Liste des jeux
 
@@ -58,6 +71,8 @@ restent. Le pack de textures ne change pas.
 ## Limites
 
 - Le jeu ne juge pas ce qui est construit.
+- Un retardataire ou un spectateur vole partout et voit toutes les constructions : il
+  ne doit rien révéler.
 - Les règles ont été vérifiées sur un vrai serveur avec des robots, jusqu'à
   20 joueurs (2 ms de calcul par cycle en moyenne). À 20, la visite dure plus de
   6 minutes. Les durées et le confort restent à valider en jeu.

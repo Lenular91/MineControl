@@ -87,9 +87,9 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 7  # raise it when the drawn map changes
+MAP = 8  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 9  # raise it with every change: MineControl then offers to update older servers
+REVISION = 10  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1339,6 +1339,7 @@ for g in LATE_JOIN:
         g,
         SimpleNamespace(
             W=W,
+            MAP=MAP,
             fn=fn,
             data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)),
             NS=NS,

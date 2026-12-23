@@ -9,10 +9,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Minigames servers have a seventh game, Build Battle, in a Japanese garden of
-  twenty plots, from 3 players. Everybody builds the same random theme for
-  5 minutes in creative mode, then all fly from plot to plot and give a mark; the
-  builder's name is only shown after the vote. With fewer players, it is a free
+- Minigames servers have a seventh game, Build Battle, from 3 players.
+  Everybody builds the same random theme for 5 minutes in creative mode, hidden in
+  their own Japanese room, then all are taken from room to room to discover the
+  buildings and give a mark; the builder's name is only shown after the vote. With fewer players, it is a free
   workshop. Existing servers get it with « Mettre à jour » once stopped; the best
   times of the Jump are kept, and players have no new texture pack to download.
   See [ADR 0060](docs/adr/0060-build-battle.md).

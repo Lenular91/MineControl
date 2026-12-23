@@ -353,7 +353,7 @@
   - [ ] Valider les durées, l'équilibre et l'affichage avec de vrais joueurs
 - [ ] **Phase 52 - Build Battle** (branche `feat/build-battle`) ([ADR 0060](adr/0060-build-battle.md))
   - [x] Liste des jeux compacte en haut de l'écran, à la création et dans les README
-  - [x] Jardin japonais de vingt parcelles, remises à neuf à chaque partie
+  - [x] Vingt salles japonaises fermées, remises à neuf à chaque partie : personne ne voit les autres construire
   - [x] Thème au hasard, 5 minutes de construction, visite, notes et podium
   - [x] Atelier libre à moins de 3 joueurs, retardataires en spectateurs
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
