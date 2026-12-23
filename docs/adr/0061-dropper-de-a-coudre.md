@@ -12,25 +12,41 @@ précédents, aucun plugin de plus.
 ### Dropper
 
 - **Une course** : il reprend les règles du Jump ([ADR 0055](0055-jump.md)), avec le
-  chronomètre, le record et la dernière minute à 30 % d'arrivés. Une course dure au plus 12 minutes.
+  chronomètre, le record et la dernière minute à 30 % d'arrivés. Une course dure au plus 15 minutes.
   Ses records sont séparés de ceux du Jump.
 - **Six puits** de 148 blocs, dessinés par `tools/minigames/puits.py` : lanternes,
   cerisier géant, torii, bambouseraie, pagode et dragon. L'eau mène au puits suivant ;
   toucher autre chose ramène en haut du même puits, sans dégâts.
 - **Toujours faisable** : la construction simule la chute d'un joueur et creuse les
   obstacles autour de son passage. Elle s'arrête si le puits fini n'a pas de passage
-  avec de la marge. Du deuxième au dernier, elle ferme aussi les lignes droites : il
+  avec de la marge. Elle ferme aussi les lignes droites, dans chaque puits : il
   faut se diriger pour arriver en bas.
 - **Qui a fini, ou arrive en retard**, vole au-dessus des puits.
+
+#### Difficulté
+
+Au premier essai, l'utilisateur a trouvé les puits beaucoup trop faciles. La difficulté est
+donc mesurée : `tools/minigames/chute.py` fait tomber un bon joueur simulé, qui voit une
+seconde et demie devant lui, réagit en 0,15 s et vise presque juste. Il réussissait de
+33 à 97 % de ses chutes, et le premier puits presque à chaque fois.
+
+- Ce qui rend un puits difficile est de le traverser d'un bord à l'autre par des passages
+  étroits. Ajouter des changements de direction raccourcit les traversées et le rend plus
+  facile.
+- Les étages des torii, des bambous et de la pagode sont maintenant pleins, sauf au passage.
+- Parmi 50 dessins de chaque puits, on garde ceux qui donnent une progression régulière :
+  34, 21, 17, 12, 9 puis 7 % de chutes réussies.
+- Les temps faits dans les anciens puits sont effacés : personne ne pourrait les battre.
 
 ### Dé à coudre
 
 - **Un tour** : 12 s pour sauter du plongeoir. Un bloc à la couleur du joueur remplace
-  l'eau à l'endroit de la chute. Rater l'eau ou ne pas sauter coûte une vie.
+  l'eau à l'endroit de la chute. Rater l'eau ou ne pas sauter coûte une vie, et chacun n'en a
+  qu'une au départ.
 - **Dé à coudre** : une case dont les quatre voisines ne sont plus de l'eau rapporte une
   vie, cinq au plus, et laisse un bloc d'or.
-- **Durée** : les autres attendent leur tour. Un grand groupe a donc moins de vies (3
-  jusqu'à 6 joueurs, 2 jusqu'à 12, 1 au-delà) et un bassin plus grand au départ.
+- **Durée** : les autres attendent leur tour. Un grand groupe a un bassin plus grand au
+  départ.
 - **Bassin plein** : il se remplit de nouveau, un cran plus petit. La partie finit
   toujours par devenir difficile.
 - **Seul**, c'est un entraînement sans point. Un ami qui arrive relance la partie. Plus

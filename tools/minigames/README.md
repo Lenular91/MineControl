@@ -21,7 +21,8 @@ corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou i
 or is dark. The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
-stops if a simulated player cannot reach the water of one. The pool of Dé à coudre is
+stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
+they are. The pool of Dé à coudre is
 in `bassin.py` and its rules in `plongeon.py`.
 
 A new icon or item in `hud.py` changes the resource pack: push it to `main` before
@@ -29,6 +30,7 @@ players need it.
 
 Raise `REVISION` in `build.py` with every change: MineControl then offers the
 update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).
-Raise `MAP` too when the drawn map changes, and set `COURSE` to the same number
-when the Jump itself changed: its best times then start again. Keep the published
+Raise `MAP` too when the drawn map changes, and set `COURSE` (or `WELLS_MAP`, for the
+Dropper) to the same number
+when the course itself changed: its best times then start again. Keep the published
 resource packs: existing servers still point to them.

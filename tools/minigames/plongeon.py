@@ -1,7 +1,7 @@
 """Dé à coudre: the rules, as functions of the data pack. The place is drawn by bassin.py.
 
 The players jump one after the other. Where one falls in the water, a block of their colour takes its
-place; whoever misses loses a life. A jump into a hole of a single block (a « dé à coudre ») gives one
+place; whoever misses loses a life, and starts with only one. A jump into a hole of a single block (a « dé à coudre ») gives one
 back. The last one with a life wins; alone, it is a training.
 """
 
@@ -10,8 +10,6 @@ JUMP = 12  # seconds to jump
 AIR = 5  # more seconds for the fall
 REST = 24  # ticks between two jumps
 MOST = 5  # lives
-# lives at the start, up to this number of players: a turn stays short in a big group
-LIVES = ((6, 3), (12, 2), (99, 1))
 ROOM = ((2, 2), (6, 1), (99, 0))  # first pool, in the sizes of bassin.py
 COLOURS = [
     f"{c}_concrete"
@@ -76,7 +74,7 @@ def rules(g, kit):
         f"execute store result score #n mj_n if entity {playing}",
         f"execute if score #n mj_n matches 1 run scoreboard players set {n('seul')} 1",
         f"execute as @a[tag=mj_vivant_{i},sort=random] run {call('entre')}",
-        *pick(LIVES, f"{P} mj_dc_vies"),
+        f"scoreboard players set {P} mj_dc_vies 1",  # a single chance
         *pick(ROOM, n("bassin")),
         call("remplit"),
         *title(P, "dé à coudre", "saute dans l'eau, chacun son tour", stay=50),

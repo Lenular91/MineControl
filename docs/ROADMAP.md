@@ -365,5 +365,6 @@
   - [x] Entraînement seul, retardataires en spectateurs, scores de la soirée
   - [x] Vieux puits et petit bain comme entrées dans le hub
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [x] Après le premier essai : puits bien plus durs, difficulté mesurée, une seule vie au Dé à coudre
   - [ ] Valider la difficulté des puits et la durée des tours avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

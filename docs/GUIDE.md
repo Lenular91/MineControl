@@ -537,19 +537,18 @@ pour y arriver, sinon c'est perdu. Une course dure au plus 8 minutes. Le serveur
 garde le meilleur temps de chacun et affiche le record du parcours au départ.
 
 Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
-Laissez-vous tomber, évitez les obstacles et finissez dans l'eau : elle mène au puits
+Les passages sont étroits : attendez-vous à recommencer. Laissez-vous tomber, évitez les obstacles et finissez dans l'eau : elle mène au puits
 suivant. Si vous touchez autre chose, vous repartez en haut du même puits. Comme au
 Jump, les derniers ont une minute dès que 30 % des joueurs ont fini, une course dure
-au plus 12 minutes et les meilleurs temps sont gardés.
+au plus 15 minutes et les meilleurs temps sont gardés.
 
 Au **Dé à coudre**, chacun saute à son tour d'un grand plongeoir dans une source
 chaude. Vous avez 12 secondes pour sauter. Là où vous tombez, un bloc à votre couleur
-remplace l'eau : il reste de moins en moins de place. Rater l'eau ou attendre trop
-longtemps coûte une vie. Chacun commence avec 3 vies, 2 à partir de 7 joueurs et 1 à
-partir de 13. Sauter dans un trou d'un seul bloc, c'est un « dé à coudre » : il
-rapporte une vie, jusqu'à 5. Quand le bassin est plein, il se remplit de nouveau, en
-plus petit. Le dernier en vie gagne. Si vous êtes seul, c'est un entraînement : la
-partie commence dès qu'un ami arrive.
+remplace l'eau : il reste de moins en moins de place. Vous n'avez qu'une chance : si vous
+ratez l'eau ou attendez trop longtemps, vous êtes éliminé. Sauter dans un trou d'un seul
+bloc, c'est un « dé à coudre » : il rapporte une vie, qui rattrape un saut raté. Quand le
+bassin est plein, il se remplit de nouveau, en plus petit. Le dernier en vie gagne. Si
+vous êtes seul, c'est un entraînement : la partie commence dès qu'un ami arrive.
 
 À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
 objet. Un chercheur est tiré au sort pour environ cinq joueurs :

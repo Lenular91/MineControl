@@ -1,9 +1,9 @@
 """The Dropper: six wells to fall through, one after the other, drawn around (0, 0).
 
 Each well starts from the fall of a real player who steers a little (``fall``): the obstacles are drawn
-everywhere but around that way down. ``passes`` then proves that the
-finished well lets them through with room to spare, and ``straight`` that nobody can cross a well (the
-first one aside) without steering.
+everywhere but around that way down. ``passes`` then proves that the finished well lets them through with
+room to spare, and ``straight`` that nobody can cross a well without steering. chute.py tells how hard the
+wells are.
 """
 
 import math
@@ -22,15 +22,18 @@ SPACING = 26
 PLACES = [(x * SPACING, z * SPACING) for z in (0, -1) for x in (-1, 0, 1)]
 FIRST, LAST = TOP - 16, WATER + 9  # where obstacles start and end
 PULL = 0.0245  # what a player gains each tick in the air, a little less than when sprinting
-# name, clearance around the way down, radius of the water, what the check asks for around the player
+SWING = 8.5  # how far from the middle a player goes before turning back
+# name, clearance around the way down, radius of the water, what the check asks for around the player,
+# changes of direction on the way
 WELLS = [
-    ("Les lanternes", 3.0, 6.5, 0.9),
-    ("Le cerisier géant", 2.3, 5.5, 0.8),
-    ("Les torii", 2.1, 5.0, 0.7),
-    ("La bambouseraie", 1.9, 4.5, 0.6),
-    ("La pagode", 1.8, 3.5, 0.5),
-    ("Le dragon", 1.7, 2.6, 0.4),
+    ("Les lanternes", 2.2, 5.0, 0.6, 2),
+    ("Le cerisier géant", 1.4, 4.0, 0.3, 3),
+    ("Les torii", 1.4, 3.5, 0.3, 3),
+    ("La bambouseraie", 1.3, 3.0, 0.2, 2),
+    ("La pagode", 1.3, 2.5, 0.2, 2),
+    ("Le dragon", 1.25, 2.0, 0.15, 2),
 ]
+SEEDS = [5, 4, 37, 14, 13, 0]  # the drawing of each well, chosen with chute.py
 DISC = [(x, z) for x in range(-11, 12) for z in range(-11, 12) if math.hypot(x, z) <= OUTER]
 ROOM = [(x, z) for x, z in DISC if math.hypot(x, z) <= INNER]
 
@@ -48,17 +51,17 @@ def heights():
 FALL = heights()
 
 
-def fall(rnd, water):
+def fall(rnd, water, turns):
     """The way down of a player who changes direction now and then: [(x, z)] at each tick."""
     a = rnd.random() * math.tau
     x, z, vx, vz = 3.5 * math.cos(a), 3.5 * math.sin(a), 0.0, 0.0
     way, goal = [(x, z)], None
-    legs = [round(len(FALL) * p) for p in (0, 0.5)]  # to the other side, then back
+    legs = [round(len(FALL) * p / turns) for p in range(turns)]  # from one side to the other
     end = (rnd.uniform(-1, 1) * water * 0.35, rnd.uniform(-1, 1) * water * 0.35)
     for t in range(1, len(FALL)):
         if t - 1 in legs:
-            a += math.pi + rnd.uniform(-0.9, 0.9)
-            goal = (6 * math.cos(a), 6 * math.sin(a)) if t - 1 != legs[-1] else end
+            a += math.pi + rnd.uniform(-1.1, 1.1)
+            goal = (SWING * math.cos(a), SWING * math.sin(a)) if t - 1 != legs[-1] else end
         # brakes before the goal, as one does
         dx, dz = goal[0] - x - 6 * vx, goal[1] - z - 6 * vz
         d = math.hypot(dx, dz)
@@ -89,9 +92,9 @@ def blob(D, x, y, z, r, flat, s, block):
 
 def lanterns(D, G, rnd):
     """Big paper lanterns, hung from the wall."""
-    for k, y in enumerate(range(FIRST, LAST, -13)):
-        for j in range(2):
-            a = k * 2.4 + j * math.pi + rnd.uniform(-0.4, 0.4)
+    for k, y in enumerate(range(FIRST, LAST, -9)):
+        for j in range(3):
+            a = k * 2.4 + j * math.tau / 3 + rnd.uniform(-0.4, 0.4)
             x, z = round(4.6 * math.cos(a)), round(4.6 * math.sin(a))
             paper = ("red_wool", "orange_wool", "pink_wool", "white_wool")[(k + j) % 4]
             for b, r in ((-3, 1), (-2, 2.3), (-1, 2.8), (0, 2.8), (1, 2.3), (2, 1)):
@@ -144,8 +147,8 @@ def middle(G, y):
 
 
 def torii(D, G, rnd):
-    """Gates lying across the well: one falls between their posts."""
-    for k, y in enumerate(floors(15)):
+    """Gates lying across the well: glass closes all but the way between their posts."""
+    for k, y in enumerate(floors(12)):
         x, z = (round(v) for v in middle(G, y))
         for a, b in ROOM:
             p, q = (a - x, b - z) if k % 2 else (b - z, a - x)
@@ -155,27 +158,25 @@ def torii(D, G, rnd):
                     D[a, y + 1, b] = "deepslate_tiles"
             elif (p, q) in ((0, -5), (0, -6)):
                 D[a, y, b] = "gold_block"
-            elif not (abs(p) < 3 and -4 < q < 4):
+            else:
                 D[a, y, b] = "pink_stained_glass"
 
 
 def bamboo(D, G, rnd):
     """Rows of canes laid across, one way then the other."""
-    for k, y in enumerate(floors(9)):
-        turn = rnd.randrange(2)
+    for k, y in enumerate(floors(11)):
         for h in (0, 1):
             along = (k + h) % 2
             for a, b in ROOM:
-                if ((a if along else b) + turn) % 2 == 0:
-                    D[a, y - h, b] = "%s[axis=%s]" % (
-                        "bamboo_block" if (k + h) % 3 else "stripped_bamboo_block",
-                        "z" if along else "x",
-                    )
+                D[a, y - h, b] = "%s[axis=%s]" % (
+                    "bamboo_block" if (a if along else b) % 3 else "stripped_bamboo_block",
+                    "z" if along else "x",
+                )
 
 
 def pagoda(D, G, rnd):
     """The storeys of a tower, each with a hole in its floor."""
-    for k, y in enumerate(floors(12)):
+    for k, y in enumerate(floors(10)):
         for a, b in ROOM:
             r = math.hypot(a, b)
             D[a, y, b] = (
@@ -215,7 +216,7 @@ def dragon(D, G, rnd):
                         )
     for k, y in enumerate(floors(10)):
         for a, b in ROOM:
-            if noise(a + 40 + 30 * k, b + 40, 4, 9) > 0.36:
+            if noise(a + 40 + 30 * k, b + 40, 4, 9) > 0.25:
                 D[a, y, b] = "white_stained_glass" if (a + b) % 5 else "white_wool"
 
 
@@ -240,9 +241,9 @@ BANDS = (
 
 def well(k, seed):
     """One well around (0, 0): its blocks and the way down."""
-    _, clear, water, _ = WELLS[k]
+    _, clear, water, _, turns = WELLS[k]
     rnd = random.Random(seed * 100 + k)
-    way = fall(rnd, water)
+    way = fall(rnd, water, turns)
     guide = by_height(way)
     D = {}
     DRAWINGS[k](D, guide, rnd)
@@ -258,7 +259,7 @@ def well(k, seed):
         if near >= clear - 0.5:
             # the canes all look the same: light shows where they open
             B[x, y, z] = "verdant_froglight" if k == 3 and near < clear + 0.3 else b
-    if k and not plug(B, k, guide):
+    if not plug(B, k, guide):
         return None, way
     for x, z in DISC:
         r = math.hypot(x, z)
@@ -330,7 +331,14 @@ def straight(B):
     return [(i, j) for i in range(-n + 2, n + 3) for j in range(-n + 2, n + 3) if (i, j) not in shut]
 
 
-PLUGS = (None, "cherry_leaves[persistent=true]", "red_wool", "bamboo_block", "shroomlight", "gold_block")
+PLUGS = (
+    "orange_wool",
+    "cherry_leaves[persistent=true]",
+    "red_wool",
+    "bamboo_block",
+    "shroomlight",
+    "gold_block",
+)
 
 
 def plug(B, k, guide):
@@ -358,7 +366,7 @@ def plug(B, k, guide):
 
 def passes(B, k, way):
     """The player of ``way``, wider than a real one, touches nothing and ends in the water."""
-    _, _, water, wide = WELLS[k]
+    _, _, water, wide, _ = WELLS[k]
     for shut, (x1, z1), (x2, z2) in zip(layers(B, wide), way, way[1:]):
         for x, z in ((x1, z1), (x2, z2), ((x1 + x2) / 2, (z1 + z2) / 2)):
             if (round((x + 0.5) / GRID), round((z + 0.5) / GRID)) in shut:
@@ -372,14 +380,10 @@ def puits(g):
     g["checks"] = []
     cx = g["x"]
     for k, (px, pz) in enumerate(PLACES):
-        for seed in range(60):
-            W, way = well(k, seed)
-            if W and passes(W, k, way):
-                break
-        else:
-            raise AssertionError(("no way down", k))
-        assert k == 0 or not straight(W), ("too easy", k)
-        told.append(str(seed))
+        W, way = well(k, SEEDS[k])
+        assert W and passes(W, k, way), ("no way down", k)
+        assert not straight(W), ("too easy", k)
+        told.append(str(SEEDS[k]))
         B.update({(x + px, y, z + pz): b for (x, y, z), b in W.items()})
         # on the edge of the opening, facing it
         g["checks"].append((cx + px, TOP + 1, pz + HOLE + 2, 180, TOP - 1))

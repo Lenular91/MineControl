@@ -95,9 +95,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 10  # raise it when the drawn map changes
+MAP = 11  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 12  # raise it with every change: MineControl then offers to update older servers
+WELLS_MAP = 11  # the same for the wells of the Dropper
+REVISION = 13  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -984,19 +985,21 @@ for i, (n, d) in enumerate(parts):
         + " 3t\n",
     )
 W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
-W(
-    fn / "oublie_records.mcfunction",  # another course: the old times mean nothing
-    "scoreboard players reset * mj_record\n"
-    + "".join(
-        f"scoreboard players reset #{g['id']}_record mj_n\n"
-        f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
-        for g in RACES
-        if "best" not in g
-    ),
-)
+for name, best in (("records", "mj_record"), ("puits", "mj_record_puits")):
+    W(
+        fn / f"oublie_{name}.mcfunction",  # another course: the old times mean nothing
+        f"scoreboard players reset * {best}\n"
+        + "".join(
+            f"scoreboard players reset #{g['id']}_record mj_n\n"
+            f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
+            for g in RACES
+            if g.get("best", "mj_record") == best
+        ),
+    )
 W(
     fn / "fini.mcfunction",
     f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
+    f"execute unless score #carte mj_n matches {WELLS_MAP}.. run function {NS}:oublie_puits\n"
     f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
 )
 # Our own model: a red bed nobody else sees in the hand, which would give an invisible player away

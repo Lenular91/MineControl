@@ -447,21 +447,36 @@ def test_the_wells_keep_their_own_best_times() -> None:
     assert "mj_record_puits" not in pack["function/jump/perso.mcfunction"]
 
 
+def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
+    """Nobody could ever beat them. The Jump did not change: its own times stay."""
+    pack = _data_pack()
+    forget = pack["function/oublie_puits.mcfunction"]
+    assert "scoreboard players reset * mj_record_puits\n" in forget
+    assert "reset #dropper_record mj_n" in forget
+    assert not re.search(r"\* mj_record\n|jump", forget)
+    done = pack["function/fini.mcfunction"].splitlines()
+    limits = {
+        name: int(number)
+        for number, name in re.findall(
+            r"unless score #carte mj_n matches (\d+)\.\. run function minijeux:(oublie_\w+)",
+            "\n".join(done),
+        )
+    }
+    assert limits == {"oublie_records": 3, "oublie_puits": 11}
+    assert "set #carte mj_n 11" in done[2]  # only then
+
+
 def _pool(name: str) -> str:
     return _data_pack()[f"function/de_a_coudre/{name}.mcfunction"]
 
 
-def _lives(players: int) -> int:
-    ranges = re.findall(
-        r"if score #n mj_n matches (\d+)\.\.(\d+) run scoreboard players set \S+ mj_dc_vies (\d)",
-        _pool("tirage"),
-    )
-    return next(int(n) for low, high, n in ranges if int(low) <= players <= int(high))
-
-
-@pytest.mark.parametrize(("players", "lives"), [(1, 3), (6, 3), (7, 2), (12, 2), (13, 1), (20, 1)])
-def test_a_big_group_has_fewer_lives(players: int, lives: int) -> None:
-    assert _lives(players) == lives
+def test_everybody_has_a_single_life() -> None:
+    assert re.findall(r".* mj_dc_vies \d+", _pool("tirage")) == [
+        "scoreboard players set @a[tag=mj_dc_joue] mj_dc_vies 1"
+    ]
+    lost = _pool("perd")
+    assert "remove @s mj_dc_vies 1" in lost
+    assert "mj_dc_vies matches ..0 run function minijeux:de_a_coudre/dehors" in lost
 
 
 def test_each_pool_is_smaller_and_its_cells_are_counted() -> None:
