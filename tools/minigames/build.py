@@ -47,6 +47,7 @@ def base(plugin, member):
 
 from arenas import GAMES, G
 from arenas import arena as build_arena
+from hameau import hameau as build_hameau
 from hide import SOUNDS
 from hide import rules as hide_rules
 from hide import when as hide_when
@@ -54,18 +55,25 @@ from jump import jump as build_jump
 from hub import PAG, POOL, RP, SPOTS7, TEA, hub
 from murder import rules as murder_rules
 from murder import when as murder_when
+from loup import MENUS as LOUP_MENUS
+from loup import NOTHING, POISON, SAVE
+from loup import SIX as LOUP_PLAYERS
+from loup import rules as loup_rules
+from loup import when as loup_when
 from ryokan import ryokan as build_ryokan
 from village import PROPS
 from village import village as build_village
 
-DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan}
+DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan, "loup": build_hameau}
 ARENAS = {g["id"]: DRAW.get(g["game"], build_arena)(g) for g in GAMES}  # also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
 RACES = [g for g in GAMES if g["game"] == "course"]
 HIDE = [g for g in GAMES if g["game"] == "hide"]
 MURDER = [g for g in GAMES if g["game"] == "murder"]
-LATE_JOIN = HIDE + MURDER  # their rules say what a late player does
+LOUP = [g for g in GAMES if g["game"] == "loup"]
+FLYING = MURDER + LOUP  # who watches flies: walls would hide everything from the balcony
+LATE_JOIN = HIDE + FLYING  # their rules say what a late player does
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
 DIM = NS + ":arenes"
@@ -73,9 +81,9 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 5  # raise it when the drawn map changes
+MAP = 6  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
-REVISION = 7  # raise it with every change: MineControl then offers to update older servers
+REVISION = 8  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -146,7 +154,7 @@ def arena(g):
                 # walls hide everything from the balcony
                 *(
                     [console(f"execute as %player% at @s run function {NS}:{g['id']}/regarde")]
-                    if g in MURDER
+                    if g in FLYING
                     else []
                 ),
             ],
@@ -231,7 +239,7 @@ def arena(g):
     }
 
 
-LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15)}.get(
+LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15), "loup": (180, 25)}.get(
     g["game"], (0, 35)
 )  # what the balcony faces
 
@@ -431,8 +439,10 @@ W(fn / "retour/tick.mcfunction", "\n".join(L) + "\n")
 # Who is out watches in spectator mode, where no item works: two keys held for a second are the way out.
 # Up and down at once: the player stays where they are meanwhile.
 KEYS = ("sneak", "jump")
-WATCH = "gamemode=spectator,scores={mj_lieu=1..}"  # only a murder has spectators from the balcony
-SEEN_FROM = [*enumerate(GAMES, 1), *((101 + GAMES.index(g), g) for g in MURDER)]
+WATCH = (
+    "gamemode=spectator,scores={mj_lieu=1..}"  # a murder and the wolves have spectators from the balcony too
+)
+SEEN_FROM = [*enumerate(GAMES, 1), *((101 + GAMES.index(g), g) for g in FLYING)]
 BALCONY = lambda g: "{} {} {} {} {}".format(
     g["wait"][0] + 0.5, g["wait"][1], g["wait"][2] + 0.5, *LOOK_FROM(g)
 )
@@ -1173,7 +1183,7 @@ def race(g):
         F(
             f"retour_{k}",
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
-            f"execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
+            "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
         )
         if k:
             player.append(
@@ -1306,7 +1316,7 @@ charge += [
 ]
 own_sec = {}
 for g in LATE_JOIN:
-    lines = (hide_rules if g in HIDE else murder_rules)(
+    lines = (hide_rules if g in HIDE else murder_rules if g in MURDER else loup_rules)(
         g,
         SimpleNamespace(
             W=W,
@@ -1347,7 +1357,11 @@ for g in GAMES:
     )
     if g in OWN:  # the place we gave; 101: none
         who = f"@a[name=$(nom),tag=mj_vivant_{i}"
-        placed = "mj_arrive" if g in RACES else "mj_hs_classe" if g in HIDE else "mj_mu_classe"
+        placed = (
+            "mj_arrive"
+            if g in RACES
+            else {"hide": "mj_hs_classe", "murder": "mj_mu_classe", "loup": "mj_lg_classe"}[g["game"]]
+        )
         W(
             fn / f"soiree/fin_{i}.mcfunction",
             "$scoreboard players set $(nom) mj_rang 0\n"
@@ -1404,6 +1418,7 @@ NEED = {
     "jump": ("torii", "#9be37a"),
     "hide_seek": ("loupe", "#d59bff"),
     "murder": ("dague", "#ff85a8"),
+    "loup_garou": ("loup", "#ffb35c"),
 }
 
 
@@ -1468,7 +1483,13 @@ for g in GAMES:
     for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
             fn / f"phase/{i}_{k}.mcfunction",
-            f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
+            # everybody left in the middle of the day: the other arenas get their evening back
+            (
+                f"execute unless score #{i}_p mj_n matches 0 run function {NS}:{i}/pret\n"
+                if g in LOUP and k == 0
+                else ""
+            )
+            + f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
             + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else "")
             + (
                 f"scoreboard players set #{i}_g mj_n 0\nscoreboard players set #{i}_x mj_n 0\ntag @a remove mj_vivant_{i}\n"
@@ -1491,6 +1512,8 @@ for g in GAMES:
             if g in HIDE
             else "tag=mj_mu_vivant]"
             if g in MURDER
+            else "tag=mj_lg_vivant]"
+            if g in LOUP
             else f"tag=mj_vivant_{i}]"
             if g in RACES
             else "gamemode=survival]"
@@ -1565,6 +1588,25 @@ for g in GAMES:
                 visit,
                 row(
                     pill("oeil", seg("Visite libre ", "#ff85a8"), raw(f"$({i})", "white"), seg("/4", GR)),
+                    live,
+                ),
+            ),
+        ]
+    if g in LOUP:
+        visit, states = loup_when(i)
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        playing = [
+            ("", row(lives)),
+            *((f"execute {c} run ", row(lives, pill("sablier", seg(name, GR), *time))) for name, c in states),
+            (
+                f"execute {visit} run ",
+                row(
+                    pill(
+                        "oeil",
+                        seg("Visite libre ", "#ffb35c"),
+                        raw(f"$({i})", "white"),
+                        seg(f"/{LOUP_PLAYERS}", GR),
+                    ),
                     live,
                 ),
             ),
@@ -1690,7 +1732,7 @@ W(ak / "config.yml", D(c))
 
 def slots(n):
     """Centred columns on the middle row of a 45 slot chest."""
-    return {1: [4], 2: [3, 5], 3: [2, 4, 6], 4: [1, 3, 5, 7], 5: [0, 2, 4, 6, 8]}.get(
+    return {1: [4], 2: [3, 5], 3: [2, 4, 6], 4: [1, 3, 5, 7], 5: [0, 2, 4, 6, 8], 6: [1, 2, 3, 5, 6, 7]}.get(
         n, list(range(min(n, 9)))
     )
 
@@ -1824,7 +1866,7 @@ for g in GAMES:
             "<yellow><b>" + SC("regarder") + "</b>",
             [
                 "",
-                f"<gray>Suis la partie {'en volant' if g in MURDER else 'depuis le balcon'}",
+                f"<gray>Suis la partie {'en volant' if g in FLYING else 'depuis le balcon'}",
                 "",
                 "<yellow>Clique pour regarder",
             ],
@@ -1883,7 +1925,127 @@ for g in HIDE:
             z / f"inventories/mj_{file}.yml",
             D({"size": size, "name": f"<{ink(g['hexa'])}><b>{SC(title)}</b>", "items": it}),
         )
-# Runs a command as the player: the requirement always fails, so no window opens
+# Loup-garou: the heads of the players one can choose. The data pack gives the names when it opens the
+# window (« j1:Bob j2:- »), so each player sees their own list; « - »: nobody at this place.
+for g in LOUP:
+    SEATS_AT = [r * 9 + c for r in (1, 2, 3) for c in range(1, 8)][:20]
+    shown = lambda key: {
+        "requirements": [
+            {
+                "type": "placeholder",
+                "placeholder": f"%zmenu_argument_{key}%",
+                "value": "-",
+                "action": "DIFFERENT_STRING",
+            }
+        ]
+    }
+    order = lambda value: [
+        {"type": "close"},
+        {"type": "player_command", "commands": [f"trigger mj_lg_choix set {value}"]},
+    ]
+    around = lambda: {
+        "bord": {
+            "slots": ["0-9", "17-18", "26-27", "35-44"],
+            "item": {"material": g["glass"].upper() + "_PANE", "name": " "},
+        }
+    }
+    window = lambda name, title, it: W(
+        z / f"inventories/mj_lg_{name}.yml",
+        D({"size": 45, "name": f"<{ink(g['hexa'])}><b>{SC(title)}</b>", "items": it}),
+    )
+    for name, title, lore, blank in LOUP_MENUS:
+        it = around()
+        for k, at in enumerate(SEATS_AT, 1):
+            it[f"joueur_{k}"] = {
+                "slot": at,
+                "view-requirement": shown(f"j{k}"),
+                "item": {
+                    "playerHead": f"%zmenu_argument_j{k}%",
+                    "name": f"<{g['hexa']}><b>%zmenu_argument_j{k}%</b>",
+                    "lore": ["", f"<gray>{lore}"],
+                },
+                "sound": "UI_BUTTON_CLICK",
+                "actions": order(k),
+            }
+        if blank:
+            it["rien"] = {
+                "slot": 40,
+                "item": {"material": "PAPER", "name": f"<white><b>{blank}</b>"},
+                "sound": "UI_BUTTON_CLICK",
+                "actions": order(NOTHING),
+            }
+        window(name, title, it)
+    it = around()
+    it["sauver"] = {
+        "slot": 20,
+        "view-requirement": shown("v"),
+        "item": {
+            "playerHead": "%zmenu_argument_v%",
+            "name": "<green><b>Sauver %zmenu_argument_v%</b>",
+            "lore": ["", "<gray>Les loups l'ont choisi cette nuit", "<gray>Une seule potion pour la partie"],
+        },
+        "sound": "UI_BUTTON_CLICK",
+        "actions": order(SAVE),
+    }
+    it["tuer"] = {
+        "slot": 22,
+        "view-requirement": shown("m"),
+        "item": {
+            "material": "WITHER_ROSE",
+            "name": "<red><b>Empoisonner quelqu'un</b>",
+            "lore": ["", "<gray>Une seule potion pour la partie"],
+        },
+        "sound": "UI_BUTTON_CLICK",
+        "actions": order(POISON),
+    }
+    it["rien"] = {
+        "slot": 24,
+        "item": {"material": "PAPER", "name": "<white><b>Ne rien faire</b>"},
+        "sound": "UI_BUTTON_CLICK",
+        "actions": order(NOTHING),
+    }
+    window("sorciere", "tes potions", it)
+    # The pack talks with /loup. The text goes to a storage, never into a command of ours: when it holds a
+    # quote, the game refuses the line, and the data pack finds nothing to repeat.
+    W(
+        z / "commands/loup.yml",
+        D(
+            {
+                "commands": {
+                    "loup": {
+                        "command": "loup",
+                        "arguments": [{"name": "message", "type": "string"}],
+                        "actions": [
+                            {
+                                "type": "console_command",
+                                "commands": [
+                                    f"data remove storage {NS}:loup dit",
+                                    f'data modify storage {NS}:loup dit set value "%message%"',
+                                    f"execute as %player% at @s run function {NS}:{g['id']}/dit",
+                                ],
+                            }
+                        ],
+                    }
+                }
+            }
+        ),
+    )
+# The requirement always fails, so no window opens: closes the one that is open
+W(
+    z / "inventories/mj_lg_ferme.yml",
+    D(
+        {
+            "size": 9,
+            "name": " ",
+            "open-requirement": {
+                "requirements": [{"type": "permission", "permission": "minijeux.jamais"}],
+                "deny": [{"type": "close"}],
+            },
+            "items": {},
+        }
+    ),
+)
+# Runs a command as the player, the same way
 for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [
     (f"entrer_{g['id']}", f"{g['arena'].lower()} join") for g in GAMES
 ]:

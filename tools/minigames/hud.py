@@ -113,11 +113,11 @@ ICONS = {
     "horloge": "..yyyyy.. .ywwwwwy. ywwwkwwwy ywwwkwwwy ywwwkkkwy ywwwwwwwy ywwwwwwwy .ywwwwwy. ..yyyyy..",
     "sablier": "nnnnnnnnn .l.....l. .lyyyyyl. ..lyyyl.. ...lyl... ..l.y.l.. .l..y..l. .lyyyyyl. nnnnnnnnn",
     "torii": "rrrrrrrrr RRRRRRRRR ..r...r.. .rrrrrrr. ..R...R.. ..r...r.. ..r...r.. ..r...r.. .kk...kk.",
-    # ready for the next games: a published pack is never changed
     "pinceau": ".......nn ......nnn .....nnn. ....nnn.. ...gnn... ..ppg.... .pppp.... .ppp..... pp.......",
     "dague": ".......lw ......lwl .....lwl. ....lwl.. .y.lwl... .yywl.... ..yy..... .nnyy.... nn.......",
     "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
     "loupe": "..llll... .lccccl.. lcwwcccl. lcwccccl. lccccccl. lccccccl. .lccccl.. ..llllnn. .......nn",
+    "loup": "g.......g gg.....gg gPg...gPg ggggggggg gyygggyyg ggggggggg .llgkgll. ..lkkkl.. ...lll...",
     "oeil": "......... ..wwwww.. .wwPPPww. wwPPkPPww wwPkkkPww wwPPkPPww .wwPPPww. ..wwwww.. .........",
 }
 # The disguise of Hide and Seek: a fox mask, as at the festivals
@@ -262,6 +262,43 @@ def secret(model):
     }
 
 
+def night():
+    """What a sleeping player sees: the whole screen, nothing of the game behind it."""
+    from random import Random
+
+    from PIL import Image, ImageDraw
+
+    w, h = 320, 180
+    im = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(im)
+    for y in range(0, h, 6):  # flat bands, as in the other drawings
+        t = y / h
+        d.rectangle((0, y, w, y + 5), (int(9 + 26 * t), int(8 + 14 * t), int(26 + 32 * t), 255))
+    r = Random(3)
+    for _ in range(70):
+        x, y, c = r.randrange(w), r.randrange(110), r.choice((90, 140, 200))
+        im.putpixel((x, y), (c, c, min(255, c + 30), 255))
+    d.ellipse((246, 18, 282, 54), (255, 236, 190, 255))
+    d.ellipse((236, 12, 272, 48), (12, 10, 32, 255))
+    dark = (6, 5, 16, 255)
+    for x, wide, tall in (
+        (-10, 74, 34),
+        (58, 56, 26),
+        (110, 66, 38),
+        (172, 58, 28),
+        (226, 70, 36),
+        (288, 60, 26),
+    ):
+        top = h - tall
+        for k in range(12):  # a roof with its corners turned up
+            d.rectangle((x + 10 - k, top - 12 + k, x + wide - 10 + k, top - 12 + k), dark)
+        d.rectangle((x - 3, top - 2, x, top), dark)
+        d.rectangle((x + wide, top - 2, x + wide + 3, top), dark)
+        d.rectangle((x + 8, top, x + wide - 8, h), dark)
+        d.rectangle((x + wide // 2 - 3, h - 14, x + wide // 2 + 2, h - 9), (120, 78, 40, 255))
+    return im
+
+
 def build(out):
     import io
 
@@ -292,7 +329,8 @@ def build(out):
         F[f"assets/minecraft/textures/gui/sprites/boss_bar/white_{n}.png"] = png(
             Image.new("RGBA", (182, 5))
         )  # white bars carry the pills only
-    models = {"items/lit": secret(bed())}
+    F["assets/minijeux/textures/misc/nuit.png"] = png(night())
+    models = {"items/lit": secret(bed()), "items/nuit": {"model": {"type": "minecraft:empty"}}}
     for name, art in (("masque", MASK), ("clochette", BELL)):
         im = Image.new("RGBA", (16, 16))
         for y, line in enumerate(art.split()):
