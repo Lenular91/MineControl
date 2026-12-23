@@ -132,6 +132,10 @@ GAMES = {
         "en": ("Murder", ["One murderer hides in a Japanese inn,", "unmask them before it is too late."]),
         "fr": ("Murder", ["Un tueur se cache dans une auberge,", "démasquez-le avant qu'il soit trop tard."]),
     },
+    "loup-garou": {
+        "en": ("Loup-garou", ["Werewolves among the villagers:", "debate by the fire, then vote."]),
+        "fr": ("Loup-garou", ["Des loups parmi les villageois :", "débattez autour du feu, puis votez."]),
+    },
 }
 
 # File name, technology.

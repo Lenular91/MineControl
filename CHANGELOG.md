@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have a sixth game, Loup-garou (Werewolf), in a Japanese hamlet
+  around a fire, from 6 players. Seven secret roles, nights with a black screen for
+  those who sleep, a chat for the wolves (`/loup`), then a debate and a vote. The
+  sky really goes from night to day. With fewer players, the hamlet is free to
+  visit. Existing servers get it with « Mettre à jour » once stopped; the best times
+  of the Jump are kept, and players download a new texture pack of a few KB.
+  See [ADR 0059](docs/adr/0059-loup-garou.md).
 - Minigames servers have a fifth game, Murder, in a Japanese inn at night, from
   4 players. One murderer with a knife, one detective with a bow, and everyone only
   sees their own role. Ten gold ingots give an innocent a bow with one arrow, and

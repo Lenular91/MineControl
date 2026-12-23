@@ -510,16 +510,16 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 
 Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
 jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
-**Murder**, de 4 à 20 joueurs, et le **Jump**, jouable dès 1 joueur. MineControl
-choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
+**Murder**, de 4 à 20 joueurs, le **Loup-garou**, de 6 à 20 joueurs, et le **Jump**,
+jouable dès 1 joueur. MineControl choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
 le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
 l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
 secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
 portail ou la boussole ouvre le choix des jeux. La partie démarre quand deux
-joueurs sont prêts (un seul pour le Jump, quatre pour Murder) et renvoie tout le monde au hub à la
-fin. Pour quitter une partie, faites un clic droit avec le lit.
+joueurs sont prêts (un seul pour le Jump, quatre pour Murder, six pour le
+Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
 
 À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
 il veut autour de l'arène pour suivre la partie. Pour rentrer au hub avant la
@@ -569,6 +569,34 @@ Un joueur éliminé ou arrivé en retard vole dans l'auberge pour suivre la part
 moins de 4 joueurs, c'est une visite libre : essayez les armes et cherchez les
 passages, la partie commence dès que vous êtes 4.
 
+Au **Loup-garou**, des loups se cachent parmi les habitants d'un hameau japonais.
+Chacun reçoit une carte secrète :
+
+- **Loups-garous** (un pour quatre joueurs) : chaque nuit, ils choisissent ensemble
+  une victime. Ils se parlent avec `/loup` suivi du message, sans guillemets.
+- **Voyante** : chaque nuit, elle découvre le rôle d'un joueur.
+- **Sorcière** : elle a une potion pour sauver la victime et une pour tuer.
+- **Chasseur** (dès 8 joueurs) : s'il meurt, il emporte quelqu'un avec lui.
+- **Cupidon** (dès 10) : la première nuit, il lie deux amoureux. Si l'un meurt,
+  l'autre aussi.
+- **Petite fille** (dès 12) : la nuit, elle lit les messages des loups, sans les noms.
+- **Villageois** : ils observent, débattent et votent.
+
+La nuit, ceux qui dorment ont l'écran noir et les autres choisissent dans un menu
+avec les têtes des joueurs. Un clic droit avec la cloche rouvre ce menu. Le jour,
+les morts et leur rôle sont annoncés, puis vous avez 2 minutes pour débattre autour
+du feu. Un clic droit indique que vous êtes prêt : à la majorité, le vote commence.
+Pour voter, regardez un joueur et faites un clic droit, ou cliquez dans le vide pour
+ouvrir la liste et le vote blanc. Une égalité n'élimine personne.
+
+Le village gagne quand il n'y a plus de loups. Les loups gagnent dès qu'ils sont
+aussi nombreux que les autres. Un loup et un villageois amoureux gagnent ensemble
+s'ils restent seuls. À moins de 6 joueurs, le hameau se visite librement.
+
+Sur Discord, coupez tous vos micros la nuit ; les morts les gardent coupés jusqu'à
+la fin. N'écrivez pas non plus dans le chat ordinaire la nuit : le jeu ne peut pas
+le bloquer.
+
 À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
 les icônes de l'affichage. Il est nécessaire pour jouer.
 
@@ -590,7 +618,8 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
-  premier, suivi du dernier éliminé.
+  premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
+  même ses morts.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 

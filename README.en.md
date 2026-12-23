@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, five games and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, six games and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
@@ -121,12 +121,13 @@ and their settings. Your friends join and pick a portal:
 <a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="408" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="408" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="408" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="408" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
 </p>
 
 From the server's **Soirée** (evening) tab, you send everyone to the next game
 and follow the scores.
 
-<img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server with its five games">
+<img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server with its six games">
 
 <p id="make-it-yours"><a href="#make-it-yours"><img src="docs/readme/en/title-themes.svg" width="100%" alt="Make it yours"></a></p>
 

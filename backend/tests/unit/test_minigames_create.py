@@ -83,7 +83,14 @@ def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
     games = {game["id"]: game["min_players"] for game in body["games"]}
-    assert games == {"tnt_run": 2, "spleef": 2, "jump": 1, "hide_seek": 1, "murder": 4}
+    assert games == {
+        "tnt_run": 2,
+        "spleef": 2,
+        "jump": 1,
+        "hide_seek": 1,
+        "murder": 4,
+        "loup_garou": 6,
+    }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
 
@@ -221,7 +228,7 @@ def _players_pack() -> bytes:
     return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
 
 
-@pytest.mark.parametrize("game", ["jump", "hide_seek", "murder"])
+@pytest.mark.parametrize("game", ["jump", "hide_seek", "murder", "loup_garou"])
 def test_nobody_flies_in_our_own_games(game: str) -> None:
     """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
     start = _settings(f"ArenaSpleef/arenas/{game}.yml")["phases"]["ingame"]["events"]["on-start"]
@@ -262,8 +269,9 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 6)),
+        *(str(number) for number in range(1, 7)),
         "105",  # who watches a murder is a spectator from the start: walls hide everything
+        "106",  # so is who watches the hamlet
     ]
 
 
@@ -470,12 +478,97 @@ def test_the_detective_bow_is_never_lost() -> None:
     assert "murder/pose_arc" in _murder("juge")  # its bearer left the game
 
 
+def _wolves(name: str) -> str:
+    return _data_pack()[f"function/loup_garou/{name}.mcfunction"]
+
+
+def test_the_plugins_are_only_called_by_macros() -> None:
+    """Their commands are unknown while functions are loaded: the whole function would be lost."""
+    for path, text in _data_pack().items():
+        assert not re.search(r"^(?!\$|#).*\bzmenu open", text, re.M), path
+
+
+def test_a_hamlet_needs_six_players() -> None:
+    """Below, it is a visit; a sixth player makes the game start."""
+    draw = _wolves("tirage").splitlines()
+    visit = next(k for k, line in enumerate(draw) if "loup_garou/visites" in line)
+    assert "if score #n mj_n matches ..5 run return run" in draw[visit]
+    assert min(k for k, line in enumerate(draw) if "/des_loups" in line or "/est_" in line) > visit
+    assert "matches 6.. run return run function minijeux:loup_garou/reprise" in _wolves("rejoint")
+
+
+def test_roles_join_with_the_number_of_players() -> None:
+    least = {
+        role: int(count)
+        for count, role in re.findall(
+            r"if score #n mj_n matches (\d+)\.\. as .* run function minijeux:loup_garou/est_(\w+)",
+            _wolves("tirage"),
+        )
+    }
+    assert least == {"voyante": 0, "sorciere": 0, "chasseur": 8, "cupidon": 10, "petite": 12}
+    # one wolf for four players
+    assert "set #4 mj_n 4" in _wolves("tirage")
+    assert "operation #lu mj_n /= #4 mj_n" in _wolves("tirage")
+
+
+def test_the_wolves_only_talk_among_themselves() -> None:
+    """The little girl reads them without a name; those who sleep read nothing."""
+    pack, girl, dead = _wolves("dit_meute").splitlines()
+    assert pack.startswith("tellraw @a[tag=mj_lg_loup,tag=mj_lg_vivant] ")
+    girl, dead = sorted((girl, dead), key=lambda line: "mj_lg_petite" not in line)
+    assert girl.startswith("tellraw @a[tag=mj_lg_petite,tag=mj_lg_vivant] ")
+    assert "selector" not in girl
+    assert dead.startswith("tellraw @a[tag=mj_loup_garou,gamemode=spectator] ")
+    allowed = next(line for line in _wolves("dit").splitlines() if "dit_meute" in line)
+    assert "if score #loup_garou_e mj_n matches 3 " in allowed  # only while the wolves are up
+    assert "if entity @s[tag=mj_lg_vivant,tag=mj_lg_loup]" in allowed
+
+
+def test_a_message_of_the_pack_never_becomes_a_command() -> None:
+    """It goes to a storage, that the data pack repeats; a quote makes the game refuse the line."""
+    action = _settings("zMenu/commands/loup.yml")["commands"]["loup"]["actions"][0]
+    holding = [line for line in action["commands"] if "%message%" in line]
+    assert holding == ['data modify storage minijeux:loup dit set value "%message%"']
+    assert action["commands"][0] == "data remove storage minijeux:loup dit"
+    assert "unless data storage minijeux:loup dit run return run" in _wolves("dit").splitlines()[0]
+
+
+def test_a_tie_eliminates_nobody() -> None:
+    lines = _wolves("fin_8").splitlines()
+    tie = next(k for k, line in enumerate(lines) if "#ex mj_n matches 2.. run return run" in line)
+    assert next(k for k, line in enumerate(lines) if "add mj_lg_meurt" in line) > tie
+
+
+def test_the_lovers_win_before_the_wolves() -> None:
+    """A wolf and a villager left alone would otherwise be a victory of the wolves."""
+    ends = re.findall(r"loup_garou/gagne_(\w+)", _wolves("juge"))
+    assert ends == ["personne", "amour", "village", "loups"]
+
+
+def test_a_window_left_open_closes_with_its_moment() -> None:
+    """It would hide the dawn, and a late click would count for the vote."""
+    for state in range(1, 9):
+        assert "loup_garou/ferme" in _wolves(f"etat_{state}")
+    assert "loup_garou/ferme" in _wolves("fin")
+    closing = _settings("zMenu/inventories/mj_lg_ferme.yml")["open-requirement"]
+    assert closing["deny"] == [{"type": "close"}]
+
+
+def test_the_other_arenas_get_their_evening_back() -> None:
+    assert "loup_garou/pret" in _data_pack()["function/phase/loup_garou_0.mcfunction"]
+    assert "minijeux:arenes run time set 13000" in _wolves("pret")
+
+
 def test_nobody_sees_what_a_hidden_player_holds() -> None:
     """An invisible player still shows the item in their hand to the seekers."""
     models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
-    assert models == {"lit", "masque", "clochette"}
+    asleep = "nuit"  # worn by those who sleep in the hamlet: it only darkens their own screen
+    assert models == {"lit", "masque", "clochette", asleep}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
-        for name in models:
+        assert json.loads(archive.read(f"assets/minijeux/items/{asleep}.json"))["model"] == {
+            "type": "minecraft:empty"
+        }
+        for name in models - {asleep}:
             model = json.loads(archive.read(f"assets/minijeux/items/{name}.json"))["model"]
             assert model["property"] == "minecraft:display_context"
             assert model["cases"] == [
