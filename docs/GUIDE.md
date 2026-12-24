@@ -508,52 +508,129 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les
-jeux inclus : **TNT Run**, **Spleef** et **Hide and Seek**, de 2 à 20 joueurs,
-**Murder**, de 4 à 20 joueurs, le **Loup-garou**, de 6 à 20 joueurs,
-**Build Battle**, de 3 à 20 joueurs, le **Dé à coudre**, de 2 à 20 joueurs, et deux
-courses jouables dès 1 joueur, le **Jump** et le **Dropper**. Cliquez
-sur un jeu pour lire ses règles. MineControl choisit la version de Minecraft et installe Paper et les plugins nécessaires. Réglez
-le nom, la mémoire et le nombre de joueurs, puis lisez et acceptez vous-même
-l'EULA.
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les treize
+jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
-Au premier démarrage, le hub et les arènes se dessinent en une trentaine de
-secondes. Attendez ce moment avant d'inviter vos amis. En jeu, un clic sur un
-portail ou la boussole ouvre le choix des jeux. Le Dropper s'ouvre aussi en cliquant
-sur le vieux puits du hub, et le Dé à coudre sur le petit bain. En haut de l'écran, le hub indique
-seulement les jeux où quelqu'un joue. La partie démarre quand deux
-joueurs sont prêts (un seul pour le Jump et le Dropper, trois pour Build Battle, quatre pour
-Murder, six pour le Loup-garou) et renvoie tout le monde au hub à la fin. Pour quitter une partie, faites un clic droit avec le lit.
+| Catégorie | Jeux | Joueurs |
+|---|---|---|
+| PvP | BedWars, Rush, The Towers, Hikabrain | 1 à 20 |
+| Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
+| Parcours | Jump, Dropper | 1 à 20 |
+| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6) | jusqu'à 20 |
+| Création | Build Battle | 3 à 20 |
 
-À **Spleef**, le clic gauche casse la neige avec la pelle. Le clic droit lance une boule
-de neige, une par seconde : elle casse le bloc touché, même loin. S'enfermer dans un coin
-ne protège donc plus.
+MineControl choisit la version de Minecraft et installe Paper et les plugins
+nécessaires. Réglez le nom, la mémoire et le nombre de joueurs, puis lisez et
+acceptez vous-même l'EULA.
 
-À **TNT Run** et à **Spleef**, un joueur éliminé devient spectateur : il vole où
-il veut autour de l'arène pour suivre la partie. Pour rentrer au hub avant la
-fin, il maintient pendant une seconde les touches pour s'accroupir et pour
-sauter, que l'écran lui rappelle.
+Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
+Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
+petit pack de textures (moins de 100 Ko) pour l'affichage et les menus. Il est
+nécessaire pour jouer.
 
-Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le
-parcours a six étapes, marquées par un torii : une chute ramène à la dernière
-étape atteinte. Dès que 30 % des joueurs sont en haut, les autres ont une minute
-pour y arriver, sinon c'est perdu. Une course dure au plus 8 minutes. Le serveur
-garde le meilleur temps de chacun et affiche le record du parcours au départ.
+Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
+remplacer par un monde qui ne les contient pas.
 
-Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
-Les passages sont étroits : attendez-vous à recommencer. Laissez-vous tomber, évitez les obstacles et finissez dans l'eau : elle mène au puits
-suivant. Si vous touchez autre chose, l'écran affiche « Raté ! » et
-vous recommencez le même puits. Comme au
-Jump, les derniers ont une minute dès que 30 % des joueurs ont fini, une course dure
-au plus 15 minutes et les meilleurs temps sont gardés.
+### Choisir un jeu
+
+La **boussole** ouvre la liste des jeux, une ligne par catégorie. Un clic gauche
+vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
+déjà les autres joueurs. La commande `/jeux` l'ouvre également.
+
+Vous pouvez aussi vous promener dans le hub et cliquer sur un portail. Les quatre
+jeux de PvP ont leur propre cour, autour de deux duellistes. Le Dropper s'ouvre sur
+le vieux puits et le Dé à coudre sur le petit bain. En haut de l'écran, le hub
+indique seulement les jeux où quelqu'un joue.
+
+La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueurs et
+renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
+le lit de votre barre ou tapez `/hub`.
+
+### PvP : BedWars, Rush, The Towers et Hikabrain
+
+Dans la salle d'attente, faites un clic droit avec l'objet « Choisir mon équipe »
+pour rejoindre une couleur. Le hasard complète les équipes.
+
+- **Contre d'autres joueurs** : la partie commence avec au moins deux équipes.
+- **Seul ou en coop** : si vous êtes seul, ou tous dans la même équipe, c'est un défi
+  contre la montre. Le serveur garde vos meilleurs temps, seul et en coop. Quand un
+  ami arrive, vous avez 10 secondes pour choisir vos équipes.
+
+L'épée frappe sans temps de recharge, comme dans les anciennes versions. Le reste du
+combat est celui de Minecraft aujourd'hui. Vous cassez les blocs posés par les
+joueurs et les lits adverses, jamais la carte. Gardez un objet en main pour casser
+un bloc : la main vide ne casse rien. Sauf à Hikabrain, un marchand attend dans
+votre base : un clic droit sur lui ouvre la boutique.
+
+**BedWars**, dans l'Archipel, oppose jusqu'à quatre équipes. Chacune a une île et un
+lit. Tant que votre lit tient, vous revenez après 5 secondes. Sans lui, la prochaine
+mort est la dernière. Le fer et l'or tombent à votre forge, les diamants sur les
+îlots, les émeraudes sous le grand cerisier. Contre des diamants, le forgeron améliore
+toute l'équipe et pose des pièges sur votre île. Les lits disparaissent après
+18 minutes et la partie finit au plus tard 5 minutes après. Défi : cassez les trois
+autres lits.
+
+**Rush**, sur les Rivages, est un BedWars à deux équipes, beaucoup plus rapide. Le
+bronze et le fer tombent à votre forge, l'or sous le grand torii du milieu. La TNT ne
+coûte presque rien et s'allume dès qu'on la pose. Les lits disparaissent après
+10 minutes et la partie finit au plus tard 4 minutes après. Défi : cassez le lit d'en
+face.
+
+**The Towers** se joue entre deux donjons. Montez en haut de la tour adverse et
+plongez dans son bassin : la première équipe à 10 plongeons gagne. Une mort ne coûte
+que votre équipement. Après 20 minutes, l'équipe en tête gagne ; à égalité, le
+prochain plongeon décide. Défi : trois plongeons.
+
+**Hikabrain** se joue sur une passerelle étroite entre deux lits. Touchez le lit d'en
+face pour marquer un point. Tout le monde repart alors de son camp et la passerelle
+est refaite. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
+gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.
+
+Un joueur en retard rejoint l'équipe la moins nombreuse. À BedWars et à Rush, c'est
+une équipe qui a encore son lit ; pendant les 3 premières minutes de BedWars, il
+reçoit plutôt une île libre. Un joueur éliminé vole autour de la carte pour suivre la
+fin.
+
+### Élimination : TNT Run, Spleef et Dé à coudre
+
+À **TNT Run**, le sol disparaît sous vos pas : courez sans vous arrêter, le dernier
+debout gagne.
+
+À **Spleef**, le clic gauche casse la neige avec la pelle. Le clic droit lance une
+boule de neige, une par seconde : elle casse le bloc touché, même loin. S'enfermer
+dans un coin ne protège donc pas.
+
+Dans ces deux jeux, un joueur éliminé devient spectateur : il vole où il veut autour
+de l'arène pour suivre la partie. Pour rentrer au hub avant la fin, il maintient
+pendant une seconde les touches pour s'accroupir et pour sauter, que l'écran lui
+rappelle.
 
 Au **Dé à coudre**, chacun saute à son tour d'un grand plongeoir dans une source
 chaude. Vous avez 12 secondes pour sauter. Là où vous tombez, un bloc à votre couleur
-remplace l'eau : il reste de moins en moins de place. Vous n'avez qu'une chance : si vous
-ratez l'eau ou attendez trop longtemps, vous êtes éliminé. Sauter dans un trou d'un seul
-bloc, c'est un « dé à coudre » : il rapporte une vie, qui rattrape un saut raté. Quand le
-bassin est plein, il se remplit de nouveau, en plus petit. Le dernier en vie gagne. Si
-vous êtes seul, c'est un entraînement : la partie commence dès qu'un ami arrive.
+remplace l'eau : il reste de moins en moins de place. Vous n'avez qu'une chance : si
+vous ratez l'eau ou attendez trop longtemps, vous êtes éliminé. Sauter dans un trou
+d'un seul bloc, c'est un « dé à coudre » : il rapporte une vie, qui rattrape un saut
+raté. Quand le bassin est plein, il se remplit de nouveau, en plus petit. Le dernier
+en vie gagne. Si vous êtes seul, c'est un entraînement : la partie commence dès qu'un
+ami arrive.
+
+### Parcours : Jump et Dropper
+
+Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le parcours a
+six étapes, marquées par un torii : une chute ramène à la dernière étape atteinte.
+Une course dure au plus 8 minutes.
+
+Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
+Les passages sont étroits : attendez-vous à recommencer. Laissez-vous tomber, évitez
+les obstacles et finissez dans l'eau : elle mène au puits suivant. Si vous touchez
+autre chose, l'écran affiche « Raté ! » et vous recommencez le même puits. Une course
+dure au plus 15 minutes.
+
+Dans les deux jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
+pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun et
+affiche le record au départ.
+
+### Mystère : Hide and Seek, Murder et Loup-garou
 
 À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
 objet. Un chercheur est tiré au sort pour environ cinq joueurs :
@@ -620,6 +697,8 @@ Sur Discord, coupez tous vos micros la nuit ; les morts les gardent coupés jusq
 la fin. N'écrivez pas non plus dans le chat ordinaire la nuit : le jeu ne peut pas
 le bloquer.
 
+### Création : Build Battle
+
 À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
 les autres. Chacun construit caché dans sa propre salle, et on découvre tout à la fin :
 
@@ -627,10 +706,10 @@ les autres. Chacun construit caché dans sa propre salle, et on découvre tout �
   Un double saut fait voler. Des murs peints cachent les salles des autres : la
   surprise est pour la fin.
 - **Visite** (15 secondes par construction) : tout le monde est emmené de salle en
-  salle. Volez autour, choisissez une note dans votre barre, de « Nul » à « Superbe », puis faites un clic droit. Vous pouvez
-  changer d'avis jusqu'à la fin du temps. Sans note de votre part, c'est « Bien »
-  qui compte. Personne ne note sa propre construction, et le nom du constructeur
-  n'apparaît qu'après le vote.
+  salle. Volez autour, choisissez une note dans votre barre, de « Nul » à
+  « Superbe », puis faites un clic droit. Vous pouvez changer d'avis jusqu'à la fin
+  du temps. Sans note de votre part, c'est « Bien » qui compte. Personne ne note sa
+  propre construction, et le nom du constructeur n'apparaît qu'après le vote.
 - **Podium** : la meilleure moyenne gagne. Les ex æquo partagent leur place.
 
 Seuls les animaux calmes sont permis, et la TNT n'explose pas. Les murs se
@@ -638,19 +717,13 @@ réparent tout seuls. Un joueur arrivé en retard regarde la partie en volant. �
 moins de 3 joueurs, c'est un atelier libre : la partie commence dès que vous êtes 3,
 dans des salles neuves.
 
-À la connexion, Minecraft propose un petit pack de textures (quelques Ko) pour
-les icônes de l'affichage. Il est nécessaire pour jouer.
-
-Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
-remplacer par un monde qui ne les contient pas.
-
 ### Mener une soirée
 
 Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
 
-- **Envoyer tout le monde** annonce le jeu à l'écran puis y emmène tous les
-  joueurs, même ceux qui attendaient ou regardaient ailleurs. Le bouton est
-  bloqué pendant une manche.
+- **Envoyer**, à côté de chaque jeu, l'annonce à l'écran puis y emmène tous les
+  joueurs, même ceux qui attendaient ou regardaient ailleurs. Les boutons sont
+  bloqués pendant une manche.
 - **Rappeler tout le monde au hub** arrête la manche en cours après
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
@@ -660,7 +733,9 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Build Battle, les moyennes des notes font le podium.
+  même ses morts. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
+  aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 
