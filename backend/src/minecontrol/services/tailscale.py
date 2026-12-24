@@ -21,6 +21,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from minecontrol.core.system import NO_WINDOW
 from minecontrol.services.errors import ServiceError
 
 COMMAND_TIMEOUT_SECONDS = 20.0
@@ -67,7 +68,7 @@ def run_command(argv: list[str], timeout: float) -> CommandResult:
         text=True,
         encoding="utf-8",
         errors="replace",
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=NO_WINDOW,
     )
     try:
         output, _ = process.communicate(timeout=timeout)
@@ -155,16 +156,22 @@ class Tailscale:
             )
         if result.returncode is None:
             raise TailscaleError("tailscale_timeout", "Tailscale ne répond pas. Réessayez.")
-        raise TailscaleError(
-            "tailscale_failed", f"Tailscale a refusé : {result.output.strip()[:300]}"
-        )
+        raise _refused(result)
 
     def stop_serving(self) -> None:
         result = self._run("serve", f"--https={HTTPS_PORT}", "off")
         if result.returncode != 0:
-            raise TailscaleError(
-                "tailscale_failed", f"Tailscale a refusé : {result.output.strip()[:300]}"
-            )
+            raise _refused(result)
+
+
+def _refused(result: CommandResult) -> TailscaleError:
+    if "--operator" in result.output:  # Linux: only root may change it by default
+        return TailscaleError(
+            "tailscale_operator",
+            "Tailscale n'autorise pas encore MineControl. Sur la machine, lancez : "
+            "sudo tailscale set --operator=minecontrol",
+        )
+    return TailscaleError("tailscale_failed", f"Tailscale a refusé : {result.output.strip()[:300]}")
 
 
 def _json(text: str) -> dict[str, Any] | None:

@@ -7,7 +7,7 @@ visible only once complete:
 1. download the package to ``.downloads/`` (redirects checked hop by hop, size
    bounded by the size Adoptium announced, SHA-256 computed on the fly);
 2. extract it to a ``.staging-*`` folder with zip-slip and zip-bomb checks;
-3. check the extracted home (``bin/java.exe``, ``release`` major version);
+3. check the extracted home (``bin/java``, ``release`` major version);
 4. rename the home into place (atomic on the same volume).
 
 Nothing downloaded is executed here.
@@ -17,9 +17,11 @@ import json
 import logging
 import re
 import shutil
+import tarfile
 import threading
 import uuid
 import zipfile
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -29,6 +31,7 @@ from pathlib import Path, PurePosixPath
 import httpx2
 
 from minecontrol.core.paths import UnsafePathError, resolve_within, validate_component
+from minecontrol.core.system import JAVA_FILE
 from minecontrol.db.types import utc_now
 from minecontrol.services.adoptium import JavaPackage
 from minecontrol.services.downloads import (
@@ -91,7 +94,7 @@ class ManagedRuntime:
 
     @property
     def java_exe(self) -> Path:
-        return self.home / "bin" / "java.exe"
+        return self.home / "bin" / JAVA_FILE
 
 
 def runtime_id(package: JavaPackage) -> str:
@@ -197,7 +200,7 @@ class RuntimeStore:
         stop = cancel or threading.Event()
         downloads = self.directory / ".downloads"
         downloads.mkdir(exist_ok=True)
-        archive = downloads / f"{uuid.uuid4().hex}.zip.part"
+        archive = downloads / f"{uuid.uuid4().hex}.part"
         staging = self.directory / f".staging-{uuid.uuid4().hex}"
         try:
             download_verified(
@@ -210,7 +213,8 @@ class RuntimeStore:
             )
             report(InstallPhase.VERIFYING, package.size, package.size)
             report(InstallPhase.EXTRACTING, package.size, package.size)
-            home = _extract(archive, staging, stop)
+            extract = _extract_zip if package.file_name.endswith(".zip") else _extract_tar
+            home = extract(archive, staging, stop)
             info = read_java_home(home)
             if info is None or info[1] != package.major:
                 raise UnavailableError(
@@ -247,17 +251,12 @@ class RuntimeStore:
 # ---------------------------------------------------------------------- helpers
 
 
-def _extract(archive: Path, staging: Path, cancel: threading.Event) -> Path:
+def _extract_zip(archive: Path, staging: Path, cancel: threading.Event) -> Path:
     """Extract safely and return the Java home (the archive's single root folder)."""
     try:
         with zipfile.ZipFile(archive) as bundle:
             entries = bundle.infolist()
-            if len(entries) > MAX_ARCHIVE_ENTRIES:
-                raise UnavailableError("package_invalid", "The package has too many files.")
-            if sum(entry.file_size for entry in entries) > MAX_EXTRACTED_BYTES:
-                raise UnavailableError(
-                    "package_invalid", "The package is too large once extracted."
-                )
+            _check_size(len(entries), sum(entry.file_size for entry in entries))
             staging.mkdir()
             roots: set[str] = set()
             for entry in entries:
@@ -281,6 +280,48 @@ def _extract(archive: Path, staging: Path, cancel: threading.Event) -> Path:
     except (zipfile.BadZipFile, OSError) as exc:
         raise UnavailableError("package_invalid", "The package cannot be extracted.") from exc
 
+    return _single_root(staging, roots)
+
+
+def _extract_tar(archive: Path, staging: Path, cancel: threading.Event) -> Path:
+    """The same for Linux packages, which hold executable files and links between them.
+
+    Python's ``data`` filter refuses devices, absolute paths and whatever, link
+    or not, would lead outside of ``staging``."""
+    try:
+        with tarfile.open(archive, "r:gz") as bundle:
+            entries: list[tarfile.TarInfo] = []
+            total = 0
+            for entry in bundle:  # read one by one: a bomb is stopped on the way
+                entries.append(entry)
+                total += entry.size
+                _check_size(len(entries), total)
+            staging.mkdir()
+            roots: set[str] = set()
+            for entry in entries:
+                if cancel.is_set():
+                    raise InstallCancelledError
+                parts = PurePosixPath(entry.name).parts
+                resolve_within(staging, "/".join(parts))
+                roots.add(parts[0])
+                bundle.extract(entry, staging, filter="data")
+    except UnsafePathError as exc:
+        raise UnavailableError("package_invalid", "The package contains unsafe paths.") from exc
+    except tarfile.FilterError as exc:
+        raise UnavailableError("package_invalid", "The package contains unsafe entries.") from exc
+    except (tarfile.TarError, EOFError, zlib.error, OSError) as exc:
+        raise UnavailableError("package_invalid", "The package cannot be extracted.") from exc
+    return _single_root(staging, roots)
+
+
+def _check_size(count: int, total: int) -> None:
+    if count > MAX_ARCHIVE_ENTRIES:
+        raise UnavailableError("package_invalid", "The package has too many files.")
+    if total > MAX_EXTRACTED_BYTES:
+        raise UnavailableError("package_invalid", "The package is too large once extracted.")
+
+
+def _single_root(staging: Path, roots: set[str]) -> Path:
     if len(roots) != 1:
         raise UnavailableError("package_invalid", "Unexpected package layout.")
     return staging / roots.pop()

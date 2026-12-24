@@ -1,7 +1,7 @@
 import { Check, Copy, Network } from "lucide-react";
 import { useState } from "react";
 
-import type { ServerItem } from "@/api/queries";
+import { useOsName, type ServerItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 
 /** Rule name: quotes would end the argument, so they are left out. */
@@ -47,6 +47,8 @@ function CommandLine({ label, command }: { label: string; command: string }) {
  * the friends card can also add the rule, after Windows asks the user (ADR 0032).
  */
 export function FirewallHelp({ servers }: { servers: readonly ServerItem[] }) {
+  // The commands only exist on Windows (ADR 0065).
+  if (useOsName() !== "Windows") return null;
   return (
     <details className="group rounded-xl border bg-card px-5 py-4 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">

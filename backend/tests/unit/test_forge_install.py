@@ -5,6 +5,7 @@ import httpx2
 import pytest
 from test_neoforge_install import INSTALLER, FakeInstaller
 
+from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.services.errors import UnavailableError
 from minecontrol.services.forge_install import (
     install_forge,
@@ -66,10 +67,14 @@ def test_forge_names_its_builds_after_minecraft() -> None:
         (
             "1.20.1",
             "47.4.28",
-            "libraries/net/minecraftforge/forge/1.20.1-47.4.28/win_args.txt",
+            f"libraries/net/minecraftforge/forge/1.20.1-47.4.28/{LOADER_ARGS_FILE}",
         ),
-        ("26.3", "66.1.9", "libraries/net/minecraftforge/forge/26.3-66.1.9/win_args.txt"),
-        ("1.17.1", "37.1.1", "libraries/net/minecraftforge/forge/1.17.1-37.1.1/win_args.txt"),
+        ("26.3", "66.1.9", f"libraries/net/minecraftforge/forge/26.3-66.1.9/{LOADER_ARGS_FILE}"),
+        (
+            "1.17.1",
+            "37.1.1",
+            f"libraries/net/minecraftforge/forge/1.17.1-37.1.1/{LOADER_ARGS_FILE}",
+        ),
         ("1.16.5", "36.2.34", "forge-1.16.5-36.2.34.jar"),
         ("1.13.2", "25.0.223", "forge-1.13.2-25.0.223.jar"),
     ],

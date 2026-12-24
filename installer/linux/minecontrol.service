@@ -1,0 +1,40 @@
+# MineControl on Linux (ADR 0065). Installed by install.sh: an update replaces it.
+# To change something, use "sudo systemctl edit minecontrol".
+[Unit]
+Description=MineControl, Minecraft servers
+Documentation=https://github.com/Lenular91/MineControl
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=minecontrol
+Group=minecontrol
+WorkingDirectory=/var/lib/minecontrol
+StateDirectory=minecontrol
+StateDirectoryMode=0750
+Environment=MINECONTROL_DATA_DIR=/var/lib/minecontrol
+Environment=MINECONTROL_FRONTEND_DIR=/opt/minecontrol/frontend
+Environment=MINECONTROL_PORT=8795
+Environment=LANG=C.UTF-8
+# Only ever listens on 127.0.0.1. -I: nothing is imported from the data folder.
+ExecStart=/opt/minecontrol/python/bin/python3 -I -X utf8 -m minecontrol
+Restart=on-failure
+RestartSec=5
+
+# MineControl itself stops the Minecraft servers and waits for them. A server
+# that is too slow is left running, never killed: MineControl finds it again at
+# its next start (ADR 0002).
+KillMode=process
+TimeoutStopSec=300
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

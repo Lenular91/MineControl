@@ -39,3 +39,11 @@ def test_netsh_failure() -> None:
 def test_port_out_of_range() -> None:
     with pytest.raises(ValueError, match="Invalid port"):
         allow_port("Survie", 70000, lambda executable, arguments: 0)
+
+
+def test_linux_keeps_its_firewall_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("minecontrol.services.firewall.WINDOWS", False)
+    with pytest.raises(UnavailableError) as error:
+        allow_port("Survie", 25565)
+
+    assert error.value.code == "firewall_not_managed"

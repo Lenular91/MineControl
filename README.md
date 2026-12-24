@@ -90,6 +90,9 @@ Vos serveurs, mondes et sauvegardes sont dans `%LOCALAPPDATA%\MineControl`.
 Une mise à jour ne les touche pas, et la désinstallation les garde sauf si
 vous demandez de les effacer.
 
+Un mini PC sous Linux qui reste allumé ? Suivez [le guide Linux](docs/LINUX.md),
+de Proxmox au serveur ouvert à vos amis.
+
 > **La version 1.1.0 arrive.** Le décor Hanami, les mini-jeux, Fallen Kingdom et
 > l'import de mondes viennent avec elle. Pour les essayer dès maintenant, lancez
 > MineControl [depuis ses sources](#depuis-les-sources).

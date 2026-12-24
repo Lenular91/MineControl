@@ -4,6 +4,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import {
   useDisableRemote,
   useEnableRemote,
+  useOsName,
   useRemoteLogout,
   useRemoteSession,
   useRemoteStatus,
@@ -22,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 const MIN_PASSWORD = 10;
-const TAILSCALE_DOWNLOAD = "https://tailscale.com/download/windows";
+const TAILSCALE_DOWNLOAD = "https://tailscale.com/download";
 
 function Step({ number, title, done, children }: { number: number; title: string; done: boolean; children?: ReactNode }) {
   return (
@@ -170,6 +171,7 @@ function Steps({ status, remote }: { status: RemoteStatus; remote: boolean }) {
   const { tailscale } = status;
   const installed = tailscale.state !== "not_installed";
   const running = tailscale.state === "running";
+  const linux = useOsName() === "Linux";
   const active = status.enabled && tailscale.serving;
   const consentUrl = enable.data?.consent_url ?? null;
   const ready = status.password_set && running;
@@ -212,9 +214,11 @@ function Steps({ status, remote }: { status: RemoteStatus; remote: boolean }) {
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {tailscale.state === "stopped"
-              ? "Tailscale est installé mais arrêté : lancez-le depuis le menu Démarrer."
-              : "Ouvrez Tailscale et connectez-vous, avec le même compte que sur votre autre appareil."}
+            {linux
+              ? "Dans un terminal de cette machine, lancez « sudo tailscale up », puis ouvrez le lien affiché et connectez-vous avec le même compte que sur votre autre appareil."
+              : tailscale.state === "stopped"
+                ? "Tailscale est installé mais arrêté : lancez-le depuis le menu Démarrer."
+                : "Ouvrez Tailscale et connectez-vous, avec le même compte que sur votre autre appareil."}
           </p>
         )}
       </Step>

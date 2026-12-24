@@ -27,6 +27,11 @@ export function useSystem() {
   });
 }
 
+/** Known only once the system has answered: until then, neither Windows nor Linux. */
+export function useOsName(): string | undefined {
+  return useSystem().data?.os.name;
+}
+
 export type ServerList = components["schemas"]["ServerListResponse"];
 export type ServerItem = components["schemas"]["ServerResponse"];
 export type EventItem = components["schemas"]["EventResponse"];

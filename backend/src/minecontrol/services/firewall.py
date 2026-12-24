@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable
 from ctypes import wintypes
 
+from minecontrol.core.system import WINDOWS
 from minecontrol.services.errors import ConflictError, UnavailableError
 
 NETSH = "netsh"
@@ -83,6 +84,10 @@ def run_elevated(executable: str, arguments: str) -> int:  # pragma: no cover - 
 
 
 def allow_port(name: str, port: int, run: Callable[[str, str], int] = run_elevated) -> None:
+    if not WINDOWS and run is run_elevated:
+        raise UnavailableError(
+            "firewall_not_managed", "MineControl ne modifie pas le pare-feu de cette machine."
+        )
     try:
         code = run(NETSH, rule_arguments(name, port))
     except OSError as exc:

@@ -1,4 +1,3 @@
-import _winapi
 import io
 import json
 import os
@@ -10,6 +9,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from links import link
 from sqlalchemy import select
 from test_processes import World, until
 from test_server_create_api import Setup
@@ -65,7 +65,7 @@ def test_what_is_saved(tmp_path: Path) -> None:
     )
     outside = tmp_path / "outside"
     _tree(outside, {"secret.txt": b"secret"})
-    _winapi.CreateJunction(str(outside), str(server / "junction"))
+    link(outside, server / "junction")
 
     names = [file.name for file in source_files(server)]
 

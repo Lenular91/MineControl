@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { onLinux } from "./linux";
+
 // The backend is mocked: the server's port on the box (ADR 0032).
 const ID = "8".repeat(32);
 
@@ -192,6 +194,17 @@ test("firewall button on this PC", async ({ page }) => {
 test("firewall button hidden from remote access", async ({ page }) => {
   await mockBackend(page, { friends: [OPEN], remote: true });
   await page.goto(`/servers/${ID}`);
+
+  await expect(card(page).getByText("86.1.2.3", { exact: true })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Autoriser dans le pare-feu Windows" })).toHaveCount(0);
+});
+
+test("no Windows firewall button on Linux", async ({ page }) => {
+  await onLinux(page);
+  await mockBackend(page, { friends: [OPEN] });
+  const system = page.waitForResponse("**/api/v1/system");
+  await page.goto(`/servers/${ID}`);
+  await system;
 
   await expect(card(page).getByText("86.1.2.3", { exact: true })).toBeVisible();
   await expect(card(page).getByRole("button", { name: "Autoriser dans le pare-feu Windows" })).toHaveCount(0);

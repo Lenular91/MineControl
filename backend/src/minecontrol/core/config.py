@@ -2,7 +2,8 @@
 
 | Variable                      | Default                      |
 |-------------------------------|------------------------------|
-| MINECONTROL_DATA_DIR          | %LOCALAPPDATA%\\MineControl  |
+| MINECONTROL_DATA_DIR          | %LOCALAPPDATA%\\MineControl, |
+|                               | ~/.local/share/MineControl   |
 | MINECONTROL_PORT              | 8000                         |
 | MINECONTROL_DEV_FRONTEND_PORT | 5173 (Vite dev server)       |
 | MINECONTROL_FRONTEND_DIR      | <repository>\\frontend\\dist |
@@ -12,11 +13,13 @@ only ever listens on 127.0.0.1. Both ports feed the browser Origin allowlist.
 """
 
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Self
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from minecontrol.core.system import WINDOWS
 
 APP_DIR_NAME = "MineControl"
 DEFAULT_PORT = 8000
@@ -26,10 +29,14 @@ REPOSITORY_DIR = Path(__file__).resolve().parents[4]
 
 
 def default_data_dir() -> Path:
-    """``%LOCALAPPDATA%\\MineControl``: per-user, not roamed, outside OneDrive."""
+    """``%LOCALAPPDATA%\\MineControl``: per-user, not roamed, outside OneDrive;
+    on Linux, the user's own data folder."""
+    if not WINDOWS:
+        base = os.environ.get("XDG_DATA_HOME")
+        return (Path(base) if base else Path.home() / ".local" / "share") / APP_DIR_NAME
     local_app_data = os.environ.get("LOCALAPPDATA")
-    base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
-    return base / APP_DIR_NAME
+    folder = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    return folder / APP_DIR_NAME
 
 
 class Settings(BaseSettings):
@@ -56,8 +63,8 @@ class Settings(BaseSettings):
             # this also rejects device paths such as \\?\ and \\.\
             raise ValueError("network (UNC) and device paths are not supported")
         expanded = value.expanduser()
-        if not expanded.is_absolute() or not PureWindowsPath(expanded).drive:
-            raise ValueError(r"must be an absolute path with a drive, e.g. D:\MineControlData")
+        if not expanded.is_absolute():  # on Windows, that includes a drive
+            raise ValueError(r"must be an absolute path, e.g. D:\MineControlData")
         return expanded.resolve()
 
     @model_validator(mode="after")

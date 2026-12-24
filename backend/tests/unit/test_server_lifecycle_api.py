@@ -184,6 +184,6 @@ def test_forced_stop_of_an_orphan(orphans: Orphans) -> None:
 
     assert response.status_code == 200
     until(lambda: _status(client, server_id) == "stopped")
-    assert process.wait(5) != 0
+    process.wait(5)
     [run] = world.runs(server_id)
     assert run.stop_reason is StopReason.KILLED

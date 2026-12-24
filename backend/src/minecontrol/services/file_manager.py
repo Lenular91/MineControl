@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from minecontrol.core.paths import DataLayout, UnsafePathError, validate_component
+from minecontrol.core.system import WINDOWS
 from minecontrol.db.models import EventLevel, InstallState, Server
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.downloads import rename_with_retry
@@ -119,7 +120,7 @@ def _remove_tree(path: Path) -> None:
         children = list(items)
     for child in children:
         entry = Path(child.path)
-        if child.is_junction() or (child.is_symlink() and child.is_dir()):
+        if child.is_junction() or (WINDOWS and child.is_symlink() and child.is_dir()):
             entry.rmdir()  # the link only, not what it points to
         elif child.is_symlink():
             entry.unlink()

@@ -114,6 +114,17 @@ test("export shows progress then offers the download", async ({ page }) => {
   await expect(download).toHaveAttribute("href", `/api/v1/servers/${ID}/export/file`);
 });
 
+test("the export panel hides the banner behind its text", async ({ page }) => {
+  await serverPage(page);
+  await page.route(`**/api/v1/servers/${ID}/export`, (route) => route.fulfill({ json: null }));
+  await page.goto(`/servers/${ID}`);
+  await page.getByRole("button", { name: "Exporter" }).click();
+  const panel = page.getByRole("group", { name: "Exporter ce serveur" });
+  await expect(panel).toBeVisible();
+  const background = await panel.evaluate((node) => getComputedStyle(node.parentElement ?? node).backgroundColor);
+  expect(background).not.toBe("rgba(0, 0, 0, 0)");
+});
+
 test("map export never offers the private transfer link for a shared map", async ({ page }) => {
   await serverPage(page);
   const map = exportJob("done", { world_only: true, file_name: "Carte.zip" });

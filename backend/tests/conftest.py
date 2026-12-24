@@ -1,4 +1,5 @@
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -12,6 +13,10 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.main import create_app
 
+# The window, the icon near the clock and the installer only exist on Windows.
+if sys.platform != "win32":
+    collect_ignore_glob = ["unit/test_desktop_*.py", "unit/test_build_installer.py"]
+
 # Requests must carry a loopback Host header: the API rejects any other host.
 BASE_URL = "http://127.0.0.1:8000"
 
@@ -24,6 +29,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Pat
             monkeypatch.delenv(name)
     local_app_data = tmp_path / "LocalAppData"
     monkeypatch.setenv("LOCALAPPDATA", str(local_app_data))
+    monkeypatch.setenv("XDG_DATA_HOME", str(local_app_data))  # its name on Linux
     # Do not serve the repository's real frontend build (its catch-all route
     # would shadow routes that tests add after create_app()).
     monkeypatch.setenv("MINECONTROL_FRONTEND_DIR", str(tmp_path / "no-frontend-build"))

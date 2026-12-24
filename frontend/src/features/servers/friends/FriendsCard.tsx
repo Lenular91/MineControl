@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client";
 import {
   useAllowFirewall,
   useFriends,
+  useOsName,
   useRemoteSession,
   useSetFriends,
   type Friends,
@@ -111,6 +112,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
   const setFriends = useSetFriends(server.id);
   const firewall = useAllowFirewall(server.id);
   const session = useRemoteSession();
+  const windows = useOsName() === "Windows";
   // What the user just ticked, shown at once (a controlled box would flick back meanwhile).
   const [confirmPublic, setConfirmPublic] = useState(false);
   const [ticked, setTicked] = useState<boolean | null>(null);
@@ -202,7 +204,7 @@ export function FriendsCard({ server }: { server: ServerItem }) {
                 rejoindre le serveur. Cet accord reste valable aux prochains démarrages jusqu’à la fermeture du port.
               </ConfirmDialog>
             )}
-            {friends.data.open_to_friends && local && (
+            {friends.data.open_to_friends && local && windows && (
               <div className="space-y-2">
                 <Button
                   type="button"

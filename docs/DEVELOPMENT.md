@@ -93,6 +93,20 @@ npm run test:e2e
 
 ## Tâches courantes
 
+### Tester sous Linux (ADR 0065)
+
+La CI ne tourne que sous Windows. Après un changement qui touche aux processus, aux
+fichiers ou à Java, lancer la suite dans un conteneur Debian :
+
+```sh
+git ls-files -co --exclude-standard | tar cf - -T - > src.tar
+# image python:3.12-slim-trixie + uv, src.tar extrait, utilisateur ordinaire, puis dans backend/ :
+uv sync --frozen
+.venv/bin/pytest --ignore-glob='*test_desktop_*' --ignore=tests/unit/test_build_installer.py
+```
+
+Le paquet se fabrique avec `scripts\build-linux.cmd` (dans `dist/`).
+
 ### Modifier l'API
 
 1. Écrire le schéma dans `backend/src/minecontrol/schemas/`, la logique dans

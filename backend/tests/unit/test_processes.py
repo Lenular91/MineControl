@@ -12,6 +12,7 @@ from test_neoforge_install import VERSION as NEOFORGE
 from test_neoforge_install import FakeInstaller
 from test_server_create_api import Setup, _create, _events, _wait
 
+from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.db.models import Server, ServerRun, ServerSoftware, StopReason
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError, RuleViolationError
@@ -320,14 +321,19 @@ def test_neoforge_starts_from_its_argument_file(world: World) -> None:
 
     arguments = (folder / "launch.txt").read_text(encoding="utf-8").splitlines()
     assert arguments[:2] == ["-Xms1024M", "-Xmx2048M"]  # the defaults, not user_jvm_args.txt
-    assert arguments[-2:] == [f"@libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt", "nogui"]
+    assert arguments[-2:] == [
+        f"@libraries/net/neoforged/neoforge/{NEOFORGE}/{LOADER_ARGS_FILE}",
+        "nogui",
+    ]
     assert "-jar" not in arguments
     assert (folder / "eula.txt").read_text(encoding="ascii").endswith("eula=true\n")
 
 
 def test_neoforge_without_its_argument_file_is_not_installed(world: World) -> None:
     server_id = _neoforge_server(world)
-    (world.folder(server_id) / f"libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt").unlink()
+    (
+        world.folder(server_id) / f"libraries/net/neoforged/neoforge/{NEOFORGE}/{LOADER_ARGS_FILE}"
+    ).unlink()
 
     with pytest.raises(RuleViolationError) as error:
         world.manager.start(server_id)
@@ -347,7 +353,7 @@ def test_forge_starts_from_its_argument_file(world: World) -> None:
 
     arguments = (folder / "launch.txt").read_text(encoding="utf-8").splitlines()
     assert arguments[-2:] == [
-        "@libraries/net/minecraftforge/forge/26.3-66.1.9/win_args.txt",
+        f"@libraries/net/minecraftforge/forge/26.3-66.1.9/{LOADER_ARGS_FILE}",
         "nogui",
     ]
     assert "-jar" not in arguments
@@ -360,7 +366,7 @@ def test_forge_starts_from_its_argument_file(world: World) -> None:
         (
             "1.20.1",
             "47.4.28",
-            ("@libraries/net/minecraftforge/forge/1.20.1-47.4.28/win_args.txt", "nogui"),
+            (f"@libraries/net/minecraftforge/forge/1.20.1-47.4.28/{LOADER_ARGS_FILE}", "nogui"),
         ),
     ],
 )

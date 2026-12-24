@@ -1,5 +1,8 @@
 import hashlib
 import io
+import os
+import sys
+import tarfile
 import threading
 import time
 import zipfile
@@ -9,6 +12,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
+from minecontrol.core.system import JAVA_FILE
 from minecontrol.services.adoptium import JavaPackage
 from minecontrol.services.errors import (
     ConflictError,
@@ -45,7 +49,7 @@ def _zip(entries: dict[str, bytes], *, symlink: str | None = None) -> bytes:
 def _jre(root: str = "jdk-21.0.13.1+2-jre", release: str = RELEASE_21) -> bytes:
     return _zip(
         {
-            f"{root}/bin/java.exe": b"MZ",
+            f"{root}/bin/{JAVA_FILE}": b"MZ",
             f"{root}/bin/javaw.exe": b"MZ",
             f"{root}/release": release.encode(),
             f"{root}/lib/modules": b"x" * 1000,
@@ -204,12 +208,12 @@ def test_unreachable_download(store: RuntimeStore) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        _zip({"../evil.txt": b"x", "jre/bin/java.exe": b"MZ"}),
+        _zip({"../evil.txt": b"x", f"jre/bin/{JAVA_FILE}": b"MZ"}),
         _zip({"jre/bin/../../../evil.txt": b"x"}),
         _zip({"C:/Windows/evil.txt": b"x"}),
-        _zip({"jre/bin/java.exe": b"MZ"}, symlink="jre/link"),
-        _zip({"a/bin/java.exe": b"MZ", "b/release": RELEASE_21.encode()}),  # two roots
-        _zip({"jre/bin/java.exe": b"MZ"}),  # no release file
+        _zip({f"jre/bin/{JAVA_FILE}": b"MZ"}, symlink="jre/link"),
+        _zip({f"a/bin/{JAVA_FILE}": b"MZ", "b/release": RELEASE_21.encode()}),  # two roots
+        _zip({f"jre/bin/{JAVA_FILE}": b"MZ"}),  # no release file
         _jre(release='JAVA_VERSION="17.0.1"\n'),  # wrong major
         b"not a zip at all",
     ],
@@ -222,6 +226,72 @@ def test_unsafe_or_unexpected_archives(store: RuntimeStore, tmp_path: Path, body
     assert store.list() == []
     assert not (tmp_path / "evil.txt").exists()
     assert [path.name for path in store.directory.iterdir()] == [".downloads"]
+
+
+def _tar(entries: dict[str, bytes], links: dict[str, str] | None = None) -> bytes:
+    """A Linux package: files that can be run, and links."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as bundle:
+        for name, content in entries.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(content), 0o755
+            bundle.addfile(info, io.BytesIO(content))
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type, info.linkname = tarfile.SYMTYPE, target
+            bundle.addfile(info)
+    return buffer.getvalue()
+
+
+LINUX_JRE = {f"jre/bin/{JAVA_FILE}": b"ELF", "jre/release": RELEASE_21.encode()}
+LINUX_NAME = "OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+
+
+def test_a_linux_package_keeps_java_executable(store: RuntimeStore) -> None:
+    body = _tar(LINUX_JRE)
+
+    runtime = store.install(_package(body, file_name=LINUX_NAME), _client(GitHub(body)))
+
+    assert runtime.java_exe.read_bytes() == b"ELF"
+    assert os.access(runtime.java_exe, os.X_OK)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need special rights on Windows")
+def test_a_linux_package_keeps_its_own_links(store: RuntimeStore) -> None:
+    body = _tar(LINUX_JRE | {"jre/legal/base/LICENSE": b"GPL"}, {"jre/legal/L": "base/LICENSE"})
+
+    runtime = store.install(_package(body, file_name=LINUX_NAME), _client(GitHub(body)))
+
+    assert (runtime.home / "legal" / "L").read_bytes() == b"GPL"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _tar({**LINUX_JRE, "../evil.txt": b"x"}),
+        _tar({**LINUX_JRE, "/evil.txt": b"x"}),
+        _tar(LINUX_JRE, {"jre/link": "../../outside"}),
+        _tar(LINUX_JRE, {"jre/link": "/etc/passwd"}),
+        _tar({**LINUX_JRE, "other/file": b"x"}),  # two roots
+        _tar(LINUX_JRE)[:60],  # cut short
+        b"not an archive",
+    ],
+)
+def test_unsafe_linux_packages(store: RuntimeStore, tmp_path: Path, body: bytes) -> None:
+    with pytest.raises(UnavailableError) as error:
+        store.install(_package(body, file_name=LINUX_NAME), _client(GitHub(body)))
+
+    assert error.value.code == "package_invalid"
+    assert store.list() == []
+    assert not (tmp_path / "evil.txt").exists()
+
+
+def test_a_linux_bomb_is_refused(store: RuntimeStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("minecontrol.services.java_runtimes.MAX_EXTRACTED_BYTES", 5)
+    body = _tar(LINUX_JRE)
+
+    with pytest.raises(UnavailableError, match="too large"):
+        store.install(_package(body, file_name=LINUX_NAME), _client(GitHub(body)))
 
 
 def test_zip_bomb_is_refused(store: RuntimeStore, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -262,7 +332,7 @@ def test_list_ignores_damaged_and_foreign_folders(store: RuntimeStore) -> None:
     (store.directory / "random-folder").mkdir()
     (store.directory / ".staging-abc").mkdir()
     damaged = store.install(_package(body, release_name="jdk-21.0.12+7"), _client(GitHub(body)))
-    (damaged.home / "bin" / "java.exe").unlink()
+    (damaged.home / "bin" / JAVA_FILE).unlink()
 
     assert [item.id for item in store.list()] == [runtime.id]
 

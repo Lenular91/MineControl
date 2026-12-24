@@ -1,10 +1,11 @@
-import _winapi
 import stat
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from links import link
 from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.core.paths import DataLayout
@@ -250,7 +251,7 @@ def test_deleting_a_folder_never_enters_a_junction(
     outside.mkdir()
     (outside / "precious.txt").write_bytes(b"keep me")
     directory = _dir(setup, server)
-    _winapi.CreateJunction(str(outside), str(directory / "plugins" / "link"))
+    link(outside, directory / "plugins" / "link")
     (directory / "plugins" / "readonly.yml").write_bytes(b"x")
     (directory / "plugins" / "readonly.yml").chmod(stat.S_IREAD)
 
@@ -266,7 +267,7 @@ def test_a_junction_cannot_be_targeted(
 ) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
-    _winapi.CreateJunction(str(outside), str(_dir(setup, server) / "link"))
+    link(outside, _dir(setup, server) / "link")
 
     response = client.delete(_base(server), params={"path": "link", "confirm": "link"})
 
@@ -348,6 +349,7 @@ def test_nothing_changes_during_a_backup(
     assert (_dir(setup, server) / "plugins").exists()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Linux never refuses to share a file")
 def test_a_file_in_use_is_reported(
     client: TestClient, setup: Setup, server: dict[str, Any]
 ) -> None:

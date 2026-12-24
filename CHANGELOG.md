@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- MineControl runs on Linux (Debian, Ubuntu, 64-bit), for instance on a mini PC that stays
+  on. `scripts\build-linux.cmd` makes a package that holds everything; its script installs
+  MineControl as a service, started with the machine. It still listens on 127.0.0.1 only:
+  open it through SSH the first time, then through Tailscale. The guide, in French, starts
+  from an empty disk with Proxmox. See [docs/LINUX.md](docs/LINUX.md) and
+  [ADR 0065](docs/adr/0065-linux.md).
 - Minigames: The Towers, a new game true to the map of that name, fourteen games in all.
   Two bases stand over the void, and jumping into the pool at the back of the other one
   is a point; the first team with ten wins. There is no shop: take gear from the chests,
@@ -226,6 +232,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The export panel of a server is readable again: it no longer lets the banner show
+  through its text.
 - Minigames: the pagodas of The Towers can be crossed on foot. Their two lower floors
   had doors one block high, and nobody could climb a ramp to the top. Existing servers
   get it with « Mettre à jour » once stopped; the texture pack does not change.

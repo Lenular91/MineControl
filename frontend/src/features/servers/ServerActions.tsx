@@ -218,7 +218,7 @@ export function ServerActions({ server, toolbar = false }: { server: ServerItem;
 
   return (
     <div className={toolbar
-      ? "space-y-3 rounded-lg has-[>p,>form,>[role=alert]]:bg-card has-[>p,>form,>[role=alert]]:p-3"
+      ? "space-y-3 rounded-lg has-[>p,>form,>[role=group],>[role=alert]]:bg-card has-[>p,>form,>[role=group],>[role=alert]]:p-3"
       : "space-y-3"}>
       {server.status === "orphaned" && (
         <p className="flex items-start gap-2 text-sm text-warning">

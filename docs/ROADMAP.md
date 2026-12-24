@@ -392,4 +392,9 @@
   - [x] L'ancien jeu des châteaux renommé Shiro
   - [x] Règles essayées par des robots sur un vrai serveur
   - [ ] Valider l'équilibre et la durée des parties avec de vrais joueurs
+- [ ] **Phase 57 - MineControl sur Linux** (branche `feat/linux`) ([ADR 0065](adr/0065-linux.md))
+  - [x] Backend adapté, sa suite de tests passée sous Debian 13
+  - [x] Paquet Linux, script d'installation et service systemd, essayés dans un conteneur Debian 13
+  - [x] Guide de Proxmox à MineControl
+  - [ ] Installer sur le vrai mini PC, avec Proxmox, Tailscale et l'UPnP de la box
 - [ ] Plus tard : Forge avant 1.13

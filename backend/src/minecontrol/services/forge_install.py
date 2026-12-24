@@ -8,7 +8,8 @@ alone (``47.4.28``) as the server's ``loader_version``.
 What the server starts from depends on the Minecraft version:
 
 - 1.17 on: the launch arguments the installer writes, as NeoForge's
-  (``libraries/net/minecraftforge/forge/<mc>-<build>/win_args.txt``);
+  (``libraries/net/minecraftforge/forge/<mc>-<build>/win_args.txt``, or
+  ``unix_args.txt``);
 - 1.13 to 1.16.5: the jar the installer writes in the server's folder
   (``forge-<mc>-<build>.jar``), started with ``-jar``.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 
 import httpx2
 
+from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.services.downloads import DownloadProgress
 from minecontrol.services.errors import UnavailableError
 from minecontrol.services.forge import is_supported
@@ -56,7 +58,7 @@ def launch_file(minecraft_version: str, build: str) -> str:
     """What the server starts from, relative to its folder."""
     version = maven_version(minecraft_version, build)
     if uses_args_file(minecraft_version):
-        return f"{ARGS_FOLDER}{version}/win_args.txt"
+        return f"{ARGS_FOLDER}{version}/{LOADER_ARGS_FILE}"
     return f"forge-{version}.jar"
 
 

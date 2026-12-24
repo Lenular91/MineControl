@@ -1,7 +1,7 @@
 """Eclipse Temurin runtimes from the Adoptium API (ADR 0008).
 
 MineControl installs JREs (smaller than JDKs, enough to run a server) for
-Windows, in the machine's architecture. Each package comes with a SHA-256
+the machine's system and architecture. Each package comes with a SHA-256
 checksum, verified at installation.
 """
 
@@ -12,12 +12,14 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
+from minecontrol.core.system import WINDOWS
 from minecontrol.services.errors import NotFoundError, UnavailableError
 from minecontrol.services.remote import RemoteJson
 
 API_URL = "https://api.adoptium.net/v3"
 RELEASES_KEY = "adoptium-releases"
 MAX_AGE = timedelta(hours=1)
+SYSTEM = "windows" if WINDOWS else "linux"  # Adoptium's name
 _ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "arm64": "aarch64", "aarch64": "aarch64"}
 
 
@@ -35,7 +37,7 @@ class _AvailableReleases(BaseModel):
 
 
 class _Package(BaseModel):
-    name: str = Field(pattern=r"^[A-Za-z0-9._+-]+\.zip$")
+    name: str = Field(pattern=r"^[A-Za-z0-9._+-]+\.(zip|tar\.gz)$")
     link: str
     checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
     size: int = Field(gt=0)
@@ -91,8 +93,11 @@ def _parse[M: BaseModel](model: type[M], data: Any) -> M:
 
 
 class AdoptiumCatalog:
-    def __init__(self, remote: RemoteJson, architecture: str | None = None) -> None:
+    def __init__(
+        self, remote: RemoteJson, architecture: str | None = None, system: str = SYSTEM
+    ) -> None:
         self.remote = remote
+        self.system = system
         self.architecture = architecture or machine_architecture()
 
     def releases(self, *, refresh: bool = False) -> JavaReleases:
@@ -107,12 +112,12 @@ class AdoptiumCatalog:
         )
 
     def latest_jre(self, major: int) -> JavaPackage:
-        """Latest Temurin JRE (.zip) for Windows; NotFoundError if none is published."""
+        """Latest Temurin JRE for this system; NotFoundError if none is published."""
         if not 8 <= major <= 99:
             raise NotFoundError("java_not_available", "No Temurin runtime for this Java version.")
         url = (
             f"{API_URL}/assets/latest/{major}/hotspot"
-            f"?architecture={self.architecture}&image_type=jre&os=windows&vendor=eclipse"
+            f"?architecture={self.architecture}&image_type=jre&os={self.system}&vendor=eclipse"
         )
         cached = self.remote.get(f"adoptium-jre-{major}-{self.architecture}", url, max_age=MAX_AGE)
         if not isinstance(cached.data, list):
@@ -122,7 +127,7 @@ class AdoptiumCatalog:
             asset
             for asset in assets
             if asset.binary.image_type == "jre"
-            and asset.binary.os == "windows"
+            and asset.binary.os == self.system
             and asset.binary.architecture == self.architecture
             and asset.version.major == major
         ]

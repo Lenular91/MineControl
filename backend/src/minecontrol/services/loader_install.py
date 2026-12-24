@@ -36,6 +36,7 @@ from pathlib import Path
 
 import httpx2
 
+from minecontrol.core.system import ISOLATED
 from minecontrol.services.downloads import (
     DownloadCancelledError,
     DownloadProgress,
@@ -54,9 +55,6 @@ NEEDED_SPACE = 1024**3  # Mojang's jar, libraries and the patched jar: ~150 MB, 
 POLL_SECONDS = 0.5
 # Options a user may have set for every Java program: not for this one.
 IGNORED_ENVIRONMENT = frozenset({"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"})
-ISOLATED = (
-    subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-)
 _SHA512 = re.compile(r"[0-9a-f]{128}")
 
 Popen = Callable[..., subprocess.Popen[bytes]]
@@ -151,6 +149,7 @@ def run_installer(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=ISOLATED,
+            start_new_session=True,
             env=installer_environment(os.environ),
         )
     except OSError as exc:
