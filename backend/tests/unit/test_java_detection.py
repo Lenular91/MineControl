@@ -16,6 +16,9 @@ ORACLE_8 = 'JAVA_VERSION="1.8.0_513"\nJAVA_RUNTIME_VERSION="1.8.0_513-b04"\nOS_A
 TEMURIN_21 = 'IMPLEMENTOR="Eclipse Adoptium"\nJAVA_VERSION="21.0.13"\nOS_ARCH="x86_64"\n'
 
 
+DEBIAN_25 = 'IMPLEMENTOR="Debian"\nJAVA_VERSION="25.0.5.1"\nOS_ARCH="x86_64"\n'
+
+
 def _home(root: Path, name: str, release: str | None, *, java: bool = True) -> Path:
     home = root / name
     (home / "bin").mkdir(parents=True)
@@ -29,6 +32,7 @@ def _home(root: Path, name: str, release: str | None, *, java: bool = True) -> P
 def _detector(
     environ: dict[str, str], registry: list[Path] | None = None, **kwargs: object
 ) -> JavaDetector:
+    kwargs.setdefault("system_directory", None)  # not the one of the machine running the tests
     return JavaDetector(environ=environ, registry=lambda: registry or [], **kwargs)  # type: ignore[arg-type]
 
 
@@ -123,6 +127,17 @@ def test_registry_lookup_does_not_fail() -> None:
     homes = registry_homes()
 
     assert all(isinstance(home, Path) for home in homes)
+
+
+def test_java_of_the_linux_packages(tmp_path: Path) -> None:
+    home = _home(tmp_path / "jvm", "java-25-openjdk-amd64", DEBIAN_25)
+    (tmp_path / "jvm" / "openjdk-25").mkdir()  # sources, notes: not a Java
+
+    detected = _detector({}, system_directory=tmp_path / "jvm").detect()
+
+    assert [(java.home, java.major, java.vendor, java.sources) for java in detected] == [
+        (home.resolve(), 25, "Debian", frozenset({DetectionSource.SYSTEM_PACKAGES}))
+    ]
 
 
 def test_per_user_installs(tmp_path: Path) -> None:

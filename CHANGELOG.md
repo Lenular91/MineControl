@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- On Linux, servers can run on the Java of the system's packages when Adoptium is down.
+  The Java page shows the command to install it; « Utiliser » then picks it. It stays where
+  the system put it, so its updates keep coming. The Linux guide now sets up a Proxmox
+  container, and keeps the virtual machine as another way. See
+  [ADR 0066](docs/adr/0066-java-des-paquets-linux.md).
 - MineControl runs on Linux (Debian, Ubuntu, 64-bit), for instance on a mini PC that stays
   on. `scripts\build-linux.cmd` makes a package that holds everything; its script installs
   MineControl as a service, started with the machine. It still listens on 127.0.0.1 only:
@@ -232,6 +237,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- A server with a long welcome message (more than 150 characters, colours included) can be
+  exported again.
 - The export panel of a server is readable again: it no longer lets the banner show
   through its text.
 - Minigames: the pagodas of The Towers can be crossed on foot. Their two lower floors

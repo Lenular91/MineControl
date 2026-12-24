@@ -11,12 +11,17 @@ visible only once complete:
 4. rename the home into place (atomic on the same volume).
 
 Nothing downloaded is executed here.
+
+On Linux, a runtime can also be the Java of the system's packages, used where it is
+so that the system keeps it up to date (ADR 0066): its folder then holds the sheet
+alone, which names a version and never a path.
 """
 
 import json
 import logging
 import re
 import shutil
+import stat
 import tarfile
 import threading
 import uuid
@@ -27,13 +32,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 import httpx2
 
 from minecontrol.core.paths import UnsafePathError, resolve_within, validate_component
-from minecontrol.core.system import JAVA_FILE
+from minecontrol.core.system import JAVA_FILE, SYSTEM_JAVA_DIR
 from minecontrol.db.types import utc_now
-from minecontrol.services.adoptium import JavaPackage
+from minecontrol.services.adoptium import ARCHITECTURES, JavaPackage, machine_architecture
 from minecontrol.services.downloads import (
     CHUNK_SIZE,
     DownloadCancelledError,
@@ -47,7 +53,7 @@ from minecontrol.services.errors import (
     RuleViolationError,
     UnavailableError,
 )
-from minecontrol.services.java_detection import read_java_home
+from minecontrol.services.java_detection import read_java_home, system_java_homes
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +87,10 @@ ProgressCallback = Callable[[InstallPhase, int, int], None]  # phase, done, tota
 InstallCancelledError = DownloadCancelledError
 
 
+def _java(home: Path) -> Path:
+    return home / "bin" / JAVA_FILE
+
+
 @dataclass(frozen=True, slots=True)
 class ManagedRuntime:
     id: str
@@ -89,12 +99,13 @@ class ManagedRuntime:
     release_name: str
     architecture: str
     home: Path
-    sha256: str
+    sha256: str  # empty for the Java of the system, checked by its own packages
     installed_at: datetime
+    system: bool = False
 
     @property
     def java_exe(self) -> Path:
-        return self.home / "bin" / JAVA_FILE
+        return _java(self.home)
 
 
 def runtime_id(package: JavaPackage) -> str:
@@ -103,9 +114,23 @@ def runtime_id(package: JavaPackage) -> str:
     return f"temurin-{slug}-{package.architecture}"
 
 
+def system_runtime_id(major: int) -> str:
+    return f"system-java-{major}"
+
+
+def only_root_writes(path: Path) -> bool:
+    """Like everything a package installs: nobody else could have replaced it."""
+    try:
+        info = path.stat()
+    except OSError:
+        return False
+    return info.st_uid == 0 and not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
 class RuntimeStore:
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, system_directory: Path | None = SYSTEM_JAVA_DIR) -> None:
         self.directory = directory
+        self.system_directory = system_directory
 
     # ------------------------------------------------------------------ read
 
@@ -133,6 +158,8 @@ class RuntimeStore:
     def _load(self, home: Path) -> ManagedRuntime | None:
         try:
             metadata = json.loads((home / METADATA_FILE).read_text(encoding="utf-8"))
+            if metadata.get("system") is True:
+                return self._load_system(home.name, metadata)
             runtime = ManagedRuntime(
                 id=home.name,
                 major=int(metadata["major"]),
@@ -143,20 +170,65 @@ class RuntimeStore:
                 sha256=str(metadata["sha256"]),
                 installed_at=datetime.fromisoformat(metadata["installed_at"]),
             )
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
         if read_java_home(home) is None:
             return None  # damaged: java.exe or release file missing
         return runtime
 
+    def _load_system(self, name: str, metadata: dict[str, Any]) -> ManagedRuntime | None:
+        major = int(metadata["major"])
+        home = self.system_homes().get(major)
+        info = read_java_home(home) if home is not None else None
+        if home is None or info is None or name != system_runtime_id(major):
+            return None  # its package was removed
+        return ManagedRuntime(
+            id=name,
+            major=major,
+            version=info[0],  # read each time: the system updates it
+            release_name=name,
+            architecture=machine_architecture(),
+            home=home,
+            sha256="",
+            installed_at=datetime.fromisoformat(metadata["installed_at"]),
+            system=True,
+        )
+
+    def system_homes(self) -> dict[int, Path]:
+        """The Java of the system's packages servers may use, by major version."""
+        homes: dict[int, Path] = {}
+        for home in system_java_homes(self.system_directory):
+            info = read_java_home(home)
+            if info is None or ARCHITECTURES.get((info[3] or "").lower()) != machine_architecture():
+                continue
+            if all(map(only_root_writes, (home.parent, home, home / "bin", _java(home)))):
+                homes.setdefault(info[1], home)
+        return homes
+
     # ------------------------------------------------------------------ write
+
+    def use_system(self, major: int) -> ManagedRuntime:
+        """Let servers run on the Java ``major`` of the system's packages, where it is."""
+        if major not in self.system_homes():
+            raise NotFoundError(
+                "system_java_not_found", "The system's packages do not provide this Java."
+            )
+        name = system_runtime_id(major)
+        target = self._path(name)
+        if (existing := self._load(target)) is not None:
+            return existing
+        target.mkdir(parents=True, exist_ok=True)
+        sheet = {"system": True, "major": major, "installed_at": utc_now().isoformat()}
+        (target / METADATA_FILE).write_text(json.dumps(sheet, indent=2), encoding="utf-8")
+        logger.info("Using the Java %s of the system", major)
+        return self.get(name)
 
     def remove(self, runtime_id: str) -> None:
         """Move the runtime out of sight first, so a failure never leaves half of it."""
         runtime = self.get(runtime_id)
         trash = self.directory / f".trash-{uuid.uuid4().hex}"
         try:
-            rename_with_retry(runtime.home, trash)
+            rename_with_retry(self._path(runtime.id), trash)  # never the home of a system Java
         except PermissionError as exc:
             raise ConflictError(
                 "runtime_in_use", "This Java runtime is in use: stop the servers using it."

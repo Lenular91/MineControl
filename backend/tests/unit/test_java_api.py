@@ -93,6 +93,7 @@ def test_overview_before_any_install(client: TestClient, setup: Setup) -> None:
             "vendor": None,
             "architecture": "amd64",
             "sources": ["program_files", "registry"],
+            "usable": False,
         }
     ]
     assert body["installs"] == []

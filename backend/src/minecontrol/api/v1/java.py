@@ -26,6 +26,7 @@ from minecontrol.schemas.java import (
     InstallRequest,
     JavaOverview,
     ManagedRuntimeResponse,
+    SystemJavaRequest,
 )
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.errors import RuleViolationError, ServiceError, UnavailableError
@@ -51,10 +52,11 @@ def _runtime(runtime: ManagedRuntime) -> ManagedRuntimeResponse:
         architecture=runtime.architecture,
         path=str(runtime.home),
         installed_at=runtime.installed_at,
+        system=runtime.system,
     )
 
 
-def _detected(java: DetectedJava) -> DetectedJavaResponse:
+def _detected(java: DetectedJava, usable: bool) -> DetectedJavaResponse:
     return DetectedJavaResponse(
         path=str(java.home),
         version=java.version,
@@ -62,6 +64,7 @@ def _detected(java: DetectedJava) -> DetectedJavaResponse:
         vendor=java.vendor,
         architecture=java.architecture,
         sources=sorted(java.sources),
+        usable=usable,
     )
 
 
@@ -79,14 +82,23 @@ def _job(job: InstallJob) -> InstallJobResponse:
     )
 
 
+def _check_lts(major: int, selector: JavaSelector) -> None:
+    if major not in selector.lts_releases():
+        raise RuleViolationError(
+            "java_not_lts", "MineControl only installs long-term support (LTS) Java versions."
+        )
+
+
 @router.get("", summary="Installed, available and detected Java runtimes")
 def java_overview(
     store: Annotated[RuntimeStore, Depends(get_runtime_store)],
     adoptium: Annotated[AdoptiumCatalog, Depends(get_adoptium)],
     installer: Annotated[JavaInstaller, Depends(get_java_installer)],
+    selector: Annotated[JavaSelector, Depends(get_java_selector)],
 ) -> JavaOverview:
     runtimes = store.list()
-    installed_majors = {runtime.major for runtime in runtimes}
+    # A Temurin can still replace the Java of the system.
+    installed_majors = {runtime.major for runtime in runtimes if not runtime.system}
     try:
         lts = adoptium.releases().lts
         adoptium_available = True
@@ -108,12 +120,17 @@ def java_overview(
             )
         )
 
-    detected = JavaDetector(excluded=[store.directory]).detect()
+    detected = JavaDetector(
+        excluded=[store.directory, *(runtime.home for runtime in runtimes if runtime.system)],
+        system_directory=store.system_directory,
+    ).detect()
+    supported = selector.lts_releases()
+    usable = {home for major, home in store.system_homes().items() if major in supported}
     return JavaOverview(
         runtimes=[_runtime(runtime) for runtime in runtimes],
         available=available,
         adoptium_available=adoptium_available,
-        detected=[_detected(java) for java in detected],
+        detected=[_detected(java, java.home in usable) for java in detected],
         installs=[_job(job) for job in installer.list()],
     )
 
@@ -129,11 +146,34 @@ def start_install(
     installer: Annotated[JavaInstaller, Depends(get_java_installer)],
     selector: Annotated[JavaSelector, Depends(get_java_selector)],
 ) -> InstallJobResponse:
-    if request.major not in selector.lts_releases():
-        raise RuleViolationError(
-            "java_not_lts", "MineControl only installs long-term support (LTS) Java versions."
-        )
+    _check_lts(request.major, selector)
     return _job(installer.start(request.major))
+
+
+@router.post(
+    "/system",
+    status_code=status.HTTP_201_CREATED,
+    summary="Let servers use the Java of the Linux packages (ADR 0066)",
+    responses={
+        404: {"model": ErrorResponse, "description": "system_java_not_found"},
+        422: {"model": ErrorResponse, "description": "java_not_lts"},
+    },
+)
+def use_system_java(
+    request: SystemJavaRequest,
+    store: Annotated[RuntimeStore, Depends(get_runtime_store)],
+    selector: Annotated[JavaSelector, Depends(get_java_selector)],
+    session: Annotated[Session, Depends(get_session)],
+) -> ManagedRuntimeResponse:
+    _check_lts(request.major, selector)
+    runtime = store.use_system(request.major)
+    EventService(session).record(
+        EventLevel.INFO,
+        "java.installed",
+        f"Java {runtime.major} de Linux utilisé par les serveurs ({runtime.version})",
+    )
+    session.commit()
+    return _runtime(runtime)
 
 
 @router.get(

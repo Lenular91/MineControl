@@ -152,7 +152,8 @@ start.cmd                    lancement utilisateur
 | `POST /api/v1/servers/{id}/fk/prepare`, `/bases/{team}/go`, `/game/{action}`, `/replay` | envoie la configuration au plugin (étapes rendues) ; téléporte le maître du jeu et lui envoie le lien de la base ; `start` (après la sauvegarde « Avant la partie »), `pause`, `resume`, `stop` ; restaure la sauvegarde, serveur arrêté et nom confirmé |
 | `GET`, `PUT`, `DELETE /api/v1/servers/{id}/icon` | icône `server-icon.png` : `PUT` reçoit une image brute (5 Mo au plus) refaite en PNG 64 × 64, `icon_version` dans la réponse du serveur ([ADR 0040](adr/0040-identite-du-serveur.md)) |
 | `GET /api/v1/catalog/performance` | mods de performance qu'aurait un serveur optimisé (`software`, `minecraft_version`) : loader utilisé, disponibilité de chaque mod, `reachable` ([ADR 0038](adr/0038-serveur-optimise.md)) |
-| `GET /api/v1/java` | Java installés par MineControl, LTS installables, Java détectés sur la machine, installations récentes |
+| `POST /api/v1/java/system` | utiliser le Java des paquets Linux, par sa version (ADR 0066) |
+| `GET /api/v1/java` | Java des serveurs, LTS installables, Java détectés sur la machine, installations récentes |
 | `POST /api/v1/java/installs` | installe en arrière-plan le JRE Temurin d'une LTS (202 ; 422 `java_not_lts`) |
 | `GET`, `DELETE /api/v1/java/installs/{id}` | progression d'une installation ; annulation |
 | `DELETE /api/v1/java/runtimes/{id}?confirm={id}` | supprime un Java géré (204 ; 422 `confirmation_mismatch`, 409 `runtime_in_use`) |
@@ -368,7 +369,7 @@ MineControl/
   cache/shares/               mods préparés pour les joueurs, gardés 24 h (vidé au démarrage)
   cache/imports/              sauvegardes d'un import vérifiées, avant leur serveur (vidé au démarrage)
   cache/installers/           installateur NeoForge ou Forge, le temps de son exécution
-  runtimes/<id>/              Java Temurin installés par MineControl
+  runtimes/<id>/              Java Temurin installés par MineControl, ou fiche d'un Java de Linux
   backups/<id>/<backup>.zip   sauvegardes d'un serveur (supprimées avec lui)
   modpacks/<id>.mrpack        modpack d'un serveur, donné aux joueurs (supprimé avec lui)
   logs/

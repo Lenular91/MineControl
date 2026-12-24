@@ -2337,6 +2337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/java/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let servers use the Java of the Linux packages (ADR 0066) */
+        post: operations["use_system_java_api_v1_java_system_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/java/installs/{job_id}": {
         parameters: {
             query?: never;
@@ -3076,7 +3093,7 @@ export interface components {
         };
         /**
          * DetectedJavaResponse
-         * @description A Java found on the machine: shown for information, never used.
+         * @description A Java found on the machine: never used unless the user chooses a usable one.
          */
         DetectedJavaResponse: {
             /** Path */
@@ -3094,12 +3111,17 @@ export interface components {
             architecture: string | null;
             /** Sources */
             sources: components["schemas"]["DetectionSource"][];
+            /**
+             * Usable
+             * @description Installed by the Linux packages: servers may use it
+             */
+            usable: boolean;
         };
         /**
          * DetectionSource
          * @enum {string}
          */
-        DetectionSource: "java_home" | "path" | "registry" | "program_files";
+        DetectionSource: "java_home" | "path" | "registry" | "program_files" | "system_packages";
         /** DiagnosticsResponse */
         DiagnosticsResponse: {
             /** Server Id */
@@ -4160,7 +4182,7 @@ export interface components {
         };
         /**
          * ManagedRuntimeResponse
-         * @description A Java runtime installed by MineControl (the only ones servers use).
+         * @description A Java runtime servers use: installed by MineControl, or chosen from the system.
          */
         ManagedRuntimeResponse: {
             /**
@@ -4184,6 +4206,11 @@ export interface components {
              * Format: date-time
              */
             installed_at: string;
+            /**
+             * System
+             * @description Java of the Linux packages, updated by the system
+             */
+            system: boolean;
         };
         /** MemoryInfo */
         MemoryInfo: {
@@ -6053,6 +6080,17 @@ export interface components {
             /** Assigned */
             assigned: components["schemas"]["BaseSite"][];
             proposed: components["schemas"]["Arena"] | null;
+        };
+        /**
+         * SystemJavaRequest
+         * @description The version alone: MineControl finds the folder itself.
+         */
+        SystemJavaRequest: {
+            /**
+             * Major
+             * @example 25
+             */
+            major: number;
         };
         /** SystemResponse */
         SystemResponse: {
@@ -17439,6 +17477,75 @@ export interface operations {
             };
             /** @description Origin not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description java_not_lts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    use_system_java_api_v1_java_system_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemJavaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedRuntimeResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description system_java_not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -117,6 +117,7 @@ export const DETECTION_SOURCE_LABELS: Record<Schemas["DetectionSource"], string>
   path: "PATH",
   registry: "Registre Windows",
   program_files: "Dossier d'installation",
+  system_packages: "Paquets Linux",
 };
 
 export const SERVER_STATUS_LABELS: Record<Schemas["ServerStatus"], string> = {

@@ -7,8 +7,10 @@ allumé pour héberger les serveurs, avec Proxmox et un câble réseau.
 
 ## Décision
 
-- **Une machine virtuelle Debian 13**, plutôt qu'un conteneur LXC : Tailscale y marche sans réglage du
-  nœud, et l'isolation est complète. Tout Linux x86_64 avec systemd et une glibc 2.28 convient aussi.
+- **Un conteneur LXC Debian 13 non privilégié**. Le premier choix était une machine virtuelle, pour son
+  isolation complète et Tailscale sans réglage. Les deux ont été installés sur le vrai mini PC : le
+  conteneur démarre plus vite et ne réserve pas sa mémoire. Le guide garde les deux chemins.
+  Tout Linux x86_64 avec systemd et une glibc 2.28 convient aussi.
 - **Même code partout.** Les différences tiennent dans `core/system.py` et quelques branches : archives
   Java `.tar.gz`, `unix_args.txt` de Forge et NeoForge, liens symboliques, données dans
   `~/.local/share/MineControl`. Le pare-feu et la fenêtre d'application restent propres à Windows.
