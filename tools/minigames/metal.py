@@ -253,15 +253,14 @@ def bar(h, i, teams, events, target):
 
 
 def keepers(g, h, teams, posts):
-    """The shopkeepers of each base. posts: (key of the base, window, name, what they sell, what they hold)."""
+    """The shopkeepers of each base. posts: (key of the base, window, name, what they sell, their clothes, what
+    they wear on the head, what they hold)."""
     out = []
     for t, b in zip(teams, g["bases"]):
-        for key, page, name, sells, hand in posts:
+        for key, page, name, sells, who, hat, hand in posts:
             x, y, z, yaw = b[key]
-            wear = {"chest": "chestplate", "legs": "leggings", "feet": "boots"}
-            wear = {part: f"leather_{piece}" for part, piece in wear.items()} | {"mainhand": hand}
             out += [
-                h.npc(x + 0.5, y, z + 0.5, yaw, name, sells, t.rgb, wear),
+                h.npc(x + 0.5, y, z + 0.5, yaw, name, sells, f"{who}_{t.key}", hat, hand),
                 f"summon interaction {x + 0.5} {y} {z + 0.5} "
                 f"{{Tags:[mj_deco,mj_marchand,mj_{g['id']}_{page}],width:1.6f,height:2.3f,response:1b}}",
             ]

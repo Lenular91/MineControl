@@ -220,6 +220,7 @@ GAMES = [
         hexa="#d59bff",
         game="hide",  # our own rules (hide.py) in a village (village.py); alone, a visit
         least=1,
+        players=2,
         minutes=12,  # a visit alone, then a whole game: each stops by itself after five and a half
         x=-700,
         half=70,
@@ -387,6 +388,9 @@ GAMES = [
         hexa="#ff8fa8",
         game="bedwars",  # our own rules (bedwars.py, duels.py, boutique.py) over an archipelago (iles.py)
         least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=2,  # games at the same time
         minutes=90,  # a safety only: a training, then a game of twenty minutes
         x=-1900,
         half=110,
@@ -398,10 +402,10 @@ GAMES = [
         shovel=False,
         rock=[("deepslate", 1.0)],
         rules=[
-            "Jusqu'à quatre équipes, une île et un lit chacune. Casse les lits des autres !",
+            "Quatre équipes, une île et un lit chacune. Casse les lits des autres !",
             "Tant que ton lit tient, tu reviens. Sans lui, la prochaine mort est la dernière.",
             "Achète blocs, armes et pièges avec le fer, l'or, les diamants et les émeraudes.",
-            "Seul ou en coop, casse les trois autres lits contre la montre.",
+            "Seul contre tous, ou à 2, 3 ou 4 par équipe.",
         ],
     ),
     dict(
@@ -413,6 +417,9 @@ GAMES = [
         hexa="#ffa45c",
         game="rush",  # our own rules (rush.py, duels.py, boutique.py) over two shrines on the water (rivages.py)
         least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
         minutes=90,  # a safety only: a training, then a game of fourteen minutes
         x=-2300,
         half=108,
@@ -427,7 +434,7 @@ GAMES = [
             "Deux équipes face à face, un lit chacune. Construis, fais tout sauter, casse le lit adverse !",
             "Le bronze et le fer tombent à ta forge, l'or sous le grand torii du milieu.",
             "Tant que ton lit tient, tu reviens. Sans lui, la prochaine mort est la dernière.",
-            "Seul ou en coop, casse le lit d'en face contre la montre.",
+            "Du 1v1 au 4v4.",
         ],
     ),
     dict(
@@ -439,6 +446,9 @@ GAMES = [
         hexa="#d8e06a",
         game="tours",  # our own rules (tours.py, duels.py, boutique.py) between two castles (donjons.py)
         least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
         minutes=90,  # a safety only: a training, then a game of twenty minutes
         x=2300,
         half=108,
@@ -453,7 +463,7 @@ GAMES = [
             "Deux châteaux face à face : monte en haut de la tour adverse et plonge dans son bassin !",
             "Chaque plongeon vaut un point, la première équipe à 10 gagne. Mourir ne coûte que ton équipement.",
             "Fer et or à ta forge, or sur le pont, diamants sur les îlots de la rivière.",
-            "Seul ou en coop, fais trois plongeons contre la montre.",
+            "Du 1v1 au 4v4.",
         ],
     ),
     dict(
@@ -465,6 +475,10 @@ GAMES = [
         hexa="#9fa8ff",
         game="hikabrain",  # our own rules (hikabrain.py, duels.py) over the clouds (passerelle.py)
         least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3),  # players in a team
+        rooms=5,  # games at the same time
+        crowd=2,  # the most in a team when an evening shares everybody out: the bridge is narrow
         minutes=90,  # a safety only: a training, then a game of twelve minutes
         x=2700,
         half=62,
@@ -478,7 +492,17 @@ GAMES = [
         rules=[
             "Deux équipes, un pont de grès : touche le lit adverse pour marquer.",
             "Bloque, casse, pousse les autres dans le vide. Première équipe à 5 points !",
-            "Seul ou en coop, touche le lit d'en face contre la montre.",
+            "Du 1v1 au 3v3.",
         ],
     ),
 ]
+
+# The duels are played in several rooms at once: the first one is the game itself, the others its copies
+ROOMS = [
+    dict(g, id=f"{g['id']}_s{k}", of=g["id"], arena=f"{g['arena']}{k}", x=0)
+    for g in GAMES
+    for k in range(2, g.get("rooms", 1) + 1)
+]
+for k, room in enumerate(ROOMS):
+    room["x"] = 3100 + 400 * k
+ALL = GAMES + ROOMS  # in the order of the numbers the console prints

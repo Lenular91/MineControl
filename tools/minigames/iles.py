@@ -161,7 +161,8 @@ def stall(B, x, z, sign):
         B[x + s, Y + 1, z] = "spruce_trapdoor[facing=%s,half=top,open=false]" % ("east" if s < 0 else "west")
     B[x + 1, Y + 1, back] = "fletching_table" if sign < 0 else "chiseled_copper"
     B[x - 1, Y + 1, back] = "hay_block" if sign < 0 else "chiseled_polished_blackstone"
-    B[x, Y + 3, back] = "lantern[hanging=true]"
+    for s in (-1, 1):  # on both sides of the head: over it, they would hide the name
+        B[x + s, Y + 2, back] = "lantern"
 
 
 def garden(B, T, s, plants, share, keep=()):

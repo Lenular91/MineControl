@@ -199,7 +199,10 @@ def decor(g, h):
     """What stands on the map besides its blocks: the shopkeepers, and signs over the gold, diamonds and wells."""
     out = [
         *keepers(
-            g, h, TEAMS[:2], (("shop", "boutique", "Marchand", "Blocs, armes et outils", "iron_ingot"),)
+            g,
+            h,
+            TEAMS[:2],
+            (("shop", "boutique", "Marchand", "Blocs, armes et outils", "marchand", "kasa", "iron_ingot"),),
         ),
         *signs(g, h, "or", g["gold"], "gold_block"),
         *signs(g, h, "diamant", g["diamonds"], "diamond_block"),

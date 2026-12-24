@@ -426,8 +426,8 @@ def decor(g, h):
             h,
             TEAMS,
             (
-                ("shop", "boutique", "Marchand", "Blocs, armes et outils", "emerald"),
-                ("smith", "ameliorations", "Forgeron", "Améliorations d'équipe", "diamond"),
+                ("shop", "boutique", "Marchand", "Blocs, armes et outils", "marchand", "kasa", "emerald"),
+                ("smith", "ameliorations", "Forgeron", "Améliorations d'équipe", "forgeron", None, "marteau"),
             ),
         ),
         *signs(g, h, "diamant", g["diamonds"], "diamond_block"),

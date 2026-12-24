@@ -193,7 +193,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.fk_items = Catalog()
     # An evening on a minigames server: next game, players, scores (ADR 0054).
-    minigames_tracker = MinigamesTracker([game.id for game in minigames_bundle().games])
+    minigames = minigames_bundle()
+    minigames_tracker = MinigamesTracker([game.id for game in minigames.games], minigames.rooms)
     app.state.minigames_evening = MinigamesEvening(
         database,
         layout,

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 DIM = "minijeux:arenes"
 ROSE, GREY, YELLOW, GREEN, RED, BLUE = "#ff9ecf", "gray", "#ffd65c", "#9be37a", "#ff7a7a", "#7fb2ff"
+PINK_LINK = "#ffb9d1"
 
 # key, name, colour of the texts, colour of the names above the heads, colour of the blocks, armour
 TEAMS = tuple(
@@ -414,6 +415,8 @@ class Duel:
         """wait: seconds before coming back, 0 at once; final: no way back once the bed is gone."""
         self.g, self.kit, self.wait, self.final = g, kit, wait, final
         self.i = i = g["id"]
+        self.base = g.get("of", i)  # the game this room belongs to: its windows are shared
+        self.most = max(g["modes"])  # in a team
         self.NS, self.SC, self.SNBT, self.bar = kit.NS, kit.SC, kit.SNBT, kit.bar
         self.teams = TEAMS[: len(g["bases"])]
         self.here = f"@a[tag=mj_{i}]"  # those who watch too
@@ -476,7 +479,7 @@ class Duel:
 
     # ------------------------------------------------------------------ the waiting room
     def waiting_room(self):
-        F, n, call, i = self.F, self.n, self.call, self.i
+        F, n, call = self.F, self.n, self.call
         card = lambda model, col, team: horn(
             model,
             "Choisir mon équipe",
@@ -523,7 +526,8 @@ class Duel:
         )
         F(
             "equipes_ouvre",
-            f"$zmenu open mj_equipe_{i} @s false " + " ".join(self.each(lambda t: f"c{t.n}:$(c{t.n})")),
+            f"$zmenu open mj_equipe_{self.base} @s false "
+            + " ".join(self.each(lambda t: f"c{t.n}:$(c{t.n})")),
         )
         told = lambda *parts: self.tell(f"@a[{self.inside}]", self.me, *parts)
         F(
@@ -571,7 +575,7 @@ class Duel:
     # ------------------------------------------------------------------ start
     def draw(self):
         F, n, call, i, T = self.F, self.n, self.call, self.i, len(self.teams)
-        keep = ("t", "seul", "e", "id", *(f"{k}_{t.n}" for t in self.teams for k in ("en", "nb", "seuls")))
+        keep = ("t", "seul", "e", *(f"{k}_{t.n}" for t in self.teams for k in ("en", "nb", "seuls")))
         F(
             "pret",  # the arena calls it when the countdown starts
             *[f"scoreboard players set {n(k)} 0" for k in keep],
@@ -584,6 +588,7 @@ class Duel:
             f"scoreboard players set {n('retard')} 0",
             f"execute if score {n('sale')} matches 1 run scoreboard players set {n('retard')} 1",
             call("pret"),
+            f"execute unless score {n('mode')} matches 1.. run {call(f'mode_{self.most}')}",
             # a training left its blocks: time to clean before the draw
             f"execute if score {n('retard')} matches 1 run scoreboard players set {n('t')} -40",
             *[
@@ -601,25 +606,28 @@ class Duel:
             f"execute store result score #n mj_n if entity {self.playing}",
             f"execute if score #n mj_n matches 1 run scoreboard players set {n('seul')} 1",
             f"execute as {self.playing} unless score @s mj_eq matches 1..{T} run scoreboard players set @s mj_eq 0",
-            # all the friends in the same team: they take up the challenge together
+            # friends who chose the same team, and nobody else yet: they train together
             *[
                 line
                 for t in self.teams
                 for line in (
                     f"execute store result score #c{t.n} mj_n if entity {count(t)}",
-                    f"execute if score #c{t.n} mj_n = #n mj_n run scoreboard players set {n('seul')} 1",
+                    f"execute if score {n('libre')} matches 0 if score #n mj_n <= {n('mode')} if score #c{t.n} mj_n = #n mj_n run scoreboard players set {n('seul')} 1",
                 )
             ],
-            # else a team never takes more than half of the players
-            "scoreboard players operation #cap mj_n = #n mj_n",
-            f"execute {self.game} run scoreboard players add #cap mj_n 1",
-            f"execute {self.game} run scoreboard players operation #cap mj_n /= #2 mj_n",
-            *self.each(lambda t: f"execute if score #c{t.n} mj_n > #cap mj_n run {call(f'excede_{t.n}')}"),
-            # its size: as few as possible, but as many as the friends who chose the same one
+            # the size of a team: the one they came for, or more if there are too many of them
             "scoreboard players operation #s mj_n = #n mj_n",
             f"scoreboard players add #s mj_n {T - 1}",
             f"scoreboard players operation #s mj_n /= #{T} mj_n",
+            f"scoreboard players operation #s mj_n > {n('mode')}",
+            # a team never takes more than half of the players, nor more than that size but in an evening
+            "scoreboard players operation #cap mj_n = #n mj_n",
+            f"execute {self.game} run scoreboard players add #cap mj_n 1",
+            f"execute {self.game} run scoreboard players operation #cap mj_n /= #2 mj_n",
+            f"execute if score {n('libre')} matches 0 run scoreboard players operation #cap mj_n < #s mj_n",
+            *self.each(lambda t: f"execute if score #c{t.n} mj_n > #cap mj_n run {call(f'excede_{t.n}')}"),
             *self.each(lambda t: f"scoreboard players operation #s mj_n > #c{t.n} mj_n"),
+            f"scoreboard players operation {n('taille')} = #s mj_n",
             "scoreboard players operation #k mj_n = #n mj_n",  # how many teams that makes
             "scoreboard players operation #k mj_n += #s mj_n",
             "scoreboard players remove #k mj_n 1",
@@ -642,7 +650,7 @@ class Duel:
             f"execute as {self.playing} at @s run {call('entre')}",
             f"scoreboard players set {n('e')} 1",
             f"execute {self.alone} if score #n mj_n matches 1 run "
-            + self.tell(self.here, self.text("La partie commence dès qu'un ami arrive.")),
+            + self.tell(self.here, self.text("La partie commence dès qu'un autre joueur arrive.")),
         )
         for t in self.teams:
             F(
@@ -712,15 +720,8 @@ class Duel:
             "arrive",  # somebody enters while the game is on
             f"execute if score {n('t')} matches ..4 run return run tag @s add mj_vivant_{i}",
             f"execute if score @s mj_pv_no = {n('no')} run return run {call('revenu')}",
-            f"execute store result score #a mj_n if entity {self.P}",
-            f"execute {self.alone} if score {n('p')} matches 2 if score #a mj_n matches ..1 run return run {call('rejoint')}",
+            f"execute {self.alone} if score {n('p')} matches 2 run return run {call('rejoint')}",
             "scoreboard players set @s mj_eq 0",
-            *self.each(  # several friends against the clock: one more
-                lambda t: (
-                    f"execute {self.alone} if score {n(f'en_{t.n}')} matches 1 run scoreboard players set @s mj_eq {t.n}"
-                )
-            ),
-            f"execute {self.alone} if score @s mj_eq matches 1.. at @s run return run {call('renfort')}",
             call("tard"),  # the rules say which team still takes somebody
             f"execute if score @s mj_eq matches 1.. at @s run return run {call('renfort')}",
             "tag @s add mj_pv_regarde",
@@ -754,7 +755,10 @@ class Duel:
             "gamemode adventure @s",
             "clear @s",
             "effect clear @s",
-            "scoreboard players set @s mj_eq 0",
+            "tag @s add mj_pv_salle",  # friends keep the team they chose
+            "scoreboard players set @s mj_eq_v 0",
+            "scoreboard players set @s mj_tir 0",
+            "scoreboard players enable @s mj_eq_v",
             f"execute in {DIM} run tp @s {wx + 0.5} {wy} {wz + 0.5}",
         )
         F(
@@ -787,6 +791,7 @@ class Duel:
                 for t in self.teams
                 for line in (
                     f"execute store result score #c{t.n} mj_n if entity {self.of(t)}",
+                    f"execute if score #c{t.n} mj_n >= {n('taille')} run scoreboard players set #o{t.n} mj_n 0",
                     f"execute if score #o{t.n} mj_n matches 1 run scoreboard players operation #a mj_n < #c{t.n} mj_n",
                 )
             ],
@@ -980,7 +985,7 @@ class Duel:
             "nettoie",
             f"scoreboard players set {n('sale')} 0",
             f"execute in {DIM} run kill @e[type=item,x={x1 - 8},y=0,z={z1 - 8},dx={x2 - x1 + 16},dy=300,dz={z2 - z1 + 16}]",
-            f"execute in {DIM} run kill @e[type=tnt,tag=mj_mine]",
+            f"execute in {DIM} run kill @e[type=tnt,tag=mj_mine,x={x1 - 8},y=0,z={z1 - 8},dx={x2 - x1 + 16},dy=300,dz={z2 - z1 + 16}]",
             call("menage_0"),
         )
         for k, y in enumerate(tops):
@@ -992,17 +997,18 @@ class Duel:
             )
         F(
             "repare",  # what players replaced without breaking it, and what they are meant to break
-            f"execute in {DIM} run {call('repare_ici')}",
+            f"execute in {DIM} positioned {self.g['x']} 0 0 run function {self.NS}:{self.base}/repare_ici",
         )
         cells = {
             **self.g.get("bridge", {}),
             **{
                 k: b
                 for k, b in self.kit.map.items()
-                if b.split("[")[0] in SOFT or b.split("[")[0].endswith(MOVED)
+                if b.split("[")[0] in SOFT or b.split("[")[0].endswith(MOVED) or "berries=true" in b
             },
         }
-        F("repare_ici", *self.kit.commands(cells, "stone"))
+        if self.base == self.i:  # the same for all the rooms
+            F("repare_ici", *self.kit.relative(self.kit.commands(cells, "stone"), self.g["x"]))
         # nothing may be built on a spawn, a shop or a generator, nor above the limit
         F(
             "degage",
@@ -1115,7 +1121,7 @@ class Duel:
         for k, (name, text) in enumerate(
             (
                 (f"mj_record_{short}", "Ton meilleur temps !"),
-                (f"mj_record_{short}_c", "Votre meilleur temps en coop !"),
+                (f"mj_record_{short}_c", "Votre meilleur temps ensemble !"),
             ),
             1,
         ):
@@ -1137,7 +1143,7 @@ class Duel:
         """What the challenge is, told at its start."""
         return [
             f"execute if score #n mj_n matches {how} run " + self.tell(self.here, self.text(text, YELLOW))
-            for how, text in (("..1", f"Défi : {alone}"), ("2..", f"Défi en coop : {together}"))
+            for how, text in (("..1", f"En attendant : {alone}"), ("2..", f"En attendant : {together}"))
         ]
 
     def against_the_clock(self, short, dare, start, left, won, again):
@@ -1183,8 +1189,8 @@ class Duel:
         self.F("remise", *[f"scoreboard players set {n(k)} 0" for k in self.zero or ["e"]])
         self.F(
             "neuf",  # a player who starts this game
-            f"scoreboard players add {n('id')} 1",
-            f"scoreboard players operation @s mj_pv_id = {n('id')}",
+            "scoreboard players add #pv_id mj_n 1",  # never the same in two rooms: an explosion knows its owner
+            "scoreboard players operation @s mj_pv_id = #pv_id mj_n",
             *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("tues", "finaux", "lits", "pts")],
             f"scoreboard players operation @s mj_pv_no = {n('no')}",
             "scoreboard players operation @s mj_pv_eq = @s mj_eq",
@@ -1375,7 +1381,7 @@ class Beds(Duel):
                 for t in self.teams
                 for line in (
                     f"scoreboard players set {n(f'lit_{t.n}')} 0",
-                    f"scoreboard players reset * mj_lit_{t.n}",
+                    f"scoreboard players set {self.here} mj_lit_{t.n} 0",
                     call(f"sans_lit_{t.n}"),
                     f"execute if score {n(f'en_{t.n}')} matches 1 run {call(f'ouvre_{t.n}')}",
                 )

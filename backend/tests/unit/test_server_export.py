@@ -76,7 +76,8 @@ def _backup(world: World, server_id: str) -> None:
         status=lambda: _status(world, server_id),
         saver=ConsoleSaver(world.manager),
     )
-    until(lambda: backups.job(server_id).finished)  # type: ignore[union-attr]
+    # a minigames server holds thousands of small files
+    until(lambda: backups.job(server_id).finished, timeout=40)  # type: ignore[union-attr]
 
 
 def test_export_stopped_server(world: World) -> None:

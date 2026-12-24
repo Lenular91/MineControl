@@ -74,6 +74,7 @@ class MinigamesBundle:
     minecraft_version: str
     plugins: tuple[PerformanceMod, ...]
     games: tuple[Minigame, ...]  # in the order of their numbers, which the console prints
+    rooms: tuple[tuple[str, str], ...]  # the numbers after: other arenas of a game (id, game)
     categories: tuple[str, ...]
     folders: tuple[str, ...]
     patches: tuple[SettingsPatch, ...]
@@ -96,6 +97,7 @@ def minigames_bundle() -> MinigamesBundle:
             for item in raw["plugins"]
         ),
         games=tuple(Minigame(**item) for item in raw["games"]),
+        rooms=tuple((item["id"], item["game"]) for item in raw["rooms"]),
         categories=tuple(raw["categories"]),
         folders=tuple(raw["folders"]),
         patches=tuple(
