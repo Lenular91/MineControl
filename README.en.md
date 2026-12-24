@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, thirteen games sorted by category and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, fourteen games sorted by category and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
@@ -119,8 +119,9 @@ portal:
 <p align="center">
 <a href="#minigames-evening"><img src="docs/readme/en/game-bedwars.svg" width="144" alt="BedWars: Protect your bed and break those of the other islands."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-rush.svg" width="144" alt="Rush: Bridge the gap at full speed and blow up the bed opposite."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-the-towers.svg" width="144" alt="The Towers: Climb the other tower and dive into its pool ten times."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-shiro.svg" width="144" alt="Shiro: Climb the other castle and dive into its pool ten times."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hikabrain.svg" width="144" alt="Hikabrain: Cross a narrow bridge and touch the bed opposite, five times."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-the-towers.svg" width="144" alt="The Towers: Cross the void and jump into the other pool, ten times."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="144" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="144" alt="Spleef: Break the snow under the others without falling yourself."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="144" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
@@ -139,8 +140,9 @@ portal:
 
 - **BedWars**: protect your bed and break those of the other islands.
 - **Rush**: bridge the gap at full speed and blow up the bed opposite.
-- **The Towers**: climb the other tower and dive into its pool ten times.
+- **Shiro**: climb the other castle and dive into its pool ten times.
 - **Hikabrain**: cross a narrow bridge and touch the bed opposite, five times.
+- **The Towers**: cross the void and jump into the other pool, ten times.
 
 **Elimination**
 
@@ -165,7 +167,7 @@ portal:
 
 </details>
 
-The four PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
+The PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
 (1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3. Pick the size as you enter: several games
 run at the same time, each in its own room. While you wait for an
 opponent, you can train against the clock. Jump and Dropper can also be played alone,

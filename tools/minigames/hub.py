@@ -31,6 +31,7 @@ FLAT = [
     (52, -14, 7),
     (-59, 8, 6),
     (-26, 21, 13),
+    (-32, 6, 5),
 ] + [(x, z, 8) for x, z, _ in SPOTS7]
 RIVER = [
     (7, -42),
@@ -426,14 +427,15 @@ def stand(B, x, z, n, g):
 
 # The seven gates are taken: the next games have their own small building in the garden
 SIDES = [(-22, 7), (16, 12)]
+LAST = (-32, 6)  # and the last one stands beside the court of the duels
 STANDS = set().union(
     *(room(*s) for s in SPOTS7),
     {
         (x + a, G + k, z + b)
-        for x, z in SIDES
+        for x, z in (*SIDES, LAST)
         for a in range(-3, 4)
         for b in range(-3, 4)
-        for k in range(1, 14)
+        for k in range(1, 16)
     },
 )
 # The duels share a court beside the plaza: a wrestling ring, and a gate on each of its four sides
@@ -512,6 +514,42 @@ def small_bath(B, x, z, g):
     d.p(3, G + 3, 0, "stripped_mangrove_log[axis=z]")
     for a, b in ((-3, 2), (-2, 3), (2, 3), (-2, -3), (-3, -2), (2, -3)):
         d.p(a, G + 1, b, "bamboo_fence")
+    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def small_tower(B, x, z, g):
+    """The way to The Towers: a slender pagoda, open, with its pool at the foot."""
+    d = Draw()
+    paved(d, g)
+    for a in range(-1, 2):
+        for b in range(-1, 2):
+            d.p(a, G, b, "water")
+            d.p(a, G - 1, b, g["light"])
+    for n, (r, y) in enumerate(((2, G), (2, G + 4), (1, G + 8))):
+        for a in (-r, r):
+            for b in (-r, r):
+                for k in range(1, 4):
+                    d.p(a, y + k, b, "polished_blackstone" if (n, k) == (0, 1) else RED)
+        for a in range(-r - 1, r + 2):  # the eaves, their corners turned up
+            for b in range(-r - 1, r + 2):
+                corner = abs(a) == abs(b) == r + 1
+                d.p(a, y + 4, b, "deepslate_tiles" if max(abs(a), abs(b)) > r - 1 else "dark_oak_planks")
+                if corner:
+                    d.p(a, y + 5, b, "deepslate_tile_slab")
+        if n < 2:
+            for a in range(-r, r + 1):  # a railing for the floor above
+                for b in range(-r, r + 1):
+                    if max(abs(a), abs(b)) == r and n == 0 and abs(a) != abs(b):
+                        d.p(a, y + 5, b, "mangrove_fence")
+        if n:  # below, the item that names the game turns
+            d.p(0, y + 3, 0, "lantern[hanging=true]")
+    for a in range(-1, 2):
+        for b in range(-1, 2):
+            d.p(a, G + 13, b, "deepslate_tiles" if a or b else "gold_block")
+    d.p(0, G + 14, 0, "gold_block")
+    d.p(0, G + 15, 0, "lightning_rod[facing=up]")
+    for a, b in ((3, 3), (-3, 3), (3, -3), (-3, -3)):
+        d.p(a, G + 3, b, "lantern[hanging=true]")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
 
 
@@ -1021,6 +1059,7 @@ def hub(games):
         "de_a_coudre": ("sea_lantern", "cyan_stained_glass"),
         "rush": ("shroomlight", "orange_stained_glass"),
         "tours": ("ochre_froglight", "yellow_stained_glass"),
+        "towers": ("sea_lantern", "cyan_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
@@ -1031,7 +1070,10 @@ def hub(games):
         stand(B, x, z, n, names.get(i))
     for draw, (x, z), g in zip((old_well, small_bath), SIDES, games[len(ORDER) :]):
         draw(B, x, z, g)
-    court(B, games[len(ORDER) + len(SIDES) :])
+    after = len(ORDER) + len(SIDES)
+    court(B, games[after : after + len(GATES)])
+    for g in games[after + len(GATES) :][:1]:
+        small_tower(B, *LAST, g)
     # ---- trees
     LOW.update(PATH)
     LOW.update(WAT)
@@ -1356,6 +1398,8 @@ def hub(games):
                 )
                 if f:
                     B[x, y + 1, z] = f
-    spots = [SPOTS7[i][:2] for i in ORDER] + SIDES + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES]
+    spots = (
+        [SPOTS7[i][:2] for i in ORDER] + SIDES + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES] + [LAST]
+    )
     assert len(games) <= len(spots), "no place left for a game"
     return B, spots[: len(games)]

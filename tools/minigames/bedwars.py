@@ -39,7 +39,7 @@ TOOLS = (
 
 def shop(d, gear):
     """Everything on one page, one row for each need; what the whole team shares on another one."""
-    s = Shop(d, ("fer", "or", "diamant", "emeraude"), "boutique", ("boutique", "ameliorations"))
+    s = Shop(d, ("fer", "or", "diamant", "emeraude"), ("boutique", "ameliorations"), tabs=True)
     call, n = d.call, d.n
     team = "%zmenu_argument_c%"
     for k in ("arm", "pic", "hac", "cis"):

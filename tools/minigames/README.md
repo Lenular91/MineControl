@@ -25,19 +25,21 @@ stops if a simulated player cannot reach the water of one, and `chute.py` tells 
 they are. The pool of Dé à coudre is
 in `bassin.py` and its rules in `plongeon.py`.
 
-BedWars, Rush, The Towers and Hikabrain share `duels.py` (teams, deaths, explosions,
+BedWars, Rush, Shiro, Hikabrain and The Towers share `duels.py` (teams, deaths, explosions,
 cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`
 (forges, rare stones, shopkeepers, calendar). Their own rules are in `bedwars.py`,
-`rush.py`, `tours.py` and `hikabrain.py`, their maps in `iles.py`, `rivages.py`,
-`donjons.py` and `passerelle.py`, drawn with the tools of `decor.py` under the skies of
+`rush.py`, `tours.py` (Shiro), `hikabrain.py` and `towers.py`, their maps in `iles.py`,
+`rivages.py`, `donjons.py`, `passerelle.py` and `pagodes.py`, drawn with the tools of `decor.py` under the skies of
 `ciel.py`. The build stops if one of these maps uses a block that players can place:
 they could break it.
 
-These four games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
+`bassins.py` holds the dives that Shiro and The Towers share.
+
+These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
 with its own functions, drawn from the same map a little further east. `salles.py` finds
 a room for the size a player picks, and shares out an evening. The characters of the lobby
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
-pack, which must stay under 100 KB.
+pack, which must stay under 120 KB.
 
 A new icon or item in `hud.py`, or a window of `fenetres.py` that changes, gives a new
 resource pack: push it to `main` before players need it.

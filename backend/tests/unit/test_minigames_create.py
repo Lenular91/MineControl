@@ -99,6 +99,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "rush": 2,
         "tours": 2,
         "hikabrain": 2,
+        "towers": 2,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
@@ -107,7 +108,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
     listed = client.get("/api/v1/minigames").json()["games"]
     groups = [(name, [game["name"] for game in games]) for name, games in groupby(listed, _kind)]
     assert groups == [
-        ("PvP", ["BedWars", "Rush", "The Towers", "Hikabrain"]),
+        ("PvP", ["BedWars", "Rush", "Shiro", "Hikabrain", "The Towers"]),
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
         ("Parcours", ["Jump", "Dropper"]),
         ("Mystère", ["Hide and Seek", "Murder", "Loup-garou"]),
@@ -298,12 +299,12 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 23)),  # the games, then the other rooms of the duels
+        *(str(number) for number in range(1, 26)),  # the games, then the other rooms of the duels
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
         "108",  # or the wells
-        *(str(number) for number in range(110, 123)),  # or a duel
+        *(str(number) for number in range(110, 126)),  # or a duel
     ]
 
 
@@ -361,7 +362,7 @@ def test_the_data_pack_only_calls_what_it_holds() -> None:
         r"\bpredicate minijeux:([\w/]+)": "predicate/{}.json",
         r"#minijeux:([\w/]+)": "tags/{}.json",
     }
-    held = {re.sub(r"^tags/(block|item|entity_type)/", "tags/", path) for path in files}
+    held = {re.sub(r"^tags/(block|item|entity_type|function)/", "tags/", path) for path in files}
     called = {
         path.format(name)
         for text in files.values()
@@ -536,7 +537,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 13" in done[2]  # only then
+    assert "set #carte mj_n 14" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -836,8 +837,8 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
     return blocks, stands
 
 
-# The old well and the small bath: seven gates are enough around the lobby.
-SIDE_ENTRANCES = {(-22, 7), (16, 12)}
+# The old well, the small bath and the small tower: seven gates are enough around the lobby.
+SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6)}
 # The court of the duels: a gate on each side, and the way to its back.
 COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
@@ -846,7 +847,7 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
     gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
-    assert (len(stands), len(gates)) == (13, 7)
+    assert (len(stands), len(gates)) == (14, 7)
     for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
@@ -952,7 +953,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 13
+    assert len(named) == 14
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

@@ -9,19 +9,23 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Minigames: the four team games ask for the size of the teams, from 1v1 to 4v4, or
+- Minigames: The Towers, a new game true to the map of that name, fourteen games in all.
+  Two bases stand over the void, and jumping into the pool at the back of the other one
+  is a point; the first team with ten wins. There is no shop: take gear from the chests,
+  then craft and enchant with the iron, lapis, gold and diamonds of three pagodas.
+  Existing servers get all this with « Mettre à jour » once stopped: the lobby and arenas
+  are drawn again, best times are kept, and players download a new texture pack of less
+  than 120 KB. See [ADR 0064](docs/adr/0064-rush-towers-classiques.md).
+- Minigames: the team games ask for the size of the teams, from 1v1 to 4v4, or
   1v1v1v1 to 4v4v4v4 in BedWars; Hikabrain stops at 3v3. Several games run at the same
-  time, each in its own room: 2 for BedWars, 3 for Rush and The Towers, 5 for
+  time, each in its own room: 2 for BedWars, 3 for Rush, Shiro and The Towers, 5 for
   Hikabrain. The chat invites the others to join, and an evening shares everybody out
-  between the rooms. Existing servers get it with « Mettre à jour » once stopped: the
-  lobby and arenas are drawn again, the best times of the Jump and the Dropper are
-  kept, and players download a new texture pack of less than 100 KB.
-  See [ADR 0063](docs/adr/0063-salles-et-tailles.md).
+  between the rooms. See [ADR 0063](docs/adr/0063-salles-et-tailles.md).
 - Minigames: the shopkeepers and the characters of the lobby have their own Japanese
   clothes, hats and tools, and turn to whoever comes near.
-- Minigames servers have four team games with swords, thirteen games in all. In
+- Minigames servers have team games with swords. In
   BedWars, up to four teams each defend a bed on their own island and set out to break
-  the others. Rush is its faster version, for two teams. In The Towers, you dive into
+  the others. Rush is played by two teams, with TNT. In Shiro, you dive into
   the pool of the castle across the river; in Hikabrain, you cross a narrow path to
   touch the other bed. Choose your team in the waiting room, or let the draw do it.
   Swords hit without a pause, as before Minecraft 1.9; the rest of the fight is the one
@@ -169,6 +173,14 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: Rush and Hikabrain now follow the rules players know. In Rush, only TNT
+  destroys a bed: place it, then light it with a flint and steel. Four shopkeepers sell
+  blocks, TNT, potions and weapons, diamonds fall on two islets, and a death takes
+  everything you bought. In Hikabrain, the path is a straight line one block wide.
+- Minigames: the game between two castles is now called Shiro, with the same rules and
+  best times.
+- Minigames: a block placed where building is not allowed (beds, spawns, shops, forges,
+  height limit) disappears at once, and you get it back.
 - Minigames: the compass of the lobby shows the games by category, in a window drawn
   like the rest of the lobby, with the players of each one. A left click joins, a right
   click watches. `/jeux` opens it too, and `/hub` goes back to the lobby. The creation

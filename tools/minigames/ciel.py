@@ -89,7 +89,7 @@ MORNING = DAY | {  # Rush: a clear morning over the sea of clouds
     "visual/moon_angle": 138.0,
     "visual/sunrise_sunset_color": "#30ffe0b0",
 }
-AUTUMN = DAY | {  # The Towers: late in an autumn afternoon
+AUTUMN = DAY | {  # Shiro: late in an autumn afternoon
     "visual/sky_color": "#7fa9e8",
     "visual/fog_color": "#ffe2bd",
     "visual/cloud_color": "#ccfff0dc",
@@ -98,6 +98,18 @@ AUTUMN = DAY | {  # The Towers: late in an autumn afternoon
     "visual/sun_angle": 62.0,
     "visual/moon_angle": 242.0,
     "visual/sunrise_sunset_color": "#70ffb45c",
+}
+EVENING = DAY | {  # The Towers: the last light of a spring evening
+    "visual/sky_color": "#6a6fd0",
+    "visual/fog_color": "#ffb09a",
+    "visual/cloud_color": "#ccffd3dc",
+    "visual/cloud_height": 72.0,
+    "visual/sky_light_color": "#ffe2d6",
+    "visual/star_brightness": 0.25,
+    "visual/sun_angle": 78.0,
+    "visual/moon_angle": 258.0,
+    "visual/star_angle": 78.0,
+    "visual/sunrise_sunset_color": "#90ff8f6a",
 }
 MOON = DAY | {  # Hikabrain: a full moon that lights like the day
     "visual/sky_color": "#1f1c4a",
@@ -132,6 +144,7 @@ def biome(sky, leaves, grass, water="#4fa3d9", dry=None, **more):
 
 FALLING = "visual/ambient_particles"
 BIOMES = {
+    "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),
     "erables": biome(DUSK, "#d8432c", "#8fae3c", dry="#c8502a"),
     "vagues": biome(DUSK, "#5f9f7a", "#74b06a", "#3f9fd8"),
     "bambous": biome(DUSK, "#5fae3a", "#6fb845"),

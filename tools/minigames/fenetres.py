@@ -408,9 +408,9 @@ def teams(title, sides):
     return s.im
 
 
-def goods(title, squares, rows, tabs=()):
+def goods(title, squares, rows, tabs=(), high=6):
     """A shop: a picture at the head of each row, a square for each thing. rows: row -> (icon, colour)."""
-    s = Sheet(6, title, seed=7)
+    s = Sheet(high, title, seed=7)
     s.moon(W // 2, TOP + 9, 6)
     s.village(TOP + SLOT - 3, W // 2, 13, seed=6)
     for row, (icon, col) in rows.items():
@@ -421,7 +421,7 @@ def goods(title, squares, rows, tabs=()):
     s.wells(tabs, (255, 214, 92))
     around = [(LEFT, W - 9)] if not tabs else [(LEFT, LEFT + 50), (W - 58, W - 9)]
     for a, b in around:
-        s.petals(14 // len(around), a, TOP + SLOT * 5 + 2, b, TOP + SLOT * 6 - 2)
+        s.petals(14 // len(around), a, TOP + SLOT * (high - 1) + 2, b, TOP + SLOT * high - 2)
     return s.im
 
 

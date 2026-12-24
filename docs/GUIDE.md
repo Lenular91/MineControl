@@ -508,12 +508,12 @@ et vérifiez les équipes, les bases et les règles avant de relancer.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les treize
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les quatorze
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
-| PvP | BedWars, Rush, The Towers, Hikabrain | 2 à 20 |
+| PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
 | Parcours | Jump, Dropper | 1 à 20 |
 | Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6) | jusqu'à 20 |
@@ -525,7 +525,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 100 Ko) pour l'affichage et les menus. Il est
+petit pack de textures (moins de 120 Ko) pour l'affichage et les menus. Il est
 nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
@@ -537,16 +537,16 @@ La **boussole** ouvre la liste des jeux, une ligne par catégorie. Un clic gauch
 vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
 déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 
-Vous pouvez aussi vous promener dans le hub et cliquer sur un portail. Les quatre
-jeux de PvP ont leur propre cour, autour de deux duellistes. Le Dropper s'ouvre sur
-le vieux puits et le Dé à coudre sur le petit bain. En haut de l'écran, le hub
+Vous pouvez aussi vous promener dans le hub et cliquer sur un portail. Les jeux de
+PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
+à côté. Le Dropper s'ouvre sur le vieux puits et le Dé à coudre sur le petit bain. En haut de l'écran, le hub
 indique seulement les jeux où quelqu'un joue.
 
 La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueurs et
 renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
 le lit de votre barre ou tapez `/hub`.
 
-### PvP : BedWars, Rush, The Towers et Hikabrain
+### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
 
 Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
 
@@ -554,8 +554,9 @@ Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
 |---|---|---|
 | BedWars | 1v1v1v1, 2v2v2v2, 3v3v3v3 ou 4v4v4v4 | 2 |
 | Rush | 1v1, 2v2, 3v3 ou 4v4 | 3 |
-| The Towers | 1v1, 2v2, 3v3 ou 4v4 | 3 |
+| Shiro | 1v1, 2v2, 3v3 ou 4v4 | 3 |
 | Hikabrain | 1v1, 2v2 ou 3v3 | 5 |
+| The Towers | 1v1, 2v2, 3v3 ou 4v4 | 3 |
 
 Le serveur vous envoie dans une salle qui attend des joueurs pour cette taille, ou en
 ouvre une nouvelle. Le chat prévient alors les autres, qui cliquent sur « [Rejoindre] ».
@@ -572,8 +573,11 @@ vous avez 10 secondes pour choisir vos équipes.
 L'épée frappe sans temps de recharge, comme dans les anciennes versions. Le reste du
 combat est celui de Minecraft aujourd'hui. Vous cassez les blocs posés par les
 joueurs et les lits adverses, jamais la carte. Gardez un objet en main pour casser
-un bloc : la main vide ne casse rien. Sauf à Hikabrain, un marchand attend dans
-votre base : un clic droit sur lui ouvre la boutique.
+un bloc : la main vide ne casse rien. À BedWars, à Rush et à Shiro, un clic droit sur
+un marchand de votre base ouvre sa boutique.
+
+Rien ne se construit autour des lits, des départs, des marchands et des forges, ni trop
+haut : un bloc posé là disparaît aussitôt et revient dans votre inventaire.
 
 **BedWars**, dans l'Archipel, oppose jusqu'à quatre équipes. Chacune a une île et un
 lit. Tant que votre lit tient, vous revenez après 5 secondes. Sans lui, la prochaine
@@ -583,20 +587,32 @@ toute l'équipe et pose des pièges sur votre île. Les lits disparaissent aprè
 18 minutes et la partie finit au plus tard 5 minutes après. Défi : cassez les trois
 autres lits.
 
-**Rush**, sur les Rivages, est un BedWars à deux équipes, beaucoup plus rapide. Le
-bronze et le fer tombent à votre forge, l'or sous le grand torii du milieu. La TNT ne
-coûte presque rien et s'allume dès qu'on la pose. Les lits disparaissent après
-10 minutes et la partie finit au plus tard 4 minutes après. Défi : cassez le lit d'en
-face.
+**Rush**, sur les Rivages, oppose deux équipes. Seule la TNT détruit un lit : posez-la,
+puis allumez-la au briquet. Elle allume aussi ses voisines, et votre propre lit ne risque
+rien. Le bronze, le fer et l'or tombent à votre forge, l'or plus vite sous le grand torii,
+et les diamants sur deux îlots dès 3 minutes. Quatre marchands vous attendent : bâtisseur,
+artificier (TNT et briquet), tavernier et armurier. Vous revenez après 5 secondes tant que
+votre lit tient, mais une mort vous prend tout ce que vous avez acheté. Les lits
+disparaissent après 20 minutes et la partie finit au plus tard 10 minutes après. Défi :
+faites sauter le lit d'en face.
 
-**The Towers** se joue entre deux donjons. Montez en haut de la tour adverse et
-plongez dans son bassin : la première équipe à 10 plongeons gagne. Une mort ne coûte
-que votre équipement. Après 20 minutes, l'équipe en tête gagne ; à égalité, le
-prochain plongeon décide. Défi : trois plongeons.
+**Shiro** se joue entre deux châteaux. Montez en haut du donjon adverse et plongez dans
+son bassin : la première équipe à 10 plongeons gagne. Une mort ne coûte que votre
+équipement. Après 20 minutes, l'équipe en tête gagne ; à égalité, le prochain plongeon
+décide. Défi : trois plongeons.
 
-**Hikabrain** se joue sur une passerelle étroite entre deux lits. Touchez le lit d'en
-face pour marquer un point. Tout le monde repart alors de son camp et la passerelle
-est refaite. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
+**The Towers** se joue au-dessus du vide, entre deux bases et trois pagodes. Sautez dans le
+bassin au fond de la base d'en face : chaque plongeon vaut un point, il en faut 10. Un
+bassin se ferme 5 secondes après un point. Il n'y a pas de marchand : prenez ce qu'il faut
+dans les coffres de votre réserve, remplis toutes les 3 minutes, puis fabriquez épées,
+pioches et armures sur l'établi et enchantez-les à l'étude. Les pagodes du milieu donnent
+le fer et le lapis sur les côtés, l'expérience, l'or et les diamants au centre. Une mort
+vous prend tout, sauf une tenue en cuir et 15 blocs de verre. Après 25 minutes, l'équipe
+en tête gagne ; à égalité, le prochain plongeon décide. Défi : trois plongeons.
+
+**Hikabrain** se joue sur un pont droit, large d'un seul bloc, entre deux lits. Touchez le lit d'en
+face pour marquer un point. Tout le monde repart alors de son camp et le pont
+est refait. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
 gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.
 
 Un joueur en retard rejoint l'équipe la moins nombreuse. À BedWars et à Rush, c'est

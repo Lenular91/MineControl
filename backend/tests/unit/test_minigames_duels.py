@@ -1,4 +1,4 @@
-"""The four duels of a minigames server (BedWars, Rush, The Towers, Hikabrain), their shops
+"""The duels of a minigames server (BedWars, Rush, Shiro, Hikabrain, The Towers), their shops
 and the compass that lists every game by category (ADR 0062)."""
 
 import io
@@ -20,9 +20,9 @@ from test_minigames_create import _data_pack, _players_pack, _settings
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 
-DUELS = {"bedwars": 4, "rush": 2, "tours": 2, "hikabrain": 2}  # and how many teams
-MODES = {"bedwars": 4, "rush": 4, "tours": 4, "hikabrain": 3}  # the most in a team
-ROOMS = {"bedwars": 2, "rush": 3, "tours": 3, "hikabrain": 5}  # games at the same time
+DUELS = {"bedwars": 4, "rush": 2, "tours": 2, "hikabrain": 2, "towers": 2}  # and how many teams
+MODES = {"bedwars": 4, "rush": 4, "tours": 4, "hikabrain": 3, "towers": 4}  # the most in a team
+ROOMS = {"bedwars": 2, "rush": 3, "tours": 3, "hikabrain": 5, "towers": 3}  # games at the same time
 HALLS = [
     *DUELS,
     *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
@@ -31,7 +31,10 @@ BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
     "boutique_bedwars": "bedwars",
     "ameliorations_bedwars": "bedwars",
-    "boutique_rush": "rush",
+    "batisseur_rush": "rush",
+    "artificier_rush": "rush",
+    "tavernier_rush": "rush",
+    "armurier_rush": "rush",
     "boutique_tours": "tours",
 }
 COINS = {
@@ -101,10 +104,44 @@ def test_an_axe_never_beats_the_sword_of_the_same_metal() -> None:
     assert all(max(harm[metal]) < SWORDS[metal] for metal in SWORDS)
 
 
-def test_nobody_crafts_in_a_duel() -> None:
+def test_only_the_towers_teach_a_recipe_and_take_it_back() -> None:
+    """Elsewhere metals buy things: nobody may turn them into a sword."""
     assert "execute in minijeux:arenes run gamerule limited_crafting true" in _function(
         "construire"
     )
+    taught = {path for path, text in _data_pack().items() if "recipe give" in text}
+    assert taught == {f"function/{room}/neuf.mcfunction" for room in HALLS if "towers" in room}
+    known = re.findall(r"^recipe give @s (\S+)$", _function("towers/neuf"), re.M)
+    assert "minecraft:iron_sword" in known
+    given_back = re.findall(r"^recipe take @s (\S+)$", _function("towers/rend"), re.M)
+    assert given_back == known
+    assert "function minijeux:towers/rend" in _function("towers/oublie")
+
+
+def _vanilla(path: str) -> Any:
+    """A file of the data pack over the game's own."""
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        return json.loads(archive.read(f"files/{DATAPACK}/data/minecraft/{path}.json"))
+
+
+def test_what_is_crafted_in_the_towers_can_be_used() -> None:
+    """In adventure mode, a pickaxe without its marks would break nothing."""
+    known = re.findall(r"^recipe give @s minecraft:(\S+)$", _function("towers/neuf"), re.M)
+    assert len(known) == len(set(known)) > 10
+    for name in known:
+        result = _vanilla(f"recipe/{name}")["result"]
+        assert result["id"] == f"minecraft:{name}"
+        assert result["components"]["minecraft:can_break"] == [{"blocks": "#minijeux:posable"}]
+    # without a pause between two blows, it would beat the sword of the same metal
+    assert not [name for name in known if name.endswith("_axe")]
+
+
+def test_a_sword_can_still_be_enchanted() -> None:
+    """The tag of the swords is empty, and the enchanting table looks for them there."""
+    for kind in ("melee_weapon", "durability"):
+        tag = _vanilla(f"tags/item/enchantable/{kind}")
+        assert "#minijeux:epees" in tag["values"]
+        assert not tag.get("replace")
 
 
 def test_the_light_of_a_vine_comes_back() -> None:
@@ -439,11 +476,113 @@ def test_nobody_can_harm_the_map(duel: str) -> None:
     assert len(used) > 20
     if duel == "hikabrain":  # but for its bridge, drawn again for each point
         bridge = used & placed
-        assert bridge == {"sandstone", "cut_sandstone", "chiseled_sandstone"}
+        assert bridge == {"sandstone"}
         assert all(block in _function("hikabrain/repare_ici") for block in bridge)
         used -= bridge
     assert used & placed == set()
     assert used - kept == set()  # what an explosion spares
+
+
+def test_the_bridge_of_hikabrain_is_a_single_straight_line() -> None:
+    """One block wide from one side to the other: no platform where to rest in the middle."""
+    way = {
+        (x, z): _name(block)
+        for (x1, y, z1, x2, top, z2), block in _drawn("hikabrain")
+        if y == top == 99 and max(abs(x1), abs(x2)) <= 16 and max(abs(z1), abs(z2)) <= 10
+        for x in range(x1, x2 + 1)
+        for z in range(z1, z2 + 1)
+    }
+    assert set(way) == {(x, 0) for x in range(-16, 17)}
+    middle = way.pop((0, 0))
+    assert set(way.values()) == {"sandstone"}
+    assert middle not in _tag("posable")  # a mark that always stays, as the obsidian of old
+
+
+@pytest.mark.parametrize("hall", HALLS)
+def test_a_block_placed_where_nothing_may_stand_goes_at_once(hall: str) -> None:
+    """On the next tick, not with the cleaning of each second, and its owner has it back."""
+    told = json.loads(_data_pack()["advancement/pose.json"])
+    (placed,) = told["criteria"].values()
+    assert placed["trigger"] == "minecraft:placed_block"
+    assert told["rewards"]["function"] == "minijeux:duel/pose"
+    noted = _function("duel/pose")
+    assert "advancement revoke @s only minijeux:pose" in noted
+    assert "scoreboard players set @s mj_pose 1" in noted
+    calls = [
+        line
+        for line in _function("tick").splitlines()
+        if line.endswith(f"run function minijeux:{hall}/pose")
+    ]
+    assert len(calls) == 1
+    assert "scores={mj_pose=1..}" in calls[0]
+    zones = re.findall(r"^fill (.+) air replace", _function(f"{hall}/degage"), re.M)
+    assert zones
+    lines = _function(f"{hall}/pose").splitlines()
+    for zone in zones:  # the same places as the cleaning
+        assert any(f'/reprend {{ou:"{zone}",' in line for line in lines), zone
+    back = _function("duel/reprend")
+    for block in _tag("posable"):
+        assert f"$execute store result score #a mj_n run fill $(ou) air replace {block}" in back
+        assert re.search(
+            rf"^\$execute if score #a mj_n matches 1\.\. run give @s {block}\[", back, re.M
+        )
+    # the cleaning waits for it: else, once a second, it would take the block and give nothing back
+    waits = [
+        line
+        for line in "\n".join(_data_pack().values()).splitlines()
+        if line.endswith(f"in minijeux:arenes run function minijeux:{hall}/degage")
+    ]
+    assert len(waits) == 1
+    assert f"unless entity @a[tag=mj_{hall},scores={{mj_pose=1..}}]" in waits[0]
+
+
+def test_a_lit_tnt_only_harms_where_it_belongs() -> None:
+    """The arenas let TNT be lit for Rush: anywhere else, a lit one is taken away."""
+    lit = _function("duel/allume").splitlines()
+    owner = next(k for k, line in enumerate(lit) if "on origin" in line)
+    gone = next(k for k, line in enumerate(lit) if line.endswith("run return run kill @s"))
+    assert owner < gone < lit.index("tag @s add mj_brise")
+    tick = _function("tick")
+    assert "as @e[type=tnt,tag=!mj_mine] at @s run function minijeux:duel/allume" in tick
+
+
+def test_only_tnt_takes_a_bed_in_rush() -> None:
+    for team in (1, 2):
+        blown = _function(f"rush/saute_lit_{team}")
+        assert f"function minijeux:rush/casse_{team}" in blown  # whoever lit it gets the credit
+    beds = {name for name in _tag("cassable") if name.endswith("_bed")}
+    assert beds
+    assert not beds & (_tag("posable") | _tag("carte_sans_lits"))
+    for path, text in _data_pack().items():
+        if re.match(r"function/rush(_s\d+)?/", path):
+            assert "#minijeux:cassable" not in text, path  # no hand can break a bed there
+
+
+def test_a_pool_takes_nobody_just_after_a_point() -> None:
+    for team, other in ((1, 2), (2, 1)):
+        lines = _function(f"towers/plonge_{team}").splitlines()
+        closed = next(k for k, line in enumerate(lines) if f"#towers_clos_{other} mj_n" in line)
+        assert lines[closed].endswith("run return 0")
+        assert closed < lines.index(f"function minijeux:towers/point_{team}")
+        assert any(line.endswith(f"function minijeux:towers/ferme_{other}") for line in lines)
+    assert "function minijeux:towers/bassins" in _function("towers/horloge")
+
+
+def test_the_chests_of_the_towers_are_the_same_on_both_sides() -> None:
+    """And they only get what is missing."""
+    found = re.findall(
+        r"unless items block (\S+ \S+ \S+) (container\.\d+) \* run item replace block (\S+ \S+ \S+)"
+        r" (container\.\d+) with (.+)$",
+        _function("towers/coffres"),
+        re.M,
+    )
+    chests: dict[str, list[tuple[str, str]]] = {}
+    for spot, slot, same_spot, same_slot, thing in found:
+        assert (spot, slot) == (same_spot, same_slot)
+        chests.setdefault(spot, []).append((slot, thing))
+    sides = list(chests.values())
+    assert len(sides) == 8
+    assert sides[:4] == sides[4:]
 
 
 def test_an_explosion_goes_through_the_air() -> None:
@@ -451,12 +590,13 @@ def test_an_explosion_goes_through_the_air() -> None:
     kept, placed = _tag("carte"), _tag("posable")
     assert "air" not in kept
     assert {name for name in placed if "glass" in name} | {"obsidian"} == placed & kept
-    for name in ("tnt", "boule"):
+    assert kept - _tag("carte_sans_lits") == {name for name in kept if name.endswith("_bed")}
+    for name, spared in (("tnt", "carte"), ("boule", "carte"), ("tnt_brise", "carte_sans_lits")):
         blast = json.loads(_data_pack()[f"enchantment/{name}.json"])["effects"]["minecraft:tick"]
-        assert blast[0]["effect"]["immune_blocks"] == "#minijeux:carte"
+        assert blast[0]["effect"]["immune_blocks"] == f"#minijeux:{spared}"
 
 
-def test_the_falls_and_the_beacons_of_the_towers_work() -> None:
+def test_the_falls_and_the_beacons_of_the_castles_work() -> None:
     """Falling water flows away unless it is placed as it is; a beacon needs its floor of iron."""
     blocks = list(_drawn("tours"))
     falls = [block for _, block in blocks if block.startswith("water[level=")]
@@ -581,7 +721,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 13
+    assert len(set(every)) == len(bundle.games) == 14
 
 
 def test_the_compass_says_how_many_a_side() -> None:
@@ -715,7 +855,7 @@ def _characters() -> list[str]:
 def test_each_character_wears_what_the_players_pack_holds() -> None:
     """A missing picture would show a pink and black character."""
     pack = _players_pack()
-    assert len(pack) < 100_000  # what the guide and the creation page promise
+    assert len(pack) < 120_000  # what the guide and the creation page promise
     with zipfile.ZipFile(io.BytesIO(pack)) as archive:
         held = set(archive.namelist())
         characters = _characters()

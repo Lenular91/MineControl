@@ -43,6 +43,7 @@ GAMES = (
     "rush",
     "tours",
     "hikabrain",
+    "towers",
 )
 ROOMS = (("bedwars_s2", "bedwars"), ("hikabrain_s2", "hikabrain"), ("hikabrain_s3", "hikabrain"))
 SID = "a" * 32

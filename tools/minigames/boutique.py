@@ -18,10 +18,20 @@ COINS = {
         ("or", "gold_ingot", "or", "or", "#ffd65c"),
         ("diamant", "diamond", "diamant", "diamants", "#7fe3ff"),
         ("emeraude", "emerald", "émeraude", "émeraudes", "#5fe08a"),
+        ("lapis", "lapis_lazuli", "lapis", "lapis", "#7f9bff"),
+        ("xp", "experience_bottle", "expérience", "expérience", "#9be37a"),
     )
 }
 REACH = 7  # blocks between a buyer and a shopkeeper
-PAGES = {"boutique": 101, "ameliorations": 102}  # what a click on a tab asks for
+PAGES = {
+    "boutique": 101,
+    "ameliorations": 102,
+    "batisseur": 103,
+    "artificier": 104,
+    "tavernier": 105,
+    "armurier": 106,
+}  # what a click on a tab asks for
+TITLES = {"ameliorations": "améliorations", "batisseur": "bâtisseur"}  # else the page itself
 STORE = "minijeux:boutique"
 # The head of each row of a window: what it is for (picture of hud.py) and its colour
 ROWS = {
@@ -36,6 +46,10 @@ ROWS = {
         3: ("cloche", (255, 214, 92)),
         4: ("sablier", (197, 139, 255)),
     },
+    "batisseur": {1: ("pont", (255, 164, 92)), 2: ("pioche", (127, 216, 255))},
+    "artificier": {1: ("tnt", (255, 107, 94)), 2: ("eclair", (255, 164, 92))},
+    "tavernier": {1: ("coeur", (255, 214, 92)), 2: ("goutte", (127, 216, 255))},
+    "armurier": {1: ("epees", (255, 107, 126)), 2: ("dague", (255, 164, 92)), 3: ("etoile", (127, 227, 255))},
 }
 SWORDS = ("wooden_sword", "stone_sword", "iron_sword", "diamond_sword")
 AXES = {"wooden": 3, "stone": 4, "iron": 5, "diamond": 6}  # what they add to a bare hand; the swords: 4 to 7
@@ -209,10 +223,11 @@ class Gear:
 
 
 class Shop:
-    """The goods of one game, in one or two windows."""
+    """The goods of one game: one window, a second one behind a tab, or one for each shopkeeper."""
 
-    def __init__(self, d, coins, title, pages=("boutique",)):
-        self.d, self.coins, self.title, self.pages = d, [COINS[c] for c in coins], title, pages
+    def __init__(self, d, coins, pages=("boutique",), tabs=False, high=6):
+        """high: the rows of a window."""
+        self.d, self.coins, self.pages, self.tabs, self.high = d, [COINS[c] for c in coins], pages, tabs, high
         self.goods = []
         self.known = {p: {} for p in pages}  # what each window is told: name -> line that stores it
         self.extra = {p: {} for p in pages}  # buttons that sell nothing
@@ -505,7 +520,7 @@ class Shop:
                         "glow": True,
                     },
                 }
-        if len(self.pages) > 1:
+        if self.tabs:
             for p, slot, icon, name, lore in (
                 ("boutique", 48, "CHEST", "boutique", "Blocs, armes, outils"),
                 ("ameliorations", 50, "ANVIL", "améliorations", "Pour toute l'équipe, en diamants"),
@@ -529,16 +544,16 @@ class Shop:
                         }
                     ),
                 }
-        tabs = [(5, 3), (5, 5)] if len(self.pages) > 1 else []
+        tabs = [(5, 3), (5, 5)] if self.tabs else []
         squares = {divmod(button["slot"], 9) for button in it.values()} - set(tabs)
         rows = {row: look for row, look in ROWS[page].items() if any(at[0] == row for at in squares)}
-        draw = lambda text: fenetres.goods(text, sorted(squares), rows, tabs)
+        draw = lambda text: fenetres.goods(text, sorted(squares), rows, tabs, self.high)
         return {
-            "size": 54,
+            "size": 9 * self.high,
             "name": frame(
                 f"{page}_{self.d.base}",
                 draw,
-                self.title if page == "boutique" else "améliorations",
+                TITLES.get(page, page),
                 "#ffd9ea",
             ),
             "items": it,

@@ -1,5 +1,8 @@
 # 0062 - BedWars, Rush, The Towers et Hikabrain
 
+> Règles de Rush et de Hikabrain modifiées par l'[ADR 0064](0064-rush-towers-classiques.md). Le jeu
+> nommé ici The Towers s'appelle désormais Shiro ; The Towers est un autre jeu.
+
 ## Contexte
 
 Ce sont les dixième à treizième mini-jeux ([ADR 0053](0053-mini-jeux.md)), et les premiers
