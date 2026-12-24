@@ -585,6 +585,68 @@ def test_the_chests_of_the_towers_are_the_same_on_both_sides() -> None:
     assert sides[:4] == sides[4:]
 
 
+def _solid(block: str) -> tuple[float, float] | None:
+    """From where to where a block stops a player, in its cube; rather too much than too little."""
+    name = _name(block)
+    soft = ("petals", "grass", "fern", "banner", "carpet", "vines", "roots", "candle", "lightning")
+    if name in ("air", "water") or (name != "grass_block" and any(word in name for word in soft)):
+        return None
+    if name.endswith(("fence", "_wall")):
+        return 0, 1.5
+    if name.endswith("_slab"):
+        return (0.5, 1) if "type=top" in block else (0, 0.5)
+    if name == "lantern":
+        return (0, 0.625) if "hanging=true" in block else (0, 0.5625)
+    return (0, 0.875) if name == "chest" else (0, 1)
+
+
+def _walked(duel: str, start: tuple[int, float, int]) -> set[tuple[int, float, int]]:
+    """Where a player of 1.8 blocks goes from there without a jump, a fall nor a block placed."""
+    blocks: dict[tuple[int, int, int], str] = {}
+    for (x1, y1, z1, x2, y2, z2), block in _drawn(duel):
+        for x in range(x1, x2 + 1):
+            for y in range(y1, y2 + 1):
+                for z in range(z1, z2 + 1):
+                    blocks[x, y, z] = block
+
+    @cache
+    def solid(x: int, y: int, z: int) -> tuple[float, float] | None:
+        return _solid(blocks.get((x, y, z), "air"))
+
+    def free(x: int, z: int, feet: float) -> bool:
+        return not any(
+            (part := solid(x, y, z)) and y + part[0] < feet + 1.8 and y + part[1] > feet
+            for y in range(int(feet) - 1, int(feet) + 3)
+        )
+
+    seen, todo = {start}, [start]
+    while todo:
+        x, feet, z = todo.pop()
+        for to_x, to_z in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+            for y in range(int(feet) - 2, int(feet) + 1):
+                part = solid(to_x, y, to_z)
+                spot = (to_x, y + part[1] if part else 0, to_z)
+                if not part or spot in seen or abs(spot[1] - feet) > 0.6:
+                    continue
+                high = max(feet, spot[1])  # astride both, on the higher one
+                if free(x, z, high) and free(to_x, to_z, high):
+                    seen.add(spot)
+                    todo.append(spot)
+    return seen
+
+
+def test_one_walks_everywhere_in_the_towers() -> None:
+    """Every floor of the three pagodas and both pools, from each base, up and down the ramps."""
+    metals = [(0, y, z) for z in (-24, 0, 24) for y in (96, 101, 106)]
+    for side in (-1, 1):
+        reached = _walked("towers", (side * 76, 101, 0))
+        assert (side * 76 - side * 5, 101, 0) in reached
+        missed = [spot for spot in metals if spot not in reached]
+        assert missed == []
+        for pool in (-98, 98):
+            assert any(abs(x - pool) == 3 and feet == 101 for x, feet, _ in reached), pool
+
+
 def test_an_explosion_goes_through_the_air() -> None:
     """It spares what the maps are made of; counted as such, the air would stop it at once."""
     kept, placed = _tag("carte"), _tag("posable")
