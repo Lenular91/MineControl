@@ -5,18 +5,13 @@ back home, the path is drawn again and a new round begins. Nothing is lost by dy
 Alone, or with friends of the same team, it is a race against the clock to the bed on the other side.
 """
 
-from duels import DIM, GREEN, MARK_POINTS, TIME, Points, score_pills
-from duels import item as marked
+from duels import DIM, GREEN, TIME, Points, item, score_pills
 
 GOAL = 5
 MOST = 12 * 60  # seconds; then the next point wins if nobody leads
 CLOSED = 3  # seconds behind the glass at the start of a round
 GATE = "pink_stained_glass"
 PAUSE = 2  # seconds to read who scored before the count
-
-
-def item(*a, **k):
-    return marked(*a, **k, mark=MARK_POINTS)
 
 
 def pills(h, i):
@@ -61,14 +56,18 @@ def rules(g, kit):
                 ("feet", "boots"),
             )
         ],
-        "item replace entity @s hotbar.0 with " + item("iron_sword", more="unbreakable={}"),
+        "item replace entity @s hotbar.0 with "
+        + item(
+            "iron_sword",
+            more='unbreakable={},enchantments={"minecraft:sharpness":1},enchantment_glint_override=false',
+        ),
         "item replace entity @s hotbar.1 with "
         + item(
             "iron_pickaxe",
             more='unbreakable={},enchantments={"minecraft:efficiency":2},enchantment_glint_override=false',
         ),
-        "item replace entity @s hotbar.2 with " + item("golden_apple") + " 6",
-        *[f"item replace entity @s hotbar.{k} with " + item("sandstone") + " 64" for k in (3, 4)],
+        "item replace entity @s hotbar.2 with " + item("golden_apple") + " 64",
+        *[f"item replace entity @s hotbar.{k} with " + item("sandstone") + " 64" for k in range(3, 8)],
         "item replace entity @s weapon.offhand with " + item("sandstone") + " 64",
         call("lit_sortie"),
     )

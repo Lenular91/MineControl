@@ -186,6 +186,52 @@ def rush() -> Art:
 
 
 def towers() -> Art:
+    """Three pagodas over the void, and a dive into the pool of the others."""
+    art = Art(W, H)
+    _sky(art, ["39306f", "6a4a96", "b8588e", "ea8a94", "ffb89a", "ffdcb8"])
+    _sun(art, 92, 47, 15, ["fffbe6", "fff0c4", "ffd98a"])
+    clouds(art, 84, 31, ["ffd9cf", "e9a0ac", "a8608f", "5f3a78"])
+    for x, y, floors in [
+        (62, 52, [(7, 11), (6, 10), (5, 8)]),
+        (122, 52, [(7, 11), (6, 10), (5, 8)]),
+        (92, 60, [(9, 14), (8, 12), (7, 11), (5, 9)]),
+    ]:
+        _isle(art, x - floors[0][1] - 1, x + floors[0][1] + 1, y, 17, x)
+        _pagoda(art, x, y - 1, floors, "c83532", "2a1430")
+    _isle(art, 0, 40, 60, 26, 41)  # where the runner comes from
+    branch(art, [(10, 60), (9, 50), (13, 40)], 2.0, 0.9)
+    canopy(art, 12, 34, 14, 7, 42, 34, toward=(0.6, -0.6), size=(3.2, 5.8))
+    for x0, x1 in [(41, 78), (106, 146)]:  # the walks and their railing
+        art.rect(x0, 61, x1, 63, "8a5a3a")
+        art.rect(x0, 61, x1, 61, "c08a5a")
+        art.rect(x0, 56, x1, 56, "c83532")
+        for x in range(x0, x1 + 1, 6):
+            art.rect(x, 56, x, 61, "8d2032")
+        for x in range(x0 + 6, x1, 14):  # chains in the void
+            art.rect(x, 64, x, 74, "5b4a78")
+            art.rect(x - 1, 75, x + 1, 77, "ffd98a")
+    _isle(art, 146, 204, 60, 26, 43)
+    art.rect(154, 60, 198, 71, "8a6a96")
+    art.rect(157, 61, 195, 69, "3f9fd6")
+    art.rect(157, 61, 195, 63, "6fd0f0")
+    for x, long in [(160, 7), (184, 8)]:
+        art.rect(x, 62, x + long, 62, "d6f6ff")
+    for x in (152, 199):  # a roof on two posts
+        art.rect(x, 26, x + 1, 60, "c83532")
+    art.rect(145, 23, 204, 25, "2a1430")
+    art.rect(149, 21, 204, 22, "4a2f5a")
+    art.rect(156, 26, 196, 29, "2f6fb5")  # the colour of the team
+    for x, y in [(167, 57), (184, 56), (163, 53), (188, 52), (170, 52), (181, 50)]:  # splash
+        art.rect(x, y, x + 1, y + 1, "d6f6ff")
+    art.rect(169, 60, 183, 61, "ffffff")
+    player(art, "dive", 176, 57, RED)
+    player(art, "guard", 32, 59, RED, tool=BLADE)
+    player(art, "guard", 135, 60, BLUE, "5a3020", left=True, tool=BLADE)
+    petals(art, 22, 12, 72)
+    return art
+
+
+def castles() -> Art:
     art = Art(W, H)
     _sky(art, ["6a4a96", "a05c98", "d97a86", "f7a878", "ffd08c", "ffeab8"])
     _sun(art, 100, 58, 19, ["fffbe6", "fff0c4", "ffd98a"])

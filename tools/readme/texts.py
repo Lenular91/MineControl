@@ -122,8 +122,12 @@ GAMES = {
         "fr": ("Rush", ["Bâtissez un pont à toute vitesse", "et faites sauter le lit d'en face."]),
     },
     "the-towers": {
-        "en": ("The Towers", ["Climb the other tower and dive", "into its pool ten times."]),
-        "fr": ("The Towers", ["Grimpez à la tour adverse et plongez", "dix fois dans sa piscine."]),
+        "en": ("The Towers", ["Cross the void and jump into", "the other pool, ten times."]),
+        "fr": ("The Towers", ["Traversez le vide et sautez dans", "le bassin d'en face, dix fois."]),
+    },
+    "shiro": {
+        "en": ("Shiro", ["Climb the other castle and dive", "into its pool ten times."]),
+        "fr": ("Shiro", ["Grimpez au château adverse et", "plongez dix fois dans son bassin."]),
     },
     "hikabrain": {
         "en": ("Hikabrain", ["Cross a narrow bridge and touch", "the bed opposite, five times."]),

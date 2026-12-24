@@ -384,4 +384,12 @@
   - [x] Personnages dessinés pour le serveur, qui se tournent vers les joueurs
   - [x] Parties jouées par des robots dans plusieurs salles à la fois
   - [ ] Regarder les personnages et les fenêtres dans un vrai jeu
+- [ ] **Phase 56 - Rush et The Towers classiques** (branche `feat/jcj-classiques`) ([ADR 0064](adr/0064-rush-towers-classiques.md))
+  - [x] Pont de Hikabrain en ligne droite, large d'un seul bloc
+  - [x] Bloc posé en zone interdite : retiré aussitôt et rendu
+  - [x] Rush : lit détruit par la seule TNT allumée au briquet, quatre marchands, îlots à diamants
+  - [x] The Towers : bases au-dessus du vide, trois pagodes, coffres, fabrication et enchantement
+  - [x] L'ancien jeu des châteaux renommé Shiro
+  - [x] Règles essayées par des robots sur un vrai serveur
+  - [ ] Valider l'équilibre et la durée des parties avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

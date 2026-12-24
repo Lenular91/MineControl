@@ -23,7 +23,7 @@ def shared(kit):
             (
                 f"$execute as {there} run return run {grow}",
                 '$summon item ~ ~ ~ {Tags:[$(tag),mj_pile],Item:{id:"minecraft:$(quoi)",count:1,components:'
-                + MARK_NBT
+                + MARK_NBT.replace("cassable", "$(casse)")
                 + "},Age:-32768s,PickupDelay:0s,Motion:[0d,0d,0d]}",
                 "scoreboard players remove #k mj_n 1",
                 f"$execute if score #k mj_n matches 1.. as {there} run {grow}",
@@ -50,7 +50,7 @@ def pile(d, spot, coin):
     x, y, z = spot
     return (
         f"in {DIM} positioned {x + 0.5} {y + 0.1} {z + 0.5} run function {d.NS}:duel/pile"
-        f' {{tag:"mj_pile_{coin}",quoi:"{COINS[coin].item}"}}'
+        f' {{tag:"mj_pile_{coin}",quoi:"{COINS[coin].item}",casse:"{d.reach}"}}'
     )
 
 
@@ -107,24 +107,26 @@ def forges(d, metals, levels=(100,)):
     d.load += [f"scoreboard players set #{k} mj_n {k}" for k in sorted({50, *(e for _, e, _ in metals)})]
 
 
-def rare(d, coin, spots, waits, most, told="", fall=""):
+def rare(d, coin, spots, waits, most, told="", fall="", first=None, told_by_sign=True):
     """What falls far from the bases: seconds between two at each level, how many can lie there; told and fall:
-    how everybody hears that the level goes up. A sign over each spot counts the seconds."""
+    how everybody hears that the level goes up; first: seconds before the first one. A sign over each spot counts
+    the seconds, if told_by_sign."""
     F, n, call, c = d.F, d.n, d.call, COINS[coin]
     rises = len(waits) > 1  # else its sign shows no level
     d.rares = {**getattr(d, "rares", {}), coin: SimpleNamespace(told=told, fall=fall)}
     d.zero += [coin, f"g_{coin}"]
+    shown = [call(f"panneaux_{coin}")] if told_by_sign else []
     F(
         f"rare_{coin}",  # each second
         f"scoreboard players remove {n(coin)} 1",
         f"execute if score {n(coin)} matches ..0 run {call(f'tombe_{coin}')}",
-        call(f"panneaux_{coin}"),
+        *shown,
     )
     F(
         f"rare_{coin}_debut",
         f"scoreboard players set {n(f'g_{coin}')} 1",
-        f"scoreboard players set {n(coin)} {waits[0]}",
-        call(f"panneaux_{coin}"),
+        f"scoreboard players set {n(coin)} {first or waits[0]}",
+        *shown,
     )
     F(
         f"tombe_{coin}",
@@ -139,6 +141,8 @@ def rare(d, coin, spots, waits, most, told="", fall=""):
             for line in ("scoreboard players set #k mj_n 1", f"execute {pile(d, spot, coin)}")
         ],
     )
+    if not told_by_sign:
+        return
     F(
         f"panneaux_{coin}",
         f"execute store result storage {CLOCK} p.s int 1 run scoreboard players get {n(coin)}",
@@ -267,13 +271,20 @@ def keepers(g, h, teams, posts):
     return out
 
 
-def signs(g, h, coin, spots, icon):
-    """Over each spot where something rare falls: what, when, and a block that turns."""
+def signs(g, h, coin, spots, icon, low=False):
+    """Over each spot where something rare falls: what, when, and a block that turns; low: under a ceiling."""
     return [
         line
         for x, y, z in spots
         for line in (
-            h.text(x + 0.5, y + 3.3, z + 0.5, 1.1, [{"text": " "}], f"mj_deco,mj_{g['id']}_{coin}"),
-            h.spin(x + 0.5, y + 2.5, z + 0.5, icon, 0.9),
+            h.text(
+                x + 0.5,
+                y + (2.3 if low else 3.3),
+                z + 0.5,
+                1 if low else 1.1,
+                [{"text": " "}],
+                f"mj_deco,mj_{g['id']}_{coin}",
+            ),
+            h.spin(x + 0.5, y + (1.7 if low else 2.5), z + 0.5, icon, 0.5 if low else 0.9),
         )
     ]

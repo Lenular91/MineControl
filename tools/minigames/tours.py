@@ -1,4 +1,4 @@
-"""The Towers: the rules, as functions of the data pack. The map is drawn by donjons.py, the shop by boutique.py.
+"""Shiro: the rules, as functions of the data pack. The map is drawn by donjons.py, the shop by boutique.py.
 
 Two castles face each other across a river. In each one, at the top of the keep, a well of glass goes down to a
 pool: whoever jumps into the pool of the others scores for their team and is back home with all they carry. Iron
@@ -6,14 +6,15 @@ and gold come out of the forge of each castle, gold falls on the bridge, diamond
 Alone or with friends of the same team, it is a race: three dives into the pool across the river.
 """
 
+import bassins
+from bassins import dives
 from boutique import Gear, Shop, bow, dyed, fireball, give, potion, tnt, tower
-from duels import DIM, GREEN, SHIELD, TEAMS, Points, item, score_pills
+from duels import DIM, TEAMS, Points, item, score_pills
 from metal import forges, keepers, rare, signs, spoils
 
 GOAL = 10
 MOST = 20 * 60  # seconds; then the next point wins if nobody leads
 BACK = 3  # seconds before coming back from a death
-DIVES = 3  # for the challenge
 FORGE = (("fer", 200, 48), ("or", 1500, 12))  # hundredths of a second for one, how many can wait there
 GOLD, DIAMOND = 8, 30  # seconds between two, on the bridge and on the islets
 TOOLS = (
@@ -27,7 +28,7 @@ TOOLS = (
 
 def shop(d, gear):
     """One page, one row for each need."""
-    s = Shop(d, ("fer", "or", "diamant"), "boutique")
+    s = Shop(d, ("fer", "or", "diamant"))
     team = "%zmenu_argument_c%"
     for k in ("arm", "pic"):
         s.tell("boutique", k, f"scoreboard players get @s mj_bt_{k}")
@@ -92,17 +93,7 @@ def rules(g, kit):
     rare(d, "diamant", g["diamonds"], (DIAMOND,), 4)
     forges(d, FORGE)
     spoils(d, "fer", "or", "diamant")
-    d.against_the_clock(
-        "tours",
-        (
-            f"plonge {DIVES} fois dans le bassin d'en face, le plus vite possible !",
-            f"à vous tous, {DIVES} plongeons dans le bassin d'en face, le plus vite possible !",
-        ),
-        [f"scoreboard players set {n('reste')} {DIVES}"],
-        [],
-        f"{DIVES} plongeons !",
-        "Le chrono repart : encore une fois !",
-    )
+    into = dives(d, "tours", "retourne là-haut !")
     F(
         "ouverture",
         *[
@@ -123,58 +114,13 @@ def rules(g, kit):
     )
     F("dote", "clear @s", *gear.again(), call("lit_sortie"))
     F("perd", "execute if score @s mj_bt_pic matches 2.. run scoreboard players remove @s mj_bt_pic 1")
-    F("marque", "# the game goes on: only the diver is back home")
 
-    # ------------------------------------------------------------------ the pools
-    pools = ["x={},y={},z={},dx=4,dy=1,dz=4".format(*b["pool"]) for b in g["bases"]]
-    diver = lambda t: f"@a[tag=mj_{i},tag=mj_pv,tag=!mj_pv_mort,tag=!mj_pv_tombe,scores={{mj_eq={t.n}}}"
     F(
         "jeu",  # each tick
         f"execute {d.alone} run {call('defi')}",
         call("marchands"),
         f"execute as @a[tag=mj_{i},tag=mj_pv,tag=!mj_pv_mort,scores={{mj_tir=1..}}] at @s run function {d.NS}:duel/tire",
-        *[
-            f"execute in {DIM} as {diver(t)},{pools[k]}] at @s run {call(name)}"
-            for t in d.teams
-            for k, name in ((2 - t.n, f"plonge_{t.n}"), (t.n - 1, "chez_soi"))
-        ],
-    )
-    for t in d.teams:
-        F(
-            f"plonge_{t.n}",  # as who fell into the pool of the others
-            f"execute unless score {n('p')} matches 2 run return 0",  # somebody just won
-            f"execute {d.alone} run return run {call('defi_plonge')}",
-            call(f"point_{t.n}"),
-            f"execute if score {n('p')} matches 2 run {call('rentre')}",
-        )
-    F(
-        "defi_plonge",
-        f"execute if score {n('reste')} matches 1.. run {call('defi_compte')}",
-        call("rentre"),
-    )
-    F(
-        "defi_compte",
-        f"scoreboard players remove {n('reste')} 1",
-        *[
-            f"execute if score {n('reste')} matches {DIVES - k} run {line}"
-            for k in range(1, DIVES)
-            for line in d.title(d.here, f"plongeon {k} sur {DIVES}", "retourne là-haut !", GREEN, 25, 0)
-        ],
-        d.sound(d.here, "entity.player.levelup", 0.8, 1.2),
-        "particle firework ~ ~1 ~ 0.4 0.8 0.4 0.12 50",
-    )
-    F(
-        "chez_soi",
-        "title @s actionbar " + d.SNBT(d.text("C'est ton bassin : plonge dans celui d'en face !")),
-        call("rentre"),
-    )
-    F(
-        "rentre",  # home, with all they carry
-        "scoreboard players set @s mj_pv_quand 0",
-        "effect give @s instant_health 1 10 true",
-        f"effect give @s resistance {SHIELD} 4 true",
-        *d.home(),
-        "execute at @s run playsound entity.illusioner.mirror_move master @s ~ ~ ~ 0.5 1.4",
+        *into,
     )
     F(
         "horloge",  # each second
@@ -197,7 +143,7 @@ def pills(h, i):
 
 def decor(g, h):
     """What stands on the map besides its blocks: the shopkeepers, and signs over the gold, diamonds and wells."""
-    out = [
+    return [
         *keepers(
             g,
             h,
@@ -206,19 +152,5 @@ def decor(g, h):
         ),
         *signs(g, h, "or", g["gold"], "gold_block"),
         *signs(g, h, "diamant", g["diamonds"], "diamond_block"),
+        *bassins.names(g, h, TEAMS[:2], g["rim"] + 2.4),
     ]
-    for t, other, b in zip(TEAMS, (TEAMS[1], TEAMS[0]), g["bases"]):
-        x, _, z = b["pool"]
-        out.append(
-            h.text(
-                x + 2.5,
-                g["rim"] + 2.4,
-                z + 2.5,
-                1.2,
-                [
-                    {"text": h.small(f"bassin {t.name}") + "\n", "color": t.hexa, "bold": True},
-                    {"text": f"{other.name}s, plongez !", "color": "white", "bold": False},
-                ],
-            )
-        )
-    return out

@@ -1,4 +1,4 @@
-"""What the four duels share (BedWars, Rush, The Towers, Hikabrain), as functions of the data pack.
+"""What the duels share (BedWars, Rush, The Towers, Shiro, Hikabrain), as functions of the data pack.
 
 Teams chosen in the waiting room and completed by a draw, real deaths and the wait before coming back, who
 gets the credit for them, explosions that take only what players placed, a map cleaned before each game.
@@ -39,6 +39,7 @@ PLACED = [
     "cut_sandstone",
     "chiseled_sandstone",
     "smooth_sandstone",
+    "tnt",
 ]
 BEDS = [f"{t.dye}_bed" for t in TEAMS]
 # Blocks that a player replaces when placing another one: they are drawn again before each game
@@ -58,13 +59,15 @@ MARKS = {
 }
 MARK = ",".join(f"{k}={v}" for k, v in MARKS.items())
 MARK_NBT = "{" + ",".join(f'"minecraft:{k}":{v}' for k, v in MARKS.items()) + "}"  # for an item on the ground
-MARK_POINTS = MARK.replace("cassable", "posable")  # where the beds, or nothing, are to be reached
+REACH = 7  # blocks around a zone where somebody who places a block may have placed it there
 CREDIT = 200  # ticks during which a hit still counts for the fall that follows
 MEMORY = 100  # ticks during which the game remembers who hit somebody
 SHIELD = 3  # seconds without harm when coming back
 SLICE = 4  # layers cleaned in one tick
 GATHER = 10  # seconds to choose a team when a friend turns a training into a game
 CLOCK = "minijeux:course"
+BLASTS = []  # the functions told of each explosion: those of the rooms where it takes the beds
+SLOTS = (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
 TIME = {"storage": CLOCK, "nbt": "txt", "interpret": True, "color": YELLOW}  # what « duel/temps » wrote
 
 
@@ -80,6 +83,16 @@ def item(kind, name="", col="white", lore=(), more="", mark=MARK):
     if more:
         parts.append(more)
     return f"{kind}[{','.join(parts)}]" if parts else kind
+
+
+def tunic(t, *parts):
+    """The leather of a team, on some parts of the body: lines run as a player."""
+    return [
+        f"execute if score @s mj_eq matches {t.n} run item replace entity @s armor.{slot} with "
+        + item(f"leather_{part}", more=f"dyed_color={t.rgb},unbreakable={{}}")
+        for slot, part in SLOTS
+        if slot in parts
+    ]
 
 
 def stand(what, tag):
@@ -115,6 +128,8 @@ def shared(kit, maps):
     # what an explosion spares; not the air, or it would stop there
     spared = {*maps, *BEDS, "obsidian", *(p for p in PLACED if "glass" in p)} - {"air"}
     kit.data("tags/block/carte.json", names(spared))
+    kit.data("tags/block/carte_sans_lits.json", names(spared - {*BEDS}))
+    kit.data("tags/function/eclats.json", {"values": BLASTS})
     kit.data(
         "advancement/touche.json",
         {
@@ -125,6 +140,13 @@ def shared(kit, maps):
                 }
             },
             "rewards": {"function": f"{NS}:duel/touche"},
+        },
+    )
+    kit.data(
+        "advancement/pose.json",
+        {
+            "criteria": {"bloc": {"trigger": "minecraft:placed_block"}},
+            "rewards": {"function": f"{NS}:duel/pose"},
         },
     )
     kit.data(
@@ -147,7 +169,11 @@ def shared(kit, maps):
     # no sweeping edge: without a pause between two blows, every one of them would hit all the neighbours
     kit.data("../minecraft/tags/item/swords.json", {"replace": True, "values": []})
     cost = {"base": 1, "per_level_above_first": 1}
-    for name, radius, push in (("tnt", 4.0, 1.0), ("boule", 2.6, 1.1)):
+    for name, radius, push, kept in (
+        ("tnt", 4.0, 1.0, "carte"),
+        ("tnt_brise", 4.0, 1.0, "carte_sans_lits"),
+        ("boule", 2.6, 1.1, "carte"),
+    ):
         kit.data(
             f"enchantment/{name}.json",
             {
@@ -167,7 +193,7 @@ def shared(kit, maps):
                                 "attribute_to_user": False,
                                 "radius": radius,
                                 "block_interaction": "tnt",
-                                "immune_blocks": f"#{NS}:carte",
+                                "immune_blocks": f"#{NS}:{kept}",
                                 "knockback_multiplier": push,
                                 "small_particle": {"type": "minecraft:explosion"},
                                 "large_particle": {"type": "minecraft:explosion_emitter"},
@@ -205,8 +231,26 @@ def shared(kit, maps):
         "tag @s remove mj_pv_vu",
     )
     F(
+        "pose",  # as who just placed a block: noted only, the block may still be refused at this moment
+        f"advancement revoke @s only {NS}:pose",
+        "execute if entity @s[tag=mj_pv] run scoreboard players set @s mj_pose 1",
+    )
+    F(
+        "reprend",  # nothing may stand « ou »: what the player just placed there is theirs again
+        *[
+            line
+            for block in PLACED
+            for line in (
+                f"$execute store result score #a mj_n run fill $(ou) air replace {block}",
+                f"$execute if score #a mj_n matches 1.. run give @s {item(block)}".replace(
+                    "cassable", "$(casse)"
+                ),
+            )
+        ],
+    )
+    F(
         "tick",
-        "execute as @e[type=armor_stand,tag=mj_boum] run kill @s",  # it exploded on the tick before
+        f"execute as @e[type=armor_stand,tag=mj_boum] at @s run function {NS}:duel/eclate",
         *(
             f"scoreboard players remove @a[tag=mj_pv,scores={{mj_pv_{k}=1..}}] mj_pv_{k} 1"
             for k in ("quand", "neuf")
@@ -214,7 +258,29 @@ def shared(kit, maps):
         f"execute as @e[type=tnt,tag=mj_mine] at @s run function {NS}:duel/mine",
         f"execute as @e[type=marker,tag=mj_boule] at @s unless function {NS}:duel/porte run function {NS}:duel/boule",
     )
-    # --- TNT: the item is an egg that hatches a lit one, so that nothing is ever placed on the map
+    F(
+        "eclate",  # it exploded on the tick before
+        f"function #{NS}:eclats",
+        "kill @s",
+    )
+    # --- TNT placed as a block, then lit (Rush): lit by a player, or by the explosion of another one
+    F(
+        "allume",
+        "tag @s add mj_mine",
+        "scoreboard players set #qui mj_n 0",
+        f"execute on origin if entity @s[type=player,tag=mj_pv] run function {NS}:duel/allume_par",
+        f"execute if score #qui mj_n matches 0 as @e[type=armor_stand,tag=mj_brise,distance=..10,sort=nearest,limit=1] run function {NS}:duel/allume_par",
+        "execute if score #qui mj_n matches 0 run return run kill @s",  # in another game: it is only a block
+        "tag @s add mj_brise",
+        "scoreboard players operation @s mj_pv_id = #qui mj_n",
+        "scoreboard players operation @s mj_eq = #camp mj_n",
+    )
+    F(
+        "allume_par",
+        "scoreboard players operation #qui mj_n = @s mj_pv_id",
+        "scoreboard players operation #camp mj_n = @s mj_eq",
+    )
+    # --- TNT that lights itself: an egg that hatches a lit one, so that nothing is ever placed on the map
     F(
         "mine",
         "execute unless score @s mj_pv_id matches 1.. run function " + f"{NS}:duel/mine_a_qui",
@@ -238,9 +304,19 @@ def shared(kit, maps):
     F(
         "saute",
         "tag @s add mj_source",
-        stand("tnt", "mj_souffle"),
+        f"execute if entity @s[tag=mj_brise] run function {NS}:duel/saute_brise",
+        "execute unless entity @s[tag=mj_brise] run " + stand("tnt", "mj_souffle"),
         f"function {NS}:duel/souffle_tnt",
         "kill @s",
+    )
+    F(
+        "saute_brise",  # this one remembers whose it was: for the beds, and the TNT it lights
+        stand("tnt_brise", "mj_brise,mj_neuve"),
+        *(
+            f"scoreboard players operation @e[type=armor_stand,tag=mj_neuve,limit=1] {k} = @s {k}"
+            for k in ("mj_pv_id", "mj_eq")
+        ),
+        "tag @e[type=armor_stand,tag=mj_neuve] remove mj_neuve",
     )
     # --- fireball: a real one carries a marker; once it is gone, the marker goes on to what it met
     F("porte", "return run execute on vehicle if entity @s")
@@ -337,6 +413,7 @@ def shared(kit, maps):
             if max(abs(x), abs(z)) == 2 and (x + z) % 2 == 0
         ],
         "playsound block.wool.place master @a[distance=..20] ~ ~ ~ 1 0.8",
+        "scoreboard players set @s mj_pose 2",  # it may stand where nothing should
     )
     # --- harm: the explosion itself only pushes; the closer an opponent, the harder. Its owner is not hurt.
     for name, rings in (("tnt", ((2, 11), (3.5, 7), (5, 4))), ("boule", ((1.8, 6), (3, 4), (4.2, 2)))):
@@ -381,7 +458,10 @@ def shared(kit, maps):
     )
     dummies = ("id", "par", "quand", "neuf", "re", "tues", "finaux", "lits", "pts", "no", "eq")
     return dict(
-        tick=[f"execute if entity @a[tag=mj_pv,limit=1] run function {NS}:duel/tick"],
+        tick=[
+            f"execute as @e[type=tnt,tag=!mj_mine] at @s run function {NS}:duel/allume",  # before the stands go
+            f"execute if entity @a[tag=mj_pv,limit=1] run function {NS}:duel/tick",
+        ],
         second=[
             "scoreboard players add #soin mj_n 1",
             f"execute if score #soin mj_n matches 4.. run function {NS}:duel/soigne",
@@ -389,6 +469,7 @@ def shared(kit, maps):
         load=[
             "scoreboard objectives add mj_eq dummy",
             "scoreboard objectives add mj_eq_v trigger",
+            "scoreboard objectives add mj_pose dummy",
             *(f"scoreboard objectives add mj_pv_{k} dummy" for k in dummies),
             "scoreboard objectives add mj_pv_oeuf minecraft.used:minecraft.creeper_spawn_egg",
             *(f"scoreboard objectives add mj_lit_{t.n} minecraft.mined:minecraft.{t.dye}_bed" for t in TEAMS),
@@ -411,6 +492,8 @@ def shared(kit, maps):
 class Duel:
     """One duel: writes the functions all of them have. ``g`` is the game, drawn already."""
 
+    reach = "cassable"  # what a hand can break: what is placed and the beds, or « posable », without the beds
+
     def __init__(self, g, kit, *, wait, final=False):
         """wait: seconds before coming back, 0 at once; final: no way back once the bed is gone."""
         self.g, self.kit, self.wait, self.final = g, kit, wait, final
@@ -431,6 +514,7 @@ class Duel:
         self.me = {"selector": "@s"}  # a name in the colour of its team
         self.tick, self.second, self.load, self.zero = [], [], [], []
         self.fresh = []  # for a player who enters a game: lines run as them, before their kit
+        self.gone = []  # and once they are out of it, whatever the reason
         self.waiting_room()
         self.draw()
         self.deaths()
@@ -445,7 +529,8 @@ class Duel:
         return f"function {self.NS}:{self.i}/{name}"
 
     def F(self, name, *lines):
-        self.kit.W(self.kit.fn / f"{self.i}/{name}.mcfunction", "\n".join(lines) + "\n")
+        text = "\n".join(lines).replace("#minijeux:cassable", f"#minijeux:{self.reach}")
+        self.kit.W(self.kit.fn / f"{self.i}/{name}.mcfunction", text + "\n")
 
     def text(self, text, col=GREY, bold=False):
         return {"text": text, "color": col, "bold": bold}
@@ -1010,15 +1095,36 @@ class Duel:
         if self.base == self.i:  # the same for all the rooms
             F("repare_ici", *self.kit.relative(self.kit.commands(cells, "stone"), self.g["x"]))
         # nothing may be built on a spawn, a shop or a generator, nor above the limit
+        zones, high = self.g["duel"]["clear"], f"~-6 {y2 + 1} ~-6 ~6 {y2 + 7} ~6"
         F(
             "degage",
-            *[
-                f"fill {a} {b} {c} {d} {e} {f} air replace #{self.NS}:posable"
-                for a, b, c, d, e, f in self.g["duel"]["clear"]
-            ],
-            f"execute as {self.up} at @s if entity @s[y={y2 - 4},dy=80] run fill ~-6 {y2 + 1} ~-6 ~6 {y2 + 7} ~6 air replace #{self.NS}:posable",
+            *[f"fill {a} {b} {c} {d} {e} {f} air replace #{self.NS}:posable" for a, b, c, d, e, f in zones],
+            f"execute as {self.up} at @s if entity @s[y={y2 - 4},dy=80] run fill {high} air replace #{self.NS}:posable",
         )
-        self.second.append(f"execute if score {n('p')} matches 2 in {DIM} run {call('degage')}")
+        back = f"run function {self.NS}:duel/reprend"
+        near = lambda a, b, c, d, e, f: (
+            f"x={a - REACH},y={b - REACH},z={c - REACH},"
+            f"dx={d - a + 2 * REACH},dy={e - b + 2 * REACH},dz={f - c + 2 * REACH}"
+        )
+        F(
+            "pose",  # as who placed something since the last tick: gone at once if it may not stand there
+            f"execute if score @s mj_pose matches 2.. run {call('degage')}",
+            "scoreboard players set @s mj_pose 0",
+            *[
+                f"execute if entity @s[{near(*zone)}] {back} "
+                f'{{ou:"{" ".join(map(str, zone))}",casse:"{self.reach}"}}'
+                for zone in zones
+            ],
+            f'execute if entity @s[y={y2 - 4},dy=80] {back} {{ou:"{high}",casse:"{self.reach}"}}',
+        )
+        self.tick.append(
+            f"execute if score {n('p')} matches 2 as @a[tag=mj_{self.i},tag=mj_pv,scores={{mj_pose=1..}}] at @s run {call('pose')}"
+        )
+        # what is left by two friends on the same tick, or by an explosion; not before « pose » gave its block back
+        self.second.append(
+            f"execute if score {n('p')} matches 2 unless entity @a[tag=mj_{self.i},scores={{mj_pose=1..}}]"
+            f" in {DIM} run {call('degage')}"
+        )
 
     # ------------------------------------------------------------------ the end
     def ending(self):
@@ -1107,6 +1213,7 @@ class Duel:
             ],
             "tag @s remove mj_pv",
             "attribute @s attack_speed base reset",
+            call("rend"),
             "scoreboard players set @s mj_eq 0",
             *self.each(lambda t: f"execute if entity @s[team=mj_{t.key}] run team leave @s"),
         )
@@ -1196,11 +1303,14 @@ class Duel:
             "scoreboard players operation @s mj_pv_eq = @s mj_eq",
             *self.fresh,
         )
+        self.F("rend", *(self.gone or ["# nothing to give back"]))  # as a player out of the game
         return dict(tick=self.tick, second=self.second, load=self.load)
 
 
 class Points(Duel):
-    """The first team with enough points wins (The Towers, Hikabrain)."""
+    """The first team with enough points wins (The Towers, Shiro, Hikabrain)."""
+
+    reach = "posable"
 
     def __init__(self, g, kit, *, goal, wait):
         super().__init__(g, kit, wait=wait)
@@ -1300,9 +1410,13 @@ def score_pills(h, i, alone, more=()):
 class Beds(Duel):
     """The last team standing wins; whoever loses their bed does not come back (BedWars, Rush)."""
 
-    def __init__(self, g, kit, *, wait, late, short, shell):
+    def __init__(self, g, kit, *, wait, late, short, shell, blast=False):
         """late: seconds during which a late player can still get a team of their own; short: for the records;
-        shell: what surrounds the beds to break in the challenge (@: the colour of the team)."""
+        shell: what surrounds the beds to break in the challenge (@: the colour of the team); blast: the beds
+        only go with TNT, never by hand."""
+        self.blast = blast
+        if blast:
+            self.reach = "posable"
         super().__init__(g, kit, wait=wait, final=True)
         F, n, call, i = self.F, self.n, self.call, self.i
         self.shell = shell
@@ -1348,7 +1462,15 @@ class Beds(Duel):
             F(
                 f"garde_{t.n}",
                 call(f"lit_{t.n}"),
-                self.tell("@s", self.text("C'est ton lit : il faut le défendre, pas le casser !", RED)),
+                self.tell(
+                    "@s",
+                    self.text(
+                        "C'est ton lit : ta TNT ne peut rien contre lui !"
+                        if blast
+                        else "C'est ton lit : il faut le défendre, pas le casser !",
+                        RED,
+                    ),
+                ),
                 "playsound entity.villager.no master @s ~ ~ ~ 1 1",
             )
             F(
@@ -1367,6 +1489,8 @@ class Beds(Duel):
                 for t in self.teams
             ],
         )
+        if blast:
+            self.blasts()
         F(
             "lits_veille",  # every second: a bed only goes by the hand of a player
             *[
@@ -1483,14 +1607,46 @@ class Beds(Duel):
             ),
         )
 
+    def blasts(self):
+        """« souffle »: as each explosion of the tick before, wherever it was, before anybody draws a bed again."""
+        F, n, call, i = self.F, self.n, self.call, self.i
+        x1, y1, z1, x2, _, z2 = self.g["area"]
+        BLASTS.append(f"{self.NS}:{i}/souffle")
+        F(
+            "souffle",
+            f"execute unless entity @s[tag=mj_brise,x={x1},y={y1},z={z1},dx={x2 - x1},dy=200,dz={z2 - z1}] run return 0",
+            *[
+                f"execute if score {n('p')} matches 2 if score {n(f'lit_{t.n}')} matches 1"
+                f" unless block {x} {y} {z} {t.dye}_bed run {call(f'saute_lit_{t.n}')}"
+                for t, b in zip(self.teams, self.g["bases"])
+                for x, y, z in b["bed"][:1]  # its foot: a half never stays alone
+            ],
+        )
+        for t in self.teams:
+            F(
+                f"saute_lit_{t.n}",
+                "scoreboard players operation #qui mj_n = @s mj_pv_id",
+                "tag @a remove mj_pv_moi",
+                f"execute as {self.P} if score @s mj_pv_id = #qui mj_n run tag @s add mj_pv_moi",
+                f"execute if entity @a[tag=mj_pv_moi] run return run execute as @a[tag=mj_pv_moi,limit=1] at @s run {call(f'casse_{t.n}')}",
+                self.tell(  # its owner is gone
+                    self.here,
+                    self.text("Le lit de l'équipe "),
+                    self.text(t.name, t.hexa, True),
+                    self.text(" a sauté !"),
+                ),
+                call(f"perdu_{t.n}"),
+            )
+
     def challenge(self, short):
         """Alone, or all in the same team: the beds of the others, against the clock."""
         F, n, call = self.F, self.n, self.call
         three = len(self.teams) > 2
         what = "les trois autres lits" if three else "le lit d'en face"
+        verbs = ("fais sauter", "faites sauter") if self.blast else ("casse", "cassez")
         self.against_the_clock(
             short,
-            (f"casse {what} le plus vite possible !", f"cassez {what} le plus vite possible !"),
+            tuple(f"{verb} {what} le plus vite possible !" for verb in verbs),
             self.each(lambda t: f"execute if score {n(f'en_{t.n}')} matches 0 run {call(f'cible_{t.n}')}"),
             [
                 f"scoreboard players set {n('reste')} 0",
@@ -1500,7 +1656,7 @@ class Beds(Duel):
                     )
                 ),
             ],
-            "trois lits cassés !" if three else "lit cassé !",
+            "trois lits cassés !" if three else "lit détruit !",
             ("Les lits sont" if three else "Le lit est") + " de retour : encore une fois !",
         )
         for t, b in zip(self.teams, self.g["bases"]):

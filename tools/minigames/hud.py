@@ -131,6 +131,7 @@ ICONS = {
     "lit": "......... ......... ww....... wwrrrrrr. wwrrrrrrr RRRRRRRRR nnnnnnnnn n.......n n.......n",
     "eclair": "....yyyy. ...yyyy.. ..yyyy... .yyyyyyy. ....yyyo. ...yyo... ..yyo.... .yyo..... .yo......",
     "donjon": "....y.... ..kkkkk.. ...www... .kkkkkkk. ..wwwww.. kkkkkkkkk .wwwRwww. .wwRRRww. ggggggggg",
+    "pagode": "....y.... ...kkk... ..kkkkk.. ...rwr... .kkkkkkk. ..rwwwr.. kkkkkkkkk .rwcccwr. .rcCCCcr.",
     "pont": "......... .R.....R. .r.....r. yyyyyyyyy yoyoyoyoy .oo...oo. .o.....o. bbbcbbbcb .bbb.bbb.",
     "epees": "ll.....ll lcl...lcl .lcl.lcl. ..lclcl.. ...lcl... .y.l.l.y. ..y...y.. .n.y.y.n. nn.....nn",
     "lit_casse": "......... ....w.... ww.....w. wwg..g.gg wwgg...gg kkkk..kkk nnnn.nnnn n.......n n.......n",

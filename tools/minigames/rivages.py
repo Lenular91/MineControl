@@ -41,8 +41,10 @@ LOW = 84  # who falls below is lost
 TOP = 124  # nothing is built above
 FORGE = (-13, 0)
 SPAWN = (-9, 0)
-SHOP = (-10, -5)
-CHEST, SAFE = (-12, 5), (-8, 5)  # of the team, of the player
+# Four shopkeepers along the two sides of the hall, behind their counters
+STALLS = {"batisseur": (-12, -5), "artificier": (-8, -5), "tavernier": (-8, 5), "armurier": (-12, 5)}
+CHEST, SAFE = (-6, -3), (-6, 3)  # of the team, of the player
+ISLET = 31  # from the middle, north and south: where diamonds fall
 BED = 4  # its foot; the head is one block further
 HALL = (-10, 0)  # its centre
 WING = 15  # the galleries, on both sides
@@ -122,7 +124,7 @@ def phoenix(d, x, y, z, s):
 
 # ---------------------------------------------------------------------- a side
 def hall():
-    """The great hall, open on the lagoon: forge, shop and chests under two roofs and two golden birds."""
+    """The great hall, open on the lagoon: forge, shops and chests under two roofs and two golden birds."""
     d = Draw(*HALL)
     rx, rz = 5, 8
     for x in range(-rx, rx + 1):
@@ -214,22 +216,23 @@ def hall():
                 if abs(c) < 2
                 else "polished_blackstone_bricks",
             )
-    # the counter of the shop, the chests in front of it
-    sx, sz = SHOP[0] - HALL[0], SHOP[1]
-    for a in range(-2, 3):
-        d.p(
-            sx + a,
-            Y + 1,
-            sz + 1,
-            "chiseled_copper" if abs(a) == 2 else "spruce_trapdoor[facing=south,half=top,open=false]",
-        )
-        d.p(sx + a, Y + 1, sz - 2, "bamboo_block[axis=y]" if a % 2 else "hay_block")
-        d.p(sx + a, Y + 4, sz + 1, "@_concrete" if a % 2 == 0 else "white_concrete")
-        d.p(sx + a, Y + 5, sz, "@_concrete" if a % 2 == 0 else "white_concrete")
-    for x, z, k in ((*CHEST, "barrel[facing=up]"), (*SAFE, "ender_chest[facing=north]")):
+    # the counters of the shops, the chests on both sides of the way in
+    for s in (-1, 1):
+        for a in range(-4, 4):
+            d.p(
+                a,
+                Y + 1,
+                s * 4,
+                "chiseled_copper"
+                if a % 4 == 0
+                else f"spruce_trapdoor[facing={'south' if s < 0 else 'north'},half=top,open=false]",
+            )
+            d.p(a, Y + 1, s * 7, "bamboo_block[axis=y]" if a % 2 else "hay_block")
+            for c, up in ((4, 4), (5, 5)):
+                d.p(a, Y + up, s * c, "@_concrete" if a % 2 == 0 else "white_concrete")
+    for (x, z), k in ((CHEST, "barrel[facing=up]"), (SAFE, "ender_chest[facing=west]")):
         d.p(x - HALL[0], Y + 1, z, k)
         d.p(x - HALL[0], Y, z, "stone_bricks")
-    d.p((CHEST[0] + SAFE[0]) // 2 - HALL[0], Y + 1, CHEST[1] + 1, "chiseled_copper")
     return d.B
 
 
@@ -489,6 +492,25 @@ def middle():
     return B
 
 
+def islet():
+    """Between the two sides, off the way: an open pavilion where diamonds fall, under a single tree."""
+    B = {}
+    T = isle(B, ((0, 0, 7), (6, -6, 5)), Y, 13, 691, SHORE, lambda x, z, t: 0, rough=0.12)
+    house = pavilion(Y, 3, 6, over=2, floor="spruce_planks")
+    paste(B, house.B, 0, 0)
+    for x in range(-1, 2):
+        for z in range(-1, 2):
+            B[x, Y, z] = "diamond_block" if (x, z) == (0, 0) else "polished_deepslate"
+    B[0, Y + 5, 0] = "lantern[hanging=true]"
+    keep = {(x, y, z) for x in range(-3, 4) for y in range(Y + 1, Y + 8) for z in range(-3, 4)}
+    tree(B, 8, -8, Y, "cerisier", "petit", 9, 1, keep)
+    scatter(B, T, 692, ("short_grass", 0.5), ("fern", 0.5), share=0.25)
+    for (x, z), y in T.items():
+        if on(B, x, y, z) and hsh(x, z, 693) < 0.45:
+            B[x, y + 1, z] = petals("pink_petals", x, z)
+    return B
+
+
 # ---------------------------------------------------------------------- far away
 def mountain(B, cx, cz, y0, h, r):
     """The red mountain at dawn, hollow: green feet in the clouds, snow in its furrows."""
@@ -640,6 +662,8 @@ def rivages(g):
     for k, bank in enumerate(MIST):
         haze(B, *bank, 680 + k)
     paste(B, middle(), 0, 0)
+    paste(B, islet(), 0, -ISLET)
+    paste(B, spin(islet(), 2), 0, ISLET)
     bases, clear = [], []
     for kind, dye, x, n in PLACES:
         D, T, style, wet = side(kind)
@@ -664,27 +688,28 @@ def rivages(g):
                 bed=(spot((BED, 0)), spot((BED + 1, 0)), "east" if n == 0 else "west"),
                 forge=spot(FORGE),
                 heart=spot((-3, 0)),
-                shop=(*spot((SHOP[0], SHOP[1] - 0)), yaw + 90),
+                **{
+                    page: (*spot(place), yaw + (90 if place[1] < 0 else -90))
+                    for page, place in STALLS.items()
+                },
                 chest=spot(CHEST),
                 safe=spot(SAFE),
             )
         )
         clear += [
-            box(*SPAWN, 1, 4),
-            box(*FORGE, 2, 4),
-            box(SHOP[0], SHOP[1] + 1, 2, 4),
-            box(CHEST[0] + 2, CHEST[1], 3, 3, 1),
+            box(*HALL, 4, 4, 7),  # the whole hall: spawn, forge, shops and chests
         ]
     g["gold"] = (cx, Y + 1, 0)
-    clear.append((cx - 2, Y + 1, -2, cx + 2, Y + 4, 2))
+    g["diamonds"] = [(cx, Y + 1, z) for z in (-ISLET, ISLET)]
+    clear += [(cx - 2, Y + 1, z - 2, cx + 2, Y + 4, z + 2) for z in (0, -ISLET, ISLET)]
     seats = waiting_room(B, 0, Y + 40, 0, g["glass"])
     g["wait"] = (cx, Y + 41, 1)
     g["starts"] = [(cx + x, y, z, yaw) for x, y, z, yaw in seats]
     g["span"] = (-150, 60)
     g["view"] = (cx + 0.5, Y + 26, 34.5, 180, 34)
     g["low"] = LOW
-    g["area"] = (cx - HOME - 30, LOW, -36, cx + HOME + 30, TOP, 36)
+    g["area"] = (cx - HOME - 30, LOW, -44, cx + HOME + 30, TOP, 44)
     g["bases"] = bases
     g["biomes"] = [(cx + HOME - 27, -30, cx + HOME + 27, 30, "glycines")]
-    g["duel"] = dict(goal="protège ton lit, casse celui d'en face !", clear=clear)
+    g["duel"] = dict(goal="fais sauter le lit d'en face !", clear=clear)
     return {(cx + x, y, z): b for (x, y, z), b in B.items()}

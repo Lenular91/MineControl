@@ -60,6 +60,7 @@ import personnages
 import rush
 import salles
 import tours
+import towers
 from donjons import donjons as build_donjons
 from hameau import hameau as build_hameau
 from hide import SOUNDS
@@ -68,7 +69,7 @@ from hide import when as hide_when
 from iles import iles as build_iles
 from jardins import jardins as build_jardins
 from jump import jump as build_jump
-from hub import COURT, GATES, PAG, POOL, RP, SPOTS7, STANDS, TEA, hub
+from hub import COURT, GATES, LAST as TOWER, PAG, POOL, RP, SPOTS7, STANDS, TEA, hub
 from murder import rules as murder_rules
 from murder import when as murder_when
 from loup import MENUS as LOUP_MENUS
@@ -76,6 +77,7 @@ from loup import NOTHING, POISON, SAVE
 from loup import SIX as LOUP_PLAYERS
 from loup import rules as loup_rules
 from loup import when as loup_when
+from pagodes import pagodes as build_pagodes
 from passerelle import passerelle as build_passerelle
 from plongeon import rules as dac_rules
 from plongeon import when as dac_when
@@ -88,6 +90,7 @@ from village import village as build_village
 DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan, "loup": build_hameau}
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
+DRAW["towers"] = build_pagodes
 ARENAS = {
     g["id"]: DRAW.get(g["id"], DRAW.get(g["game"], build_arena))(g) for g in ALL
 }  # also sets the balcony spot
@@ -105,12 +108,14 @@ DUEL = {
     "bedwars": bedwars,
     "rush": rush,
     "tours": tours,
+    "towers": towers,
 }  # teams that fight: their rules (duels.py), by game
 SKY = {
     "hikabrain": "passerelle",
     "bedwars": "archipel",
     "rush": "rivages",
     "tours": "donjons",
+    "towers": "pagodes",
 }  # the biome over their map (ciel.py)
 DUELS = [g for g in ALL if g["game"] in DUEL]  # each of their rooms
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
@@ -129,10 +134,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 13  # raise it when the drawn map changes
+MAP = 14  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 16  # raise it with every change: MineControl then offers to update older servers
+REVISION = 17  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -822,6 +827,7 @@ TXT = lambda x, y, z, size, text, tags="mj_deco": (
     + "}"
 )
 HIGH = {spot[:2]: 10.6 for spot in SPOTS7} | {(COURT[0] + a, COURT[1] + b): 9.9 for a, b, _ in GATES}
+HIGH[TOWER] = 16.4
 for (x, z), g in zip(SPOTS, GAMES):
     bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
     size = 2.6 if bed else 1.5
@@ -1092,7 +1098,8 @@ ARENA_RULES = {
     "immediate_respawn": "true",
     "natural_health_regeneration": "false",  # much too fast in a duel: the game gives it back slowly
     "mob_griefing": "false",
-    "limited_crafting": "true",  # no recipe is known: metals buy things, they are not made into swords
+    "tnt_explodes": "true",  # to light the TNT of Rush; the game then does the explosion itself, or takes it away
+    "limited_crafting": "true",  # no recipe is known but in The Towers: elsewhere metals buy things
 }
 load = (
     [f"execute in {d} run gamerule {k} {v}" for d in ("minecraft:overworld", DIM) for k, v in RULES.items()]
@@ -1646,6 +1653,7 @@ tools = SimpleNamespace(
     W=W, fn=fn, data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)), NS=NS, SNBT=SNBT
 )
 lines = duels.shared(tools, drawn)
+towers.shared(tools)
 metal.shared(tools)
 tick += ["# Duels", *lines["tick"]]
 duel_sec = [
@@ -1768,6 +1776,7 @@ NEED = {
     "bedwars": ("lit_rouge", "#ff8fa8"),
     "rush": ("eclair", "#ffa45c"),
     "tours": ("donjon", "#d8e06a"),
+    "towers": ("pagode", "#8fd9c4"),
 }
 
 
@@ -2800,7 +2809,7 @@ manifest = {
         "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
         "require-resource-pack": "true",
         "resource-pack-prompt": json.dumps(
-            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 100 Ko."}
+            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 120 Ko."}
         ),
     },
 }

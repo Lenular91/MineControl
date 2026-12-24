@@ -1,7 +1,8 @@
-"""Hikabrain: two shrines face to face in the moonlight, and a sandstone path between them.
+"""Hikabrain: two shrines face to face in the moonlight, and a sandstone bridge between them.
 
-Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn. The path goes through
-a great ring of cherry wood: it is all that players may break, with what they place.
+Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn. The bridge is one
+straight line, a block wide, through a great ring of cherry wood: it is all that players may break, with what they
+place. Only its middle stays, a stone that glows.
 """
 
 import math
@@ -34,6 +35,8 @@ EDGE = 16  # where the path begins
 BED = 26  # from the middle, foot of the bed
 TERRACE = 103  # floor of the room where players appear
 LOW = 88
+HIGH = Y + 6  # nothing is built above
+MIDDLE = "crying_obsidian"
 MOON = dict(
     GARDEN,
     turf=(("grass_block", 0.55), ("moss_block", 0.45)),
@@ -42,20 +45,8 @@ MOON = dict(
 
 
 def path():
-    """What can be broken: a thin way, wider in the middle."""
-    out = {}
-    for x in range(-EDGE, EDGE + 1):
-        for z in range(-2, 3):
-            wide = 2 if abs(x) <= 2 else 1 if abs(x) in (3, 9, 10) else 0
-            if abs(z) <= wide:
-                out[x, Y, z] = (
-                    "chiseled_sandstone"
-                    if (x, z) == (0, 0) or abs(x) in (9, 10) and z
-                    else "cut_sandstone"
-                    if abs(x) <= 2 and (abs(z) == 2 or abs(x) == 2)
-                    else "sandstone"
-                )
-    return out
+    """What can be broken: one straight line, but for the mark in its middle."""
+    return {(x, Y, 0): "sandstone" for x in range(-EDGE, EDGE + 1) if x}
 
 
 def shrine():
@@ -210,6 +201,7 @@ def passerelle(g):
     bridge = path()
     for k in bridge:
         B.pop(k, None)
+    B[0, Y, 0] = MIDDLE
     cx = g["x"]
     at = lambda x: cx + x
     for side, dye, facing in ((-1, "red", "west"), (1, "blue", "east")):  # its foot towards the enemy
@@ -221,7 +213,7 @@ def passerelle(g):
     g["span"] = (-60, 150)
     g["view"] = (cx + 0.5, Y + 14, 21.5, 180, 32)
     g["low"] = LOW
-    g["area"] = (at(-46), LOW, -17, at(46), Y + 12, 17)
+    g["area"] = (at(-46), LOW, -17, at(46), HIGH, 17)
     g["bases"] = [
         dict(
             spawn=(at(-SIDE - 9) + 0.5, TERRACE + 1, 0.5, -90),

@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, importez une carte, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, treize jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatorze jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
@@ -120,8 +120,9 @@ ou devant son portail :
 <p align="center">
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bedwars.svg" width="144" alt="BedWars : Protégez votre lit et détruisez ceux des autres îles."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-rush.svg" width="144" alt="Rush : Bâtissez un pont à toute vitesse et faites sauter le lit d'en face."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-the-towers.svg" width="144" alt="The Towers : Grimpez à la tour adverse et plongez dix fois dans sa piscine."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-shiro.svg" width="144" alt="Shiro : Grimpez au château adverse et plongez dix fois dans son bassin."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hikabrain.svg" width="144" alt="Hikabrain : Traversez un pont étroit et touchez le lit d'en face, cinq fois."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-the-towers.svg" width="144" alt="The Towers : Traversez le vide et sautez dans le bassin d'en face, dix fois."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="144" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="144" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-de-a-coudre.svg" width="144" alt="Dé à coudre : Sautez dans le bassin à tour de rôle : chaque saut laisse moins d'eau."></a>
@@ -140,8 +141,9 @@ ou devant son portail :
 
 - **BedWars** : protégez votre lit et détruisez ceux des autres îles.
 - **Rush** : bâtissez un pont à toute vitesse et faites sauter le lit d'en face.
-- **The Towers** : grimpez à la tour adverse et plongez dix fois dans sa piscine.
+- **Shiro** : grimpez au château adverse et plongez dix fois dans son bassin.
 - **Hikabrain** : traversez un pont étroit et touchez le lit d'en face, cinq fois.
+- **The Towers** : traversez le vide et sautez dans le bassin d'en face, dix fois.
 
 **Élimination**
 
@@ -166,7 +168,7 @@ ou devant son portail :
 
 </details>
 
-Les quatre jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
+Les jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
 équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3. Choisissez la taille en entrant :
 plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
 Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.

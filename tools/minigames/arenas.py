@@ -431,9 +431,9 @@ GAMES = [
         shovel=False,
         rock=[("deepslate", 1.0)],
         rules=[
-            "Deux équipes face à face, un lit chacune. Construis, fais tout sauter, casse le lit adverse !",
-            "Le bronze et le fer tombent à ta forge, l'or sous le grand torii du milieu.",
-            "Tant que ton lit tient, tu reviens. Sans lui, la prochaine mort est la dernière.",
+            "Deux équipes, un lit chacune. Seule la TNT le détruit : pose-la, puis allume-la au briquet !",
+            "Bronze et fer à ta forge, or sous le grand torii, diamants sur les îlots. Quatre marchands.",
+            "Tant que ton lit tient, tu reviens, mais chaque mort te prend tout ce que tu as acheté.",
             "Du 1v1 au 4v4.",
         ],
     ),
@@ -441,7 +441,7 @@ GAMES = [
         id="tours",
         family="duel",
         arena="Towers",
-        name="The Towers",
+        name="Shiro",
         color="yellow",
         hexa="#d8e06a",
         game="tours",  # our own rules (tours.py, duels.py, boutique.py) between two castles (donjons.py)
@@ -493,6 +493,35 @@ GAMES = [
             "Deux équipes, un pont de grès : touche le lit adverse pour marquer.",
             "Bloque, casse, pousse les autres dans le vide. Première équipe à 5 points !",
             "Du 1v1 au 3v3.",
+        ],
+    ),
+    dict(
+        id="towers",
+        family="duel",
+        arena="LesTours",  # « Towers » is the arena of Shiro, which had this name before
+        name="The Towers",
+        color="aqua",
+        hexa="#8fd9c4",
+        game="towers",  # our own rules (towers.py, duels.py) between two gardens over the void (pagodes.py)
+        least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
+        minutes=90,  # a safety only: a training, then a game of twenty-five minutes
+        x=-2700,
+        half=112,
+        layers=[],
+        icon="water_bucket",
+        glass="cyan_stained_glass",
+        floor="cyan_concrete",
+        map="Pagodes",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Deux bases au-dessus du vide : saute dans le bassin au fond de celle d'en face !",
+            "Chaque plongeon vaut un point, la première équipe à 10 gagne. Mourir te prend tout.",
+            "Pas de marchand : coffres, établis et table d'enchantement, et les métaux des trois pagodes.",
+            "Du 1v1 au 4v4.",
         ],
     ),
 ]

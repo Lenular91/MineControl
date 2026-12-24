@@ -3,7 +3,7 @@
 import numpy as np
 
 from art import NIGHT, RIM, Art, branch, canopy, mix, petals
-from duels import bedwars, hikabrain, rush, towers
+from duels import bedwars, castles, hikabrain, rush, towers
 from lettering import Lettering
 from scene import POSES, H, W, clouds, night, player
 from texts import GAMES
@@ -499,6 +499,7 @@ ARENAS = {
     "bedwars": bedwars,
     "rush": rush,
     "the-towers": towers,
+    "shiro": castles,
     "hikabrain": hikabrain,
     "tnt-run": tnt_run,
     "spleef": spleef,
