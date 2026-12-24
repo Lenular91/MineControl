@@ -232,6 +232,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- The export panel of a server is readable again: it no longer lets the banner show
+  through its text.
 - Minigames: the pagodas of The Towers can be crossed on foot. Their two lower floors
   had doors one block high, and nobody could climb a ramp to the top. Existing servers
   get it with « Mettre à jour » once stopped; the texture pack does not change.
