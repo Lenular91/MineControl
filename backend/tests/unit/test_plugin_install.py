@@ -1,5 +1,6 @@
 import hashlib
 import io
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -352,6 +353,7 @@ def test_a_disabled_plugin_stays_disabled(
     assert (_plugins(setup, paper) / "LuckPerms-5.6.0.jar.disabled").is_file()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Linux never refuses to share a file")
 def test_update_keeps_the_old_jar_when_it_cannot_be_replaced(
     client: TestClient, setup: Setup, paper: str, catalogue: Catalogue
 ) -> None:

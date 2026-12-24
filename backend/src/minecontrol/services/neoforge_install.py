@@ -3,7 +3,8 @@
 The installer is downloaded, checked and run as ``services/loader_install.py``
 says, from ``maven.neoforged.net``. The server then starts from the launch
 arguments the installer writes
-(``libraries/net/neoforged/neoforge/<build>/win_args.txt``).
+(``libraries/net/neoforged/neoforge/<build>/win_args.txt``,
+or ``unix_args.txt``).
 """
 
 import threading
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import httpx2
 
+from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.services.downloads import DownloadProgress
 from minecontrol.services.errors import UnavailableError
 from minecontrol.services.loader_install import (
@@ -52,7 +54,7 @@ def installer_url(version: str) -> str:
 
 def args_file(version: str) -> str:
     """The launch arguments the installer writes, relative to the server folder."""
-    return f"{ARGS_FOLDER}{_check_version(version)}/win_args.txt"
+    return f"{ARGS_FOLDER}{_check_version(version)}/{LOADER_ARGS_FILE}"
 
 
 def installer_log(version: str) -> str:

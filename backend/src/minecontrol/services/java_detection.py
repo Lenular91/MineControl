@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
+from minecontrol.core.system import JAVA_FILE
+
 logger = logging.getLogger(__name__)
 
 MAX_RELEASE_FILE_BYTES = 64 * 1024
@@ -81,7 +83,7 @@ def read_java_home(home: Path) -> tuple[str, int, str | None, str | None] | None
     """(version, major, vendor, architecture) if ``home`` is a Java home."""
     release = home / "release"
     try:
-        if not (home / "bin" / "java.exe").is_file() or not release.is_file():
+        if not (home / "bin" / JAVA_FILE).is_file() or not release.is_file():
             return None
         if release.stat().st_size > MAX_RELEASE_FILE_BYTES:
             return None

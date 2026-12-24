@@ -92,6 +92,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
   remote_bad_password: "Mot de passe incorrect.",
   remote_local_only: "Ce réglage ne se change que depuis le PC où MineControl est installé.",
   tailscale_not_ready: "Tailscale doit être installé, lancé et connecté sur ce PC.",
+  tailscale_operator:
+    "Tailscale n'obéit pas encore à MineControl. Une seule fois, dans un terminal de cette machine : sudo tailscale set --operator=minecontrol",
+  firewall_not_managed: "MineControl ne gère que le pare-feu de Windows.",
   tailscale_timeout: "Tailscale ne répond pas. Réessayez.",
   source_unreachable: "La source distante (Mojang, Paper, Adoptium, Modrinth ou Hangar) est injoignable. Vérifiez la connexion.",
   source_invalid: "Une source distante a envoyé une réponse inattendue.",

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from test_adoptium import Adoptium
 from test_java_runtimes import GitHub, _jre, _package
 
-from minecontrol.services.adoptium import AdoptiumCatalog
+from minecontrol.services.adoptium import SYSTEM, AdoptiumCatalog
 from minecontrol.services.java_detection import DetectedJava, DetectionSource
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
@@ -38,6 +38,8 @@ class Setup:
     def __init__(self, client: TestClient, tmp_path: Path) -> None:
         self.adoptium = Adoptium()
         self.body = _jre()
+        for asset in [asset for assets in self.adoptium.assets.values() for asset in assets]:
+            asset["binary"]["os"] = SYSTEM  # the API asks for this machine's
         self.github = GitHub(self.body)
         app: Any = client.app
         remote = RemoteJson(

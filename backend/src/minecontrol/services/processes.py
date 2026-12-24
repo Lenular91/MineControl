@@ -2,8 +2,8 @@
 
 - **Start**: checks first (installed, EULA accepted, Java installed, memory,
   port free), then ``subprocess.Popen`` with an argument list (never a shell),
-  isolated from the backend's console (``CREATE_NEW_PROCESS_GROUP |
-  CREATE_NO_WINDOW``) so a Ctrl+C or a reload never reaches Java. A run is
+  isolated from the backend's console (a process group or session of its
+  own) so a Ctrl+C or a reload never reaches Java. A run is
   recorded with the PID and the process creation time.
 - **Output**: read by a thread and handed to the ``ConsoleHub`` (cleaned,
   numbered, last lines kept, live readers woken up); the server is *running*
@@ -39,6 +39,7 @@ import psutil
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
+from minecontrol.core.system import ISOLATED
 from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, InstallState, Server, ServerSoftware, StopReason
 from minecontrol.db.types import utc_now
@@ -62,9 +63,6 @@ from minecontrol.services.servers import ServerService
 logger = logging.getLogger(__name__)
 
 READY = re.compile(r"Done \([^)]*\)!")
-ISOLATED = (
-    subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-)
 UTF8_PROPERTIES = (
     "-Dfile.encoding=UTF-8",
     "-Dstdout.encoding=UTF-8",
@@ -171,6 +169,8 @@ def port_available(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         if os.name == "nt":
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:  # as Java does: connections of players who just left do not hold the port
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("", port))
         except OSError:
@@ -349,6 +349,7 @@ class ProcessManager:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 creationflags=ISOLATED,
+                start_new_session=True,
             )
         except OSError as exc:
             logger.warning("Could not launch server %s: %s", server_id, exc)
@@ -401,7 +402,7 @@ class ProcessManager:
             )
         if not self.port_check(server.port):
             raise ConflictError(
-                "port_unavailable", f"Port {server.port} is used or reserved by Windows."
+                "port_unavailable", f"Port {server.port} is used or reserved by the system."
             )
 
     def _runtime(self, server: Server) -> ManagedRuntime:
@@ -438,7 +439,7 @@ class ProcessManager:
         )
         write_eula(directory)  # accepted: checked above
         return LaunchSpec(
-            java=runtime.home / "bin" / "java.exe",
+            java=runtime.java_exe,
             directory=directory,
             memory_min_mb=server.memory_min_mb,
             memory_max_mb=server.memory_max_mb,

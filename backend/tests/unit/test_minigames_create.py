@@ -1143,7 +1143,7 @@ def test_a_failed_update_changes_nothing(
 
 def test_the_update_needs_the_plugins(client: TestClient, setup: Setup, games: Modrinth) -> None:
     server_id, folder = _older(client, setup)
-    next((folder / "plugins").glob("Akropolis*.jar")).unlink()
+    next((folder / "plugins").glob("[Aa]kropolis*.jar")).unlink()
     response = _update(client, server_id)
     assert (response.status_code, response.json()["error"]["code"]) == (
         409,

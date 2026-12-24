@@ -1,4 +1,3 @@
-import _winapi
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -6,6 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from links import link
 from test_plugins import _server
 from test_server_create_api import Setup
 
@@ -243,7 +243,7 @@ def test_links_are_not_followed(
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "crash-x.txt").write_text("java.lang.OutOfMemoryError: Java heap space\n")
-    _winapi.CreateJunction(str(outside), str(setup.servers_dir / server_id / "crash-reports"))
+    link(outside, setup.servers_dir / server_id / "crash-reports")
     _add_run(setup, server_id)
 
     body = _diagnose(client, server_id)

@@ -71,7 +71,7 @@ def test_settings_are_immutable() -> None:
         settings.port = 9000
 
 
-@pytest.mark.parametrize("suffix", ["MineControl", "minecontrol/servers", "preview/../MineControl"])
+@pytest.mark.parametrize("suffix", ["MineControl", "MineControl/servers", "preview/../MineControl"])
 def test_source_profile_refuses_installed_data_before_migration(
     isolated_environment: Path, monkeypatch: pytest.MonkeyPatch, suffix: str
 ) -> None:

@@ -116,17 +116,23 @@ def project_version(backend: Path) -> str:
     return version
 
 
-def download_python() -> Path:
+def download(url: str, sha256: str, name: str) -> Path:
+    """The file, kept from one build to the next and checked at each of them."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    archive = CACHE_DIR / f"python-{PYTHON_VERSION}-embed-amd64.zip"
+    archive = CACHE_DIR / name
     if not archive.exists():
-        say(f"Téléchargement de Python {PYTHON_VERSION} depuis python.org...")
-        partial = archive.with_suffix(".part")
-        with urllib.request.urlopen(PYTHON_EMBED_URL, timeout=60) as response:
+        say(f"Téléchargement de {name}...")
+        partial = archive.with_name(f"{name}.part")
+        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - fixed https addresses
             partial.write_bytes(response.read())
         partial.replace(archive)
-    verify_sha256(archive, PYTHON_EMBED_SHA256)
+    verify_sha256(archive, sha256)
     return archive
+
+
+def download_python() -> Path:
+    name = f"python-{PYTHON_VERSION}-embed-amd64.zip"
+    return download(PYTHON_EMBED_URL, PYTHON_EMBED_SHA256, name)
 
 
 def build_frontend(repo: Path) -> Path:
@@ -143,6 +149,33 @@ def write_icon(png: Path, ico: Path) -> None:
 
     with Image.open(png) as image:
         image.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
+
+
+def install_packages(backend: Path, site_packages: Path, platform: str) -> None:
+    """MineControl and its locked dependencies, for the system of ``platform``."""
+    say("Installation des dépendances (versions et empreintes de uv.lock)...")
+    uv = tool("uv")
+    requirements = BUILD_DIR / "requirements.txt"
+    requirements.write_text(runtime_requirements(backend), encoding="utf-8")
+    target: list[str | Path] = [
+        "--target",
+        site_packages,
+        "--python-platform",
+        platform,
+        "--python-version",
+        "3.12",
+        "--only-binary",
+        ":all:",
+    ]
+    run([uv, "pip", "install", *target, "--require-hashes", "-r", requirements], cwd=backend)
+
+    say("Installation de MineControl...")
+    wheels = BUILD_DIR / "wheel"
+    if wheels.exists():
+        shutil.rmtree(wheels)
+    run([uv, "build", "--wheel", "--out-dir", wheels], cwd=backend)
+    wheel = next(wheels.glob("minecontrol-*.whl"))
+    run([uv, "pip", "install", *target, "--no-deps", wheel], cwd=backend)
 
 
 def build_app_folder(repo: Path, out: Path) -> Path:
@@ -163,27 +196,7 @@ def build_app_folder(repo: Path, out: Path) -> Path:
     site_packages = python_dir / "Lib" / "site-packages"
     site_packages.mkdir(parents=True)
 
-    say("Installation des dépendances (versions et empreintes de uv.lock)...")
-    uv = tool("uv")
-    requirements = BUILD_DIR / "requirements.txt"
-    requirements.write_text(runtime_requirements(backend), encoding="utf-8")
-    target: list[str | Path] = [
-        "--target",
-        site_packages,
-        "--python-platform",
-        "x86_64-pc-windows-msvc",
-        "--python-version",
-        "3.12",
-    ]
-    run([uv, "pip", "install", *target, "--require-hashes", "-r", requirements], cwd=backend)
-
-    say("Installation de MineControl...")
-    wheels = BUILD_DIR / "wheel"
-    if wheels.exists():
-        shutil.rmtree(wheels)
-    run([uv, "build", "--wheel", "--out-dir", wheels], cwd=backend)
-    wheel = next(wheels.glob("minecontrol-*.whl"))
-    run([uv, "pip", "install", *target, "--no-deps", wheel], cwd=backend)
+    install_packages(backend, site_packages, "x86_64-pc-windows-msvc")
 
     write_icon(
         backend / "src" / "minecontrol" / "desktop" / "MineControl.png", out / "MineControl.ico"

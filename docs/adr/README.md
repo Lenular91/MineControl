@@ -70,3 +70,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0062](0062-jeux-pvp.md) | BedWars, Rush, The Towers et Hikabrain : jeux par équipes à l'épée, boussole par catégories | Implémentée sur la branche `feat/jeux-jcj` |
 | [0063](0063-salles-et-tailles.md) | Jeux de PvP : choix de la taille des équipes, plusieurs salles et nouveaux personnages | Implémentée sur la branche `feat/modes-jcj` |
 | [0064](0064-rush-towers-classiques.md) | Rush et The Towers selon les règles classiques, Shiro, blocs refusés aussitôt | Implémentée sur la branche `feat/jcj-classiques` |
+| [0065](0065-linux.md) | MineControl sur Linux : paquet complet, service systemd, accès par tunnel SSH puis Tailscale | Implémentée sur la branche `feat/linux` |

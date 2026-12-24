@@ -1,4 +1,4 @@
-import _winapi
+import sys
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from links import link
 from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.plugins import (
@@ -146,7 +147,7 @@ def test_list_flags_disabled_missing_dependencies_and_duplicates(tmp_path: Path)
     (plugins / "Folder.jar").mkdir()
     outside = tmp_path / "outside"
     _jar(outside / "Hidden.jar", {"plugin.yml": "name: Hidden\nversion: 1\n"})
-    _winapi.CreateJunction(str(outside), str(plugins / "linked.jar"))
+    link(outside, plugins / "linked.jar")
 
     found = {plugin.file_name: plugin for plugin in list_plugins(tmp_path)}
 
@@ -285,6 +286,7 @@ def test_change_errors(
     assert _code(response) == code
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Linux never refuses to share a file")
 def test_a_loaded_plugin_is_reported_in_use(
     client: TestClient, setup: Setup, paper: dict[str, Any]
 ) -> None:

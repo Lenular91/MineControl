@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from minecontrol.core.system import JAVA_FILE
 from minecontrol.services.java_detection import (
     DetectionSource,
     JavaDetector,
@@ -19,7 +20,7 @@ def _home(root: Path, name: str, release: str | None, *, java: bool = True) -> P
     home = root / name
     (home / "bin").mkdir(parents=True)
     if java:
-        (home / "bin" / "java.exe").write_bytes(b"MZ")
+        (home / "bin" / JAVA_FILE).write_bytes(b"MZ")
     if release is not None:
         (home / "release").write_text(release, encoding="utf-8")
     return home
@@ -90,7 +91,7 @@ def test_ignores_folders_that_are_not_java_homes(tmp_path: Path) -> None:
     # Oracle's java8path shim: a bin-less folder holding java.exe
     shim = tmp_path / "Common Files" / "Oracle" / "Java" / "java8path"
     shim.mkdir(parents=True)
-    (shim / "java.exe").write_bytes(b"MZ")
+    (shim / JAVA_FILE).write_bytes(b"MZ")
 
     detected = _detector(
         {

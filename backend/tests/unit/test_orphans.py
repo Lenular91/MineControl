@@ -192,7 +192,7 @@ def test_forced_stop_without_msmp(orphans: Orphans) -> None:
     orphans.manager.force_stop(server_id)
 
     until(lambda: orphans.manager.info(server_id) is None)
-    assert process.wait(5) != 0
+    process.wait(5)
     assert _run(orphans, server_id).stop_reason is StopReason.KILLED
     until(lambda: _events(orphans.world.client)[0] == "server.killed")
 

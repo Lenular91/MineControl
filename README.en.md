@@ -89,6 +89,9 @@ Your servers, worlds and backups live in `%LOCALAPPDATA%\MineControl`.
 Updating MineControl never touches them, and uninstalling keeps them unless
 you ask to delete them.
 
+A Linux mini PC that stays on? Follow [the Linux guide](docs/LINUX.md) (in French),
+from Proxmox to a server open to your friends.
+
 > **Version 1.1.0 is on its way.** The Hanami look, the minigames, Fallen Kingdom
 > and the import of worlds come with it. To try them today, run MineControl
 > [from its source](#build-from-source).

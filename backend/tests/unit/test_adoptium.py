@@ -76,7 +76,9 @@ def adoptium() -> Adoptium:
 @pytest.fixture
 def catalog(tmp_path: Path, adoptium: Adoptium) -> AdoptiumCatalog:
     client = build_http_client(transport=httpx2.MockTransport(adoptium))
-    return AdoptiumCatalog(RemoteJson(client, JsonCache(tmp_path / "cache")), architecture="x64")
+    return AdoptiumCatalog(
+        RemoteJson(client, JsonCache(tmp_path / "cache")), architecture="x64", system="windows"
+    )
 
 
 def test_lts_releases(catalog: AdoptiumCatalog) -> None:
@@ -101,6 +103,18 @@ def test_latest_jre(catalog: AdoptiumCatalog, adoptium: Adoptium) -> None:
         "os": "windows",
         "vendor": "eclipse",
     }
+
+
+def test_linux_gets_its_own_package(tmp_path: Path, adoptium: Adoptium) -> None:
+    name = "OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+    linux = _asset(25, "25.0.5.1+2", os="linux")
+    linux["binary"]["package"]["name"] = name
+    adoptium.assets[25].append(linux)
+    client = build_http_client(transport=httpx2.MockTransport(adoptium))
+    remote = RemoteJson(client, JsonCache(tmp_path / "cache"))
+
+    assert AdoptiumCatalog(remote, "x64", "linux").latest_jre(25).file_name == name
+    assert adoptium.requests[-1].params["os"] == "linux"
 
 
 def test_latest_jre_picks_the_newest_matching_package(catalog: AdoptiumCatalog) -> None:

@@ -18,6 +18,8 @@ et sauvegardes restent dans `%LOCALAPPDATA%\MineControl` : une mise à jour ne
 les touche pas, et la désinstallation les garde sauf si vous demandez de les
 effacer.
 
+Pour un mini PC ou un serveur sous Linux, suivez [ce guide](LINUX.md).
+
 ## Personnaliser MineControl
 
 Ouvrez **Paramètres** dans le menu principal. Les modifications s’appliquent
@@ -152,7 +154,7 @@ Pour utiliser MineControl depuis votre téléphone ou un autre PC, ouvrez la
 page « Accès à distance » et suivez les 5 étapes :
 
 1. choisissez un mot de passe ;
-2. installez [Tailscale](https://tailscale.com/download/windows) sur ce PC
+2. installez [Tailscale](https://tailscale.com/download) sur ce PC
    et sur l'autre appareil ;
 3. connectez-vous à Tailscale, avec le même compte sur les deux ;
 4. cliquez sur « Activer l'accès à distance » ;

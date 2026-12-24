@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
+from minecontrol.core.system import JAVA_FILE
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.java_runtimes import METADATA_FILE, RuntimeStore
 from minecontrol.services.java_selection import (
@@ -24,7 +25,7 @@ def install_fake_runtime(
     """A runtime folder as RuntimeStore.install leaves it (without a real JVM)."""
     home = runtimes / runtime_id
     (home / "bin").mkdir(parents=True)
-    (home / "bin" / "java.exe").write_bytes(b"MZ")
+    (home / "bin" / JAVA_FILE).write_bytes(b"MZ")
     version = "1.8.0_514" if major == 8 else f"{major}.0.1"
     (home / "release").write_text(f'JAVA_VERSION="{version}"\n', encoding="utf-8")
     (home / METADATA_FILE).write_text(
@@ -68,7 +69,9 @@ def _selector(tmp_path: Path, *, online: bool = True) -> JavaSelector:
     remote = RemoteJson(
         build_http_client(transport=httpx2.MockTransport(handler)), JsonCache(tmp_path / "cache")
     )
-    return JavaSelector(RuntimeStore(tmp_path / "runtimes"), AdoptiumCatalog(remote, "x64"))
+    return JavaSelector(
+        RuntimeStore(tmp_path / "runtimes"), AdoptiumCatalog(remote, "x64", "windows")
+    )
 
 
 def test_choose_without_runtimes(tmp_path: Path) -> None:

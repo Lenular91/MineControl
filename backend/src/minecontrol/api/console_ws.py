@@ -21,7 +21,6 @@ most ``MAX_BATCH`` lines, so a chatty server does not flood the browser.
 """
 
 import asyncio
-import contextlib
 import re
 from typing import Annotated, Any
 
@@ -71,8 +70,7 @@ async def console_output(
             try:
                 await asyncio.wait({changed, closed}, return_when=asyncio.FIRST_COMPLETED)
             finally:
-                changed.cancel()
-                await asyncio.gather(changed, return_exceptions=True)
+                await _drop(changed)
             if closed.done():
                 return
             await asyncio.sleep(BATCH_DELAY)  # let more lines arrive
@@ -80,9 +78,7 @@ async def console_output(
         return  # the reader left while we were sending
     finally:
         subscription.close()
-        closed.cancel()
-        with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
-            await closed
+        await _drop(closed)
 
 
 def _exists(database: Database, server_id: str) -> bool:
@@ -90,6 +86,18 @@ def _exists(database: Database, server_id: str) -> bool:
         return False
     with database.session() as session:
         return session.get(Server, server_id) is not None
+
+
+async def _drop(task: asyncio.Future[None]) -> None:
+    """Cancel a task and wait for its end, whatever it is.
+
+    ``wait`` lets our own cancellation through: suppressing ``CancelledError``
+    would hide it, and ``gather`` can put the task's in its place.
+    """
+    task.cancel()
+    await asyncio.wait({task})
+    if not task.cancelled():
+        task.exception()  # read, so that asyncio does not report it as lost
 
 
 async def _closed(websocket: WebSocket) -> None:

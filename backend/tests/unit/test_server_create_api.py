@@ -15,6 +15,7 @@ from test_neoforge_install import VERSION as NEOFORGE
 from test_paper import _build
 from test_server_files import _jar
 
+from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.db.database import Database
 from minecontrol.db.models import InstallState
 from minecontrol.services.fabric import API_URL as FABRIC_API
@@ -328,7 +329,7 @@ def test_create_a_neoforge_server_with_its_installer(client: TestClient, setup: 
     assert Path(command[0]).parent.parent.name == "temurin-jdk-25.0.1-x64"  # its Java
     directory = setup.servers_dir / server["id"]
     assert Path(command[4]) == directory
-    assert (directory / f"libraries/net/neoforged/neoforge/{NEOFORGE}/win_args.txt").is_file()
+    assert (directory / f"libraries/net/neoforged/neoforge/{NEOFORGE}/{LOADER_ARGS_FILE}").is_file()
     assert "server-port=25565" in (directory / "server.properties").read_text(encoding="ascii")
     assert not (directory / "eula.txt").exists()
     message = client.get("/api/v1/events").json()["items"][0]["message"]
@@ -382,7 +383,9 @@ def test_create_a_forge_server_with_its_installer(client: TestClient, setup: Set
     [(command, _options)] = fake.calls
     assert Path(command[0]).parent.parent.name == "temurin-jdk-25.0.1-x64"
     directory = setup.servers_dir / server["id"]
-    assert (directory / "libraries/net/minecraftforge/forge/26.3-66.1.9/win_args.txt").is_file()
+    assert (
+        directory / f"libraries/net/minecraftforge/forge/26.3-66.1.9/{LOADER_ARGS_FILE}"
+    ).is_file()
     assert (directory / "forge-26.3-66.1.9-installer.jar.log").is_file()
     assert not (directory / "eula.txt").exists()
     message = client.get("/api/v1/events").json()["items"][0]["message"]

@@ -1,11 +1,11 @@
-import _winapi
-import msvcrt
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from links import link
 from test_server_create_api import Setup, _create, _wait
 
 from minecontrol.services.errors import ServiceError
@@ -49,7 +49,7 @@ def server(tmp_path: Path) -> Path:
 def _add_junction(directory: Path) -> None:
     outside = directory.parent / "outside"
     _tree(outside, {"secret.txt": b"secret"})
-    _winapi.CreateJunction(str(outside), str(directory / "junction"))
+    link(outside, directory / "junction")
 
 
 def _code(call: Any, *args: Any) -> str:
@@ -97,7 +97,7 @@ def test_links_and_junctions_are_never_followed(server: Path) -> None:
 
 
 def test_a_junction_inside_the_folder_is_not_followed_either(server: Path) -> None:
-    _winapi.CreateJunction(str(server / "world"), str(server / "inner"))
+    link(server / "world", server / "inner")
 
     assert _code(list_directory, server, "inner") == "link_not_followed"
 
@@ -187,7 +187,10 @@ def test_read_errors(server: Path) -> None:
     assert _code(read_text, server, "missing.txt") == "file_not_found"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Linux never refuses to share a file")
 def test_a_file_held_by_another_program(server: Path) -> None:
+    import _winapi
+
     # A file opened without sharing, as another program may do.
     path = server / "world" / "session.lock"
     create_always = 2
@@ -272,7 +275,10 @@ def test_api_unknown_server(client: TestClient, setup: Setup) -> None:
     assert response.json()["error"]["code"] == "server_not_found"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Linux never refuses to share a file")
 def test_a_locked_range_is_reported(server: Path) -> None:
+    import msvcrt
+
     # Minecraft locks session.lock with FileChannel.lock: a byte-range lock.
     with (server / "world" / "session.lock").open("wb") as file:
         file.write(b"x")

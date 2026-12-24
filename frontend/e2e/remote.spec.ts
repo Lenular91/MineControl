@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { onLinux } from "./linux";
+
 // Tailscale and the remote session are mocked: tests never touch the network.
 function status(overrides: Record<string, unknown> = {}, tailscale: Record<string, unknown> = {}) {
   return {
@@ -23,7 +25,7 @@ test("guided steps reflect Tailscale state", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Accès à distance", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Télécharger Tailscale" })).toHaveAttribute(
     "href",
-    "https://tailscale.com/download/windows",
+    "https://tailscale.com/download",
   );
   await expect(page.getByRole("button", { name: "Activer l'accès à distance" })).toBeDisabled();
 
@@ -35,6 +37,15 @@ test("guided steps reflect Tailscale state", async ({ page }) => {
   await expect(page.getByText("https://pc.tail1234.ts.net/")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copier" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Couper l'accès" })).toBeVisible();
+});
+
+test("on Linux, the steps give the commands of Linux", async ({ page }) => {
+  await onLinux(page);
+  await mockStatus(page, () => status({}, { state: "stopped" }));
+  await page.goto("/remote");
+
+  await expect(page.getByText("sudo tailscale up")).toBeVisible();
+  await expect(page.getByText("menu Démarrer")).toHaveCount(0);
 });
 
 test("password must be long enough and confirmed", async ({ page }) => {
