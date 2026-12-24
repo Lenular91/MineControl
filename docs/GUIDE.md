@@ -551,8 +551,10 @@ le lit de votre barre ou tapez `/hub`.
 Dans la salle d'attente, faites un clic droit avec l'objet « Choisir mon équipe »
 pour rejoindre une couleur. Le hasard complète les équipes.
 
-- **Contre d'autres joueurs** : la partie commence avec au moins deux équipes.
-- **Seul ou en coop** : si vous êtes seul, ou tous dans la même équipe, c'est un défi
+- **Contre d'autres joueurs, dès 2** : en 1v1, en 2v2 ou en plus grandes équipes. Pour
+  rester avec un ami, prenez la même couleur que lui. À quatre au BedWars, chacun joue
+  pour soi si personne ne choisit d'équipe.
+- **Entraînement** : si vous êtes seul, ou tous dans la même équipe, c'est un défi
   contre la montre. Le serveur garde vos meilleurs temps, seul et en coop. Quand un
   ami arrive, vous avez 10 secondes pour choisir vos équipes.
 

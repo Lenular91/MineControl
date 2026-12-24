@@ -166,9 +166,10 @@ ou devant son portail :
 
 </details>
 
-Vous êtes seul ? Les quatre jeux de PvP, le Jump et le Dropper deviennent des défis
-contre la montre, et le serveur garde vos meilleurs temps. À plusieurs dans la même
-équipe, le PvP se joue aussi en coop.
+Les quatre jeux de PvP se jouent en 1v1, en 2v2 ou en plus grandes équipes : prenez la
+même couleur que vos amis, ou laissez faire le hasard. BedWars accepte jusqu'à quatre
+équipes. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
+Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
 et suivez les scores.

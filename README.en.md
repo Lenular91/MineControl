@@ -165,9 +165,10 @@ portal:
 
 </details>
 
-On your own? The four PvP games, Jump and Dropper become challenges against the
-clock, and the server keeps your best times. With friends in the same team, the PvP
-games are also played in coop.
+The four PvP games are played 1v1, 2v2 or in larger teams: pick the same colour as your
+friends, or let the draw decide. BedWars takes up to four teams. While you wait for an
+opponent, you can train against the clock. Jump and Dropper can also be played alone,
+and the server keeps your best times.
 
 From the server's **Soirée** (evening) tab, you send everyone to the next game
 and follow the scores.
