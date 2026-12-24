@@ -375,5 +375,6 @@
   - [x] Boutiques, forges, améliorations et pièges
   - [x] Boussole, page de création et onglet « Soirée » par catégories
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Corriger la hache plus forte que l'épée au BedWars, la fabrication d'objets, les vignes lumineuses éteintes par un clic et le minimum affiché de Hide and Seek
   - [ ] Valider le combat, les prix et la durée des parties avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

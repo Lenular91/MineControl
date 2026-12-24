@@ -57,7 +57,7 @@ prochain point décide.
 ### Blocs et explosions
 
 - Les joueurs restent en mode aventure. Chaque objet dit lui-même ce qu'il peut casser et où il se
-  pose : la carte ne peut pas être abîmée, et une main vide ne casse rien.
+  pose : les joueurs ne cassent donc jamais la carte, et une main vide ne casse rien.
 - Les cartes n'utilisent jamais un bloc que les joueurs peuvent poser, sauf le pont de Hikabrain,
   fait pour être cassé et redessiné après chaque point. Sinon, la construction s'arrête.
 - La TNT s'allume dès qu'on la pose. Les explosions épargnent la carte, le verre et l'obsidienne, et
@@ -98,3 +98,10 @@ prochain point décide.
   prenait de 3 à 10 ms, sur 50 disponibles. Les deux défauts de la boutique viennent de ces essais.
 - Le ressenti du combat, les prix et la durée des parties restent à valider avec de vrais joueurs. Les
   réglages communs sont au début de `tools/minigames/duels.py`.
+- **Défauts connus, à corriger** :
+  - sans attente entre deux coups, la hache de BedWars frappe plus fort que les épées ;
+  - un joueur peut fabriquer de petits objets dans son inventaire ;
+  - un clic droit éteint une vigne lumineuse, et la remise en état ne la rallume pas. Le hub a
+    le même défaut ;
+  - la boussole et l'application annoncent Hide and Seek dès 1 joueur, alors que seul on ne fait que
+    visiter.
