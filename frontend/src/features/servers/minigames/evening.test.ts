@@ -5,7 +5,7 @@ import type { Evening, EveningGame } from "@/api/queries";
 import { inLobby, points, roundRunning, sendBlocked } from "./evening";
 
 function game(change: Partial<EveningGame> = {}): EveningGame {
-  return { id: "spleef", name: "Spleef", min_players: 2, ready: true, phase: "waiting", players: [], watching: [], ...change };
+  return { id: "spleef", name: "Spleef", category: "Élimination", min_players: 2, ready: true, phase: "waiting", players: [], watching: [], ...change };
 }
 
 function evening(change: Partial<Evening> = {}): Evening {

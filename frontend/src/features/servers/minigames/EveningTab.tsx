@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime, formatHourMinute } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { byCategory } from "./categories";
 import { PHASE_LABELS, inLobby, points, roundRunning, sendBlocked } from "./evening";
 
 /** The evening on a minigames server: next game, players and scores (ADR 0054). */
@@ -121,17 +122,23 @@ function GamesCard({ server, view }: { server: ServerItem; view: Evening }) {
               ? "Joueurs inconnus : le serveur tournait déjà quand MineControl a démarré. Redémarrez-le pour suivre la soirée."
               : `${String(view.online.length)} en ligne${lobby.length > 0 ? ` · au hub : ${lobby.join(", ")}` : ""}`}
         </p>
-        <ul className="grid gap-3 @min-[34rem]/evening:grid-cols-2">
-          {view.games.map((game) => (
-            <GameTile
-              key={game.id}
-              game={game}
-              disabled={blocked !== null || busy}
-              sending={send.isPending && send.variables === game.id}
-              onSend={() => { recall.reset(); send.mutate(game.id); }}
-            />
-          ))}
-        </ul>
+        <p className="text-sm text-muted-foreground">« Envoyer » emmène tous les joueurs connectés dans le jeu.</p>
+        {byCategory(view.games).map((category, index) => (
+          <section key={category.name} className="space-y-2" aria-labelledby={`evening-games-${String(index)}`}>
+            <h3 id={`evening-games-${String(index)}`} className="text-sm font-medium text-muted-foreground">{category.name}</h3>
+            <ul className="grid gap-3 @min-[34rem]/evening:grid-cols-2">
+              {category.games.map((game) => (
+                <GameTile
+                  key={game.id}
+                  game={game}
+                  disabled={blocked !== null || busy}
+                  sending={send.isPending && send.variables === game.id}
+                  onSend={() => { recall.reset(); send.mutate(game.id); }}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         {blocked !== null && <p className="text-sm text-muted-foreground">{blocked}</p>}
         {send.isError && <ErrorState title="Joueurs non envoyés" error={send.error} />}
         {recall.isError && !confirm && <ErrorState title="Joueurs non rappelés" error={recall.error} />}
@@ -174,19 +181,19 @@ function GameTile({ game, disabled, sending, onSend }: {
   const live = game.phase !== "waiting";
   const alone = game.phase === "waiting" && game.players.length > 0 && game.players.length < game.min_players;
   return (
-    <li className={cn("flex flex-col gap-3 rounded-lg border p-4", live && "border-primary/50 bg-primary/5")} aria-label={game.name}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{game.name}</h3>
-        <Badge variant={live ? "default" : "outline"}>{PHASE_LABELS[game.phase]}</Badge>
-      </div>
-      <div className="flex-1 space-y-1 text-sm">
+    <li className={cn("flex items-center gap-3 rounded-lg border px-4 py-3", live && "border-primary/50 bg-primary/5")} aria-label={game.name}>
+      <div className="min-w-0 flex-1 space-y-1 text-sm">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h4 className="text-base font-semibold">{game.name}</h4>
+          {(live || game.players.length > 0) && <Badge variant={live ? "default" : "outline"}>{PHASE_LABELS[game.phase]}</Badge>}
+        </div>
         <p>{game.players.length > 0 ? game.players.join(", ") : <span className="text-muted-foreground">Personne en jeu</span>}</p>
         {game.watching.length > 0 && <p className="text-muted-foreground">Regardent : {game.watching.join(", ")}</p>}
         {alone && <p className="text-muted-foreground">Il faut {game.min_players} joueurs pour commencer.</p>}
       </div>
-      <Button type="button" disabled={disabled} onClick={onSend} aria-label={`Envoyer tout le monde à ${game.name}`}>
+      <Button type="button" size="sm" disabled={disabled} onClick={onSend} aria-label={`Envoyer tout le monde à ${game.name}`}>
         <Play aria-hidden />
-        {sending ? "Envoi…" : "Envoyer tout le monde"}
+        {sending ? "Envoi…" : "Envoyer"}
       </Button>
     </li>
   );

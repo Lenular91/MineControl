@@ -9,6 +9,17 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames servers have four team games with swords, thirteen games in all. In
+  BedWars, up to four teams each defend a bed on their own island and set out to break
+  the others. Rush is its faster version, for two teams. In The Towers, you dive into
+  the pool of the castle across the river; in Hikabrain, you cross a narrow path to
+  touch the other bed. Choose your team in the waiting room, or let the draw do it.
+  Swords hit without a pause, as before Minecraft 1.9; the rest of the fight is the one
+  of today. Alone, or with friends in the same team, each game is a race against the
+  clock with its own best times. Existing servers get them with « Mettre à jour » once
+  stopped: the lobby and arenas are then drawn again, the best times of the Jump and
+  the Dropper are kept, and players download a new texture pack of less than 100 KB.
+  See [ADR 0062](docs/adr/0062-jeux-pvp.md).
 - Minigames servers have two more games, nine in all. In the Dropper, alone or with
   others, you fall down six wells, from paper lanterns to a dragon: dodge everything
   and land in the water, or start the same well again. In Dé à coudre, from 2 players,
@@ -148,6 +159,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the compass of the lobby shows the games by category, in a window drawn
+  like the rest of the lobby, with the players of each one. A left click joins, a right
+  click watches. `/jeux` opens it too, and `/hub` goes back to the lobby. The creation
+  page and the « Soirée » tab use the same categories.
 - Minigames, after the first games with players:
   - Spleef: a right click with the shovel throws a snowball, one every second, that
     breaks the block it touches. Hiding in a corner no longer protects anybody.

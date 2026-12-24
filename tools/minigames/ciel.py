@@ -1,0 +1,146 @@
+"""The sky of the arenas: a night that never moves and, over each duel, its own light, leaves and air.
+
+The arenas share one dimension. Its type stops the clock: the values below are those of the game at the hour
+the older arenas were made for. A biome is laid over each map of a duel and replaces what it names.
+"""
+
+HOUR = 13000
+
+
+def bezier(x, x1=0.362, y1=0.241, x2=0.638, y2=0.759):
+    """The game moves the sun and the stars along this curve."""
+    at = lambda t, a, b: 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t**3
+    low, high = 0.0, 1.0
+    for _ in range(40):
+        t = (low + high) / 2
+        low, high = (t, high) if at(t, x1, x2) < x else (low, t)
+    return at(low, y1, y2)
+
+
+TURN = round(360 * bezier((HOUR - 6000) / 24000), 2)
+NIGHT = {
+    "visual/sky_color": "#2d3e5f",
+    "visual/fog_color": "#4e586d",
+    "visual/cloud_color": "#cc6e6e77",
+    "visual/cloud_height": 192.33,
+    "visual/ambient_light_color": "#0a0a0a",
+    "visual/sky_light_color": "#8484ff",
+    "visual/sky_light_factor": 0.297,
+    "visual/star_brightness": 0.389,
+    "visual/sun_angle": TURN,
+    "visual/star_angle": TURN,
+    "visual/moon_angle": round(180 + TURN, 2),
+    "visual/moon_phase": "full_moon",
+    "visual/sunrise_sunset_color": "#efd35333",
+    "audio/firefly_bush_sounds": True,
+    "gameplay/eyeblossom_open": True,
+    "gameplay/creaking_active": False,
+    "gameplay/sky_light_level": 8.09,
+    "gameplay/bed_rule": {"can_set_spawn": "never", "can_sleep": "never"},  # beds are to be defended
+}
+named = lambda values: {f"minecraft:{k}": v for k, v in values.items()}
+
+
+def dimension_type():
+    return {
+        "ambient_light": 0.0,
+        "coordinate_scale": 1.0,
+        "has_ceiling": False,
+        "has_skylight": True,
+        "has_ender_dragon_fight": False,
+        "height": 384,
+        "min_y": -64,
+        "logical_height": 384,
+        "infiniburn": "#minecraft:infiniburn_overworld",
+        "monster_spawn_block_light_limit": 0,
+        "monster_spawn_light_level": 0,
+        "timelines": [],
+        "attributes": named(NIGHT),
+    }
+
+
+def air(particle, often):
+    return [{"particle": {"type": f"minecraft:{particle}"}, "probability": often}]
+
+
+# Bright enough to fight, whatever the hour the sky shows: only the colours change.
+DAY = {
+    "visual/sky_light_factor": 1.0,
+    "visual/star_brightness": 0.0,
+    "audio/firefly_bush_sounds": False,
+}
+DUSK = DAY | {  # BedWars: the sun touches the clouds
+    "visual/sky_color": "#8f7fd6",
+    "visual/fog_color": "#ffc4b0",
+    "visual/cloud_color": "#ddffd3cf",
+    "visual/cloud_height": 72.0,
+    "visual/sky_light_color": "#fff1e4",
+    "visual/sun_angle": 82.0,
+    "visual/moon_angle": 262.0,
+    "visual/sunrise_sunset_color": "#e6ff8a5c",
+}
+MORNING = DAY | {  # Rush: a clear morning over the sea of clouds
+    "visual/sky_color": "#79b8ff",
+    "visual/fog_color": "#d9ecff",
+    "visual/cloud_color": "#e6ffffff",
+    "visual/cloud_height": 76.0,
+    "visual/sky_light_color": "#ffffff",
+    "visual/sun_angle": 318.0,
+    "visual/moon_angle": 138.0,
+    "visual/sunrise_sunset_color": "#30ffe0b0",
+}
+AUTUMN = DAY | {  # The Towers: late in an autumn afternoon
+    "visual/sky_color": "#7fa9e8",
+    "visual/fog_color": "#ffe2bd",
+    "visual/cloud_color": "#ccfff0dc",
+    "visual/cloud_height": 160.0,
+    "visual/sky_light_color": "#fff3dc",
+    "visual/sun_angle": 62.0,
+    "visual/moon_angle": 242.0,
+    "visual/sunrise_sunset_color": "#70ffb45c",
+}
+MOON = DAY | {  # Hikabrain: a full moon that lights like the day
+    "visual/sky_color": "#1f1c4a",
+    "visual/fog_color": "#4b3f7a",
+    "visual/cloud_color": "#b0b7a6e6",
+    "visual/cloud_height": 70.0,
+    "visual/sky_light_color": "#d9dcff",
+    "visual/star_brightness": 1.0,
+    "visual/sun_angle": 200.0,
+    "visual/moon_angle": 20.0,
+    "visual/star_angle": 200.0,
+    "visual/sunrise_sunset_color": "#00ffffff",
+}
+
+
+def biome(sky, leaves, grass, water="#4fa3d9", dry=None, **more):
+    effects = {"foliage_color": leaves, "grass_color": grass, "water_color": water}
+    if dry:
+        effects["dry_foliage_color"] = dry
+    return {
+        "attributes": named(sky | more),
+        "carvers": [],
+        "features": [],
+        "downfall": 0.4,
+        "temperature": 0.8,
+        "has_precipitation": False,
+        "effects": effects,
+        "spawn_costs": {},
+        "spawners": {},
+    }
+
+
+FALLING = "visual/ambient_particles"
+BIOMES = {
+    "erables": biome(DUSK, "#d8432c", "#8fae3c", dry="#c8502a"),
+    "vagues": biome(DUSK, "#5f9f7a", "#74b06a", "#3f9fd8"),
+    "bambous": biome(DUSK, "#5fae3a", "#6fb845"),
+    "ginkgos": biome(DUSK, "#f2b92f", "#a9b83c", dry="#e8b23a"),
+    "archipel": biome(DUSK, "#6fae4a", "#7fbf55", **{FALLING: air("cherry_leaves", 0.0035)}),
+    "glycines": biome(MORNING, "#a48cf5", "#7cc455", "#37b4e6"),
+    "rivages": biome(MORNING, "#5fae4a", "#7cc455", "#37b4e6"),
+    "donjons": biome(AUTUMN, "#e0702c", "#b4b04a", dry="#d9762f"),
+    "momiji": biome(AUTUMN, "#d8432c", "#aeae48", dry="#c8502a"),
+    "icho": biome(AUTUMN, "#f2b92f", "#b6b24a", dry="#e8b23a"),
+    "passerelle": biome(MOON, "#7d8fd0", "#6f9a86", "#5a6be0", **{FALLING: air("cherry_leaves", 0.004)}),
+}

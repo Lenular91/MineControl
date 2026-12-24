@@ -12,6 +12,7 @@ B ####. #...# #...# ####. #...# #...# ####.
 C .#### #.... #.... #.... #.... #.... .####
 D ####. #...# #...# #...# #...# #...# ####.
 E ##### #.... #.... ####. #.... #.... #####
+É ...#. ..#.. ##### #.... ####. #.... #####
 F ##### #.... #.... ####. #.... #.... #....
 G .#### #.... #.... #..## #...# #...# .####
 H #...# #...# #...# ##### #...# #...# #...#
@@ -103,6 +104,11 @@ PAL = {
     "n": (134, 92, 58),
     "v": (120, 214, 120),
     "V": (66, 158, 82),
+    "B": (38, 96, 176),
+    "O": (196, 146, 34),
+    "C": (92, 190, 226),
+    "e": (64, 214, 126),
+    "E": (28, 150, 84),
 }
 ICONS = {
     "fleur": "...ppp... ..ppppp.. pp.pPp.pp ppppyPppp pPPyyyPPp .pppyppp. .pppPppp. .ppp.ppp. ..p...p..",
@@ -122,7 +128,30 @@ ICONS = {
     "puits": "...RRR... .RRRRRRR. RRRRRRRRR .n.....n. .n.....n. ggggggggg glcccccgl glcbbbcgl .ggggggg.",
     "goutte": "....b.... ...bbb... ...bcb... ..bbcbb.. .bbcbbbb. .bbcbbbb. .bbbbbbb. ..bbbbb.. .........",
     "oeil": "......... ..wwwww.. .wwPPPww. wwPPkPPww wwPkkkPww wwPPkPPww .wwPPPww. ..wwwww.. .........",
+    "lit": "......... ......... ww....... wwrrrrrr. wwrrrrrrr RRRRRRRRR nnnnnnnnn n.......n n.......n",
+    "eclair": "....yyyy. ...yyyy.. ..yyyy... .yyyyyyy. ....yyyo. ...yyo... ..yyo.... .yyo..... .yo......",
+    "donjon": "....y.... ..kkkkk.. ...www... .kkkkkkk. ..wwwww.. kkkkkkkkk .wwwRwww. .wwRRRww. ggggggggg",
+    "pont": "......... .R.....R. .r.....r. yyyyyyyyy yoyoyoyoy .oo...oo. .o.....o. bbbcbbbcb .bbb.bbb.",
+    "epees": "ll.....ll lcl...lcl .lcl.lcl. ..lclcl.. ...lcl... .y.l.l.y. ..y...y.. .n.y.y.n. nn.....nn",
+    "lit_casse": "......... ....w.... ww.....w. wwg..g.gg wwgg...gg kkkk..kkk nnnn.nnnn n.......n n.......n",
+    "diamant": "......... ..cwccc.. .cwwcccC. cwwcccCCc CcwcccCcC .CcccCcC. ..CccCC.. ...CCC... ....C....",
+    "lingot": "......... ......... ...yyyyyo ..ywwyyoO .yyyyyyOO yyyyyyoOO yyyyyyOO. oooooOO.. .........",
+    "emeraude": "...eee... ..eweee.. .ewweeeE. .eweeeeE. .eweeeeE. .eeeeeEE. .eeeeEEE. ..eeEEE.. ...EEE...",
+    "pioche": "..cccc... .cwwwccc. ...CCnccc ....nn.cC ...nn..cC ..nn...cC .nn....C. nn....... n........",
+    "jouer": ".v....... .vvv..... .vwvvv... .vwvvvvv. .vvvvvvvv .vvvvvVV. .vvvVV... .vVV..... .V.......",
+    "boussole": "..ggggg.. .glllllg. gllllrrlg glllrRrlg gllwkRllg glwwwlllg glwwllllg .glllllg. ..ggggg..",
+    "de": ".wwwwwww. wwwwwwwww wwkwwwkww wwwwwwwww wwwwkwwww wwwwwwwww wwkwwwkww lwwwwwwwl .lllllll.",
+    "cloche": "....r.... ...yyy... ..ywyyo.. ..ywyyo.. ..ywyyo.. .yywyyyo. ooooooooo ...nnn... ....n....",
+    "etoile": "....y.... ....y.... ...ywy... yyyywyyyy .yyyyyyo. ..yyyyo.. ..yyoyo.. .yyo..yo. .y.....o.",
 }
+# The bed of each team
+for _name, _light, _dark in (
+    ("rouge", "r", "R"),
+    ("bleu", "b", "B"),
+    ("vert", "v", "V"),
+    ("jaune", "y", "O"),
+):
+    ICONS[f"lit_{_name}"] = ICONS["lit"].replace("r", _light).replace("R", _dark)
 # The disguise of Hide and Seek: a fox mask, as at the festivals
 MASK = """
 .rr..........rr.
@@ -302,14 +331,15 @@ def night():
     return im
 
 
-def build(out):
+def build(out, more):
+    """The pack; more: path -> picture or JSON, what the other modules draw."""
     import io
 
     from PIL import Image
 
     im, chars = draw()
     F = {}
-    png = lambda i: (b := io.BytesIO(), i.save(b, "PNG"), b.getvalue())[2]
+    png = lambda i: (b := io.BytesIO(), i.save(b, "PNG", optimize=True), b.getvalue())[2]
     F["pack.mcmeta"] = json.dumps(
         {"pack": {"description": "Mini-jeux (MineControl)", "min_format": [84, 0], "max_format": [84, 99]}}
     ).encode()
@@ -348,6 +378,8 @@ def build(out):
         models[f"items/{name}"] = secret({"type": "minecraft:model", "model": f"minijeux:item/{name}"})
     for path, content in models.items():
         F[f"assets/minijeux/{path}.json"] = json.dumps(content).encode()
+    for path, content in more.items():
+        F[path] = json.dumps(content).encode() if isinstance(content, dict) else png(content)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k in sorted(F):
             z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k])

@@ -313,6 +313,7 @@
   - [x] Loup-garou (phase 51)
   - [x] Build Battle (phase 52)
   - [x] Dropper et Dé à coudre (phase 53)
+  - [x] BedWars, Rush, The Towers et Hikabrain (phase 54)
   - [ ] Autres jeux
 - [ ] **Phase 46 - Panneau de soirée** (branche `phase-46/panneau-soiree`) ([ADR 0054](adr/0054-panneau-soiree.md))
   - [x] Envoyer tout le monde à un jeu, rappeler au hub
@@ -367,4 +368,13 @@
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
   - [x] Après le premier essai : puits bien plus durs, difficulté mesurée, une seule vie au Dé à coudre
   - [ ] Valider la difficulté des puits et la durée des tours avec de vrais joueurs
+- [ ] **Phase 54 - BedWars, Rush, The Towers et Hikabrain** (branche `feat/jeux-jcj`) ([ADR 0062](adr/0062-jeux-pvp.md))
+  - [x] Quatre cartes japonaises, chacune sous son ciel, et la cour des duels dans le hub
+  - [x] Épée sans attente entre deux coups, seulement dans ces quatre jeux
+  - [x] Choix des équipes, défi contre la montre seul ou en coop, retardataires en renfort
+  - [x] Boutiques, forges, améliorations et pièges
+  - [x] Boussole, page de création et onglet « Soirée » par catégories
+  - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
+  - [ ] Corriger la hache plus forte que l'épée au BedWars, la fabrication d'objets, les vignes lumineuses éteintes par un clic et le minimum affiché de Hide and Seek
+  - [ ] Valider le combat, les prix et la durée des parties avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

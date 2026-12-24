@@ -35,8 +35,9 @@ const MINIGAMES = {
   minecraft_version: "26.1.2",
   plugins: ["BattleArena", "Akropolis"],
   games: [
-    { id: "tnt_run", name: "TNT Run", description: "Le sol disparaît.", min_players: 2, max_players: 20 },
-    { id: "spleef", name: "Spleef", description: "Casse la neige.", min_players: 2, max_players: 20 },
+    { id: "bedwars", name: "BedWars", category: "PvP", description: "Casse les lits.", min_players: 2, max_players: 20 },
+    { id: "tnt_run", name: "TNT Run", category: "Élimination", description: "Le sol disparaît.", min_players: 2, max_players: 20 },
+    { id: "spleef", name: "Spleef", category: "Élimination", description: "Casse la neige.", min_players: 2, max_players: 20 },
   ],
 };
 
@@ -113,8 +114,9 @@ test("creates a minigames server from its own tab", async ({ page }) => {
   await expect(page).toHaveURL(/\/servers\/new\/minigames$/);
   await expect(page.getByRole("heading", { name: "Nouveau serveur de mini-jeux" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Fallen Kingdom|modpack/ })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "PvP" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Élimination" }).getByRole("listitem")).toHaveCount(2);
   await expect(page.getByText("TNT Run")).toBeVisible();
-  await expect(page.getByText("Spleef")).toBeVisible();
   // the rules only open on demand: the list stays short whatever the number of games
   await expect(page.getByText("Casse la neige.")).toBeHidden();
   await page.getByText("Spleef").click();

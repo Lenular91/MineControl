@@ -1,4 +1,4 @@
-"""Hub v2: island, river, plaza, seven stands, pagoda, tea house, islets."""
+"""Hub v2: island, river, plaza, seven stands, the court of the duels, pagoda, tea house, islets."""
 
 import math
 import random
@@ -30,6 +30,7 @@ FLAT = [
     (-50, 33, 7),
     (52, -14, 7),
     (-59, 8, 6),
+    (-26, 21, 13),
 ] + [(x, z, 8) for x, z, _ in SPOTS7]
 RIVER = [
     (7, -42),
@@ -435,6 +436,16 @@ STANDS = set().union(
         for k in range(1, 14)
     },
 )
+# The duels share a court beside the plaza: a wrestling ring, and a gate on each of its four sides
+COURT = (-26, 21)
+GATES = [(-6, 0, 3), (0, 6, 2), (0, -6, 0), (6, 0, 1)]  # from its middle, and how each one is turned
+FLOOR = {
+    (COURT[0] + a, COURT[1] + b): math.hypot(a, b)
+    for a in range(-12, 13)
+    for b in range(-12, 13)
+    if math.hypot(a, b) <= 11.4
+}
+STANDS |= {(x, G + k, z) for x, z in FLOOR for k in range(1, 14)}
 
 
 def paved(d, g):
@@ -502,6 +513,75 @@ def small_bath(B, x, z, g):
     for a, b in ((-3, 2), (-2, 3), (2, 3), (-2, -3), (-3, -2), (2, -3)):
         d.p(a, G + 1, b, "bamboo_fence")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def court(B, games):
+    cx, cz = COURT
+    for (x, z), e in FLOOR.items():
+        a, b, r = x - cx, z - cz, hsh(x, z, 45)
+        if e > 10.6:
+            continue
+        if e <= 3.6:  # clay under sand, and the two lines where the fighters start
+            line = abs(a) == 1 and abs(b) < 2
+            B[x, G, z] = "white_concrete" if line else "smooth_sandstone"
+        elif e <= 4.6:  # the rope of straw
+            B[x, G, z] = f"stripped_bamboo_block[axis={'z' if abs(a) > abs(b) else 'x'}]"
+        elif e > 9.7:
+            B[x, G, z] = "polished_blackstone"
+        else:
+            B[x, G, z] = pick(
+                r,
+                ("polished_andesite", 0.34),
+                ("stone_bricks", 0.36),
+                ("smooth_stone", 0.18),
+                ("andesite", 0.12),
+            )
+    for a in (-4, 4):
+        for b in (-4, 4):
+            lamp(B, cx + a, cz + b * 7 // 4, G)
+            B[cx + a * 7 // 4, G, cz + b * 7 // 4] = "pearlescent_froglight"
+    # a flag on both sides of each corner, where one comes in
+    for a, b, dye in ((1, -1, "red"), (1, 1, "yellow"), (-1, 1, "lime"), (-1, -1, "blue")):
+        for x, z, p, q in ((6 * a, 9 * b, 0, b), (9 * a, 6 * b, a, 0)):
+            side = {(0, -1): "north", (0, 1): "south", (1, 0): "east", (-1, 0): "west"}[p, q]
+            for k in range(1, 7):
+                B[cx + x, G + k, cz + z] = "dark_oak_fence" if k < 6 else "deepslate_tile_slab"
+            for k in (3, 5):
+                B[cx + x + p, G + k, cz + z + q] = f"{dye}_wall_banner[facing={side}]"
+    for (a, b, n), g in zip(GATES, games):
+        d = Draw()
+        torii(d, 3, 7, -2)
+        for s in range(-2, 3):
+            for k in range(1, 5):
+                d.p(s, G + k, -2, g["glass2"])
+                d.p(s, G + k, -3, g["light"])
+                d.p(s, G + k, -4, g["glass2"])  # seen from the plaza, two of them show their back
+            d.p(s, G + 5, -3, "dark_oak_planks")
+            d.p(s, G + 5, -4, "dark_oak_planks")
+            d.p(s, G + 6, -3, "deepslate_tile_slab")
+            d.p(s, G + 6, -4, "deepslate_tile_slab")
+        for s in (-3, 3):
+            for k in range(1, 6):
+                d.p(s, G + k, -3, "stripped_dark_oak_log")
+                d.p(s, G + k, -4, "stripped_dark_oak_log")
+            d.p(s, G + 6, -3, "deepslate_tile_slab")
+            d.p(s, G + 6, -4, "deepslate_tile_slab")
+            d.p(s + (1 if s > 0 else -1), G + 4, -4, "lantern[hanging=true]")
+            d.p(
+                s + (1 if s > 0 else -1),
+                G + 5,
+                -4,
+                f"dark_oak_stairs[facing={'west' if s > 0 else 'east'},half=top]",
+            )
+        d.p(0, G, 0, g["floor"])
+        d.p(0, G + 1, 0, "chiseled_deepslate")
+        for p, q, f in ((1, 0, "west"), (-1, 0, "east"), (0, 1, "north"), (0, -1, "south")):
+            d.p(p, G, q, g["floor"])
+            d.p(p, G + 1, q, f"deepslate_tile_stairs[facing={f}]")
+        for (p, y, q), k in d.B.items():
+            for _ in range(n):
+                p, q = -q, p
+            B[cx + a + p, y, cz + b + q] = turn(k, n)
 
 
 def bed(B, x, z, y, r, s):
@@ -674,6 +754,8 @@ def hub(games):
         ([(-2, -14), (-7, -28), (-6, -36)], 1.6),
         ([(-24, -2), (-44, 0), (-59, 8)], 1.7),
         ([(33, 8), (40, -6), (52, -14)], 1.8),
+        ([(-11, 9), (-15, 12), (-20, 15)], 2.4),
+        ([(-32, 15), (-35, 11), (-37, 7)], 1.6),
     ]
     RD = [p for r, _ in ROADS for p in spline(r, 8)]
     dp = lambda x, z: min(math.hypot(x - a, z - b) for a, b in RD)
@@ -919,6 +1001,10 @@ def hub(games):
     seen = lambda x, z, r: any(
         (x + a, z + b) in PATH or (x + a, z + b) in WAT for a in range(-r, r + 1) for b in range(-r, r + 1)
     )
+    for c in FLOOR:
+        assert c not in WAT, c
+        flat(*c)
+        PATH.add(c)
     gate(B, 0, 18, 4, 10)
     gate(B, 0, 42, 3, 8)
     gate(B, 0, 47, 3, 8)
@@ -933,6 +1019,8 @@ def hub(games):
         "hide_seek": ("pearlescent_froglight", "magenta_stained_glass"),
         "dropper": ("sea_lantern", "blue_stained_glass"),
         "de_a_coudre": ("sea_lantern", "cyan_stained_glass"),
+        "rush": ("shroomlight", "orange_stained_glass"),
+        "tours": ("ochre_froglight", "yellow_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
@@ -943,11 +1031,12 @@ def hub(games):
         stand(B, x, z, n, names.get(i))
     for draw, (x, z), g in zip((old_well, small_bath), SIDES, games[len(ORDER) :]):
         draw(B, x, z, g)
+    court(B, games[len(ORDER) + len(SIDES) :])
     # ---- trees
     LOW.update(PATH)
     LOW.update(WAT)
     top = lambda x, z: T.get((x, z))
-    KEEP = [(*PAG, 20), (*TEA, 14), (*POOL, 11), (0, 0, 21), (37, 32, 9), (-46, 8, 0)] + [
+    KEEP = [(*PAG, 20), (*TEA, 14), (*POOL, 11), (0, 0, 21), (37, 32, 9), (-46, 8, 0), (*COURT, 14)] + [
         (x, z, 8) for x, z, _ in SPOTS7
     ]
     placed = []
@@ -961,9 +1050,9 @@ def hub(games):
         return True
 
     for x, z, k in (
-        (-13, 21, "ancien"),
+        (-7, 23, "grand"),
         (13, 20, "grand"),
-        (-24, 14, "pleureur"),
+        (-42, 28, "pleureur"),
         (48, -10, "grand"),
         (18, -31, "moyen"),
         (-20, -53, "grand"),
@@ -1267,4 +1356,6 @@ def hub(games):
                 )
                 if f:
                     B[x, y + 1, z] = f
-    return B, [(*SPOTS7[i][:2],) for i in ORDER[: len(games)]] + SIDES[: max(0, len(games) - len(ORDER))]
+    spots = [SPOTS7[i][:2] for i in ORDER] + SIDES + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES]
+    assert len(games) <= len(spots), "no place left for a game"
+    return B, spots[: len(games)]

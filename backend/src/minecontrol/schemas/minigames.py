@@ -11,6 +11,7 @@ from minecontrol.services.minigames_tracker import GamePhase
 class MinigameResponse(BaseModel):
     id: str = Field(examples=["tnt_run"])
     name: str = Field(examples=["TNT Run"])
+    category: str = Field(description="The games follow each other by category", examples=["PvP"])
     description: str
     min_players: int
     max_players: int
@@ -35,6 +36,7 @@ class _FromService(BaseModel):
 class EveningGameResponse(BaseModel):
     id: str
     name: str
+    category: str = Field(description="The games follow each other by category")
     min_players: int
     ready: bool = Field(description="False: the server's files must be updated first")
     phase: GamePhase
@@ -79,6 +81,7 @@ class EveningResponse(BaseModel):
                 EveningGameResponse(
                     id=item.game.id,
                     name=item.game.name,
+                    category=item.game.category,
                     min_players=item.game.min_players,
                     ready=item.ready,
                     phase=item.state.phase,

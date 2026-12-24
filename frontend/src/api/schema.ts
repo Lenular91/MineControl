@@ -3231,6 +3231,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Category
+             * @description The games follow each other by category
+             */
+            category: string;
             /** Min Players */
             min_players: number;
             /**
@@ -4223,6 +4228,12 @@ export interface components {
              * @example TNT Run
              */
             name: string;
+            /**
+             * Category
+             * @description The games follow each other by category
+             * @example PvP
+             */
+            category: string;
             /** Description */
             description: string;
             /** Min Players */
