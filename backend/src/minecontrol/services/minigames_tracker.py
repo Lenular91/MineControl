@@ -4,7 +4,8 @@ MineControl's data pack and the arenas' settings print three kinds of lines:
 
 - « Running function minijeux:phase/spleef_2 »: a game changes phase;
 - « Bob has 2 [mj_lieu] »: where Bob is (0 the lobby, 1 the first game, 2 the
-  second, 101 the balcony of the first...);
+  second, 101 the balcony of the first...). A game can have several rooms, each
+  with a number of its own after those of the games, and its own phases;
 - « Bob has 3 [mj_rang] »: Bob left the round, three players were still in
   (1: won, 100: still in when the time was up, 0: nothing to count). In a race
   it is the place at the finish, 101 for whoever did not get there.
@@ -42,6 +43,8 @@ class GamePhase(StrEnum):
 
 
 _PHASES = (GamePhase.WAITING, GamePhase.COUNTDOWN, GamePhase.PLAYING, GamePhase.ENDED)
+# What a game with several rooms says of itself: what its busiest room does
+_BUSIEST = (GamePhase.PLAYING, GamePhase.COUNTDOWN, GamePhase.ENDED, GamePhase.WAITING)
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +94,7 @@ class _Game:
 
 @dataclass
 class _Run:
-    games: dict[str, _Game]
+    games: dict[str, _Game]  # one for each room
     places: dict[str, int] = field(default_factory=dict)
 
 
@@ -102,8 +105,16 @@ def _ignore(_server_id: str, _game: str, _results: list[RoundResult]) -> None:
 class MinigamesTracker:
     """A console listener; ``on_round`` is called once per finished round."""
 
-    def __init__(self, games: Sequence[str], clock: Callable[[], float] = time.monotonic) -> None:
-        self.games = tuple(games)  # in the order of their numbers
+    def __init__(
+        self,
+        games: Sequence[str],
+        rooms: Sequence[tuple[str, str]] = (),
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """rooms: the other arenas of some games, as (id, game)."""
+        self.games = tuple(games)
+        self.game_of = {game: game for game in games} | dict(rooms)
+        self.rooms = tuple(self.game_of)  # in the order of their numbers
         self.clock = clock
         self.on_round: Callable[[str, str, list[RoundResult]], None] = _ignore
         self._lock = threading.Lock()
@@ -137,22 +148,31 @@ class MinigamesTracker:
         self._tell(server_id, finished)
 
     def state(self, server_id: str) -> dict[str, GameState]:
-        """Each game's phase and players."""
+        """Each game's phase and players, all its rooms together."""
         with self._lock:
             run = self._runs.get(server_id) or self._new_run()
-            return {
-                game: GameState(self._current(run, game), *self._people(run, number))
-                for number, game in enumerate(self.games, 1)
-            }
+            return {game: self._game(run, game) for game in self.games}
 
     # ------------------------------------------------------------------ under the lock
 
     def _new_run(self) -> _Run:
-        return _Run({game: _Game() for game in self.games})
+        return _Run({room: _Game() for room in self.rooms})
+
+    def _game(self, run: _Run, game: str) -> GameState:
+        rooms = [
+            (self._current(run, room), *self._people(run, number))
+            for number, room in enumerate(self.rooms, 1)
+            if self.game_of[room] == game
+        ]
+        return GameState(
+            min((phase for phase, _, _ in rooms), key=_BUSIEST.index),
+            sorted((name for _, players, _ in rooms for name in players), key=str.casefold),
+            sorted((name for _, _, watching in rooms for name in watching), key=str.casefold),
+        )
 
     def _people(self, run: _Run, number: int) -> tuple[list[str], list[str]]:
         """Still in or waiting to play, then watching: from the balcony, or out."""
-        ranks = run.games[self.games[number - 1]].ranks
+        ranks = run.games[self.rooms[number - 1]].ranks
         out = {name for name, rank in ranks.items() if rank not in (1, STILL_IN)}
         players, watching = [], []
         for name in sorted(run.places, key=str.casefold):
@@ -181,17 +201,17 @@ class MinigamesTracker:
 
     def _rank(self, run: _Run, name: str, rank: int) -> None:
         place = run.places.get(name, 0) % _BALCONY
-        if rank and 1 <= place <= len(self.games):
-            ranks = run.games[self.games[place - 1]].ranks
+        if rank and 1 <= place <= len(self.rooms):
+            ranks = run.games[self.rooms[place - 1]].ranks
             ranks[name] = min(rank, ranks.get(name, rank))  # who left and came back: the best
 
     def _place(self, run: _Run, name: str, place: int) -> list[_Finished]:
         before = run.places.pop(name, 0) % _BALCONY
         if place:
             run.places[name] = place
-        if not 1 <= before <= len(self.games):
+        if not 1 <= before <= len(self.rooms):
             return []
-        game = self.games[before - 1]
+        game = self.rooms[before - 1]
         if any(p % _BALCONY == before for n, p in run.places.items() if n in run.games[game].ranks):
             return []  # the others are still leaving
         if run.games[game].phase is GamePhase.ENDED:
@@ -205,7 +225,7 @@ class MinigamesTracker:
     def _close(self, run: _Run, name: str) -> _Finished:
         results = score(run.games[name].ranks)
         run.games[name].ranks = {}
-        return name, results
+        return self.game_of[name], results
 
     def _tell(self, server_id: str, finished: list[_Finished]) -> None:
         for game, results in finished:

@@ -382,5 +382,5 @@ def build(out, more):
         F[path] = json.dumps(content).encode() if isinstance(content, dict) else png(content)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k in sorted(F):
-            z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k])
+            z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k], zipfile.ZIP_DEFLATED, 9)
     return hashlib.sha1(Path(out).read_bytes()).hexdigest()

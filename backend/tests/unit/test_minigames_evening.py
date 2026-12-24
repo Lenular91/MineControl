@@ -44,6 +44,7 @@ GAMES = (
     "tours",
     "hikabrain",
 )
+ROOMS = (("bedwars_s2", "bedwars"), ("hikabrain_s2", "hikabrain"), ("hikabrain_s3", "hikabrain"))
 SID = "a" * 32
 
 
@@ -53,7 +54,7 @@ class Console:
     def __init__(self, server_id: str = SID, tracker: MinigamesTracker | None = None) -> None:
         self.now = 0.0
         self.rounds: list[tuple[str, str, list[RoundResult]]] = []
-        self.tracker = tracker or MinigamesTracker(GAMES, clock=lambda: self.now)
+        self.tracker = tracker or MinigamesTracker(GAMES, ROOMS, lambda: self.now)
         if tracker is None:
             self.tracker.on_round = lambda sid, game, results: self.rounds.append(
                 (sid, game, results)
@@ -76,7 +77,7 @@ class Console:
 
     def play(self, *names: str, game: str = "spleef") -> None:
         """``names`` start a round together."""
-        self.place(GAMES.index(game) + 1, *names)
+        self.place([*GAMES, *(room for room, _ in ROOMS)].index(game) + 1, *names)
         self.phase(game, 1)
         self.phase(game, 2)
 
@@ -230,6 +231,29 @@ def test_two_games_at_once_do_not_mix() -> None:
         ("tnt_run", ["Ana", "Bob"])
     ]
     assert console.tracker.state(SID)["spleef"].phase is GamePhase.PLAYING
+
+
+def test_two_rooms_of_a_game_play_at_once() -> None:
+    """Each has its own winner; the panel shows one game with everybody in it."""
+    console = Console()
+    console.play("Ana", "Bob", game="hikabrain")
+    console.play("Cyd", "Dan", game="hikabrain_s3")
+    console.place(100 + 16, "Eve")  # watches the third room
+    both = console.tracker.state(SID)
+    assert set(both) == set(GAMES)
+    assert both["hikabrain"].phase is GamePhase.PLAYING
+    assert both["hikabrain"].players == ["Ana", "Bob", "Cyd", "Dan"]
+    assert both["hikabrain"].watching == ["Eve"]
+    console.phase("hikabrain_s3", 3)
+    console.rank("Cyd", 1)
+    console.rank("Dan", 101)
+    console.place(0, "Cyd", "Dan", "Eve")
+    assert [(game, [r.name for r in results]) for _, game, results in console.rounds] == [
+        ("hikabrain", ["Cyd", "Dan"])
+    ]
+    left = console.tracker.state(SID)["hikabrain"]
+    assert left.phase is GamePhase.PLAYING  # the first room goes on
+    assert left.players == ["Ana", "Bob"]
 
 
 def test_a_recalled_round_is_not_counted() -> None:

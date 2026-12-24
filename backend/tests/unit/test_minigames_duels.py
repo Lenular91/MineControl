@@ -21,6 +21,12 @@ from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 
 DUELS = {"bedwars": 4, "rush": 2, "tours": 2, "hikabrain": 2}  # and how many teams
+MODES = {"bedwars": 4, "rush": 4, "tours": 4, "hikabrain": 3}  # the most in a team
+ROOMS = {"bedwars": 2, "rush": 3, "tours": 3, "hikabrain": 5}  # games at the same time
+HALLS = [
+    *DUELS,
+    *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
+]  # each room is an arena of its own, in this order
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
     "boutique_bedwars": "bedwars",
@@ -60,8 +66,8 @@ def test_blows_need_no_pause_in_a_duel_and_nowhere_else() -> None:
     """The only thing that changes from the current combat: the sword is always ready."""
     pack = _data_pack()
     ready = {path for path, text in pack.items() if "attack_speed base set" in text}
-    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in DUELS}
-    for duel in DUELS:
+    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in HALLS}
+    for duel in HALLS:
         assert "attribute @s attack_speed base reset" in _function(f"{duel}/oublie")
         assert f"function minijeux:{duel}/oublie" in _function(f"{duel}/sort")
 
@@ -71,6 +77,44 @@ def test_a_sword_only_hits_the_one_in_front() -> None:
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
         tag = archive.read(f"files/{DATAPACK}/data/minecraft/tags/item/swords.json")
     assert json.loads(tag) == {"replace": True, "values": []}
+
+
+# What a weapon of the game adds to the single point of a bare hand
+SWORDS = {"wooden": 4, "stone": 5, "iron": 6, "diamond": 7}
+
+
+def test_an_axe_never_beats_the_sword_of_the_same_metal() -> None:
+    """Their long pause balances them: without it, they would be the best weapons."""
+    pack = _data_pack()
+    harm: dict[str, set[float]] = {}
+    for path, text in pack.items():
+        if not re.match(r"function/bedwars(_s\d+)?/outil_hac_", path):
+            continue
+        for metal, rest in re.findall(r"(\w+)_axe\[(.+)\]", text):
+            hit = re.search(
+                r'type:"minecraft:attack_damage",id:"minecraft:base_attack_damage",amount:([\d.]+)',
+                rest,
+            )
+            assert hit, metal  # else the one of the game: 6 to 8
+            harm.setdefault(metal, set()).add(float(hit[1]))
+    assert harm.keys() == SWORDS.keys()
+    assert all(max(harm[metal]) < SWORDS[metal] for metal in SWORDS)
+
+
+def test_nobody_crafts_in_a_duel() -> None:
+    assert "execute in minijeux:arenes run gamerule limited_crafting true" in _function(
+        "construire"
+    )
+
+
+def test_the_light_of_a_vine_comes_back() -> None:
+    """A right click picks its berries, even where nothing can be broken."""
+    pack = _data_pack()
+    for duel in ("bedwars", "rush", "hikabrain"):
+        assert "berries=true" in pack[f"function/{duel}/repare_ici.mcfunction"]
+    assert "berries=true" in _function("vignes_hub")
+    assert "function minijeux:vignes_hub" in _function("vignes")
+    assert "function minijeux:vignes" in _function("sons")
 
 
 # --------------------------------------------------------------------------- the teams
@@ -90,7 +134,9 @@ class Draw:
 
     duel: str
     wishes: list[int]  # the team each player chose, 0 for none
+    size: int  # of the teams they came for
     seed: int = 0
+    evening: bool = False  # everybody plays, whatever the size
     scores: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -98,6 +144,7 @@ class Draw:
         self.teams = list(self.wishes)
         self.pack = _data_pack()
         self.scores |= _constants()
+        self.scores |= {f"#{self.duel}_mode": self.size, f"#{self.duel}_libre": int(self.evening)}
         self.run("tirage")
 
     def run(self, name: str, me: int | None = None) -> bool:
@@ -153,6 +200,7 @@ class Draw:
             "+=": lambda: before + value,
             "remove": lambda: before - value,
             "-=": lambda: before - value,
+            "*=": lambda: before * value,
             "/=": lambda: before // value,
             "<": lambda: min(before, value),
             ">": lambda: max(before, value),
@@ -190,21 +238,23 @@ class Draw:
 @pytest.mark.parametrize("duel", DUELS)
 def test_the_draw_makes_fair_teams_around_those_who_chose(duel: str) -> None:
     dice = random.Random(duel)  # noqa: S311 - always the same draws
-    for seed in range(250):
-        count = dice.randint(1, 20)
+    for seed in range(400):
+        size, evening = dice.randint(1, MODES[duel]), dice.random() < 0.3
+        count = dice.randint(1, 20 if evening else size * DUELS[duel])
         wish = dice.choice(((0,), (0, 1, 2), (0, 0, 0, 1), tuple(range(DUELS[duel] + 1))))
         wishes = [dice.choice(wish) for _ in range(count)]
-        draw = Draw(duel, wishes, seed)
+        draw = Draw(duel, wishes, size, seed, evening)
         sizes = Counter(draw.teams)
         assert 0 not in sizes, wishes  # everybody has one
         playing = {n for n in range(1, 5) if draw.scores.get(f"#{duel}_en_{n}")}
         assert playing == set(sizes), wishes  # and no team without a player
-        together = count == 1 or (len(set(wishes)) == 1 and wishes[0] > 0)
+        friends = len(set(wishes)) == 1 and wishes[0] > 0
+        together = count == 1 or (friends and not evening and count <= size)
         assert draw.scores.get(f"#{duel}_seul", 0) == int(together), wishes
         if together:
             assert len(sizes) == 1
             continue
-        half = (count + 1) // 2
+        half = (count + 1) // 2 if evening else min((count + 1) // 2, size)
         assert len(sizes) >= 2, wishes
         assert max(sizes.values()) <= half, wishes
         chosen = Counter(wishes)
@@ -226,6 +276,108 @@ def test_each_team_of_the_window_is_the_one_of_the_rules(duel: str) -> None:
     chosen = _function(f"{duel}/choisit")
     named = re.findall(r"if score @s mj_eq matches (\d) run team join mj_(\w+) @s", chosen)
     assert named == list(zip("1234", ("rouge", "bleu", "vert", "jaune"), strict=True))[: len(teams)]
+
+
+# --------------------------------------------------------------------------- the rooms
+
+
+def test_a_room_has_the_number_the_app_knows() -> None:
+    """The console says « Bob has 14 [mj_lieu] »: both sides must mean the same place."""
+    bundle = minigames_bundle()
+    arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
+    assert [game for _, game in bundle.rooms] == [
+        duel for duel in DUELS for _ in range(ROOMS[duel] - 1)
+    ]
+    assert [arena for arena in arenas if arena in HALLS] == HALLS
+    places = set()
+    for number, arena in enumerate(arenas, 1):
+        events = _settings(f"ArenaSpleef/arenas/{arena}.yml")["events"]
+        assert f"scoreboard players set %player% mj_lieu {number};" in str(events["on-join"])
+        assert f"scoreboard players set %player% mj_lieu {100 + number};" in str(
+            events["on-spectate"]
+        )
+        places.add(re.findall(r"tp @s (\S+)", _function("spectre/rappel"))[number - 1])
+    assert len(places) == len(arenas)
+
+
+def test_the_rooms_of_a_game_only_differ_by_their_place() -> None:
+    """The same rules everywhere: nothing of a room may point at another one."""
+    pack = _data_pack()
+    middle = {
+        hall: int(found[1])
+        for hall in HALLS
+        if (found := re.search(r"positioned (\d+|-\d+) 0 0 run", _function(f"{hall}/repare")))
+    }
+    numbers = re.compile(r"(?<![\w.#])-?\d+(?:\.\d+)?")
+    for hall in HALLS:
+        base = hall.split("_s")[0]
+        if hall == base:
+            continue
+        names = {path.split("/", 2)[2] for path in pack if path.startswith(f"function/{base}/")}
+        others = {path.split("/", 2)[2] for path in pack if path.startswith(f"function/{hall}/")}
+        assert names - others == {"repare_ici.mcfunction"}
+        assert others <= names
+        for name in others:
+            first = re.sub(r"mj_lieu=\d+", "", pack[f"function/{base}/{name}"])
+            mine = re.sub(r"mj_lieu=\d+", "", pack[f"function/{hall}/{name}"]).replace(hall, base)
+            assert numbers.sub("", first) == numbers.sub("", mine), (hall, name)
+            for a, b in zip(numbers.findall(first), numbers.findall(mine), strict=True):
+                moved = round(float(b) - float(a), 3)
+                assert moved in (0, middle[hall] - middle[base]), (hall, name, a, b)
+
+
+@pytest.mark.parametrize("duel", DUELS)
+def test_each_size_of_the_window_leads_to_a_room(duel: str) -> None:
+    number = [game.id for game in minigames_bundle().games].index(duel) + 1
+    asked = {
+        int(order[1])
+        for button in _window(duel)["items"].values()
+        for order in [re.search(r"trigger mj_mode set (\d+)", str(button))]
+        if order
+    }
+    sizes = range(1, MODES[duel] + 1)
+    assert asked == {10 * number + what for what in (*sizes, 9)}
+    assert (
+        f"if score #r mj_n matches {number} run function minijeux:salon/{duel}/demande"
+        in _function("salon/demande")
+    )
+    halls = [hall for hall in HALLS if hall.split("_s")[0] == duel]
+    for size in sizes:
+        looked = _function(f"salon/{duel}/joue_{size}")
+        assert all(f"function minijeux:salon/{duel}/va_{hall}" in looked for hall in halls)
+        for hall in halls:
+            assert f"scoreboard players set #{hall}_cap mj_n {size * DUELS[duel]}" in _function(
+                f"{hall}/mode_{size}"
+            )
+
+
+@pytest.mark.parametrize("duel", DUELS)
+def test_an_evening_seats_everybody(duel: str) -> None:
+    """Up to a full server, with teams as small as the rooms allow."""
+    lines = [
+        line
+        for line in _function(f"salon/{duel}/repartit").splitlines()
+        if line.startswith(("scoreboard players", "execute if score")) and " function " not in line
+    ]
+    for count in range(1, 21):
+        draw = Draw(duel, [0], 1)
+        draw.scores["#rep_n"] = count
+        for line in lines:
+            if not line.startswith("execute if score #rep_n mj_n matches 0"):
+                draw.command(line, None)
+        rooms, size = draw.scores["#rep_k"], draw.scores["#rep_z"]
+        assert 1 <= rooms <= ROOMS[duel]
+        assert 1 <= size <= MODES[duel]
+        assert rooms * size * DUELS[duel] >= count, (count, rooms, size)
+        assert count == 1 or count // rooms >= 2, (count, rooms)  # nobody alone in a room
+
+
+def test_an_explosion_never_reaches_another_room() -> None:
+    """Cleaning a room leaves the powder of the others alone, and no two players share a number."""
+    for hall in HALLS:
+        kills = [line for line in _function(f"{hall}/nettoie").splitlines() if "run kill" in line]
+        assert kills and all(re.search(r"[\[,]x=-?\d+,", line) for line in kills)
+        assert "scoreboard players add #pv_id mj_n 1" in _function(f"{hall}/neuf")
 
 
 # --------------------------------------------------------------------------- the beds
@@ -269,8 +421,8 @@ def _drawn(duel: str) -> Iterator[tuple[list[int], str]]:
     """The boxes of blocks of a map: x1 y1 z1 x2 y2 z2, and what they are made of."""
     for path, text in _data_pack().items():
         if re.fullmatch(rf"function/pose/{duel}_\d+\.mcfunction", path):
-            for box, block in re.findall(r"^(?:fill|setblock)((?: -?\d+)+) (.+)$", text, re.M):
-                spot = [int(number) for number in box.split()]
+            for box, block in re.findall(r"^(?:fill|setblock)((?: ~?-?\d*)+) (.+)$", text, re.M):
+                spot = [int(number.lstrip("~") or 0) for number in box.split()]  # from the middle
                 yield (spot if len(spot) == 6 else spot * 2), block
 
 
@@ -432,21 +584,22 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert len(set(every)) == len(bundle.games) == 13
 
 
-def test_the_duels_say_that_one_can_play_alone_or_in_coop() -> None:
-    """In the compass, and in the app before a server is created."""
-    bundle = minigames_bundle()
-    duels = [game for game in bundle.games if game.id in DUELS]
-    assert [game.min_players for game in duels] == [1, 1, 1, 1]
+def test_the_compass_says_how_many_a_side() -> None:
     items = _window("jeux")["items"]
-    for game in duels:
-        assert "Seul ou en coop" in game.description
-        assert "Seul ou en coop" in " ".join(items[f"{game.id}_0"]["item"]["lore"])
+    for duel, teams in DUELS.items():
+        lore = " ".join(items[f"{duel}_0"]["item"]["lore"])
+        for size in range(1, MODES[duel] + 1):
+            assert "v".join([str(size)] * teams) in lore
+    for game in minigames_bundle().games:
+        assert "coop" not in game.description
 
 
 def test_the_compass_shows_who_is_there() -> None:
     """Its numbers are those of the same game in the data pack."""
     told = dict(
-        re.findall(r"a\.n(\d+) int 1 run scoreboard players get #(\w+) mj_n", _function("jeux"))
+        re.findall(
+            r"a\.n(\d+) int 1 run scoreboard players get #(\w+)_tout mj_n", _function("jeux")
+        )
     )
     given = _function("jeux_ouvre")
     for number, game in told.items():
@@ -470,6 +623,11 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 for action in wanted["success"]
                 if action["type"] == "player_command"
             }
+            if game in DUELS:  # first how many a side
+                number = [game.id for game in minigames_bundle().games].index(game) + 1
+                assert clicks["LEFT"] == f"trigger mj_mode set {number}8"
+                assert clicks["RIGHT"] == f"trigger mj_mode set {number}9"
+                continue
             assert clicks["LEFT"] == f"{arena} join"
             assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
@@ -517,8 +675,11 @@ def test_every_window_has_its_drawing_in_the_players_pack() -> None:
             assert len(picture) == 1, name
             shown[name] = drawn[picture[0]]
     plain = {name for name in _windows() if name not in shown}
+    bundle = minigames_bundle()
+    arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {
-        f"mj_entrer_{game.id}.yml" for game in minigames_bundle().games
+        *(f"mj_entrer_{arena}.yml" for arena in arenas),
+        *(f"mj_voir_{arena}.yml" for arena in HALLS),
     }  # these only pass an order on: nobody ever sees them
     for look in ("background", "frame"):
         assert f"assets/minijeux/textures/gui/sprites/tooltip/hanami_{look}.png" in held
@@ -537,3 +698,45 @@ def test_a_new_server_gets_no_sample_menu() -> None:
         for keys in patch.remove
     ]
     assert gone == ["custom_commands"]
+
+
+def _characters() -> list[str]:
+    """What the lobby and the shops summon."""
+    lines = {
+        line[line.index("summon mannequin") :]
+        for name, text in _data_pack().items()
+        if name.endswith(".mcfunction")
+        for line in text.splitlines()
+        if "summon mannequin" in line and "mj_mu_ent" not in line  # a victim looks like the player
+    }
+    return sorted(lines)
+
+
+def test_each_character_wears_what_the_players_pack_holds() -> None:
+    """A missing picture would show a pink and black character."""
+    pack = _players_pack()
+    assert len(pack) < 100_000  # what the guide and the creation page promise
+    with zipfile.ZipFile(io.BytesIO(pack)) as archive:
+        held = set(archive.namelist())
+        characters = _characters()
+        assert characters
+        for line in characters:
+            skin = re.search(r'texture:"minijeux:([^"]+)"', line)
+            assert skin, line
+            path = f"assets/minijeux/textures/{skin[1]}.png"
+            width, height = struct.unpack(">II", archive.read(path)[16:24])
+            assert (width, height) == (64, 64), path  # the size of a skin
+            for item in re.findall(r'"minecraft:item_model":"minijeux:([^"]+)"', line):
+                look = json.loads(archive.read(f"assets/minijeux/items/{item}.json"))
+                model = look["model"]["model"].removeprefix("minijeux:")
+                assert f"assets/minijeux/models/{model}.json" in held
+
+
+def test_a_character_looks_at_who_comes_near_and_turns_back() -> None:
+    assert all("mj_pnj" in line and "Invulnerable:1b" in line for line in _characters())
+    look = _function("pnj/regarde")
+    assert "distance=..6" in look
+    assert "pnj/suit" in look
+    assert "pnj/repos" in look
+    assert "rotate @s" in _function("pnj/suit")
+    assert "mj_yaw" in _function("pnj/repos")

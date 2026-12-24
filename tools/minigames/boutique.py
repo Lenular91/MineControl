@@ -38,6 +38,7 @@ ROWS = {
     },
 }
 SWORDS = ("wooden_sword", "stone_sword", "iron_sword", "diamond_sword")
+AXES = {"wooden": 3, "stone": 4, "iron": 5, "diamond": 6}  # what they add to a bare hand; the swords: 4 to 7
 SWORD_NAMES = ("Épée en bois", "Épée en pierre", "Épée en fer", "Épée en diamant")
 PARTS = (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
 SHARP = '{function:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":1},add:false}'
@@ -185,6 +186,12 @@ class Gear:
         more = f'unbreakable={{}},custom_data={{mj:"{key}"}}'
         if power:
             more += f',enchantments={{"minecraft:efficiency":{power}}},{QUIET}'
+        metal, _, what = kind.partition("_")
+        if what == "axe":  # without a pause between two blows, one point below the sword of the same metal
+            more += (
+                ',attribute_modifiers=[{type:"minecraft:attack_damage",id:"minecraft:base_attack_damage",'
+                f'amount:{AXES[metal]},operation:"add_value",slot:"mainhand"}}]'
+            )
         return item(kind, more=more)
 
     def again(self):
@@ -369,7 +376,7 @@ class Shop:
             )
             F(
                 f"ouvre_{p}",
-                f"$zmenu open mj_{p}_{i} @s false " + " ".join(f"{k}:$({k})" for k in ("c", *names)),
+                f"$zmenu open mj_{p}_{d.base} @s false " + " ".join(f"{k}:$({k})" for k in ("c", *names)),
             )
         F(
             "achat",  # as who clicked
@@ -441,7 +448,7 @@ class Shop:
     # ------------------------------------------------------------------ the windows
     def windows(self, frame):
         """{file: content}; frame(name, draw, text, colour): the title of a window on its background."""
-        return {f"mj_{p}_{self.d.i}": self.window(p, frame) for p in self.pages}
+        return {f"mj_{p}_{self.d.base}": self.window(p, frame) for p in self.pages}
 
     def window(self, page, frame):
         small = self.d.SC
@@ -529,7 +536,10 @@ class Shop:
         return {
             "size": 54,
             "name": frame(
-                f"{page}_{self.d.i}", draw, self.title if page == "boutique" else "améliorations", "#ffd9ea"
+                f"{page}_{self.d.base}",
+                draw,
+                self.title if page == "boutique" else "améliorations",
+                "#ffd9ea",
             ),
             "items": it,
         }

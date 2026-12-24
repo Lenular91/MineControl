@@ -1,0 +1,267 @@
+"""The rooms of the duels: several games of the same kind at once, each with its own team size.
+
+A player picks a game, then how many a side (« 2v2 »). This module finds the room: the one where others wait
+for the same thing, else a free one. An evening led from MineControl shares everybody out between the rooms.
+
+A room is an arena of its own (``g["id"]``). Its scores: ``mode`` players in a team, ``cap`` how many it takes,
+``ici`` how many play or wait there, « libre » when friends may be more numerous in a team than its size.
+A player on the way to a room holds its number in ``mj_va`` until they are there: two clicks on the same tick
+never take the same last place.
+"""
+
+from duels import GREY, PINK_LINK, ROSE
+
+WATCH, OPEN = 9, 8  # what a player asks for, besides the size of a team
+SOON = 60  # seconds after the start during which a room still completes its teams
+NAMES = {1: "Solo", 2: "Duo", 3: "Trio", 4: "Quatuor"}
+
+
+def sides(size, teams):
+    """« 2v2v2v2 »: what players call a size."""
+    return "v".join([str(size)] * teams)
+
+
+def order(number, size):
+    """What the windows and the chat send: the game, then the size."""
+    return 10 * number + size
+
+
+def rooms(base, halls, kit, *, number, teams):
+    """The functions of one game. halls: its rooms; number: the one of the game; kit.where(g): of a room."""
+    B, NS, SNBT = base["id"], kit.NS, kit.SNBT
+    sizes, crowd = base["modes"], base.get("crowd", max(base["modes"]))
+    W = lambda name, *lines: kit.W(kit.fn / f"{name}.mcfunction", "\n".join(lines) + "\n")
+    F = lambda name, *lines: W(f"salon/{B}/{name}", *lines)
+    call = lambda name: f"function {NS}:salon/{B}/{name}"
+    say = lambda who, *parts: f"tellraw {who} " + SNBT(["", {"text": "◆ ", "color": ROSE}, *parts])
+    grey = lambda text: {"text": text, "color": GREY}
+    title = {"text": base["name"], "color": base["hexa"], "bold": True}
+
+    # ------------------------------------------------------------------ who is where
+    F(
+        "compte",
+        *[
+            line
+            for g in halls
+            for i, where in ((g["id"], kit.where(g)),)
+            for line in (
+                f"execute store result score #{i}_ici mj_n if entity"
+                f" @a[tag=mj_{i},tag=!mj_pv_regarde,scores={{mj_lieu={where}}}]",
+                f"execute store result score #a mj_n if entity @a[tag=!mj_{i},scores={{mj_va={where}}}]",
+                f"scoreboard players operation #{i}_ici mj_n += #a mj_n",
+            )
+        ],
+    )
+    for g in halls:
+        i, where = g["id"], kit.where(g)
+        s = lambda k: f"score #{i}_{k} mj_n"
+        for size in sizes:
+            W(
+                f"{i}/mode_{size}",
+                f"scoreboard players set #{i}_mode mj_n {size}",
+                f"scoreboard players set #{i}_cap mj_n {size * teams}",
+                f"scoreboard players set #{i}_libre mj_n 0",
+                f"bossbar set {NS}:{i}_1 name " + SNBT(kit.bar_of(g, sides(size, teams))),
+            )
+        W(
+            f"{i}/ouvert",  # can somebody still enter to play?
+            f"execute if {s('ici')} >= #{i}_cap mj_n run return fail",
+            f"execute if {s('p')} matches 0..1 run return 1",
+            f"execute if {s('p')} matches 2 if {s('t')} matches ..4 run return 1",
+            f"execute if {s('p')} matches 2 if {s('seul')} matches 1 run return 1",
+            f"execute if {s('p')} matches 2 if {s('sec')} matches ..{SOON} run return 1",
+            "return fail",
+        )
+        F(
+            f"va_{i}",  # as a player
+            f"scoreboard players set @s mj_va {where}",
+            "scoreboard players set @s mj_va_t 40",
+            f'function {NS}:menu {{menu:"mj_entrer_{i}"}}',
+        )
+
+    # ------------------------------------------------------------------ a player asks for a size
+    for size in sizes:
+        label = {"text": sides(size, teams), "color": "white", "bold": True}
+        F(
+            f"joue_{size}",
+            f"execute unless entity @s[{kit.nowhere}] run return run "
+            + say("@s", grey("Quitte d'abord ta partie : "), {"text": "/hub", "color": "white"}),
+            call("compte"),
+            # back from a lost connection: the game that still counts on them
+            *[
+                f"execute if score @s mj_pv_no = #{g['id']}_no mj_n if score #{g['id']}_p mj_n matches 2"
+                f" if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_seul mj_n matches 0"
+                f" if score #{g['id']}_ici mj_n matches 1.. if score @s mj_pv_eq matches 1..4 run return run {call('va_' + g['id'])}"
+                for g in halls
+            ],
+            # those who wait for the same thing
+            *[
+                f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
+                f" if function {NS}:{g['id']}/ouvert run return run {call('va_' + g['id'])}"
+                for g in halls
+            ],
+            *[
+                f"execute if score #{g['id']}_ici mj_n matches 0 if score #{g['id']}_p mj_n matches 0"
+                f" run return run {call(f'ouvre_{g["id"]}_{size}')}"
+                for g in halls
+            ],
+            say("@s", grey("Toutes les salles sont prises. Attends une fin de partie, ou regarde-en une.")),
+            "playsound entity.villager.no master @s ~ ~ ~ 0.7 1",
+        )
+        for g in halls:
+            F(
+                f"ouvre_{g['id']}_{size}",
+                f"function {NS}:{g['id']}/mode_{size}",
+                say(
+                    f"@a[{kit.nowhere}]",
+                    {"selector": "@s"},
+                    grey(" attend des joueurs : "),
+                    title,
+                    {"text": " "},
+                    label,
+                    {"text": "  "},
+                    {
+                        "text": "[Rejoindre]",
+                        "color": PINK_LINK,
+                        "bold": True,
+                        "click_event": {
+                            "action": "run_command",
+                            "command": f"trigger mj_mode set {order(number, size)}",
+                        },
+                        "hover_event": {"action": "show_text", "value": "Clique pour jouer avec eux"},
+                    },
+                ),
+                call(f"va_{g['id']}"),
+            )
+    F(
+        "regarde",  # the room with the most players among those that play
+        f"execute unless entity @s[{kit.nowhere}] run return 0",
+        call("compte"),
+        "scoreboard players set #a mj_n 0",
+        *[
+            f"execute if score #{g['id']}_p mj_n matches 1..2 run scoreboard players operation #a mj_n > #{g['id']}_ici mj_n"
+            for g in halls
+        ],
+        *[
+            f"execute if score #a mj_n matches 1.. if score #{g['id']}_p mj_n matches 1..2"
+            f' if score #{g["id"]}_ici mj_n = #a mj_n run return run function {NS}:menu {{menu:"mj_voir_{g["id"]}"}}'
+            for g in halls
+        ],
+        say("@s", grey("Personne ne joue à ce jeu pour l'instant.")),
+    )
+
+    # ------------------------------------------------------------------ the window of the sizes
+    F(
+        "fenetre",  # for each size, how many wait (w) and how many games are under way (g)
+        call("compte"),
+        *[
+            line
+            for size in sizes
+            for line in (
+                "scoreboard players set #w mj_n 0",
+                "scoreboard players set #g mj_n 0",
+                *(
+                    f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
+                    f" if function {NS}:{g['id']}/ouvert run scoreboard players operation #w mj_n += #{g['id']}_ici mj_n"
+                    for g in halls
+                ),
+                *(
+                    f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
+                    f" if score #{g['id']}_p mj_n matches 2 if score #{g['id']}_seul mj_n matches 0"
+                    f" if score #{g['id']}_t mj_n matches 5.. run scoreboard players add #g mj_n 1"
+                    for g in halls
+                ),
+                f"execute store result storage {NS}:salon a.w{size} int 1 run scoreboard players get #w mj_n",
+                f"execute store result storage {NS}:salon a.g{size} int 1 run scoreboard players get #g mj_n",
+            )
+        ],
+        f"{call('fenetre_ouvre')} with storage {NS}:salon a",
+    )
+    F(
+        "fenetre_ouvre",
+        f"$zmenu open mj_{B} @s false " + " ".join(f"{k}{size}:$({k}{size})" for size in sizes for k in "wg"),
+    )
+    F(
+        "demande",  # as who asked, #q: a size, or one of the two others
+        *[f"execute if score #q mj_n matches {size} run return run {call(f'joue_{size}')}" for size in sizes],
+        f"execute if score #q mj_n matches {WATCH} run return run {call('regarde')}",
+        f"execute if score #q mj_n matches {OPEN} run {call('fenetre')}",
+    )
+
+    # ------------------------------------------------------------------ an evening: everybody is shared out
+    last = len(halls)
+    F(
+        "repartit",
+        "tag @a remove mj_rep",
+        f"tag @a[{kit.nowhere}] add mj_rep",
+        "execute store result score #rep_n mj_n if entity @a[tag=mj_rep]",
+        "execute if score #rep_n mj_n matches 0 run return 0",
+        # as few rooms as it takes, then the size that seats everybody
+        "scoreboard players operation #rep_k mj_n = #rep_n mj_n",
+        f"scoreboard players add #rep_k mj_n {crowd * teams - 1}",
+        f"scoreboard players set #rep_d mj_n {crowd * teams}",
+        "scoreboard players operation #rep_k mj_n /= #rep_d mj_n",
+        f"execute if score #rep_k mj_n matches {last + 1}.. run scoreboard players set #rep_k mj_n {last}",
+        f"scoreboard players set #rep_d mj_n {teams}",
+        "scoreboard players operation #rep_d mj_n *= #rep_k mj_n",
+        "scoreboard players operation #rep_z mj_n = #rep_n mj_n",
+        "scoreboard players operation #rep_z mj_n += #rep_d mj_n",
+        "scoreboard players remove #rep_z mj_n 1",
+        "scoreboard players operation #rep_z mj_n /= #rep_d mj_n",
+        f"execute if score #rep_z mj_n matches {max(sizes) + 1}.. run scoreboard players set #rep_z mj_n {max(sizes)}",
+        *[
+            f"execute if score #rep_k mj_n matches {k}.. if score #rep_z mj_n matches {size} run function {NS}:{g['id']}/mode_{size}"
+            for k, g in enumerate(halls, 1)
+            for size in sizes
+        ],
+        *[f"scoreboard players set #{g['id']}_libre mj_n 1" for g in halls],
+        "scoreboard players set #rep_j mj_n 0",
+        f"execute as @a[tag=mj_rep,sort=random] at @s run {call('repartit_un')}",
+        "tag @a remove mj_rep",
+    )
+    F(
+        "repartit_un",
+        "scoreboard players add #rep_j mj_n 1",
+        "execute if score #rep_j mj_n > #rep_k mj_n run scoreboard players set #rep_j mj_n 1",
+        *[
+            f"execute if score #rep_j mj_n matches {k} run return run {call('va_' + g['id'])}"
+            for k, g in enumerate(halls, 1)
+        ],
+    )
+
+
+def shared(kit, bases):
+    """Once for all the games. bases: (number, id)."""
+    NS = kit.NS
+    kit.W(
+        kit.fn / "salon/demande.mcfunction",  # as who sent an order
+        "\n".join(
+            (
+                "scoreboard players operation #q mj_n = @s mj_mode",
+                "scoreboard players set @s mj_mode 0",
+                "scoreboard players enable @s mj_mode",
+                "scoreboard players operation #r mj_n = #q mj_n",
+                "scoreboard players operation #r mj_n /= #10 mj_n",
+                "scoreboard players operation #q mj_n %= #10 mj_n",
+                *(
+                    f"execute if score #r mj_n matches {number} run function {NS}:salon/{base}/demande"
+                    for number, base in bases
+                ),
+            )
+        )
+        + "\n",
+    )
+    return dict(
+        tick=[
+            f"execute as @a[scores={{mj_mode=1..}}] at @s run function {NS}:salon/demande",
+            "execute as @a[scores={mj_va_t=1}] run scoreboard players reset @s mj_va",
+            "scoreboard players remove @a[scores={mj_va_t=1..}] mj_va_t 1",
+        ],
+        second=["scoreboard players enable @a mj_mode"],
+        load=[
+            "scoreboard objectives add mj_mode trigger",
+            "scoreboard objectives add mj_va dummy",
+            "scoreboard objectives add mj_va_t dummy",
+            "scoreboard players set #10 mj_n 10",
+        ],
+    )

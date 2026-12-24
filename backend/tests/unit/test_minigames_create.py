@@ -89,16 +89,16 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "tnt_run": 2,
         "spleef": 2,
         "jump": 1,
-        "hide_seek": 1,
+        "hide_seek": 2,
         "murder": 4,
         "loup_garou": 6,
         "build_battle": 3,
         "dropper": 1,
         "de_a_coudre": 2,
-        "bedwars": 1,  # alone or in the same team: a challenge against the clock
-        "rush": 1,
-        "tours": 1,
-        "hikabrain": 1,
+        "bedwars": 2,  # alone, a training against the clock
+        "rush": 2,
+        "tours": 2,
+        "hikabrain": 2,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
 
@@ -298,12 +298,12 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 14)),
+        *(str(number) for number in range(1, 23)),  # the games, then the other rooms of the duels
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
         "108",  # or the wells
-        *(str(number) for number in range(110, 114)),  # or a duel
+        *(str(number) for number in range(110, 123)),  # or a duel
     ]
 
 
@@ -536,7 +536,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 12" in done[2]  # only then
+    assert "set #carte mj_n 13" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -818,7 +818,9 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
     steps = [n for n in pack if re.fullmatch(r"function/etape/\d+\.mcfunction", n)]
     for step in sorted(steps, key=lambda n: int(re.findall(r"\d+", n)[0])):
         world, part = re.findall(
-            r"^execute in (\S+) run function minijeux:(\S+)$", pack[step], re.M
+            r"^execute in (\S+)(?: positioned \S+ 0 0)? run function minijeux:(\S+)$",
+            pack[step],
+            re.M,
         )[0]
         if world != "minecraft:overworld":
             continue
@@ -947,7 +949,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     """With every game, the line would not fit on the screen."""
     pack = _data_pack()
     named = re.findall(
-        r"if score #(\w+) mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
+        r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
     assert len(named) == 13

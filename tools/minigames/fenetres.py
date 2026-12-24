@@ -261,6 +261,19 @@ class Sheet:
             self.picture(left, y + (h - 9) // 2, icon, 1, ink)
             self.write(left + 12, y + (h - 7) // 2, text)
 
+    def choice(self, at, columns, col, icon, text):
+        """A button with a square at its end, for an item that tells something."""
+        self.button(at, columns, 1, col, icon, "")
+        (x, y), w = self.square(*at), SLOT * columns
+        self.box(x + 2, y + 3, w - 4, 11, mix(col, INK, 0.56))  # over the picture it put in the middle
+        self.well(x + w - SLOT, y, col)
+        room = w - SLOT - 4
+        beside = 12 if self.wide(text) + 16 <= room else 0  # the picture, if there is room for it
+        left = x + 2 + (room - self.wide(text) - beside) // 2
+        if beside:
+            self.picture(left, y + 5, icon)
+        self.write(left + beside, y + 6, text)
+
     def signs(self, y, *parts):
         """A line of small pictures with their words, in the middle: (picture, words)."""
         x = (W - sum(12 + self.wide(text) for _, text in parts) - 12 * (len(parts) - 1)) // 2
@@ -343,12 +356,41 @@ def gate(title, icon, col, players, place):
     return s.im
 
 
+def modes_at(count):
+    """Where the sizes of team stand: (its first square, how many). Two by two; the third one alone, in the middle."""
+    places = [((2 + k // 2, 5 * (k % 2)), 4) for k in range(count)]
+    if count % 2:
+        places[-1] = ((2 + count // 2, 2), 5)
+    return places
+
+
+WATCHED, OTHERS = ((4, 0), 4), ((4, 5), 4)  # under them
+
+
+def modes(title, icon, col, names):
+    """A duel, at its gate: how many a side. The last square of each button is for the lantern of who waits."""
+    s = Sheet(5, title, seed=2)
+    middle, y = W // 2, TOP + 2 * SLOT - 2
+    s.village(y, middle, 36, seed=5)
+    s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
+    s.torii(middle, y + 1, 66, 33)
+    s.picture(middle - 9, y - 19, icon, 2)
+    for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
+        s.lantern(x, TOP - 1, rope=rope)
+    for name, (at, columns) in zip(names, modes_at(len(names))):
+        s.choice(at, columns, col, "epees", name)
+    (at, columns), (other, wide) = WATCHED, OTHERS
+    s.button(at, columns, 1, (255, 214, 92), "oeil", "Regarder")
+    s.button(other, wide, 1, (190, 134, 255), "boussole", "Les jeux")
+    return s.im
+
+
 def banners(count):
     """Where the banner of each team stands: (its columns)."""
     return ((0, 1, 2, 3), (5, 6, 7, 8)) if count == 2 else ((0, 1), (2, 3), (5, 6), (7, 8))
 
 
-CHANCE, TOGETHER = (2, range(0, 4)), (2, range(5, 9))  # the two buttons under the banners
+CHANCE = (2, range(2, 7))  # the button under the banners
 
 
 def teams(title, sides):
@@ -360,8 +402,9 @@ def teams(title, sides):
     x, y = s.square(0, 4)
     s.picture(x + 5, y + 14, "epees")
     s.lantern(x + 9, y - 1, rope=2)
-    s.button((CHANCE[0], CHANCE[1][0]), 4, 1, (214, 219, 228), "de", "Au hasard")
-    s.button((TOGETHER[0], TOGETHER[1][0]), 4, 1, (255, 214, 92), "horloge", "En coop")
+    s.button((CHANCE[0], CHANCE[1][0]), len(CHANCE[1]), 1, (214, 219, 228), "de", "Au hasard")
+    for a, b in ((LEFT, LEFT + 34), (W - 42, W - 9)):
+        s.petals(5, a, TOP + 2 * SLOT + 2, b, TOP + 3 * SLOT - 2)
     return s.im
 
 

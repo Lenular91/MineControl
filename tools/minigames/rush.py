@@ -126,6 +126,11 @@ def pills(h, i):
 def decor(g, h):
     """What stands on the map besides its blocks: a shopkeeper in each hall, the sign of the gold."""
     return [
-        *keepers(g, h, TEAMS[:2], (("shop", "boutique", "Marchand", "Blocs, armes et TNT", "gold_ingot"),)),
+        *keepers(
+            g,
+            h,
+            TEAMS[:2],
+            (("shop", "boutique", "Marchand", "Blocs, armes et TNT", "marchand", "kasa", "gold_ingot"),),
+        ),
         *signs(g, h, "or", [g["gold"]], "gold_block"),
     ]

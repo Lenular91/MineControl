@@ -513,7 +513,7 @@ jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
-| PvP | BedWars, Rush, The Towers, Hikabrain | 1 à 20 |
+| PvP | BedWars, Rush, The Towers, Hikabrain | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
 | Parcours | Jump, Dropper | 1 à 20 |
 | Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6) | jusqu'à 20 |
@@ -548,15 +548,26 @@ le lit de votre barre ou tapez `/hub`.
 
 ### PvP : BedWars, Rush, The Towers et Hikabrain
 
-Dans la salle d'attente, faites un clic droit avec l'objet « Choisir mon équipe »
-pour rejoindre une couleur. Le hasard complète les équipes.
+Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
 
-- **Contre d'autres joueurs, dès 2** : en 1v1, en 2v2 ou en plus grandes équipes. Pour
-  rester avec un ami, prenez la même couleur que lui. À quatre au BedWars, chacun joue
-  pour soi si personne ne choisit d'équipe.
-- **Entraînement** : si vous êtes seul, ou tous dans la même équipe, c'est un défi
-  contre la montre. Le serveur garde vos meilleurs temps, seul et en coop. Quand un
-  ami arrive, vous avez 10 secondes pour choisir vos équipes.
+| Jeu | Tailles | Parties en même temps |
+|---|---|---|
+| BedWars | 1v1v1v1, 2v2v2v2, 3v3v3v3 ou 4v4v4v4 | 2 |
+| Rush | 1v1, 2v2, 3v3 ou 4v4 | 3 |
+| The Towers | 1v1, 2v2, 3v3 ou 4v4 | 3 |
+| Hikabrain | 1v1, 2v2 ou 3v3 | 5 |
+
+Le serveur vous envoie dans une salle qui attend des joueurs pour cette taille, ou en
+ouvre une nouvelle. Le chat prévient alors les autres, qui cliquent sur « [Rejoindre] ».
+Le bouton « Regarder » mène à la partie la plus remplie.
+
+Dans la salle d'attente, faites un clic droit avec l'objet « Choisir mon équipe » pour
+rejoindre une couleur. Le hasard complète les équipes. Deux équipes suffisent pour
+commencer, même au BedWars.
+
+Si vous êtes seul, ou tous dans la même équipe, c'est un entraînement contre la montre.
+Le serveur garde vos meilleurs temps, seul et en coop. Quand un autre joueur arrive,
+vous avez 10 secondes pour choisir vos équipes.
 
 L'épée frappe sans temps de recharge, comme dans les anciennes versions. Le reste du
 combat est celui de Minecraft aujourd'hui. Vous cassez les blocs posés par les
@@ -725,7 +736,8 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
 
 - **Envoyer**, à côté de chaque jeu, l'annonce à l'écran puis y emmène tous les
   joueurs, même ceux qui attendaient ou regardaient ailleurs. Les boutons sont
-  bloqués pendant une manche.
+  bloqués pendant une manche. Aux jeux de PvP, les joueurs sont répartis dans
+  plusieurs salles : à 20 à Hikabrain, ce sont cinq parties en 2v2.
 - **Rappeler tout le monde au hub** arrête la manche en cours après
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le

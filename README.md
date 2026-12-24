@@ -166,9 +166,9 @@ ou devant son portail :
 
 </details>
 
-Les quatre jeux de PvP se jouent en 1v1, en 2v2 ou en plus grandes équipes : prenez la
-même couleur que vos amis, ou laissez faire le hasard. BedWars accepte jusqu'à quatre
-équipes. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
+Les quatre jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
+équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3. Choisissez la taille en entrant :
+plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
 Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
