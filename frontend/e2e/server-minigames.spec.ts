@@ -18,7 +18,7 @@ function server(running: boolean, minigames = true) {
 }
 
 function game(id: string, name: string, change: Record<string, unknown> = {}) {
-  return { id, name, min_players: 2, ready: true, phase: "waiting", players: [], watching: [], ...change };
+  return { id, name, category: "Élimination", min_players: 2, ready: true, phase: "waiting", players: [], watching: [], ...change };
 }
 
 const EVENING = {
@@ -82,6 +82,13 @@ test("everyone is sent to a game", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Rappeler tout le monde au hub" })).toBeDisabled();
   await page.getByRole("button", { name: "Envoyer tout le monde à Spleef" }).click();
   await expect.poll(() => mock.sent).toEqual(['send {"game":"spleef"}']);
+});
+
+test("the games are shown by category", async ({ page }) => {
+  const duel = game("bedwars", "BedWars", { category: "PvP" });
+  await open(page, { games: [duel, game("tnt_run", "TNT Run"), game("spleef", "Spleef")] });
+  await expect(page.getByRole("region", { name: "PvP" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Élimination" }).getByRole("listitem")).toHaveCount(2);
 });
 
 test("a round in progress is shown and only stopped after a confirmation", async ({ page }) => {
