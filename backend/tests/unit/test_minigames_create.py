@@ -6,7 +6,8 @@ import json
 import re
 import zipfile
 from dataclasses import replace
-from itertools import product
+from functools import cache
+from itertools import groupby, product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -94,8 +95,28 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "build_battle": 3,
         "dropper": 1,
         "de_a_coudre": 2,
+        "bedwars": 1,  # alone or in the same team: a challenge against the clock
+        "rush": 1,
+        "tours": 1,
+        "hikabrain": 1,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
+
+
+def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) -> None:
+    listed = client.get("/api/v1/minigames").json()["games"]
+    groups = [(name, [game["name"] for game in games]) for name, games in groupby(listed, _kind)]
+    assert groups == [
+        ("PvP", ["BedWars", "Rush", "The Towers", "Hikabrain"]),
+        ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
+        ("Parcours", ["Jump", "Dropper"]),
+        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou"]),
+        ("Création", ["Build Battle"]),
+    ]
+
+
+def _kind(game: dict[str, Any]) -> str:
+    return str(game["category"])
 
 
 @pytest.mark.parametrize(
@@ -209,6 +230,7 @@ def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
 
 
+@cache
 def _settings(end: str) -> Any:
     """The settings file of a plugin, as the bundle ships it."""
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
@@ -216,6 +238,7 @@ def _settings(end: str) -> Any:
         return yaml.safe_load(archive.read(name))
 
 
+@cache
 def _data_pack() -> dict[str, str]:
     """The text files of the data pack, by their path in our namespace."""
     root = f"files/{DATAPACK}/data/minijeux/"
@@ -275,11 +298,12 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 10)),
+        *(str(number) for number in range(1, 14)),
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
         "108",  # or the wells
+        *(str(number) for number in range(110, 114)),  # or a duel
     ]
 
 
@@ -354,7 +378,7 @@ def test_each_object_of_the_window_gives_its_disguise() -> None:
     pack = _data_pack()
     forms = pack["function/charge.mcfunction"].split("minijeux:cache formes set value ")[1]
     objects = re.findall(r'bloc:"(\w+).*?nom:"([^"]+)"', forms.splitlines()[0])
-    assert len(objects) == len(window) - 1 == 18  # one entry is the border
+    assert len(objects) == len(window) == 18
     for number, (block, name) in enumerate(objects, 1):
         entry = window[f"objet_{number}"]
         assert entry["item"]["material"] == block.upper()
@@ -369,7 +393,7 @@ def test_each_sound_of_the_window_is_played() -> None:
     played = re.findall(
         r"if score #c mj_n matches (\d+) run playsound (\S+) master @a\[tag=mj_hs_cherche\]", rules
     )
-    assert [int(number) for number, _ in played] == list(range(1, len(window)))  # and the border
+    assert [int(number) for number, _ in played] == list(range(1, len(window) + 1))
     assert len({sound for _, sound in played}) == len(played) >= 6
     for number, _ in played:
         entry = window[f"objet_{number}"]
@@ -512,7 +536,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 11" in done[2]  # only then
+    assert "set #carte mj_n 12" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -812,13 +836,15 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
 
 # The old well and the small bath: seven gates are enough around the lobby.
 SIDE_ENTRANCES = {(-22, 7), (16, 12)}
+# The court of the duels: a gate on each side, and the way to its back.
+COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
 
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    gates = [spot for spot in stands if spot not in SIDE_ENTRANCES]
-    assert (len(stands), len(gates)) == (9, 7)
+    gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
+    assert (len(stands), len(gates)) == (13, 7)
     for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
@@ -840,6 +866,25 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
             assert at(side, up, 3).endswith("_stained_glass"), (x, z, side, up)
 
 
+def test_the_four_gates_of_the_duels_face_the_same_ring() -> None:
+    blocks, stands = _lobby()
+    assert set(COURT) <= set(stands)
+    for (x, z), (a, b) in COURT.items():
+        back = {
+            (side, up): blocks.get((x + a * 2 - b * side, 100 + up, z + b * 2 + a * side), "air")
+            for side, up in product(range(-3, 4), range(1, 7))
+        }
+        for up in range(2, 7):
+            assert back[-3, up].startswith("stripped_mangrove"), (x, z, up)
+            assert back[3, up].startswith("stripped_mangrove"), (x, z, up)
+        for side, up in product(range(-2, 3), range(1, 5)):
+            assert back[side, up].endswith("_stained_glass"), (x, z, side, up)
+        # nothing in the way, from the gate to the ring
+        for step, side, up in product(range(1, 4), range(-1, 2), range(1, 4)):
+            spot = (x - a * (step + 1) - b * side, 100 + up, z - b * (step + 1) + a * side)
+            assert blocks.get(spot, "air") == "air", spot
+
+
 def _walls() -> list[tuple[list[int], str]]:
     """The boxes of blocks of the drawing of the rooms."""
     pack = _data_pack()
@@ -854,12 +899,17 @@ def _walls() -> list[tuple[list[int], str]]:
 
 def test_nobody_sees_the_others_build() -> None:
     """Walls without a hole, thicker than an arm is long and higher than anybody flies."""
-    boxes = _walls()
     moves = _garden("installe").splitlines()
     spots = [re.findall(r"tp @s (\S+) (\S+) (\S+)", line)[0] for line in moves if " tp @s " in line]
     x, floor, z = (
         int(float(n) // 1) for n in spots[0]
     )  # the room in the middle has four neighbours
+    walls = [
+        box
+        for box, block in _walls()
+        if "air" not in block
+        and max(box[0] - x, x - box[3], box[2] - z, z - box[5]) <= 20  # around this room
+    ]
     low, tall = re.findall(r"y=(\d+),.*?dy=(\d+)", _garden("bornes"))[0]
     highest = int(low) + int(tall) + 1  # their feet
     for side in (1, -1):
@@ -868,9 +918,7 @@ def test_nobody_sees_the_others_build() -> None:
                 for y in (floor, floor + 9, highest, highest + 6):
                     spot = (x + side * depth, y, z + along)
                     assert any(
-                        all(box[k] <= spot[k] <= box[k + 3] for k in range(3))
-                        and "air" not in block
-                        for box, block in boxes
+                        all(box[k] <= spot[k] <= box[k + 3] for k in range(3)) for box in walls
                     ), spot
 
 
@@ -902,7 +950,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+) mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 9
+    assert len(named) == 13
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

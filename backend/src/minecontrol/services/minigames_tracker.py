@@ -182,7 +182,8 @@ class MinigamesTracker:
     def _rank(self, run: _Run, name: str, rank: int) -> None:
         place = run.places.get(name, 0) % _BALCONY
         if rank and 1 <= place <= len(self.games):
-            run.games[self.games[place - 1]].ranks.setdefault(name, rank)
+            ranks = run.games[self.games[place - 1]].ranks
+            ranks[name] = min(rank, ranks.get(name, rank))  # who left and came back: the best
 
     def _place(self, run: _Run, name: str, place: int) -> list[_Finished]:
         before = run.places.pop(name, 0) % _BALCONY

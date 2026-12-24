@@ -25,8 +25,16 @@ stops if a simulated player cannot reach the water of one, and `chute.py` tells 
 they are. The pool of Dé à coudre is
 in `bassin.py` and its rules in `plongeon.py`.
 
-A new icon or item in `hud.py` changes the resource pack: push it to `main` before
-players need it.
+BedWars, Rush, The Towers and Hikabrain share `duels.py` (teams, deaths, explosions,
+cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`
+(forges, rare stones, shopkeepers, calendar). Their own rules are in `bedwars.py`,
+`rush.py`, `tours.py` and `hikabrain.py`, their maps in `iles.py`, `rivages.py`,
+`donjons.py` and `passerelle.py`, drawn with the tools of `decor.py` under the skies of
+`ciel.py`. The build stops if one of these maps uses a block that players can place:
+they could break it.
+
+A new icon or item in `hud.py`, or a window of `fenetres.py` that changes, gives a new
+resource pack: push it to `main` before players need it.
 
 Raise `REVISION` in `build.py` with every change: MineControl then offers the
 update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).

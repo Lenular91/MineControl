@@ -702,21 +702,4 @@ def rules(g, kit):
     )
 
 
-WHOLE = (  # whole cubes that solid.json leaves out
-    "bamboo_block",
-    "bee_nest",
-    "cauldron",
-    "cherry_log",
-    "chiseled_stone_bricks",
-    "composter",
-    "dried_kelp_block",
-    "hay_block",
-    "jack_o_lantern",
-    "melon",
-    "mud_bricks",
-    "mushroom_stem",
-    "pumpkin",
-    "sandstone",
-    "white_concrete",
-    "white_wool",
-)
+WHOLE = ("cauldron", "composter")  # hollow, but nothing goes through them

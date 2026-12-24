@@ -39,6 +39,10 @@ GAMES = (
     "build_battle",
     "dropper",
     "de_a_coudre",
+    "bedwars",
+    "rush",
+    "tours",
+    "hikabrain",
 )
 SID = "a" * 32
 
@@ -198,6 +202,19 @@ def test_a_player_leaving_during_the_round_is_ranked() -> None:
     console.rank("Ana", 0)
     console.place(0, "Ana")
     assert [result.name for result in console.rounds[0][2]] == ["Ana", "Bob"]
+
+
+def test_a_player_back_from_a_lost_connection_keeps_their_best_place() -> None:
+    console = Console()
+    console.play("Ana", "Bob", game="hikabrain")
+    console.rank("Bob", 101)
+    console.place(0, "Bob")
+    console.place(GAMES.index("hikabrain") + 1, "Bob")
+    console.rank("Bob", 1)
+    console.place(0, "Bob")
+    console.rank("Ana", 101)
+    console.place(0, "Ana")
+    assert console.rounds == [(SID, "hikabrain", _results(("Bob", 1, 3), ("Ana", 2, 0)))]
 
 
 def test_two_games_at_once_do_not_mix() -> None:

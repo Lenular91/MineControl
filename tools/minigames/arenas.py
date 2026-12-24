@@ -113,9 +113,18 @@ def arena(g):
     return B
 
 
+# The rows of the compass, by what one comes for: (name, picture of hud.py, colour)
+FAMILIES = {
+    "duel": ("PvP", "epees", "#ff6b7e"),
+    "last": ("Élimination", "tnt", "#ffa45c"),
+    "course": ("Parcours", "torii", "#7fd8ff"),
+    "secret": ("Mystère", "loup", "#c58bff"),
+    "craft": ("Création", "pinceau", "#ffd65c"),
+}
 GAMES = [
     dict(
         id="tnt_run",
+        family="last",
         arena="TNTRun",
         name="TNT Run",
         color="red",
@@ -148,6 +157,7 @@ GAMES = [
     ),
     dict(
         id="spleef",
+        family="last",
         arena="Spleef",
         name="Spleef",
         color="aqua",
@@ -178,6 +188,7 @@ GAMES = [
     ),
     dict(
         id="jump",
+        family="course",
         arena="Jump",
         name="Jump",
         color="green",
@@ -202,6 +213,7 @@ GAMES = [
     ),
     dict(
         id="hide_seek",
+        family="secret",
         arena="HideSeek",
         name="Hide and Seek",
         color="light_purple",
@@ -226,6 +238,7 @@ GAMES = [
     ),
     dict(
         id="murder",
+        family="secret",
         arena="Murder",
         name="Murder",
         color="dark_red",
@@ -252,6 +265,7 @@ GAMES = [
     ),
     dict(
         id="loup_garou",
+        family="secret",
         arena="LoupGarou",
         name="Loup-garou",
         color="gold",
@@ -278,6 +292,7 @@ GAMES = [
     ),
     dict(
         id="build_battle",
+        family="craft",
         arena="BuildBattle",
         name="Build Battle",
         color="yellow",
@@ -304,6 +319,7 @@ GAMES = [
     ),
     dict(
         id="dropper",
+        family="course",
         arena="Dropper",
         name="Dropper",
         color="blue",
@@ -337,6 +353,7 @@ GAMES = [
     ),
     dict(
         id="de_a_coudre",
+        family="last",
         arena="DeACoudre",
         name="Dé à coudre",
         color="dark_aqua",
@@ -359,6 +376,109 @@ GAMES = [
             "Une seule chance : si tu rates l'eau, tu es éliminé. Le dernier en vie gagne !",
             "Tomber dans un trou d'une seule case est un dé à coudre : une vie de plus.",
             "Seul, tu t'entraînes en attendant un ami.",
+        ],
+    ),
+    dict(
+        id="bedwars",
+        family="duel",
+        arena="BedWars",
+        name="BedWars",
+        color="light_purple",
+        hexa="#ff8fa8",
+        game="bedwars",  # our own rules (bedwars.py, duels.py, boutique.py) over an archipelago (iles.py)
+        least=1,
+        minutes=90,  # a safety only: a training, then a game of twenty minutes
+        x=-1900,
+        half=110,
+        layers=[],
+        icon="red_bed",
+        glass="pink_stained_glass",
+        floor="red_concrete",
+        map="Archipel",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Jusqu'à quatre équipes, une île et un lit chacune. Casse les lits des autres !",
+            "Tant que ton lit tient, tu reviens. Sans lui, la prochaine mort est la dernière.",
+            "Achète blocs, armes et pièges avec le fer, l'or, les diamants et les émeraudes.",
+            "Seul ou en coop, casse les trois autres lits contre la montre.",
+        ],
+    ),
+    dict(
+        id="rush",
+        family="duel",
+        arena="Rush",
+        name="Rush",
+        color="gold",
+        hexa="#ffa45c",
+        game="rush",  # our own rules (rush.py, duels.py, boutique.py) over two shrines on the water (rivages.py)
+        least=1,
+        minutes=90,  # a safety only: a training, then a game of fourteen minutes
+        x=-2300,
+        half=108,
+        layers=[],
+        icon="tnt_minecart",
+        glass="orange_stained_glass",
+        floor="orange_concrete",
+        map="Rivages",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Deux équipes face à face, un lit chacune. Construis, fais tout sauter, casse le lit adverse !",
+            "Le bronze et le fer tombent à ta forge, l'or sous le grand torii du milieu.",
+            "Tant que ton lit tient, tu reviens. Sans lui, la prochaine mort est la dernière.",
+            "Seul ou en coop, casse le lit d'en face contre la montre.",
+        ],
+    ),
+    dict(
+        id="tours",
+        family="duel",
+        arena="Towers",
+        name="The Towers",
+        color="yellow",
+        hexa="#d8e06a",
+        game="tours",  # our own rules (tours.py, duels.py, boutique.py) between two castles (donjons.py)
+        least=1,
+        minutes=90,  # a safety only: a training, then a game of twenty minutes
+        x=2300,
+        half=108,
+        layers=[],
+        icon="beacon",
+        glass="orange_stained_glass",
+        floor="lime_concrete",
+        map="Donjons",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Deux châteaux face à face : monte en haut de la tour adverse et plonge dans son bassin !",
+            "Chaque plongeon vaut un point, la première équipe à 10 gagne. Mourir ne coûte que ton équipement.",
+            "Fer et or à ta forge, or sur le pont, diamants sur les îlots de la rivière.",
+            "Seul ou en coop, fais trois plongeons contre la montre.",
+        ],
+    ),
+    dict(
+        id="hikabrain",
+        family="duel",
+        arena="Hikabrain",
+        name="Hikabrain",
+        color="blue",
+        hexa="#9fa8ff",
+        game="hikabrain",  # our own rules (hikabrain.py, duels.py) over the clouds (passerelle.py)
+        least=1,
+        minutes=90,  # a safety only: a training, then a game of twelve minutes
+        x=2700,
+        half=62,
+        layers=[],
+        icon="sandstone",
+        glass="purple_stained_glass",
+        floor="blue_concrete",
+        map="Passerelle",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Deux équipes, un pont de grès : touche le lit adverse pour marquer.",
+            "Bloque, casse, pousse les autres dans le vide. Première équipe à 5 points !",
+            "Seul ou en coop, touche le lit d'en face contre la montre.",
         ],
     ),
 ]

@@ -46,7 +46,7 @@ def list_minigames() -> MinigamesResponse:
     return MinigamesResponse(
         minecraft_version=bundle.minecraft_version,
         plugins=[plugin.name for plugin in bundle.plugins],
-        games=[MinigameResponse(**asdict(game)) for game in bundle.games],
+        games=[MinigameResponse(**asdict(game)) for game in bundle.by_category()],
     )
 
 

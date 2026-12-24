@@ -66,7 +66,7 @@ def rules(g, kit):
     tell = lambda sel, *parts: f"tellraw {sel} " + SNBT(["", {"text": "◆ ", "color": ROSE}, *parts])
 
     names = sorted({b.split("[")[0] for b in kit.map.values()})
-    solid = lambda b: b in kit.FULL or b in WHOLE or "leaves" in b or "glass" in b or b.endswith("_wool")
+    solid = lambda b: b in kit.FULL or b in WHOLE or "leaves" in b or "glass" in b
     kit.data(  # what stops a stab, a throw and an arrow
         "tags/block/mur.json",
         {"values": [f"minecraft:{b}" for b in names if solid(b) and not (b + "[").startswith(OPEN)]},

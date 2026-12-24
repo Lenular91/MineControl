@@ -163,7 +163,7 @@ class MinigamesEvening:
         return EveningView(
             games=[
                 EveningGame(game, _knows(pack, game.id), _present(live.get(game.id), online))
-                for game in minigames_bundle().games
+                for game in minigames_bundle().by_category()
             ],
             online=online,
             standings=standings(rounds),

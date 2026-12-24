@@ -51,6 +51,7 @@ _KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe 
 class Minigame:
     id: str
     name: str
+    category: str
     description: str
     min_players: int
     max_players: int
@@ -72,10 +73,15 @@ class MinigamesBundle:
     revision: int  # raised with every change of the files
     minecraft_version: str
     plugins: tuple[PerformanceMod, ...]
-    games: tuple[Minigame, ...]
+    games: tuple[Minigame, ...]  # in the order of their numbers, which the console prints
+    categories: tuple[str, ...]
     folders: tuple[str, ...]
     patches: tuple[SettingsPatch, ...]
     properties: dict[str, str]
+
+    def by_category(self) -> list[Minigame]:
+        """As the compass of the lobby shows them."""
+        return sorted(self.games, key=lambda game: self.categories.index(game.category))
 
 
 @cache
@@ -90,6 +96,7 @@ def minigames_bundle() -> MinigamesBundle:
             for item in raw["plugins"]
         ),
         games=tuple(Minigame(**item) for item in raw["games"]),
+        categories=tuple(raw["categories"]),
         folders=tuple(raw["folders"]),
         patches=tuple(
             SettingsPatch(
