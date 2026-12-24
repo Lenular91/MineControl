@@ -104,4 +104,6 @@ prochain point décide.
   - un clic droit éteint une vigne lumineuse, et la remise en état ne la rallume pas. Le hub a
     le même défaut ;
   - la boussole et l'application annoncent Hide and Seek dès 1 joueur, alors que seul on ne fait que
-    visiter.
+    visiter ;
+  - elles annoncent aussi les quatre jeux de PvP dès 1 joueur. Ils doivent être annoncés dès 2 (1v1,
+    2v2 ou plus) : seul, ce n'est qu'un entraînement.
