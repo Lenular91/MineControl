@@ -226,6 +226,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: the pagodas of The Towers can be crossed on foot. Their two lower floors
+  had doors one block high, and nobody could climb a ramp to the top. Existing servers
+  get it with « Mettre à jour » once stopped; the texture pack does not change.
 - Minigames lobby: the gates of Hide and Seek, TNT Run and the Jump are whole again.
   Each gate cut a corner of its neighbour, and a cherry branch grew through TNT Run.
   Existing servers get this with « Mettre à jour » once stopped; the lobby and arenas

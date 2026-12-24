@@ -291,8 +291,8 @@ def tower(z, heart, s):
             for c in range(-r, r + 1):
                 m = max(abs(a), abs(c))
                 climb = a if c > 0 else -a  # the ramps of the two sides go opposite ways
-                if n and abs(c) in (3, 4) and climb >= 0 and abs(a) < r:
-                    continue  # open above the ramp
+                if n and abs(c) in (3, 4) and climb >= -1 and abs(a) < r:
+                    continue  # open above the ramp, from where a head would hit the floor
                 d.p(
                     a,
                     f,
@@ -332,7 +332,11 @@ def tower(z, heart, s):
                                 d.p(sign * a, y, sign * c, "dark_oak_slab[type=top]")
                         else:
                             d.p(sign * a, y, sign * c, "dark_oak_slab[type=top]")
-            roof(d, r + 2, r, f + 3, (0, 0, 1))
+            roof(d, r + 2, r, f + 4, (0, 0, 1))
+            for a in (r, r + 1):  # its beams hang lower than it: not across the doors
+                for c in range(-2, 3):
+                    for sign in (-1, 1):
+                        d.B.pop((sign * a, f + 3, z + c), None)
         for a, c in ((-2, 0), (2, 0)):
             d.p(a, f + 4, c, "lantern[hanging=true]")
     top = floors[2] + STEP
