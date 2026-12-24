@@ -1,6 +1,7 @@
-"""Detection of Java runtimes already installed on Windows.
+"""Detection of Java runtimes already installed on the machine.
 
-Informational only: servers run on MineControl's own runtimes (ADR 0008).
+Informational: servers run on MineControl's own runtimes (ADR 0008), and on a Java
+of the Linux packages only once the user has asked for it (ADR 0066).
 Nothing found here is ever executed; the version is read from the ``release``
 file every JDK/JRE since Java 8 ships in its home directory.
 """
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from minecontrol.core.system import JAVA_FILE
+from minecontrol.core.system import JAVA_FILE, SYSTEM_JAVA_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ class DetectionSource(StrEnum):
     PATH = "path"
     REGISTRY = "registry"
     PROGRAM_FILES = "program_files"
+    SYSTEM_PACKAGES = "system_packages"  # /usr/lib/jvm
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +147,18 @@ def registry_homes() -> list[Path]:
     return homes
 
 
+def system_java_homes(directory: Path | None) -> list[Path]:
+    """Folders of ``directory`` (/usr/lib/jvm); its links lead to one another."""
+    if directory is None:
+        return []
+    try:
+        root = directory.resolve()
+        homes = {child.resolve() for child in root.iterdir() if child.is_dir()}
+    except OSError:
+        return []
+    return sorted(home for home in homes if home.parent == root)
+
+
 class JavaDetector:
     def __init__(
         self,
@@ -152,9 +166,11 @@ class JavaDetector:
         environ: Mapping[str, str] | None = None,
         registry: Callable[[], Iterable[Path]] = registry_homes,
         excluded: Iterable[Path] = (),
+        system_directory: Path | None = SYSTEM_JAVA_DIR,
     ) -> None:
         self.environ = os.environ if environ is None else environ
         self.registry = registry
+        self.system_directory = system_directory
         self.excluded = [path.resolve() for path in excluded]
 
     def _candidates(self) -> Iterable[tuple[Path, DetectionSource]]:
@@ -182,6 +198,8 @@ class JavaDetector:
                         continue
                     for child in children:
                         yield child, DetectionSource.PROGRAM_FILES
+        for home in system_java_homes(self.system_directory):
+            yield home, DetectionSource.SYSTEM_PACKAGES
 
     def detect(self) -> list[DetectedJava]:
         found: dict[Path, tuple[tuple[str, int, str | None, str | None], set[DetectionSource]]] = {}

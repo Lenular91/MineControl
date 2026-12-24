@@ -50,6 +50,7 @@ from minecontrol.services.fallen_kingdom import FkTeam, check_teams
 from minecontrol.services.fk_layout import MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, border_side
 from minecontrol.services.fk_maps import MAP_CAPACITY, Arena
 from minecontrol.services.fk_setup import check_fk_server
+from minecontrol.services.servers import MAX_MOTD_LENGTH
 
 PACKAGE_FORMAT = 1
 MANIFEST_NAME = "minecontrol-export.json"
@@ -82,7 +83,7 @@ class PackageSettings(BaseModel):
     max_players: int = Field(ge=1, le=1000)
     gamemode: GameMode
     difficulty: Difficulty
-    motd: str = Field(max_length=150)
+    motd: str = Field(max_length=MAX_MOTD_LENGTH)
     jvm_profile: JvmProfile
     restart_on_crash: bool
     daily_restart_minute: int | None = Field(ge=0, lt=24 * 60)

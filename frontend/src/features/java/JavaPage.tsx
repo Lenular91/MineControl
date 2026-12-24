@@ -1,7 +1,7 @@
 import { CloudOff, Coffee } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useJava } from "@/api/queries";
+import { useJava, useOsName } from "@/api/queries";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,8 +22,25 @@ function Section({ title, description, children }: { title: string; description:
   );
 }
 
+/** What the user can do without Adoptium: MineControl has no right to install packages itself. */
+function LinuxPackageHelp() {
+  return (
+    <div className="mt-2 space-y-2">
+      <p>
+        Vous pouvez utiliser le Java de Linux en attendant. Tapez cette commande dans un terminal de la machine
+        (Java 25 pour Minecraft 26, 21 pour les versions 1.20.5 à 1.21), puis rechargez cette page et cliquez sur
+        « Utiliser » plus bas :
+      </p>
+      <code className="block overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">
+        sudo apt install openjdk-25-jre-headless
+      </code>
+    </div>
+  );
+}
+
 export function JavaPage() {
   const java = useJava();
+  const linux = useOsName() === "Linux";
 
   let content: React.ReactNode;
   if (java.isPending) {
@@ -54,13 +71,14 @@ export function JavaPage() {
               <AlertTitle>Adoptium injoignable</AlertTitle>
               <AlertDescription>
                 Impossible de connaître les versions de Java installables pour le moment.
+                {linux && <LinuxPackageHelp />}
               </AlertDescription>
             </Alert>
           )}
         </Section>
         <Section
-          title="Installés par MineControl"
-          description="Les seuls Java utilisés par les serveurs."
+          title="Java des serveurs"
+          description="Les seuls Java que MineControl utilise pour lancer les serveurs."
         >
           {runtimes.length === 0 ? (
             <EmptyState icon={Coffee} title="Aucun Java installé">
@@ -72,7 +90,11 @@ export function JavaPage() {
         </Section>
         <Section
           title="Détectés sur la machine"
-          description="Pour information : MineControl ne les utilise pas et ne les modifie jamais."
+          description={
+            linux
+              ? "MineControl ne les modifie jamais. Ceux des paquets de Linux peuvent servir aux serveurs."
+              : "Pour information : MineControl ne les utilise pas et ne les modifie jamais."
+          }
         >
           <DetectedJavaList detected={detected} />
         </Section>

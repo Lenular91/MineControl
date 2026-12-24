@@ -20,12 +20,12 @@ API_URL = "https://api.adoptium.net/v3"
 RELEASES_KEY = "adoptium-releases"
 MAX_AGE = timedelta(hours=1)
 SYSTEM = "windows" if WINDOWS else "linux"  # Adoptium's name
-_ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "arm64": "aarch64", "aarch64": "aarch64"}
+ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "arm64": "aarch64", "aarch64": "aarch64"}
 
 
 def machine_architecture() -> str:
     """Adoptium's name for this machine's architecture (x64 by default)."""
-    return _ARCHITECTURES.get(platform.machine().lower(), "x64")
+    return ARCHITECTURES.get(platform.machine().lower(), "x64")
 
 
 # ------------------------------------------------------------------ raw documents

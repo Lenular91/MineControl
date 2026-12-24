@@ -20,6 +20,7 @@ from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.server_export import ExportJob, ExportPhase, ServerExporter
 from minecontrol.services.server_package import read_package
+from minecontrol.services.servers import MAX_MOTD_LENGTH
 
 
 @pytest.fixture
@@ -100,6 +101,18 @@ def test_export_stopped_server(world: World) -> None:
     assert manifest.settings.port == server.port
     assert manifest.settings.name == "Survie"
     assert opened.modpack is None
+
+
+def test_export_keeps_the_longest_message(world: World) -> None:
+    server_id = world.server()
+    motd = ("&d✿&f" * 60)[:MAX_MOTD_LENGTH]  # colour codes make it long, not wide
+    response = world.client.patch(f"/api/v1/servers/{server_id}", json={"motd": motd})
+    assert response.status_code == 200, response.text
+
+    job = _export(world, server_id)
+
+    assert job.phase is ExportPhase.DONE, job.error_code
+    assert read_package(_exporter(world).file(server_id)).manifest.settings.motd == motd
 
 
 def test_export_keeps_every_backup_and_stats(world: World) -> None:

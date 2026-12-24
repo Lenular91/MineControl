@@ -106,6 +106,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   checksum_mismatch: "Le fichier téléchargé ne correspond pas à l'empreinte publiée par la source : il n'a pas été installé.",
   package_invalid: "L'archive téléchargée est invalide.",
   not_enough_space: "Espace disque insuffisant.",
+  system_java_not_found:
+    "Ce Java n'est pas dans les paquets de Linux : installez-le d'abord avec la commande affichée sur la page Java.",
   runtime_not_found: "Ce Java n'est plus installé.",
   runtime_in_use: "Ce Java est en cours d'utilisation : arrêtez d'abord les serveurs qui l'utilisent.",
   confirmation_mismatch: "La confirmation ne correspond pas.",

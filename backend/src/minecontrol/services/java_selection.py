@@ -4,7 +4,8 @@ The requirement is the highest of Mojang's ``javaVersion`` and, for Paper,
 Paper's minimum. MineControl then uses the smallest LTS release at least that
 high: Adoptium only publishes Windows JREs for LTS versions (no Java 16 for
 Minecraft 1.17, which runs on 17), and old versions keep their Java 8.
-Only runtimes installed by MineControl are used.
+Only runtimes installed by MineControl are used, or the ones of the Linux packages
+the user chose (ADR 0066).
 """
 
 from collections.abc import Sequence

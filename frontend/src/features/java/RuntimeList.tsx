@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import { useRemoveJavaRuntime, type ManagedRuntime } from "@/api/queries";
@@ -21,36 +21,41 @@ function RuntimeRow({ runtime }: { runtime: ManagedRuntime }) {
             {runtime.path}
           </p>
           <p className="text-xs text-muted-foreground">
-            Installé le {formatDateTime(new Date(runtime.installed_at))} · {runtime.architecture}
+            {runtime.system ? "Paquets Linux, mis à jour par le système · choisi" : "Installé"} le{" "}
+            {formatDateTime(new Date(runtime.installed_at))} · {runtime.architecture}
           </p>
         </div>
         {!confirming && (
           <Button variant="outline" size="sm" onClick={() => { setConfirming(true); }}>
-            <Trash2 />
-            Supprimer
+            {runtime.system ? <X /> : <Trash2 />}
+            {runtime.system ? "Ne plus utiliser" : "Supprimer"}
           </Button>
         )}
       </div>
       {confirming && (
         <ConfirmDialog
-          title="Confirmer la suppression"
-          confirmLabel="Confirmer la suppression"
+          title={runtime.system ? "Ne plus utiliser ce Java ?" : "Confirmer la suppression"}
+          confirmLabel={runtime.system ? "Ne plus l'utiliser" : "Confirmer la suppression"}
           pending={remove.isPending}
           failure={remove.isError ? { title: "Suppression impossible", error: remove.error } : null}
           onConfirm={() => { remove.mutate(runtime.id); }}
           onCancel={() => { setConfirming(false); remove.reset(); }}
         >
-          <p>Supprimer définitivement Java {runtime.major} ({runtime.version}) ?</p>
+          <p>
+            {runtime.system
+              ? `Java ${String(runtime.major)} reste installé sur Linux : seul MineControl arrête de s'en servir.`
+              : `Supprimer définitivement Java ${String(runtime.major)} (${runtime.version}) ?`}
+          </p>
         </ConfirmDialog>
       )}
     </li>
   );
 }
 
-/** Java runtimes installed by MineControl: the only ones servers use. */
+/** The only Java servers use: installed by MineControl, or chosen from the Linux packages. */
 export function RuntimeList({ runtimes }: { runtimes: readonly ManagedRuntime[] }) {
   return (
-    <ul className="space-y-3" aria-label="Java installés par MineControl">
+    <ul className="space-y-3" aria-label="Java des serveurs">
       {runtimes.map((runtime) => (
         <RuntimeRow key={runtime.id} runtime={runtime} />
       ))}

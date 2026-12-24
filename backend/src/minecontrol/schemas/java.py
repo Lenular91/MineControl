@@ -7,7 +7,7 @@ from minecontrol.services.java_runtimes import InstallPhase
 
 
 class ManagedRuntimeResponse(BaseModel):
-    """A Java runtime installed by MineControl (the only ones servers use)."""
+    """A Java runtime servers use: installed by MineControl, or chosen from the system."""
 
     id: str = Field(examples=["temurin-jdk-21.0.13.1_2-x64"])
     major: int
@@ -15,10 +15,11 @@ class ManagedRuntimeResponse(BaseModel):
     architecture: str
     path: str
     installed_at: datetime
+    system: bool = Field(description="Java of the Linux packages, updated by the system")
 
 
 class DetectedJavaResponse(BaseModel):
-    """A Java found on the machine: shown for information, never used."""
+    """A Java found on the machine: never used unless the user chooses a usable one."""
 
     path: str
     version: str = Field(examples=["1.8.0_513"])
@@ -26,6 +27,7 @@ class DetectedJavaResponse(BaseModel):
     vendor: str | None
     architecture: str | None
     sources: list[DetectionSource]
+    usable: bool = Field(description="Installed by the Linux packages: servers may use it")
 
 
 class AvailableJava(BaseModel):
@@ -63,3 +65,9 @@ class JavaOverview(BaseModel):
 
 class InstallRequest(BaseModel):
     major: int = Field(ge=8, le=99, examples=[21])
+
+
+class SystemJavaRequest(BaseModel):
+    """The version alone: MineControl finds the folder itself."""
+
+    major: int = Field(ge=8, le=99, examples=[25])

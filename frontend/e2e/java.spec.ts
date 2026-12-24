@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { onLinux } from "./linux";
+
 // Adoptium and the machine's Java are mocked: tests never install anything.
 const RUNTIME = {
   id: "temurin-jdk-21.0.13.1_2-x64",
@@ -8,6 +10,7 @@ const RUNTIME = {
   architecture: "x64",
   path: "C:\\MineControl\\runtimes\\temurin-jdk-21.0.13.1_2-x64",
   installed_at: "2026-12-04T18:00:00Z",
+  system: false,
 };
 
 function job(phase: string, overrides: Record<string, unknown> = {}) {
@@ -41,6 +44,7 @@ function overview(overrides: Record<string, unknown> = {}) {
         vendor: "Oracle Corporation",
         architecture: "amd64",
         sources: ["registry", "program_files"],
+        usable: false,
       },
     ],
     installs: [],
@@ -60,7 +64,7 @@ test("lists available, installed and detected Java", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Java 17" })).toContainText("Temurin 17.0.21.1+2");
   await expect(page.getByRole("region", { name: "Java 21" })).toContainText("Installé");
   await expect(page.getByRole("region", { name: "Java 21" }).getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Java installés par MineControl" })).toContainText(
+  await expect(page.getByRole("list", { name: "Java des serveurs" })).toContainText(
     "21.0.13.1+2-LTS",
   );
   const detected = page.getByRole("list", { name: "Java détectés sur la machine" });
@@ -134,7 +138,7 @@ test("removing a runtime needs a confirmation", async ({ page }) => {
   });
   await page.goto("/java");
 
-  const list = page.getByRole("list", { name: "Java installés par MineControl" });
+  const list = page.getByRole("list", { name: "Java des serveurs" });
   await list.getByRole("button", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Annuler" }).click();
   expect(removed).toBe(false);
@@ -167,5 +171,59 @@ test("Adoptium unreachable", async ({ page }) => {
   await page.goto("/java");
 
   await expect(page.getByText("Adoptium injoignable")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Java installés par MineControl" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Java des serveurs" })).toBeVisible();
+});
+
+test("the Java of Linux replaces Adoptium in one click", async ({ page }) => {
+  const debian = {
+    path: "/usr/lib/jvm/java-25-openjdk-amd64",
+    version: "25.0.5.1",
+    major: 25,
+    vendor: "Debian",
+    architecture: "x86_64",
+    sources: ["system_packages"],
+    usable: true,
+  };
+  const chosen = { ...RUNTIME, id: "system-java-25", major: 25, version: "25.0.5.1", path: debian.path, system: true };
+  let used = false;
+  await onLinux(page);
+  await mockOverview(page, () =>
+    overview({
+      available: [],
+      adoptium_available: false,
+      runtimes: used ? [chosen] : [],
+      detected: used ? [] : [debian],
+    }),
+  );
+  let body: unknown = null;
+  await page.route("**/api/v1/java/system", (route) => {
+    body = route.request().postDataJSON();
+    used = true;
+    return route.fulfill({ status: 201, json: chosen });
+  });
+  await page.route("**/api/v1/java/runtimes/**", (route) => {
+    used = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/java");
+
+  await expect(page.getByText("sudo apt install openjdk-25-jre-headless")).toBeVisible();
+  await page.getByRole("button", { name: "Utiliser Java 25" }).click();
+  const list = page.getByRole("list", { name: "Java des serveurs" });
+  await expect(list).toContainText("mis à jour par le système");
+  expect(body).toEqual({ major: 25 });
+
+  await list.getByRole("button", { name: "Ne plus utiliser" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("reste installé sur Linux");
+  await page.getByRole("button", { name: "Ne plus l'utiliser" }).click();
+  await expect(page.getByRole("button", { name: "Utiliser Java 25" })).toBeVisible();
+});
+
+test("no Linux command on Windows", async ({ page }) => {
+  await mockOverview(page, () => overview({ available: [], adoptium_available: false }));
+  await page.goto("/java");
+
+  await expect(page.getByText("Adoptium injoignable")).toBeVisible();
+  await expect(page.getByText("apt install")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Utiliser/ })).toHaveCount(0);
 });

@@ -5,13 +5,16 @@ serveur Minecraft ouvert à vos amis. Le mini PC reste allumé, et tout se pilot
 depuis le navigateur de votre PC ou de votre téléphone.
 
 ```
-mini PC  >  Proxmox  >  machine virtuelle Debian  >  MineControl  >  serveurs Minecraft
+mini PC  >  Proxmox  >  conteneur Debian  >  MineControl  >  serveurs Minecraft
 ```
 
 Il vous faut une clé USB de 2 Go ou plus (elle sera effacée), un écran et un
 clavier pour la première heure, et le mini PC relié à la box **par câble**.
 
 Déjà un Debian ou un Ubuntu 64 bits ? Commencez à l'étape 4.
+
+Les noms des boutons sont ceux de Proxmox 9 en français. La langue se choisit sur la
+page de connexion.
 
 ## 1. Installer Proxmox
 
@@ -35,53 +38,61 @@ voulez garder.
 4. Retirez la clé au redémarrage. Le reste se fait depuis votre PC : ouvrez
    `https://192.168.1.50:8006` (votre adresse, avec `https`). Le navigateur
    signale un certificat inconnu, c'est normal sur votre réseau : continuez.
-   Connectez-vous avec `root` et votre mot de passe.
+   Connectez-vous avec `root`, votre mot de passe et le royaume « Linux PAM ».
 
 Le message « No valid subscription » est normal : Proxmox est gratuit sans
 abonnement. Pour recevoir les mises à jour, allez dans le nœud, « Updates »,
 « Repositories » : désactivez les dépôts `enterprise`, ajoutez
 `No-Subscription`, puis lancez « Refresh » et « Upgrade ».
 
-## 2. Créer la machine virtuelle
+## 2. Créer le conteneur
 
-1. Sur [debian.org](https://www.debian.org/download), copiez le lien de l'ISO
-   « netinst » amd64. Dans Proxmox : `local`, « ISO Images », « Download from
-   URL ».
-2. Cliquez sur « Create VM » :
+Un conteneur partage le noyau de Proxmox : il démarre en quelques secondes et ne
+prend que la mémoire dont il se sert. Pour une isolation complète, une
+[machine virtuelle](#avec-une-machine-virtuelle) marche aussi.
+
+1. Dans le stockage `local`, « Modèles de conteneurs », « Modèles » : téléchargez
+   `debian-13-standard`.
+2. Cliquez sur « Créer un conteneur » :
 
 | Onglet | Réglage |
 |---|---|
-| General | nom `minecontrol`, « Start at boot » coché (dans les options avancées) |
-| OS | l'ISO de Debian |
-| System | « Qemu Agent » coché |
-| Disks | 100 Go ou plus, « Discard » coché si c'est un SSD |
-| CPU | 4 cœurs, type `host` |
-| Memory | 12288 Mo pour un mini PC de 16 Go, « Ballooning » décoché |
-| Network | `vmbr0`, modèle VirtIO |
+| Général | nom d'hôte `minecontrol`, un mot de passe, « Conteneur non privilégié » et « Imbriqué » cochés |
+| Modèle | `debian-13-standard` |
+| Disques | `local-lvm`, 100 Go ou plus |
+| Processeur | tous les cœurs du mini PC |
+| Mémoire | 12288 Mo pour un mini PC de 16 Go, 512 Mo d'espace d'échange |
+| Réseau | `vmbr0`, IPv4 en « DHCP » |
+| DNS | rien à changer |
 
-Laissez environ 4 Go à Proxmox. Dans les 12 Go de la machine, comptez 8 Go au
-plus pour l'ensemble de vos serveurs Minecraft lancés en même temps.
+3. Une fois créé, ouvrez ses « Options » :
+   - « Démarrer à l'amorçage » : oui ;
+   - « Ordre de démarrage et d'arrêt » : `300` dans « Délai d'attente de l'arrêt »,
+     le **troisième** champ. Vos serveurs ont ainsi cinq minutes pour enregistrer
+     leurs mondes quand le mini PC s'éteint.
 
-## 3. Installer Debian
+Laissez environ 4 Go à Proxmox. Dans les 12 Go du conteneur, comptez 8 Go au plus
+pour l'ensemble de vos serveurs Minecraft lancés en même temps.
 
-Démarrez la machine et ouvrez « Console ».
+## 3. Préparer Debian
 
-- **Mot de passe root : laissez-le vide**, deux fois. Votre utilisateur aura
-  alors `sudo`, dont la suite a besoin.
-- Créez votre utilisateur et son mot de passe.
-- Partitionnement : « Assisté, utiliser un disque entier ». C'est le disque de la
-  machine virtuelle, pas celui du mini PC.
-- Logiciels : **décochez** l'environnement de bureau et GNOME, **cochez**
-  « serveur SSH » et « utilitaires usuels du système ».
-
-Une fois redémarrée, connectez-vous dans la console et tapez :
+Démarrez le conteneur et ouvrez « Console ». Si elle reste noire, appuyez sur
+Entrée. Connectez-vous avec `root` et le mot de passe du conteneur, puis tapez :
 
 ```sh
-sudo apt update && sudo apt install -y qemu-guest-agent
+apt update && apt full-upgrade -y
+apt install -y sudo openssh-server
+ln -sf /usr/share/zoneinfo/Europe/Paris /etc/localtime
+adduser moi
+adduser moi sudo
 hostname -I
 ```
 
-La seconde ligne affiche l'adresse de la machine, par exemple `192.168.1.51`.
+Remplacez `moi` par le nom de votre choix, en minuscules. `adduser moi` demande un
+mot de passe : il ne s'affiche pas pendant que vous le tapez. C'est avec ce nom que
+vous vous connecterez, `root` n'y a pas droit à distance.
+
+La dernière ligne affiche l'adresse du conteneur, par exemple `192.168.1.51`.
 Dans l'interface de votre box, réservez cette adresse (« bail DHCP statique »),
 et aussi celle de Proxmox : elles ne changeront plus.
 
@@ -97,7 +108,7 @@ scp MineControl-linux-1.1.0.tar.gz moi@192.168.1.51:
 ssh moi@192.168.1.51
 ```
 
-Puis, dans la machine :
+Puis, dans le terminal ainsi connecté :
 
 ```sh
 tar xzf MineControl-linux-1.1.0.tar.gz
@@ -129,6 +140,10 @@ sudo tailscale up
 sudo tailscale set --operator=minecontrol
 ```
 
+Dans un conteneur, Tailscale peut demander un réglage de plus dans Proxmox : suivez
+[sa page sur les conteneurs](https://tailscale.com/kb/1130/lxc-unprivileged). Ce cas
+n'a pas encore été essayé avec MineControl.
+
 La première commande affiche un lien : connectez-vous avec le même compte que sur
 votre PC et votre téléphone. La seconde permet à MineControl d'activer l'accès à
 distance.
@@ -142,7 +157,8 @@ tunnel, sauf pour changer ces réglages.
 1. Sur l'ancien PC : page du serveur, « Exporter », « Exporter le serveur ».
 2. Sur le mini PC : « Serveurs », « Importer un serveur », et choisissez le
    fichier `.minecontrol.zip`.
-3. Installez le Java demandé depuis la page « Java », acceptez le CLUF de
+3. Installez le Java demandé depuis la page « Java »
+   ([Adoptium injoignable ?](#adoptium-injoignable)), acceptez le CLUF de
    Minecraft, puis démarrez.
 4. Quand tout va bien, **gardez l'ancien arrêté** : sinon, ce sont deux mondes qui
    avancent chacun de leur côté.
@@ -158,11 +174,13 @@ même port, retirez-la.
 
 ## Mettre à jour, sauvegarder, retirer
 
-- **Mettre à jour** : copiez le nouveau paquet et relancez l'étape 4. Le script
-  prévient avant d'arrêter vos serveurs, et ne touche ni aux mondes ni aux réglages.
+- **Mettre à jour** : supprimez le dossier de l'ancien paquet
+  (`rm -r ~/MineControl-linux-1.1.0`), copiez le nouveau et relancez l'étape 4. Le
+  script prévient avant d'arrêter vos serveurs, et ne touche ni aux mondes ni aux
+  réglages.
 - **Sauvegarder** : les sauvegardes de MineControl sont sur le même disque que les
-  mondes. Téléchargez-en une copie de temps en temps. Dans Proxmox, « Backup » copie
-  la machine entière, de préférence vers un autre disque.
+  mondes. Téléchargez-en une copie de temps en temps. Dans Proxmox,
+  « Sauvegarde » copie le conteneur entier, de préférence vers un autre disque.
 - **Retirer** : `sudo ./MineControl-linux-<version>/install.sh --remove`. Vos
   serveurs restent dans `/var/lib/minecontrol`.
 
@@ -178,8 +196,65 @@ même port, retirez-la.
 - **« Tailscale n'obéit pas encore à MineControl »** : la commande
   `sudo tailscale set --operator=minecontrol` n'a pas été lancée.
 - **Le tunnel dit `Address already in use`** : un autre terminal le tient déjà.
-- **« moi is not in the sudoers file »** : un mot de passe root a été donné à
-  l'étape 3. Tapez `su -`, puis `apt install sudo && adduser moi sudo`, et
+- **« moi is not in the sudoers file »** : `adduser moi sudo` a été oublié, ou un mot
+  de passe root a été donné à l'installation de la machine virtuelle. Tapez `su -`, puis `apt install sudo && adduser moi sudo`, et
   reconnectez-vous.
 - **Minecraft ne trouve pas le serveur** : vérifiez que le PC est sur le même réseau
   que le mini PC, pas sur un réseau « invité ».
+- **La console de Proxmox reste noire** : appuyez sur Entrée. Sinon, ouvrez le
+  « Shell » du nœud et tapez `pct enter 100` (le numéro du conteneur).
+
+### Adoptium injoignable
+
+MineControl télécharge Java chez Adoptium. Si ce site est en panne, le Java de Linux
+le remplace. Dans la machine :
+
+```sh
+sudo apt install openjdk-25-jre-headless
+```
+
+Rechargez ensuite la page « Java » et cliquez sur « Utiliser » en face de ce Java.
+Debian 13 fournit Java 21 et 25 : choisissez celui que demande la page du serveur.
+
+`sudo apt update && sudo apt upgrade` le met à jour avec le reste du système.
+Redémarrez ensuite vos serveurs Minecraft. Quand Adoptium revient, installez son Java
+depuis la même page : le dernier choisi est celui qui sert.
+
+## Avec une machine virtuelle
+
+Elle remplace les étapes 2 et 3. Elle est complètement isolée de Proxmox, mais
+réserve sa mémoire en entier.
+
+1. Sur [debian.org](https://www.debian.org/download), copiez le lien de l'ISO
+   « netinst » amd64. Dans Proxmox : `local`, « Images ISO », « Télécharger depuis
+   l'URL ».
+2. Cliquez sur « Créer une VM », avec « Avancé » coché en bas de la fenêtre :
+
+| Onglet | Réglage |
+|---|---|
+| Général | nom `minecontrol`, « Démarrer à l'amorçage » coché, `300` pour le délai d'arrêt |
+| Système d'exploitation | l'ISO de Debian |
+| Système | « Agent QEMU » coché |
+| Disques | 100 Go ou plus, « Abandonner » et « Émulation SSD » cochés pour un SSD |
+| Processeur | tous les cœurs, type `host` |
+| Mémoire | 12288 Mo pour un mini PC de 16 Go, sans « ballooning » |
+| Réseau | `vmbr0`, modèle VirtIO |
+
+3. Démarrez-la et ouvrez « Console » aussitôt : après 30 secondes sans réponse, le
+   menu de Debian lance l'installation vocale.
+   - **Mot de passe root : laissez-le vide**, deux fois. Votre utilisateur aura
+     alors `sudo`, dont la suite a besoin.
+   - Créez votre utilisateur et son mot de passe.
+   - Partitionnement : « Assisté, utiliser un disque entier ». C'est le disque de la
+     machine virtuelle, pas celui du mini PC.
+   - Logiciels : **décochez** l'environnement de bureau et GNOME, **cochez**
+     « serveur SSH » et « utilitaires usuels du système ».
+   - Programme de démarrage GRUB : choisissez `/dev/sda`, pas « Choix manuel ».
+4. Une fois redémarrée, connectez-vous et tapez :
+
+```sh
+sudo apt update && sudo apt install -y qemu-guest-agent
+hostname -I
+```
+
+Réservez l'adresse affichée dans votre box, puis reprenez à l'étape 4.

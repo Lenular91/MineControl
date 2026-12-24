@@ -70,6 +70,15 @@ export function useCancelJavaInstall() {
   });
 }
 
+/** Servers may run on the Java of the Linux packages, left where it is (ADR 0066). */
+export function useSystemJava() {
+  const changed = useJavaChanged();
+  return useMutation({
+    mutationFn: (major: number) => sendJson<ManagedRuntime>("POST", "/api/v1/java/system", { major }),
+    onSuccess: changed,
+  });
+}
+
 export function useRemoveJavaRuntime() {
   const changed = useJavaChanged();
   return useMutation({
