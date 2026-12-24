@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, import maps, place bases on an interactive plan, customize the rules and scoreboard, follow plugin confirmations and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, nine games and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, thirteen games sorted by category and scores kept by MineControl. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |
@@ -113,39 +113,66 @@ The full [user guide](docs/GUIDE.md) is in French.
 <p id="minigames-evening"><a href="#minigames-evening"><img src="docs/readme/en/title-minigames.svg" width="100%" alt="Minigames evening"></a></p>
 
 In **Nouveau serveur**, the **Mini-jeux** tab installs a Japanese lobby, the games
-and their settings. Your friends join and pick a portal:
+and their settings. Your friends join, then pick a game with the compass or at its
+portal:
 
 <p align="center">
-<a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="200" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="200" alt="Spleef: Break the snow under the others without falling yourself."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="200" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="200" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="200" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="200" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-build-battle.svg" width="200" alt="Build Battle: Everybody builds the same theme, then gives a mark to the others."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="200" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="200" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-bedwars.svg" width="144" alt="BedWars: Protect your bed and break those of the other islands."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-rush.svg" width="144" alt="Rush: Bridge the gap at full speed and blow up the bed opposite."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-the-towers.svg" width="144" alt="The Towers: Climb the other tower and dive into its pool ten times."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-hikabrain.svg" width="144" alt="Hikabrain: Cross a narrow bridge and touch the bed opposite, five times."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="144" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="144" alt="Spleef: Break the snow under the others without falling yourself."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="144" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="144" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="144" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="144" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="144" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="144" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-build-battle.svg" width="144" alt="Build Battle: Everybody builds the same theme, then gives a mark to the others."></a>
 </p>
 
 <details>
 <summary>The rules in one sentence</summary>
 
+**PvP**
+
+- **BedWars**: protect your bed and break those of the other islands.
+- **Rush**: bridge the gap at full speed and blow up the bed opposite.
+- **The Towers**: climb the other tower and dive into its pool ten times.
+- **Hikabrain**: cross a narrow bridge and touch the bed opposite, five times.
+
+**Elimination**
+
 - **TNT Run**: the floor disappears under your feet, the last one standing wins.
 - **Spleef**: break the snow under the others without falling yourself.
+- **Dé à coudre**: jump into the pool in turn, each jump leaves less water.
+
+**Races**
+
 - **Jump**: a parkour race up to the pagoda, alone or with others.
+- **Dropper**: fall down six wells, dodge everything and land in the water.
+
+**Mystery**
+
 - **Hide and Seek**: turn into an object of the village and stay still.
 - **Murder**: one murderer hides in a Japanese inn, unmask them before it is too late.
 - **Loup-garou**: werewolves among the villagers, debate by the fire, then vote.
+
+**Creation**
+
 - **Build Battle**: everybody builds the same theme, then gives a mark to the others.
-- **Dropper**: fall down six wells, dodge everything and land in the water.
-- **Dé à coudre**: jump into the pool in turn, each jump leaves less water.
 
 </details>
+
+On your own? The four PvP games, Jump and Dropper become challenges against the
+clock, and the server keeps your best times. With friends in the same team, the PvP
+games are also played in coop.
 
 From the server's **Soirée** (evening) tab, you send everyone to the next game
 and follow the scores.
 
-<img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server with the list of its games">
+<img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server, with its games sorted by category">
 
 <p id="make-it-yours"><a href="#make-it-yours"><img src="docs/readme/en/title-themes.svg" width="100%" alt="Make it yours"></a></p>
 

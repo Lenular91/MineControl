@@ -12,6 +12,10 @@ when a README forgets a picture, or gives it an alternative text that is not
 exactly what the picture says. The card of a game only shows its name: its rule
 goes in the alternative text and in the folded list under the cards.
 
+The scenes of the cards are in `games.py`, and in `duels.py` for the four team games,
+with the night and the players of `scene.py`. A card is 144 pixels wide: five in a row
+on a computer, two on a phone.
+
 A new screenshot in `docs/images/` gets the same round corners as the others with:
 
     uv run --no-project --with pillow python tools/readme/frame.py docs/images/server.png

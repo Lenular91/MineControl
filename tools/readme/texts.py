@@ -111,7 +111,24 @@ STALLS = {
     },
 }
 
+# By category, in the order of the compass of the lobby.
 GAMES = {
+    "bedwars": {
+        "en": ("BedWars", ["Protect your bed and break", "those of the other islands."]),
+        "fr": ("BedWars", ["Protégez votre lit et détruisez", "ceux des autres îles."]),
+    },
+    "rush": {
+        "en": ("Rush", ["Bridge the gap at full speed", "and blow up the bed opposite."]),
+        "fr": ("Rush", ["Bâtissez un pont à toute vitesse", "et faites sauter le lit d'en face."]),
+    },
+    "the-towers": {
+        "en": ("The Towers", ["Climb the other tower and dive", "into its pool ten times."]),
+        "fr": ("The Towers", ["Grimpez à la tour adverse et plongez", "dix fois dans sa piscine."]),
+    },
+    "hikabrain": {
+        "en": ("Hikabrain", ["Cross a narrow bridge and touch", "the bed opposite, five times."]),
+        "fr": ("Hikabrain", ["Traversez un pont étroit et touchez", "le lit d'en face, cinq fois."]),
+    },
     "tnt-run": {
         "en": ("TNT Run", ["The floor disappears under your feet,", "the last one standing wins."]),
         "fr": ("TNT Run", ["Le sol disparaît sous vos pas,", "le dernier debout gagne."]),
@@ -120,9 +137,17 @@ GAMES = {
         "en": ("Spleef", ["Break the snow under the others", "without falling yourself."]),
         "fr": ("Spleef", ["Cassez la neige sous les autres", "sans tomber vous-même."]),
     },
+    "de-a-coudre": {
+        "en": ("Dé à coudre", ["Jump into the pool in turn:", "each jump leaves less water."]),
+        "fr": ("Dé à coudre", ["Sautez dans le bassin à tour de rôle :", "chaque saut laisse moins d'eau."]),
+    },
     "jump": {
         "en": ("Jump", ["A parkour race up to the pagoda,", "alone or with others."]),
         "fr": ("Jump", ["Une course de sauts jusqu'à la pagode,", "seul ou à plusieurs."]),
+    },
+    "dropper": {
+        "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),
+        "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),
     },
     "hide-and-seek": {
         "en": ("Hide and Seek", ["Turn into an object of the village", "and stay still."]),
@@ -139,14 +164,6 @@ GAMES = {
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
         "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),
-    },
-    "dropper": {
-        "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),
-        "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),
-    },
-    "de-a-coudre": {
-        "en": ("Dé à coudre", ["Jump into the pool in turn:", "each jump leaves less water."]),
-        "fr": ("Dé à coudre", ["Sautez dans le bassin à tour de rôle :", "chaque saut laisse moins d'eau."]),
     },
 }
 

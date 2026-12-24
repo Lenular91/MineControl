@@ -2,205 +2,13 @@
 
 import numpy as np
 
-from art import NIGHT, RIM, Art, branch, canopy, mix, petals, stars
+from art import NIGHT, RIM, Art, branch, canopy, mix, petals
+from duels import bedwars, hikabrain, rush, towers
 from lettering import Lettering
+from scene import POSES, H, W, clouds, night, player
 from texts import GAMES
 
-W, H = 204, 92
-TALL = 236  # the picture, then its name: four cards fit in a row
-
-# H hair, B headband, S skin, E eye, O mouth, C coat, D its shade, W belt, L trousers, F sandals, T handle, I tool
-POSES = {
-    "run": """
-...HHHHH....
-..HHHHHHH...
-.BBBBBBBB...
-B.HSSSESE...
-..HSSSSSS...
-...SSSSS....
-..CCCCC.S...
-.SCCWCCSS...
-S.DCWCC.....
-..DCCCC.....
-..LLLLL.....
-.LL...LL....
-LL.....LL...
-F.......FF..""",
-    "jump": """
-...HHHHH..S.
-..HHHHHHHSS.
-.BBBBBBBBC..
-B.HSSSESEC..
-..HSSSSSS...
-...SSSSS....
-SCCCCWCC....
-.SDCCWCC....
-..DCCWC.....
-..LLLLLL....
-.LL..LLLF...
-.F....F.....""",
-    "fall": """
-S..HHHHH..S.
-SS.HHHHHH.SS
-.CBBBBBBBBC.
-.CHSESSESHC.
-..HSSSSSSH..
-...SSOOSS...
-..CCCWCCC...
-..DCCWCCC...
-...DCWCC....
-...LLLLL....
-..LL...LL...
-..F.....F...""",
-    "dig": """
-...HHHHH....
-..HHHHHHH...
-.BBBBBBBB...
-B.HSSSESE...
-..HSSSSSS...
-...SSSSS....
-..CCCCCST...
-..DCWCCS.T..
-..DCWCC..T..
-..DCCCC...T.
-..LLLLL..III
-..LL.LL..III
-..LL.LL...I.
-..FF.FF.....""",
-    "seek": """
-...HHHHH....
-..HHHHHHH...
-.BBBBBBBB...
-B.HSSSESE...
-..HSSSSSS...
-...SSSSS....
-..CCCCCSSS..
-..DCWCC..T..
-..DCWCC.III.
-..DCCCC.III.
-..LLLLL.III.
-..LL.LL..T..
-..LL.LL.....
-..FF.FF.....""",
-    "aim": """
-...HHHHH.T..
-..HHHHHHH.T.
-.BBBBBBBB.IT
-B.HSSSESE.IT
-..HSSSSSS.IT
-...SSSSS..IT
-..CCCCSSSSST
-..DCWCC...IT
-..DCWCC...IT
-..DCCCC...IT
-..LLLLL...T.
-..LL.LL..T..
-.LL...LL....
-.FF...FF....""",
-    "stab": """
-...HHHHH....
-..HHHHHHH..I
-.HHHHHHHH..I
-..HSSSESE..I
-..HSSSSSS.II
-...SSSSS.TT.
-..CCCCCCSS..
-..DCWCCSS...
-..DCWCC.....
-..DCCCC.....
-..LLLLL.....
-.LL..LL.....
-.LL...LL....
-.FF...FF....""",
-    "sit": """
-...HHHHH....
-..HHHHHHH...
-.BBBBBBBB...
-B.HSSSESE...
-..HSSSSSS...
-...SSSSS....
-..CCCCC.....
-..DCWCCSS...
-..DCWCC.....
-..LLLLLLLL..
-.IIIIIIIFFI.
-.IIIIIIIIII.""",
-    "vote": """
-...HHHHH....
-..HHHHHHH...
-.BBBBBBBB...
-B.HSSSESE...
-..HSSSSSS...
-...SSSSS....
-..CCCCCCCSS.
-..DCWCC.....
-.SDCWCC.....
-..DCCCC.....
-..LLLLL.....
-..LL.LL.....
-..LL.LL.....
-..FF.FF.....""",
-}
-
-
-def _player(
-    art: Art,
-    pose: str,
-    x: int,
-    y: int,
-    coat: str,
-    hair: str = "2a1430",
-    left: bool = False,
-    tool: str = "cfd8ea",
-) -> None:
-    """(x, y): the middle of the feet."""
-    colors = {"H": hair, "B": "fff1cf", "S": "f3c9a5", "E": NIGHT, "O": "8d2032", "C": coat}
-    colors |= {
-        "D": mix(coat, "140a22", 0.35),
-        "W": "fff1cf",
-        "L": "3a2550",
-        "F": "c98a5a",
-        "T": "8a5a3a",
-        "I": tool,
-    }
-    rows = POSES[pose].strip("\n").split("\n")
-    for j, row in enumerate(rows):
-        for i, sign in enumerate(row):
-            if sign != ".":
-                art.dot(x + (5 - i if left else i - 5), y - len(rows) + 1 + j, colors[sign])
-
-
-def _night(art: Art, colors: list[str], moon: tuple[int, int, int] | None, seed: int) -> None:
-    level = (art.y // 2 * 2) / art.h
-    if moon is None:
-        art.ramp(level, colors, between=3)
-        return stars(art, 46, seed, art.h // 2, art.x >= 0)
-    far = np.hypot(art.x - moon[0], art.y - moon[1])
-    art.ramp(level + np.clip(1 - (far - moon[2]) / 60, 0, 1) ** 2 * 0.22, colors, between=3)
-    stars(art, 46, seed, art.h // 2, far > moon[2] + 8)
-    disc = far <= moon[2]
-    art.ramp((art.y - moon[1] + moon[2]) / (2 * moon[2]), ["fffbe6", "ffe9b4", "ffcf8d"], disc, between=2)
-    for dx, dy, radius in [(-0.3, -0.35, 0.18), (0.35, 0.1, 0.22), (-0.2, 0.4, 0.12)]:
-        mark = np.hypot(art.x - moon[0] - dx * moon[2], art.y - moon[1] - dy * moon[2]) <= radius * moon[2]
-        art.paint(mark & disc, "ffdb9f")
-
-
-def _clouds(art: Art, base: int, seed: int, colors: list[str]) -> None:
-    r = np.random.default_rng(seed)
-    xs = np.arange(art.w)
-    for rank in np.sort(r.uniform(0, 1, 9)):
-        cx, y = r.uniform(-10, art.w + 10), base - 5 + rank * 9
-        half, thick = r.uniform(22, 48), r.uniform(3, 6)
-        t = np.clip(1 - ((xs - cx) / half) ** 2, 0, 1)
-        top = y - thick * np.sqrt(t)
-        for _ in range(int(half // 6)):
-            size = r.uniform(4, 9)
-            puff = np.clip(1 - ((xs - cx - r.uniform(-1, 1) * (half - size)) / size) ** 2, 0, 1)
-            top = np.where(puff > 0, np.minimum(top, y - thick * 0.55 - size * 0.5 * np.sqrt(puff)), top)
-        top = np.repeat(np.round(top[::2]), 2)[: art.w]
-        inside = (t > 0)[art.x] & (art.y >= top[art.x]) & (art.y <= (y + 3 + 26 * np.sqrt(t))[art.x])
-        art.ramp((art.y - top[art.x]) / 15, colors, inside)
-    art.paint(art.y > base + 6, colors[-1])
+TALL = 236  # the picture, then its name: five cards fit in a row
 
 
 def _tile(art: Art, x: int, y: int, top: str, left: str, right: str, deep: int) -> None:
@@ -226,8 +34,8 @@ def _floor(art: Art, center: tuple[int, int], squares: list[tuple[int, int]], co
 
 def tnt_run() -> Art:
     art = Art(W, H)
-    _night(art, ["15103a", "2a1650", "4b2468", "7d3b83", "c05c8b", "f0998f"], (174, 20, 14), 3)
-    _clouds(art, 74, 8, ["f2a6a4", "d9809a", "a8558c", "6f3a78"])
+    night(art, ["15103a", "2a1650", "4b2468", "7d3b83", "c05c8b", "f0998f"], (174, 20, 14), 3)
+    clouds(art, 74, 8, ["f2a6a4", "d9809a", "a8558c", "6f3a78"])
     center = (96, 6)
     squares = [(i, j) for i in range(8) for j in range(8)]
     trail = [(1, 6), (2, 6), (2, 5), (2, 4), (3, 4), (4, 4), (4, 5), (5, 5), (5, 4), (5, 3), (6, 3)]
@@ -250,12 +58,12 @@ def tnt_run() -> Art:
     left = [s for s in squares if s not in trail]
     _floor(art, center, left, color)
     x, y = _at(center, 4.5, 4.5)
-    _player(art, "fall", x, y + 6, "d43a35")
+    player(art, "fall", x, y + 6, "d43a35")
     _floor(art, center, [s for s in left if sum(s) >= 11], color)  # in front of the falling player
     x, y = _at(center, 6.6, 2.2)
-    _player(art, "run", x, y, "3f7fc4")
+    player(art, "run", x, y, "3f7fc4")
     x, y = _at(center, 1.2, 2.6)
-    _player(art, "run", x, y, "4f9a5b", "5a3020", left=True)
+    player(art, "run", x, y, "4f9a5b", "5a3020", left=True)
     petals(art, 26, 4, 70)
     return art
 
@@ -273,10 +81,10 @@ def _pine(art: Art, x: int, y: int, tall: int) -> None:
 
 def spleef() -> Art:
     art = Art(W, H)
-    _night(art, ["0e1236", "18214f", "2a3a70", "46609a", "7f9cc9", "b9cde9"], (30, 20, 12), 6)
+    night(art, ["0e1236", "18214f", "2a3a70", "46609a", "7f9cc9", "b9cde9"], (30, 20, 12), 6)
     for x, y, tall in [(8, 60, 34), (26, 54, 26), (186, 58, 36), (168, 52, 26), (200, 62, 28)]:
         _pine(art, x, y, tall)
-    _clouds(art, 78, 12, ["dfe9fb", "a9bfe4", "6f8ac0", "3f5690"])
+    clouds(art, 78, 12, ["dfe9fb", "a9bfe4", "6f8ac0", "3f5690"])
     center = (102, 2)
     holes = {(5, 5), (5, 6), (6, 5), (6, 6), (4, 6), (2, 3), (3, 3), (3, 2), (7, 3), (7, 2), (1, 6)}
     squares = [
@@ -291,12 +99,12 @@ def spleef() -> Art:
 
     _floor(art, center, squares, color, 9)
     x, y = _at(center, 5.4, 5.5)
-    _player(art, "fall", x, y + 7, "8a4a9e", "5a3020")
+    player(art, "fall", x, y + 7, "8a4a9e", "5a3020")
     _floor(art, center, [s for s in squares if sum(s) >= 13], color, 9)  # in front of the falling player
     x, y = _at(center, 3.4, 5.0)
-    _player(art, "dig", x - 4, y - 3, "d8527f")
+    player(art, "dig", x - 4, y - 3, "d8527f")
     x, y = _at(center, 6.2, 1.4)
-    _player(art, "dig", x, y, "e08a3c", left=True)
+    player(art, "dig", x, y, "e08a3c", left=True)
     r = np.random.default_rng(9)
     for _ in range(90):
         x, y = int(r.integers(0, W)), int(r.integers(0, H - 10))
@@ -306,7 +114,7 @@ def spleef() -> Art:
 
 def jump() -> Art:
     art = Art(W, H)
-    _night(art, ["120f38", "26174f", "4a266a", "8a3f84", "dd6a88", "ffb596"], (150, 34, 24), 11)
+    night(art, ["120f38", "26174f", "4a266a", "8a3f84", "dd6a88", "ffb596"], (150, 34, 24), 11)
     for x0, x1, y in [(118, 176, 38), (128, 190, 40), (20, 64, 22), (30, 76, 24)]:
         art.paint((art.y == y) & (art.x >= x0) & (art.x <= x1) & (art.noise(5, y) > 0.28), "b65187")
     r = np.random.default_rng(2)
@@ -346,8 +154,8 @@ def jump() -> Art:
         art.rect(cx - 4, y - 9, cx, y - 8, "d8527f")
     for t in np.linspace(0.08, 0.92, 9):  # the path of the jump
         art.dot(62 + 24 * t, 48 + 7 * t - 44 * t * (1 - t), "fff1cf")
-    _player(art, "jump", 76, 45, "3f7fc4")
-    _player(art, "run", 20, 75, "e08a3c", "5a3020")
+    player(art, "jump", 76, 45, "3f7fc4")
+    player(art, "run", 20, 75, "e08a3c", "5a3020")
     petals(art, 34, 7, 84)
     return art
 
@@ -389,7 +197,7 @@ def _barrel(art: Art, x: int, y: int, eyes: bool) -> None:
 def hide_and_seek() -> Art:
     art = Art(W, H)
     ground = 66
-    _night(art, ["1a1240", "33205a", "5d2f74", "9c4685", "e07a8c", "ffbf9a"], None, 14)
+    night(art, ["1a1240", "33205a", "5d2f74", "9c4685", "e07a8c", "ffbf9a"], None, 14)
     hills = np.round(np.interp(np.arange(W), [0, 40, 90, 140, 204], [42, 34, 46, 36, 44]))
     art.ramp((art.y - 32) / 36, ["4a2668", "5d2f74", "7c3a7d"], (art.y >= hills[art.x]) & (art.y < ground))
     _home(art, ground, 36, 30, 31, "c9a08a")
@@ -411,7 +219,7 @@ def hide_and_seek() -> Art:
     along = art.x - 55  # the light of the seeker's lantern
     beam = (along >= 0) & (along <= 74) & (np.abs(art.y - 72) <= 4 + along * 0.17)
     art.tint(beam, "ffd98a", np.clip(0.44 - along / 180, 0, 1))
-    _player(art, "seek", 47, 78, "d43a35", tool="ffe9a8")
+    player(art, "seek", 47, 78, "d43a35", tool="ffe9a8")
     art.light(51, 74, [(15, 0.12), (9, 0.22)], "ffd98a")
     return art
 
@@ -464,8 +272,8 @@ def murder() -> Art:
         art.rect(x - 3, 12, x + 3, 13, "1d1038")
         art.rect(x - 3, 28, x + 3, 29, "1d1038")
         art.light(x, 20, [(24, 0.10), (14, 0.16)], "ffb9d1")
-    _player(art, "aim", 38, 84, "3f7fc4", tool="fff1cf")
-    _player(art, "run", 172, 83, "4f9a5b", "5a3020")
+    player(art, "aim", 38, 84, "3f7fc4", tool="fff1cf")
+    player(art, "run", 172, 83, "4f9a5b", "5a3020")
     for x, y in [(146, 85), (120, 80)]:  # ingots left on the floor
         art.rect(x - 4, y - 2, x + 4, y, "e0a030")
         art.rect(x - 3, y - 4, x + 3, y - 3, "ffd65c")
@@ -489,7 +297,7 @@ def _wolf(art: Art, x: int, y: int) -> None:
 def loup_garou() -> Art:
     art = Art(W, H)
     ground = 62
-    _night(art, ["0d0a26", "1a1240", "2a1a52", "44265f", "6b3667", "8d4a6a"], (152, 19, 11), 21)
+    night(art, ["0d0a26", "1a1240", "2a1a52", "44265f", "6b3667", "8d4a6a"], (152, 19, 11), 21)
     hills = np.round(np.interp(np.arange(W), [0, 50, 100, 150, 204], [44, 36, 46, 38, 46]))
     art.ramp((art.y - 34) / 34, ["2a1a4a", "351f57", "44265f"], (art.y >= hills[art.x]) & (art.y < ground))
     _home(art, ground, 30, 28, 27, "9a7480")
@@ -514,9 +322,9 @@ def loup_garou() -> Art:
     for x, y in [(90, 44), (105, 38), (96, 33), (110, 50)]:
         art.dot(x, y, "ffc65c")
     art.light(98, 64, [(52, 0.07), (34, 0.10), (20, 0.14)], "ffb060")
-    _player(art, "sit", 50, 78, "3f7fc4", tool="b04a78")
-    _player(art, "sit", 71, 82, "4f9a5b", tool="b04a78")
-    _player(art, "vote", 141, 84, "d43a35", left=True)
+    player(art, "sit", 50, 78, "3f7fc4", tool="b04a78")
+    player(art, "sit", 71, 82, "4f9a5b", tool="b04a78")
+    player(art, "vote", 141, 84, "d43a35", left=True)
     return art
 
 
@@ -565,7 +373,7 @@ TTTTTTTTT
 def build_battle() -> Art:
     art = Art(W, H)
     ground = 70
-    _night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (22, 18, 11), 17)
+    night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (22, 18, 11), 17)
     hills = np.round(np.interp(np.arange(W), [0, 45, 100, 150, 204], [50, 42, 52, 40, 48]))
     art.ramp((art.y - 40) / 32, ["3f2563", "52306f", "6b3d78"], (art.y >= hills[art.x]) & (art.y < ground))
     art.paint(art.y >= ground, "5b4a6e")  # the alleys, then a lawn for each builder
@@ -592,9 +400,9 @@ def build_battle() -> Art:
     _blocks(art, 79, ground, PAGODA, {"R": "c83532", "W": "fff1e0", "Y": "ffc65c"})
     _blocks(art, 148, ground, TORII, {"T": "e0522f"})
     _blocks(art, 109, ground - 45, "R", {"R": "ff8a7a"})  # the block that is being placed
-    _player(art, "vote", 95, ground - 46, "3f7fc4")
-    _player(art, "run", 54, ground + 13, "4f9a5b", "5a3020", left=True)
-    _player(art, "jump", 184, 32, "8a4a9e", left=True)
+    player(art, "vote", 95, ground - 46, "3f7fc4")
+    player(art, "run", 54, ground + 13, "4f9a5b", "5a3020", left=True)
+    player(art, "jump", 184, 32, "8a4a9e", left=True)
     petals(art, 26, 12, 84)
     return art
 
@@ -631,16 +439,16 @@ def dropper() -> Art:
         art.rect(x - 4, y + 1, x + 4, y + 9, "ffb45c")
         art.rect(x - 2, y + 2, x + 2, y + 8, "ffe7a8")
         art.rect(x - 2, y + 10, x + 2, y + 10, "4a2438")
-    _player(art, "fall", 102, 38, "d43a35")
-    _player(art, "fall", 36, 50, "3f7fc4", "5a3020")
-    _player(art, "fall", 164, 88, "4f9a5b")
+    player(art, "fall", 102, 38, "d43a35")
+    player(art, "fall", 36, 50, "3f7fc4", "5a3020")
+    player(art, "fall", 164, 88, "4f9a5b")
     petals(art, 30, 14, 90)
     return art
 
 
 def de_a_coudre() -> Art:
     art = Art(W, H)
-    _night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (30, 20, 12), 21)
+    night(art, ["17123e", "2b1c58", "4b2a70", "7b3f86", "b95c8c", "f2a08f"], (30, 20, 12), 21)
     hills = np.round(np.interp(np.arange(W), [0, 50, 95, 150, 204], [44, 34, 46, 32, 42]))
     art.ramp((art.y - 34) / 40, ["3f2563", "52306f", "6b3d78"], art.y >= hills[art.x])
     art.paint(art.y >= 66, "5b4a6e")
@@ -678,25 +486,29 @@ def de_a_coudre() -> Art:
     art.rect(140, 18, 200, 21, "c98a5a")
     art.rect(140, 18, 200, 18, "ffcf9a")
     art.rect(172, 22, 203, 23, "8d2a30")
-    _player(art, "run", 188, 17, "4f9a5b", "5a3020", left=True)
-    _player(art, "fall", 114, 38, "d43a35")
+    player(art, "run", 188, 17, "4f9a5b", "5a3020", left=True)
+    player(art, "fall", 114, 38, "d43a35")
     x, y = _at(center, 4, 4)
     art.rect(x - 9, y - 1, x + 9, y, "d6f6ff")  # where the player is about to fall
-    _player(art, "vote", 16, 74, "3f7fc4")
+    player(art, "vote", 16, 74, "3f7fc4")
     petals(art, 26, 5, 80)
     return art
 
 
 ARENAS = {
+    "bedwars": bedwars,
+    "rush": rush,
+    "the-towers": towers,
+    "hikabrain": hikabrain,
     "tnt-run": tnt_run,
     "spleef": spleef,
+    "de-a-coudre": de_a_coudre,
     "jump": jump,
+    "dropper": dropper,
     "hide-and-seek": hide_and_seek,
     "murder": murder,
     "loup-garou": loup_garou,
     "build-battle": build_battle,
-    "dropper": dropper,
-    "de-a-coudre": de_a_coudre,
 }
 
 
