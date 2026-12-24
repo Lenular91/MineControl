@@ -33,6 +33,12 @@ cleaning of the map, challenge against the clock), `boutique.py` (the shop) and 
 `ciel.py`. The build stops if one of these maps uses a block that players can place:
 they could break it.
 
+These four games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
+with its own functions, drawn from the same map a little further east. `salles.py` finds
+a room for the size a player picks, and shares out an evening. The characters of the lobby
+and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
+pack, which must stay under 100 KB.
+
 A new icon or item in `hud.py`, or a window of `fenetres.py` that changes, gives a new
 resource pack: push it to `main` before players need it.
 

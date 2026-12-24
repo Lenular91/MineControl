@@ -165,8 +165,9 @@ portal:
 
 </details>
 
-The four PvP games are played 1v1, 2v2 or in larger teams: pick the same colour as your
-friends, or let the draw decide. BedWars takes up to four teams. While you wait for an
+The four PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
+(1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3. Pick the size as you enter: several games
+run at the same time, each in its own room. While you wait for an
 opponent, you can train against the clock. Jump and Dropper can also be played alone,
 and the server keeps your best times.
 

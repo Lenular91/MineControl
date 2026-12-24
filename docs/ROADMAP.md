@@ -375,7 +375,13 @@
   - [x] Boutiques, forges, améliorations et pièges
   - [x] Boussole, page de création et onglet « Soirée » par catégories
   - [x] Parties complètes jouées par des robots sur un vrai serveur, jusqu'à 20 joueurs
-  - [ ] Corriger la hache plus forte que l'épée au BedWars, la fabrication d'objets, les vignes lumineuses éteintes par un clic et le minimum affiché de Hide and Seek
-  - [ ] Afficher « 2 à 20 » joueurs pour les quatre jeux de PvP : seul, ce n'est qu'un entraînement
+  - [x] Corriger la hache plus forte que l'épée au BedWars, la fabrication d'objets, les vignes lumineuses éteintes par un clic et le minimum affiché de Hide and Seek
+  - [x] Afficher « 2 à 20 » joueurs pour les quatre jeux de PvP : seul, ce n'est qu'un entraînement
   - [ ] Valider le combat, les prix et la durée des parties avec de vrais joueurs
+- [ ] **Phase 55 - Tailles d'équipe, salles et personnages** (branche `feat/modes-jcj`) ([ADR 0063](adr/0063-salles-et-tailles.md))
+  - [x] Choix de la taille, du 1v1 au 4v4 (3v3 à Hikabrain), jusqu'à quatre équipes au BedWars
+  - [x] Treize salles pour les quatre jeux, et la soirée répartie entre elles
+  - [x] Personnages dessinés pour le serveur, qui se tournent vers les joueurs
+  - [x] Parties jouées par des robots dans plusieurs salles à la fois
+  - [ ] Regarder les personnages et les fenêtres dans un vrai jeu
 - [ ] Plus tard : Forge avant 1.13

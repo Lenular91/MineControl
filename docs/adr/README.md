@@ -68,3 +68,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0060](0060-build-battle.md) | Build Battle : construire sur un thème, visiter et noter | Implémentée sur la branche `feat/build-battle` |
 | [0061](0061-dropper-de-a-coudre.md) | Dropper et Dé à coudre : chute dans six puits et sauts à tour de rôle dans un bassin | Implémentée sur la branche `feat/dropper-de-a-coudre` |
 | [0062](0062-jeux-pvp.md) | BedWars, Rush, The Towers et Hikabrain : jeux par équipes à l'épée, boussole par catégories | Implémentée sur la branche `feat/jeux-jcj` |
+| [0063](0063-salles-et-tailles.md) | Jeux de PvP : choix de la taille des équipes, plusieurs salles et nouveaux personnages | Implémentée sur la branche `feat/modes-jcj` |

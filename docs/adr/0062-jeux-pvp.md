@@ -98,7 +98,7 @@ prochain point décide.
   prenait de 3 à 10 ms, sur 50 disponibles. Les deux défauts de la boutique viennent de ces essais.
 - Le ressenti du combat, les prix et la durée des parties restent à valider avec de vrais joueurs. Les
   réglages communs sont au début de `tools/minigames/duels.py`.
-- **Défauts connus, à corriger** :
+- **Défauts relevés à la livraison**, corrigés par l'[ADR 0063](0063-salles-et-tailles.md) :
   - sans attente entre deux coups, la hache de BedWars frappe plus fort que les épées ;
   - un joueur peut fabriquer de petits objets dans son inventaire ;
   - un clic droit éteint une vigne lumineuse, et la remise en état ne la rallume pas. Le hub a
