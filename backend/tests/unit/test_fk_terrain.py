@@ -159,3 +159,9 @@ def test_half_generated_chunks_skip_empty_sections(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(fk_anvil._Section, "at", counted)
     assert fk_anvil.surface(chunk) == [(15, "stone")] * 256
     assert reads == 256  # one block per column, not 300
+
+
+def test_cherry_trees_are_pink() -> None:
+    red, green, blue = fk_terrain.colour("cherry_leaves")
+    assert red > blue > green
+    assert fk_terrain.colour("oak_leaves") == (0x34, 0x5F, 0x40)

@@ -83,6 +83,15 @@ class FkScanChoice(BaseModel):
     token: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class FkSpotView(BaseModel):
+    """A place prepared for a lock chest, on the map shipped with MineControl."""
+
+    name: str
+    x: int
+    y: int
+    z: int
+
+
 class FkLockRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     day: int = Field(ge=1, le=99)

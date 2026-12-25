@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FkChestDialog } from "./FkChestDialog";
 import { FkMap } from "./FkMap";
+import { FkSpots } from "./FkSpots";
+import { lockName } from "./fkHanami";
 
 interface Props { server: ServerItem; view: FkView; dirty: boolean; terrain: TerrainQuery }
 interface Lock { day: number; seconds: number; name: string }
@@ -21,13 +23,15 @@ export function FkChests({ server, view, dirty, terrain }: Props) {
   const path = `/api/v1/servers/${server.id}/fk` as const;
   const canSend = server.running && !!view.game_master && !dirty;
   const chests = useFkChests(server);
+  const [name, setName] = useState("CoffreJour2");
   const [opened, setOpened] = useState<string | null>(null);
   const list = chests.data ?? [];
   const current = list.find(chest => chest.key === opened);
   return <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-sm">
     <h3 className="flex items-center gap-2 font-semibold"><PackageOpen size={18} className="text-primary" />Coffres à crocheter</h3>
     {!canSend && <p className="text-xs text-muted-foreground">Enregistrez le maître du jeu dans Équipes et connectez-le au serveur pour envoyer des commandes.</p>}
-    <LockForm path={path} canSend={canSend} />
+    <LockForm path={path} canSend={canSend} name={name} setName={setName} />
+    <FkSpots server={server} world={view.world} chests={list} canSend={canSend} choose={place => { setName(lockName(place)); }} />
     <div className="grid gap-4 @min-[48rem]/fk:grid-cols-2">
       <FkMap world={{ serverId: server.id, running: server.status === "running" }} terrain={terrain} view={view} teams={view.teams} label="Carte des coffres à crocheter" choose={undefined}
         markers={list.map(chest => ({ key: chest.key, x: chest.x, z: chest.z, label: chest.name }))} pick={setOpened} />
@@ -62,8 +66,7 @@ function ChestRow({ server, view, chest, open }: { server: ServerItem; view: FkV
   </li>;
 }
 
-function LockForm({ path, canSend }: { path: `/api/${string}`; canSend: boolean }) {
-  const [name, setName] = useState("CoffreJour2");
+function LockForm({ path, canSend, name, setName }: { path: `/api/${string}`; canSend: boolean; name: string; setName: (name: string) => void }) {
   const [day, setDay] = useState("2");
   const [seconds, setSeconds] = useState("30");
   const send = useMutation({ mutationFn: (body: Lock) => sendJson("POST", `${path}/locks`, body) });

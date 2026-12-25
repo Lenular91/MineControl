@@ -23,7 +23,15 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
-from minecontrol.services import fk_chests, fk_events, fk_maps, fk_preload, fk_terrain, fk_watch
+from minecontrol.services import (
+    fk_chests,
+    fk_events,
+    fk_hanami,
+    fk_maps,
+    fk_preload,
+    fk_terrain,
+    fk_watch,
+)
 from minecontrol.services import fk_commands as fk
 from minecontrol.services.backup_live import _SAVED, ConsoleSaver, save_all, wait_written
 from minecontrol.services.backups import BackupManager, BackupPhase, BackupService
@@ -1126,6 +1134,33 @@ class FallenKingdom:
             if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
                 raise ConflictError("game_master_offline", "Connect the game master first.")
             lifecycle.send_internal(sid, fk.teleport(master, chest.x, chest.y, chest.z))
+
+    def spots(self, sid: str) -> tuple[fk_hanami.Spot, ...]:
+        """The places prepared for lock chests, on the map shipped with MineControl."""
+        with self.database.session() as session:
+            self._game(session, sid)
+        if not fk_hanami.is_world(fk_maps.world_name(self.layout.server_dir(sid))):
+            return ()
+        return fk_hanami.plan().spots
+
+    def spot_tp(self, sid: str, index: int) -> None:
+        """Takes the game master before a prepared place, looking at it."""
+        spots = self.spots(sid)
+        if not 0 <= index < len(spots):
+            raise NotFoundError("fk_spot_missing", "The active map has no such place.")
+        spot = spots[index]
+        with self._lock, self.database.session() as session:
+            game = self._game(session, sid)
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, sid)
+            master = game.game_master
+            if master is None:
+                raise ConflictError("no_game_master", "Choose the game master first.")
+            if master.casefold() not in {p.casefold() for p in self.online(sid) or []}:
+                raise ConflictError("game_master_offline", "Connect the game master first.")
+            feet = (spot.stand_x, spot.stand_y, spot.stand_z)
+            chest = (spot.x + 0.5, spot.y + 0.5, spot.z + 0.5)
+            lifecycle.send_internal(sid, fk.teleport_facing(master, feet, chest))
 
     def send_lock(self, sid: str, day: int, seconds: int, name: str) -> None:
         """Sends the game master the clickable « /fk chests add » link."""

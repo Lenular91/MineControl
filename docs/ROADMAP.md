@@ -399,4 +399,10 @@
   - [x] Installer sur le vrai mini PC, dans un conteneur Proxmox, avec l'UPnP de la box
   - [x] Java des paquets Linux en un clic, si Adoptium est en panne (branche `feat/java-debian`) ([ADR 0066](adr/0066-java-des-paquets-linux.md))
   - [ ] Essayer Tailscale dans le conteneur, et une soirée avec des joueurs venus de l'extérieur
+- [ ] **Phase 58 - Carte Fallen Kingdom Hanami** (branche `feat/carte-fk-hanami`) ([ADR 0067](adr/0067-carte-fk-hanami.md))
+  - [x] Île originale à cinq camps, grottes, mines et 48 emplacements de coffres
+  - [x] La même carte pour Minecraft 1.8.8 et pour 1.20 et plus récent
+  - [x] Montrée en premier dans **Carte**, installée seulement sur demande, bordure et bases déjà placées
+  - [x] Trajets jusqu'aux coffres et lancement d'une partie essayés avec des robots
+  - [ ] Valider l'équilibre et la durée d'une partie avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

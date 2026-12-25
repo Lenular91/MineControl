@@ -8,9 +8,11 @@ export function detectPlan(view: FkView, draft: TeamsDraft, terrain: TerrainQuer
   const count = scan?.sites.length ?? 0;
   const mismatch = capacity != null && count !== capacity;
   const area = view.arena;
-  const saved = Boolean(area && scan?.assigned.length && draft.teams.every((t,i) => {
-    const site = scan.assigned[i];
-    return t.manual && t.x === site?.x && t.z === site.z && t.radius === site.radius && !t.block;
+  // Each team on a detected base of its own: which one is the user's choice.
+  const free = [...(scan?.sites ?? [])];
+  const saved = Boolean(area && scan?.assigned.length && draft.teams.every(t => {
+    const at = free.findIndex(site => t.manual && t.x === site.x && t.z === site.z && t.radius === site.radius && !t.block);
+    return at >= 0 && free.splice(at, 1).length;
   }));
   const canSuggest = Boolean(scan?.assigned.length && !mismatch && !saved && !draft.dirty && !locked);
   const preview = !manual && canSuggest;

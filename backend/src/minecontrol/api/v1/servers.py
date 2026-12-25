@@ -33,6 +33,7 @@ from minecontrol.schemas.servers import (
     ServerUpdateRequest,
     time_to_minute,
 )
+from minecontrol.services import fk_hanami
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.errors import ConflictError, RuleViolationError
@@ -148,6 +149,8 @@ def create_server(
             raise RuleViolationError(
                 "fk_map_version", "Oldschool requires Minecraft 26.3 or later."
             )
+        if fallen_kingdom.map_id == fk_hanami.KEY:
+            fk_hanami.check_version(request.minecraft_version)
         max_players = fallen_kingdom.expected_players + int(bool(fallen_kingdom.host))
     if request.minigames:
         if fallen_kingdom is not None:

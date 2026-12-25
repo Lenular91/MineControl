@@ -72,3 +72,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0064](0064-rush-towers-classiques.md) | Rush et The Towers selon les règles classiques, Shiro, blocs refusés aussitôt | Implémentée sur la branche `feat/jcj-classiques` |
 | [0065](0065-linux.md) | MineControl sur Linux : paquet complet, service systemd, accès par tunnel SSH puis Tailscale | Implémentée sur la branche `feat/linux` |
 | [0066](0066-java-des-paquets-linux.md) | Java des paquets Linux, utilisé sur place quand l'utilisateur le choisit | Implémentée sur la branche `feat/java-debian` |
+| [0067](0067-carte-fk-hanami.md) | Hanami, les cinq jardins : une carte Fallen Kingdom à cinq camps livrée avec MineControl, en 1.8 et en version récente | Implémentée sur la branche `feat/carte-fk-hanami` |

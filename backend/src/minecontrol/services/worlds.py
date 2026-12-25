@@ -25,14 +25,14 @@ from minecontrol.db.models import (
     ServerSoftware,
     WorldPregen,
 )
-from minecontrol.services import fk_catalog
+from minecontrol.services import fk_catalog, fk_hanami
 from minecontrol.services.backup_archive import EXCLUDED_TOP, check_free_space
 from minecontrol.services.backups import BackupManager
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
 from minecontrol.services.file_browser import is_link, locate
 from minecontrol.services.file_manager import PROTECTED_FILES, UPLOADS_DIR, FileManager
-from minecontrol.services.fk_maps import MAP_CAPACITY, switch_world
+from minecontrol.services.fk_maps import MAP_CAPACITY, inherit, prepare_hanami, switch_world
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.map_export import TERRAIN
 from minecontrol.services.minigames import DATAPACK
@@ -379,7 +379,7 @@ class Worlds:
             if reset and (confirm or "").strip().casefold() != server.name.casefold():
                 raise RuleViolationError("confirmation_mismatch", "Confirm the server name.")
             if not reset:
-                if key not in (*fk_catalog.FILES, "oldschool"):
+                if key not in (*fk_catalog.FILES, "oldschool", fk_hanami.KEY):
                     raise RuleViolationError("fk_map_download", "Unknown source.")
                 if MAP_CAPACITY[key] < max(game.target_teams or 2, len(game.teams)):
                     raise ConflictError("fk_capacity", "Too few bases.")
@@ -387,14 +387,23 @@ class Worlds:
                     int(v) for v in re.findall(r"\d+", server.minecraft_version)[:2]
                 ) < (26, 3):
                     raise ConflictError("fk_map_version", "Minecraft 26.3 required.")
-            name = "FK_" + ("reset" if reset else key) + "_" + uuid.uuid4().hex[:8]
+                if key == fk_hanami.KEY:
+                    fk_hanami.check_version(server.minecraft_version)
+            shipped = key == fk_hanami.KEY
+            prefix = "FK_reset_" if reset else f"FK_{key}_"
+            if shipped or (reset and fk_hanami.is_world(expected)):
+                prefix = fk_hanami.PREFIX  # tells which map it is
+            name = prefix + uuid.uuid4().hex[:8]
             _available(directory, name)
             with tempfile.TemporaryDirectory(
                 dir=self.uploads(), ignore_cleanup_errors=True
             ) as temp:
                 staging = Path(temp) / "stage"
                 staging.mkdir()
-                if reset:
+                if shipped:
+                    check_free_space(staging, fk_hanami.SIZE)
+                    fk_hanami.build(server.minecraft_version, staging / "main")
+                elif reset:
                     token = game.originals.get(expected.casefold(), "")
                     source = self._original(sid, token)
                     if not source.is_file():
@@ -402,8 +411,13 @@ class Worlds:
                 else:
                     source = Path(temp) / "map.zip"
                     fk_catalog.download(key, source)
-                unpack_world(source, staging, paper=True)
+                if not shipped:
+                    unpack_world(source, staging, paper=True)
                 _roots(staging, "main", paper=True)
+                if shipped:
+                    prepare_hanami(game, name)
+                elif reset:
+                    inherit(game, expected, name)
                 prepare_world_switch(
                     self.files.servers.session, server, directory, name, allow_new=True
                 )
@@ -412,10 +426,13 @@ class Worlds:
                 else:
                     self._remember(server, name, staging)
                 game.arenas = {k: v for k, v in game.arenas.items() if k}
-                if not reset:
+                if not reset and not shipped:
                     game.arenas = {**game.arenas, "": {"request": key}}
                 _publish(staging, directory, name)
-                update_properties(directory, {"level-name": name})
+                changes = {"level-name": name}
+                if shipped:  # the arrival is part of the ground the teams fight for
+                    changes["spawn-protection"] = "0"
+                update_properties(directory, changes)
                 self._record(server, "world.selected", f"Nouvelle copie FK « {name} »")
             return name
 

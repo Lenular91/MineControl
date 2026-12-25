@@ -9,6 +9,7 @@ through its console commands; its files are never written.
 """
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Literal
@@ -46,6 +47,7 @@ COLORS = frozenset(
     }
 )
 
+_EYES = 1.62  # height of the eyes of a player
 DEFAULT_TEAMS: list[tuple[str, str]] = [
     ("Rouge", "rouge"),
     ("Bleu", "bleu"),
@@ -296,6 +298,17 @@ def join_player(master: str, target: str) -> str:
 def teleport(player: str, x: int, y: int, z: int) -> str:
     """Puts ``player`` on top of the block at x y z."""
     return f"minecraft:tp {valid_player(player)} {x + 0.5} {y + 1} {z + 0.5}"
+
+
+def teleport_facing(
+    player: str, feet: tuple[float, float, float], target: tuple[float, float, float]
+) -> str:
+    """Puts ``player`` at ``feet``, with their eyes on ``target``."""
+    x, y, z = feet
+    left, down, ahead = x - target[0], y + _EYES - target[1], target[2] - z
+    yaw = math.degrees(math.atan2(left, ahead))
+    pitch = math.degrees(math.atan2(down, math.hypot(left, ahead)))
+    return f"minecraft:tp {valid_player(player)} {x} {y} {z} {yaw:.1f} {pitch:.1f}"
 
 
 def spread(player: str, x: int, z: int, version: str) -> list[str]:

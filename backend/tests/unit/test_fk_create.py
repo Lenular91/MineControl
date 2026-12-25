@@ -256,6 +256,9 @@ def test_fk_create_with_map_and_roster(client: TestClient, setup: Setup, fk: Mod
         assert _fk(client, fallen_kingdom={**plan, **change}).status_code == 422
     older = {**plan, "groups": [["Alice"], ["Bob"]], "map_id": "oldschool", "combat": "legacy"}
     assert _code(_fk(client, minecraft_version="1.8.8", fallen_kingdom=older)) == "fk_map_version"
+    ours = {**older, "map_id": "hanami", "combat": "modern"}
+    refused = _fk(client, minecraft_version="1.16.5", fallen_kingdom=ours)
+    assert _code(refused) == "fk_hanami_version"
     result = _fk(client, fallen_kingdom=plan, pregen=True)
     assert result.status_code == 201, result.text
     data = result.json()

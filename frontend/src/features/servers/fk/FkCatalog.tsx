@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { isActive } from "../backups/backupLabels";
 import { JobStatus } from "../backups/BackupParts";
-import { maps, supportsOldschool } from "../create/fkFormat";
+import { authorMaps, hanami, supportsOldschool } from "../create/fkFormat";
 import { fkBorderSide } from "../create/form";
+import { FkHanamiCard } from "./FkHanamiCard";
 
 interface Props { server: ServerItem; view: FkView; dirty: boolean; underway: boolean }
 
@@ -22,7 +23,7 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
   const n = Number(size);
   const valid = Number.isInteger(n) && n >= 2 && n <= 40 && Number.isInteger(count) && count >= 2 && count <= Math.min(n, 10);
   const changed = n !== view.expected_players || count !== view.target_teams;
-  const options = maps.filter(map => map.bases >= count &&
+  const options = authorMaps.filter(map => map.bases >= count &&
     (map.id !== "oldschool" || (supportsOldschool(server.minecraft_version) && n === 6)));
   const cache = useQueryClient();
   const backups = useServerBackups(server.id);
@@ -64,9 +65,13 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
       {valid && <>
         <div className="border-t pt-3">
           <h4 className="text-sm font-medium">Cartes pour {count} équipes</h4>
-          <p className="text-xs text-muted-foreground">D’après les bases disponibles. Vérifiez la version et la taille sur la fiche de l’auteur.
+          <p className="text-xs text-muted-foreground">D’après les bases disponibles. Rien ne s’installe sans votre clic.
             {changed ? " Validez le format pour installer." : !stopped ? " Arrêtez le serveur pour installer." : " L’installation active un nouveau monde et conserve le précédent."}</p>
         </div>
+        {hanami.bases >= count && <FkHanamiCard version={server.minecraft_version} teams={count}
+          disabled={blocked || changed || view.teams.length > hanami.bases} installing={install.isPending && install.variables === hanami.id}
+          install={() => { install.mutate(hanami.id); }} />}
+        {options.length > 0 && <p className="text-xs text-muted-foreground">Autres cartes, à télécharger chez leurs auteurs. Vérifiez la version et la taille sur leur fiche.</p>}
         <div className="grid gap-2 @min-[38rem]/fk:grid-cols-2 @min-[60rem]/fk:grid-cols-3">
           {options.map(map => <article key={map.id} className="flex flex-col gap-2 rounded-lg border bg-muted/15 p-3 text-sm">
             <div><p className="text-xs font-medium text-primary">{map.bases} bases · {map.bases === count ? "Format exact" : `${String(map.bases-count)} en réserve`}</p>

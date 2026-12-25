@@ -77,6 +77,9 @@ interface Team {
 }
 
 interface State {
+  world?: string;
+  version?: string;
+  spots?: { name: string; x: number; y: number; z: number }[];
   target?: number;
   installed?: boolean;
   automatic?: boolean;
@@ -128,7 +131,7 @@ function view(state: State) {
     target_teams: state.target ?? null, original: null,
     arena: state.arena ?? null, capacities: {}, requested_map: state.requested ?? "",
     automatic: state.automatic ?? false,
-    world: "world",
+    world: state.world ?? "world",
     tour: state.visiting ? { team: "Rouge", number: 1, total: 2, state: "visiting" } : null,
     plans: [{ world: "arena", teams: 2, players: 10 }],
     combat: "modern_old_combat",
@@ -165,7 +168,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     refuse: {},
   };
   await page.route("**/api/v1/servers", (route) =>
-    route.fulfill({ json: { items: [server(state.running)], total: 1, running: state.running ? 1 : 0 } }),
+    route.fulfill({ json: { items: [{ ...server(state.running), minecraft_version: state.version ?? "26.3" }], total: 1, running: state.running ? 1 : 0 } }),
   );
   await page.route(`**/api/v1/servers/${ID}/**`, (route) => {
     const request = route.request();
@@ -228,6 +231,10 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       state.requests.push({ method: request.method(), path, body: request.postDataJSON() });
       return route.fulfill({ status: 204 });
     }
+    if (path === "worlds/fk-install") {
+      state.requests.push({ method: request.method(), path, body: request.postDataJSON() });
+      return route.fulfill({ status: 201, json: { name: "FK_hanami_0011aabb" } });
+    }
     if (!path.startsWith("fk")) {
       return route.fulfill({ status: 503, json: { error: { code: "x", message: "x", details: [] } } });
     }
@@ -255,6 +262,7 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     }
     if (path === "fk/join") return route.fulfill({ status: 204 });
     if (path === "fk/world/save") return route.fulfill({ status: 204 });
+    if (path === "fk/spots") return route.fulfill({ json: state.spots ?? [] });
     if (path === "fk/chests") return route.fulfill({ json: state.chests ?? [] });
     if (path.endsWith("/open")) return route.fulfill({ json: chestContent() });
     if (path.endsWith("/tp")) return route.fulfill({ status: 204 });
@@ -692,6 +700,32 @@ test("FK offers the matching map, then asks before switching", async ({ page }) 
   await expect(page.getByLabel("Carte au format ZIP")).toBeAttached();
 });
 
+test("the map of MineControl comes first and waits for a click", async ({ page }) => {
+  const state=await mockBackend(page,{running:false});
+  state.target=5; state.teams=[];
+  await open(page);
+  await page.getByRole("button",{ name:"Carte",exact:true }).click();
+  const card=page.getByRole("article",{name:"Hanami, les cinq jardins"});
+  await expect(card).toContainText("5 bases");
+  await expect(card.getByRole("img")).toHaveJSProperty("naturalWidth",760);
+  await expect(page.getByRole("article").filter({hasText:"bases"}).first()).toHaveAccessibleName("Hanami, les cinq jardins");
+  // the maps of the other authors stay on offer
+  await expect(page.getByRole("button",{name:"Installer GFight Invitational"})).toBeEnabled();
+  expect(state.requests.some(r => r.path==="worlds/fk-install")).toBe(false);
+  await card.getByRole("button",{name:"Installer Hanami, les cinq jardins"}).click();
+  await expect.poll(() => last(state,"worlds/fk-install")).toEqual({source:"hanami",expected:"world",confirm:null});
+});
+
+test("the map of MineControl says which versions it is made for", async ({ page }) => {
+  const state=await mockBackend(page,{running:false});
+  state.target=5; state.version="1.16.5";
+  await open(page);
+  await page.getByRole("button",{ name:"Carte",exact:true }).click();
+  const card=page.getByRole("article",{name:"Hanami, les cinq jardins"});
+  await expect(card).toContainText("Ce serveur est en 1.16.5");
+  await expect(card.getByRole("button")).toHaveCount(0);
+});
+
 test("game master links and the seven sections fit on a narrow phone", async ({ page }) => {
   await page.setViewportSize({width:320,height:740});
   await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
@@ -1004,6 +1038,23 @@ test("lock chests: listed, opened like in game, filled from the picker and visit
     .toEqual({item:"golden_apple",amount:3,protected:false});
   await dialog.getByRole("button",{name:"Se téléporter"}).click();
   await expect.poll(() => state.requests.some(r => r.path==="fk/chests/0-134-45/tp")).toBe(true);
+});
+
+test("the places prepared for lock chests: go there, then name the chest", async ({page}) => {
+  const state=await mockBackend(page);
+  state.teams=fullTeams(); state.master="Maitre"; state.world="FK_hanami_0011aabb";
+  state.chests=[CHEST];
+  state.spots=[{name:"Crypte des racines",x:5,y:18,z:9},{name:"Île de lave (Momiji)",x:CHEST.x,y:CHEST.y,z:CHEST.z}];
+  await open(page);
+  await page.getByRole("button",{name:"Événements",exact:true}).click();
+  await page.getByText("2 emplacements prévus sur cette carte").click();
+  const places=page.getByRole("list",{name:"Emplacements prévus"}).getByRole("listitem");
+  await expect(places.first()).not.toContainText("Déclaré");
+  await expect(places.last()).toContainText("Déclaré");
+  await page.getByRole("button",{name:"Se téléporter : Crypte des racines"}).click();
+  await expect.poll(() => state.requests.some(r => r.path==="fk/spots/0/tp")).toBe(true);
+  await page.getByRole("button",{name:"Utiliser le nom : Crypte des racines"}).click();
+  await expect(page.getByLabel("Nom du coffre")).toHaveValue("CrypteDesRacines");
 });
 
 test("a partial write keeps the draft visible and asks for a real reread", async ({page}) => {
