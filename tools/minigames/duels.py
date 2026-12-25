@@ -59,6 +59,19 @@ MARKS = {
 }
 MARK = ",".join(f"{k}={v}" for k, v in MARKS.items())
 MARK_NBT = "{" + ",".join(f'"minecraft:{k}":{v}' for k, v in MARKS.items()) + "}"  # for an item on the ground
+# The blow of before 1.9, in every duel. PUSH: today a second push halves the first one, so 0.4 + 0.5 while running
+# became 0.4 / 2 + 0.5; this gives the 0.2 back, and changes nothing to a blow given standing. LIFTS: who was hit in
+# the air went up again, at 0.4 plus half of their speed when falling and never more than 0.4; today they keep their
+# speed. So for each upward speed in blocks a second (at least, less than), what is missing.
+PUSH = 0.4
+LIFTS = ((None, -4.5, 0.6), (-4.5, -1.5, 0.48), (-1.5, 1.5, 0.4), (1.5, 5, 0.24))
+WEAK = 0.905  # what is left of such a small blast at the height of the feet
+# Bodies were 0.1 block larger; a little more makes up for the half second during which the game ignores every click
+# after a miss.
+MARGIN = 0.2
+AIM = f"attack_range={{max_reach:3f,hitbox_margin:{MARGIN}f}}"
+# Worn in the slot of a horse's armour, that players do not see; the game only lets there what says it belongs there.
+LIFTED = 'stick[equippable={slot:"body"},enchantments={"minijeux:recul":1}]'
 REACH = 7  # blocks around a zone where somebody who places a block may have placed it there
 CREDIT = 200  # ticks during which a hit still counts for the fall that follows
 MEMORY = 100  # ticks during which the game remembers who hit somebody
@@ -82,6 +95,8 @@ def item(kind, name="", col="white", lore=(), more="", mark=MARK):
         )
     if more:
         parts.append(more)
+    if kind.endswith(("_sword", "_axe")):
+        parts.append(AIM)
     return f"{kind}[{','.join(parts)}]" if parts else kind
 
 
@@ -169,6 +184,62 @@ def shared(kit, maps):
     # no sweeping edge: without a pause between two blows, every one of them would hit all the neighbours
     kit.data("../minecraft/tags/item/swords.json", {"replace": True, "values": []})
     cost = {"base": 1, "per_level_above_first": 1}
+    bounds = lambda low, high: {k: v for k, v in (("min", low), ("max", high)) if v is not None}
+    kit.data(
+        "enchantment/recul.json",  # worn by everybody: works whatever the weapon
+        {
+            "description": {"text": "Recul"},
+            "supported_items": "minecraft:stick",
+            "weight": 1,
+            "max_level": 1,
+            "min_cost": cost,
+            "max_cost": cost,
+            "anvil_cost": 1,
+            "slots": ["body"],
+            "effects": {
+                "minecraft:post_attack": [
+                    {
+                        "enchanted": "victim",
+                        "affected": "victim",
+                        "requirements": {
+                            "condition": "minecraft:all_of",
+                            "terms": [
+                                {
+                                    "condition": "minecraft:damage_source_properties",
+                                    "predicate": {
+                                        "is_direct": True,
+                                        "source_entity": {"type": "minecraft:player"},
+                                    },
+                                },
+                                {
+                                    "condition": "minecraft:entity_properties",
+                                    "entity": "this",
+                                    "predicate": {
+                                        "flags": {"is_on_ground": False},
+                                        "movement": {"y": bounds(low, high)},
+                                    },
+                                },
+                            ],
+                        },
+                        # a player cannot be moved otherwise: a silent blast at their feet, too small for anybody else
+                        "effect": {
+                            "type": "minecraft:explode",
+                            "attribute_to_user": False,
+                            "offset": [0.0, 0.05, 0.0],
+                            "radius": 0.3,
+                            "block_interaction": "none",
+                            "knockback_multiplier": round(lift / WEAK, 3),
+                            "small_particle": {"type": "minecraft:cherry_leaves"},
+                            "large_particle": {"type": "minecraft:cherry_leaves"},
+                            "block_particles": [],
+                            "sound": "minecraft:intentionally_empty",
+                        },
+                    }
+                    for low, high, lift in LIFTS
+                ],
+            },
+        },
+    )
     for name, radius, push, kept in (
         ("tnt", 4.0, 1.0, "carte"),
         ("tnt_brise", 4.0, 1.0, "carte_sans_lits"),
@@ -798,6 +869,7 @@ class Duel:
             *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("par", "quand", "neuf")],
             *self.each(lambda t: f"execute if score @s mj_eq matches {t.n} run team join mj_{t.key} @s"),
             "attribute @s attack_speed base set 1024",  # every blow at full strength, as before 1.9
+            f"attribute @s attack_knockback base set {PUSH}",
             "title @s times 5 60 10",
             call("revient"),
         )
@@ -1033,6 +1105,7 @@ class Duel:
             "scoreboard players set @s mj_pv_quand 0",
             *self.home(),
             call("dote"),
+            f"item replace entity @s armor.body with {LIFTED}",
             "execute at @s run playsound entity.illusioner.mirror_move master @s ~ ~ ~ 0.5 1.4",
         )
         x1, _, z1, x2, _, z2 = self.g["area"]
@@ -1213,6 +1286,8 @@ class Duel:
             ],
             "tag @s remove mj_pv",
             "attribute @s attack_speed base reset",
+            "attribute @s attack_knockback base reset",
+            "item replace entity @s armor.body with air",
             call("rend"),
             "scoreboard players set @s mj_eq 0",
             *self.each(lambda t: f"execute if entity @s[team=mj_{t.key}] run team leave @s"),

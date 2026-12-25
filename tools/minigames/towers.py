@@ -9,7 +9,7 @@ the rest at home. A death takes everything but a leather tunic and some glass.
 import bassins
 from bassins import dives
 from boutique import bow
-from duels import DIM, MARK, TEAMS, Points, item, score_pills, tunic
+from duels import DIM, MARGIN, MARK, TEAMS, Points, item, score_pills, tunic
 from metal import rare, signs, spoils
 
 GOAL = 10
@@ -74,7 +74,12 @@ def recipes():
     for metal, ingot in METALS.items():
         for kind, shape in SHAPES.items():
             key = {"X": ingot} | ({"#": "stick"} if any("#" in line for line in shape) else {})
-            out[f"{metal}_{kind}"] = recipe(shape, key, f"{metal}_{kind}", marks)
+            aim = (
+                {"minecraft:attack_range": {"max_reach": 3.0, "hitbox_margin": MARGIN}}
+                if kind == "sword"
+                else {}
+            )
+            out[f"{metal}_{kind}"] = recipe(shape, key, f"{metal}_{kind}", marks | aim)
     out["golden_apple"] = recipe(
         ("###", "#X#", "###"), {"#": "gold_ingot", "X": "apple"}, "golden_apple", same
     )

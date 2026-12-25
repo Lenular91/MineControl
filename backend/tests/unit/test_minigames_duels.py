@@ -75,18 +75,28 @@ def test_blows_need_no_pause_in_a_duel_and_nowhere_else() -> None:
         assert f"function minijeux:{duel}/oublie" in _function(f"{duel}/sort")
 
 
-def test_the_sword_of_hikabrain_pushes_as_before() -> None:
+def test_blows_push_as_before_in_every_duel() -> None:
     """Before 1.9 a blow while running pushed harder, and lifted who was already in the air."""
-    [sword] = re.findall(r"iron_sword\[.*", _function("hikabrain/dote"))
-    assert '"minijeux:recul":1' in sword
-    effects = json.loads(_data_pack()["enchantment/recul.json"])["effects"]
-    [push] = effects["minecraft:knockback"]
-    # today: half of the 0.4 of the blow, then 0.5 for the run and half of ours; before: 0.4 + 0.5
-    assert 0.4 / 2 + 0.5 + push["effect"]["value"] / 2 == pytest.approx(0.9)
-    lifts = effects["minecraft:post_attack"]
+    for duel in HALLS:
+        found = re.search(r"attack_knockback base set ([\d.]+)", _function(f"{duel}/rejoue"))
+        # today: half of the 0.4 of the blow, 0.5 for the run, half of ours; before: 0.4 + 0.5
+        assert found and 0.4 / 2 + 0.5 + float(found[1]) / 2 == pytest.approx(0.9)
+        lines = _function(f"{duel}/revient").splitlines()
+        worn = next(k for k, line in enumerate(lines) if '"minijeux:recul":1' in line)
+        # refused by the game without the first of these two
+        assert 'armor.body with stick[equippable={slot:"body"},' in lines[worn]
+        assert worn > next(k for k, line in enumerate(lines) if "/dote" in line)  # it clears all
+        gone = _function(f"{duel}/oublie")
+        assert "attribute @s attack_knockback base reset" in gone
+        assert "item replace entity @s armor.body with air" in gone
+    lift_all = json.loads(_data_pack()["enchantment/recul.json"])
+    assert lift_all["slots"] == ["body"]
+    lifts = lift_all["effects"]["minecraft:post_attack"]
     for lift in lifts:
-        assert (lift["enchanted"], lift["affected"]) == ("attacker", "victim")
-        assert lift["requirements"]["predicate"]["flags"] == {"is_on_ground": False}
+        assert (lift["enchanted"], lift["affected"]) == ("victim", "victim")
+        blow, air = lift["requirements"]["terms"]
+        assert blow["predicate"]["is_direct"] is True  # neither an arrow nor a blast
+        assert air["predicate"]["flags"] == {"is_on_ground": False}
         assert "damage_type" not in lift["effect"] and lift["effect"]["block_interaction"] == "none"
         # nobody else is lifted: the one who strikes is further than this
         assert 2 * lift["effect"]["radius"] < 1
@@ -94,21 +104,34 @@ def test_the_sword_of_hikabrain_pushes_as_before() -> None:
         speed = 0.42
         for _ in range(tick):
             speed = (speed - 0.08) * 0.98
-        found = [
+        pushes = [
             lift["effect"]["knockback_multiplier"] * 0.905
             for lift in lifts
-            for y in [lift["requirements"]["predicate"]["movement"]["y"]]
+            for y in [lift["requirements"]["terms"][1]["predicate"]["movement"]["y"]]
             if y.get("min", -99) <= speed * 20 < y.get("max", 99)
         ]
-        assert len(found) <= 1
-        assert speed + sum(found) == pytest.approx(min(0.4, 0.4 + speed / 2), abs=0.1)
+        assert len(pushes) <= 1
+        assert speed + sum(pushes) == pytest.approx(min(0.4, 0.4 + speed / 2), abs=0.1)
 
 
 def test_a_blow_that_nearly_misses_still_counts() -> None:
     """The game ignores the clicks of the half second that follows a miss."""
-    [sword] = re.findall(r"iron_sword\[.*", _function("hikabrain/dote"))
-    found = re.search(r"attack_range=\{max_reach:3f,hitbox_margin:([\d.]+)f\}", sword)
-    assert found and 0.1 <= float(found[1]) <= 0.3
+    pack = _data_pack()
+    weapons = [
+        weapon
+        for path, text in pack.items()
+        if path.startswith(tuple(f"function/{duel}/" for duel in HALLS))
+        for weapon in re.findall(r"(?:with|@s) (?:minecraft:)?\w+_(?:sword|axe)\[.*", text)
+    ]
+    assert len(weapons) > 20
+    for weapon in weapons:
+        found = re.search(r"attack_range=\{max_reach:3f,hitbox_margin:([\d.]+)f\}", weapon)
+        assert found and 0.1 <= float(found[1]) <= 0.3, weapon
+    for metal in ("iron", "diamond"):  # those one makes
+        with zipfile.ZipFile(minigames.BUNDLE) as archive:
+            [path] = [n for n in archive.namelist() if n.endswith(f"/recipe/{metal}_sword.json")]
+            made = json.loads(archive.read(path))["result"]["components"]
+        assert made["minecraft:attack_range"] == {"max_reach": 3.0, "hitbox_margin": 0.2}
 
 
 def test_a_sword_only_hits_the_one_in_front() -> None:
@@ -517,6 +540,23 @@ def test_nobody_can_harm_the_map(duel: str) -> None:
         used -= bridge
     assert used & placed == set()
     assert used - kept == set()  # what an explosion spares
+
+
+def test_nobody_passes_under_the_bridge_of_hikabrain() -> None:
+    """As on the maps of old: a full wall, down to where one is lost."""
+    drawn = list(_drawn("hikabrain"))
+    for (x1, y1, z1, x2, y2, z2), block in drawn:  # and nothing to land on beside it
+        if block != "air" and y1 < 99 and x1 <= 14 and x2 >= -14 and z1 <= 6 and z2 >= -6:
+            assert z1 == z2 == 0, (x1, y1, z1, x2, y2, z2, block)
+    solid = {
+        (x, y): _name(block)
+        for (x1, y1, z1, x2, y2, z2), block in drawn
+        if z1 <= 0 <= z2 and _solid(block)
+        for x in range(max(x1, -21), min(x2, 21) + 1)
+        for y in range(max(y1, 88), min(y2, 99) + 1)
+    }
+    assert [(x, y) for x in range(-21, 22) for y in range(88, 100) if (x, y) not in solid] == []
+    assert {solid[x, y] for x in range(-14, 15) for y in range(88, 99)} == {"sandstone"}
 
 
 def test_the_bridge_of_hikabrain_is_a_single_straight_line() -> None:

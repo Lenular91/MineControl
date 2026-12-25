@@ -8,7 +8,7 @@ import json
 from types import SimpleNamespace
 
 import fenetres
-from duels import GREY, RED, TEAMS, horn, item
+from duels import AIM, GREY, RED, TEAMS, horn, item
 
 COINS = {
     key: SimpleNamespace(key=key, item=thing, name=name, many=many, hexa=hexa)
@@ -289,7 +289,7 @@ class Shop:
             )  # fmt: skip
         self.good(
             (2, 4), "STICK", "Bâton repousseur", *stick,
-            give(item("stick", "Bâton repousseur", "#ffd65c", more='enchantments={"minecraft:knockback":1}')),
+            give(item("stick", "Bâton repousseur", "#ffd65c", more='enchantments={"minecraft:knockback":1},'+AIM)),
             lore=["Pour jeter les autres dans le vide"], glow=True,
         )  # fmt: skip
         names = (("CHAINMAIL_BOOTS", "de mailles"), ("IRON_BOOTS", "de fer"), ("DIAMOND_BOOTS", "de diamant"))

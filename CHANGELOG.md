@@ -254,10 +254,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Minigames, Spleef: every right click throws a snowball, without a pause between two.
 - Minigames, The Towers: no bridge joins the bases and the pagodas any more. Players build
   theirs, and come back with 32 blocks of glass instead of 15.
-- Minigames, Hikabrain: a wall closes each side of the way. The sword pushes back as hard as
-  in Minecraft 1.8, lifts a player hit in the air, and forgives a click that nearly misses.
+- Minigames, Hikabrain: a wall closes each side of the way, and the bridge is now a full wall of
+  sandstone down to the void: nobody passes under it.
+- Minigames, in the five team games: blows push back as hard as in Minecraft 1.8 and lift a
+  player hit in the air; swords and axes forgive a click that nearly misses.
 - Minigames: the player list (Tab) tells who is in the lobby, waiting for a game, playing
-  or watching. Existing servers get these five changes with « Mettre à jour » once stopped;
+  or watching. Existing servers get all these changes with « Mettre à jour » once stopped;
   the texture pack does not change.
 - A server with a long welcome message (more than 150 characters, colours included) can be
   exported again.

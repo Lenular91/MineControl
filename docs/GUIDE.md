@@ -611,8 +611,10 @@ Si vous êtes seul, ou tous dans la même équipe, c'est un entraînement contre
 Le serveur garde vos meilleurs temps, seul et en coop. Quand un autre joueur arrive,
 vous avez 10 secondes pour choisir vos équipes.
 
-L'épée frappe sans temps de recharge, comme dans les anciennes versions. Le reste du
-combat est celui de Minecraft aujourd'hui. Vous cassez les blocs posés par les
+L'épée frappe sans temps de recharge et repousse aussi fort qu'en 1.8 : un joueur touché
+en l'air est soulevé, et un clic qui passe juste à côté du corps compte. Une victime ne
+prend qu'un coup par demi-seconde, comme en 1.8. Le reste du combat est celui de
+Minecraft aujourd'hui. Vous cassez les blocs posés par les
 joueurs et les lits adverses, jamais la carte. Gardez un objet en main pour casser
 un bloc : la main vide ne casse rien. À BedWars, à Rush et à Shiro, un clic droit sur
 un marchand de votre base ouvre sa boutique.
@@ -652,9 +654,9 @@ le fer et le lapis sur les côtés, l'expérience, l'or et les diamants au centr
 vous prend tout, sauf une tenue en cuir et 32 blocs de verre. Après 25 minutes, l'équipe
 en tête gagne ; à égalité, le prochain plongeon décide. Défi : trois plongeons.
 
-**Hikabrain** se joue sur un pont droit, large d'un seul bloc, entre deux lits
-et deux longs murs. L'épée repousse aussi fort qu'en 1.8. Touchez le lit d'en
-face pour marquer un point. Tout le monde repart alors de son camp et le pont
+**Hikabrain** se joue sur un mur de grès plein, large d'un seul bloc, entre deux lits.
+Il descend jusqu'au vide : on ne passe pas dessous, mais on peut le creuser. Touchez le lit d'en
+face pour marquer un point. Tout le monde repart alors de son camp et le mur
 est refait. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
 gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.
 
