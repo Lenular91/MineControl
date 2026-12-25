@@ -18,6 +18,7 @@ from minecontrol.schemas.fallen_kingdom import (
     FkRulesUpdate,
     FkScanChoice,
     FkSplitRequest,
+    FkSpotView,
     FkStepView,
     FkTeamsUpdate,
     FkToolRequest,
@@ -321,6 +322,19 @@ def fk_save_chest(
 @router.post("/servers/{server_id}/fk/chests/{key}/tp", status_code=204, responses=_NOT_FOUND)
 def fk_chest_tp(server_id: ServerId, key: ChestKey, service: FkDep) -> None:
     service.chest_tp(server_id, key)
+
+
+@router.get("/servers/{server_id}/fk/spots", responses=_NOT_FOUND)
+def fk_spots(server_id: ServerId, service: FkDep) -> list[FkSpotView]:
+    """Places prepared for lock chests; none unless the active map is the shipped one."""
+    return [FkSpotView(name=s.name, x=s.x, y=s.y, z=s.z) for s in service.spots(server_id)]
+
+
+@router.post("/servers/{server_id}/fk/spots/{index}/tp", status_code=204, responses=_NOT_FOUND)
+def fk_spot_tp(
+    server_id: ServerId, index: Annotated[int, Path(ge=0, le=999)], service: FkDep
+) -> None:
+    service.spot_tp(server_id, index)
 
 
 def get_fk_items(request: Request) -> Catalog:

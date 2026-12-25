@@ -236,6 +236,20 @@ export function useFkSaveWorld(serverId: string) {
   return useMutation({ mutationFn: () => sendJson("POST", fkPath(serverId, "/world/save")) });
 }
 
+/** Places prepared for lock chests; only the shipped map has some. */
+export function useFkSpots(serverId: string, world: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["fk-spots", serverId, world],
+    queryFn: ({ signal }) => getJson<components["schemas"]["FkSpotView"][]>(fkPath(serverId, "/spots"), signal),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+export function useFkSpotTp(serverId: string) {
+  return useMutation({ mutationFn: (index: number) => sendJson("POST", fkPath(serverId, `/spots/${String(index)}/tp`)) });
+}
+
 export function useFkChestTp(serverId: string, key: string) {
   return useMutation({ mutationFn: () => sendJson("POST", fkPath(serverId, `/chests/${key}/tp`)) });
 }

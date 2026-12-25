@@ -57,6 +57,8 @@ _PALETTE = {
     "cyan_terracotta": "565c69",
     "light_blue_terracotta": "7c7898",
     "wheat": "c7ab47",
+    "cherry_leaves": "f0a8c4",
+    "pink_petals": "e9a3c0",
     "sugar_cane": "96c66d",
     "cactus": "4a8435",
     "gold_block": "ffcd4e",

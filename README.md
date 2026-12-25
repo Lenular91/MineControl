@@ -61,7 +61,7 @@ ports.
 | **Sauvegardes** | Manuelles ou programmées, même serveur lancé ; restauration vérifiée. |
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
-| **Fallen Kingdom** | Répartissez les joueurs en équipes, importez une carte, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
+| **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez les confirmations du plugin et rejouez sur la même carte. |
 | **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatorze jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |

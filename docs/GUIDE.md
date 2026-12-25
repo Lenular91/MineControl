@@ -274,8 +274,28 @@ le nombre d’équipes (2 à 10), puis cliquez sur **Valider le format**.
 Le maître du jeu bénéficie d’une place supplémentaire une fois enregistré.
 La carte générée par défaut mesure 1 300 blocs de côté à dix joueurs.
 
-Les suggestions classent les cartes par nombre de bases. Les formats
-exacts passent en premier. S’il y a plus de bases que d’équipes, choisissez
+#### La carte de MineControl
+
+**Hanami, les cinq jardins** est affichée en premier, de 2 à 5 équipes. Rien
+ne s’installe sans votre clic sur **Installer cette carte**, serveur arrêté.
+Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
+
+- Cinq camps de rayon 18, un par pétale de l’île. Chaque équipe reçoit celui
+  de sa couleur : bleu au nord, rouge, vert, jaune et violet dans le sens des
+  aiguilles d’une montre. Vous pouvez échanger deux bases dans **Bases**.
+- La bordure (1 000 blocs) et les bases sont déjà réglées. Il reste à les
+  poser en jeu avec **Parcourir les bases**, comme sur toute carte.
+- Chaque jardin a son gouffre et sa mine, avec des rampes, des escaliers et
+  des puits pour descendre et remonter. Les portails du Nether et de l’End
+  sont sous le grand arbre, au centre.
+- 48 coffres vides attendent d’être déclarés. Leur liste est dans
+  **Événements**.
+- Avec Minecraft 26.1 ou plus récent, le premier démarrage attend 30 secondes
+  de plus : Paper range le monde dans ses nouveaux dossiers.
+
+#### Les cartes des autres auteurs
+
+Les suggestions classent les cartes par nombre de bases. S’il y a plus de bases que d’équipes, choisissez
 les emplacements utilisés et vérifiez l’équilibre en jeu. Les fiches
 suivantes décrivent le format prévu par leurs auteurs.
 
@@ -409,6 +429,9 @@ Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.
 2. FallenKingdom enregistre le coffre dans sa sauvegarde quelques instants
    plus tard. Il apparaît alors sur la carte d’**Événements** et dans la liste
    **Coffres déclarés**, avec son nom, son jour, sa durée et ses coordonnées.
+   Sur la carte Hanami, ouvrez **48 emplacements prévus sur cette carte** :
+   **Y aller** place le maître du jeu devant un coffre déjà posé, le regard
+   dessus, et **Nommer** remplit le nom. Il reste à envoyer le lien.
 3. **Se téléporter** place le maître du jeu sur le coffre. **Ouvrir** (ou un
    clic sur le coffre de la carte) affiche ses 27 cases comme en jeu. Le
    serveur doit tourner en Minecraft 1.17 ou plus récent et la zone du coffre

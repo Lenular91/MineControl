@@ -6,15 +6,24 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from minecontrol.db.models import FkGame
+from minecontrol.services import fk_hanami
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.file_browser import locate
-from minecontrol.services.fk_commands import DEFAULT_BASE_RADIUS
+from minecontrol.services.fk_commands import DEFAULT_BASE_RADIUS, DEFAULT_TEAMS
 from minecontrol.services.fk_console import FkPhase, load_save
 from minecontrol.services.fk_layout import base_spots
 from minecontrol.services.server_properties import PROPERTIES_FILE, read_properties
 
 # Official page links stay in the interface. Never accept a URL from a map archive.
-MAP_CAPACITY = {"oldschool": 2, "flying": 2, "fk8": 3, "angel": 4, "gfight": 5, "fk10": 10}
+MAP_CAPACITY = {
+    fk_hanami.KEY: fk_hanami.CAPACITY,
+    "oldschool": 2,
+    "flying": 2,
+    "fk8": 3,
+    "angel": 4,
+    "gfight": 5,
+    "fk10": 10,
+}
 
 
 class Arena(BaseModel):
@@ -87,6 +96,35 @@ def remember(game: FkGame, world: str) -> None:
     ]
     slot = {"players": game.expected_players, "bases": bases}
     game.map_plans = {**game.map_plans, key: {**game.map_plans.get(key, {}), str(len(bases)): slot}}
+
+
+def prepare_hanami(game: FkGame, world: str) -> None:
+    """The shipped map is known: its border and its camps need no confirmation."""
+    area = Arena(x=0, z=0, side=fk_hanami.plan().side, capacity=fk_hanami.CAPACITY)
+    layouts: dict[str, dict[str, object]] = {}
+    for count in range(2, fk_hanami.CAPACITY + 1):
+        colours = [color for _, color in DEFAULT_TEAMS[:count]]
+        if len(game.teams) == count:
+            colours = [str(team["color"]) for team in game.teams]
+        bases = [
+            {"x": c.x, "z": c.z, "radius": fk_hanami.RADIUS, "block": None, "manual": True}
+            for c in fk_hanami.bases(colours)
+        ]
+        layouts[str(count)] = {"players": game.expected_players, "bases": bases}
+    key = world.casefold()
+    game.arenas = {**game.arenas, key: area.model_dump()}
+    game.map_plans = {**game.map_plans, key: layouts}
+
+
+def inherit(game: FkGame, world: str, copy: str) -> None:
+    """A fresh copy of a map keeps its border and its plans."""
+    old, new = world.casefold(), copy.casefold()
+    if game.layout_world in (None, old):
+        remember(game, world)
+    if old in game.arenas:
+        game.arenas = {**game.arenas, new: game.arenas[old]}
+    if old in game.map_plans:
+        game.map_plans = {**game.map_plans, new: game.map_plans[old]}
 
 
 def apply_plan(game: FkGame, world: str) -> None:

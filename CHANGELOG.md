@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Fallen Kingdom: « Hanami, les cinq jardins », a map drawn for MineControl, for
+  Minecraft 1.8.8 and for 1.20 or later. An island in the shape of a cherry blossom, with
+  a camp on each of its five petals, wide caves full of ores and a giant cherry tree in the
+  middle. It comes first in **Carte** and is only installed when you ask; the maps of other
+  authors are still offered. The border and the bases are already set, and **Événements**
+  lists 48 places for lock chests: go there in one click and get a name for the chest.
+  See [ADR 0067](docs/adr/0067-carte-fk-hanami.md).
 - On Linux, servers can run on the Java of the system's packages when Adoptium is down.
   The Java page shows the command to install it; « Utiliser » then picks it. It stays where
   the system put it, so its updates keep coming. The Linux guide now sets up a Proxmox

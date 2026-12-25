@@ -10,6 +10,7 @@ from test_backups import _backup, _finished, _manager, _restore
 from test_backups import world as world
 from test_fallen_kingdom import TEAMS, Game
 from test_fallen_kingdom import game as game
+from test_fk_hanami import CAMPS, drawing
 from test_processes import World
 from test_server_create_api import Setup
 from test_worlds import LEVEL, TERRAIN, Site, _zip
@@ -17,9 +18,10 @@ from test_worlds import setup as setup
 
 from minecontrol.db.models import FkCombat, FkGame, Server
 from minecontrol.schemas.fallen_kingdom import FkLockRequest
-from minecontrol.services import fk_catalog
+from minecontrol.services import fk_catalog, fk_hanami
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.fallen_kingdom import FkTeam
+from minecontrol.services.server_properties import read_properties
 
 
 def test_controls_and_registration(game: Game) -> None:
@@ -130,6 +132,101 @@ def test_fk_original_and_catalog(
     assert reply.status_code == 201, reply.text
     assert site.listing()["current"] == reply.json()["name"]
     assert (site.path / reply.json()["name"] / TERRAIN).read_bytes() == b"clean"
+
+
+SPOT = ["Crypte des racines", 12, 20, 5, 12.5, 20, 8.5]
+
+
+@pytest.fixture
+def shipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    camps = [*CAMPS, ["purple", -285, -93]]
+    path = drawing(tmp_path / "hanami.xz", {}, camps=camps, spots=[SPOT])
+    monkeypatch.setattr(fk_hanami, "ASSET", path)
+
+
+def _team(name: str, color: str) -> dict[str, object]:
+    return {"name": name, "color": color, "players": [], "x": 9, "z": 9, "radius": 15}
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_shipped_map_is_ready_once_installed(client: TestClient, setup: Setup) -> None:
+    site = Site(client, setup, "paper")
+    with site.backups.database.session() as db:
+        server = db.get(Server, site.id)
+        assert server
+        name = server.name
+        db.add(
+            FkGame(
+                server_id=site.id,
+                combat=FkCombat.MODERN,
+                expected_players=10,
+                border_side=1300,
+                teams=[_team("Bleu", "bleu"), _team("Mousse", "rose")],
+            )
+        )
+        db.commit()
+    url = site.base + "/fk-install"
+    reply = client.post(url, json=dict(source="hanami", expected="world"))
+    assert reply.status_code == 201, reply.text
+    world = reply.json()["name"]
+    assert world.startswith("FK_hanami_")
+    properties = read_properties(site.path / "server.properties")
+    # the arrival is part of the ground the teams fight for
+    assert (properties["level-name"], properties["spawn-protection"]) == (world, "0")
+    assert (site.path / world / "region/r.0.0.mca").is_file()
+
+    def check(world: str) -> None:
+        view = client.get(f"/api/v1/servers/{site.id}/fk").json()
+        assert view["arena"] == {"x": 0, "z": 0, "side": 1000, "capacity": 5}
+        assert view["requested_map"] == ""
+        assert [(t["x"], t["z"], t["radius"], t["manual"]) for t in view["teams"]] == [
+            (0, -300, 18, True),
+            (176, 243, 18, True),
+        ]
+        plans = {p["teams"] for p in view["plans"] if p["world"] == world.casefold()}
+        assert plans == {2, 3, 4, 5}
+
+    check(world)
+    # a fresh copy of the same ground keeps its border, its bases and its places for chests
+    body = dict(source="original", expected=world, confirm=name)
+    reply = client.post(url, json=body)
+    assert reply.status_code == 201, reply.text
+    assert reply.json()["name"].startswith("FK_hanami_") and reply.json()["name"] != world
+    check(reply.json()["name"])
+
+
+def test_the_shipped_map_refuses_other_versions(client: TestClient, setup: Setup) -> None:
+    site = Site(client, setup, "paper")
+    with site.backups.database.session() as db:
+        server = db.get(Server, site.id)
+        assert server
+        server.minecraft_version = "1.16.5"
+        db.add(
+            FkGame(server_id=site.id, combat=FkCombat.MODERN, expected_players=4, border_side=700)
+        )
+        db.commit()
+    reply = client.post(site.base + "/fk-install", json=dict(source="hanami", expected="world"))
+    assert reply.json()["error"]["code"] == "fk_hanami_version"
+    assert site.listing()["current"] == "world"
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_places_for_chests(client: TestClient, game: Game) -> None:
+    sid = game.server()
+    game.service.set_teams(sid, "Maitre", TEAMS)
+    url = f"/api/v1/servers/{sid}/fk/spots"
+    assert client.get(url).json() == []
+    assert client.post(url + "/0/tp").status_code == 404
+    (game.servers_dir / sid / "server.properties").write_text("level-name=FK_hanami_0011aabb\n")
+    assert client.get(url).json() == [{"name": "Crypte des racines", "x": 12, "y": 20, "z": 5}]
+    assert client.post(url + "/0/tp").json()["error"]["code"] == "server_not_running"
+    game.run(sid)
+    assert client.post(url + "/0/tp").json()["error"]["code"] == "game_master_offline"
+    game.online = ["Maitre"]
+    assert client.post(url + "/0/tp").status_code == 204
+    # standing in front of it, looking at it: north and a little down
+    assert game.sent[-1] == "minecraft:tp Maitre 12.5 20 8.5 180.0 20.5"
+    assert client.post(url + "/1/tp").status_code == 404
 
 
 def test_catalogue_rejects_an_unrelated_host(tmp_path: Path) -> None:

@@ -1,0 +1,37 @@
+# 0067 - Hanami, les cinq jardins : une carte Fallen Kingdom livrée avec MineControl
+
+- **Complète** : [ADR 0042](0042-fallen-kingdom.md) et le catalogue des cartes
+
+## Contexte
+
+Les cartes du catalogue viennent des sites de leurs auteurs. Peu ont cinq bases, aucune n'existe à la
+fois en 1.8 et dans les versions récentes, et les places des coffres à crocheter sont à inventer. Il
+fallait une carte à nous, dans l'esprit japonais du reste de l'application.
+
+## Décision
+
+- **Une carte originale**, dessinée par un programme (`tools/fkmap`). L'île a la forme d'une fleur de
+  cerisier : cinq pétales, cinq camps, le grand arbre Sakura au centre. Les cinq jardins sortent du même
+  plan, tourné cinq fois : distances, mines, gouffres et coffres sont comparables pour toutes les équipes.
+- **Un dessin, deux mondes.** Chaque bloc a deux noms, un pour Minecraft 1.8 et un pour 1.20 et plus
+  récent. Le fichier livré (4 Mo) est compressé et n'est pas un monde. `services/fk_hanami.py` écrit le
+  monde de la bonne version en quelques secondes. De 1.9 à 1.19, la carte est refusée : elle n'y a pas été
+  essayée.
+- **Montrée en premier, jamais installée d'office.** Il faut cliquer sur « Installer ». Les cartes des
+  autres auteurs restent proposées dessous.
+- **Rien à confirmer après l'installation** : la bordure (1 000 blocs) et les camps (rayon 18) sont connus.
+  Chaque équipe reçoit le camp de sa couleur, sinon le plus éloigné des autres.
+- **48 emplacements de coffres**, chacun avec un coffre vide et un point d'où on le vise. L'application y
+  téléporte le maître du jeu et propose un nom accepté par le plugin.
+- **La fabrication refuse une carte défectueuse** : coffre que l'on ne peut pas atteindre à pied depuis
+  un camp ou dont on ne peut pas revenir, sable ou eau qui tomberait, plante sans sol, bois près de la lave,
+  arrivée sous un toit.
+
+## Conséquences
+
+- La carte se corrige dans `tools/fkmap`, puis se refabrique. Les mondes déjà installés ne changent pas.
+- « Reprendre la carte d'origine » garde la bordure et les bases, pour toutes les cartes.
+- Le nom du monde commence par `FK_hanami_` : c'est à cela que l'application la reconnaît. Renommer ce
+  dossier cache la liste des emplacements, sans rien casser d'autre.
+- Le lancement, la pose des bases et les coffres ont été essayés avec des robots. L'équilibre reste à
+  valider avec de vrais joueurs.
