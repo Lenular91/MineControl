@@ -231,6 +231,7 @@ def test_a_world_of_minecraft_1_8(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert json.loads(tiles["Sign"]["Text2"]) == {"text": "Château"}
     assert json.loads(tiles["Sign"]["Text3"]) == {"text": "du « Givre »"}
     assert tiles["MobSpawner"]["EntityId"] == "Zombie"
+    assert crowd(tiles["MobSpawner"]) == (4, 4, 6)  # as in any world
     assert level["Entities"] == []
 
     # a barrel is a bookshelf there, and holds nothing
@@ -299,6 +300,11 @@ def test_a_recent_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert (cow["id"], cow["Pos"]) == ("minecraft:cow", [5.5, 16.0, -6.5])
 
 
+def crowd(cage: dict[str, Any]) -> tuple[int, int, int]:
+    """How many at once, how far around, and how many are enough there."""
+    return cage["SpawnCount"], cage["SpawnRange"], cage["MaxNearbyEntities"]
+
+
 def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Kept in the folder that Minecraft reads by itself; Paper moves it where it wants."""
     monkeypatch.setattr(fk_hanami, "ASSET", drawing(tmp_path / "map.xz", {}))
@@ -309,6 +315,7 @@ def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert all("SkyLight" not in section for section in old["Sections"])
     [cage] = old["TileEntities"]
     assert (cage["id"], cage["EntityId"]) == ("MobSpawner", "Blaze")
+    assert crowd(cage) == (2, 16, 4)
     recent = chunk(tmp_path / "26.1.2/DIM-1/region", -1, -1)
     # this dimension goes from 0 to 255
     assert recent["yPos"] == 0
@@ -317,6 +324,7 @@ def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert recent["Heightmaps"]["WORLD_SURFACE"][0] & 511 == 16
     [cage] = recent["block_entities"]
     assert cage["SpawnData"] == {"entity": {"id": "minecraft:blaze"}}
+    assert crowd(cage) == (2, 16, 4)
 
 
 @pytest.mark.parametrize("distinct", [2, 16, 17, 40, 70, 390])

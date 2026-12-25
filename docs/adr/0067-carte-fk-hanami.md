@@ -35,6 +35,9 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
   arrivée la première ne peut pas tout prendre. Rien n'y brûle, car les blazes mettent le feu. Le biome est
   choisi pour qu'aucun monstre n'y apparaisse de lui-même. Le monde est écrit dans `DIM-1` ;
   Paper le range à sa place au premier démarrage (essayé en 1.8.8, 1.21.1 et 26.1.2).
+- **Peu de blazes à la fois.** Avec les réglages de Minecraft, un temple en comptait 16 après 70 secondes, et
+  le nombre montait encore : ils s'envolent hors de la zone comptée (4 blocs). Leurs spawners comptent à 16
+  blocs, s'arrêtent à 4 et en sortent 2 par 2 : 4 blazes mesurés en 1.8.8, 6 en 26.1.2.
 - **Un enclos par camp**, avec un spawner à vaches et un à poules, hors de la base mais tout près.
 - **48 emplacements de coffres**, chacun avec un coffre vide et un point d'où on le vise. L'application y
   téléporte le maître du jeu et propose un nom accepté par le plugin.

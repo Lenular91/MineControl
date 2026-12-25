@@ -295,6 +295,8 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
   ne part explorer. Cinq ponts y conduisent à cinq temples, avec deux
   spawners à blazes chacun, et à cinq jardins de verrues du Nether (81
   plants chacun). Le jour d’ouverture se règle dans les règles du jeu.
+- Les blazes ne s’accumulent pas : un temple s’arrête à quatre environ, et
+  d’autres reviennent quand on les tue.
 - Derrière chaque camp, hors de la base, un enclos contient un spawner à
   vaches et un spawner à poules, pour la nourriture, le cuir et les flèches.
 - Un spawner se casse à la pioche, et rien ne l’empêche : prévenez les

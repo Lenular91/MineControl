@@ -286,15 +286,18 @@ def _save(target: Path, regions: dict[tuple[str, int, int], _Region]) -> None:
         region.save(target / folder / f"r.{x}.{z}.mca")
 
 
-def _spawner(kind: dict[str, object]) -> dict[str, object]:
+def _spawner(kind: dict[str, object], beast: str) -> dict[str, object]:
+    # Blazes fly away from the few blocks that Minecraft counts, and more keep coming. Theirs
+    # count everything around the temple, so its two spawners stop together at about four.
+    count, around, enough = (2, 16, 4) if beast == "blaze" else (4, 4, 6)
     return {
         **kind,
         "Delay": nbt.Short(20),
         "MinSpawnDelay": nbt.Short(200),
         "MaxSpawnDelay": nbt.Short(800),
-        "SpawnCount": nbt.Short(4),
-        "SpawnRange": nbt.Short(4),
-        "MaxNearbyEntities": nbt.Short(6),
+        "SpawnCount": nbt.Short(count),
+        "SpawnRange": nbt.Short(around),
+        "MaxNearbyEntities": nbt.Short(enough),
         "RequiredPlayerRange": nbt.Short(16),
     }
 
@@ -448,7 +451,9 @@ class _OldWorld:
             case "end_portal":
                 return {"id": "Airportal"}
             case "spawner":
-                return _spawner({"id": "MobSpawner", "EntityId": str(detail).capitalize()})
+                return _spawner(
+                    {"id": "MobSpawner", "EntityId": str(detail).capitalize()}, str(detail)
+                )
         return None  # barrels are bookshelves there
 
 
@@ -644,5 +649,5 @@ class _RecentWorld:
                 return {"id": "minecraft:end_portal"}
             case "spawner":
                 beast = {"entity": {"id": f"minecraft:{detail}"}}
-                return _spawner({"id": "minecraft:mob_spawner", "SpawnData": beast})
+                return _spawner({"id": "minecraft:mob_spawner", "SpawnData": beast}, str(detail))
         return None  # a flower pot is only a block there
