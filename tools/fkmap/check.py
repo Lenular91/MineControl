@@ -12,7 +12,8 @@ from land import BASE, GROUND
 TOP = 134  # nobody walks above
 PASS = ("water", "ladder", "vine", "end_portal", "nether_portal", "carpet", "torch", "sign", "sapling", "grass", "fern", "bush", "dandelion",
         "poppy", "orchid", "allium", "bluet", "tulip", "daisy", "lilac", "peony", "sunflower", "petals", "seagrass", "kelp", "cane", "wheat",
-        "carrots", "potatoes", "stem", "brown_mushroom", "red_mushroom", "air", "rail", "wall_torch", "dripstone")  # fmt: skip
+        "carrots", "potatoes", "stem", "brown_mushroom", "red_mushroom", "air", "rail", "wall_torch", "dripstone",
+        "nether_wart")  # fmt: skip
 FLOW = ("water", "seagrass", "kelp", "kelp_plant")
 PORTALS = ((0, 73, 1), (0, 18, 3))  # to the Nether and to the End, under the great tree
 FRONT = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
@@ -21,7 +22,7 @@ FRONT = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 def shape(state):
     """Halves of the block that stop a player, from the bottom: a fence also fills the half above it."""
     n, p = parse(state)
-    if n in ("mushroom_stem", "grass_block", "nether_wart_block"):
+    if n in ("mushroom_stem", "grass_block", "nether_wart_block") or n.endswith("crimson_stem"):
         return 1, 1, 0
     if n == "lily_pad":
         return 1, 0, 0
@@ -241,7 +242,17 @@ def floating(a, states):
 
 BURNS = ("planks", "log", "wood", "leaves", "wool", "carpet", "fence", "stairs", "slab", "vine", "grass", "fern", "bush", "dandelion", "poppy",
          "orchid", "allium", "bluet", "tulip", "daisy", "petals", "lilac", "peony", "sunflower", "bamboo", "hay", "bookshelf", "azalea")  # fmt: skip
-MINERAL = ("stone", "brick", "andesite", "granite", "deepslate", "quartz", "prismarine", "grass_block")
+MINERAL = (
+    "crimson",
+    "stone",
+    "brick",
+    "andesite",
+    "granite",
+    "deepslate",
+    "quartz",
+    "prismarine",
+    "grass_block",
+)
 
 
 def burning(a, states):

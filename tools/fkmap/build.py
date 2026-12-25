@@ -13,11 +13,12 @@ from pathlib import Path
 
 import numpy as np
 
-from biomes import biomes
+from biomes import KINDS, biomes
 from caves import Caves
 from centre import Centre
 from check import inspect, shape
 from cover import Cover
+from farms import Farms
 from gardens import Gardens
 from glades import Glades
 from grid import HALF
@@ -27,6 +28,10 @@ from hollows import Hollows
 from islets import Islets
 from land import GATE, Land
 from links import links, settle
+from nether import KINDS as BELOW
+from nether import Nether, shipped
+from nether import biomes as below
+from nether import inspect as inspect_nether
 from pack import pack, write
 from scene import Scene
 from steady import cover, melt, plant, trim
@@ -36,11 +41,12 @@ from ways import Ways
 from wild import Cascades
 
 ASSET = Path(__file__).parents[2] / "backend/src/minecontrol/assets/hanami.xz"
+NETHER = ASSET.with_name("hanami_nether.xz")
 ARRIVAL = (0, 70, -GATE)  # before the northern torii, facing the bridge and the great tree
 SPREAD = 5  # Minecraft 1.8 puts everyone that far from it, on top of whatever is there
 BORDER = 1000  # side of the world border
 PARTS = (
-    ("ways", Ways), ("cascades", Cascades), ("hollows", Hollows), ("gardens", Gardens), ("centre", Centre), ("hamlets", Hamlets),
+    ("ways", Ways), ("cascades", Cascades), ("hollows", Hollows), ("gardens", Gardens), ("farms", Farms), ("centre", Centre), ("hamlets", Hamlets),
     ("glades", Glades), ("islets", Islets), ("cover", Cover), ("veins", Veins),
 )  # fmt: skip
 
@@ -59,6 +65,16 @@ def draw():
     return scene, land, adrift
 
 
+def underworld(folder, quick):
+    """The Nether: what is wrong in it, and its file."""
+    nether = Nether()
+    s = nether.s
+    path = f"{folder}/nether.npy"
+    np.save(path, shipped(s.a))
+    header, rows = pack(path, s.p.pairs, s.tiles, below(), BELOW, quick=quick)
+    return inspect_nether(s), header, rows
+
+
 def covered(a, states):
     """What stands above the arrival: nobody should begin on a roof or in a tree."""
     x, y, z = ARRIVAL
@@ -72,14 +88,17 @@ def main(draft=None):
     scene, land, adrift = draw()
     print("drawn", round(time.time() - start), "s", len(scene.p), "blocks", flush=True)
     spots, pairs = sorted(scene.spots), scene.p.pairs
-    with tempfile.TemporaryDirectory() as folder, ProcessPoolExecutor(3) as pool:
+    with tempfile.TemporaryDirectory() as folder, ProcessPoolExecutor(4) as pool:
+        beneath = pool.submit(underworld, folder, bool(draft))
         path = f"{draft or folder}/world.npy"
         np.save(path, scene.a)
-        packed = pool.submit(pack, path, pairs, scene.tiles, biomes(land), quick=bool(draft))
+        packed = pool.submit(pack, path, pairs, scene.tiles, biomes(land), KINDS, quick=bool(draft))
         both = list(pool.map(inspect, [path] * 2, [[p[side] for p in pairs] for side in (0, 1)], [spots] * 2))
         described, rows = packed.result()
+        faults, nether, nether_rows = beneath.result()
     wrong = (
         adrift
+        + faults
         + covered(scene.a, pairs)
         + [
             f"{version}: {what}"
@@ -117,6 +136,7 @@ def main(draft=None):
     if draft:
         Path(draft, "pairs.pkl").write_bytes(pickle.dumps(pairs))
         Path(draft, "header.json").write_text(json.dumps(header, ensure_ascii=False), encoding="utf-8")
+    print("the Nether:", write(Path(draft, NETHER.name) if draft else NETHER, nether, nether_rows), "bytes")
     size = write(Path(draft, "hanami.xz") if draft else ASSET, described | header, rows)
     print("written", round(time.time() - start), "s", size, "bytes")
     return 0

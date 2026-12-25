@@ -29,6 +29,13 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
 - **Des minerais que l'on peut prendre.** Les filons visibles sont posés là où un joueur passe, au sol ou
   à hauteur de bras, un peu plus souvent qu'en survie. Les diamants sont en bas (couches 5 à 18). Chaque
   jardin montre le même nombre de minerais de chaque sorte.
+- **Un Nether à nous, petit et fermé.** On y va pour les blazes et les verrues, pas pour explorer. Une
+  grotte en forme de fleur, large d'environ 125 blocs, est prise dans la bedrock (`tools/fkmap/nether.py`,
+  livrée dans `hanami_nether.xz`). Cinq temples à deux spawners et cinq jardins de verrues : une équipe
+  arrivée la première ne peut pas tout prendre. Rien n'y brûle, car les blazes mettent le feu. Le biome est
+  choisi pour qu'aucun monstre n'y apparaisse de lui-même. Le monde est écrit dans `DIM-1` ;
+  Paper le range à sa place au premier démarrage (essayé en 1.8.8, 1.21.1 et 26.1.2).
+- **Un enclos par camp**, avec un spawner à vaches et un à poules, hors de la base mais tout près.
 - **48 emplacements de coffres**, chacun avec un coffre vide et un point d'où on le vise. L'application y
   téléporte le maître du jeu et propose un nom accepté par le plugin.
 - **La fabrication refuse une carte défectueuse** : coffre que l'on ne peut pas atteindre à pied depuis

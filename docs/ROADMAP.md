@@ -405,5 +405,6 @@
   - [x] Montrée en premier dans **Carte**, installée seulement sur demande, bordure et bases déjà placées
   - [x] Trajets jusqu'aux coffres et lancement d'une partie essayés avec des robots
   - [x] Retours de jeu : camps de 31 blocs de côté, grottes sur plusieurs étages, minerais accessibles à pied, portail du Nether redessiné (branche `feat/grottes-fk-hanami`)
+  - [x] Nether fermé avec temples à blazes et jardins de verrues, enclos à vaches et poules près des camps (branche `feat/nether-fk-hanami`)
   - [ ] Valider l'équilibre et la durée d'une partie avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

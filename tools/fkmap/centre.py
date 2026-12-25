@@ -44,6 +44,50 @@ HOLLOW = 10.6  # radius of the room in the trunk
 CROWN = 116  # height of the great branches
 
 
+def spirit_gate(s, floor, rope=("hay_block[axis=x]", None)):
+    """A tall portal to the Nether held by a great red torii, on its dais."""
+    y = floor + 1
+    for x in range(-4, 4):  # the dais, with steps on both sides
+        for z in range(-2, 3):
+            edge = x in (-4, 3) or abs(z) == 2
+            s.put(x, y, z, *(NIGHT.full if edge else BLACK))
+    for x in range(-2, 2):
+        s.put(x, y, -3, *NIGHT.stairs("south"))
+        s.put(x, y, 3, *NIGHT.stairs("north"))
+    for x in range(-3, 3):  # four blocks wide, five blocks high
+        for h in range(7):
+            rim = x in (-3, 2) or h in (0, 6)
+            s.put(x, y + h, 0, *(("obsidian", None) if rim else ("nether_portal[axis=x]", None)))
+    for x in (-4, 3):  # the posts of the torii
+        for h in range(1, 10):
+            s.put(x, y + h, 0, *(BLACK if h < 3 else RED))
+    for x in range(-5, 5):  # its tie beam, right above the portal
+        s.put(x, y + 7, 0, *RED)
+    for x in range(-1, 1):
+        s.put(x, y + 8, 0, *BLACK)
+    for x in range(-6, 6):  # the lintel and its tiles, that rise at both ends
+        up = max(0, abs(x + 0.5) - 4.5) > 0
+        s.put(x, y + 9 + up, 0, *RED)
+        s.put(x, y + 10 + up, 0, *TILE.slab())
+        for z, side in ((-1, "south"), (1, "north")):
+            s.put(x, y + 9 + up, z, *TILE.stairs(side))
+    for x in (-3, 2):  # a rope of straw and paper streamers, lanterns
+        for z in (-1, 1):
+            s.put(x, y + 6, z, *HUNG)
+            s.put(x, y + 7, z, *BLACK)
+    for z in (-1, 1):
+        for x in range(-2, 2):
+            s.put(x, y + 7, z, *rope)
+        for x in (-2, 1):
+            s.put(x, y + 6, z, "white_stained_glass_pane")
+        for x, h in ((-4, 2), (3, 2), (-4, 1), (3, 1)):  # crystals at the foot of the posts
+            s.put(x, y + h, z, *(("amethyst_block", "purple_stained_glass") if h == 1 else GLOW))
+    for x, z in ((-3, -2), (2, -2), (-3, 2), (2, 2)):  # violet flames at the corners of the dais
+        s.put(x, y + 1, z, "crying_obsidian", "obsidian")
+        s.put(x, y + 2, z, "pearlescent_froglight", "sea_lantern")
+        s.put(x, y + 3, z, *TILE.slab())
+
+
 class Centre:
     def __init__(self, ground):
         self.g, self.s, self.p, self.w = ground, ground.s, ground.p, ground.ways
@@ -343,7 +387,7 @@ class Centre:
     # ------------------------------------------------------------------------------ portals
     def portals(self):
         s = self.s
-        self.spirit_gate()
+        spirit_gate(s, FLOOR)
         # the End, at the foot of the great root
         y = 18
         for a in range(-2, 3):
@@ -387,49 +431,6 @@ class Centre:
                 "Portail de l'End",
                 "",
             )
-
-    def spirit_gate(self):
-        """The Nether, on the top of the great root: a tall portal held by a great red torii, on its dais."""
-        s, y = self.s, FLOOR + 1
-        for x in range(-4, 4):  # the dais, with steps on both sides
-            for z in range(-2, 3):
-                edge = x in (-4, 3) or abs(z) == 2
-                s.put(x, y, z, *(NIGHT.full if edge else BLACK))
-        for x in range(-2, 2):
-            s.put(x, y, -3, *NIGHT.stairs("south"))
-            s.put(x, y, 3, *NIGHT.stairs("north"))
-        for x in range(-3, 3):  # four blocks wide, five blocks high
-            for h in range(7):
-                rim = x in (-3, 2) or h in (0, 6)
-                s.put(x, y + h, 0, *(("obsidian", None) if rim else ("nether_portal[axis=x]", None)))
-        for x in (-4, 3):  # the posts of the torii
-            for h in range(1, 10):
-                s.put(x, y + h, 0, *(BLACK if h < 3 else RED))
-        for x in range(-5, 5):  # its tie beam, right above the portal
-            s.put(x, y + 7, 0, *RED)
-        for x in range(-1, 1):
-            s.put(x, y + 8, 0, *BLACK)
-        for x in range(-6, 6):  # the lintel and its tiles, that rise at both ends
-            up = max(0, abs(x + 0.5) - 4.5) > 0
-            s.put(x, y + 9 + up, 0, *RED)
-            s.put(x, y + 10 + up, 0, *TILE.slab())
-            for z, side in ((-1, "south"), (1, "north")):
-                s.put(x, y + 9 + up, z, *TILE.stairs(side))
-        for x in (-3, 2):  # a rope of straw and paper streamers, lanterns
-            for z in (-1, 1):
-                s.put(x, y + 6, z, *HUNG)
-                s.put(x, y + 7, z, *BLACK)
-        for z in (-1, 1):
-            for x in range(-2, 2):
-                s.put(x, y + 7, z, "hay_block[axis=x]")
-            for x in (-2, 1):
-                s.put(x, y + 6, z, "white_stained_glass_pane")
-            for x, h in ((-4, 2), (3, 2), (-4, 1), (3, 1)):  # crystals at the foot of the posts
-                s.put(x, y + h, z, *(("amethyst_block", "purple_stained_glass") if h == 1 else GLOW))
-        for x, z in ((-3, -2), (2, -2), (-3, 2), (2, 2)):  # violet flames at the corners of the dais
-            s.put(x, y + 1, z, "crying_obsidian", "obsidian")
-            s.put(x, y + 2, z, "pearlescent_froglight", "sea_lantern")
-            s.put(x, y + 3, z, *TILE.slab())
 
     # ------------------------------------------------------------------------------ bridges
     def bridges(self):

@@ -15,7 +15,7 @@ export function FkHanamiCard({ version, teams, disabled, installing, install }: 
         <p className="text-xs font-medium text-primary">La carte de MineControl · {hanami.bases} bases{teams < hanami.bases ? ` · ${String(hanami.bases - teams)} en réserve` : ""}</p>
         <h4 className="mt-1 text-base font-semibold">{hanami.name}</h4>
       </div>
-      <p>Une île en fleur de cerisier : un camp par pétale, chacun avec sa saison, et le grand arbre Sakura au centre. Des grottes sur plusieurs étages, riches en minerais, courent sous toute l’île, et on en remonte toujours sans poser de bloc.</p>
+      <p>Une île en fleur de cerisier : un camp par pétale, chacun avec sa saison, et le grand arbre Sakura au centre. Des grottes sur plusieurs étages, riches en minerais, courent sous toute l’île, et on en remonte toujours sans poser de bloc. Le Nether est une petite arène fermée, avec blazes et verrues.</p>
       <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
         <li>48 emplacements préparés pour les coffres à crocheter</li>
         <li>Bordure de 1 000 blocs et bases déjà placées, rayon 15</li>
