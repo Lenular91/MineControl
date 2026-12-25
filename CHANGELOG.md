@@ -247,6 +247,17 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- « database is locked » no longer appears when two tasks save at the same moment, for
+  instance a backup while a server stops.
+- Minigames: a player who touched the ceiling of a Build Battle room could not come down
+  again.
+- Minigames, Spleef: every right click throws a snowball, without a pause between two.
+- Minigames, The Towers: no bridge joins the bases and the pagodas any more. Players build
+  theirs, and come back with 32 blocks of glass instead of 15.
+- Minigames, Hikabrain: a wall closes each side of the way.
+- Minigames: the player list (Tab) tells who is in the lobby, waiting for a game, playing
+  or watching. Existing servers get these five changes with « Mettre à jour » once stopped;
+  the texture pack does not change.
 - A server with a long welcome message (more than 150 characters, colours included) can be
   exported again.
 - The export panel of a server is readable again: it no longer lets the banner show

@@ -580,7 +580,8 @@ déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 Vous pouvez aussi vous promener dans le hub et cliquer sur un portail. Les jeux de
 PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
 à côté. Le Dropper s'ouvre sur le vieux puits et le Dé à coudre sur le petit bain. En haut de l'écran, le hub
-indique seulement les jeux où quelqu'un joue.
+indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
+chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
 
 La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueurs et
 renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
@@ -641,16 +642,18 @@ son bassin : la première équipe à 10 plongeons gagne. Une mort ne coûte que 
 équipement. Après 20 minutes, l'équipe en tête gagne ; à égalité, le prochain plongeon
 décide. Défi : trois plongeons.
 
-**The Towers** se joue au-dessus du vide, entre deux bases et trois pagodes. Sautez dans le
+**The Towers** se joue au-dessus du vide, entre deux bases et trois pagodes. Rien ne les
+relie : construisez vos ponts pour rejoindre le milieu, puis la base d'en face. Sautez dans le
 bassin au fond de la base d'en face : chaque plongeon vaut un point, il en faut 10. Un
 bassin se ferme 5 secondes après un point. Il n'y a pas de marchand : prenez ce qu'il faut
 dans les coffres de votre réserve, remplis toutes les 3 minutes, puis fabriquez épées,
 pioches et armures sur l'établi et enchantez-les à l'étude. Les pagodes du milieu donnent
 le fer et le lapis sur les côtés, l'expérience, l'or et les diamants au centre. Une mort
-vous prend tout, sauf une tenue en cuir et 15 blocs de verre. Après 25 minutes, l'équipe
+vous prend tout, sauf une tenue en cuir et 32 blocs de verre. Après 25 minutes, l'équipe
 en tête gagne ; à égalité, le prochain plongeon décide. Défi : trois plongeons.
 
-**Hikabrain** se joue sur un pont droit, large d'un seul bloc, entre deux lits. Touchez le lit d'en
+**Hikabrain** se joue sur un pont droit, large d'un seul bloc, entre deux lits
+et deux longs murs. Touchez le lit d'en
 face pour marquer un point. Tout le monde repart alors de son camp et le pont
 est refait. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
 gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.
@@ -666,7 +669,7 @@ fin.
 debout gagne.
 
 À **Spleef**, le clic gauche casse la neige avec la pelle. Le clic droit lance une
-boule de neige, une par seconde : elle casse le bloc touché, même loin. S'enfermer
+boule de neige, aussi vite que vous cliquez : elle casse le bloc touché, même loin. S'enfermer
 dans un coin ne protège donc pas.
 
 Dans ces deux jeux, un joueur éliminé devient spectateur : il vole où il veut autour

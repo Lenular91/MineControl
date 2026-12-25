@@ -1,7 +1,8 @@
-"""The Towers: two bases over the void, three open pagodas between them.
+"""The Towers: two bases over the void, three open pagodas between them, and nothing to reach them.
 
 As on the map the game is named after: each side is a grid of small roofed platforms on three levels, linked by narrow
-walks and stairs, with its pool at the far end. The way in the middle is flat; on each side of it, one team comes in
+walks and stairs, with its pool at the far end. Players build the bridges, from the pier of a
+base to the quay of a pagoda: flat in the middle; on each side of it, one team comes in
 at the top of a pagoda and the other one at its foot. Here the platforms are gardens on floating rocks.
 Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn.
 """
@@ -33,6 +34,7 @@ POOL = 98
 SPAWN, STORE = (COLUMNS[2], 0), (COLUMNS[1], 0)
 WISDOM = (COLUMNS[1], -ROW)  # where one enchants
 R = 4  # of a platform
+PIER, QUAY = 30, 9  # from the middle, where the walk of a base ends and the one of a pagoda begins
 LOW = 76  # who falls below is lost
 TOP = 119  # nothing is built above
 CHESTS = ((-2, -3), (2, -3), (-2, 3), (2, 3))  # in the store, from its middle
@@ -263,7 +265,8 @@ def side():
         y = level(z)
         for a, b in ((back, middle), (middle, front)):
             walk(B, (-a + R + 1, z), (-b - R - 1, z), y, y, 782)
-        walk(B, (-front + R + 1, z), (-6, z), y, y, 783)
+        walk(B, (-front + R + 1, z), (-PIER, z), y, y, 783)
+        walk(B, (-QUAY, z), (-6, z), y, y, 783)
     pool(B)
     for z in (-ROW, ROW):
         y, s = level(z), 1 if z > 0 else -1
