@@ -12,6 +12,14 @@ MOST = 12 * 60  # seconds; then the next point wins if nobody leads
 CLOSED = 3  # seconds behind the glass at the start of a round
 GATE = "pink_stained_glass"
 PAUSE = 2  # seconds to read who scored before the count
+# The blow of before 1.9. PUSH: today a second push halves the first one, so 0.4 + 0.5 while running became
+# 0.4 / 2 + 0.5; this gives the 0.2 back, and changes nothing to a blow given standing. LIFTS: who was hit in the air
+# went up again, at 0.4 plus half of their speed when falling and never more than 0.4; today they keep their speed. So
+# for each upward speed in blocks a second (at least, less than), what is missing. REACH: bodies were 0.1 block larger; a little more makes up for the half second during which the
+# game ignores every click after a miss.
+PUSH, REACH = 0.4, 0.2
+LIFTS = ((None, -4.5, 0.6), (-4.5, -1.5, 0.48), (-1.5, 1.5, 0.4), (1.5, 5, 0.24))
+WEAK = 0.905  # what is left of such a small blast at the height of the feet
 
 
 def pills(h, i):
@@ -26,6 +34,53 @@ def rules(g, kit):
         f"execute in {DIM} run fill {' '.join(map(str, b['gate']))} {block}" for b in g["bases"]
     ]
     d.records("hika")
+    cost = {"base": 1, "per_level_above_first": 1}
+    kit.data(
+        "enchantment/recul.json",
+        {
+            "description": {"text": "Recul"},
+            "supported_items": "minecraft:stick",
+            "weight": 1,
+            "max_level": 1,
+            "min_cost": cost,
+            "max_cost": cost,
+            "anvil_cost": 1,
+            "slots": ["mainhand"],
+            "effects": {
+                "minecraft:knockback": [{"effect": {"type": "minecraft:add", "value": PUSH}}],
+                "minecraft:post_attack": [
+                    {
+                        "enchanted": "attacker",
+                        "affected": "victim",
+                        "requirements": {
+                            "condition": "minecraft:entity_properties",
+                            "entity": "this",
+                            "predicate": {
+                                "flags": {"is_on_ground": False},
+                                "movement": {
+                                    "y": {k: v for k, v in (("min", low), ("max", high)) if v is not None}
+                                },
+                            },
+                        },
+                        # a player cannot be moved otherwise: a silent blast at their feet, too small for anybody else
+                        "effect": {
+                            "type": "minecraft:explode",
+                            "attribute_to_user": False,
+                            "offset": [0.0, 0.05, 0.0],
+                            "radius": 0.3,
+                            "block_interaction": "none",
+                            "knockback_multiplier": round(lift / WEAK, 3),
+                            "small_particle": {"type": "minecraft:cherry_leaves"},
+                            "large_particle": {"type": "minecraft:cherry_leaves"},
+                            "block_particles": [],
+                            "sound": "minecraft:intentionally_empty",
+                        },
+                    }
+                    for low, high, lift in LIFTS
+                ],
+            },
+        },
+    )
 
     F(
         "ouverture",
@@ -59,7 +114,8 @@ def rules(g, kit):
         "item replace entity @s hotbar.0 with "
         + item(
             "iron_sword",
-            more='unbreakable={},enchantments={"minecraft:sharpness":1},enchantment_glint_override=false',
+            more=f'unbreakable={{}},enchantments={{"minecraft:sharpness":1,"{d.NS}:recul":1}},'
+            f"attack_range={{max_reach:3f,hitbox_margin:{REACH}f}},enchantment_glint_override=false",
         ),
         "item replace entity @s hotbar.1 with "
         + item(
