@@ -315,7 +315,7 @@ def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert all("SkyLight" not in section for section in old["Sections"])
     [cage] = old["TileEntities"]
     assert (cage["id"], cage["EntityId"]) == ("MobSpawner", "Blaze")
-    assert crowd(cage) == (2, 16, 4)
+    assert crowd(cage) == (2, 16, 3)
     recent = chunk(tmp_path / "26.1.2/DIM-1/region", -1, -1)
     # this dimension goes from 0 to 255
     assert recent["yPos"] == 0
@@ -324,7 +324,7 @@ def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert recent["Heightmaps"]["WORLD_SURFACE"][0] & 511 == 16
     [cage] = recent["block_entities"]
     assert cage["SpawnData"] == {"entity": {"id": "minecraft:blaze"}}
-    assert crowd(cage) == (2, 16, 4)
+    assert crowd(cage) == (2, 16, 3)
 
 
 @pytest.mark.parametrize("distinct", [2, 16, 17, 40, 70, 390])
@@ -409,7 +409,7 @@ def shipped(asset: Path) -> dict[str, Any]:
 def test_the_nether_that_is_shipped() -> None:
     header = shipped(ASSETS / "hanami_nether.xz")
     cages = [tile for tile in header["tiles"] if tile[0] == "spawner"]
-    assert [tile[4] for tile in cages] == ["blaze"] * 10
+    assert [tile[4] for tile in cages] == ["blaze"] * 5
     assert all((tile[1] ** 2 + tile[3] ** 2) ** 0.5 < 60 for tile in cages)
     names = {str(name).split("[")[0] for name, _, _ in header["blocks"]}
     assert {"nether_portal", "nether_wart", "soul_sand", "bedrock"} <= names

@@ -288,8 +288,8 @@ def _save(target: Path, regions: dict[tuple[str, int, int], _Region]) -> None:
 
 def _spawner(kind: dict[str, object], beast: str) -> dict[str, object]:
     # Blazes fly away from the few blocks that Minecraft counts, and more keep coming. Theirs
-    # count everything around the temple, so its two spawners stop together at about four.
-    count, around, enough = (2, 16, 4) if beast == "blaze" else (4, 4, 6)
+    # count everything around the temple, and stop at about three.
+    count, around, enough = (2, 16, 3) if beast == "blaze" else (4, 4, 6)
     return {
         **kind,
         "Delay": nbt.Short(20),
