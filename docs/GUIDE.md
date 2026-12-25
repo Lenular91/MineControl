@@ -291,6 +291,14 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
 - Les grottes ont plusieurs étages. On en ressort toujours à pied ou par une
   cascade, sans poser de bloc. Les diamants sont dans les plus profondes, et
   chaque jardin montre autant de minerais que les autres.
+- Le portail du Nether mène à une grotte fermée par de la bedrock : personne
+  ne part explorer. Cinq ponts y conduisent à cinq temples, avec deux
+  spawners à blazes chacun, et à cinq jardins de verrues du Nether (81
+  plants chacun). Le jour d’ouverture se règle dans les règles du jeu.
+- Derrière chaque camp, hors de la base, un enclos contient un spawner à
+  vaches et un spawner à poules, pour la nourriture, le cuir et les flèches.
+- Un spawner se casse à la pioche, et rien ne l’empêche : prévenez les
+  joueurs, ou laissez-en faire une stratégie.
 - Une carte déjà installée ne change pas quand MineControl est mis à jour :
   réinstallez-la pour avoir la dernière version.
 - 48 coffres vides attendent d’être déclarés. Leur liste est dans

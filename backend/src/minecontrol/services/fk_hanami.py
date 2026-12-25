@@ -28,6 +28,7 @@ from minecontrol.services import nbt
 from minecontrol.services.errors import RuleViolationError, UnavailableError
 
 ASSET = Path(__file__).resolve().parents[1] / "assets" / "hanami.xz"
+NETHER = ASSET.with_name("hanami_nether.xz")
 NAME = "Hanami, les cinq jardins"
 CAPACITY = 5
 RADIUS = 15  # the camps are drawn for bases of this radius
@@ -37,7 +38,8 @@ PREFIX = "FK_hanami_"  # of the folders of its worlds
 _TEAMS = {"blue": "bleu", "red": "rouge", "green": "vert", "yellow": "jaune", "purple": "violet"}
 
 _SECTIONS = 12  # drawn in each chunk, from y 0 to 191
-_LOWEST, _HIGHEST = -4, 19  # sections of a world since Minecraft 1.18
+_SURFACE = range(-4, 20)  # sections of a world since Minecraft 1.18
+_BELOW = range(16)  # and of its Nether
 _DATA_VERSION = 3463  # Minecraft 1.20
 _FULL_LIGHT = 15
 _STORED = 255  # the light of the section follows, it is not the same everywhere
@@ -142,13 +144,18 @@ def check_version(version: str) -> Edition:
 def build(version: str, target: Path) -> None:
     """Write the world in the folder ``target``, that does not exist yet."""
     kind = check_version(version)
+    writer = _OldWorld if kind == "old" else _RecentWorld
     try:
         with lzma.open(ASSET) as stream:
             drawing = _Drawing(stream)
-            world = _OldWorld(drawing) if kind == "old" else _RecentWorld(drawing)
+            world = writer(drawing)
             target.mkdir(parents=True)
             (target / "level.dat").write_bytes(gzip.compress(nbt.root({"Data": world.level()})))
             _write(target, drawing, world)
+        with lzma.open(NETHER) as stream:
+            drawing = _Drawing(stream)
+            # where Minecraft keeps it; at the first start, Paper moves it where it wants
+            _write(target / "DIM-1", drawing, writer(drawing, nether=True))
     except (lzma.LZMAError, EOFError, LookupError, TypeError, ValueError) as exc:
         raise _damaged() from exc
 
@@ -216,7 +223,7 @@ class _Drawing:
     def around(self, key: str, place: int) -> dict[tuple[int, int], list[Any]]:
         """What the header lists under ``key``, by chunk; x is at the index ``place``."""
         found: dict[tuple[int, int], list[Any]] = {}
-        for item in self.header[key]:
+        for item in self.header.get(key, []):
             found.setdefault((item[place] >> 4, item[place + 2] >> 4), []).append(item)
         return found
 
@@ -255,7 +262,7 @@ class _Region:
         self.data += bytes(-len(self.data) % 4096)
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         saved_at = struct.pack(">I", int(time.time())) * 1024
         path.write_bytes(self.index + saved_at + self.data)
 
@@ -353,7 +360,8 @@ def _shade(light: int | bytes) -> bytes:
 
 
 class _OldWorld:
-    def __init__(self, drawing: _Drawing) -> None:
+    def __init__(self, drawing: _Drawing, nether: bool = False) -> None:
+        self.nether = nether
         self.header = drawing.header
         blocks = self.header["blocks"]
         self.numbers = [(int(number), int(data)) for _, number, data in blocks]
@@ -411,8 +419,10 @@ class _OldWorld:
         for y, section in enumerate(chunk.sections):
             number, data = self.numbers[section.number]
             lamps, sky = chunk.lamps[y], chunk.sky[y]
-            if not section.low and not number and lamps == 0 and sky == _FULL_LIGHT:
+            open_air = self.nether or sky == _FULL_LIGHT
+            if not section.low and not number and lamps == 0 and open_air:
                 continue  # Minecraft works out by itself the light of open air
+            shade = {} if self.nether else {"SkyLight": _shade(sky)}
             yield {
                 "Y": nbt.Byte(y),
                 "Blocks": self.ids.read(section) if section.low else bytes([number]) * 4096,
@@ -420,7 +430,7 @@ class _OldWorld:
                 if section.low
                 else bytes([data * 17]) * 2048,
                 "BlockLight": _shade(lamps),
-                "SkyLight": _shade(sky),
+                **shade,
             }
 
     @staticmethod
@@ -469,7 +479,8 @@ def _state(text: str) -> nbt.Raw:
 
 
 class _RecentWorld:
-    def __init__(self, drawing: _Drawing) -> None:
+    def __init__(self, drawing: _Drawing, nether: bool = False) -> None:
+        self.levels = _BELOW if nether else _SURFACE
         self.header = drawing.header
         self.states = [_state(str(name)) for name, _, _ in self.header["blocks"]]
         self.stone, self.air = _state("stone"), _state("air")
@@ -533,7 +544,7 @@ class _RecentWorld:
             cells = bytes(used.index(cell) for cell in chunk.biomes) * 4
             biomes["data"] = _packed(cells, b"", (len(used) - 1).bit_length())
         sections: list[object] = []
-        for y in range(_LOWEST, _HIGHEST + 1):
+        for y in self.levels:
             if y < 0:
                 blocks: dict[str, object] = {"palette": [self.stone]}
             elif y >= _SECTIONS:
@@ -546,7 +557,7 @@ class _RecentWorld:
             {
                 "DataVersion": _DATA_VERSION,
                 "xPos": chunk.x,
-                "yPos": _LOWEST,
+                "yPos": self.levels[0],
                 "zPos": chunk.z,
                 "Status": "minecraft:full",
                 "LastUpdate": nbt.Long(0),
@@ -592,7 +603,7 @@ class _RecentWorld:
                 else:
                     heights[i] = y * 16 + top + 1
             left = under
-        above = [height - 16 * _LOWEST for height in heights]
+        above = [height - 16 * self.levels[0] for height in heights]
         return _packed(bytes(h & 255 for h in above), bytes(h >> 8 for h in above), 9)
 
     def _blocks(self, section: _Section) -> dict[str, object]:

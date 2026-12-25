@@ -26,6 +26,7 @@ TABLE: list[list[object]] = [
     ["andesite_wall[east=none,north=low,south=none,up=true,west=none]", 139, 0],
     *([f"filler_{i}", 1 + i % 190, i % 16] for i in range(7, 400)),
 ]
+ASSETS = Path(fk_hanami.__file__).parents[1] / "assets"
 Blocks = dict[tuple[int, int, int], int]
 
 
@@ -178,6 +179,15 @@ def test_the_versions_it_is_written_for(version: str, edition: str | None) -> No
     assert fk_hanami.edition(version) == edition
 
 
+@pytest.fixture(autouse=True)
+def nether(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The Nether has its own file: a tiny one too, with a blaze spawner."""
+    tiles = [["spawner", -3, 17, -2, "blaze"]]
+    path = drawing(tmp_path / "nether.xz", {(-3, 17, -2): SPAWNER}, tiles=tiles)
+    monkeypatch.setattr(fk_hanami, "NETHER", path)
+    return path
+
+
 def test_other_versions_are_refused(tmp_path: Path) -> None:
     with pytest.raises(RuleViolationError) as error:
         fk_hanami.build("1.16.5", tmp_path / "main")
@@ -192,6 +202,7 @@ def test_a_world_of_minecraft_1_8(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         p.relative_to(tmp_path / "main").as_posix() for p in tmp_path.glob("main/**/*.*")
     )
     assert files == [
+        *(f"DIM-1/region/r.{x}.{z}.mca" for x, z in ((-1, -1), (-1, 0), (0, -1), (0, 0))),
         "level.dat",
         *(f"region/r.{x}.{z}.mca" for x, z in ((-1, -1), (-1, 0), (0, -1), (0, 0))),
     ]
@@ -288,6 +299,26 @@ def test_a_recent_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert (cow["id"], cow["Pos"]) == ("minecraft:cow", [5.5, 16.0, -6.5])
 
 
+def test_the_nether_of_each_format(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Kept in the folder that Minecraft reads by itself; Paper moves it where it wants."""
+    monkeypatch.setattr(fk_hanami, "ASSET", drawing(tmp_path / "map.xz", {}))
+    for version in ("1.8.8", "26.1.2"):
+        fk_hanami.build(version, tmp_path / version)
+    old = chunk(tmp_path / "1.8.8/DIM-1/region", -1, -1)["Level"]
+    # no sky there: Minecraft 1.8 would read the wrong light
+    assert all("SkyLight" not in section for section in old["Sections"])
+    [cage] = old["TileEntities"]
+    assert (cage["id"], cage["EntityId"]) == ("MobSpawner", "Blaze")
+    recent = chunk(tmp_path / "26.1.2/DIM-1/region", -1, -1)
+    # this dimension goes from 0 to 255
+    assert recent["yPos"] == 0
+    assert [s["Y"] for s in recent["sections"]] == list(range(16))
+    assert recent_block(recent, -3, 17, -2) == {"Name": "minecraft:spawner"}
+    assert recent["Heightmaps"]["WORLD_SURFACE"][0] & 511 == 16
+    [cage] = recent["block_entities"]
+    assert cage["SpawnData"] == {"entity": {"id": "minecraft:blaze"}}
+
+
 @pytest.mark.parametrize("distinct", [2, 16, 17, 40, 70, 390])
 def test_many_blocks_in_a_section(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, distinct: int
@@ -360,6 +391,38 @@ def test_a_camp_for_each_team(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     # no camp of its colour: the farthest one
     assert chosen("rose", "rouge") == ["jaune", "rouge"]
     assert chosen("vert", "rose", "vert") == ["vert", "bleu", "rouge"]
+
+
+def shipped(asset: Path) -> dict[str, Any]:
+    with lzma.open(asset) as stream:
+        return dict(fk_hanami._Drawing(stream).header)
+
+
+def test_the_nether_that_is_shipped() -> None:
+    header = shipped(ASSETS / "hanami_nether.xz")
+    cages = [tile for tile in header["tiles"] if tile[0] == "spawner"]
+    assert [tile[4] for tile in cages] == ["blaze"] * 10
+    assert all((tile[1] ** 2 + tile[3] ** 2) ** 0.5 < 60 for tile in cages)
+    names = {str(name).split("[")[0] for name, _, _ in header["blocks"]}
+    assert {"nether_portal", "nether_wart", "soul_sand", "bedrock"} <= names
+    for writer in (fk_hanami._OldWorld, fk_hanami._RecentWorld):
+        with lzma.open(ASSETS / "hanami_nether.xz") as stream:
+            whole = fk_hanami._Drawing(stream)
+            world = writer(whole, nether=True)
+            written = [folder for part in whole.chunks() for folder, _ in world.files(part)]
+        assert written == ["region"] * 32 * 32
+
+
+def test_a_farm_beside_each_camp() -> None:
+    cages = [tile for tile in shipped(ASSETS / "hanami.xz")["tiles"] if tile[0] == "spawner"]
+    for camp in fk_hanami.plan().camps:
+        for beast in ("cow", "chicken"):
+            [far] = [
+                max(abs(x - camp.x), abs(z - camp.z))
+                for _, x, _, z, kind in cages
+                if kind == beast and abs(x - camp.x) < 60 and abs(z - camp.z) < 60
+            ]
+            assert fk_hanami.RADIUS + 5 < far < 40  # out of the base, close to it
 
 
 def test_the_map_that_is_shipped() -> None:

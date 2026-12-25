@@ -41,7 +41,7 @@ PLAIN = {
     "bricks": (45, 0), "bookshelf": (47, 0), "mossy_cobblestone": (48, 0), "obsidian": (49, 0),
     "diamond_ore": (56, 0), "diamond_block": (57, 0), "crafting_table": (58, 0), "redstone_ore": (73, 0),
     "ice": (79, 0), "snow_block": (80, 0), "clay": (82, 0), "sugar_cane": (83, 0), "netherrack": (87, 0),
-    "soul_sand": (88, 0), "glowstone": (89, 0), "stone_bricks": (98, 0), "mossy_stone_bricks": (98, 1),
+    "soul_sand": (88, 0), "nether_quartz_ore": (153, 0), "glowstone": (89, 0), "stone_bricks": (98, 0), "mossy_stone_bricks": (98, 1),
     "cracked_stone_bricks": (98, 2), "chiseled_stone_bricks": (98, 3), "iron_bars": (101, 0),
     "glass_pane": (102, 0), "melon": (103, 0), "mycelium": (110, 0), "lily_pad": (111, 0),
     "nether_bricks": (112, 0), "nether_brick_fence": (113, 0), "end_portal": (119, 0), "end_stone": (121, 0),
@@ -142,6 +142,8 @@ def legacy(state):
         return {"chest": 54, "ladder": 65, "furnace": 61}[n], WALL[p.get("facing", "north")]
     if n == "wheat":
         return 59, int(p.get("age", 7))
+    if n == "nether_wart":
+        return 115, int(p.get("age", 3))
     if n in ("carrots", "potatoes"):
         return {"carrots": 141, "potatoes": 142}[n], int(p.get("age", 7))
     if n in ("pumpkin_stem", "melon_stem"):

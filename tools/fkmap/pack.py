@@ -3,7 +3,7 @@
 The stream, little-endian, once decompressed (``services/fk_hanami.py`` reads it back):
 
 - the length of the header on four bytes, then the header (JSON);
-- for each of the 64 rows of chunks, from north to south, the 768 sections of 16 blocks (12 for each chunk):
+- for each row of chunks, from north to south, its sections of 16 blocks (12 for each chunk):
   their kinds (one byte: 0 a single block, 1 numbers on one byte, 2 on two bytes), the block of the uniform
   ones (two bytes each), the low bytes of the others (4096 each, in the order y, z, x), then the high bytes;
 - the light of the blocks, then of the sky: one byte for each section (its level, or 255 when the 2048 bytes
@@ -16,19 +16,16 @@ import lzma
 
 import numpy as np
 
-from biomes import KINDS
 from blocks import legacy, parse
-from grid import HALF, N
 from light import dims, whole
 
 TILES = ("barrel", "furnace", "flower_pot")  # blocks that need a description of their own, always the same
-SIDE = N // 16  # chunks
 
 
 def sections(a):
     """[row of chunks][chunk][section] -> 4096 values."""
-    h = a.shape[0] // 16
-    return a.reshape(h, 16, SIDE, 16, SIDE, 16).transpose(2, 4, 0, 1, 3, 5).reshape(SIDE, SIDE * h, 4096)
+    h, side = a.shape[0] // 16, a.shape[1] // 16
+    return a.reshape(h, 16, side, 16, side, 16).transpose(2, 4, 0, 1, 3, 5).reshape(side, side * h, 4096)
 
 
 def nibbles(part):
@@ -43,6 +40,7 @@ def light(part):
 
 def furniture(a, pairs, tiles):
     """Everything Minecraft describes apart from the blocks: [kind, x, y, z, details]."""
+    half = a.shape[1] // 2
     out = [
         [what["kind"], x, y, z, what.get("lines") or what.get("beast") or ""]
         for (x, y, z), what in tiles.items()
@@ -50,7 +48,7 @@ def furniture(a, pairs, tiles):
     for kind in TILES:
         numbers = [i for i, pair in enumerate(pairs) if parse(pair[0])[0] == kind]
         out += [
-            [kind, int(x) - HALF, int(y), int(z) - HALF, ""] for y, z, x in np.argwhere(np.isin(a, numbers))
+            [kind, int(x) - half, int(y), int(z) - half, ""] for y, z, x in np.argwhere(np.isin(a, numbers))
         ]
     return out
 
@@ -61,9 +59,10 @@ def squeeze(raw, quick=False):
     return lzma.compress(raw, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC64, filters=filters)
 
 
-def pack(path, pairs, tiles, biomes, quick=False):
+def pack(path, pairs, tiles, biomes, kinds, quick=False):
     """The rows of chunks of a world saved by numpy, compressed; and what the header must say about them."""
     a = np.load(path)
+    side = a.shape[1] // 16  # chunks
     count = np.bincount(a.ravel(), minlength=len(pairs))
     order = [
         int(i) for i in np.argsort(-count, kind="stable") if count[i]
@@ -75,13 +74,13 @@ def pack(path, pairs, tiles, biomes, quick=False):
     top = np.where(shade.any(0), a.shape[0] - shade[::-1].argmax(0), 0).astype(np.uint8)
     blocks, lit, sky = sections(rank[a]), *(sections(v) for v in whole(a, states))
     header = {
-        "chunks": SIDE,
+        "chunks": side,
         "blocks": [[pairs[i][0], *legacy(pairs[i][1])] for i in order],
-        "biomes": [list(kind) for kind in KINDS],
+        "biomes": [list(kind) for kind in kinds],
         "tiles": furniture(a, pairs, tiles),
     }
     out = []
-    for row in range(SIDE):
+    for row in range(side):
         part = blocks[row]
         one = (part == part[:, :1]).all(1)
         wide = (part > 255).any(1) & ~one
@@ -92,8 +91,8 @@ def pack(path, pairs, tiles, biomes, quick=False):
             (part[wide] >> 8).astype(np.uint8).tobytes(),
             light(lit[row]),
             light(sky[row]),
-            biomes[row * 4 : row * 4 + 4].reshape(4, SIDE, 4).transpose(1, 0, 2).tobytes(),
-            top[row * 16 : row * 16 + 16].reshape(16, SIDE, 16).transpose(1, 0, 2).tobytes(),
+            biomes[row * 4 : row * 4 + 4].reshape(4, side, 4).transpose(1, 0, 2).tobytes(),
+            top[row * 16 : row * 16 + 16].reshape(16, side, 16).transpose(1, 0, 2).tobytes(),
         ]
     return header, squeeze(b"".join(out), quick)
 

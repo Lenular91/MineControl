@@ -16,6 +16,8 @@ With a Python that has numpy (the backend does not need it), from this folder:
   out of every place they can fall into.
 - `ways.py`, `hollows.py`: paths, mines, ramps, chasms, and what lies in the caverns.
 - `gardens.py`, `trees.py`, `cover.py`: the camps, the forests and the plants.
+- `farms.py`: the pen with animal spawners behind each camp.
+- `nether.py`: the closed Nether, checked on its own and written to `hanami_nether.xz`.
 - `centre.py`, `hamlets.py`, `glades.py`, `islets.py`, `houses.py`, `kit.py`: buildings and monuments.
 - `blocks.py`: each block has two names, one for Minecraft 1.8 and one for 1.20 and later.
 - `steady.py`: what Minecraft would change by itself after a while (snow near a lamp, grass under a wall).
