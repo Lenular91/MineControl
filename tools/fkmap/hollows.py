@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from check import BURNS, MINERAL
 from grid import HALF, PETAL, N, R, U, V, X, Z, cell, field, rank_of, sample, world
 from ground import FUJIYAMA, ICHO, MOMIJI, SAKURA, TAKE, YUKI
 from kit import CHAIN, HUNG, mix, sign
@@ -11,6 +12,7 @@ from land import BASE, PIT
 from light import dims, flood, shines
 from scene import AIR, hsh
 from ways import AROUND, NAMES
+from wild import around
 
 GLOWS = {
     YUKI: ("sea_lantern", None), MOMIJI: ("shroomlight", "glowstone"), TAKE: ("verdant_froglight", "sea_lantern"),
@@ -35,13 +37,13 @@ ROCKY = {
 }  # fmt: skip
 # ore: (veins around each camp, blocks in a vein, lowest and highest y, share kept for the lava hall)
 VEINS = {
-    "coal_ore": (150, 11, 8, 62, 0.08),
-    "iron_ore": (185, 8, 8, 60, 0.12),
-    "gold_ore": (56, 7, 6, 48, 0.3),
-    "redstone_ore": (54, 8, 6, 30, 0.3),
-    "lapis_ore": (46, 6, 6, 40, 0.2),
-    "diamond_ore": (34, 5, 6, 24, 0.5),
-    "emerald_ore": (26, 2, 8, 56, 0.25),
+    "coal_ore": (680, 10, 6, 62, 0.04),
+    "iron_ore": (800, 7, 6, 60, 0.05),
+    "gold_ore": (170, 6, 5, 36, 0.12),
+    "redstone_ore": (165, 7, 5, 26, 0.12),
+    "lapis_ore": (140, 5, 5, 36, 0.1),
+    "diamond_ore": (66, 4, 5, 18, 0.2),
+    "emerald_ore": (80, 2, 6, 44, 0.1),
 }
 
 NATURAL = (
@@ -50,7 +52,9 @@ NATURAL = (
     "packed_ice", "blue_ice", "terracotta", "red_terracotta", "yellow_terracotta", "purple_terracotta", "pink_terracotta",
     "honeycomb_block", "amethyst_block",
 )  # fmt: skip
+FIRM = ("stone", "andesite", "diorite", "granite", "dirt")
 GAP = 10  # blocks between two glowing stones
+FAR = 18  # the same in the natural caves, darker
 
 
 def spread(size, seed, share=1.0, reach=440):
@@ -80,6 +84,7 @@ class Hollows:
         self.hang()
         self.stand()
         self.lamps()
+        self.embers()
         self.cover()
         self.names()
         self.glints()
@@ -339,6 +344,8 @@ class Hollows:
                 y = 10 + int(14 * q) if q < 0.62 else 20 + int(26 * (q - 0.62) / 0.38)
                 if o[y, j, i] or s.a[y, j, i] == AIR:
                     continue
+                if self.g.wild[y, j - 1 : j + 2, i - 1 : i + 2].any() and q % 0.1 < 0.07:
+                    continue
                 if any(o[y, j + b, i + a] and s.a[y, j + b, i + a] == AIR for a, b in AROUND):
                     s.put(
                         x,
@@ -366,10 +373,14 @@ class Hollows:
             here = natural[part[y]] & (part[y + 1] == AIR) & (part[y + 2] == AIR) & (light[y + 1] < 6) & mine
             here &= self.g.open[y + 1, z0 : HALF + 20, x0:x1]
             zz, xx = np.nonzero(here)
-            dark += [(HALF - z0 - int(z), y, int(x) + x0 - HALF) for z, x in zip(zz, xx, strict=True)]
+            far = self.g.wild[y + 1, z0 : HALF + 20, x0:x1][zz, xx]
+            dark += [
+                (HALF - z0 - int(z), y, int(x) + x0 - HALF, FAR if w else GAP)
+                for z, x, w in zip(zz, xx, far, strict=True)
+            ]
         chosen, grid = [], {}
-        for u, y, v in sorted(dark, key=lambda c: hsh(*c, 53)):
-            box = (u // GAP, y // GAP, v // GAP)
+        for u, y, v, gap in sorted(dark, key=lambda c: hsh(*c[:3], 53)):
+            box = (u // FAR, y // FAR, v // FAR)
             near = (
                 q
                 for i in (-1, 0, 1)
@@ -377,7 +388,7 @@ class Hollows:
                 for n in (-1, 0, 1)
                 for q in grid.get((box[0] + i, box[1] + j, box[2] + n), ())
             )
-            if all(abs(u - q[0]) + abs(y - q[1]) + abs(v - q[2]) >= GAP for q in near):
+            if all(abs(u - q[0]) + abs(y - q[1]) + abs(v - q[2]) >= gap for q in near):
                 grid.setdefault(box, []).append((u, y, v))
                 chosen.append((u, y, v))
         for u, y, v in chosen:
@@ -400,16 +411,20 @@ class Hollows:
         q = np.random.default_rng(251).random((N, N), dtype=np.float32)
         patch = rank_of(sample(field(5, 252), X, Z))
         solid = np.array([n.split("[")[0] for n, _ in p.pairs])
+        lava = p("lava")
         green = np.isin(solid, ["grass_block", "moss_block", "rooted_dirt", "podzol"])
         cold = np.isin(solid, ["snow_block", "packed_ice", "stone", "andesite", "diorite", "granite"])
         snow = [p(f"snow[layers={n}]") for n in (1, 1, 2, 3)]
         plants = [p("grass"), p("fern"), p("moss_carpet", "green_carpet"), p("fern"), p("grass")]
         for y in range(9, 30):
             floor = self.g.open[y + 1] & (a[y + 1] == AIR) & (a[y] != AIR) & (a[y + 2] == AIR) & ~self.way
+            floor &= ~around((a[y - 3 : y + 5] == lava).any(0), 6)  # nothing that could burn
             if not floor.any():
                 continue
+            wild = self.g.wild[y + 1]
             here = (
                 floor
+                & ~wild
                 & (self.theme == YUKI)
                 & cold[np.minimum(a[y], len(cold) - 1)]
                 & (patch < 0.72)
@@ -421,6 +436,7 @@ class Hollows:
             a[y + 1][here] = layer[here]
             here = (
                 floor
+                & ~wild
                 & np.isin(self.theme, (TAKE, SAKURA))
                 & green[np.minimum(a[y], len(green) - 1)]
                 & (q < 0.34)
@@ -430,6 +446,44 @@ class Hollows:
                 [patch < 0.35, patch < 0.55, patch < 0.8, patch < 0.88], plants[:4], plants[4]
             ).astype(np.uint16)
             a[y + 1][here] = kind[here]
+        for y in range(5, 60):  # mushrooms in the natural caves
+            floor = self.g.wild[y + 1] & (a[y + 1] == AIR) & (a[y + 2] == AIR) & ~self.way
+            floor &= np.isin(solid, FIRM)[np.minimum(a[y], len(solid) - 1)] & (patch > 0.6) & (q < 0.03)
+            a[y + 1][floor & (q < 0.022)] = p("brown_mushroom")
+            a[y + 1][floor & (q >= 0.022)] = p("red_mushroom")
+
+    def embers(self):
+        """Small pools of lava, level with the ground of the deepest caves: they light the way to the diamonds."""
+        s, a, walked = self.s, self.s.a, self.g.walked
+        names = [n.split("[")[0] for n, _ in self.p.pairs]
+        firm = np.isin(names, FIRM)
+        fuel = np.array([any(k in n for k in BURNS) and not any(k in n for k in MINERAL) for n in names])
+        lava, self.pools = self.p("lava"), 0
+        for u, v, q in spread(17, 271, 0.8):
+            for k in range(5):
+                x, z = cell(k, u, v)
+                i, j = x + HALF, z + HALF
+                if not (6 < i < N - 7 and 6 < j < N - 7):
+                    continue
+                y = next((h for h in range(6, 26) if walked[h, j, i] and self.g.wild[h, j, i]), None)
+                if y is None or fuel[a[y - 4 : y + 5, j - 6 : j + 7, i - 6 : i + 7]].any():
+                    continue
+                r = 1 + 1.3 * q
+                pool = [
+                    (j + b, i + c)
+                    for b in range(-2, 3)
+                    for c in range(-2, 3)
+                    if math.hypot(b, c) <= r and a[y, j + b, i + c] == AIR and not self.way[j + b, i + c]
+                ]
+                for b, c in pool:
+                    if firm[a[y - 2, b, c]] and all(
+                        firm[a[y - 1, b + e, c + d]]
+                        or (b + e, c + d) in pool
+                        and a[y - 1, b + e, c + d] == lava
+                        for d, e in ((0, 0), *AROUND)
+                    ):
+                        s.put(c - HALF, y - 1, b - HALF, "lava")
+                        self.pools += 1
 
     # ------------------------------------------------------------------------ hidden rooms
     def rooms(self):
@@ -507,29 +561,22 @@ class Hollows:
         rock = np.isin(names, ["stone", "andesite", "diorite", "granite", "tuff", "calcite", "smooth_basalt", "sandstone",
             "mossy_cobblestone", "packed_ice", "amethyst_block", "red_terracotta", "terracotta", "yellow_terracotta", "blackstone",
             "moss_block", "rooted_dirt", "honeycomb_block", "purple_terracotta", "pink_terracotta", "blue_ice"])  # fmt: skip
-        # rock next to the caves of the first garden, as (u, y, v)
+        # rock that shows in the caves of the first garden and that a player can reach, as (u, y, v)
         rng = np.random.default_rng(261)
-        zone = (PETAL == 0) & (np.abs(V) < U * 0.7265)
+        zone = (PETAL == 0) & (np.abs(V) < U * 0.7265) & (np.maximum(np.abs(U - BASE), np.abs(V)) > 22)
+        self.close = np.zeros((66, N, N), bool)
+        for y in range(3, 64):
+            feet = self.g.walked[y - 2 : y + 2].any(0)  # from the ground to a little above the eyes
+            self.close[y] = around(feet, 2)
         seeds = {}
         found = []
-        for y in range(6, 62):
+        for y in range(5, 63):
             here = o[y] & (a[y] == AIR)
-            side = np.zeros((N, N), bool)
-            for axis in (0, 1):
-                for d in (1, -1):
-                    side |= np.roll(here, d, axis)
-            near = side & ~o[y] & rock[a[y]] & zone & (np.maximum(np.abs(U - BASE), np.abs(V)) > 22)
-            # reachable from the ground: a floor less than seven blocks below
-            reach = np.zeros((N, N), bool)
-            for d in range(1, 7):
-                if y - d > 3:
-                    low = ~o[y - d] & (a[y - d] != AIR)
-                    for axis in (0, 1):
-                        for t in (1, -1):
-                            reach |= np.roll(low & o[y - d + 1], t, axis)
+            shows = around(here) | (o[y + 1] & (a[y + 1] == AIR))
+            near = shows & ~o[y] & rock[a[y]] & zone & self.close[y]
             zz, xx = np.nonzero(near)
-            weight = np.where(reach[near], 1.0, 0.16)
-            found.append(np.stack([U[zz, xx], np.full(len(zz), y), V[zz, xx], weight, self.lava[zz, xx]], 1))
+            ones = np.ones(len(zz))
+            found.append(np.stack([U[zz, xx], y * ones, V[zz, xx], ones, self.lava[zz, xx]], 1))
         wall = np.concatenate(found)
         self.count = {}
         for n, (ore, (veins, size, low, high, hot)) in enumerate(VEINS.items()):
@@ -544,8 +591,37 @@ class Hollows:
             seeds[ore] = wall[picks]
             for m, (u, y, v, *_) in enumerate(seeds[ore]):
                 for k in range(5):
-                    self.vein(k, u, int(y), v, number, size, rock, n * 1000 + m)
-                    self.count[ore, k] = self.count.get((ore, k), 0) + self.placed
+                    self.vein(
+                        k,
+                        u,
+                        int(y),
+                        v,
+                        number,
+                        round(size * (0.6 + 0.8 * hsh(n, m, 262))),
+                        rock,
+                        n * 1000 + m,
+                    )
+
+        self.even()
+
+    def even(self):
+        """The same number of ores in sight for the five gardens: the surplus goes back to stone."""
+        a, stone = self.s.a, self.p("stone")
+        empty = a[:66] == AIR
+        shows = np.zeros((65, N, N), bool)
+        for y in range(1, 65):
+            shows[y] = around(empty[y]) | empty[y + 1] | empty[y - 1]
+        rng = np.random.default_rng(263)
+        for ore in VEINS:
+            y, z, x = np.nonzero((a[:65] == self.p(ore)) & shows)
+            garden = PETAL[z, x]
+            least = min(int((garden == k).sum()) for k in range(5))
+            self.count[ore] = least
+            for k in range(5):
+                here = np.flatnonzero(garden == k)
+                gone = rng.choice(here, len(here) - least, replace=False)
+                a[y[gone], z[gone], x[gone]] = stone
+        print("ores in sight in each garden", self.count, flush=True)
 
     def vein(self, k, u, y, v, number, size, rock, salt):
         """Grow a vein of exactly ``size`` blocks from the rock closest to a point, along the wall."""
@@ -558,7 +634,7 @@ class Hollows:
                     i, h, j = x + dx + HALF, y + dy, z + dz + HALF
                     if h < 3 or a[h, j, i] >= len(rock) or not rock[a[h, j, i]] or o[h, j, i]:
                         continue
-                    if any(a[h, j + q, i + r] == AIR and o[h, j + q, i + r] for r, q in AROUND):
+                    if self.close[min(h, 65), j, i] and self.bare(i, h, j):
                         d = dx * dx + dy * dy + dz * dz
                         if best is None or d < best[0]:
                             best = (d, i, h, j)
@@ -579,6 +655,7 @@ class Hollows:
                     and a[c[1], c[2], c[0]] < len(rock)
                     and rock[a[c[1], c[2], c[0]]]
                     and not o[c[1], c[2], c[0]]
+                    and (self.close[min(c[1], 65), c[2], c[0]] or not self.bare(*c))
                 ):
                     seen.add(c)
                     todo.append(c)

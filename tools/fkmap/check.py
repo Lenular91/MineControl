@@ -6,13 +6,13 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from blocks import parse
-from grid import HALF, N, cell
+from grid import HALF, SEA, N, R, cell
 from land import BASE, GROUND
 
 TOP = 134  # nobody walks above
 PASS = ("water", "ladder", "vine", "end_portal", "nether_portal", "carpet", "torch", "sign", "sapling", "grass", "fern", "bush", "dandelion",
         "poppy", "orchid", "allium", "bluet", "tulip", "daisy", "lilac", "peony", "sunflower", "petals", "seagrass", "kelp", "cane", "wheat",
-        "carrots", "potatoes", "stem", "air", "rail", "wall_torch", "dripstone")  # fmt: skip
+        "carrots", "potatoes", "stem", "brown_mushroom", "red_mushroom", "air", "rail", "wall_torch", "dripstone")  # fmt: skip
 FLOW = ("water", "seagrass", "kelp", "kelp_plant")
 PORTALS = ((0, 73, 1), (0, 18, 3))  # to the Nether and to the End, under the great tree
 FRONT = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
@@ -49,6 +49,11 @@ class Walk:
         s = np.array([shape(x) for x in states], bool)
         hot = np.array([n in ("lava", "magma_block") for n in names])[a]
         wet = np.array([n in FLOW for n in names])[a]
+        sea = wet[SEA] & (R > 120)  # nobody needs the depths of the open sea
+        for y in range(SEA - 1, 0, -1):
+            sea = sea & wet[y]
+            if y < SEA - 3:
+                wet[y] &= ~sea
         grip = np.array([n in ("ladder", "vine") for n in names])[a]
         occ = np.zeros((2 * TOP, N, N), bool)
         occ[0::2] = s[:, 0][a]
@@ -84,8 +89,8 @@ class Walk:
                 t = to[i]
                 good = node[t] & (up[t] >= 4)
                 good &= (here[i] >= d + 4) if d > 0 else (up[t] >= 4 - d)
-                src.append(i[good])
-                dst.append(t[good])
+                src.append(i[good].astype(np.int32))
+                dst.append(np.searchsorted(self.key, t[good]).astype(np.int32))
                 done[i[good]] = True
         for d in (2, -2):  # up and down in the water and on ladders
             i = np.flatnonzero(swim)
@@ -93,17 +98,20 @@ class Walk:
             ok = (t >= 0) & (t < node.size)
             i, t = i[ok], t[ok]
             good = node[t]
-            src.append(i[good])
-            dst.append(t[good])
+            src.append(i[good].astype(np.int32))
+            dst.append(np.searchsorted(self.key, t[good]).astype(np.int32))
         self.src = np.concatenate(src)
-        self.dst = np.searchsorted(self.key, np.concatenate(dst))
+        self.dst = np.concatenate(dst)
+        self.lists = [self.sorted(self.src, self.dst), self.sorted(self.dst, self.src)]
+
+    def sorted(self, s, d):
+        """Where the moves of each node begin, and the moves in that order."""
+        first = np.concatenate([[0], np.cumsum(np.bincount(s, minlength=self.n))])
+        return first, d[np.argsort(s, kind="stable")]
 
     def reach(self, start, back=False):
         """Steps from a node to every other one (or to it when going back); -1 when there is no way."""
-        s, d = (self.dst, self.src) if back else (self.src, self.dst)
-        order = np.argsort(s, kind="stable")
-        d = d[order]
-        first = np.searchsorted(s[order], np.arange(self.n + 1))
+        first, d = self.lists[back]
         steps = np.full(self.n, -1, np.int32)
         front = np.array([start])
         steps[front] = 0

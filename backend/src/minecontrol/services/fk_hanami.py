@@ -30,7 +30,7 @@ from minecontrol.services.errors import RuleViolationError, UnavailableError
 ASSET = Path(__file__).resolve().parents[1] / "assets" / "hanami.xz"
 NAME = "Hanami, les cinq jardins"
 CAPACITY = 5
-RADIUS = 18  # the camps are drawn for bases of this radius
+RADIUS = 15  # the camps are drawn for bases of this radius
 KEY = "hanami"  # among the maps the application proposes
 SIZE = 30_000_000  # bytes of a world, at most
 PREFIX = "FK_hanami_"  # of the folders of its worlds

@@ -95,7 +95,7 @@ class Caves:
         pool = np.hypot(U - PIT[0], V - PIT[1] - 5)
         t = smooth(pool, 9, 14)
         ground = ground * t + (DEEP - 4.2) * (1 - t)
-        la.add(s, ground, 33, 24)
+        la.add(s, ground, 17, 20)  # not too high: other storeys lie above
         # the lava hall
         s = ellipses(HALL) + ROUGH * 0.8
         s = np.where((U > 335) & (U < 425), s, -99)
@@ -105,7 +105,7 @@ class Caves:
         ground = ground - 6.5 * ring
         bridge, _ = along([(374, 2, 0), (352, -12, 0), (344, -20, 0)], U, V)
         ground = np.where(bridge < 1.9, LAVA + 1.6, ground)
-        la.add(s, ground, 27, 20)
+        la.add(s, ground, 22, 20)
         # around the camp, never under it
         la.tunnel([(236, 62, 18.5), (262, 74, 18), (300, 77, 16), (336, 68, 14.5), (358, 44, 13.5)], 5.6, 8)
         la.tunnel(

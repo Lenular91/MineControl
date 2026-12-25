@@ -14,13 +14,21 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
   cerisier : cinq pétales, cinq camps, le grand arbre Sakura au centre. Les cinq jardins sortent du même
   plan, tourné cinq fois : distances, mines, gouffres et coffres sont comparables pour toutes les équipes.
 - **Un dessin, deux mondes.** Chaque bloc a deux noms, un pour Minecraft 1.8 et un pour 1.20 et plus
-  récent. Le fichier livré (4 Mo) est compressé et n'est pas un monde. `services/fk_hanami.py` écrit le
+  récent. Le fichier livré (6 Mo) est compressé et n'est pas un monde. `services/fk_hanami.py` écrit le
   monde de la bonne version en quelques secondes. De 1.9 à 1.19, la carte est refusée : elle n'y a pas été
   essayée.
 - **Montrée en premier, jamais installée d'office.** Il faut cliquer sur « Installer ». Les cartes des
   autres auteurs restent proposées dessous.
-- **Rien à confirmer après l'installation** : la bordure (1 000 blocs) et les camps (rayon 18) sont connus.
+- **Rien à confirmer après l'installation** : la bordure (1 000 blocs) et les camps (rayon 15) sont connus.
   Chaque équipe reçoit le camp de sa couleur, sinon le plus éloigné des autres.
+- **Des grottes sur plusieurs étages.** Un premier essai mettait tout au même niveau, sous de grandes
+  voûtes. Les cavités viennent maintenant d'un bruit en trois dimensions, comme dans une grotte
+  naturelle : salles, galeries et balcons entre les couches 6 et 62, reliés entre eux. On ne pose pas de
+  blocs dans une grotte de FK, donc partout où l'on peut tomber, une marche ou une cascade permet de
+  remonter.
+- **Des minerais que l'on peut prendre.** Les filons visibles sont posés là où un joueur passe, au sol ou
+  à hauteur de bras, un peu plus souvent qu'en survie. Les diamants sont en bas (couches 5 à 18). Chaque
+  jardin montre le même nombre de minerais de chaque sorte.
 - **48 emplacements de coffres**, chacun avec un coffre vide et un point d'où on le vise. L'application y
   téléporte le maître du jeu et propose un nom accepté par le plugin.
 - **La fabrication refuse une carte défectueuse** : coffre que l'on ne peut pas atteindre à pied depuis

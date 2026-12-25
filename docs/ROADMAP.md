@@ -404,5 +404,6 @@
   - [x] La même carte pour Minecraft 1.8.8 et pour 1.20 et plus récent
   - [x] Montrée en premier dans **Carte**, installée seulement sur demande, bordure et bases déjà placées
   - [x] Trajets jusqu'aux coffres et lancement d'une partie essayés avec des robots
+  - [x] Retours de jeu : camps de 31 blocs de côté, grottes sur plusieurs étages, minerais accessibles à pied, portail du Nether redessiné (branche `feat/grottes-fk-hanami`)
   - [ ] Valider l'équilibre et la durée d'une partie avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

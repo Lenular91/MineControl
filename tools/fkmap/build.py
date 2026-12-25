@@ -33,13 +33,14 @@ from steady import cover, melt, plant, trim
 from tidy import tidy
 from veins import Veins
 from ways import Ways
+from wild import Cascades
 
 ASSET = Path(__file__).parents[2] / "backend/src/minecontrol/assets/hanami.xz"
 ARRIVAL = (0, 70, -GATE)  # before the northern torii, facing the bridge and the great tree
 SPREAD = 5  # Minecraft 1.8 puts everyone that far from it, on top of whatever is there
 BORDER = 1000  # side of the world border
 PARTS = (
-    ("ways", Ways), ("hollows", Hollows), ("gardens", Gardens), ("centre", Centre), ("hamlets", Hamlets),
+    ("ways", Ways), ("cascades", Cascades), ("hollows", Hollows), ("gardens", Gardens), ("centre", Centre), ("hamlets", Hamlets),
     ("glades", Glades), ("islets", Islets), ("cover", Cover), ("veins", Veins),
 )  # fmt: skip
 

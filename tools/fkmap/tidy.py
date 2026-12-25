@@ -20,7 +20,7 @@ LITTER = (
     "blue_ice", "red_terracotta", "yellow_terracotta", "purple_terracotta", "pink_terracotta", "terracotta", "honeycomb_block",
     "amethyst_block", "magma_block", "sea_lantern", "shroomlight", "glowstone", "ochre_froglight", "verdant_froglight",
     "pearlescent_froglight", "lantern", "chain", "pointed_dripstone", "spruce_trapdoor", "coal_ore", "iron_ore", "gold_ore",
-    "redstone_ore", "lapis_ore", "diamond_ore", "emerald_ore", "snow", "grass", "fern", "moss_carpet",
+    "redstone_ore", "lapis_ore", "diamond_ore", "emerald_ore", "snow", "grass", "gravel", "sand", "brown_mushroom", "red_mushroom", "fern", "moss_carpet",
 )  # fmt: skip
 
 
@@ -67,7 +67,7 @@ def tidy(s):
         groups.setdefault(number, []).append(cell)
     removed, near = 0, {}
     for number, group in groups.items():
-        if len(group) < 13 and all(names[s.a[y, z, x]] in LITTER for z, x, y in group):
+        if len(group) < 250 and all(names[s.a[y, z, x]] in LITTER for z, x, y in group):
             for z, x, y in group:
                 s.a[y, z, x], full[z, x, y] = 0, False
                 s.tiles.pop((x - HALF, y, z - HALF), None)

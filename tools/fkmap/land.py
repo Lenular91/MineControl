@@ -37,7 +37,7 @@ LAKE = 67  # highest block of water in the central lake and its streams
 FLOOR = 44  # sea bed at the edge of the map; the endless sea around it has the same
 
 BASE = 300  # distance from the great tree to the middle of each camp
-PLOT = 18  # radius of the plot of a camp
+PLOT = 15  # radius of the plot of a camp: 31 blocks on a side
 PIT = (216, 50)  # the chasm of each petal, in its frame
 ISLET = 390  # distance from the centre to the islets, on the bays
 ISLET_R = 50
