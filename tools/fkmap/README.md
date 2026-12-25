@@ -6,12 +6,14 @@ Draws the Fallen Kingdom map shipped with MineControl
 
 With a Python that has numpy (the backend does not need it), from this folder:
 
-    python build.py                    # checks the map, then writes the shipped file (2 to 3 minutes)
+    python build.py                    # checks the map, then writes the shipped file (about 4 minutes)
     python build.py --draft <folder>   # writes it elsewhere, even with faults, with the arrays to look at
     ../../backend/.venv/Scripts/python picture.py   # the top view shown by the application
 
 - `land.py`: shape of the island. Everything is placed in the frame of a petal, then turned five times.
 - `ground.py`, `caves.py`, `veins.py`: relief, caverns and ores.
+- `wild.py`: the natural caves on several storeys, then the steps and waterfalls that let players
+  out of every place they can fall into.
 - `ways.py`, `hollows.py`: paths, mines, ramps, chasms, and what lies in the caverns.
 - `gardens.py`, `trees.py`, `cover.py`: the camps, the forests and the plants.
 - `centre.py`, `hamlets.py`, `glades.py`, `islets.py`, `houses.py`, `kit.py`: buildings and monuments.

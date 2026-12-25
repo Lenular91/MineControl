@@ -180,8 +180,8 @@ def test_the_shipped_map_is_ready_once_installed(client: TestClient, setup: Setu
         assert view["arena"] == {"x": 0, "z": 0, "side": 1000, "capacity": 5}
         assert view["requested_map"] == ""
         assert [(t["x"], t["z"], t["radius"], t["manual"]) for t in view["teams"]] == [
-            (0, -300, 18, True),
-            (176, 243, 18, True),
+            (0, -300, 15, True),
+            (176, 243, 15, True),
         ]
         plans = {p["teams"] for p in view["plans"] if p["world"] == world.casefold()}
         assert plans == {2, 3, 4, 5}

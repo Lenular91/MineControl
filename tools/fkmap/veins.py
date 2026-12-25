@@ -7,13 +7,13 @@ from grid import PETAL, N, R
 
 # ore: (blocks for 256 columns, blocks in a vein, lowest and highest y)
 HIDDEN = {
-    "coal_ore": (125, 14, 5, 62),
-    "iron_ore": (80, 8, 4, 60),
-    "gold_ore": (12, 7, 4, 32),
-    "redstone_ore": (25, 7, 3, 18),
-    "lapis_ore": (5, 6, 4, 32),
-    "diamond_ore": (4.5, 6, 3, 17),
-    "emerald_ore": (1.2, 2, 5, 40),
+    "coal_ore": (170, 14, 5, 62),
+    "iron_ore": (120, 8, 4, 60),
+    "gold_ore": (18, 7, 4, 34),
+    "redstone_ore": (36, 7, 3, 20),
+    "lapis_ore": (9, 6, 4, 34),
+    "diamond_ore": (6.5, 6, 3, 18),
+    "emerald_ore": (2, 2, 5, 40),
 }
 SIZE = 128  # the pattern repeats: it packs well
 

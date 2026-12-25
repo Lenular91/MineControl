@@ -280,7 +280,7 @@ La carte générée par défaut mesure 1 300 blocs de côté à dix joueurs.
 ne s’installe sans votre clic sur **Installer cette carte**, serveur arrêté.
 Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
 
-- Cinq camps de rayon 18, un par pétale de l’île. Chaque équipe reçoit celui
+- Cinq camps de rayon 15, un par pétale de l’île. Chaque équipe reçoit celui
   de sa couleur : bleu au nord, rouge, vert, jaune et violet dans le sens des
   aiguilles d’une montre. Vous pouvez échanger deux bases dans **Bases**.
 - La bordure (1 000 blocs) et les bases sont déjà réglées. Il reste à les
@@ -288,6 +288,11 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
 - Chaque jardin a son gouffre et sa mine, avec des rampes, des escaliers et
   des puits pour descendre et remonter. Les portails du Nether et de l’End
   sont sous le grand arbre, au centre.
+- Les grottes ont plusieurs étages. On en ressort toujours à pied ou par une
+  cascade, sans poser de bloc. Les diamants sont dans les plus profondes, et
+  chaque jardin montre autant de minerais que les autres.
+- Une carte déjà installée ne change pas quand MineControl est mis à jour :
+  réinstallez-la pour avoir la dernière version.
 - 48 coffres vides attendent d’être déclarés. Leur liste est dans
   **Événements**.
 - Avec Minecraft 26.1 ou plus récent, le premier démarrage attend 30 secondes

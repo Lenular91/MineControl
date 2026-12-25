@@ -7,6 +7,7 @@ from grid import BAY, BU, BV, PETAL, SEA, N, R, U, V, X, Z, fair, field, sample,
 from grid import rank_of as rank
 from land import FUJI, FUJI_AT, ISLET, LAKE
 from scene import AIR
+from wild import Wild, around
 
 YUKI, MOMIJI, TAKE, ICHO, FUJIYAMA, SAKURA = range(6)  # the five gardens, then the middle
 CAVE_TOP = 86
@@ -200,10 +201,16 @@ class Ground:
             (low < POOL + 2) & (U > 120) & (U < 262) & (R > 100), POOL + 1, low
         )  # none under water
         pond = self.ponds(f0 < POOL, f0 < DEEP - 2)
+        wild = Wild(self.land, c).open
+        self.wild = np.zeros_like(self.open)
         for y in range(3, CAVE_TOP):
             hole = (o0 & (f0 < y) & (y < c0)) | (o1 & (f1 < y) & (y < c1))
             hole |= self.pit_mask & (y > DEEP + 1) & (y <= self.top + 6)
             hole &= y <= self.top + 6
+            if y < len(wild):
+                self.wild[y] = wild[y] & ~hole
+                hole |= wild[y]
+            shut = around(self.wild[y], 3)  # smooth walls there
             if 8 < y < 60:  # the walls are not straight: niches, one or two blocks deep
                 rough = bumps[y % 128][np.ix_(tile, tile)]
                 for limit in (0.52, 0.74):
@@ -211,7 +218,7 @@ class Ground:
                     for axis in (0, 1):
                         for d in (1, -1):
                             side |= np.roll(hole, d, axis)
-                    hole = hole | (side & (rough > limit) & firm & (y < self.top - 6) & (y > low))
+                    hole = hole | (side & (rough > limit) & firm & ~shut & (y < self.top - 6) & (y > low))
             self.open[y] = hole
             layer = a[y]
             layer[hole & (layer != water)] = AIR
@@ -263,6 +270,8 @@ class Ground:
         self.kinds = [[shares(p, part) for part in skin] for skin in skins]
         theme = np.select(themes, list(range(7)), 0)
         o = self.open
+        blob = rank(volume(6, 143) + 0.3 * volume(2.5, 144))
+        plain = np.array([n.split("[")[0] in ("stone", "andesite", "diorite", "granite") for n, _ in p.pairs])
         for y in range(4, 62):
             here = o[y]
             side = np.zeros((N, N), bool)
@@ -272,6 +281,13 @@ class Ground:
             floor, roof = o[y + 1], o[y - 1]
             ok = rock[np.minimum(a[y], len(rock) - 1)] & ~here
             q = q3[y % 128][np.ix_(tile, tile)]
+            # the natural caves: stone with patches of dirt and gravel, and now and then the stone of the garden
+            wild = around(self.wild[y]) | self.wild[y + 1] | self.wild[y - 1]
+            b = blob[y % 128][np.ix_(tile, tile)]
+            bare = wild & plain[np.minimum(a[y], len(plain) - 1)] & ~here & (side | roof | floor)
+            a[y][bare & (b < 0.13)] = p("dirt")
+            a[y][bare & (b > 0.93)] = p("gravel")
+            ok &= ~wild | (b > 0.2) & (b < 0.4)
             for part, mask in ((1, side), (2, roof), (0, floor)):
                 m = ok & mask
                 if not m.any():
