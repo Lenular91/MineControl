@@ -134,10 +134,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 15  # raise it when the drawn map changes
+MAP = 16  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 18  # raise it with every change: MineControl then offers to update older servers
+REVISION = 19  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1178,7 +1178,7 @@ tick += [
 ]
 # Spleef: a horn that looks like a shovel, so that a right click throws a snowball. It is no tool: digging
 # with it does not count as a use, only a click does (mj_tir).
-SNOW = 1  # seconds between two snowballs
+SNOW = 0.05  # seconds a throw takes: a tick, so that one throws as fast as one clicks
 tick += [
     f"execute if score #spleef_p mj_n matches 2 as @a[tag=mj_vivant_spleef,scores={{mj_tir=1..}}] at @s run function {NS}:spleef/lance",
     # The plugin only looks at eggs: ours has the picture of a snowball, and no chick may come out
@@ -1192,7 +1192,6 @@ W(
     'custom_data={mj:"pelle"},max_stack_size=1,'
     'attribute_modifiers=[{type:"minecraft:block_break_speed",id:"minijeux:pelle",amount:110,operation:"add_value",slot:"mainhand"}],'
     f'instrument={{sound_event:"minecraft:intentionally_empty",use_duration:{SNOW}f,range:1f,description:""}},'
-    f'use_cooldown={{seconds:{SNOW}f,cooldown_group:"{NS}:pelle"}},'
     "tooltip_display={hidden_components:[instrument,attribute_modifiers]},"
     "use_effects={can_sprint:true,speed_multiplier:1f,interact_vibrations:false}]\n",
 )
@@ -1317,6 +1316,8 @@ charge = [
     "scoreboard objectives add mj_rang dummy",
     "scoreboard objectives add mj_yaw dummy",
     "scoreboard objectives add mj_lieu dummy",
+    "scoreboard objectives add mj_tab dummy",
+    "scoreboard objectives setdisplay list mj_tab",
     # Operators would read every order MineControl gives; the console still shows them
     *(f"execute in {d} run gamerule send_command_feedback false" for d in ("minecraft:overworld", DIM)),
 ]
@@ -2110,6 +2111,35 @@ for g in ALL:
                 for when, r in rows
             ),
         )
+# The player list says what each one is doing, in place of a number
+status = lambda *parts: (
+    "scoreboard players display numberformat @s mj_tab fixed "
+    + SNBT(["", *({"text": text, "color": color} for text, color in parts)])
+)
+named = lambda g: (
+    ("● ", g["color"]),
+    (next(o["name"] for o in GAMES if o["id"] == BASE_OF(g)), g["color"]),
+)
+STATES = (("0..1", " en attente", "#ffd65c"), ("2..3", " en jeu", "#9be37a"))
+W(
+    fn / "statut.mcfunction",
+    "scoreboard players set @s mj_tab 0\n"
+    + "".join(
+        f"execute if score @s mj_lieu matches {n} if score #{g['id']}_p mj_n matches {when} run return run "
+        + status(*named(g), (words, color))
+        + "\n"
+        for n, g in enumerate(ALL, 1)
+        for when, words, color in STATES
+    )
+    + "".join(
+        f"execute if score @s mj_lieu matches {n} run return run {status(*named(g), (' regarde', GR))}\n"
+        for n, g in SEEN_FROM
+        if n > 100
+    )
+    + status(("au hub", GR))
+    + "\n",
+)
+sec.append(f"execute as @a run function {NS}:statut")
 # In the lobby a game counts the players of all its rooms
 for g in GAMES:
     i = g["id"]

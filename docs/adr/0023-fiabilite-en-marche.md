@@ -102,7 +102,8 @@ choisit.
 
 Un service qui lit puis écrit après qu'une autre session a écrit (démarrage,
 redémarrage) obtient « database is locked » en mode WAL. Ces services font
-`session.rollback()` avant d'écrire leur événement.
+`session.rollback()` avant d'écrire leur événement. Depuis, le moteur s'en charge pour
+toutes les écritures ([ADR 0006](0006-sqlite-et-migrations.md)).
 
 ## Options écartées
 

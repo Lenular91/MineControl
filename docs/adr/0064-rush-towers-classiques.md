@@ -18,6 +18,7 @@ et [The Towers 2020](https://maniacobra.com/the-towers-2020/). Aucune carte n'es
 ### Hikabrain
 
 - Le pont est une ligne droite d'un seul bloc de large. Un bloc lumineux marque son milieu.
+- Deux murs ferment le couloir sur les côtés. Un bloc posé derrière eux ne tient pas : on ne les contourne pas.
 - Épée en fer tranchant I, pioche, 64 pommes dorées et six piles de grès à chaque retour.
 
 ### Zones interdites
@@ -42,10 +43,11 @@ et [The Towers 2020](https://maniacobra.com/the-towers-2020/). Aucune carte n'es
 - Le jeu des châteaux garde ses règles, ses temps et son numéro. Il s'appelle désormais **Shiro**
   (« château » en japonais).
 - **The Towers** est un nouveau jeu : deux bases au-dessus du vide sur trois niveaux, un bassin au fond de
-  chacune et trois pagodes au milieu. Un plongeon vaut un point, il en faut 10.
+  chacune et trois pagodes au milieu. Aucun pont ne les relie : il reste 20 blocs de vide à franchir de
+  chaque côté, que les joueurs comblent eux-mêmes. Un plongeon vaut un point, il en faut 10.
 - Pas de marchand : quatre coffres par base, remplis toutes les 3 minutes, deux établis et une table
   d'enchantement. Les pagodes donnent fer, lapis, expérience, or et diamants.
-- Une mort fait tout perdre, sauf une tenue en cuir et 15 blocs de verre.
+- Une mort fait tout perdre, sauf une tenue en cuir et 32 blocs de verre, de quoi faire un pont.
 - Un bassin se ferme 5 secondes après un point.
 - Quatorze recettes sont apprises en entrant et oubliées en sortant : ailleurs, on ne fabrique
   toujours rien. Un objet fabriqué porte les mêmes marques que les autres, sinon il ne casserait rien.

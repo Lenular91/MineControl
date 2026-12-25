@@ -636,15 +636,58 @@ def _walked(duel: str, start: tuple[int, float, int]) -> set[tuple[int, float, i
 
 
 def test_one_walks_everywhere_in_the_towers() -> None:
-    """Every floor of the three pagodas and both pools, from each base, up and down the ramps."""
-    metals = [(0, y, z) for z in (-24, 0, 24) for y in (96, 101, 106)]
+    """Every floor of each pagoda, up and down the ramps, and all of each base, down to its pool."""
+    for z in (-24, 0, 24):
+        floors = [(0, y, z) for y in (96, 101, 106)]
+        reached = _walked("towers", floors[0])
+        assert [spot for spot in floors if spot not in reached] == []
     for side in (-1, 1):
         reached = _walked("towers", (side * 76, 101, 0))
-        assert (side * 76 - side * 5, 101, 0) in reached
-        missed = [spot for spot in metals if spot not in reached]
-        assert missed == []
-        for pool in (-98, 98):
-            assert any(abs(x - pool) == 3 and feet == 101 for x, feet, _ in reached), pool
+        assert any(abs(x - side * 98) == 3 and feet == 101 for x, feet, _ in reached)
+        for z in (-24, 0, 24):  # the end of the three piers
+            assert (side * 30, 101 - side * -5 * ((z > 0) - (z < 0)), z) in reached
+
+
+def test_players_build_the_bridges_of_the_towers() -> None:
+    """Nothing links a base to a pagoda, and what one holds after a death is enough to cross."""
+    for side in (-1, 1):
+        reached = _walked("towers", (side * 76, 101, 0))
+        assert min(abs(x) for x, _, _ in reached) == 30
+    full = {
+        x
+        for (x1, y1, z1, x2, y2, z2), _ in _drawn("towers")
+        if y1 <= 100 <= y2 and z1 <= 0 <= z2
+        for x in range(x1, x2 + 1)
+    }
+    gap = [x for x in range(-30, 0) if x not in full]
+    assert gap == list(range(gap[0], gap[-1] + 1))
+    [held] = {
+        int(k) for k in re.findall(r"stained_glass\[.*\] (\d+)$", _function("towers/dote"), re.M)
+    }
+    assert 15 <= len(gap) <= held - 5
+
+
+def test_the_way_of_hikabrain_is_closed_on_both_sides() -> None:
+    """Walls higher than one can jump from the last block allowed, and nothing holds behind them."""
+    wall: set[tuple[int, int, int]] = set()
+    for (x1, y1, z1, x2, y2, z2), block in _drawn("hikabrain"):
+        if _solid(block):
+            wall |= {
+                (x, y, z)
+                for z in (-7, 7)
+                if z1 <= z <= z2
+                for x in range(max(x1, -20), min(x2, 20) + 1)
+                for y in range(max(y1, 99), min(y2, 107) + 1)
+            }
+    assert len(wall) == 2 * 41 * 9
+    zones = re.findall(r"^fill (.+) air replace", _function("hikabrain/degage"), re.M)
+    boxes = [tuple(map(int, zone.split())) for zone in zones if "~" not in zone]
+    middle = (min(box[0] for box in boxes) + max(box[3] for box in boxes)) // 2
+    for z in (-8, 8):
+        assert any(
+            x1 <= middle - 20 and x2 >= middle + 20 and y1 <= 88 and y2 >= 105 and z1 <= z <= z2
+            for x1, y1, z1, x2, y2, z2 in boxes
+        )
 
 
 def test_an_explosion_goes_through_the_air() -> None:

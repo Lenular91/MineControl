@@ -419,7 +419,9 @@ def test_a_right_click_with_the_spleef_shovel_throws_a_snowball() -> None:
     assert "give @s goat_horn[" in shovel  # a click counts, digging does not: it is no tool
     assert "tool=" not in shovel
     assert "minecraft:block_break_speed" in shovel
-    assert "use_cooldown={seconds:1f" in shovel
+    # clicking as fast as one can: the horn itself only rests for one tick
+    assert "use_cooldown" not in shovel
+    assert "use_duration:0.05f" in shovel
     assert (
         "scores={mj_tir=1..}] at @s run function minijeux:spleef/lance"
         in pack["function/tick.mcfunction"]
@@ -429,6 +431,31 @@ def test_a_right_click_with_the_spleef_shovel_throws_a_snowball() -> None:
     assert (["projectiles-break-blocks"], True) in changed
     start = _settings("ArenaSpleef/arenas/spleef.yml")["phases"]["ingame"]["events"]["on-start"]
     assert any("minijeux:spleef/pelle" in action for action in start)
+
+
+def test_the_ceiling_of_a_build_room_lets_go() -> None:
+    """Put back exactly on the limit, a player still counts as above it, and never comes down."""
+    lines = _data_pack()["function/build_battle/parcelle/pres_1.mcfunction"].splitlines()
+    [limit] = [line for line in lines if "dy=9998," in line and "y=-999," not in line]
+    found = re.search(r"y=(-?[\d.]+),.*dy=9998,.* run tp @s ~ ([\d.]+) ~", limit)
+    assert found
+    # the box of a selector is one block larger than its size
+    assert float(found[2]) < float(found[1]) + 9998 + 1
+
+
+def test_the_player_list_says_where_everybody_is() -> None:
+    pack = _data_pack()
+    assert "scoreboard objectives setdisplay list mj_tab" in pack["function/charge.mcfunction"]
+    assert "execute as @a run function minijeux:statut" in pack["function/seconde.mcfunction"]
+    status = pack["function/statut.mcfunction"]
+    for phase, words in (("0..1", "en attente"), ("2..3", "en jeu")):
+        assert re.search(
+            r"if score @s mj_lieu matches \d+ if score #tnt_run_p mj_n matches "
+            + re.escape(phase)
+            + rf" run return run .* fixed .*TNT Run.*{words}",
+            status,
+        )
+    assert "au hub" in status.splitlines()[-1]
 
 
 @pytest.mark.parametrize("every", [25, 10])
@@ -537,7 +564,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 15" in done[2]  # only then
+    assert "set #carte mj_n 16" in done[2]  # only then
 
 
 def _pool(name: str) -> str:

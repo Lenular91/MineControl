@@ -16,7 +16,7 @@ GOAL = 10
 MOST = 25 * 60  # seconds; then the next point wins if nobody leads
 BACK = 3  # seconds before coming back from a death
 CLOSED = 5  # seconds during which a pool takes nobody after a point
-GLASS = 15  # blocks in hand after each death
+GLASS = 32  # blocks in hand after each death: enough for a bridge to a pagoda (pagodes.py)
 REFILL = 180  # seconds between two fillings of the chests
 # metal, where the map gives it, seconds between two, how many can lie there, seconds before the first one
 FALLS = (
@@ -132,7 +132,9 @@ def rules(g, kit):
         f"execute {d.game} run "
         + d.tell(
             d.here,
-            d.text(f"Saute dans le bassin au fond de la base d'en face. Première équipe à {GOAL} points !"),
+            d.text(
+                f"Construis ton pont, puis saute dans le bassin au fond de la base d'en face. Première équipe à {GOAL} points !"
+            ),
         ),
     )
     F(

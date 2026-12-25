@@ -1,4 +1,4 @@
-"""Hikabrain: two shrines face to face in the moonlight, and a sandstone bridge between them.
+"""Hikabrain: two shrines face to face in the moonlight, and a sandstone bridge between two walls.
 
 Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn. The bridge is one
 straight line, a block wide, through a great ring of cherry wood: it is all that players may break, with what they
@@ -34,6 +34,7 @@ SIDE = 29  # from the middle to the heart of a shrine
 EDGE = 16  # where the path begins
 BED = 26  # from the middle, foot of the bed
 TERRACE = 103  # floor of the room where players appear
+WALL, LONG = 7, 21  # the walls: from the bridge, and from the middle to their ends
 LOW = 88
 HIGH = Y + 6  # nothing is built above
 MIDDLE = "crying_obsidian"
@@ -167,6 +168,28 @@ def great_ring(B):
     hanging(B, {k: 1 for k in W if k[1] > Y + 10}, 0, 0, Y + 9, 3)
 
 
+def walls(B):
+    """On both sides of the bridge, from a shrine to the other: paper below, glass above for those who watch. Too high
+    to be jumped over from the last block that can be placed."""
+    for x in range(-LONG, LONG + 1):
+        post = x % 7 == 0
+        for z in (-WALL, WALL):
+            for h in range(-3, 10):
+                if post:
+                    block = "pearlescent_froglight" if h == 4 else "polished_blackstone" if h == -3 else RED
+                elif h in (-3, 2, 8):
+                    block = BEAM + "[axis=x]"
+                elif h == 9:
+                    block = "deepslate_tiles"
+                elif h > 2:
+                    block = "white_stained_glass"
+                else:
+                    block = "smooth_quartz"
+                B[x, Y + h, z] = block
+            for side in (-1, 1):  # a narrow roof along the top
+                B[x, Y + 9, z + side] = "deepslate_tile_slab"
+
+
 def islet(B, x, z, y, r, s, kind):
     """Out of reach, to give depth to the sky."""
     T = isle(B, ((x, z, r), (x + r // 2, z - r // 3, max(2, r - 2))), y, 12, s, MOON)
@@ -187,6 +210,7 @@ def passerelle(g):
     paste(B, side, -SIDE, 0, "red")
     paste(B, spin(side, 2), SIDE, 0, "blue")
     great_ring(B)
+    walls(B)
     for spec in (
         (-14, -31, Y + 6, 5, 331, "arbre"),
         (17, -36, Y - 5, 6, 332, "torii"),
@@ -234,6 +258,15 @@ def passerelle(g):
             for box in (
                 (min(at(s * 23), at(s * 29)), Y + 1, -3, max(at(s * 23), at(s * 29)), Y + 4, 3),
                 (min(at(s * 33), at(s * 43)), TERRACE + 1, -5, max(at(s * 33), at(s * 43)), TERRACE + 5, 5),
+                # nor behind the walls, where one would go round everybody
+                (
+                    at(-LONG),
+                    LOW,
+                    min(s * (WALL + 1), s * (WALL + 3)),
+                    at(LONG),
+                    HIGH,
+                    max(s * (WALL + 1), s * (WALL + 3)),
+                ),
             )
         ],
     )

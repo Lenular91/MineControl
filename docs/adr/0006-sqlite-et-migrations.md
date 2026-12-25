@@ -11,6 +11,10 @@
   (`autocommit=False`) rend les créations et modifications de tables
   annulables. Les réglages sont posés avant ce mode, car SQLite les ignore
   dans une transaction.
+- **Première écriture d'une transaction** : elle ouvre une transaction neuve avec
+  `BEGIN IMMEDIATE`, qui attend son tour. Sinon, SQLite répond aussitôt « database is
+  locked » à qui lit puis écrit quand un autre a écrit entre les deux, sans tenir compte
+  de `busy_timeout`. En échange, les lectures faites avant peuvent dater d'un instant.
 - **Migrations Alembic appliquées au démarrage :**
   1. refus de démarrer si la base est à une révision inconnue (version plus
      récente de MineControl) ;

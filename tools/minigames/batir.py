@@ -167,7 +167,9 @@ def rules(g, kit):
                 side(f"x=-9999,y=-999,z={z + 0.5 - e},dx=19999,dy=9999,dz=9999", f"~ ~ {z + 0.8 - e}"),
                 side(f"x=-9999,y=-999,z={z + 0.5 + e - 9999},dx=19999,dy=9999,dz=9998", f"~ ~ {z + 0.2 + e}"),
                 side(f"x=-9999,y={low},z=-999,dx=19999,dy=9999,dz=9999", f"~ {Y + 1} ~"),
-                side(f"x=-9999,y={high - 9999},z=-999,dx=19999,dy=9998,dz=9999", f"~ {high} ~"),
+                side(
+                    f"x=-9999,y={high - 9999},z=-999,dx=19999,dy=9998,dz=9999", f"~ {high - 0.5} ~"
+                ),  # not on the limit: one would hang there
                 bar(
                     say(
                         "Reste dans ta salle" if name == "pres" else "Reste dans la salle",
