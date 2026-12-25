@@ -292,9 +292,11 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
   cascade, sans poser de bloc. Les diamants sont dans les plus profondes, et
   chaque jardin montre autant de minerais que les autres.
 - Le portail du Nether mène à une grotte fermée par de la bedrock : personne
-  ne part explorer. Cinq ponts y conduisent à cinq temples, avec deux
-  spawners à blazes chacun, et à cinq jardins de verrues du Nether (81
+  ne part explorer. Cinq ponts y conduisent à cinq temples, avec un
+  spawner à blazes chacun, et à cinq jardins de verrues du Nether (81
   plants chacun). Le jour d’ouverture se règle dans les règles du jeu.
+- Les blazes ne s’accumulent pas : un temple s’arrête à trois environ, et
+  d’autres reviennent quand on les tue.
 - Derrière chaque camp, hors de la base, un enclos contient un spawner à
   vaches et un spawner à poules, pour la nourriture, le cuir et les flèches.
 - Un spawner se casse à la pioche, et rien ne l’empêche : prévenez les

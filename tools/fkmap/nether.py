@@ -1,7 +1,7 @@
 """The Nether of the map: a closed cavern in the shape of the cherry blossom, that nobody can dig out of.
 
 The portal stands in the middle, on an island in a lake of lava. Five bridges lead to five temples, each with
-two blaze spawners; between them, five gardens of nether wart. The same things in each fifth, whoever comes first.
+a blaze spawner; between them, five gardens of nether wart. The same things in each fifth, whoever comes first.
 
 Nothing can burn: blazes set fire to wood and wool. Nothing spawns by itself either: in recent versions only
 endermen live in this biome, and they need darker places; in Minecraft 1.8 the biome has no monster at all.
@@ -205,7 +205,7 @@ class Nether:
 
     # ------------------------------------------------------------------------------- the temples
     def temple(self, k):
-        """An open temple on a dais. The spawners stand high: blazes appear around them, players fight from the steps."""
+        """An open temple on a dais. The spawner stands high in the middle: blazes appear around it, players fight from the steps."""
         x, y, z = self.at(k, TEMPLE, 0)
         low = Frame(self.s, x, y, z, spin(k, TEMPLE, 0, 0, 0))
         self.flat(low, 7, NIGHT.full)
@@ -234,12 +234,12 @@ class Nether:
                 for h in (1, 2):
                     f.put(a, h, b, "crimson_fence", "nether_brick_fence")
                     f.put(b, h, a, "crimson_fence", "nether_brick_fence")
-        for a in (-3, 3):
-            f.put(a, 1, 0, *BLACK)
-            f.put(a, 2, 0, "crying_obsidian", "obsidian")
-            f.put(a, 3, 0, "spawner")
-            self.s.tile(*f.at(a, 3, 0), kind="spawner", beast="blaze")
-        f.put(0, 0, 0, "shroomlight", "glowstone")
+        f.put(0, 1, 0, *BLACK)
+        f.put(0, 2, 0, "crying_obsidian", "obsidian")
+        f.put(0, 3, 0, "spawner")
+        self.s.tile(*f.at(0, 3, 0), kind="spawner", beast="blaze")
+        for a, b in ((-3, 0), (3, 0), (0, -3), (0, 3)):
+            f.put(a, 0, b, "shroomlight", "glowstone")
         for a, b in ((-3, -3), (3, -3), (-3, 3), (3, 3)):
             f.put(a, 6, b, *CHAIN)
             f.put(a, 5, b, *HUNG)
