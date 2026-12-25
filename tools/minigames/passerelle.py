@@ -1,8 +1,8 @@
-"""Hikabrain: two shrines face to face in the moonlight, and a sandstone bridge between two walls.
+"""Hikabrain: two shrines face to face in the moonlight, and a wall of sandstone to cross on, between two others.
 
 Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn. The bridge is one
-straight line, a block wide, through a great ring of cherry wood: it is all that players may break, with what they
-place. Only its middle stays, a stone that glows.
+straight line, a block wide, through a great ring of cherry wood, and it goes down as a full wall: nobody passes
+under it. It is all that players may break, with what they place. Only its middle stays, a stone that glows.
 """
 
 import math
@@ -174,10 +174,12 @@ def walls(B):
     for x in range(-LONG, LONG + 1):
         post = x % 7 == 0
         for z in (-WALL, WALL):
-            for h in range(-3, 10):
+            for h in range(LOW - Y, 10):
                 if post:
-                    block = "pearlescent_froglight" if h == 4 else "polished_blackstone" if h == -3 else RED
-                elif h in (-3, 2, 8):
+                    block = (
+                        "pearlescent_froglight" if h == 4 else "polished_blackstone" if h == LOW - Y else RED
+                    )
+                elif h in (LOW - Y, -4, 2, 8):
                     block = BEAM + "[axis=x]"
                 elif h == 9:
                     block = "deepslate_tiles"
@@ -222,7 +224,13 @@ def passerelle(g):
     ):
         islet(B, *spec)
     seats = waiting_room(B, 0, Y + 10, 34, g["glass"])
+    for x in range(-EDGE + 2, EDGE - 1):  # the foot of the ring: who falls between the walls is lost
+        for z in range(1 - WALL, WALL):
+            for y in range(LOW - 12, Y):
+                B.pop((x, y, z), None)
     bridge = path()
+    for x in range(-LONG, LONG + 1):  # down to where one is lost, up to the rock of both shrines
+        bridge |= {(x, y, 0): "sandstone" for y in range(LOW, Y) if (x, y, 0) not in B}
     for k in bridge:
         B.pop(k, None)
     B[0, Y, 0] = MIDDLE

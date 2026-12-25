@@ -18,13 +18,21 @@ et [The Towers 2020](https://maniacobra.com/the-towers-2020/). Aucune carte n'es
 ### Hikabrain
 
 - Le pont est une ligne droite d'un seul bloc de large. Un bloc lumineux marque son milieu.
+- Dessous, il est plein jusqu'au vide, comme sur les cartes d'origine : un mur de grès qu'on creuse mais sous
+  lequel on ne passe pas. Il est refait à chaque point.
 - Deux murs ferment le couloir sur les côtés. Un bloc posé derrière eux ne tient pas : on ne les contourne pas.
-- Le recul est celui de la 1.8 : un coup en courant pousse plus fort (0,9 au lieu de 0,7) et un joueur
-  touché en l'air est de nouveau soulevé. Un enchantement de l'épée s'en charge, dans ce jeu seulement.
-- L'épée touche à 0,2 bloc autour du corps (0,1 en 1.8). Après un clic dans le vide, le jeu du joueur ignore
-  ses clics pendant une demi-seconde, et aucun serveur ne peut l'empêcher : on rate donc moins souvent.
-- Comme en 1.8, une victime ne prend qu'un coup par demi-seconde, quel que soit le nombre de clics.
 - Épée en fer tranchant I, pioche, 64 pommes dorées et six piles de grès à chaque retour.
+
+### Combat des cinq jeux de PvP
+
+- Le recul est celui de la 1.8 : un coup en courant pousse plus fort (0,9 au lieu de 0,7) et un joueur
+  touché en l'air est de nouveau soulevé, quelle que soit l'arme.
+- L'attaquant reçoit 0,4 de recul en plus. La victime porte un objet invisible, dans l'emplacement de l'armure
+  des chevaux, dont l'enchantement la soulève. Les deux partent en quittant le jeu.
+- Les épées et les haches touchent à 0,2 bloc autour du corps (0,1 en 1.8). Après un clic dans le vide, le jeu
+  du joueur ignore ses clics pendant une demi-seconde, et aucun serveur ne peut l'empêcher : on rate donc
+  moins souvent.
+- Comme en 1.8, une victime ne prend qu'un coup par demi-seconde, quel que soit le nombre de clics.
 
 ### Zones interdites
 

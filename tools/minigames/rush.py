@@ -7,7 +7,7 @@ Alone or with friends of the same team, it is a race: blow up the bed on the oth
 """
 
 from boutique import QUIET, Shop, bow, dyed, give, potion
-from duels import DIM, SLOTS, TEAMS, Beds, item, tunic
+from duels import AIM, DIM, SLOTS, TEAMS, Beds, item, tunic
 from metal import bar, clock, forges, keepers, rare, signs, spoils
 
 BACK = 5  # seconds before coming back
@@ -84,7 +84,7 @@ def shop(d):
         s.good((1, col), f"{kind.upper()}_SWORD", name, *price, give(item(f"{kind}_sword", more=WORN)),
                lore=["Perdue à ta mort"], page=page)  # fmt: skip
     s.good((1, 6), "STICK", "Bâton repousseur", 2, "or",
-           give(item("stick", "Bâton repousseur", "#ffd65c", more='enchantments={"minecraft:knockback":1}')),
+           give(item("stick", "Bâton repousseur", "#ffd65c", more='enchantments={"minecraft:knockback":1},'+AIM)),
            lore=["Pour jeter les autres dans le vide"], glow=True, page=page)  # fmt: skip
     s.good((2, 2), "BOW", "Arc", 2, "or", give(bow()), lore=["Pense aux flèches"], page=page)
     s.good((2, 3), "BOW", "Arc puissant", 2, "diamant", give(bow("power", "punch")), lore=["Puissance I, recul I"],
