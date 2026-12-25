@@ -653,7 +653,7 @@ vous prend tout, sauf une tenue en cuir et 32 blocs de verre. Après 25 minutes,
 en tête gagne ; à égalité, le prochain plongeon décide. Défi : trois plongeons.
 
 **Hikabrain** se joue sur un pont droit, large d'un seul bloc, entre deux lits
-et deux longs murs. Touchez le lit d'en
+et deux longs murs. L'épée repousse aussi fort qu'en 1.8. Touchez le lit d'en
 face pour marquer un point. Tout le monde repart alors de son camp et le pont
 est refait. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
 gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.

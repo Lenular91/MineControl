@@ -75,6 +75,42 @@ def test_blows_need_no_pause_in_a_duel_and_nowhere_else() -> None:
         assert f"function minijeux:{duel}/oublie" in _function(f"{duel}/sort")
 
 
+def test_the_sword_of_hikabrain_pushes_as_before() -> None:
+    """Before 1.9 a blow while running pushed harder, and lifted who was already in the air."""
+    [sword] = re.findall(r"iron_sword\[.*", _function("hikabrain/dote"))
+    assert '"minijeux:recul":1' in sword
+    effects = json.loads(_data_pack()["enchantment/recul.json"])["effects"]
+    [push] = effects["minecraft:knockback"]
+    # today: half of the 0.4 of the blow, then 0.5 for the run and half of ours; before: 0.4 + 0.5
+    assert 0.4 / 2 + 0.5 + push["effect"]["value"] / 2 == pytest.approx(0.9)
+    lifts = effects["minecraft:post_attack"]
+    for lift in lifts:
+        assert (lift["enchanted"], lift["affected"]) == ("attacker", "victim")
+        assert lift["requirements"]["predicate"]["flags"] == {"is_on_ground": False}
+        assert "damage_type" not in lift["effect"] and lift["effect"]["block_interaction"] == "none"
+        # nobody else is lifted: the one who strikes is further than this
+        assert 2 * lift["effect"]["radius"] < 1
+    for tick in range(1, 12):  # of a jump: the speed it leaves is close to the one of before
+        speed = 0.42
+        for _ in range(tick):
+            speed = (speed - 0.08) * 0.98
+        found = [
+            lift["effect"]["knockback_multiplier"] * 0.905
+            for lift in lifts
+            for y in [lift["requirements"]["predicate"]["movement"]["y"]]
+            if y.get("min", -99) <= speed * 20 < y.get("max", 99)
+        ]
+        assert len(found) <= 1
+        assert speed + sum(found) == pytest.approx(min(0.4, 0.4 + speed / 2), abs=0.1)
+
+
+def test_a_blow_that_nearly_misses_still_counts() -> None:
+    """The game ignores the clicks of the half second that follows a miss."""
+    [sword] = re.findall(r"iron_sword\[.*", _function("hikabrain/dote"))
+    found = re.search(r"attack_range=\{max_reach:3f,hitbox_margin:([\d.]+)f\}", sword)
+    assert found and 0.1 <= float(found[1]) <= 0.3
+
+
 def test_a_sword_only_hits_the_one_in_front() -> None:
     """Without a pause, every blow would sweep all the neighbours."""
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
