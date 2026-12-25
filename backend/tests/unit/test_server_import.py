@@ -243,7 +243,7 @@ def test_failure_leaves_nothing(world: World, tmp_path: Path) -> None:
 
     assert job.phase is ImportPhase.FAILED and job.error_code is not None
     _nothing_left(world, {server_id})
-    assert not package.exists()
+    until(lambda: not package.exists())  # removed just after the import says it failed
 
 
 def test_corrupted_backup_leaves_nothing(world: World, tmp_path: Path) -> None:

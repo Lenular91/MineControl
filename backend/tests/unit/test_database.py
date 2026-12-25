@@ -84,6 +84,41 @@ def test_foreign_keys_are_enforced(engine: Engine) -> None:
         connection.exec_driver_sql("INSERT INTO child (parent_id) VALUES (42)")
 
 
+@pytest.fixture
+def notes(engine: Engine) -> Engine:
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE notes (id INTEGER PRIMARY KEY, a INTEGER)")
+        connection.exec_driver_sql("INSERT INTO notes VALUES (1, 1)")
+    return engine
+
+
+def test_a_write_after_a_read_accepts_another_writer(notes: Engine) -> None:
+    """SQLite says « database is locked » at once when what was read is out of date."""
+    with notes.begin() as slow:
+        assert slow.exec_driver_sql("SELECT a FROM notes").scalar() == 1
+        with notes.begin() as quick:
+            quick.exec_driver_sql("INSERT INTO notes VALUES (2, 2)")
+        slow.exec_driver_sql("UPDATE notes SET a = 10 WHERE id = 1")
+    with notes.connect() as connection:
+        rows = connection.exec_driver_sql("SELECT id, a FROM notes ORDER BY id").all()
+    assert [tuple(row) for row in rows] == [(1, 10), (2, 2)]
+
+
+def test_every_write_of_a_transaction_is_undone(notes: Engine) -> None:
+    for _ in range(2):  # the second time on a connection that has already written
+        with pytest.raises(RuntimeError), notes.begin() as connection:
+            connection.exec_driver_sql("SELECT a FROM notes").all()
+            connection.exec_driver_sql("INSERT INTO notes VALUES (2, 2)")
+            connection.exec_driver_sql("SELECT a FROM notes").all()
+            connection.exec_driver_sql("CREATE TABLE more (id INTEGER)")
+            connection.exec_driver_sql("UPDATE notes SET a = 10")
+            raise RuntimeError
+        with notes.connect() as connection:
+            assert connection.exec_driver_sql("SELECT a FROM notes").scalars().all() == [1]
+            tables = connection.exec_driver_sql("SELECT name FROM sqlite_master").scalars().all()
+        assert tables == ["notes"]
+
+
 # --------------------------------------------------------------------------- migrations
 
 REVISION_A = """
