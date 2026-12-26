@@ -7,7 +7,7 @@
   recorded with the PID and the process creation time.
 - **Output**: read by a thread and handed to the ``ConsoleHub`` (cleaned,
   numbered, last lines kept, live readers woken up); the server is *running*
-  once it prints ``Done (…)!``.
+  once it prints ``Done (…)!``, and the ``ready_listeners`` hear of it.
 - **Stop**: ``stop`` on its standard input, the graceful way. A forced stop is
   only possible once a graceful stop has been waiting for ``stop_timeout``;
   the API asks the user to confirm it.
@@ -221,6 +221,8 @@ class ProcessManager:
         self.exit_listeners: list[Callable[[str, StopReason], None]] = []
         # Called after a successful launch, from the starting thread.
         self.start_listeners: list[Callable[[str], None]] = []
+        # Called once a server takes commands, from its console's thread: it must not wait.
+        self.ready_listeners: list[Callable[[str], None]] = []
 
     # ------------------------------------------------------------------ queries
 
@@ -251,13 +253,17 @@ class ProcessManager:
         finally:
             with self._lock:
                 self._starting.discard(server_id)
-        for listener in self.start_listeners:
+        self._tell(self.start_listeners, server_id)
+        with self._lock:
+            return self._info(managed)
+
+    @staticmethod
+    def _tell(listeners: list[Callable[[str], None]], server_id: str) -> None:
+        for listener in listeners:
             try:
                 listener(server_id)
             except Exception:
-                logger.exception("A start listener failed for server %s", server_id)
-        with self._lock:
-            return self._info(managed)
+                logger.exception("A listener failed for server %s", server_id)
 
     def stop(self, server_id: str, *, restart: bool = False) -> ProcessInfo:
         """Graceful stop: ``stop`` on the server's standard input."""
@@ -474,6 +480,7 @@ class ProcessManager:
                     ready = False
             if ready:
                 self._record_ready(managed)
+                self._tell(self.ready_listeners, managed.server_id)
 
     def _record_ready(self, managed: _Managed) -> None:
         try:

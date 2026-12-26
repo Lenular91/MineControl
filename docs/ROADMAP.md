@@ -410,4 +410,9 @@
   - [x] Escalier du portail de l'End rouvert, pied du grand arbre éclairé (branche `feat/fk-arbre-eclaire`)
   - [x] Galerie de la mine praticable dans les deux sens, plus d'ombre à monstres sous les arbres en plein jour (branche `feat/classement-et-bilan`)
   - [ ] Valider l'équilibre et la durée d'une partie avec de vrais joueurs
+- [ ] **Phase 59 - Classement du hub et bilan du Fallen Kingdom** (branche `feat/classement-et-bilan`) ([ADR 0054](adr/0054-panneau-soiree.md))
+  - [x] Panneau et podium de la soirée sur la place du hub, classement général dans la pagode
+  - [x] Affichage suivi avec des robots sur un vrai serveur : manches, nouvelle soirée, redémarrage, mise à jour
+  - [ ] Bilan d'une partie de Fallen Kingdom
+  - [ ] Valider les deux avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

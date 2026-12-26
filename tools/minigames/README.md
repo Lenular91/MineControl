@@ -41,6 +41,9 @@ a room for the size a player picks, and shares out an evening. The characters of
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
 pack, which must stay under 120 KB.
 
+`classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
+the boards and podiums drawn in `hub.py` and `pagoda.py`.
+
 A new icon or item in `hud.py`, or a window of `fenetres.py` that changes, gives a new
 resource pack: push it to `main` before players need it.
 

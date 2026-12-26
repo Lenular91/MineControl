@@ -266,6 +266,25 @@ def test_start_listeners_hear_only_successful_launches(world: World) -> None:
     assert heard == [server_id]
 
 
+def test_ready_listeners_hear_a_server_once_it_takes_commands(world: World) -> None:
+    heard: list[tuple[str, ProcessState | None]] = []
+
+    def failing(server_id: str) -> None:
+        raise RuntimeError(server_id)
+
+    def listener(server_id: str) -> None:
+        info = world.manager.info(server_id)
+        heard.append((server_id, info.state if info else None))
+
+    world.manager.ready_listeners += [failing, listener]  # logged; the others still hear
+    server_id = world.server()
+
+    world.manager.start(server_id)
+    until(lambda: heard)
+
+    assert heard == [(server_id, ProcessState.RUNNING)]
+
+
 def _low_memory(world: World) -> str:
     world.memory_mb = 100
     return world.server()

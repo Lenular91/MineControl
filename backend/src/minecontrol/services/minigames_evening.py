@@ -3,6 +3,9 @@
 The orders are functions of MineControl's data pack, run from the console. The
 scores come from the console too (``minigames_tracker``); each finished round is
 kept in the database, and a new evening only moves the date they are added from.
+
+The lobby shows the rankings too: the evening on its square, all the rounds in its
+pagoda. The game knows neither, so it is told both at each start and after each round.
 """
 
 import json
@@ -20,7 +23,12 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, MinigameRound, Server
 from minecontrol.db.types import utc_now
-from minecontrol.services.errors import ConflictError, NotFoundError, RuleViolationError
+from minecontrol.services.errors import (
+    ConflictError,
+    NotFoundError,
+    RuleViolationError,
+    ServiceError,
+)
 from minecontrol.services.events import EventService
 from minecontrol.services.file_manager import FileManager
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
@@ -43,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 ROUNDS_SHOWN = 20
 ANNOUNCED = 5
+SHOWN_IN_LOBBY = 10  # the lines of its boards
 _MEDALS = {1: "gold", 2: "gray", 3: "#cd7f32"}
 
 
@@ -103,6 +112,10 @@ def standings(rounds: list[PlayedRound]) -> list[Standing]:
     ]
 
 
+def _in_thread(task: Callable[[], None]) -> None:
+    threading.Thread(target=task, name="minigames", daemon=True).start()
+
+
 class MinigamesEvening:
     def __init__(
         self,
@@ -112,6 +125,7 @@ class MinigamesEvening:
         tracker: MinigamesTracker,
         online: Callable[[str], list[str] | None],
         now: Callable[[], datetime] = utc_now,
+        run_later: Callable[[Callable[[], None]], None] = _in_thread,
     ) -> None:
         self.database = database
         self.layout = layout
@@ -119,6 +133,7 @@ class MinigamesEvening:
         self.tracker = tracker
         self.online = online
         self.now = now
+        self.run_later = run_later
         self._sending = threading.Lock()
         tracker.on_round = self.record
 
@@ -142,6 +157,7 @@ class MinigamesEvening:
                     )
                 )
                 session.commit()
+            self.run_later(lambda: self._show(server_id))
         except Exception:
             logger.exception("A minigame round of server %s was not saved", server_id)
 
@@ -150,6 +166,7 @@ class MinigamesEvening:
         with self.database.session() as session:
             self._server(session, server_id).evening_started_at = self.now()
             session.commit()
+        self.run_later(lambda: self._show(server_id))
 
     def view(self, server_id: str) -> EveningView:
         with self.database.session() as session:
@@ -173,9 +190,12 @@ class MinigamesEvening:
             update_available=installed_revision(pack) < minigames_bundle().revision,
         )
 
-    def _rounds(self, session: Session, server: Server) -> list[PlayedRound]:
+    def _rounds(
+        self, session: Session, server: Server, *, every: bool = False
+    ) -> list[PlayedRound]:
+        """Those of the evening, or every one since the beginning."""
         query = select(MinigameRound).where(MinigameRound.server_id == server.id)
-        if server.evening_started_at is not None:
+        if server.evening_started_at is not None and not every:
             query = query.where(MinigameRound.ended_at >= server.evening_started_at)
         query = query.order_by(MinigameRound.ended_at.desc(), MinigameRound.id.desc())
         return [
@@ -190,6 +210,34 @@ class MinigamesEvening:
             )
             for row in session.scalars(query)
         ]
+
+    # ------------------------------------------------------------------ lobby
+
+    def on_ready(self, server_id: str) -> None:
+        """A server takes commands (its console's thread): its lobby gets its rankings back."""
+        self.run_later(lambda: self._show(server_id))
+
+    def _show(self, server_id: str) -> None:
+        """Computed and sent under the same lock: an older ranking never comes last."""
+        try:
+            with self._sending, self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None or not server.minigames:
+                    return
+                if not (self._datapack(server_id) / _BOARDS).is_file():
+                    return  # an older lobby
+                boards = {
+                    "soiree": _board(standings(self._rounds(session, server))),
+                    "general": _board(standings(self._rounds(session, server, every=True))),
+                }
+                self.lifecycle(session).send_internal(
+                    server_id,
+                    "function minijeux:classement/maj " + json.dumps(boards, ensure_ascii=False),
+                )
+        except ServiceError as exc:  # not running: it will be told at its next start
+            logger.debug("No ranking for the lobby of server %s: %s", server_id, exc.code)
+        except Exception:
+            logger.exception("The lobby of server %s was not told its ranking", server_id)
 
     # ------------------------------------------------------------------ orders
 
@@ -269,6 +317,7 @@ class MinigamesEvening:
 
 
 _FUNCTIONS = Path("data/minijeux/function/soiree")
+_BOARDS = Path("data/minijeux/function/classement/maj.mcfunction")
 
 
 def _knows(pack: Path, game_id: str) -> bool:
@@ -292,17 +341,29 @@ def _present(state: GameState | None, online: list[str] | None) -> GameState:
     return GameState(phase, players, watching)
 
 
+def _board(ranking: list[Standing]) -> list[dict[str, str | int]]:
+    """What the lobby writes of a ranking: whoever has a point, the best first."""
+    return [
+        {"rang": row.place, "nom": row.name, "points": _points(row)}
+        for row in ranking[:SHOWN_IN_LOBBY]
+        if row.points
+    ]
+
+
+def _points(row: Standing) -> str:
+    return f"{row.points} point{'s' if row.points > 1 else ''}"
+
+
 def announcement(ranking: list[Standing]) -> list[str]:
     """One tellraw per line; every text goes through JSON, never as typed."""
     title = [{"text": "Classement de la soirée", "color": "#ff9ecf", "bold": True}]
     lines: list[list[dict[str, str | bool]]] = [title]  # type: ignore[list-item]
     for row in ranking[:ANNOUNCED]:
-        plural = "s" if row.points > 1 else ""
         lines.append(
             [
                 {"text": f" {row.place}. ", "color": _MEDALS.get(row.place, "dark_gray")},
                 {"text": row.name, "color": "white"},
-                {"text": f"  {row.points} point{plural}", "color": "gray"},
+                {"text": f"  {_points(row)}", "color": "gray"},
             ]
         )
     return ["minecraft:tellraw @a " + json.dumps(["", *line], ensure_ascii=False) for line in lines]

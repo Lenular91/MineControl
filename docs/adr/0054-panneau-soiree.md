@@ -37,6 +37,27 @@ Chaque manche est une ligne de `minigame_rounds` (migration `0027`). « Nouvelle
 soirée » change la date à partir de laquelle les points s'additionnent, sans
 rien supprimer.
 
+### Classement dans le hub
+
+Le jeu ne connaît pas les points : c'est MineControl qui les additionne. Il donne
+donc les deux classements au datapack en une seule commande,
+`function minijeux:classement/maj {soiree:[…],general:[…]}`, quand le serveur est
+prêt (`ready_listeners` du gestionnaire de processus), après chaque manche et à
+chaque « Nouvelle soirée ».
+
+- La place du hub montre la soirée, la pagode toutes les manches depuis le début :
+  dix lignes au plus, et seulement les joueurs qui ont au moins un point. Sans
+  aucun point, le panneau le dit.
+- Les trois premiers sont des mannequins au nom du joueur : le jeu trouve
+  lui-même leur apparence. À égalité, la couleur suit la place et non la marche.
+- Le datapack garde les classements dans un stockage. Il les affiche donc encore
+  après une mise à jour qui redessine le hub.
+- Les pseudos viennent de la console, limités aux lettres, aux chiffres et à `_` :
+  rien d'autre n'entre dans la commande.
+- Un datapack plus ancien n'a pas cette fonction : MineControl ne lui envoie rien.
+
+### Réponses de la console
+
 La règle `send_command_feedback` est coupée : sinon, les opérateurs liraient
 dans le chat chaque ordre donné par la console. En contrepartie, ils ne voient
 plus la réponse de leurs propres commandes.

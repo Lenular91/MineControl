@@ -177,7 +177,7 @@ plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant 
 Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
-et suivez les scores.
+et suivez les scores. Le hub affiche le classement, avec les trois meilleurs sur le podium.
 
 <img src="docs/images/minigames.png" width="100%" alt="Création d'un serveur de mini-jeux avec les jeux inclus, rangés par catégorie">
 

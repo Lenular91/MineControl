@@ -818,6 +818,13 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
 
+Les joueurs lisent aussi le classement dans le jeu. Sur la place du hub, derrière
+l'arrivée, un panneau donne les dix premiers de la soirée, et les trois meilleurs
+sont sur un podium avec leur propre apparence. Au deuxième étage de la pagode, un
+autre panneau compte toutes les manches depuis la création du serveur. Les deux
+changent à la fin de chaque manche. « Nouvelle soirée » vide la place, jamais la
+pagode.
+
 Gardez MineControl ouvert pendant la soirée : il lit les résultats dans la
 console et ne compte pas les manches jouées sans lui.
 

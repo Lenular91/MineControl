@@ -448,6 +448,12 @@ FLOOR = {
     if math.hypot(a, b) <= 11.4
 }
 STANDS |= {(x, G + k, z) for x, z in FLOOR for k in range(1, 14)}
+# The best players of the evening, on both sides of the way to the red bridge: their ranking, their podium.
+# First, second, third: aside from the middle, and the height of the feet.
+BOARD, PODIUM, STEPS = (8, 15), (-8, 15), ((0, 3), (1.5, 2), (-1.5, 1.5))
+STANDS |= {
+    (s * x, G + k, z) for s in (-1, 1) for x in range(4, 14) for z in range(12, 17) for k in range(1, 10)
+}
 
 
 def paved(d, g):
@@ -551,6 +557,50 @@ def small_tower(B, x, z, g):
     for a, b in ((3, 3), (-3, 3), (3, -3), (-3, -3)):
         d.p(a, G + 3, b, "lantern[hanging=true]")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def shelter(d, wall):
+    """A small roof on two posts, as over the notice board of a village. wall: its blocks, by column and height."""
+    for a in range(-3, 4):
+        post = abs(a) == 3
+        d.p(a, G + 6, 0, "stripped_mangrove_log[axis=x]")
+        for k in range(1, 6):
+            d.p(a, G + k, 0, ("polished_blackstone" if k == 1 else RED) if post else wall(a, k))
+    for a in range(-4, 5):
+        end = abs(a) == 4
+        d.p(a, G + 7, 0, "deepslate_tiles")
+        d.p(a, G + 8, 0, "polished_blackstone" if end else "polished_blackstone_slab")
+        for b in (-1, 1):
+            d.p(a, G + 6, b, "dark_oak_slab[type=top]" if a % 2 else "stripped_dark_oak_wood")
+            d.p(a, G + 7, b, "deepslate_tiles" if end else "deepslate_tile_slab")
+            d.p(a, G + 6 + end, 2 * b, "deepslate_tile_slab")
+            if end:
+                d.p(a, G + 6, 2 * b, "dark_oak_slab[type=top]")
+    for a in (-4, 4):
+        d.p(a, G + 5, -1, "lantern[hanging=true]")
+        d.p(a, G + 9, 0, "polished_blackstone_wall")
+
+
+def honours(B):
+    """The ranking of the evening on a black board, and its podium before the striped curtain of ceremonies."""
+    d = Draw(*BOARD)
+    shelter(d, lambda a, k: "stripped_dark_oak_log[axis=x]" if k == 1 else "black_concrete")
+    for a in range(-2, 3):  # paper windows hide its back
+        for k in range(2, 6):
+            d.p(a, G + k, 1, "birch_trapdoor[open=true,facing=south,half=bottom]")
+    B.update(d.B)
+    d = Draw(*PODIUM)
+    shelter(d, lambda a, k: "white_wool" if a % 2 else "red_wool")
+    for b in (-3, -2):
+        d.p(0, G + 1, b, "polished_blackstone")
+        d.p(0, G + 2, b, "gold_block")
+        for a in (1, 2):
+            d.p(a, G + 1, b, "iron_block")
+            d.p(-a, G + 1, b, "waxed_cut_copper_slab")
+    for a in (-1, 0, 1):
+        for b in (-5, -4):
+            d.p(a, G + 1, b, "red_carpet")
+    B.update(d.B)
 
 
 def court(B, games):
@@ -981,8 +1031,8 @@ def hub(games):
     for a in (-1, 1):
         for b in (-1, 1):
             B[a, G + 1, b] = "cherry_slab"
-    for i in range(6):
-        a = math.radians((38, 74, 110, -38, -74, -110)[i])
+    for i in range(4):
+        a = math.radians((74, 110, -74, -110)[i])
         post(B, round(19 * math.sin(a)), round(19 * math.cos(a)), G, abs(math.sin(a)) > 0.8)
     # ---- buildings
     place(B, pagoda(), *PAG, 16)
@@ -1074,6 +1124,7 @@ def hub(games):
     court(B, games[after : after + len(GATES)])
     for g in games[after + len(GATES) :][:1]:
         small_tower(B, *LAST, g)
+    honours(B)
     # ---- trees
     LOW.update(PATH)
     LOW.update(WAT)

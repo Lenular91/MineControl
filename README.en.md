@@ -177,7 +177,7 @@ opponent, you can train against the clock. Jump and Dropper can also be played a
 and the server keeps your best times.
 
 From the server's **Soirée** (evening) tab, you send everyone to the next game
-and follow the scores.
+and follow the scores. The lobby shows the ranking, with the three best players on a podium.
 
 <img src="docs/images/minigames.png" width="100%" alt="Creating a minigames server, with its games sorted by category">
 

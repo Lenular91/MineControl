@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames lobby: the rankings kept by MineControl are now shown in the game. On the square, a notice
+  board lists the ten best players of the evening, next to a podium where the first three stand with
+  their own skin. The second floor of the pagoda does the same for every round since the beginning.
+  Both change at the end of each round and come back at each start; « Nouvelle soirée » only clears
+  the square. Existing servers get them with « Mettre à jour » once stopped: the lobby is drawn
+  again and best times are kept. See [ADR 0054](docs/adr/0054-panneau-soiree.md).
 - Fallen Kingdom: « Hanami, les cinq jardins », a map drawn for MineControl, for
   Minecraft 1.8.8 and for 1.20 or later. An island in the shape of a cherry blossom, with
   a camp of 31 by 31 blocks on each of its five petals, wide natural caves on several storeys and
@@ -251,6 +257,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 - « database is locked » no longer appears when two tasks save at the same moment, for
   instance a backup while a server stops.
+- Minigames: an update no longer tells the death of each character of the lobby in the console.
 - Minigames: a player who touched the ceiling of a Build Battle room could not come down
   again.
 - Minigames, Spleef: every right click throws a snowball, without a pause between two.
