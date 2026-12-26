@@ -7,7 +7,7 @@ import numpy as np
 
 from blocks import legacy, parse
 from check import shape
-from light import dims, shines, whole
+from light import both, dims, shines
 from scene import AIR
 
 MELTS = 11  # snow goes when the light of the lamps is stronger
@@ -29,9 +29,8 @@ PLANTS = (31, 37, 38, 175)  # grass, flowers and tall flowers of Minecraft 1.8
 def melt(s):
     """Take away the snow that lies near a lamp."""
     snow = np.array([parse(new)[0] == "snow" for new, _ in s.p.pairs])[s.a]
-    for side in (0, 1):
-        light = whole(s.a, [pair[side] for pair in s.p.pairs], old=side == 1)[0]
-        snow &= light <= MELTS
+    for lamps, _ in both(s.a, s.p.pairs):
+        snow &= lamps <= MELTS
     lies = np.array([parse(new)[0] == "snow" for new, _ in s.p.pairs])[s.a]
     s.a[lies & ~snow] = AIR
     return int((lies & ~snow).sum())

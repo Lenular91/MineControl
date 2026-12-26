@@ -7,6 +7,7 @@ from kit import (
     ASH,
     BLACK,
     BRICK,
+    CHAIN,
     DARK,
     GILT,
     GLOW,
@@ -371,8 +372,12 @@ def pagoda(f, sizes=(8, 7, 6, 5, 4), pitch=7, tile=TILE, red=RED, wall=WHITE):
             for a in range(-w + 1, w):
                 f.put(a, base, 0, *beam("x"))
             f.put(0, base - 1, 0, *HUNG)
-        for a, b in ((w - 1, w - 1), (-w + 1, -w + 1)):
-            f.put(a, y0 + 1, b, *GLOW)
+        else:  # from the next floor
+            f.put(0, base, 0, *CHAIN)
+            f.put(0, base - 1, 0, *HUNG)
+        for a in (w - 1, -w + 1):
+            for b in (w - 1, -w + 1):
+                f.put(a, y0 + 1, b, *GLOW)
         y0 = base + 1
     # the ladder climbs behind, on a post, through each floor
     top_floor = 2 + (pitch - 1) * (len(sizes) - 1)
@@ -460,7 +465,11 @@ def castle(f, ruin=True):
             for a in range(-r + 1, r):
                 f.put(a, base - 1, 0, *beam("x"))
             f.put(0, base - 2, 0, *HUNG)
-        for a, b in ((r - 1, r - 1), (-r + 1, r - 1)):
+        else:  # from the next floor
+            f.put(0, base - 1, 0, *CHAIN)
+            f.put(0, base - 2, 0, *HUNG)
+        corners = ((r - 1, r - 1), (-r + 1, r - 1), (-r + 1, -r + 1))
+        for a, b in (*corners, *(((r - 1, 0), (1 - r, 0), (0, r - 1)) if n == 0 else ())):
             f.put(a, y0 + 1, b, *GLOW)
         y0 = base
     top = deck + 6 + 5

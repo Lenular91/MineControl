@@ -16,6 +16,7 @@ class Scene:
         self.beasts = []  # animals: (kind, x, y, z)
         self.spots = []  # places made for a lock chest
         self.ramps = []  # spiral ways: (x, z, step, height of the feet)
+        self.trails = []  # ways on foot: (name, places of the feet one after the other)
 
     def put(self, x, y, z, new, was=None):
         x, y, z = int(x), int(y), int(z)
