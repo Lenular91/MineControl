@@ -26,8 +26,14 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
   naturelle : salles, galeries et balcons entre les couches 6 et 62, reliés entre eux. On ne pose pas de
   blocs dans une grotte de FK, donc partout où l'on peut tomber, une marche ou une cascade permet de
   remonter.
+- **Des grottes larges, aussi sous les camps.** Le réseau a été agrandi de moitié après les retours de jeu :
+  chaque passage du bruit est élargi de deux blocs et l'étage des diamants est plus ouvert. Sous un camp,
+  la roche reste pleine de la couche 43 au sol, pour la salle des coffres ; les grottes sont dessous et
+  chaque équipe creuse pour les rejoindre. Le plugin protège une base jusqu'à 40 blocs sous son centre :
+  un adversaire venu par les grottes ne peut pas creuser vers les coffres. La fabrication vérifie
+  l'épaisseur de roche et l'accès à ces grottes.
 - **Des minerais que l'on peut prendre.** Les filons visibles sont posés là où un joueur passe, au sol ou
-  à hauteur de bras, un peu plus souvent qu'en survie. Les diamants sont en bas (couches 5 à 18). Chaque
+  à hauteur de bras, un peu plus souvent qu'en survie. Les diamants sont en bas (couches 5 à 22), un peu plus de 500 blocs visibles par jardin. Chaque
   jardin montre le même nombre de minerais de chaque sorte.
 - **Un Nether à nous, petit et fermé.** On y va pour les blazes et les verrues, pas pour explorer. Une
   grotte en forme de fleur, large d'environ 125 blocs, est prise dans la bedrock (`tools/fkmap/nether.py`,

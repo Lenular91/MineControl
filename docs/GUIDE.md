@@ -291,6 +291,9 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
 - Les grottes ont plusieurs étages. On en ressort toujours à pied ou par une
   cascade, sans poser de bloc. Les diamants sont dans les plus profondes, et
   chaque jardin montre autant de minerais que les autres.
+- Les grottes passent aussi sous les camps, sous la couche 42. Il reste 26
+  blocs de roche pour la salle des coffres. En creusant plus bas, une équipe
+  rejoint le réseau et ses minerais.
 - Le portail du Nether mène à une grotte fermée par de la bedrock : personne
   ne part explorer. Cinq ponts y conduisent à cinq temples, avec un
   spawner à blazes chacun, et à cinq jardins de verrues du Nether (81

@@ -8,7 +8,7 @@ from check import BURNS, MINERAL
 from grid import HALF, PETAL, N, R, U, V, X, Z, cell, field, rank_of, sample, world
 from ground import FUJIYAMA, ICHO, MOMIJI, SAKURA, TAKE, YUKI
 from kit import CHAIN, HUNG, mix, sign
-from land import BASE, PIT
+from land import PIT
 from light import dims, flood, shines
 from scene import AIR, hsh
 from ways import AROUND, NAMES
@@ -37,13 +37,13 @@ ROCKY = {
 }  # fmt: skip
 # ore: (veins around each camp, blocks in a vein, lowest and highest y, share kept for the lava hall)
 VEINS = {
-    "coal_ore": (680, 10, 6, 62, 0.04),
-    "iron_ore": (800, 7, 6, 60, 0.05),
-    "gold_ore": (170, 6, 5, 36, 0.12),
-    "redstone_ore": (165, 7, 5, 26, 0.12),
-    "lapis_ore": (140, 5, 5, 36, 0.1),
-    "diamond_ore": (66, 4, 5, 18, 0.2),
-    "emerald_ore": (80, 2, 6, 44, 0.1),
+    "coal_ore": (1050, 10, 6, 62, 0.04),
+    "iron_ore": (1300, 7, 6, 60, 0.05),
+    "gold_ore": (300, 6, 5, 36, 0.12),
+    "redstone_ore": (280, 7, 5, 26, 0.12),
+    "lapis_ore": (240, 5, 5, 36, 0.1),
+    "diamond_ore": (130, 5, 5, 22, 0.14),
+    "emerald_ore": (130, 2, 6, 44, 0.1),
 }
 
 NATURAL = (
@@ -563,7 +563,7 @@ class Hollows:
             "moss_block", "rooted_dirt", "honeycomb_block", "purple_terracotta", "pink_terracotta", "blue_ice"])  # fmt: skip
         # rock that shows in the caves of the first garden and that a player can reach, as (u, y, v)
         rng = np.random.default_rng(261)
-        zone = (PETAL == 0) & (np.abs(V) < U * 0.7265) & (np.maximum(np.abs(U - BASE), np.abs(V)) > 22)
+        zone = (PETAL == 0) & (np.abs(V) < U * 0.7265)
         self.close = np.zeros((66, N, N), bool)
         for y in range(3, 64):
             feet = self.g.walked[y - 2 : y + 2].any(0)  # from the ground to a little above the eyes
