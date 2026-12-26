@@ -7,7 +7,7 @@ import numpy as np
 
 from blocks import parse
 from grid import HALF, SEA, N, R, cell
-from land import BASE, GROUND
+from land import BASE, CELLAR, GROUND, PLOT
 
 TOP = 134  # nobody walks above
 PASS = ("water", "ladder", "vine", "end_portal", "nether_portal", "carpet", "torch", "sign", "sapling", "grass", "fern", "bush", "dandelion",
@@ -176,6 +176,22 @@ class Walk:
         return [place for _, place in sorted(found)]
 
 
+def cellars(a, states, walk, ok):
+    """Under each camp: thick rock for the chest rooms, then caves of the common network, to dig down to."""
+    hollow = np.array([parse(s)[0] in ("air", "water", "lava") for s in states])
+    x, z, h = walk.key % N, walk.key // N % N, walk.key // (N * N)
+    below = ok & walk.stand & (h < 2 * CELLAR)
+    wrong = []
+    for k, (cx, cz) in enumerate(camps()):
+        near = slice(cz + HALF - PLOT, cz + HALF + PLOT + 1), slice(cx + HALF - PLOT, cx + HALF + PLOT + 1)
+        if hollow[a[CELLAR + 1 : GROUND - 3, near[0], near[1]]].any():
+            wrong.append(f"a cave too close to camp {k}")
+        here = below & (np.abs(x - HALF - cx) <= PLOT) & (np.abs(z - HALF - cz) <= PLOT)
+        if here.sum() < 600:
+            wrong.append(f"only {here.sum()} places in the caves under camp {k}")
+    return wrong
+
+
 def camps():
     return [cell(k, BASE, 0) for k in range(5)]
 
@@ -291,6 +307,7 @@ def inspect(path, states, spots):
         back = pool.submit(walk.reach, starts[0], True)
         steps = list(pool.map(walk.reach, starts))
     ok = (steps[0] >= 0) & (back.result() >= 0)
+    wrong += cellars(a, states, walk, ok)
     ways, stands = {}, {}
     for name, x, y, z in spots:
         nodes = [i for i in walk.near(x, y, z, 2, 3) if ok[i]]

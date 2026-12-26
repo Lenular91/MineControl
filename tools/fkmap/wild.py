@@ -10,14 +10,14 @@ import numpy as np
 from caves import HEART, LAVA, POOL
 from check import Walk
 from grid import TURN, N, R, U, V, X, Z, cell, fair, sample, shifted, smooth
-from land import BASE, GROUND, PIT
+from land import BASE, CELLAR, GROUND, PIT
 from scene import hsh
 from ways import AROUND
 
 LOW, HIGH = 6, 62  # lowest and highest air
 STOREY = 18  # blocks between two floors
 FIRST = 11  # middle of the lowest rooms
-OPEN = 0.265  # share of the rock taken away, before the margins
+OPEN = 0.36  # share of the rock taken away, before the margins and the widening
 SIZE = 256  # the noise repeats, but each garden adds five different pieces of it
 
 
@@ -43,7 +43,7 @@ def around(mask, times=1):
 
 class Wild:
     def __init__(self, land, caves):
-        shape = rooms(12.5, 5.6, 901) + 0.12 * rooms(4.5, 3, 902)
+        shape = rooms(14.5, 6.2, 901) + 0.12 * rooms(4.5, 3, 902)
         turns = [(math.cos(k * TURN), math.sin(k * TURN)) for k in range(5)]
         spots = [(t[0] * X - t[1] * Z + 311, t[1] * X + t[0] * Z + 97) for t in turns]
         drift = 3.6 * fair(24, 903)  # the storeys go up and down
@@ -56,24 +56,38 @@ class Wild:
             roof = m
         wet = ~land.land | land.water
         roof = np.minimum(roof - np.where(wet, 8, 9), np.where(land.islet, 56, HIGH))
+        camp = np.maximum(np.abs(U - BASE), np.abs(V))
+        roof = np.where(camp < 23, np.minimum(roof, CELLAR), roof)
+        # a little more under the camps: each team digs down to its caves
+        under = 0.12 * smooth(30 - camp, 0, 12)
         self.open = np.zeros((HIGH + 4, N, N), bool)
         level = np.zeros((HIGH + 4, N, N), np.float32)
         for y in range(LOW, HIGH + 1):
             noise = sum(sample(shape[y], *spot) for spot in spots) / math.sqrt(5)
             storey = np.cos(2 * math.pi * (y - FIRST - drift) / STOREY)
             ends = 1.6 * max(0, LOW + 2 - y)
-            level[y] = noise + 0.34 * storey - far - ends - 0.35 * smooth(roof - y, 4, 0)
+            # the storey of the diamonds, wide enough to run through
+            deep = 0.25 * max(0.0, 1 - abs(y - 13) / 6)
+            level[y] = (
+                noise
+                + deep
+                + 0.34 * storey
+                + (under if y < CELLAR else 0)
+                - far
+                - ends
+                - 0.35 * smooth(roof - y, 4, 0)
+            )
         inside = np.where(land.land, 1, 0).astype(bool)
         limit = np.quantile(level[LOW + 2 : 54][:, inside][:, ::37], 1 - OPEN)
         for y in range(LOW, HIGH + 1):
-            self.open[y] = (level[y] > limit) & (y <= roof) & ~self.kept(y, caves)
+            allowed = (y <= roof) & ~self.kept(y, caves)
+            self.open[y] = around(level[y] > limit, 2) & allowed  # wider by two blocks: no narrow passage
         self.clean()
 
     @staticmethod
     def kept(y, caves):
-        """What must stay rock: under the camps, the floors of the great halls, around their lakes."""
-        no = np.maximum(np.abs(U - BASE), np.abs(V)) < 21
-        no |= (R < HEART + 8) | ((R < 86) & (y > 44))
+        """What must stay rock: the floors of the great halls, around their lakes."""
+        no = (R < HEART + 8) | ((R < 86) & (y > 44))
         for floor, ok in zip(caves.floor, caves.open2, strict=True):
             f = np.where(ok, floor, 999).astype(np.int16)
             for dz, dx in (*AROUND, *AROUND):

@@ -11,9 +11,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 - Fallen Kingdom: « Hanami, les cinq jardins », a map drawn for MineControl, for
   Minecraft 1.8.8 and for 1.20 or later. An island in the shape of a cherry blossom, with
-  a camp of 31 by 31 blocks on each of its five petals, natural caves on several storeys and
+  a camp of 31 by 31 blocks on each of its five petals, wide natural caves on several storeys and
   a giant cherry tree in the middle. Ores in the caves are within reach on foot, equal for
-  every garden, and there is always a way back up without placing a block. The Nether is a
+  every garden, and there is always a way back up without placing a block. The caves also run under the camps, below 26 blocks of rock left for
+  the chest rooms, so that a team can dig down to them. The Nether is a
   closed cavern of its own, with five blaze temples (about three blazes each at a time) and five gardens of nether wart, and each
   camp has a pen with cow and chicken spawners next to it. It comes first in **Carte** and
   is only installed when you ask; the maps of other authors are still offered. The border and the bases are already set, and **Événements**
