@@ -9,11 +9,23 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames lobby: the rankings kept by MineControl are now shown in the game. On the square, a notice
+  board lists the ten best players of the evening, next to a podium where the first three stand with
+  their own skin. The second floor of the pagoda does the same for every round since the beginning.
+  Both change at the end of each round and come back at each start; « Nouvelle soirée » only clears
+  the square. Existing servers get them with « Mettre à jour » once stopped: the lobby is drawn
+  again and best times are kept. See [ADR 0054](docs/adr/0054-panneau-soiree.md).
+- Fallen Kingdom: a report of each game, in the new « Bilan » section. It shows the kills and deaths of every
+  player while the game runs, then keeps them when it stops, whether you stop it from the
+  application or in game. The plugin names no winner: choose the team, then announce the result
+  in the chat with the best killer and the kills of each team. If the server stops during a game,
+  its scores can still be kept. See [ADR 0068](docs/adr/0068-bilan-fallen-kingdom.md).
 - Fallen Kingdom: « Hanami, les cinq jardins », a map drawn for MineControl, for
   Minecraft 1.8.8 and for 1.20 or later. An island in the shape of a cherry blossom, with
   a camp of 31 by 31 blocks on each of its five petals, wide natural caves on several storeys and
   a giant cherry tree in the middle, lit by garlands and lanterns, with a stair down to the End portal. Ores in the caves are within reach on foot, equal for
-  every garden, and there is always a way back up without placing a block. The caves also run under the camps, below 26 blocks of rock left for
+  every garden, and there is always a way back up without placing a block. By day, the trees let enough light
+  through to keep monsters away. The caves also run under the camps, below 26 blocks of rock left for
   the chest rooms, so that a team can dig down to them. The Nether is a
   closed cavern of its own, with five blaze temples (about three blazes each at a time) and five gardens of nether wart, and each
   camp has a pen with cow and chicken spawners next to it. It comes first in **Carte** and
@@ -248,8 +260,15 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Fallen Kingdom: a launch is confirmed at once. It could stay « Lancement envoyé » for up to five
+  minutes. A game started or stopped by a command typed in game is followed too.
+- Fallen Kingdom: after a stopped game, the application advises to restart the server before the
+  next one. Until then the plugin no longer saves anything, and a crash would bring the old game back.
+- Fallen Kingdom: « Rejouer sur la même carte » no longer resumes an older game. It did when a game had
+  been stopped and the next one launched without restarting the server.
 - « database is locked » no longer appears when two tasks save at the same moment, for
   instance a backup while a server stops.
+- Minigames: an update no longer tells the death of each character of the lobby in the console.
 - Minigames: a player who touched the ceiling of a Build Battle room could not come down
   again.
 - Minigames, Spleef: every right click throws a snowball, without a pause between two.

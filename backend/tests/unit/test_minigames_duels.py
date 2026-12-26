@@ -1028,7 +1028,8 @@ def _characters() -> list[str]:
         for name, text in _data_pack().items()
         if name.endswith(".mcfunction")
         for line in text.splitlines()
-        if "summon mannequin" in line and "mj_mu_ent" not in line  # a victim looks like the player
+        if "summon mannequin" in line
+        and not re.search("mj_mu_ent|mj_podium_", line)  # a victim, a winner: a player's own look
     }
     return sorted(lines)
 

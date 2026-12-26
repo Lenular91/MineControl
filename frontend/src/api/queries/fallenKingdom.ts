@@ -120,6 +120,42 @@ export function useFkReplay(serverId: string) {
   });
 }
 
+export type FkReports = components["schemas"]["FkReportsView"];
+export type FkReport = components["schemas"]["FkReportView"];
+export type FkScores = components["schemas"]["FkScoresView"];
+export type FkTeamScore = components["schemas"]["FkTeamScoreView"];
+
+/** The scores of the running game and of the finished ones (ADR 0068). */
+export function useFkReports(server: ServerItem, enabled = true) {
+  return useQuery({
+    queryKey: [...fkKey(server.id), "reports", server.status],
+    queryFn: ({ signal }) => getJson<FkReports>(fkPath(server.id, "/reports"), signal),
+    enabled,
+    refetchInterval: server.running ? 5_000 : false,
+  });
+}
+
+/** A server stopped during its game: the scores the plugin saved then. */
+export function useFkKeepReport(serverId: string) {
+  return useFkMutation(serverId, () => sendJson<FkReports>("POST", fkPath(serverId, "/reports")));
+}
+
+export function useFkWinner(serverId: string, reportId: number) {
+  return useFkMutation(serverId, (winner: string | null) =>
+    sendJson<FkReports>("PUT", fkPath(serverId, `/reports/${String(reportId)}/winner`), { winner }),
+  );
+}
+
+export function useFkAnnounceReport(serverId: string, reportId: number) {
+  return useMutation({
+    mutationFn: () => sendJson("POST", fkPath(serverId, `/reports/${String(reportId)}/announce`)),
+  });
+}
+
+export function useFkDeleteReport(serverId: string, reportId: number) {
+  return useFkMutation(serverId, () => sendJson("DELETE", fkPath(serverId, `/reports/${String(reportId)}`)));
+}
+
 export type FkTool = components["schemas"]["FkToolRequest"]["tool"];
 
 export function useFkTool(serverId: string) {

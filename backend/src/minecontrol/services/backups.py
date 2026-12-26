@@ -482,6 +482,7 @@ class BackupManager:
                 if selected and selected.server_id == server_id and selected.fk_snapshot and game:
                     for key in _FK_FIELDS:
                         setattr(game, key, selected.fk_snapshot[key])
+                    game.rewound = selected.id == game.pregame_backup_id
                     game.server.max_players = game.expected_players + int(bool(game.game_master))
                     update_properties(staging, {"max-players": str(game.server.max_players)})
                     session.flush()

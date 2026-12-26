@@ -2151,6 +2151,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/fk/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scores of the running game and of the last finished ones */
+        get: operations["get_fk_reports_api_v1_servers__server_id__fk_reports_get"];
+        put?: never;
+        /** Keep the scores of a game its server was stopped during */
+        post: operations["keep_fk_report_api_v1_servers__server_id__fk_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/reports/{report_id}/winner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Name the winner of a finished game, or none */
+        put: operations["put_fk_winner_api_v1_servers__server_id__fk_reports__report_id__winner_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/reports/{report_id}/announce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell the players the result, in the game's chat */
+        post: operations["announce_fk_report_api_v1_servers__server_id__fk_reports__report_id__announce_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/fk/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a finished game's scores */
+        delete: operations["delete_fk_report_api_v1_servers__server_id__fk_reports__report_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/minigames": {
         parameters: {
             query?: never;
@@ -3594,6 +3663,11 @@ export interface components {
             last_phase: components["schemas"]["FkPhase"] | null;
             /** Day Source */
             day_source: ("console" | "save") | null;
+            /**
+             * Autosave
+             * @description False once a game was stopped since the server started: the plugin then saves nothing until the server stops
+             */
+            autosave: boolean;
         };
         /** FkLockRequest */
         FkLockRequest: {
@@ -3615,6 +3689,15 @@ export interface components {
          * @enum {string}
          */
         FkPhase: "unknown" | "waiting" | "starting" | "started" | "paused";
+        /** FkPlayerScoreView */
+        FkPlayerScoreView: {
+            /** Name */
+            name: string;
+            /** Kills */
+            kills: number;
+            /** Deaths */
+            deaths: number;
+        };
         /** FkPlayersUpdate */
         FkPlayersUpdate: {
             /** Teams */
@@ -3668,6 +3751,40 @@ export interface components {
              */
             confirm: string;
         };
+        /** FkReportView */
+        FkReportView: {
+            /** Id */
+            id: number;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Day */
+            day: number | null;
+            /**
+             * Winner
+             * @description Named by the game master
+             */
+            winner: string | null;
+            /**
+             * Standing
+             * @description The winner the captures prove, if they do
+             */
+            standing: string | null;
+            /** Teams */
+            teams: components["schemas"]["FkTeamScoreView"][];
+        };
+        /** FkReportsView */
+        FkReportsView: {
+            /** @description The running game; null before its first death and the plugin's first save */
+            current: components["schemas"]["FkScoresView"] | null;
+            /**
+             * Reports
+             * @description The last finished games, newest first
+             */
+            reports: components["schemas"]["FkReportView"][];
+        };
         /** FkRoster */
         FkRoster: {
             /** Supported */
@@ -3707,6 +3824,23 @@ export interface components {
         FkScanChoice: {
             /** Token */
             token: string;
+        };
+        /** FkScoresView */
+        FkScoresView: {
+            /**
+             * Saved At
+             * @description The plugin's save, completed with the later deaths; null when it has not saved this game: every death heard since the launch
+             */
+            saved_at: string | null;
+            /** Day */
+            day: number | null;
+            /**
+             * Standing
+             * @description The only team not captured, once the others are
+             */
+            standing: string | null;
+            /** Teams */
+            teams: components["schemas"]["FkTeamScoreView"][];
         };
         /** FkSplitRequest */
         FkSplitRequest: {
@@ -3796,6 +3930,23 @@ export interface components {
              * @default false
              */
             manual: boolean;
+        };
+        /** FkTeamScoreView */
+        FkTeamScoreView: {
+            /** Name */
+            name: string;
+            /**
+             * Color
+             * @description « #rrggbb », as in game
+             */
+            color: string | null;
+            /**
+             * Captured
+             * @description Its chest room was captured, at the plugin's last save; null without any
+             */
+            captured: boolean | null;
+            /** Players */
+            players: components["schemas"]["FkPlayerScoreView"][];
         };
         /** FkTeamsUpdate */
         FkTeamsUpdate: {
@@ -3908,6 +4059,14 @@ export interface components {
                     [key: string]: number | boolean;
                 };
             } | null;
+        };
+        /** FkWinnerUpdate */
+        FkWinnerUpdate: {
+            /**
+             * Winner
+             * @description One of the report's teams, or none
+             */
+            winner: string | null;
         };
         /** FolderCreateRequest */
         FolderCreateRequest: {
@@ -16639,6 +16798,370 @@ export interface operations {
                 };
             };
             /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_fk_reports_api_v1_servers__server_id__fk_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkReportsView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    keep_fk_report_api_v1_servers__server_id__fk_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkReportsView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_fallen_kingdom */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, fk_no_scores */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_fk_winner_api_v1_servers__server_id__fk_reports__report_id__winner_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Report identifier */
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FkWinnerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FkReportsView"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description fk_report_missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description fk_report_team */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    announce_fk_report_api_v1_servers__server_id__fk_reports__report_id__announce_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Report identifier */
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description fk_report_missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_running, server_starting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_fk_report_api_v1_servers__server_id__fk_reports__report_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+                /** @description Report identifier */
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description fk_report_missing */
             404: {
                 headers: {
                     [name: string]: unknown;

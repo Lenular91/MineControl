@@ -240,6 +240,12 @@ class Ground:
             self.s.paint(here, span - d, p("andesite") if d else p("stone"))
             zz, xx = np.nonzero(here)
             self.open[(span - d)[zz, xx], zz, xx] = False
+        # the ramp of the mine in the lava hall, wider at its foot
+        for y in range(LAVA, int(c.ramp.max()) + 1):
+            depth = c.ramp - y
+            here = (depth >= 0) & (c.ramp_d < 2.7 + 0.4 * depth) & self.open[y]
+            a[y][here] = p("andesite")
+            self.open[y][here] = False
 
     def ponds(self, low, deep):
         """Lakes of the great caverns: the hollows that hold deep water, up to their shores."""

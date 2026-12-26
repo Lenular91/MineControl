@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -23,12 +24,15 @@ from sqlalchemy.orm import Session
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.models import BackupKind, FkCombat, FkGame, Server, WorldPregen
+from minecontrol.db.types import utc_now
 from minecontrol.services import (
     fk_chests,
     fk_events,
     fk_hanami,
     fk_maps,
     fk_preload,
+    fk_reports,
+    fk_scores,
     fk_terrain,
     fk_watch,
 )
@@ -43,12 +47,15 @@ from minecontrol.services.errors import (
 )
 from minecontrol.services.fk_console import (
     _ANSI,
+    UNDERWAY,
     FkLive,
     FkPhase,
     FkTracker,
     PluginRule,
+    game_told,
     load_rules,
     load_save,
+    save_text,
 )
 from minecontrol.services.fk_layout import (
     MAX_TEAMS,
@@ -70,7 +77,6 @@ logger = logging.getLogger(__name__)
 
 PREGAME_LABEL = "Avant la partie"
 OCM_CONFIG = Path("plugins") / "OldCombatMechanics" / "config.yml"
-_UNDERWAY = (FkPhase.STARTING, FkPhase.STARTED, FkPhase.PAUSED)
 _BACKUP_POLL_SECONDS = 0.5
 _RELEASE_SECONDS = 60.0  # the countdown and the teleportation are over by then
 
@@ -252,6 +258,8 @@ class FallenKingdom:
         self._launches = _Launches()
         tracker.on_ready = self.on_ready
         tracker.on_rule = self.on_rule
+        tracker.on_order = self.on_order
+        self._orders = threading.Lock()
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
@@ -287,11 +295,12 @@ class FallenKingdom:
         """The game's state: the plugin's save file, then what the console said since."""
         return self.tracker.state(server_id, load_save(self.layout.server_dir(server_id)))
 
-    def _snapshot(self, session: Session, server_id: str) -> FkLive:
+    def _snapshot(self, session: Session, game: FkGame) -> FkLive:
+        server_id = game.server_id
         if self.lifecycle(session).status(server_id).status == ServerStatus.RUNNING:
             return self.live(server_id)
         saved = load_save(self.layout.server_dir(server_id))
-        if not saved:
+        if not saved or (game.rewound and saved.phase in UNDERWAY):
             return FkLive()
         return FkLive(day=saved.day, read_at=saved.at, day_source="save", last_phase=saved.phase)
 
@@ -338,7 +347,7 @@ class FallenKingdom:
                     for s in team_splits(game.expected_players)
                     if len(s.sizes) <= fk_maps.shape(game).capacity
                 ],
-                live=self._snapshot(session, server_id),
+                live=self._snapshot(session, game),
                 has_pregame_backup=has_backup,
                 launching=launching,
                 launch_error=launch_error,
@@ -713,7 +722,7 @@ class FallenKingdom:
             return
 
     def on_ready(self, server_id: str) -> None:
-        """The server is up (console listener): send the rules saved while it was stopped.
+        """The server is up (console listener): send what waited while it was stopped.
 
         Off the console's thread: sending writes to the console too."""
         self.run_later(lambda: self._send_pending(server_id))
@@ -723,15 +732,21 @@ class FallenKingdom:
         try:
             with self._lock, self.database.session() as session:
                 game = session.get(FkGame, server_id)
-                if game is None or not game.rules_pending:
+                if game is None or not (game.rewound or game.rules_pending):
                     return
                 lifecycle = self.lifecycle(session)
-                for command in fk.rule_commands(game.rules):
-                    lifecycle.send_internal(server_id, command)
-                game.rules_pending = False
+                # The plugin saves nothing after a stopped game: the backup made before
+                # the next one tells of the first, and the plugin has just resumed it.
+                if game.rewound and self.live(server_id).phase in UNDERWAY:
+                    self._send_action(lifecycle, server_id, "stop")
+                game.rewound = False
+                if game.rules_pending:
+                    for command in fk.rule_commands(game.rules):
+                        lifecycle.send_internal(server_id, command)
+                    game.rules_pending = False
                 session.commit()
         except ServiceError as exc:
-            logger.warning("Rules of server %s not sent: %s", server_id, exc.code)
+            logger.warning("Game of server %s not set up: %s", server_id, exc.code)
 
     # ------------------------------------------------------------------ game
 
@@ -746,7 +761,7 @@ class FallenKingdom:
         if server_id in self._launches.running:
             raise ConflictError("game_launching", "A pre-game backup is running.")
         live = self.live(server_id)
-        if live.phase in _UNDERWAY or live.pending:
+        if live.phase in UNDERWAY or live.pending:
             raise ConflictError("game_started", "The game has already started.")
 
     def prepare(self, server_id: str) -> list[FkStep]:
@@ -885,7 +900,7 @@ class FallenKingdom:
             or tour.bases != self._bases(game)
             or any(t.get("block") for t in game.teams)
             or tour.world != fk_maps.world_name(self.layout.server_dir(sid))
-            or live.phase in _UNDERWAY
+            or live.phase in UNDERWAY
             or live.pending
             or sid in self._launches.running
         ):
@@ -1216,8 +1231,9 @@ class FallenKingdom:
         self.tracker.sent(server_id, action)
         try:
             lifecycle.send_internal(server_id, fk.game(action))
-            if action == "stop":
-                # The plugin asks to type the stop command again to confirm it.
+            if action in ("start", "stop"):
+                # The plugin asks to type a stop again to confirm it. It says nothing of
+                # a start, but refuses the second one: that tells the game runs.
                 lifecycle.send_internal(server_id, fk.game(action))
             if action == "start" and (events := self._current(server_id)):
                 events.last_day = 0
@@ -1235,11 +1251,11 @@ class FallenKingdom:
             if action != "start":
                 live = self.live(server_id)
                 valid = {
-                    # The plugin is silent on start and saves every 5 minutes;
-                    # its answer to a pause tells the real state.
+                    # Without an answer to the start, the one to a pause tells the
+                    # real state.
                     "pause": live.phase == FkPhase.STARTED or live.pending == "start",
                     "resume": live.phase == FkPhase.PAUSED,
-                    "stop": live.phase in _UNDERWAY or live.pending == "start",
+                    "stop": live.phase in UNDERWAY or live.pending == "start",
                 }
                 if not valid[action] or (
                     live.pending and not (live.pending == "start" and action in ("stop", "pause"))
@@ -1247,10 +1263,13 @@ class FallenKingdom:
                     raise ConflictError(
                         "fk_phase", "Wait for the plugin to confirm the game state."
                     )
+                scores = self._scores(game) if action == "stop" else None
                 self._send_action(lifecycle, server_id, action)
                 current = self._current(server_id)
                 if current and action == "stop":
                     current.last_day = None
+                if scores:
+                    fk_reports.keep(session, server_id, scores, utc_now(), live.day)
                 return
             self._setup_allowed(server_id)
             self._no_active_visit(server_id)
@@ -1319,10 +1338,99 @@ class FallenKingdom:
     def _launchable(self, session: Session, server_id: str, run: object | None) -> FkGame:
         game = self._game(session, server_id)
         self._running(self.lifecycle(session), server_id)
-        if self.tracker.run(server_id) is not run or self.live(server_id).phase in _UNDERWAY:
+        if self.tracker.run(server_id) is not run or self.live(server_id).phase in UNDERWAY:
             raise ConflictError("fk_run_changed", "Server or game changed meanwhile.")
         self._check_roster(game)
         return game
+
+    # ------------------------------------------------------------ scores (ADR 0068)
+
+    def _scores(self, game: FkGame) -> fk_scores.Scores | None:
+        """The running game's: the plugin's last save, then the deaths heard since. A
+        game it has not saved starts from its launch, when that was heard."""
+        if game.rewound:
+            return None
+        sid = game.server_id
+        falls = self.tracker.falls(sid)
+        found = save_text(self.layout.server_dir(sid))
+        over = self.tracker.over(sid)
+        if found and (over is None or found[1] > over):
+            scores = fk_scores.read_scores(*found)
+            if scores:
+                return fk_scores.after(scores, falls)
+        launched = self.tracker.launched(sid)
+        if launched is None:
+            return None
+        teams = [(team.name, team.color, team.players) for team in map(_team, game.teams)]
+        others = [*(self.online(sid) or []), *([game.game_master] if game.game_master else [])]
+        return fk_scores.unsaved(launched, teams, others, falls)
+
+    def reports(
+        self, server_id: str
+    ) -> tuple[fk_scores.Scores | None, list[fk_reports.KeptReport]]:
+        """The scores of the running game, and those of the finished ones."""
+        with self.database.session() as session:
+            game = self._game(session, server_id)
+            return self._scores(game), fk_reports.listed(session, server_id)
+
+    def on_order(self, server_id: str, at: datetime) -> None:
+        """Someone typed the start or the stop of the game (console listener)."""
+        self.run_later(lambda: self._ordered(server_id, at))
+
+    def _ordered(self, server_id: str, at: datetime) -> None:
+        """The plugin answers the players only, and a player without the right prints
+        the same lines. So the plugin is asked whether a game runs: any difference with
+        what was known is the effect of the order."""
+        try:
+            with self._orders:
+                with self.database.session() as session:
+                    game = session.get(FkGame, server_id)
+                    if game is None:
+                        return
+                    scores = self._scores(game)
+                run = self.tracker.run(server_id)
+                live = self.live(server_id)
+                told = self._ask(server_id, run, game_told, fk.game_question())
+                if told == "running" and live.phase not in UNDERWAY:
+                    self.tracker.launch(server_id, at)
+                    with self._lock:
+                        if events := self._current(server_id):
+                            events.last_day = 0
+                elif told == "none" and live.phase in UNDERWAY:
+                    self.tracker.stopped(server_id)
+                    if scores:
+                        with self.database.session() as session:
+                            fk_reports.keep(session, server_id, scores, utc_now(), live.day)
+        except ServiceError as exc:
+            logger.warning("Game of %s not checked: %s", server_id, exc.code)
+
+    def keep_report(self, server_id: str) -> None:
+        """For a server stopped before its game: the plugin saved exact scores then."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, server_id)
+            if self.lifecycle(session).status(server_id).status is not ServerStatus.STOPPED:
+                raise ConflictError("server_running", "Stop the game instead.")
+            scores = self._scores(game)
+            if scores is None:
+                raise ConflictError("fk_no_scores", "The plugin saved no running game.")
+            fk_reports.keep(session, server_id, scores, scores.saved_at, scores.day)
+
+    def choose_winner(self, server_id: str, report_id: int, winner: str | None) -> None:
+        with self.database.session() as session:
+            fk_reports.choose_winner(session, server_id, report_id, winner)
+
+    def announce_report(self, server_id: str, report_id: int) -> None:
+        with self._lock, self.database.session() as session:
+            report = fk_reports.read(fk_reports.find(session, server_id, report_id))
+            lifecycle = self.lifecycle(session)
+            self._running(lifecycle, server_id)
+            for line in fk_scores.announcement(report.teams, report.winner):
+                lifecycle.send_internal(server_id, fk_events.chat(line))
+
+    def delete_report(self, server_id: str, report_id: int) -> None:
+        with self.database.session() as session:
+            session.delete(fk_reports.find(session, server_id, report_id))
+            session.commit()
 
     # ------------------------------------------------------------ bases loaded ahead
 
@@ -1587,6 +1695,8 @@ class FallenKingdom:
             if game.pregame_backup_id is None:
                 raise ConflictError("no_pregame_backup", "No backup was made before a game.")
             backup = BackupService(session).get(server_id, game.pregame_backup_id)
+            if scores := self._scores(game):  # the restore erases them
+                fk_reports.keep(session, server_id, scores, scores.saved_at, scores.day)
             self.backups.restore(
                 server,
                 backup,

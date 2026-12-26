@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from caves import DEEP, LAVA, PIT_R, POOL, RAMP_DROP, RAMP_FROM, RAMP_IN, RAMP_TURN, UPPER
+from caves import DEEP, DESCENT, LAVA, PIT_R, POOL, RAMP_DROP, RAMP_FROM, RAMP_IN, RAMP_TURN, UPPER
 from grid import BU, HALF, SEA, TURN, N, U, V, cell, curve, shifted, world
 from kit import (
     AIR2,
@@ -242,6 +242,8 @@ class Ways:
         s = self.s
         line = [world(k, *q[:2]) for q in curve([(*q, 0) for q in points])]
         seen, last, side, y = 0.0, None, 1, y0
+        places = []
+        s.trails.append((f"the path {points[0]} to {points[-1]} of garden {k}", places))
         for (x0, z0), (x1, z1) in itertools.pairwise(line):
             n = math.dist((x0, z0), (x1, z1))
             for i in range(max(1, round(n))):
@@ -251,6 +253,7 @@ class Ways:
                 if new is None:
                     continue
                 y = new
+                places.append((round(x), y + 1, round(z)))
                 for a in range(-2, 3):
                     for b in range(-2, 3):
                         if math.hypot(a, b) <= half:
@@ -328,6 +331,8 @@ class Ways:
     def gallery(self, k, points, half, kind, every=8, rails=True, y0=None):
         """Frames, lanterns and rails along a tunnel of the mine."""
         line = curve(points, 10)
+        places = []
+        self.s.trails.append((f"the gallery {points[0]} to {points[-1]} of garden {k}", places))
         walked, last = 0.0, -99.0
         y = round(points[0][2] if y0 is None else y0)
         for p, q in itertools.pairwise(line):
@@ -341,6 +346,7 @@ class Ways:
                 if h is None:
                     continue
                 y = h
+                places.append((x, y + 1, z))
                 self.lit.append((x, y + 1, z))
                 if walked - last >= every:
                     self.brace(x, y, z, x1 - x0, z1 - z0, half, kind)
@@ -352,9 +358,7 @@ class Ways:
         # its mouth, in the hill
         self.gallery(k, [(338, -90, 66.5), (322, -99, 58.5), (302, -99, 49.5), (289, -96, 45)], 3, kind)
         self.gallery(k, [(268, -82, 44), (252, -72, 44), (240, -64, 44)], 3, kind)
-        self.gallery(
-            k, [(284, -81, 43), (300, -66, 38), (322, -58, 30), (342, -50, 21), (352, -40, 15)], 3, kind
-        )
+        self.gallery(k, [(284, -81, 42.5), *DESCENT[1:]], 3, kind)
         # the hall: what miners leave behind
         x, z = cell(k, 276, -90)
         y = self.floor_of(x, z, UPPER) or UPPER

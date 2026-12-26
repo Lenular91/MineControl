@@ -76,6 +76,10 @@ interface Team {
   manual: boolean;
 }
 
+interface Scored { name: string; color: string | null; captured: boolean | null; players: { name: string; kills: number; deaths: number }[] }
+interface Scores { saved_at: string | null; day: number | null; standing: string | null; teams: Scored[] }
+interface Report extends Omit<Scores, "saved_at"> { id: number; ended_at: string; winner: string | null }
+
 interface State {
   world?: string;
   version?: string;
@@ -93,7 +97,7 @@ interface State {
   teams: Team[];
   rules: Record<string, number | boolean>;
   pending: boolean;
-  live: { pending?: string; last_phase?: string; day_source?: string; phase: string; day: number | null; read_at: string | null };
+  live: { pending?: string; last_phase?: string; day_source?: string; phase: string; day: number | null; read_at: string | null; autosave?: boolean };
   backup: boolean;
   launchError: string | null;
   requests: { method: string; path: string; body: unknown }[];
@@ -106,6 +110,8 @@ interface State {
   legacy?: boolean;
   plan?: { mode: "load" | "generate" | "none"; bases: number; chunks: number; missing: number };
   preload?: { ready: number; bases: number; launch: boolean } | null;
+  current: Scores | null;
+  reports: Report[];
 }
 
 const ITEMS = [
@@ -142,7 +148,7 @@ function view(state: State) {
     rules: state.rules,
     rules_pending: state.pending,
     splits: splits(state.expected),
-    live: state.live,
+    live: { autosave: true, ...state.live },
     has_pregame_backup: state.backup,
     launching: Boolean(state.preload),
     preload: state.preload ?? null,
@@ -166,6 +172,8 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     launchError: null,
     requests: [],
     refuse: {},
+    current: null,
+    reports: [],
   };
   await page.route("**/api/v1/servers", (route) =>
     route.fulfill({ json: { items: [{ ...server(state.running), minecraft_version: state.version ?? "26.3" }], total: 1, running: state.running ? 1 : 0 } }),
@@ -250,6 +258,18 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     }
     if (path === "fk/preload") state.preload = { ready: 0, bases: 2, launch: false };
     if (path === "fk/preload/skip") state.preload = null;
+    if (path.startsWith("fk/reports")) {
+      const [, , id, action] = path.split("/");
+      const report = state.reports.find((one) => String(one.id) === id);
+      if (action === "announce") return route.fulfill({ status: 204 });
+      if (action === "winner" && report) report.winner = (body as { winner: string | null }).winner;
+      if (method === "DELETE") {
+        state.reports = state.reports.filter((one) => one !== report);
+        return route.fulfill({ status: 204 });
+      }
+      if (method === "POST" && state.current?.saved_at) keepScores(state, state.current.saved_at);
+      return route.fulfill({ json: { current: state.current, reports: state.reports } });
+    }
     if (path === "fk/locks") return route.fulfill({status:204});
     if (path === "fk/roster") {
       state.locating = new URL(request.url()).searchParams.get("locate") === "true";
@@ -307,7 +327,9 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     } else if (path === "fk/game/resume") {
       state.live.phase = "started";
     } else if (path === "fk/game/stop") {
-      state.live.phase = "waiting";
+      state.live = { phase: "waiting", day: null, read_at: null, autosave: false };
+      if (state.current) keepScores(state, "2026-12-26T16:20:00Z");
+      state.current = null;
     }
     return route.fulfill({ json: view(state) });
   });
@@ -318,6 +340,23 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
     ws.send(JSON.stringify({ type: "snapshot", run: 1, live: true, source: "memory", after: 0, lines: [] }));
   });
   return state;
+}
+
+/** What the backend does with the scores of a finished game: the newest report first. */
+function keepScores(state: State, ended_at: string) {
+  if (!state.current) return;
+  const { day, standing, teams } = state.current;
+  state.reports.unshift({ id: state.reports.length + 1, ended_at, day, standing, teams, winner: null });
+}
+
+function gameScores(): Scores {
+  return {
+    saved_at: "2026-12-26T16:15:00Z", day: 4, standing: "Rouge",
+    teams: [
+      { name: "Bleu", color: "#5555ff", captured: true, players: [{ name: "Bob", kills: 3, deaths: 1 }] },
+      { name: "Rouge", color: "#ff5555", captured: false, players: [{ name: "Alice", kills: 1, deaths: 2 }, { name: "Carol", kills: 0, deaths: 0 }] },
+    ],
+  };
 }
 
 async function open(page: Page) {
@@ -497,6 +536,143 @@ test("Minecraft 1.11 to 1.13 says that the bases cannot be loaded ahead", async 
   await open(page);
   await expect(page.getByText(/ne peuvent pas être préparées à l’avance/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Générer maintenant" })).toHaveCount(0);
+});
+
+test("stopping the game opens its report: the winner, the chat, then its deletion", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  state.live = { phase: "started", day: 4, read_at: "2026-12-26T16:15:00Z" };
+  state.current = gameScores();
+  await open(page);
+  await page.getByRole("button", { name: "Bilan", exact: true }).click();
+  const running = page.getByRole("region", { name: "Partie en cours" });
+  await expect(running.getByRole("table", { name: "Bleu" })).toContainText("Bob");
+  await expect(running.getByText("Salle capturée")).toHaveCount(1);
+  await expect(running).toContainText(/sauvegarde du plugin de \d\d:\d\d/);
+
+  await page.getByRole("button", { name: "En jeu", exact: true }).click();
+  await page.getByRole("button", { name: "Arrêter la partie" }).click();
+  const stop = page.getByRole("alertdialog", { name: "Arrêter la partie ?" });
+  await expect(stop).toContainText("Ses scores seront gardés dans Bilan.");
+  await stop.getByRole("button", { name: "Arrêter la partie" }).click();
+
+  await expect(page.getByRole("button", { name: "Bilan", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const report = page.getByRole("region", { name: "Dernière partie" });
+  await expect(running).toHaveCount(0);
+  await expect(report).toContainText("Meilleur tueur : Bob (3 kills)");
+  await expect(report).toContainText("Rouge est la seule équipe dont la salle n’a pas été capturée.");
+  const winner = report.getByRole("group", { name: "Qui a gagné ?" });
+  await winner.getByRole("button", { name: "Rouge" }).click();
+  await expect(report).toContainText("Victoire de l’équipe Rouge");
+  await expect(winner.getByRole("button", { name: "Rouge" })).toHaveAttribute("aria-pressed", "true");
+  const border = (name: string) => winner.getByRole("button", { name }).evaluate((button) => getComputedStyle(button).borderTopColor);
+  await expect.poll(async () => await border("Rouge") === await border("Bleu")).toBe(false);
+  expect(last(state, "fk/reports/1/winner")).toEqual({ winner: "Rouge" });
+  // A second click takes it back.
+  await winner.getByRole("button", { name: "Rouge" }).click();
+  await expect(report.getByText("Victoire de l’équipe Rouge")).toHaveCount(0);
+  expect(last(state, "fk/reports/1/winner")).toEqual({ winner: null });
+
+  await report.getByRole("button", { name: "Annoncer dans le chat" }).click();
+  await expect(report.getByText("Résultat envoyé dans le chat.")).toBeVisible();
+  await report.getByRole("button", { name: "Supprimer" }).click();
+  const remove = page.getByRole("alertdialog", { name: "Supprimer ce bilan ?" });
+  expect(state.requests.filter(({ method }) => method === "DELETE")).toHaveLength(0);
+  await remove.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Aucun bilan pour l’instant")).toBeVisible();
+  expect(state.requests.at(-1)).toMatchObject({ method: "DELETE", path: "fk/reports/1" });
+});
+
+test("a game without a death nor a save has no scores, and the stop says so", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  state.live = { phase: "started", day: null, read_at: null };
+  await open(page);
+  await expect(page.getByRole("status", { name: "État de la partie" })).toContainText("Le jour s’affichera à la première sauvegarde du plugin");
+  await page.getByRole("button", { name: "Bilan", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Partie en cours" })).toContainText("Ils arrivent à la première mort d’un joueur");
+  await page.getByRole("button", { name: "En jeu", exact: true }).click();
+  await page.getByRole("button", { name: "Arrêter la partie" }).click();
+  const stop = page.getByRole("alertdialog", { name: "Arrêter la partie ?" });
+  await expect(stop).toContainText("elle n’aura pas de bilan");
+  await stop.getByRole("button", { name: "Arrêter la partie" }).click();
+  await expect(stop).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "En jeu", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a game launched after a stopped one: a restart is advised, and what the plugin does not save stays unknown", async ({ page }) => {
+  const state = await mockBackend(page);
+  state.master = "Maitre";
+  state.teams = fullTeams();
+  await open(page);
+  const advice = page.getByText("Redémarrez le serveur avant la prochaine partie");
+  await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeEnabled();
+  await expect(advice).toHaveCount(0);
+  state.live = { phase: "waiting", day: null, read_at: null, autosave: false };
+  await page.reload();
+  await expect(advice).toBeVisible();
+  await page.getByRole("button", { name: "Lancer", exact: true }).click();
+  const launch = page.getByRole("alertdialog", { name: "Lancer la partie ?" });
+  await expect(launch).toContainText("redémarrez d’abord le serveur");
+  const { teams } = gameScores();
+  state.current = { saved_at: null, day: null, standing: null, teams: teams.map((team) => ({ ...team, captured: null })) };
+  await launch.getByRole("button", { name: "Lancer" }).click();
+  await expect(launch).toHaveCount(0);
+  await expect(advice).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "État de la partie" })).toContainText("Jour inconnu");
+
+  await page.getByRole("button", { name: "Bilan", exact: true }).click();
+  const running = page.getByRole("region", { name: "Partie en cours" });
+  await expect(running.getByRole("table", { name: "Bleu" })).toContainText("Bob");
+  await expect(running).toContainText("comptés depuis le lancement");
+  await expect(running.getByText("Partie en cours")).toHaveCount(1); // no label that repeats the title
+  await expect(running.getByText("Salle capturée")).toHaveCount(0);
+  await page.getByRole("button", { name: "Arrêter la partie" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Arrêter la partie" }).click();
+  const report = page.getByRole("region", { name: "Dernière partie" });
+  await expect(report).toContainText("Le plugin ne désigne pas de gagnant : choisissez l’équipe.");
+  await expect(report).toContainText("Salles des coffres capturées inconnues");
+  await expect(advice).toBeVisible();
+});
+
+test("a server stopped during its game can keep the scores, once", async ({ page }) => {
+  const state = await mockBackend(page, { running: false });
+  state.teams = fullTeams();
+  state.live = { phase: "unknown", last_phase: "started", day: 4, read_at: "2026-12-26T16:15:00Z" };
+  state.current = gameScores();
+  await open(page);
+  await page.getByRole("button", { name: "Bilan", exact: true }).click();
+  const stopped = page.getByRole("region", { name: "Partie interrompue" });
+  await stopped.getByRole("button", { name: "Garder ce bilan" }).click();
+  await expect(stopped).toContainText("Ce bilan est gardé.");
+  await expect(stopped.getByRole("button", { name: "Garder ce bilan" })).toHaveCount(0);
+  const report = page.getByRole("region", { name: "Dernière partie" });
+  await expect(report.getByRole("button", { name: "Annoncer dans le chat" })).toBeDisabled();
+  await expect(report).toContainText("Démarrez le serveur pour l’annoncer.");
+});
+
+test("earlier games are folded, and a failed reading can be tried again", async ({ page }) => {
+  const state = await mockBackend(page, { running: false });
+  state.teams = fullTeams();
+  state.current = gameScores();
+  keepScores(state, "2026-12-20T20:00:00Z");
+  keepScores(state, "2026-12-26T16:20:00Z");
+  state.current = null;
+  state.reports.forEach((report) => { report.winner = report.id === 1 ? "Bleu" : null; });
+  state.refuse["fk/reports"] = { status: 409, code: "fk_phase" };
+  await open(page);
+  await page.getByRole("button", { name: "Bilan", exact: true }).click();
+  const failure = page.getByRole("alert").filter({ hasText: "Impossible de charger les bilans" });
+  await expect(failure).toBeVisible();
+  delete state.refuse["fk/reports"];
+  await failure.getByRole("button", { name: "Réessayer" }).click();
+
+  const earlier = page.getByRole("region", { name: "Parties précédentes" });
+  await expect(earlier.getByRole("table")).toHaveCount(0);
+  await earlier.getByText("Victoire de l’équipe Bleu").first().click();
+  await expect(earlier.getByRole("table", { name: "Rouge" })).toContainText("Alice");
 });
 
 test("Minecraft 1.8.8 generates only the missing terrain before the launch", async ({ page }) => {
@@ -726,14 +902,18 @@ test("the map of MineControl says which versions it is made for", async ({ page 
   await expect(card.getByRole("button")).toHaveCount(0);
 });
 
-test("game master links and the seven sections fit on a narrow phone", async ({ page }) => {
+test("game master links and the eight sections fit on a narrow phone", async ({ page }) => {
   await page.setViewportSize({width:320,height:740});
   await page.addInitScript(() => { localStorage.setItem("minecontrol.appearance.v2", JSON.stringify({ scale: 120 })); });
   const state=await mockBackend(page);
   state.master="Maitre";
   state.teams=fullTeams();
+  state.current=gameScores();
+  state.current.teams=Array.from({length:8},(_,i) => ({ name:`EquipeTresLongu${String(i)}`,color:null,captured:i>0,
+    players:[{name:`Joueur_Tres_Long${String(i)}`.slice(-16),kills:120,deaths:340}] }));
+  keepScores(state,"2026-12-26T16:20:00Z");
   await open(page);
-  for (const name of ["Carte","Équipes","Bases","Joueurs","Règles","Événements","En jeu"]) {
+  for (const name of ["Carte","Équipes","Bases","Joueurs","Règles","Bilan","Événements","En jeu"]) {
     await page.getByRole("button",{name,exact:true}).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),name).toBe(true);
   }

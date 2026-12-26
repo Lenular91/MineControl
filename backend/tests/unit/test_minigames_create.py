@@ -28,7 +28,7 @@ from test_server_import import _import, _package
 from test_worlds import LEVEL
 
 from minecontrol.api.deps import get_lifecycle
-from minecontrol.services import minigames
+from minecontrol.services import minigames, minigames_evening
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
@@ -564,7 +564,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 17" in done[2]  # only then
+    assert "set #carte mj_n 18" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -983,6 +983,49 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     assert len(named) == 14
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
+
+
+def test_the_lobby_has_a_place_for_the_rankings_it_is_told() -> None:
+    """MineControl looks for the function, then sends both rankings in one command."""
+    pack = _data_pack()
+    told = pack[minigames_evening._BOARDS.relative_to("data/minijeux").as_posix()]
+    assert set(re.findall(r"\$\((\w+)\)", told)) == {"soiree", "general"}
+    # The signs are put again after an update: they find what was told in the storage
+    assert pack["function/deco.mcfunction"].splitlines()[-1] == (
+        "function minijeux:classement/affiche"
+    )
+    for board in ("soiree", "general"):
+        lines = pack[f"function/classement/{board}.mcfunction"]
+        shown = re.findall(
+            rf"^execute if data \S+ \S+ {board}\[(\d+)\] run \S+ \S+/ligne ", lines, re.M
+        )
+        blank = re.findall(
+            rf"^execute unless data \S+ \S+ {board}\[(\d+)\] run \S+ \S+/blanc$", lines, re.M
+        )
+        assert shown == blank == [str(n) for n in range(minigames_evening.SHOWN_IN_LOBBY)]
+
+
+def test_a_ranking_is_never_given_a_line_of_its_own() -> None:
+    """« soiree[] » and « soiree[{rang:3}] » create an element when there is none."""
+    writes = [
+        line
+        for name, text in _data_pack().items()
+        if name.startswith("function/classement/")
+        for line in text.splitlines()
+        if re.search(r"data modify \S+ \S+ \w+\[(?:\]|\{)", line)
+    ]
+    assert len(writes) == 8
+    for line in writes:
+        path = re.findall(r"run data modify storage (\S+ \w+\[(?:\{rang:\d\})?)", line)[0]
+        assert re.match(rf"execute if data storage {re.escape(path)}(?:0\]|\]) run ", line), line
+
+
+def test_characters_lose_their_name_before_they_go() -> None:
+    """The console tells the death of whoever has one: 17 lines for nothing at each update."""
+    pack = _data_pack()
+    for name, order in (("deco", "kill @e[tag=mj_deco]"), ("classement/part", "kill @s")):
+        lines = pack[f"function/{name}.mcfunction"].splitlines()
+        assert lines[lines.index(order) - 1].endswith(" CustomName")
 
 
 def test_the_other_arenas_get_their_evening_back() -> None:

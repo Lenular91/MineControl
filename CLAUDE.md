@@ -180,7 +180,11 @@ Facts checked on version 2.24.10. Never modify or redistribute the plugin.
 
 - It writes `save.yml` every 5 minutes and when it stops. Changes made in game are
   followed from the console until then (`services/fk_console.py`).
-- `/fk game start` prints nothing in the console. `/fk game stop` must be sent twice.
+- Stopping a game also cancels these saves until the server restarts. At start-up, it
+  resumes the game found in `save.yml`.
+- `/fk game start` prints nothing in the console, but a second one is refused, which
+  confirms the first. `/fk game stop` must be sent twice.
+- `fk team chestsRoom offset 99` is always refused, and its answer tells whether a game runs.
 - Accepted commands answer with `[Fk]`, errors do not. Match the exact answer
   expected for a command, never just any `[Fk]` line.
 - Lock chest names are not unique: identify a chest by its position.

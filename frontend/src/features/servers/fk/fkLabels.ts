@@ -55,6 +55,9 @@ export function liveText(live: FkView["live"]): string {
   }
 }
 
+/** The tab's section where the scores are: the end of a game opens it. */
+export const REPORTS_SECTION = 7;
+
 /** The game is set up or launched: « Préparer » and « Lancer » are over. */
 export function gameUnderway(live: FkView["live"]): boolean {
   return live.phase === "starting" || live.phase === "started" || live.phase === "paused";

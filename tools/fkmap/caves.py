@@ -21,6 +21,15 @@ HEART = 52  # radius of the cavern under the great tree
 RAMP_FROM = math.radians(-45)
 RAMP_DROP = GROUND - DEEP
 RAMP_TURN = math.radians(372)
+# from the hall of the mine down to the lava hall, that it enters above its floor
+DESCENT = (
+    (280, -84, 44),
+    (300, -66, 34.5),
+    (320, -55, 26.5),
+    (336, -45, 20),
+    (346, -34, 14.5),
+    (350, -29, 12.5),
+)
 
 
 def dome(t):
@@ -164,9 +173,7 @@ class Caves:
         self.span = np.where(d < 2.9 + 0.5 * WALL, level, 0)
         self.span_d = d
         la.add(np.where(d < 9, 4.2 + 0.6 * WALL - d, -99), level, 7, 4.2)
-        la.tunnel(
-            [(280, -84, 44), (300, -66, 38), (322, -58, 30), (342, -50, 21), (354, -36, 14.5)], 5.6, 8.5
-        )
+        la.tunnel(DESCENT, 5.6, 8.5)
         la.close()
         return la
 
@@ -198,6 +205,11 @@ class Caves:
             self.floor.append(np.where(ok, f, 999).astype(np.int16))
             self.ceil.append(np.where(ok, c, -1).astype(np.int16))
             self.open2.append(ok)
+        # the lava hall would take away the floor of the gallery that comes down to it: a ramp goes on
+        (low, high), both = self.floor, self.open2[0] & self.open2[1]
+        self.floor[1] = high = np.where(both, np.maximum(low, high), high)
+        self.ramp = np.where(both & (low < high) & (high < self.ceil[0]), high, 0)
+        self.ramp_d, _ = along(curve(DESCENT), U, V)
 
 
 if __name__ == "__main__":

@@ -537,18 +537,44 @@ reçoivent et affichent toujours la carte sur leur propre PC.
 Sur Minecraft 1.8.8, seul le terrain manquant est généré avant le départ. Les
 versions 1.11 à 1.13 n’ont pas cette préparation.
 
-Un ordre envoyé peut rester en attente. **Pause** nécessite une partie
-confirmée en cours, **Reprendre** une pause confirmée. Si les annonces du
-plugin sont visibles uniquement en jeu, la première confirmation et le jour
-peuvent attendre la prochaine écriture de `save.yml`, normalement toutes
-les cinq minutes. Actualiser relit les données disponibles. Un serveur
-arrêté ou en panne affiche le dernier état sauvegardé à titre historique.
+Le plugin confirme aussitôt le lancement, puis chaque ordre. **Pause**
+nécessite une partie en cours, **Reprendre** une partie en pause. Un
+lancement ou un arrêt tapé en jeu par un opérateur est suivi de la même façon.
+Le jour, lui, vient de la sauvegarde du plugin, écrite toutes les cinq
+minutes. Un serveur arrêté ou en panne affiche le dernier état sauvegardé
+à titre historique.
 
-**Arrêter la partie** laisse le serveur en marche. Pour **Rejouer sur la
-même carte**, arrêtez ensuite le serveur et confirmez son nom. La restauration
+**Arrêter la partie** laisse le serveur en marche. Avant de lancer la
+suivante, redémarrez-le : après une partie arrêtée, le plugin ne sauvegarde
+plus rien jusqu’au redémarrage. Le jour et les salles des coffres capturées
+resteraient inconnus, et un plantage ramènerait l’ancienne partie.
+
+Pour **Rejouer sur la même carte**, arrêtez le serveur et confirmez son nom. La restauration
 remplace le dossier complet, y compris les autres mondes. Une sauvegarde de
 sécurité est créée avant le remplacement. Attendez la fin de la restauration
-et vérifiez les équipes, les bases et les règles avant de relancer.
+et vérifiez les équipes, les bases et les règles avant de relancer. Si cette
+sauvegarde contient encore une partie plus ancienne, MineControl l’arrête au
+démarrage du serveur.
+
+### Lire le bilan
+
+**Bilan** montre les kills et les morts de chaque joueur pendant la partie,
+puis garde les scores des parties terminées. Il suffit d’arrêter la partie,
+depuis l’application ou en jeu.
+
+Le plugin ne désigne pas de gagnant. Choisissez l’équipe vous-même ; si toutes
+les autres salles des coffres ont été capturées, MineControl vous l’indique.
+**Annoncer dans le chat** donne ensuite le gagnant, le meilleur tueur et les
+kills par équipe à tous les joueurs.
+
+- Les scores viennent de la sauvegarde du plugin, complétée par les morts lues
+  dans la console. Une salle capturée n’apparaît qu’à la sauvegarde suivante,
+  cinq minutes au plus.
+- Une partie arrêtée avant la première mort et la première sauvegarde n’a pas
+  de bilan.
+- Si le serveur s’arrête pendant une partie, elle reprend au prochain
+  démarrage. Si elle était finie, cliquez sur **Garder ce bilan**.
+- L’export d’un serveur ne contient pas ses bilans.
 
 ## Créer un serveur de mini-jeux
 
@@ -817,6 +843,13 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
+
+Les joueurs lisent aussi le classement dans le jeu. Sur la place du hub, derrière
+l'arrivée, un panneau donne les dix premiers de la soirée, et les trois meilleurs
+sont sur un podium avec leur propre apparence. Au deuxième étage de la pagode, un
+autre panneau compte toutes les manches depuis la création du serveur. Les deux
+changent à la fin de chaque manche. « Nouvelle soirée » vide la place, jamais la
+pagode.
 
 Gardez MineControl ouvert pendant la soirée : il lit les résultats dans la
 console et ne compte pas les manches jouées sans lui.

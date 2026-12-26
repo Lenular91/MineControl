@@ -110,8 +110,10 @@ class Walk:
         first = np.concatenate([[0], np.cumsum(np.bincount(s, minlength=self.n))])
         return first, d[np.argsort(s, kind="stable")]
 
-    def reach(self, start, back=False):
-        """Steps from a node to every other one (or to it when going back); -1 when there is no way."""
+    def reach(self, start, back=False, within=None):
+        """Steps from a node to every other one (or to it when going back); -1 when there is no way.
+
+        ``within`` marks the nodes that may be used."""
         first, d = self.lists[back]
         steps = np.full(self.n, -1, np.int32)
         front = np.array([start])
@@ -124,7 +126,7 @@ class Walk:
                 count.sum()
             )
             new = np.unique(d[at])
-            new = new[steps[new] < 0]
+            new = new[(steps[new] < 0) & (within is None or within[new])]
             steps[new] = i
             front = new
         return steps
@@ -205,6 +207,41 @@ def blocked(a, states, ramps):
         shut = [place for free, place in steps.values() if not free]
         if shut:
             wrong.append(f"a spiral way is blocked at {len(shut)} steps, from {shut[0]}")
+    return wrong
+
+
+def detours(walk, trails, aside=6, above=5, few=3):
+    """The ways on foot that cannot be followed in both directions without leaving them.
+
+    One can always jump down a ledge. To climb it back there must be steps close to it. A lamp or a wall may
+    stand on the line of a way: ``few`` places in a row are not a fault."""
+    x, z, h = walk.key % N - HALF, walk.key // N % N - HALF, walk.key // (N * N) / 2
+    wrong = []
+    for name, places in trails:
+        p = np.array(places)
+        (x0, y0, z0), (x1, y1, z1) = p.min(0), p.max(0)
+        box = (x >= x0 - aside) & (x <= x1 + aside) & (z >= z0 - aside) & (z <= z1 + aside)
+        some = np.flatnonzero(box & (h >= y0 - above) & (h <= y1 + above))
+        near = np.zeros(len(some), bool)
+        for a, b, c in p:
+            near |= (
+                (np.abs(x[some] - a) <= aside)
+                & (np.abs(z[some] - c) <= aside)
+                & (np.abs(h[some] - b) <= above)
+            )
+        within = np.zeros(walk.n, bool)
+        within[some[near]] = True
+        start = walk.near(*places[0], 1, 1)
+        if not start:
+            wrong.append(f"{name} begins in the rock at {places[0]}")
+            continue
+        there, back = (walk.reach(start[0], way, within) >= 0 for way in (False, True))
+        row = []
+        for q in places:
+            row = [] if any(there[i] and back[i] for i in walk.near(*q, 1, 1)) else [*row, q]
+            if len(row) > few:
+                wrong.append(f"{name} is cut at {row[0]}: no way there and back")
+                break
     return wrong
 
 

@@ -52,6 +52,7 @@ from batir import when as build_when
 from bassin import bassin as build_bassin
 import bedwars
 import ciel
+import classement
 import duels
 import fenetres
 import hikabrain
@@ -134,10 +135,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 17  # raise it when the drawn map changes
+MAP = 18  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 21  # raise it with every change: MineControl then offers to update older servers
+REVISION = 22  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -815,7 +816,14 @@ V = verify(HUB, "minecraft:overworld")
 STEP = 1
 W(fn / "verif.mcfunction", "\n".join(V + [f"say VERIF {len(V)} blocs"]) + "\n")
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
-deco = ["kill @e[tag=mj_deco]", "kill @e[type=armor_stand]", "kill @e[type=item]", "clear @a lantern"]
+deco = [
+    # The console tells the death of whoever has a name
+    "execute as @e[type=mannequin,tag=mj_deco] run data remove entity @s CustomName",
+    "kill @e[tag=mj_deco]",
+    "kill @e[type=armor_stand]",
+    "kill @e[type=item]",
+    "clear @a lantern",
+]
 TXT = lambda x, y, z, size, text, tags="mj_deco": (
     f"summon text_display {x} {y} {z} "
     + "{Tags:["
@@ -977,18 +985,9 @@ for z, k in ((-1, "iron"), (2, "golden")):
             for p, n in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
         )
     )
-deco += [
-    TXT(
-        px - 3.5,
-        F0 + 2 * PITCH + 5.2,
-        pz + 6.8 - 0.0,
-        0.8,
-        [
-            {"text": SC("classements") + "\n", "color": "#ffd166", "bold": True},
-            {"text": SC("bientôt ici"), "color": "gray", "bold": False},
-        ],
-    ).replace("billboard:vertical", "billboard:fixed,Rotation:[180f,0f]")
-]
+deco += classement.signs(TXT, SC)
+for name, lines in classement.functions(NS).items():
+    W(fn / f"classement/{name}.mcfunction", "\n".join(lines) + "\n")
 # secrets: a place to step in, counted once per player
 SECRETS = {
     "sanctuaire": (px + 2, F0 + 4 * PITCH + 1, pz, "Le petit sanctuaire"),
@@ -1059,6 +1058,7 @@ for g in DUELS:  # shopkeepers, signs
 deco.append(
     "execute as @e[type=mannequin,tag=mj_pnj] store result score @s mj_yaw run data get entity @s Rotation[0]"
 )
+deco.append(f"function {NS}:classement/affiche")  # last: the boards and podiums, from what MineControl told
 W(fn / "deco.mcfunction", "\n".join(deco) + "\n")
 W(
     fn / "pnj/regarde.mcfunction",

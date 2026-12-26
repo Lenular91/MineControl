@@ -343,25 +343,33 @@ class Evening:
         self.sent: list[str] = []
         self.tracker = MinigamesTracker(GAMES)
         self.now = datetime(2026, 12, 22, 20, 0, tzinfo=UTC)
-        app.state.minigames_evening = MinigamesEvening(
+        self.service = app.state.minigames_evening = MinigamesEvening(
             self.database,
             app.state.layout,
             lambda _session: FakeLifecycle(self),  # type: ignore[arg-type, return-value]
             self.tracker,
             lambda _server_id: self.online,
             now=lambda: self.now,
+            run_later=lambda task: task(),
         )
 
-    def server(self, *, minigames: bool = True, functions: bool = True) -> str:
+    def server(
+        self,
+        *,
+        minigames: bool = True,
+        functions: bool = True,
+        boards: bool = False,
+        port: int = 25565,
+    ) -> str:
         with self.database.session() as session:
             server = Server(
-                name="Soirée",
+                name=f"Soirée {port}",
                 software=ServerSoftware.PAPER,
                 minecraft_version="26.1.2",
                 java_major=25,
                 memory_min_mb=1024,
                 memory_max_mb=2048,
-                port=25565,
+                port=port,
                 max_players=20,
                 gamemode=GameMode.ADVENTURE,
                 difficulty=Difficulty.PEACEFUL,
@@ -382,7 +390,20 @@ class Evening:
             (pack / "minecontrol.json").write_text(
                 json.dumps({"revision": revision}), encoding="utf-8"
             )
+        if boards:  # the lobby knows how to show a ranking
+            folder = pack / "data/minijeux/function/classement"
+            folder.mkdir(parents=True)
+            (folder / "maj.mcfunction").write_text("say\n", encoding="utf-8")
         return server_id
+
+    def shown(self) -> dict[str, list[tuple[int, str, str]]]:
+        """The rankings of the last command sent to the lobby."""
+        order, boards = self.sent[-1].split(" {", 1)
+        assert order == "function minijeux:classement/maj"
+        return {
+            board: [(row["rang"], row["nom"], row["points"]) for row in rows]
+            for board, rows in json.loads("{" + boards).items()
+        }
 
     def round(self, server_id: str, *names: str, game: str = "spleef") -> None:
         """``names`` in their order of arrival."""
@@ -507,6 +528,61 @@ def test_the_ranking_is_announced_in_the_chat(evening: Evening) -> None:
         [json.loads(command.split(" ", 2)[2]) for command in evening.sent], ensure_ascii=False
     )
     assert "Ana" in text and "3 points" in text and "Bob" in text
+
+
+def test_the_lobby_shows_the_ranking_of_the_evening_and_the_general_one(
+    evening: Evening,
+) -> None:
+    server_id = evening.server(boards=True)
+    evening.round(server_id, "Ana", "Bob", "Cyd", "Dan")
+    first = [(1, "Ana", "3 points"), (2, "Bob", "2 points"), (3, "Cyd", "1 point")]  # Dan has none
+    assert evening.shown() == {"soiree": first, "general": first}
+
+    evening.now = datetime(2026, 12, 29, 20, 0, tzinfo=UTC)
+    assert evening.post(server_id, "/evenings").status_code == 200
+    assert evening.shown() == {"soiree": [], "general": first}
+
+    evening.round(server_id, "Bob", "Ana")
+    assert evening.shown() == {
+        "soiree": [(1, "Bob", "3 points")],
+        "general": [(1, "Bob", "5 points"), (2, "Ana", "3 points"), (3, "Cyd", "1 point")],
+    }
+    assert len(evening.sent) == 3
+
+
+def test_a_board_of_the_lobby_has_ten_lines(evening: Evening) -> None:
+    server_id = evening.server(boards=True)
+    for number in range(12):
+        evening.round(server_id, f"Joueur_{number:02}", "Eve")
+    assert [name for _, name, _ in evening.shown()["general"]] == [
+        f"Joueur_{number:02}" for number in range(10)
+    ]
+
+
+def test_the_lobby_gets_its_ranking_back_at_each_start(evening: Evening) -> None:
+    server_id = evening.server(boards=True)
+    evening.status = ServerStatus.STOPPED
+    evening.round(server_id, "Ana", "Bob")  # the server stops right after the round
+    assert evening.post(server_id, "/evenings").status_code == 200
+    assert evening.sent == []
+
+    evening.status = ServerStatus.RUNNING
+    evening.service.on_ready(server_id)
+    assert evening.shown()["general"] == [(1, "Ana", "3 points")]
+
+
+def test_only_a_lobby_with_boards_is_told_the_ranking(evening: Evening) -> None:
+    older = evening.server()
+    evening.round(older, "Ana", "Bob")
+    evening.service.on_ready(older)
+    evening.service.on_ready(evening.server(minigames=False, boards=True, port=25566))
+    evening.service.on_ready("f" * 32)  # deleted meanwhile
+    assert evening.sent == []
+
+
+def test_every_start_of_a_server_is_told_to_the_lobby(client: TestClient) -> None:
+    state: Any = client.app.state  # type: ignore[attr-defined]
+    assert state.minigames_evening.on_ready in state.processes.ready_listeners
 
 
 def test_live_state(evening: Evening) -> None:

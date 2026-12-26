@@ -283,3 +283,24 @@ def test_fk_restore_restores_saved_format_and_teams(world: World) -> None:
         game = db.get(FkGame, sid)
         assert game and game.target_teams == 2 and game.expected_players == 6
         assert game.server.max_players == 7 and game.teams[0]["players"] == ["Alex"]
+
+
+def test_only_the_backup_made_before_the_game_rewinds_it(world: World) -> None:
+    sid = world.server()
+    service = _manager(world)
+    with service.database.session() as db:
+        db.add(FkGame(server_id=sid, combat=FkCombat.MODERN, expected_players=10, border_side=1300))
+        db.commit()
+    [before] = _backup(world, sid)["items"]
+    [other] = [b for b in _backup(world, sid)["items"] if b["id"] != before["id"]]
+    with service.database.session() as db:
+        game = db.get(FkGame, sid)
+        assert game
+        game.pregame_backup_id = before["id"]
+        db.commit()
+    for backup, rewound in ((before, True), (other, False)):
+        assert _restore(world, sid, backup["id"]).status_code == 202
+        assert _finished(world, sid)["phase"] == "done"
+        with service.database.session() as db:
+            game = db.get(FkGame, sid)
+            assert game and game.rewound is rewound

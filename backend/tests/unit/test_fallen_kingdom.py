@@ -43,6 +43,7 @@ class FakeLifecycle:
         if self.status(server_id).status is not ServerStatus.RUNNING:
             raise ConflictError("server_not_running", "Not running.")
         self.game.sent.append(command)
+        self.game.tracker.line(server_id, f"> {command}")
         reply = self.game.reply(command) if self.game.reply else None
         if reply is not None:
             self.game.tracker.line(server_id, reply)
@@ -376,7 +377,9 @@ def test_start_makes_pregame_backup_first(game: Game) -> None:
     game.service.set_teams(server_id, "Maitre", TEAMS)
     game.service.game(server_id, "start")
 
-    assert game.sent == ["<backup Avant la partie>", "forceload query", "fk game start"]
+    # The plugin says nothing of a start: it refuses the second one, which tells the game runs.
+    start = ["fk game start", "fk game start"]
+    assert game.sent == ["<backup Avant la partie>", "forceload query", *start]
     assert game.row(server_id).pregame_backup_id == game.backups.made[-1]
     view = game.service.view(server_id)
     assert view.has_pregame_backup is True

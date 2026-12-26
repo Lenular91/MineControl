@@ -251,7 +251,7 @@ def test_old_versions_start_as_before(game: Game) -> None:
         session.commit()
     assert game.service.preload_plan(sid).mode == "none"
     game.service.game(sid, "start")
-    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+    assert game.sent == ["<backup Avant la partie>", "fk game start", "fk game start"]
     with pytest.raises(ConflictError):
         game.service.generate_bases(sid)
 
@@ -394,7 +394,7 @@ def test_old_version_with_saved_terrain_starts_at_once(game: Game) -> None:
         (region / f"{name}.mca").write_bytes(b"\x00\x00\x02\x01" * 1024)
     game.sent.clear()
     game.service.game(sid, "start")
-    assert game.sent == ["<backup Avant la partie>", "fk game start"]
+    assert game.sent == ["<backup Avant la partie>", "fk game start", "fk game start"]
 
 
 def test_old_version_recalls_a_lost_marker(game: Game) -> None:

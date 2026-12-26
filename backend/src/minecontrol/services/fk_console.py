@@ -4,13 +4,19 @@ The plugin's announcements during a game (countdown, days, PvP, eliminations)
 go to connected players only, never to the console. Two sources remain:
 
 - its save file, plugins/FallenKingdom/save.yml, read only: the phase and the
-  day, written every 5 minutes and when the server stops;
+  day, written every 5 minutes and when the server stops. Once a game was
+  stopped, only the server's stop writes it: the plugin cancelled its timer;
 - the console, right away: the answers to pause and resume (theirs go to the
   console too, whoever sent them), the plugin's errors to MineControl's
-  commands, and the start and stop MineControl sends itself.
+  commands, and the start and stop MineControl sends itself. A start says
+  nothing, but the refusal of a second one tells that the game runs.
 
 Only observations change the phase. Outgoing commands are tracked separately.
 A version forwarding a prefixed day announcement can update the day sooner.
+
+The plugin also prints every death, which completes the counters of its last
+save (ADR 0068). A start or a stop typed by someone else is told by
+``on_order``: whether the plugin obeyed remains to be asked.
 
 The tracker also tells when a server is ready (Minecraft's « Done (…)! »
 line), so rules saved while the server was stopped can be sent then.
@@ -20,8 +26,9 @@ import queue
 import re
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
@@ -116,6 +123,27 @@ _CHEST_REMOVED = re.compile(
     r"|The hookable chest (.{1,32}) has been removed)\.$"
 )
 
+# A death, told by the plugin with the game's own English message.
+_DEATH = re.compile(
+    _LINE + r"\[Fk\] ([A-Za-z0-9_]{1,16}) "
+    r"((?:blew|burned|didn't|died|discovered|drowned|experienced|fell|froze|hit|left|starved"
+    r"|suffocated|tried|walked|was|went|withered)(?: .+)?)$"
+)
+_KILLER = re.compile(
+    r"\b(?:by|escape|fighting|hurt|as|because of|due to|from) "
+    r"([A-Za-z0-9_]{1,16})(?= (?:using|wielding|with)\b|$)"
+)
+_ORDER = r"(?:fallenkingdom:)?fk game (start|stop)\s*$"
+_ORDER_TYPED = re.compile(
+    _LINE + r"([A-Za-z0-9_]{1,16}) issued server command: /" + _ORDER, re.IGNORECASE | re.ASCII
+)
+_ORDER_SENT = re.compile(r"^> " + _ORDER, re.IGNORECASE)
+# The plugin wants a stop twice within ten seconds from a player, once from the console.
+_STOP_WINDOW = timedelta(seconds=10)
+_MAX_FALLS = 4096
+# The countdown lasts 31 seconds, then every player is teleported.
+COUNTDOWN = timedelta(seconds=40)
+
 _DAY = re.compile(
     r"(?:\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): )?"
     r"\[(?:Fk|FallenKingdom)\] Jour ([1-9]\d{0,5})[.!]?",
@@ -140,7 +168,14 @@ _LINES = {
     "La partie reprend.": FkPhase.STARTED,
     "La partie n'est pas en pause.": FkPhase.STARTED,
     "La partie n'a pas encore commencé.": FkPhase.WAITING,
-    "La partie est déjà commencée.": FkPhase.STARTED,
+    "La partie est déjà commencée.": FkPhase.STARTING,  # or later: see _record
+}
+# Its two answers to fk_commands.game_question, in both languages.
+_GAME_TOLD = {
+    "La partie est déjà commencée, vous ne pouvez utiliser que show ou help.": "running",
+    "The game has already started, you only can use show or help.": "running",
+    "L'espace doit être un nombre entier compris entre 1 et 10 inclus.": "none",
+    "The offset must be an integer between 1 and 10.": "none",
 }
 _SAVED_STATES = {
     "BEFORE_STARTING": FkPhase.WAITING,
@@ -148,9 +183,11 @@ _SAVED_STATES = {
     "STARTED": FkPhase.STARTED,
     "PAUSE": FkPhase.PAUSED,
 }
-_PLAYING = (FkPhase.STARTED, FkPhase.PAUSED)
-# How long a sent action may lock the controls without an answer. A stop is only
-# confirmed by the plugin's next save, which can come a minute later.
+PLAYING = (FkPhase.STARTED, FkPhase.PAUSED)
+UNDERWAY = (FkPhase.STARTING, *PLAYING)
+# How long a sent action may lock the controls without an answer. The second of
+# the two stops is answered « La partie n'a pas encore commencé. »; without that
+# line, another stop tells.
 _PATIENCE = {
     "pause": timedelta(seconds=10),
     "resume": timedelta(seconds=10),
@@ -175,6 +212,16 @@ class FkLive:
     day_source: Literal["console", "save"] | None = None
     pending: GameAction | None = None
     last_phase: FkPhase | None = None  # offline history, never a live phase
+    autosave: bool = True  # False once a game was stopped since the server started
+
+
+@dataclass(frozen=True)
+class FkFall:
+    """A death heard in the console; ``killer`` may be a mob's name."""
+
+    victim: str
+    killer: str | None
+    at: datetime
 
 
 @dataclass(frozen=True)
@@ -185,7 +232,9 @@ class _Event:
     day_at: datetime | None = None
 
 
-def load_save(directory: Path) -> FkSaved | None:
+def save_text(directory: Path) -> tuple[str, datetime] | None:
+    """The plugin's save and when it was written; None when it cannot be read,
+    or while it is being written."""
     try:
         path = locate(directory, FK_SAVE)
         stat = path.stat()
@@ -195,23 +244,18 @@ def load_save(directory: Path) -> FkSaved | None:
             data = stream.read(MAX_SAVE + 1)
         if len(data) > MAX_SAVE or path.stat().st_mtime_ns != stat.st_mtime_ns:
             return None
-        return read_save(data.decode("utf-8-sig"), datetime.fromtimestamp(stat.st_mtime, UTC))
-    except (OSError, UnicodeError, RuleViolationError, RecursionError, ValueError):
+        return data.decode("utf-8-sig"), datetime.fromtimestamp(stat.st_mtime, UTC)
+    except (OSError, UnicodeError, RuleViolationError, ValueError):
         return None
 
 
-def _save_text(directory: Path) -> str | None:
+def load_save(directory: Path) -> FkSaved | None:
+    found = save_text(directory)
+    if found is None:
+        return None
     try:
-        path = locate(directory, FK_SAVE)
-        stat = path.stat()
-        if stat.st_size > MAX_SAVE:
-            return None
-        with path.open("rb") as stream:
-            data = stream.read(MAX_SAVE + 1)
-        if len(data) > MAX_SAVE:
-            return None
-        return data.decode("utf-8-sig")
-    except (OSError, UnicodeError, RuleViolationError, ValueError):
+        return read_save(*found)
+    except (RecursionError, ValueError):
         return None
 
 
@@ -329,11 +373,11 @@ def read_rules(text: str) -> dict[str, PluginRule]:
 
 def load_rules(directory: Path) -> dict[str, PluginRule] | None:
     """The plugin's saved rules; None when there is no readable save."""
-    text = _save_text(directory)
-    if text is None:
+    found = save_text(directory)
+    if found is None:
         return None
     try:
-        return read_rules(text)
+        return read_rules(found[0])
     except RecursionError:
         return None
 
@@ -344,6 +388,10 @@ def read_save(text: str, at: datetime) -> FkSaved | None:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
         return None
+    return saved_game(data, at)
+
+
+def saved_game(data: object, at: datetime) -> FkSaved | None:
     game = data.get("Game") if isinstance(data, dict) else None
     if not isinstance(game, dict):
         return None
@@ -359,6 +407,11 @@ def clean(line: str) -> str:
     text = _CODES.sub("", _ANSI.sub("", line)).strip()
     match = _MESSAGE.match(text)
     return match.group("text").strip() if match else text
+
+
+def game_told(line: str) -> str | None:
+    """« running » or « none »: the plugin's answer to fk_commands.game_question."""
+    return _GAME_TOLD.get(clean(line))
 
 
 def _now() -> datetime:
@@ -383,6 +436,12 @@ class FkTracker:
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
+        self._falls: dict[str, deque[FkFall]] = {}
+        self._launched: dict[str, datetime] = {}
+        self._over: dict[str, datetime] = {}
+        self._unsaved: set[str] = set()
+        self._stops: dict[str, tuple[str, datetime]] = {}
+        self.on_order: Callable[[str, datetime], None] | None = None
 
     def begin(self, server_id: str) -> None:
         with self._lock:
@@ -390,11 +449,57 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs[server_id] = object()
+            self._forget_game(server_id)
             self._samples.pop(server_id, None)
             self._removed.pop(server_id, None)
             self._typed.pop(server_id, None)
             self._creating.pop(server_id, None)
             self._added.pop(server_id, None)
+
+    def _forget_game(self, server_id: str) -> None:
+        self._falls.pop(server_id, None)
+        self._launched.pop(server_id, None)
+        self._over.pop(server_id, None)
+        self._unsaved.discard(server_id)
+        self._stops.pop(server_id, None)
+
+    def falls(self, server_id: str) -> list[FkFall]:
+        """The deaths heard during this run, in order."""
+        with self._lock:
+            return list(self._falls.get(server_id, ()))
+
+    def over(self, server_id: str) -> datetime | None:
+        """When the plugin last said that no game runs: older saves tell a finished one."""
+        with self._lock:
+            return self._over.get(server_id)
+
+    def launched(self, server_id: str) -> datetime | None:
+        """When the running game was launched, if that was heard during this run."""
+        with self._lock:
+            return self._launched.get(server_id)
+
+    def launch(self, server_id: str, at: datetime) -> None:
+        """A game runs since then: its countdown first."""
+        with self._lock:
+            if server_id in self._runs:
+                self._launch(server_id, at)
+
+    def _launch(self, server_id: str, at: datetime) -> None:
+        self._pending.pop(server_id, None)
+        self._launched[server_id] = at
+        self._events[server_id] = _Event(FkPhase.STARTING, at)
+
+    def stopped(self, server_id: str) -> None:
+        """The game that ran is over, and the plugin's own saves with it."""
+        with self._lock:
+            if server_id in self._runs:
+                self._stopped(server_id, self._clock())
+
+    def _stopped(self, server_id: str, now: datetime) -> None:
+        self._unsaved.add(server_id)
+        self._launched.pop(server_id, None)
+        self._over[server_id] = now
+        self._events[server_id] = _Event(FkPhase.WAITING, now)
 
     def sample(self, sid: str, names: list[str]) -> tuple[Sample, bool]:
         """Share a short observation across clients, independently of chest reads."""
@@ -483,6 +588,8 @@ class FkTracker:
             with self._lock:
                 if self._waiters.get(server_id) is waiter:
                     del self._waiters[server_id]
+            if (told := _LINES.get(clean(text))) is not None:
+                self._record(server_id, told)
             waiter[1].put(reply)
             return
         self._follow_up(server_id, _CODES.sub("", _ANSI.sub("", text)).strip())
@@ -512,6 +619,10 @@ class FkTracker:
                             object(),
                         )
                 return
+        if self._ordered(server_id, text):
+            if self.on_order is not None:
+                self.on_order(server_id, self._clock())
+            return
         if _READY.match(clean(text)):
             callback = self.on_ready
             if callback is not None:
@@ -523,6 +634,35 @@ class FkTracker:
             self._record(server_id, FkPhase.STARTED, int(match.group(1)))
         elif (phase := _LINES.get(clean(text))) is not None:
             self._record(server_id, phase)
+        elif death := _DEATH.fullmatch(message):
+            killer = _KILLER.search(death[2])
+            with self._lock:
+                if server_id in self._runs:
+                    falls = self._falls.setdefault(server_id, deque(maxlen=_MAX_FALLS))
+                    falls.append(FkFall(death[1], killer[1] if killer else None, self._clock()))
+
+    def _ordered(self, server_id: str, text: str) -> bool:
+        """A start or a complete stop of the game, typed by a player or in the console
+        tab: MineControl waits for the answers to its own."""
+        if "fk game st" not in text.casefold():
+            return False
+        with self._lock:
+            if server_id not in self._runs:
+                return False
+            if sent := _ORDER_SENT.match(text):
+                pending = self._pending.get(server_id)
+                return pending is None or pending[0] != sent[1].casefold()
+            typed = _ORDER_TYPED.fullmatch(_ANSI.sub("", text).strip())
+            if typed is None:
+                return False
+            if typed[2].casefold() == "start":
+                return True
+            now = self._clock()
+            first = self._stops.pop(server_id, None)
+            if first and first[0] == typed[1] and now - first[1] <= _STOP_WINDOW:
+                return True
+            self._stops[server_id] = (typed[1], now)
+            return False
 
     def sent(self, server_id: str, action: GameAction) -> None:
         with self._lock:
@@ -538,6 +678,7 @@ class FkTracker:
             self._events.pop(server_id, None)
             self._pending.pop(server_id, None)
             self._runs.pop(server_id, None)
+            self._forget_game(server_id)
             self._samples.pop(server_id, None)
             self._removed.pop(server_id, None)
             self._typed.pop(server_id, None)
@@ -547,6 +688,9 @@ class FkTracker:
     def state(self, server_id: str, saved: FkSaved | None) -> FkLive:
         with self._lock:
             event = self._events.get(server_id)
+            over = self._over.get(server_id)
+            if saved is not None and over is not None and saved.at <= over:
+                saved = None  # it tells about a game that is over
             waiting = self._pending.get(server_id)
             if waiting is not None:
                 action, at = waiting
@@ -557,23 +701,40 @@ class FkTracker:
                 ):
                     self._pending.pop(server_id, None)
                     waiting = None
+            autosave = server_id not in self._unsaved
         pending = waiting[0] if waiting else None
-        phase = saved.phase if saved else FkPhase.UNKNOWN
-        if event and (saved is None or event.at >= saved.at):
-            phase = event.phase
-        if phase in _PLAYING:
+        phase, since = (saved.phase, saved.at) if saved else (FkPhase.UNKNOWN, None)
+        if event and (since is None or event.at >= since):
+            phase, since = event.phase, event.at
+        if phase is FkPhase.STARTING and since and self._clock() - since >= COUNTDOWN:
+            phase = FkPhase.STARTED
+        live = FkLive(phase, pending=pending, autosave=autosave)
+        if phase in PLAYING:
             if event and event.day_at and (saved is None or event.day_at >= saved.at):
-                return FkLive(phase, event.day, event.day_at, "console", pending)
-            if saved and saved.phase in _PLAYING and saved.day:
-                return FkLive(phase, saved.day, saved.at, "save", pending)
-        return FkLive(phase, pending=pending)
+                return replace(live, day=event.day, read_at=event.day_at, day_source="console")
+            if saved and saved.phase in PLAYING and saved.day:
+                return replace(live, day=saved.day, read_at=saved.at, day_source="save")
+        return live
 
     def _record(self, server_id: str, phase: FkPhase, day: int | None = None) -> None:
         with self._lock:
             now = self._clock()
-            self._pending.pop(server_id, None)
+            action, sent_at = self._pending.pop(server_id, (None, now))
             previous = self._events.get(server_id)
+            known = previous.phase if previous else FkPhase.UNKNOWN
+            if phase is FkPhase.STARTING:  # a start was refused: a game runs already
+                if action == "start":
+                    self._launch(server_id, sent_at)  # MineControl always sends it twice
+                    return
+                if known in UNDERWAY:
+                    return
+                phase = FkPhase.STARTED
+            if phase is FkPhase.WAITING:
+                if action == "stop" or known in UNDERWAY:
+                    self._stopped(server_id, now)
+                    return
+                self._over[server_id] = now
             at = now if day else None
-            if day is None and phase in _PLAYING and previous and previous.phase in _PLAYING:
+            if day is None and phase in PLAYING and previous and known in PLAYING:
                 day, at = previous.day, previous.day_at
             self._events[server_id] = _Event(phase, now, day, at)

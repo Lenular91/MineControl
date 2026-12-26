@@ -45,11 +45,16 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
   après 70 secondes, et le nombre montait encore : ils s'envolent hors de la zone comptée (4 blocs). L'unique
   spawner compte à 16 blocs, s'arrête à 3 et en sort 2 par 2 : 3 blazes mesurés en 1.8.8, 4 en 26.1.2.
 - **Un enclos par camp**, avec un spawner à vaches et un à poules, hors de la base mais tout près.
+- **Pas de monstres à l'ombre des arbres en plein jour.** Les érables, les glycines et les ginkgos ont une
+  couronne en laine, qui arrête la lumière : des monstres pouvaient apparaître dessous à midi, à près de
+  12 000 endroits. Quelques colonnes de ces couronnes sont en verre de la même couleur, et la pagode et le
+  château ont plus de lanternes. Il reste moins de 500 endroits isolés, contre des troncs.
 - **48 emplacements de coffres**, chacun avec un coffre vide et un point d'où on le vise. L'application y
   téléporte le maître du jeu et propose un nom accepté par le plugin.
 - **La fabrication refuse une carte défectueuse** : coffre que l'on ne peut pas atteindre à pied depuis
-  un camp ou dont on ne peut pas revenir, sable ou eau qui tomberait, plante sans sol, bois près de la lave,
-  arrivée sous un toit, escalier ou rampe en colimaçon bouché par un dessin posé après lui.
+  un camp ou dont on ne peut pas revenir, chemin ou galerie de mine que l'on ne peut pas suivre dans les
+  deux sens, sable ou eau qui tomberait, plante sans sol, bois près de la lave, arrivée sous un toit,
+  escalier ou rampe en colimaçon bouché par un dessin posé après lui.
 
 ## Conséquences
 

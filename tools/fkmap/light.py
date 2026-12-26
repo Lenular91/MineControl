@@ -1,7 +1,7 @@
 """The light of the finished map. Minecraft 1.8 needs it in the files; it is also used to check the caves."""
 
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
 
@@ -109,3 +109,9 @@ def whole(a, states, old=True):
             block[:, z : z + TILE, x : x + TILE] = b
             sky[:, z : z + TILE, x : x + TILE] = k
     return block, sky
+
+
+def both(a, pairs):
+    """The light of recent versions, then of Minecraft 1.8, worked out at the same time."""
+    with ThreadPoolExecutor(2) as pool:
+        return list(pool.map(lambda old: whole(a, [pair[old] for pair in pairs], old), (False, True)))

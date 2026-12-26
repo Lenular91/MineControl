@@ -16,8 +16,9 @@ import numpy as np
 from biomes import KINDS, biomes
 from caves import Caves
 from centre import Centre
-from check import blocked, inspect, shape
+from check import Walk, blocked, detours, inspect, shape
 from cover import Cover
+from daylight import let_in
 from farms import Farms
 from gardens import Gardens
 from glades import Glades
@@ -60,9 +61,15 @@ def draw():
     removed, adrift = tidy(scene)
     print(removed, "blocks of litter removed,", settle(scene), "blocks of sand held up")
     print(plant(scene), "plants on the wrong ground,", melt(scene), "heaps of snow too near a lamp")
+    adrift += let_in(scene)
     links(scene)
     print(trim(scene), "heaps of snow made thinner,", cover(scene), "blocks of grass under something solid")
-    return scene, land, adrift + blocked(scene.a, [new for new, _ in scene.p.pairs], scene.ramps)
+    states = [new for new, _ in scene.p.pairs]
+    return (
+        scene,
+        land,
+        adrift + blocked(scene.a, states, scene.ramps) + detours(Walk(scene.a, states), scene.trails),
+    )
 
 
 def underworld(folder, quick):
