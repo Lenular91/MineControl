@@ -111,6 +111,10 @@ sources (`FkTracker`) :
   aux commandes de MineControl, et le lancement ou l'arrêt envoyés par
   MineControl.
 
+[L'ADR 0068](0068-bilan-fallen-kingdom.md) complète ces deux points : après
+l'arrêt d'une partie, le plugin n'écrit plus son fichier avant l'arrêt du
+serveur, et un lancement est désormais confirmé aussitôt.
+
 La phase 39 remplace la déduction initiale après une minute. Un ordre
 envoyé reste distinct d’un état observé. La gestion des confirmations
 et les contrôles sont précisés dans [ADR 0047](0047-fallen-kingdom.md).

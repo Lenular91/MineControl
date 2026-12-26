@@ -6,18 +6,20 @@ import {
   useFkGame,
   useFkPrepare,
   useFkReplay,
+  useFkReports,
   type FkGameAction,
   type FkView,
   type ServerItem,
 } from "@/api/queries";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ErrorState } from "@/components/states/ErrorState";
+import { Notice } from "@/components/states/Notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmByName } from "@/features/servers/ConfirmByName";
 import { FkPreloadNote, FkPreloadProgress } from "@/features/servers/fk/FkPreload";
-import { TIMELINE, gameUnderway, liveText } from "@/features/servers/fk/fkLabels";
+import { REPORTS_SECTION, TIMELINE, gameUnderway, liveText } from "@/features/servers/fk/fkLabels";
 import { FK_COMBAT_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +41,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
   const game = useFkGame(server.id);
   const replay = useFkReplay(server.id);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const scores = useFkReports(server, dialog === "stop").data;
   const running = server.status === "running";
   const live = view.live;
   const notStarted = !gameUnderway(live) && !live.pending;
@@ -65,9 +68,11 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
     : { index: 5, text: "Vérifiez vos règles, cliquez sur « Préparer » puis parcourez les bases en jeu." };
 
   const act = (action: FkGameAction) => {
+    const report = action === "stop" && Boolean(scores?.current);
     game.mutate(action, {
       onSuccess: () => {
         setDialog(null);
+        if (report) navigate(REPORTS_SECTION);
       },
     });
   };
@@ -95,6 +100,15 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
 
+        {running && notStarted && !view.launching && !live.autosave && (
+          <Notice tone="warning">
+            <p className="font-medium">Redémarrez le serveur avant la prochaine partie.</p>
+            <p className="text-muted-foreground">
+              Depuis l’arrêt de la dernière, le plugin ne sauvegarde plus : le jour et les salles capturées resteraient
+              inconnus, et un plantage ramènerait l’ancienne partie.
+            </p>
+          </Notice>
+        )}
         {notStarted && !view.launching && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
             <div className="min-w-0 flex-1 basis-52">
@@ -232,6 +246,7 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
           {prepare.data?.some((step) => !step.ok)
             ? "Certaines étapes de préparation ont échoué. Vérifiez-les avant de continuer. "
             : !prepare.data && "Si vous ne l’avez pas encore fait, utilisez « Préparer » avant de lancer. "}
+          {!live.autosave && "Le plugin ne sauvegarde plus depuis l’arrêt de la dernière partie : redémarrez d’abord le serveur si vous le pouvez. "}
           Vérifiez dans le jeu que les équipes et les bases sont en place. {count !== view.expected_players && `Vous avez réparti ${String(count)} joueurs sur ${String(view.expected_players)} prévus. `}
           Vérifiez dans le chat que le plugin a accepté les équipes et les bases. MineControl fait d'abord une sauvegarde « Avant la partie », pour pouvoir rejouer sur la même carte, charge
           les alentours des bases, puis lance le compte à rebours.
@@ -250,7 +265,10 @@ export function FkGameCard({ server, view, dirty, blocked, section, rulesDirty, 
             act("stop");
           }}
         >
-          La partie se termine pour tout le monde. Le serveur, lui, reste en marche.
+          La partie se termine pour tout le monde. Le serveur, lui, reste en marche.{" "}
+          {scores && (scores.current
+            ? "Ses scores seront gardés dans Bilan."
+            : "Aucun score pour l’instant : elle n’aura pas de bilan.")}
         </ConfirmDialog>
       )}
       {dialog === "replay" && (
@@ -293,5 +311,10 @@ function liveHint(live: FkView["live"], running: boolean): string {
   if (live.day_source === "console") return `Jour annoncé dans la console le ${when}.`;
   if (live.read_at) return `Jour enregistré par le plugin le ${when}. La sauvegarde peut avoir cinq minutes de retard.`;
   if (live.phase === "unknown") return "Aucun état confirmé. Vérifiez le jeu avant de lancer une partie.";
+  if (live.phase === "started" || live.phase === "paused") {
+    return live.autosave
+      ? "Le jour s’affichera à la première sauvegarde du plugin, cinq minutes au plus après le lancement."
+      : "Jour inconnu : le plugin ne sauvegarde plus depuis l’arrêt de la partie précédente.";
+  }
   return "";
 }

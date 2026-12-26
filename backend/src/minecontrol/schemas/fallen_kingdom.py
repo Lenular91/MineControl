@@ -147,6 +147,10 @@ class FkLiveView(BaseModel):
     pending: fk.GameAction | None
     last_phase: FkPhase | None
     day_source: Literal["console", "save"] | None
+    autosave: bool = Field(
+        description="False once a game was stopped since the server started: the plugin "
+        "then saves nothing until the server stops"
+    )
 
     @classmethod
     def build(cls, live: FkLive) -> "FkLiveView":
@@ -157,6 +161,7 @@ class FkLiveView(BaseModel):
             day_source=live.day_source,
             pending=live.pending,
             last_phase=live.last_phase,
+            autosave=live.autosave,
         )
 
 

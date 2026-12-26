@@ -27,25 +27,24 @@ MIN_BASE_RADIUS = 4  # the plugin refuses smaller bases
 MAX_BASE_RADIUS = 200
 DEFAULT_BASE_RADIUS = 15
 
-# The plugin's colour names (fkpi/util/Color.java).
-COLORS = frozenset(
-    {
-        "bleu",
-        "cyan",
-        "aqua",
-        "rouge",
-        "lime",
-        "vert",
-        "violet",
-        "magenta",
-        "rose",
-        "orange",
-        "jaune",
-        "blanc",
-        "noir",
-        "gris",
-    }
-)
+# The plugin's colour names, and what they look like in game (fkpi/util/Color.java).
+COLOR_CODES = {
+    "bleu": "#5555ff",
+    "cyan": "#00aaaa",
+    "aqua": "#55ffff",
+    "rouge": "#ff5555",
+    "lime": "#55ff55",
+    "vert": "#00aa00",
+    "violet": "#aa00aa",
+    "magenta": "#a7375f",
+    "rose": "#ff55ff",
+    "orange": "#ffaa00",
+    "jaune": "#ffff55",
+    "blanc": "#ffffff",
+    "noir": "#000000",
+    "gris": "#aaaaaa",
+}
+COLORS = frozenset(COLOR_CODES)
 
 _EYES = 1.62  # height of the eyes of a player
 DEFAULT_TEAMS: list[tuple[str, str]] = [
@@ -476,6 +475,12 @@ def tool_link(player: str, tool: Tool, value: str) -> str:
 
 def game(action: GameAction) -> str:
     return f"fk game {action}"
+
+
+def game_question() -> str:
+    """Does a game run? Refused either way, so without any effect: the plugin only takes
+    a margin of 1 to 10 blocks, and none at all once a game runs. It says which."""
+    return "fk team chestsRoom offset 99"
 
 
 def lang_fr() -> str:

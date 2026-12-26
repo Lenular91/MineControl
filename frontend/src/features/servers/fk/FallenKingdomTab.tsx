@@ -1,4 +1,4 @@
-import { Map, Shield, Flag, Gamepad2, Gift, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { Map, Shield, Flag, Gamepad2, Gift, RefreshCw, SlidersHorizontal, Trophy, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { useServerBackups } from "@/api/queries/backups";
 import { isActive } from "@/features/servers/backups/backupLabels";
@@ -9,8 +9,9 @@ import { FkDirector } from "./FkDirector";
 import { FkChests } from "./FkChests";
 import { FkCatalog } from "./FkCatalog";
 import { FkMaps } from "./FkMaps";
+import { FkReports } from "./FkReports";
 import { FkTools } from "./FkTools";
-import { gameUnderway } from "./fkLabels";
+import { REPORTS_SECTION, gameUnderway } from "./fkLabels";
 
 import { useFallenKingdom, useFkTerrain, useFkTeams, type FkTeam, type FkView, type ServerItem } from "@/api/queries";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -63,7 +64,7 @@ export function FallenKingdomTab({ server }: { server: ServerItem }) {
 
 const sections = [
   ["Carte", Map, 1], ["Équipes", Shield, 0], ["Bases", Flag, 5], ["Joueurs", Users, 6],
-  ["Règles", SlidersHorizontal, 2], ["En jeu", Gamepad2, 3], ["Événements", Gift, 4],
+  ["Règles", SlidersHorizontal, 2], ["En jeu", Gamepad2, 3], ["Événements", Gift, 4], ["Bilan", Trophy, REPORTS_SECTION],
 ] as const;
 
 /** The teams as the answer gives them, every field filled in. */
@@ -100,10 +101,10 @@ function FkPanels({ server, view, stale, refresh, fetching }: Panels) {
       <Setup navigate={navigate} key={saved} server={server} view={view} section={section} locked={locked} rulesDirty={rulesDirty}
         navigation={
           <div ref={menu} className="flex scroll-mt-4 items-center gap-2">
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border bg-card p-1 @min-[30rem]/fk:grid-cols-4 @min-[49rem]/fk:grid-cols-7" role="group" aria-label="Organisation de la partie">
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border bg-card p-1 @min-[30rem]/fk:grid-cols-4 @min-[56rem]/fk:grid-cols-8" role="group" aria-label="Organisation de la partie">
               {sections.map(([label, Icon, i]) => (
                 <Button key={label} type="button" size="sm" variant={section === i ? "secondary" : "ghost"}
-                  aria-pressed={section === i} className="h-auto min-h-9 gap-1 px-1 text-xs whitespace-normal aria-pressed:bg-primary/15 aria-pressed:text-primary @min-[57rem]/fk:text-sm"
+                  aria-pressed={section === i} className="h-auto min-h-9 gap-1 px-1 text-xs whitespace-normal aria-pressed:bg-primary/15 aria-pressed:text-primary @min-[64rem]/fk:text-sm"
                   onClick={() => { navigate(i); }}>
                   <Icon aria-hidden className="hidden @min-[22rem]/fk:block" />{label}{i===2 && rulesDirty ? " *" : ""}
                 </Button>
@@ -186,6 +187,9 @@ function Setup({ server, view, section, navigation, navigate, locked, rulesDirty
       <fieldset hidden={section !== 3} disabled={locked} className="min-w-0">
         <FkTools server={server} view={view} dirty={dirty} underway={underway} />
       </fieldset>
+      {section === REPORTS_SECTION && <fieldset disabled={locked} className="min-w-0">
+        <FkReports server={server} view={view} />
+      </fieldset>}
     </>
   );
 }

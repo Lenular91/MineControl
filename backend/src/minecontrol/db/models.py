@@ -10,6 +10,7 @@ services.
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -219,6 +220,9 @@ class Server(Base):
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     fk_game: Mapped["FkGame | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
+    fk_reports: Mapped[list["FkReport"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
     stat_snapshots: Mapped[list["PlayerStatSnapshot"]] = relationship(
@@ -486,11 +490,37 @@ class FkGame(Base):
     pregame_backup_id: Mapped[str | None] = mapped_column(
         ForeignKey("backups.id", ondelete="SET NULL")
     )
+    # The folder was put back as it was before a game, and not started since. A game
+    # in the plugin's save is then an older one, which the plugin would resume.
+    rewound: Mapped[bool] = mapped_column(Boolean, default=False)
     # World folder -> chunk areas kept loaded around the bases, until released.
     preloaded: Mapped[dict[str, list[list[int]]]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     server: Mapped[Server] = relationship(back_populates="fk_game")
+
+
+class FkReport(Base):
+    """The scores of a finished Fallen Kingdom game (ADR 0068).
+
+    ``teams``: ``[{"name", "color", "captured", "players": [{"name", "kills", "deaths"}]}]``.
+    ``saved_at`` is what they start from, the plugin's save or else the launch: one
+    of each, one game. Without a save, ``captured`` is null: nothing told it.
+    ``winner`` is one of the teams, named by the game master.
+    """
+
+    __tablename__ = "fk_reports"
+    __table_args__ = (UniqueConstraint("server_id", "saved_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    saved_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    day: Mapped[int | None] = mapped_column(Integer)
+    winner: Mapped[str | None] = mapped_column(String(32))
+    teams: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+
+    server: Mapped[Server] = relationship(back_populates="fk_reports")
 
 
 class MinigameRound(Base):
