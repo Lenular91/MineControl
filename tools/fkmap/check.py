@@ -192,6 +192,22 @@ def cellars(a, states, walk, ok):
     return wrong
 
 
+def blocked(a, states, ramps):
+    """The spiral ways that something drawn later has filled: each of their steps needs one free column."""
+    solid = np.array([any(shape(x)) for x in states])
+    wrong = []
+    for ramp in ramps:
+        steps = {}
+        for x, z, step, e in ramp:
+            y = math.ceil(e)
+            free = not solid[a[y : y + 2, z + HALF, x + HALF]].any()
+            steps[step] = steps.get(step, (False, 0))[0] or free, (x, y, z)
+        shut = [place for free, place in steps.values() if not free]
+        if shut:
+            wrong.append(f"a spiral way is blocked at {len(shut)} steps, from {shut[0]}")
+    return wrong
+
+
 def camps():
     return [cell(k, BASE, 0) for k in range(5)]
 

@@ -16,7 +16,7 @@ import numpy as np
 from biomes import KINDS, biomes
 from caves import Caves
 from centre import Centre
-from check import inspect, shape
+from check import blocked, inspect, shape
 from cover import Cover
 from farms import Farms
 from gardens import Gardens
@@ -52,7 +52,7 @@ PARTS = (
 
 
 def draw():
-    """The whole map: its blocks, the relief it was drawn on, and what floats in the air."""
+    """The whole map: its blocks, the relief it was drawn on, what floats in the air and the blocked ways."""
     scene, land = Scene(), Land()
     ground = Ground(scene, land, Caves(land))
     for name, part in PARTS:  # each part finds the earlier ones in the ground
@@ -62,7 +62,7 @@ def draw():
     print(plant(scene), "plants on the wrong ground,", melt(scene), "heaps of snow too near a lamp")
     links(scene)
     print(trim(scene), "heaps of snow made thinner,", cover(scene), "blocks of grass under something solid")
-    return scene, land, adrift
+    return scene, land, adrift + blocked(scene.a, [new for new, _ in scene.p.pairs], scene.ramps)
 
 
 def underworld(folder, quick):
