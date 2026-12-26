@@ -368,6 +368,7 @@ def winding(s, cx, cz, inner, outer, high, low, start, turns, deck, under, way=1
                 e = high - (high - low) * min(1, max(0, first / total))
                 cells.append((round(cx) + dx, round(cz) + dz, r, first, round(e * 2) / 2))
                 first += 2 * math.pi
+    s.ramps.append([(x, z, round(t * 7), e) for x, z, r, t, e in cells if inner + 1 <= r <= outer - 0.5])
     for x, z, _, _, e in cells:
         y = math.floor(e)
         for k in range(1 if e > y else 0, head):

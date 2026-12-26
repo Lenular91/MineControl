@@ -93,12 +93,14 @@ class Centre:
         self.g, self.s, self.p, self.w = ground, ground.s, ground.p, ground.ways
         self.top = ground.top
         self.island()
+        self.w.roots()  # the earth of the island has just filled the top of the stair
         self.trunk()
         self.canopy()
         self.portals()
         self.bridges()
         for k in range(5):
             self.grotto(k)
+        self.glow()
 
     # ------------------------------------------------------------------------------- the island
     def island(self):
@@ -431,6 +433,38 @@ class Centre:
                 "Portail de l'End",
                 "",
             )
+
+    # ------------------------------------------------------------------------------ lights
+    def glow(self):
+        """The crown keeps the sun away: garlands on the trunk, and lanterns all over the two terraces."""
+        s, top = self.s, self.top
+        lamp = ("ochre_froglight", "glowstone")
+        for k in range(10):  # garlands that climb along the bark
+            for n, y in enumerate(range(FLOOR + 4 + 2 * (k % 2), CROWN - 8, 4)):
+                a = k * TURN / 2 + 0.09 * n
+                edge = self.girth(y, a) + 1.5
+                for t in np.arange(edge, edge - 4, -0.3):
+                    x, z = round(t * math.cos(a)), round(t * math.sin(a))
+                    if s.name(x, y, z).split("[")[0] in ROOT:
+                        s.put(x, y, z, *lamp)
+                        break
+        spots = [(x, z) for x in range(-44, 45) for z in range(-44, 45) if 11 < math.hypot(x, z) < 44]
+        done = []
+        for x, z in sorted(spots, key=lambda c: hsh(*c, 441)):
+            j, i = z + HALF, x + HALF
+            if self.way[j - 1 : j + 2, i - 1 : i + 2].any() or any(
+                abs(x - a) + abs(z - b) < (6 if math.hypot(x, z) < 23 else 9) for a, b in done
+            ):
+                continue
+            y = int(top[j, i])
+            if y <= LAKE or s.free(x, y, z) or not all(s.free(x, y + h, z) for h in range(1, 7)):
+                continue
+            if hsh(x, z, 442) < 0.35:
+                stone_lantern(s, x, y, z)
+            else:
+                s.put(x, y + 1, z, *fence("dark_oak"))
+                s.put(x, y + 2, z, *GLOW)
+            done.append((x, z))
 
     # ------------------------------------------------------------------------------ bridges
     def bridges(self):

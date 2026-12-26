@@ -49,7 +49,7 @@ fallait une carte à nous, dans l'esprit japonais du reste de l'application.
   téléporte le maître du jeu et propose un nom accepté par le plugin.
 - **La fabrication refuse une carte défectueuse** : coffre que l'on ne peut pas atteindre à pied depuis
   un camp ou dont on ne peut pas revenir, sable ou eau qui tomberait, plante sans sol, bois près de la lave,
-  arrivée sous un toit.
+  arrivée sous un toit, escalier ou rampe en colimaçon bouché par un dessin posé après lui.
 
 ## Conséquences
 

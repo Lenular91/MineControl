@@ -407,5 +407,6 @@
   - [x] Retours de jeu : camps de 31 blocs de côté, grottes sur plusieurs étages, minerais accessibles à pied, portail du Nether redessiné (branche `feat/grottes-fk-hanami`)
   - [x] Nether fermé avec temples à blazes et jardins de verrues, enclos à vaches et poules près des camps (branche `feat/nether-fk-hanami`)
   - [x] Grottes plus larges, présentes sous les camps, avec plus de minerais (branche `feat/fk-grottes-plus-grandes`)
+  - [x] Escalier du portail de l'End rouvert, pied du grand arbre éclairé (branche `feat/fk-arbre-eclaire`)
   - [ ] Valider l'équilibre et la durée d'une partie avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

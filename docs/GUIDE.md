@@ -286,8 +286,9 @@ Elle existe pour Minecraft 1.8.8 et pour Minecraft 1.20 ou plus récent.
 - La bordure (1 000 blocs) et les bases sont déjà réglées. Il reste à les
   poser en jeu avec **Parcourir les bases**, comme sur toute carte.
 - Chaque jardin a son gouffre et sa mine, avec des rampes, des escaliers et
-  des puits pour descendre et remonter. Les portails du Nether et de l’End
-  sont sous le grand arbre, au centre.
+  des puits pour descendre et remonter. Le portail du Nether
+  est dans le tronc du grand arbre, au centre. Celui de l’End est tout en
+  bas : prenez l’escalier en colimaçon qui part de la même salle.
 - Les grottes ont plusieurs étages. On en ressort toujours à pied ou par une
   cascade, sans poser de bloc. Les diamants sont dans les plus profondes, et
   chaque jardin montre autant de minerais que les autres.
