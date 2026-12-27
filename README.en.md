@@ -63,6 +63,7 @@ The app itself is in French.
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, play on the five-camp Hanami map or import your own, place bases on an interactive plan, customize the rules and scoreboard, follow the game, keep its report (kills, deaths, winning team) and replay on the same map. |
 | **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, fifteen games sorted by category and scores kept by MineControl. |
+| **Discord** | In the channel you choose: a message that tells whether the server is open, and the results of the evening. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
 | **Play with friends** | Enable the whitelist before opening an Internet port via UPnP. Public access without a whitelist requires explicit consent. |

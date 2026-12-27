@@ -29,6 +29,8 @@ from minecontrol.services.console import ConsoleHub
 from minecontrol.services.crash_restarts import CrashRestarter
 from minecontrol.services.daily_restarts import DailyRestarts
 from minecontrol.services.datapack_changes import DatapackChanges
+from minecontrol.services.discord import DiscordClient
+from minecontrol.services.discord_posts import DiscordPosts
 from minecontrol.services.events import EventService
 from minecontrol.services.fabric import FabricCatalog
 from minecontrol.services.fallen_kingdom import FallenKingdom
@@ -300,6 +302,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
     )
     app.state.autostart.start()
+    # The server's state and the evening's results on Discord (ADR 0075).
+    app.state.discord = DiscordPosts(
+        database,
+        DiscordClient(http_client),
+        lambda session: Lifecycle(
+            ServerService(session, system_memory_mb=memory_mb),
+            app.state.processes,
+            app.state.orphans,
+            backups=app.state.backups,
+        ),
+        console_players.names,
+        app.state.minigames_evening.playing,
+    )
+    app.state.discord.start()
     app.state.pregen.start()
     fk_service = app.state.fallen_kingdom
     fk_service.start_events()
@@ -321,6 +337,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.friends.shutdown)  # closes the box's ports
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
         await run_in_threadpool(app.state.processes.shutdown)
+        await run_in_threadpool(app.state.discord.shutdown)  # says they are closed
         app.state.stat_history.shutdown()
         await run_in_threadpool(app.state.stat_history.snapshot_all)  # the runs just ended
         app.state.orphans.shutdown()  # left as they are, found again next time

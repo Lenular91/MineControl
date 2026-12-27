@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Discord: a server can write in one of your channels, through a webhook link you paste in its new « Discord » card.
+  One message shows whether it is open, how many players are there and which games are on, edited in place without
+  any notification. On a minigames server, the evening's ranking is posted once everybody has left for five minutes,
+  or when you start a new evening. Off by default; the link is never shown again nor logged, and nothing on Discord
+  can act on a server. See [ADR 0075](docs/adr/0075-discord-webhook.md).
 - Minigames: Hanako, a horror game where everybody is on the same side, fifteen games in all. Locked at night in an old
   Japanese school, you look for talismans with a lamp that runs out, while the ghost of a schoolgirl listens to who runs.
   Hide in the lockers, free the friends she locked in the cellar, never lose sight of the dolls of the old wing, then run

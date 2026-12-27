@@ -8,6 +8,7 @@ from minecontrol.api.v1 import (
     console,
     datapacks,
     diagnostics,
+    discord,
     fallen_kingdom,
     files,
     fk_reports,
@@ -61,6 +62,7 @@ router.include_router(plugins.router)
 router.include_router(mods.router)
 router.include_router(backups.router)
 router.include_router(friends.router)
+router.include_router(discord.router)
 router.include_router(stats.router)
 router.include_router(datapacks.router)
 router.include_router(pregen.router)

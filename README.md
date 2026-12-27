@@ -63,6 +63,7 @@ ports.
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez la partie, gardez son bilan (kills, morts, équipe gagnante) et rejouez sur la même carte. |
 | **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quinze jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Discord** | Dans le salon de votre choix : un message qui dit si le serveur est ouvert, et les résultats de la soirée. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |

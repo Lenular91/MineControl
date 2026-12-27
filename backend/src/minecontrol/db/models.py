@@ -219,6 +219,9 @@ class Server(Base):
     minigame_rounds: Mapped[list["MinigameRound"]] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
+    discord_webhook: Mapped["DiscordWebhook | None"] = relationship(
+        back_populates="server", cascade="all, delete-orphan", passive_deletes=True
+    )
     modpack: Mapped["ServerModpack | None"] = relationship(
         back_populates="server", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -542,6 +545,34 @@ class MinigameRound(Base):
     results: Mapped[list[dict[str, str | int]]] = mapped_column(JSON)
 
     server: Mapped[Server] = relationship(back_populates="minigame_rounds")
+
+
+class DiscordWebhook(Base):
+    """The Discord channel a server writes in (ADR 0075); no row: none.
+
+    ``token`` is a secret: whoever has it can write in that channel.
+    """
+
+    __tablename__ = "discord_webhooks"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    webhook_id: Mapped[str] = mapped_column(String(20))
+    token: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(80))  # its name on Discord
+    post_state: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    post_results: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    state_message_id: Mapped[str | None] = mapped_column(String(20))
+    # The last evening published: its message, and its first round.
+    results_message_id: Mapped[str | None] = mapped_column(String(20))
+    results_first_round: Mapped[int | None] = mapped_column(Integer)
+    # Rounds up to this one are published, or older than the option.
+    results_last_round: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # The server's ``evening_started_at`` those rounds were read with.
+    evening_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    server: Mapped[Server] = relationship(back_populates="discord_webhook")
 
 
 class ServerModpack(Base):
