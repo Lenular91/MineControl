@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from minecontrol.api.deps import get_server_installer
 from minecontrol.api.v1.files import ManagerDep
 from minecontrol.api.v1.servers import ServerId
 from minecontrol.schemas.errors import ErrorResponse
@@ -16,6 +17,7 @@ from minecontrol.schemas.minigames import (
 )
 from minecontrol.services.minigames import minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
+from minecontrol.services.server_installs import ServerInstaller
 
 router = APIRouter(tags=["minigames"])
 
@@ -108,13 +110,19 @@ def start_evening(server_id: ServerId, service: EveningDep) -> EveningResponse:
 @router.post(
     "/servers/{server_id}/minigames/update",
     summary="Install this version's minigames files, on a stopped server",
-    responses=_responses(
-        "server_running, install_running, backup_running, server_files_in_use, "
-        "minigames_plugin_missing"
-    ),
+    responses={
+        **_responses(
+            "server_running, install_running, backup_running, server_files_in_use, "
+            "minigames_plugin_missing"
+        ),
+        503: {"model": ErrorResponse, "description": "minigames_plugin_unavailable"},
+    },
 )
 def update_server_minigames(
-    server_id: ServerId, service: EveningDep, files: ManagerDep
+    server_id: ServerId,
+    service: EveningDep,
+    files: ManagerDep,
+    installer: Annotated[ServerInstaller, Depends(get_server_installer)],
 ) -> EveningResponse:
-    service.update(server_id, files)
+    service.update(server_id, files, installer.add_minigames_plugins)
     return EveningResponse.build(service.view(server_id))

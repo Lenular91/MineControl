@@ -76,3 +76,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0068](0068-bilan-fallen-kingdom.md) | Bilan d'une partie de Fallen Kingdom : kills, morts, salles capturées et équipe gagnante | Implémentée sur la branche `feat/classement-et-bilan` |
 | [0069](0069-choix-de-la-carte.md) | Plusieurs cartes pour le Dropper, le Jump et Hide and Seek, choisies au portail, avec un record par carte | Implémentée sur la branche `feat/cartes-mini-jeux` |
 | [0070](0070-cartes-en-structures.md) | Cartes des mini-jeux livrées en structures : moitié moins de mémoire occupée | Implémentée sur la branche `feat/cartes-mini-jeux` |
+| [0071](0071-groupes-et-liste-des-joueurs.md) | Groupes de joueurs avec `/party`, et une liste des joueurs lisible dans tous les jeux | Implémentée sur la branche `feat/groupes-et-tab` |

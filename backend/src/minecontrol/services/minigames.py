@@ -1,7 +1,7 @@
 """Minigames servers: a ready-made lobby and its games (ADR 0053).
 
 A minigames server is a Paper server of one tested Minecraft version, with
-four plugins from Modrinth at tested versions, and MineControl's own files:
+five plugins from Modrinth at tested versions, and MineControl's own files:
 a data pack that draws the lobby and the arenas at the first start, and the
 plugins' settings. Those files and the list of games come from
 ``assets/minigames.zip``, built by ``tools/minigames/build.py``.
@@ -14,6 +14,7 @@ import json
 import shutil
 import threading
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -138,22 +139,8 @@ def install_minigames(
     if (directory / DATAPACK).exists():
         return None
     bundle = minigames_bundle()
-    result = PerformanceResult()
+    result = install_plugins(catalog, client, directory, bundle.plugins, cancel=cancel)
     try:
-        result = install_addons(
-            catalog,
-            client,
-            directory,
-            ServerSoftware.PAPER,
-            bundle.minecraft_version,
-            bundle.plugins,
-            cancel=cancel,
-        )
-        if result.missing or result.failed:
-            names = ", ".join([*result.missing, *result.failed])
-            raise UnavailableError(
-                "minigames_plugin_unavailable", f"{names} could not be installed."
-            )
         jars = {
             item.project_id: directory / "plugins" / item.file_name for item in result.installed
         }
@@ -161,10 +148,39 @@ def install_minigames(
         update_properties(directory, bundle.properties)
         _write_files(directory)
     except BaseException:
-        for item in result.installed:
-            (directory / "plugins" / item.file_name).unlink(missing_ok=True)
+        remove_plugins(directory, result)
         raise
     return result
+
+
+def install_plugins(
+    catalog: PluginCatalog,
+    client: httpx2.Client,
+    directory: Path,
+    plugins: Sequence[PerformanceMod],
+    *,
+    cancel: threading.Event | None = None,
+) -> PerformanceResult:
+    """These plugins of the games, at their tested versions: all of them, or none."""
+    result = install_addons(
+        catalog,
+        client,
+        directory,
+        ServerSoftware.PAPER,
+        minigames_bundle().minecraft_version,
+        plugins,
+        cancel=cancel,
+    )
+    if result.missing or result.failed:
+        remove_plugins(directory, result)
+        names = ", ".join([*result.missing, *result.failed])
+        raise UnavailableError("minigames_plugin_unavailable", f"{names} could not be installed.")
+    return result
+
+
+def remove_plugins(directory: Path, result: PerformanceResult) -> None:
+    for item in result.installed:
+        (directory / "plugins" / item.file_name).unlink(missing_ok=True)
 
 
 def _write_settings(directory: Path, bundle: MinigamesBundle, jars: dict[str, Path]) -> None:

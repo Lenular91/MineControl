@@ -11,7 +11,7 @@ pagoda. The game knows neither, so it is told both at each start and after each 
 import json
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -37,6 +37,7 @@ from minecontrol.services.minigames import (
     current_datapack,
     installed_revision,
     minigames_bundle,
+    remove_plugins,
     update_minigames,
 )
 from minecontrol.services.minigames_tracker import (
@@ -45,6 +46,7 @@ from minecontrol.services.minigames_tracker import (
     MinigamesTracker,
     RoundResult,
 )
+from minecontrol.services.performance_mods import PerformanceMod, PerformanceResult, addon_rows
 from minecontrol.services.servers import ServerService
 
 logger = logging.getLogger(__name__)
@@ -277,8 +279,16 @@ class MinigamesEvening:
 
     # ------------------------------------------------------------------ update
 
-    def update(self, server_id: str, files: FileManager) -> None:
-        """The minigames' files of this MineControl version, on a stopped server."""
+    def update(
+        self,
+        server_id: str,
+        files: FileManager,
+        install: Callable[[Path, Sequence[PerformanceMod]], PerformanceResult],
+    ) -> None:
+        """The minigames' files of this MineControl version, on a stopped server.
+
+        A plugin the server was never given is installed first; it goes away again
+        if the rest cannot be put in place."""
         with self.database.session() as session:
             jars = {
                 plugin.project_id: plugin.file_name
@@ -287,8 +297,16 @@ class MinigamesEvening:
         with files.guard(server_id, "plugins") as (server, directory):
             if files.lifecycle.status(server_id).status is not ServerStatus.STOPPED:
                 raise ConflictError("server_running", "Stop the server first.")
-            update_minigames(directory, jars)
+            new = [p for p in minigames_bundle().plugins if p.project_id not in jars]
+            added = install(directory, new) if new else PerformanceResult()
+            jars |= {item.project_id: item.file_name for item in added.installed}
+            try:
+                update_minigames(directory, jars)
+            except BaseException:
+                remove_plugins(directory, added)
+                raise
             session = files.servers.session
+            session.add_all(addon_rows(server_id, added))
             EventService(session).record(
                 EventLevel.INFO, "minigames.updated", "Mini-jeux mis à jour", server
             )

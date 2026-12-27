@@ -630,6 +630,27 @@ droit regarde, et **Au hasard** choisit une carte libre. Quand un joueur attend 
 carte, le chat propose de le rejoindre. En soirée, tout le monde va sur la même carte,
 tirée au sort.
 
+### Jouer en groupe
+
+Tapez `/party`, ou faites un clic droit avec l'objet « Jouer en groupe » dans le hub :
+le chat montre votre groupe et les joueurs à inviter d'un clic. L'invité a 60 secondes
+pour accepter. Il n'y a pas besoin d'être opérateur, ni d'ouvrir MineControl.
+
+Quand le chef entre dans un jeu, les membres présents au hub le suivent, dans la même
+salle. Aux jeux de PvP, ils sont dans la même équipe si elle est assez grande. Un membre
+encore dans une autre partie reçoit un lien pour les rejoindre.
+
+| Commande | Effet |
+|---|---|
+| `/party Pseudo` | inviter un joueur |
+| `/party quitter` | sortir du groupe |
+| `/party exclure Pseudo` | sortir quelqu'un du groupe (chef) |
+| `/party chef Pseudo` | donner sa place de chef |
+| `/party dissoudre` | défaire le groupe (chef) |
+
+`/groupe` et `/p` font la même chose. Un joueur déconnecté garde sa place cinq minutes.
+Si le chef est absent plus de 30 secondes, un autre membre le remplace.
+
 ### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
 
 Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
@@ -873,7 +894,8 @@ Si l'onglet propose une **mise à jour des mini-jeux**, arrêtez le serveur puis
 cliquez sur « Mettre à jour ». Le monde et les scores sont gardés. Si la carte a
 changé, le hub et les arènes sont redessinés au démarrage suivant. Les réglages
 des plugins de mini-jeux reviennent à ceux de MineControl ; les anciens fichiers
-restent dans le dossier `minigames-previous` du serveur.
+restent dans le dossier `minigames-previous` du serveur. Si la mise à jour demande un
+nouveau plugin, MineControl le télécharge : il faut alors une connexion Internet.
 
 ## Icône et message d'accueil
 

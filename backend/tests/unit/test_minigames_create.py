@@ -1,10 +1,11 @@
-"""Creating a minigames server: Paper, four pinned plugins, their settings and
+"""Creating a minigames server: Paper, five pinned plugins, their settings and
 the data pack that draws the lobby (ADR 0053)."""
 
 import gzip
 import io
 import json
 import re
+import shutil
 import struct
 import zipfile
 from collections.abc import Iterator
@@ -31,8 +32,10 @@ from test_server_import import _import, _package
 from test_worlds import LEVEL
 
 from minecontrol.api.deps import get_lifecycle
+from minecontrol.db.models import InstalledPlugin
 from minecontrol.services import minigames, minigames_evening
 from minecontrol.services.downloads import rename_with_retry
+from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
@@ -64,7 +67,7 @@ def _shipped(bundle: MinigamesBundle, project_id: str) -> dict[str, str]:
 
 @pytest.fixture
 def games(created: Modrinth, monkeypatch: pytest.MonkeyPatch) -> Modrinth:
-    """The four plugins on Modrinth, each with a newer version than the tested one."""
+    """The five plugins on Modrinth, each with a newer version than the tested one."""
     bundle = replace(minigames_bundle(), minecraft_version="26.3")  # the catalogue fake's
     monkeypatch.setattr(minigames, "minigames_bundle", lambda: bundle)
     for plugin in bundle.plugins:
@@ -104,7 +107,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "hikabrain": 2,
         "towers": 2,
     }
-    assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu"]
+    assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
 
 def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) -> None:
@@ -158,7 +161,7 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
 
     hub = yaml.safe_load((folder / "plugins/Akropolis/config.yml").read_text("utf-8"))
     assert hub["join_settings"]["clear_inventory"] is True
-    assert list(hub["custom_join_items"]["items"]) == ["boussole"]
+    assert list(hub["custom_join_items"]["items"]) == ["boussole", "groupe"]
     assert hub["kept"] == "by the plugin"
     assert (folder / "plugins/BattleArena/arenas").is_dir()
     assert (folder / "plugins/ArenaSpleef/arenas/tnt_run.yml").is_file()
@@ -1278,6 +1281,67 @@ def test_the_update_needs_the_plugins(client: TestClient, setup: Setup, games: M
         "minigames_plugin_missing",
     )
     assert (folder / DATAPACK / "old.txt").exists()
+
+
+def _before_the_player_list(client: TestClient, setup: Setup) -> tuple[str, Path]:
+    """A server made when the bundle had one plugin less."""
+    server_id, folder = _older(client, setup)
+    shutil.rmtree(folder / "plugins/TAB")
+    app: Any = client.app
+    with app.state.database.session() as session:
+        row = (
+            session.query(InstalledPlugin).filter_by(server_id=server_id, project_name="TAB").one()
+        )
+        (folder / "plugins" / row.file_name).unlink()
+        session.delete(row)
+        session.commit()
+    return server_id, folder
+
+
+def test_the_update_adds_a_plugin_the_server_never_had(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _before_the_player_list(client, setup)
+
+    response = _update(client, server_id)
+
+    assert response.status_code == 200, response.text
+    assert (folder / "plugins/TAB/config.yml").is_file()
+    plugins = client.get(f"/api/v1/servers/{server_id}/plugins").json()["items"]
+    pinned = {plugin.version_id for plugin in minigames_bundle().plugins}
+    assert {item["origin"]["version_id"] for item in plugins} == pinned
+
+
+def test_an_update_without_the_new_plugin_changes_nothing(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _before_the_player_list(client, setup)
+    plugin = next(p for p in minigames_bundle().plugins if p.name == "TAB")
+    games.documents[f"/v2/project/{plugin.project_id}/version"] = []
+
+    response = _update(client, server_id)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        503,
+        "minigames_plugin_unavailable",
+    )
+    assert (folder / DATAPACK / "old.txt").exists()
+    assert len(list((folder / "plugins").glob("*.jar"))) == len(minigames_bundle().plugins) - 1
+
+
+def test_a_failed_update_does_not_keep_the_new_plugin(
+    client: TestClient, setup: Setup, games: Modrinth, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server_id, folder = _before_the_player_list(client, setup)
+
+    def fail(*_: Any) -> None:
+        raise ConflictError("server_files_in_use", "In use.")
+
+    monkeypatch.setattr(minigames_evening, "update_minigames", fail)
+    assert _update(client, server_id).status_code == 409
+    assert len(list((folder / "plugins").glob("*.jar"))) == len(minigames_bundle().plugins) - 1
+    plugins = client.get(f"/api/v1/servers/{server_id}/plugins").json()["items"]
+    assert len(plugins) == len(minigames_bundle().plugins) - 1
 
 
 def test_the_update_needs_a_stopped_server(

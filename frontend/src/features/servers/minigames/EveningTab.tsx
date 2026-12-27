@@ -83,6 +83,7 @@ function UpdateCard({ server }: { server: ServerItem }) {
         >
           Les réglages des plugins de mini-jeux reviennent à ceux de MineControl. Si vous les avez modifiés à la main,
           les anciens fichiers restent dans le dossier « minigames-previous » du serveur, jusqu’à la mise à jour suivante.
+          Un nouveau plugin peut être téléchargé : il faut une connexion Internet.
         </ConfirmDialog>
       )}
     </section>

@@ -421,4 +421,10 @@
   - [x] Cartes livrées en structures : mémoire occupée divisée par deux, dessin deux fois plus rapide
   - [x] Cartes finies par des robots sur un vrai serveur, monde comparé au dessin bloc par bloc
   - [ ] Valider la difficulté et l'ambiance avec de vrais joueurs
+- [ ] **Phase 61 - Groupes et liste des joueurs** (branche `feat/groupes-et-tab`) ([ADR 0071](adr/0071-groupes-et-liste-des-joueurs.md))
+  - [x] `/party` : inviter, suivre le chef dans les jeux, même salle et même équipe quand c'est possible
+  - [x] Liste des joueurs avec sa bannière au hub et dans tous les jeux, sans se mêler aux bandeaux du haut
+  - [x] « Mettre à jour » installe le plugin qui manque aux serveurs déjà créés
+  - [x] Essais avec cinq robots sur un vrai serveur
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

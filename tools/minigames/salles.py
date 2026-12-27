@@ -49,6 +49,8 @@ def rooms(base, halls, kit, *, number, teams):
                 f" @a[tag=mj_{i},tag=!mj_pv_regarde,scores={{mj_lieu={where}}}]",
                 f"execute store result score #a mj_n if entity @a[tag=!mj_{i},scores={{mj_va={where}}}]",
                 f"scoreboard players operation #{i}_ici mj_n += #a mj_n",
+                f"scoreboard players operation #{i}_reste mj_n = #{i}_cap mj_n",
+                f"scoreboard players operation #{i}_reste mj_n -= #{i}_ici mj_n",
             )
         ],
     )
@@ -87,6 +89,9 @@ def rooms(base, halls, kit, *, number, teams):
             f"execute unless entity @s[{kit.nowhere}] run return run "
             + say("@s", grey("Quitte d'abord ta partie : "), {"text": "/hub", "color": "white"}),
             call("compte"),
+            "scoreboard players set #besoin mj_n 1",
+            f"execute if entity @s[tag=mj_gr_chef] run function {NS}:groupe/combien",
+            f"execute if score #besoin mj_n matches {size * teams + 1}.. run scoreboard players set #besoin mj_n {size * teams}",
             # back from a lost connection: the game that still counts on them
             *[
                 f"execute if score @s mj_pv_no = #{g['id']}_no mj_n if score #{g['id']}_p mj_n matches 2"
@@ -94,15 +99,22 @@ def rooms(base, halls, kit, *, number, teams):
                 f" if score #{g['id']}_ici mj_n matches 1.. if score @s mj_pv_eq matches 1..4 run return run {call('va_' + g['id'])}"
                 for g in halls
             ],
-            # those who wait for the same thing
+            # those who wait for the same thing, where the whole group has a place
             *[
                 f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
+                f" if score #{g['id']}_reste mj_n >= #besoin mj_n"
                 f" if function {NS}:{g['id']}/ouvert run return run {call('va_' + g['id'])}"
                 for g in halls
             ],
             *[
                 f"execute if score #{g['id']}_ici mj_n matches 0 if score #{g['id']}_p mj_n matches 0"
                 f" run return run {call(f'ouvre_{g["id"]}_{size}')}"
+                for g in halls
+            ],
+            # no room for all of the group together: better split than out
+            *[
+                f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
+                f" if function {NS}:{g['id']}/ouvert run return run {call('va_' + g['id'])}"
                 for g in halls
             ],
             say("@s", grey("Toutes les salles sont prises. Attends une fin de partie, ou regarde-en une.")),
@@ -132,6 +144,50 @@ def rooms(base, halls, kit, *, number, teams):
                     },
                 ),
                 call(f"va_{g['id']}"),
+            )
+    # ------------------------------------------------------------------ a group (groupes.py)
+    for g in halls:
+        i, where = g["id"], kit.where(g)
+        F(
+            f"suit_{i}",  # as a member: the room of the leader, else another one of the same size
+            call("compte"),
+            f"execute if function {NS}:{i}/ouvert run return run {call(f'va_{i}')}",
+            *[
+                f"execute if score #{i}_mode mj_n matches {size} run return run {call(f'joue_{size}')}"
+                for size in sizes
+            ],
+        )
+        # as the leader, the members tagged mj_gr_moi: who has not chosen a team goes with the others
+        friends = f"tag=mj_gr_moi,tag=mj_pv_salle,scores={{mj_lieu={where}}}"
+        others = lambda t: f"@a[tag=!mj_gr_moi,tag=mj_pv_salle,scores={{mj_lieu={where},mj_eq={t}}}]"
+        room = lambda t: [
+            f"execute store result score #c mj_n if entity {others(t)}",
+            "scoreboard players operation #c mj_n += #n mj_n",
+        ]
+        F(
+            f"ensemble_{i}",
+            f"execute store result score #n mj_n if entity @a[{friends}]",
+            "execute unless score #n mj_n matches 2.. run return 0",
+            f"execute if score #n mj_n > #{i}_mode mj_n run return 0",
+            *[
+                line
+                for how in ("if score @s mj_eq matches {} ", "")  # the leader's team first
+                for t in range(1, teams + 1)
+                for line in (
+                    *room(t),
+                    f"execute {how.format(t)}if score #c mj_n <= #{i}_mode mj_n"
+                    f" run return run {call(f'ensemble_{i}_{t}')}",
+                )
+            ],
+        )
+        for t in range(1, teams + 1):
+            F(
+                f"ensemble_{i}_{t}",
+                f"scoreboard players set @a[{friends[:-1]},mj_eq=0}}] mj_eq_v {t}",
+                say(
+                    f"@a[{friends}]",
+                    grey("Ton groupe joue dans la même équipe. La laine permet d'en changer."),
+                ),
             )
     F(
         "regarde",  # the room with the most players among those that play
