@@ -180,7 +180,9 @@ EMBERS = HAUNTED | {  # the forge of the oni
     "audio/ambient_sounds": {"loop": "minecraft:ambient.basalt_deltas.loop"},
     FALLING: air("white_ash", 0.01),
 }
-SCHOOL = HAUNTED | {  # Hanako: beyond a few steps there is nothing, whatever the brightness of the screen
+# Hanako: beyond a few steps there is nothing, whatever the brightness of the screen. The windows at the end of
+# the corridors show what stands on the horizon: the sun stays under the ground, the moon too high for them.
+SCHOOL = HAUNTED | {
     "visual/sky_color": "#000000",
     "visual/fog_color": "#020104",
     "visual/fog_start_distance": 1.5,
@@ -190,6 +192,8 @@ SCHOOL = HAUNTED | {  # Hanako: beyond a few steps there is nothing, whatever th
     "visual/ambient_light_color": "#030304",
     "visual/sky_light_color": "#7a86b8",
     "visual/sky_light_factor": 0.1,
+    "visual/sun_angle": 180.0,
+    "visual/moon_angle": 30.0,
     "audio/ambient_sounds": {
         "loop": "minecraft:ambient.soul_sand_valley.loop",
         "additions": {"sound": "minecraft:ambient.cave", "tick_chance": 0.0012},

@@ -133,10 +133,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 20  # raise it when the drawn map changes
+MAP = 21  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 28  # raise it with every change: MineControl then offers to update older servers
+REVISION = 29  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -420,6 +420,14 @@ nodes = {
     for n in ("join", "join.map", "leave", "spectate")
 }
 nodes["minijeux.jamais"] = {"description": "Never granted: lets a menu act without opening", "default": False}
+# Akropolis lets operators break, place and use the blocks of the lobby: in creative mode, a click broke
+# the map. Paper reads this file before the plugins and keeps the first definition of a permission, so
+# this group replaces the one of Akropolis.
+nodes["akropolis.block.*"] = {
+    "description": "The lobby stays as it is, for operators too",
+    "default": True,
+    "children": {f"akropolis.block.{n}": False for n in ("break", "place", "interact")},
+}
 W(S / "permissions.yml", D(nodes))
 
 # ---------------------------------------------------------------- data pack: menus and map
@@ -2349,6 +2357,8 @@ c["scoreboard"]["enabled"] = False  # the pills replace it
 c["tablist"]["enabled"] = False  # it takes its own away in the arenas: TAB shows it everywhere
 c["world_settings"]["disable_mob_spawning"] = False  # the game rule already stops mobs; characters need it
 c["double_jump"].update(cooldown=1, launch_power=1.1)
+# The plugin refuses the double jump to whoever may use /fly, so to every operator: let them fly in the lobby
+c["fly"]["force_on_join"] = True
 c["join_leave_messages"].update(
     join_message="<dark_gray>[<green>+<dark_gray>] <white><player>",
     quit_message="<dark_gray>[<red>-<dark_gray>] <white><player>",
