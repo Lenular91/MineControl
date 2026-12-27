@@ -1,5 +1,6 @@
 """Hanako, the frightening game of the minigames server (ADR 0074)."""
 
+import itertools
 import json
 import re
 import zipfile
@@ -56,6 +57,93 @@ def test_from_every_place_she_reaches_every_other_one() -> None:
                 )
                 crossed += 1
                 assert crossed < 16, (start, goal)
+
+
+def _breathe(steps: str) -> tuple[list[int], list[int]]:
+    """Plays « r »uns and « . » rests, one every four ticks: when one pants, and the breath left."""
+    score, slowed, heard, left = {"breath": 120, "new": 0}, False, list[int](), list[int]()
+
+    def one(command: str) -> bool:
+        nonlocal slowed
+        if command.startswith("playsound entity.player.breath"):
+            heard.append(len(left))
+        elif " modifier add " in command:
+            done, slowed = not slowed, True
+            return done
+        elif " modifier remove " in command:
+            slowed = False
+        elif step := re.fullmatch(
+            r"scoreboard players (add|remove|set) @s mj_hn_souffle (-?\d+)", command
+        ):
+            value = int(step[2])
+            score["breath"] = {
+                "add": score["breath"] + value,
+                "remove": score["breath"] - value,
+                "set": value,
+            }[step[1]]
+        else:
+            raise AssertionError(command)
+        return True
+
+    def run(name: str) -> None:
+        for line in _function(name).splitlines():
+            command, kept = line, True
+            while command.startswith("execute ") and kept:
+                command = command.removeprefix("execute ")
+                if test := re.match(r"if predicate minijeux:hn_(court|bouge) ", command):
+                    kept = running
+                elif test := re.match(
+                    r"if score (@s mj_hn_souffle|#neuf mj_n) matches (-?\d+)?(\.\.)?(-?\d+)? ",
+                    command,
+                ):
+                    value = score["breath" if test[1][0] == "@" else "new"]
+                    low = int(test[2]) if test[2] else -999
+                    high = int(test[4]) if test[4] else 999 if test[3] else low
+                    kept = low <= value <= high
+                elif test := re.match(r"store success score #neuf mj_n run ", command):
+                    score["new"] = int(one(command[test.end() :]))
+                    kept = False
+                    continue
+                else:
+                    raise AssertionError(command)
+                command = command[test.end() :]
+                command = (
+                    command.removeprefix("run ")
+                    if command.startswith("run ")
+                    else "execute " + command
+                )
+            if not kept:
+                continue
+            if command.startswith("return "):
+                if command.startswith("return run function "):
+                    run(command.rsplit("/", 1)[1])
+                return
+            one(command)
+
+    for step in steps:
+        running = step == "r"
+        run("souffle")
+        left.append(score["breath"])
+    return heard, left
+
+
+def test_out_of_breath_one_pants_without_a_machine_gun() -> None:
+    """The sound started again five times a second for whoever kept running."""
+    heard, _ = _breathe("r" * 90)
+    assert heard[0] == 29  # as soon as the breath is gone, after six seconds
+    assert len(heard) > 3  # and it goes on
+    assert min(b - a for a, b in itertools.pairwise(heard)) * 4 >= 40  # two seconds
+
+
+def test_the_breath_comes_back_as_fast_however_long_one_ran() -> None:
+    for run in (30, 34, 39, 63):
+        _, left = _breathe("r" * run + "." * 20)
+        assert left[-1] >= 38
+
+
+def test_a_stumble_does_not_make_one_pant_again() -> None:
+    heard, _ = _breathe("r" * 30 + ".r" * 9)
+    assert len(heard) == 1
 
 
 def test_every_function_exists() -> None:
