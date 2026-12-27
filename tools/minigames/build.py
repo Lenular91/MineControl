@@ -133,7 +133,7 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 20  # raise it when the drawn map changes
+MAP = 21  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
 REVISION = 29  # raise it with every change: MineControl then offers to update older servers
@@ -420,6 +420,14 @@ nodes = {
     for n in ("join", "join.map", "leave", "spectate")
 }
 nodes["minijeux.jamais"] = {"description": "Never granted: lets a menu act without opening", "default": False}
+# Akropolis lets operators break, place and use the blocks of the lobby: in creative mode, a click broke
+# the map. Paper reads this file before the plugins and keeps the first definition of a permission, so
+# this group replaces the one of Akropolis.
+nodes["akropolis.block.*"] = {
+    "description": "The lobby stays as it is, for operators too",
+    "default": True,
+    "children": {f"akropolis.block.{n}": False for n in ("break", "place", "interact")},
+}
 W(S / "permissions.yml", D(nodes))
 
 # ---------------------------------------------------------------- data pack: menus and map

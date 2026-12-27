@@ -299,6 +299,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Minigames lobby: operators could neither double jump nor fly without typing `/fly` each time. They now fly in the lobby
   as soon as they arrive or come back from a game, and never inside a game. Existing servers get it with « Mettre à
   jour » once stopped; the texture pack does not change.
+- Minigames lobby: an operator in creative mode could break, place and use its blocks by accident. The lobby is now
+  protected from everybody. « Mettre à jour » also draws the map again, which repairs what was broken.
+- Hanako: the sun no longer shows, as a big yellow square, through the windows at the end of the corridors.
 - Minigames: the player list (Tab key) no longer mixes with the bars at the top of the screen: a banner
   hides them while the key is held. It also keeps its look in every game, instead of only in the lobby.
 - Minigames: a landing of the Jump counts from rim to rim. Cutting across its inner edge missed the stage,

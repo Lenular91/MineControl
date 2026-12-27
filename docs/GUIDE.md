@@ -610,7 +610,8 @@ vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où son
 déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 
 Vous pouvez aussi vous promener dans le hub, avec un double saut, et cliquer sur un portail. Les opérateurs
-n'ont pas le double saut : ils y volent, comme en mode créatif. Les jeux de
+n'ont pas le double saut : ils y volent, comme en mode créatif. Personne ne peut casser ni poser un
+bloc dans le hub, même un opérateur en mode créatif. Les jeux de
 PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
 à côté. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
 d'une vieille école, sur le chemin du bassin aux cristaux. En haut de l'écran, le hub

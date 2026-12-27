@@ -334,6 +334,13 @@ def test_a_sky_only_changes_what_may_change_from_place_to_place() -> None:
     assert not [sky for sky in skies if "gameplay/sky_light_level" in sky]
 
 
+def test_no_sun_at_the_end_of_the_corridors_of_the_school() -> None:
+    """On the horizon, it was a big yellow square behind the last window."""
+    school = json.loads(_data_pack()["worldgen/biome/ecole.json"])["attributes"]
+    assert 135 <= school["minecraft:visual/sun_angle"] <= 225  # well under the ground
+    assert abs(school["minecraft:visual/moon_angle"]) <= 45  # too high for a window
+
+
 @pytest.mark.parametrize("game", MAPS)
 def test_a_map_everybody_just_left_is_not_open_yet(game: str) -> None:
     """The arena closes for some seconds after a game, while nobody is there any more."""

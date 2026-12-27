@@ -37,3 +37,7 @@ attendre, en arrêter une seule, afficher une annonce, rejoindre un joueur.
 - Les serveurs existants reçoivent le menu avec « Mettre à jour », une fois arrêtés.
 - **Un opérateur n'a pas le double saut du hub** : Akropolis le refuse à qui peut utiliser `/fly`. Comme « Lancer » demande d'être
   opérateur, le hub donne le vol aux opérateurs à chaque arrivée, et les jeux le retirent.
+- **Un opérateur ne peut pas casser le hub par erreur.** Akropolis donne aux opérateurs le droit d'y casser et d'y poser
+  des blocs (`akropolis.block.*`). `permissions.yml`, que Paper lit avant les plugins, définit ce groupe en premier et le
+  refuse à tous. Au démarrage, la console signale que cette permission existe déjà : c'est normal. Pour modifier le hub
+  exprès, il reste les commandes (`/setblock`, `/fill`), mais une mise à jour de la carte le redessine.

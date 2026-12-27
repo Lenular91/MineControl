@@ -166,6 +166,15 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
     assert hub["kept"] == "by the plugin"
     # The lobby plugin refuses the double jump to operators: they fly instead, each time they come
     assert hub["fly"]["force_on_join"] is True
+    # Nor does it protect the lobby from operators, who broke it by accident in creative mode
+    # (this group of permissions, read before the plugins, replaces the one of the lobby plugin)
+    rights = yaml.safe_load((folder / "permissions.yml").read_text("utf-8"))["akropolis.block.*"]
+    assert rights["default"] is True
+    assert rights["children"] == {
+        "akropolis.block.break": False,
+        "akropolis.block.place": False,
+        "akropolis.block.interact": False,
+    }
     assert (folder / "plugins/BattleArena/arenas").is_dir()
     assert (folder / "plugins/ArenaSpleef/arenas/tnt_run.yml").is_file()
     assert (folder / DATAPACK / "pack.mcmeta").is_file()
@@ -640,7 +649,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 20" in done[2]  # only then
+    assert "set #carte mj_n 21" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
