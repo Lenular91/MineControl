@@ -11,6 +11,7 @@ what to change in them: they are read from the downloaded jars.
 """
 
 import json
+import re
 import shutil
 import threading
 import zipfile
@@ -45,6 +46,8 @@ _PAPER = frozenset({ServerSoftware.PAPER})
 _FILES = "files/"
 _STAGING = ".minigames.part"
 PREVIOUS = "minigames-previous"  # what the last update replaced
+_PAPER_WORLDS = "config/paper-world-defaults.yml"
+_CHAT_KEY = "use-vanilla-world-scoreboard-name-coloring"
 _KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe changed since
 
 
@@ -146,6 +149,7 @@ def install_minigames(
         }
         _write_settings(directory, bundle, jars)
         update_properties(directory, bundle.properties)
+        _show_titles_in_chat(directory, directory)
         _write_files(directory)
     except BaseException:
         remove_plugins(directory, result)
@@ -199,6 +203,25 @@ def _write_settings(directory: Path, bundle: MinigamesBundle, jars: dict[str, Pa
         target.parent.mkdir(parents=True, exist_ok=True)
         text = yaml.safe_dump(patched, allow_unicode=True, sort_keys=False, width=1000)
         target.write_text(text, encoding="utf-8", newline="\n")
+
+
+def _show_titles_in_chat(source: Path, target: Path) -> None:
+    """Paper leaves the teams out of the chat, hence the titles (ADR 0072).
+
+    One line of Paper's own file changes, the others may be the user's. Without
+    a file, this one line is enough: Paper adds its defaults at the next start.
+    """
+    path = source / _PAPER_WORLDS
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    line = f"  {_CHAT_KEY}: true"
+    text, found = re.subn(rf"(?m)^ +{_CHAT_KEY}:.*$", line, text)
+    if not found:
+        text, found = re.subn(r"(?m)^scoreboards:[ \t]*$", f"scoreboards:\n{line}", text)
+    if not found:
+        text += f"scoreboards:\n{line}\n"
+    written = target / _PAPER_WORLDS
+    written.parent.mkdir(parents=True, exist_ok=True)
+    written.write_text(text, encoding="utf-8", newline="\n")
 
 
 def patch_settings(settings: dict[str, Any], patch: SettingsPatch) -> dict[str, Any]:
@@ -285,6 +308,7 @@ def update_minigames(directory: Path, jars: dict[str, str]) -> None:
             for name in _bundle_files(archive):
                 if name not in _KEPT_ON_UPDATE:
                     _extract(archive, name, staging / name.replace(DATAPACK, pack, 1))
+        _show_titles_in_chat(directory, staging)
         shutil.copy2(directory / PROPERTIES_FILE, staging / PROPERTIES_FILE)
         display = {k: v for k, v in bundle.properties.items() if "resource-pack" in k}
         update_properties(staging, display)

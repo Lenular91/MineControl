@@ -1234,6 +1234,33 @@ def test_an_older_server_is_updated(client: TestClient, setup: Setup, games: Mod
     assert _update(client, server_id).status_code == 200  # again: same result
 
 
+def _chat_setting(folder: Path) -> Any:
+    settings = yaml.safe_load((folder / "config/paper-world-defaults.yml").read_text("utf-8"))
+    return settings["scoreboards"]["use-vanilla-world-scoreboard-name-coloring"]
+
+
+def test_the_chat_shows_the_titles(client: TestClient, setup: Setup, games: Modrinth) -> None:
+    """Paper leaves the teams, hence the titles, out of the chat unless told."""
+    server_id, folder = _older(client, setup)
+    assert _chat_setting(folder) is True  # a new server; Paper writes the rest of the file
+
+    path = folder / "config/paper-world-defaults.yml"
+    path.write_text(  # as Paper writes it, with its comments and the user's settings
+        "# Paper\n_version: 31\nscoreboards:\n  allow-non-player-entities-on-scoreboards: true\n"
+        "  use-vanilla-world-scoreboard-name-coloring: false\nspawn:\n  monsters: 12\n",
+        encoding="utf-8",
+    )
+    assert _update(client, server_id).status_code == 200
+    assert path.read_text("utf-8") == (
+        "# Paper\n_version: 31\nscoreboards:\n  allow-non-player-entities-on-scoreboards: true\n"
+        "  use-vanilla-world-scoreboard-name-coloring: true\nspawn:\n  monsters: 12\n"
+    )
+
+    path.unlink()
+    assert _update(client, server_id).status_code == 200
+    assert _chat_setting(folder) is True
+
+
 def test_the_update_follows_the_chosen_world(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:

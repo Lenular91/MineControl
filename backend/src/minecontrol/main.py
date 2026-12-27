@@ -231,6 +231,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.processes.start_listeners.append(app.state.friends.on_start)
     app.state.processes.ready_listeners.append(app.state.minigames_evening.on_ready)
+    app.state.processes.launch_listeners.append(app.state.fallen_kingdom.before_start)
     # Datapack changes waiting for a reload (ADR 0034).
     app.state.datapack_changes = DatapackChanges()
     app.state.processes.start_listeners.append(app.state.datapack_changes.clear)

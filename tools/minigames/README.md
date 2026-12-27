@@ -53,6 +53,9 @@ pack, which must stay under 120 KB.
 `groupes.py` writes `/party`, the groups that follow their leader, and `banniere.py` the banner of the
 player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).
 
+`titres.py` writes the titles before a name, which MineControl tells to the game
+([ADR 0072](../../docs/adr/0072-titres-des-joueurs.md)).
+
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.
 

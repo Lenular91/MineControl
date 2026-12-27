@@ -359,6 +359,7 @@ class Evening:
         minigames: bool = True,
         functions: bool = True,
         boards: bool = False,
+        titles: bool = False,
         port: int = 25565,
     ) -> str:
         with self.database.session() as session:
@@ -392,6 +393,10 @@ class Evening:
             )
         if boards:  # the lobby knows how to show a ranking
             folder = pack / "data/minijeux/function/classement"
+            folder.mkdir(parents=True)
+            (folder / "maj.mcfunction").write_text("say\n", encoding="utf-8")
+        if titles:
+            folder = pack / "data/minijeux/function/titres"
             folder.mkdir(parents=True)
             (folder / "maj.mcfunction").write_text("say\n", encoding="utf-8")
         return server_id
@@ -605,3 +610,82 @@ def test_a_disconnected_player_is_no_longer_in_a_game(evening: Evening) -> None:
 
 def test_a_deleted_server_does_not_break_the_console(evening: Evening) -> None:
     evening.round("f" * 32, "Ana", "Bob")  # nothing raised in the console's thread
+
+
+# --------------------------------------------------------------------------- titles (ADR 0072)
+
+
+def _titles(evening: Evening, server_id: str, **body: Any) -> httpx2.Response:
+    return evening.client.put(_url(server_id, "/titles"), json=body)
+
+
+def test_the_titles_are_kept_and_told_to_the_game(evening: Evening) -> None:
+    server_id = evening.server(titles=True)
+    body = evening.get(server_id)
+    assert (body["founder"], body["admins"], body["titles_ready"]) == (None, [], True)
+
+    response = _titles(evening, server_id, founder="ana", admins=["Cyd"])
+    assert response.status_code == 200, response.text
+    assert (response.json()["founder"], response.json()["admins"]) == ("Ana", ["Cyd"]), (
+        "the game tells « ana » from « Ana »"
+    )
+    told = (
+        'function minijeux:titres/maj {"joueurs": '
+        '[{"nom": "Ana", "rang": 1}, {"nom": "Cyd", "rang": 2}]}'
+    )
+    assert evening.sent == [told]
+
+    evening.sent.clear()
+    evening.service.on_ready(server_id)
+    assert evening.sent == [told]
+
+    assert _titles(evening, server_id, founder=None, admins=[]).status_code == 200
+    assert evening.sent[-1] == 'function minijeux:titres/maj {"joueurs": []}'
+
+
+def test_titles_wait_for_a_stopped_or_older_server(evening: Evening) -> None:
+    older = evening.server()
+    assert evening.get(older)["titles_ready"] is False
+    assert _titles(evening, older, founder="Ana", admins=[]).status_code == 200
+    evening.status = ServerStatus.STOPPED
+    stopped = evening.server(titles=True, port=25566)
+    assert _titles(evening, stopped, founder="Ana", admins=[]).status_code == 200
+    assert evening.sent == []
+    assert evening.get(stopped)["founder"] == "Ana"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"founder": "@a", "admins": []},
+        {"founder": 'A"}', "admins": []},
+        {"founder": None, "admins": ["Ana Bob"]},
+        {"founder": "Ana", "admins": [f"Admin_{n}" for n in range(11)]},
+        {"founder": "Ana"},
+        {"founder": "Ana", "admins": [], "autre": 1},
+    ],
+)
+def test_only_names_of_players_get_a_title(evening: Evening, body: dict[str, Any]) -> None:
+    server_id = evening.server(titles=True)
+    assert _titles(evening, server_id, **body).status_code == 422
+    assert evening.sent == []
+
+
+def test_nobody_has_two_titles(evening: Evening) -> None:
+    server_id = evening.server(titles=True)
+    body = _titles(evening, server_id, founder="Ana", admins=["ana", "Bob", "bob"]).json()
+    assert (body["founder"], body["admins"]) == ("Ana", ["Bob"])
+
+
+def test_titles_are_for_minigames_servers(evening: Evening) -> None:
+    server_id = evening.server(minigames=False)
+    assert _refusal(_titles(evening, server_id, founder="Ana", admins=[])) == (404, "not_minigames")
+
+
+def test_the_players_to_choose_from(evening: Evening) -> None:
+    server_id = evening.server()
+    (evening.servers_dir / server_id / "ops.json").write_text(
+        json.dumps([{"uuid": "x", "name": "Zoe", "level": 4}]), encoding="utf-8"
+    )
+    evening.round(server_id, "Cyd", "Bob")
+    assert evening.get(server_id)["known_players"] == ["Ana", "Bob", "Cyd", "Zoe"]

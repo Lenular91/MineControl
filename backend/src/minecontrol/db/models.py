@@ -187,6 +187,9 @@ class Server(Base):
     minigames: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     # Scores are added up from there; None: from the first round (ADR 0054).
     evening_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    # The players with a title before their name, in those games (ADR 0072).
+    founder: Mapped[str | None] = mapped_column(String(16))
+    admins: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(
