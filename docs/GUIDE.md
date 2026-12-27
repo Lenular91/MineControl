@@ -661,8 +661,35 @@ liste proposée, puis cliquez sur **Enregistrer**. Le titre apparaît aussitôt 
 haut de la liste des joueurs.
 
 Il reste visible au hub, en regardant une partie, et dans TNT Run, Spleef, Dé à coudre, Jump et Dropper. Les
-autres jeux le cachent, pour ne trahir personne et laisser la couleur des équipes. Un titre
-ne donne aucun droit : pour cela, il y a les opérateurs, dans l'onglet **Joueurs**.
+autres jeux le cachent, pour ne trahir personne et laisser la couleur des équipes. Le titre
+d'admin ne donne aucun droit. Celui de fondateur ouvre le menu décrit ci-dessous.
+
+### Le menu du fondateur
+
+Le fondateur mène la soirée sans quitter Minecraft. Au hub et dans les salles d'attente, il a
+un objet que les autres n'ont pas : « Menu du fondateur », une étoile à ouvrir d'un clic droit. La commande
+`/fondateur` ouvre le même menu.
+
+| Bouton | Effet |
+|---|---|
+| **Envoyer** | tout le monde dans le jeu choisi, sauf si une partie est en cours |
+| **Rappeler** | tout le monde au hub ; le menu demande confirmation si une partie est en cours |
+| **Lancer** | la partie commence tout de suite, pendant son compte à rebours |
+| **Arrêter** | une seule partie, choisie dans la liste ; elle ne rapporte aucun point |
+| **Annonce** | votre texte en grand chez tous les joueurs, et dans le chat |
+| **Joueurs** | clic gauche pour aller voir un joueur, clic droit pour l'expulser |
+
+- **Lancer** demande d'être opérateur (onglet **Joueurs**). Depuis le hub, il choisit la salle
+  la plus remplie et vous y emmène comme spectateur.
+- Pour une annonce, tapez `/annonce` puis votre texte, sans guillemets. Au-delà de 40 lettres, l'écran
+  invite à le lire dans le chat.
+- Vous ne pouvez pas rejoindre un joueur pendant que vous jouez. Sinon, vous regardez sa partie : en volant à côté
+  de lui, ou depuis le balcon dans les jeux qui en ont un.
+- Un joueur expulsé est déconnecté, mais peut revenir. Pour l'en empêcher, utilisez la liste blanche.
+- Le menu ne s'ouvre pas quand vous volez en spectateur : tapez `/hub` d'abord.
+
+Le menu suit le pseudo du fondateur. Gardez la vérification des comptes Minecraft activée (`online-mode`),
+sinon quelqu'un d'autre pourrait prendre ce pseudo.
 
 ### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
 

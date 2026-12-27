@@ -9,11 +9,17 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: a menu for the founder, inside the game. The player with the « ♛ FONDATEUR » title gets an item in the
+  lobby and in the waiting rooms, and the `/fondateur` command. They can send everybody to a game, call everybody back,
+  start a game without waiting for the countdown (this one needs an operator), stop a single game, show an
+  announcement on every screen with `/annonce`, and join a player or throw them out. Admins get nothing more.
+  Existing servers get it with « Mettre à jour » once stopped; players download a new texture pack of
+  115 KB. See [ADR 0073](docs/adr/0073-menu-du-fondateur.md).
 - Titles before a player's name. On a minigames server, the new « Titres » card of the evening tab
   chooses one « ♛ FONDATEUR » and up to ten « ✿ ADMIN ». The chat, the player list and the name above the head
   show them in the lobby and in the games without teams or secrets. In a Fallen Kingdom, the game master
   gets « ♛ MAÎTRE DU JEU » (« ♛ MAÎTRE » before Minecraft 1.13) while in no team, above the head and in the player list.
-  A title gives no permission. Existing minigames servers get them with « Mettre à jour » once stopped.
+  The admin title gives no permission. Existing minigames servers get them with « Mettre à jour » once stopped.
   See [ADR 0072](docs/adr/0072-titres-des-joueurs.md).
 - Minigames: players can make their own groups with `/party`, or with the new item of the lobby. Invite
   someone with a click in the chat; when the leader enters a game, the whole group follows, in the same room and in

@@ -432,4 +432,9 @@
   - [x] « Maître du jeu » dans un Fallen Kingdom, en 1.8.8 et en 26.1.2
   - [x] Console toujours comprise avec un titre : joueurs, manches et morts
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 63 - Menu du fondateur** (branche `feat/menu-fondateur`) ([ADR 0073](adr/0073-menu-du-fondateur.md))
+  - [x] Un objet et `/fondateur`, pour le fondateur seul : envoyer, rappeler, lancer, arrêter une partie
+  - [x] `/annonce` en grand chez tous les joueurs
+  - [x] Rejoindre un joueur, ou l'expulser après confirmation
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

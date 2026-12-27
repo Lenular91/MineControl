@@ -58,6 +58,7 @@ import ciel
 import classement
 import duels
 import fenetres
+import fondateur
 import groupes
 import hikabrain
 import metal
@@ -130,7 +131,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 19  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 25  # raise it with every change: MineControl then offers to update older servers
+REVISION = 26  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -382,6 +383,7 @@ c = yaml.safe_load(base("ArenaSpleef", "config.yml"))
 c["projectiles-break-blocks"] = True  # only the snow of the arena: the plugin checks it
 W(sp / "config.yml", D(c))
 FR = {
+    "arena-advanced-phase": "<yellow>C'est lancé !</yellow>",
     "arena-already-in-arena": "<red>Tu es déjà dans une partie !</red>",
     "arena-arena-with-name": "<red>Cette arène n'existe pas !</red>",
     "arena-error": "<red>Erreur en rejoignant la partie : {} !</red>",
@@ -464,6 +466,20 @@ W(
                 }
             },
             "rewards": {"function": f"{NS}:quitter"},
+        }
+    ),
+)
+W(
+    pack / f"data/{NS}/advancement/fondateur.json",
+    J(
+        {
+            "criteria": {
+                "clic": {
+                    "trigger": "minecraft:using_item",
+                    "conditions": {"item": {"predicates": {"minecraft:custom_data": {"mj": "fondateur"}}}},
+                }
+            },
+            "rewards": {"function": f"{NS}:fondateur/clic"},
         }
     ),
 )
@@ -1928,6 +1944,30 @@ lines = titres.write(
 )
 sec += lines["second"]
 charge += lines["load"]
+# What tells an arena from the others of its game
+SPOT = lambda g: (
+    f"salle {HALLS(next(o for o in GAMES if o['id'] == BASE_OF(g))).index(g) + 1}" if g in DUELS else g["map"]
+)
+lobby.small = SC
+lines = fondateur.write(
+    lobby,
+    [
+        SimpleNamespace(
+            number=NUMBER[g["id"]],
+            id=g["id"],
+            base=BASE_OF(g),
+            name=next(o["name"] for o in GAMES if o["id"] == BASE_OF(g)),
+            place=SPOT(g),
+            icon=next(o["icon"] for o in GAMES if o["id"] == BASE_OF(g)),
+            enter=follow(g)[0],
+            timed=g in OWN,
+        )
+        for g in ALL
+    ],
+)
+tick += ["# The founder", *lines["tick"]]
+sec += lines["second"]
+charge += lines["load"]
 for g in ALL:
     i = g["id"]
     b = f"{NS}:{i}"
@@ -1969,6 +2009,7 @@ for g in ALL:
                 if k == 1
                 else ""
             )
+            + (fondateur.taken(i) if k == 2 else "")
             + (f"function {NS}:{i}/{'depart' if k == 2 else 'pret'}\n" if g in OWN and k in (1, 2) else "")
             + (
                 f"execute as @a[tag=mj_vivant_{i},tag=!mj_arrive,scores={{mj_etape=0..}}] at @s run function {NS}:{i}/perdu\n"
@@ -2868,6 +2909,17 @@ for g in OPENED:
     )
     for name, content in (WINDOWS[g["id"]] or (lambda frame: {}))(frame).items():
         window(name, content)
+for name, content in fondateur.windows(
+    NS,
+    frame,
+    SC,
+    [
+        SimpleNamespace(number=NUMBER[g["id"]], id=g["id"], name=g["name"], icon=g["icon"], hexa=g["hexa"])
+        for g in GAMES
+    ],
+).items():
+    window(f"mj_{name}", content)
+W(z / "commands/fondateur.yml", D({"commands": fondateur.commands(NS)}))
 W(z / "commands/groupe.yml", D({"commands": {"party": groupes.command(NS)}}))
 # The compass, and the way back to the lobby for who lost the bed that leads there
 W(
@@ -2915,8 +2967,7 @@ W(
 for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [
     (f"{name}_{g['id']}", f"{g['arena'].lower()} {order}")
     for g in ALL
-    for name, order in (("entrer", "join"), ("voir", "spectate"))
-    if name == "entrer" or g in DUELS or g in MAPPED
+    for name, order in (("entrer", "join"), ("voir", "spectate"), ("lancer", "advance"))
 ]:
     W(
         z / f"inventories/mj_{name}.yml",

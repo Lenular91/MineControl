@@ -48,7 +48,8 @@ export function TitlesCard({ server, view }: { server: ServerItem; view: Evening
         >
           <p className="text-sm text-muted-foreground">
             Affichés devant le pseudo dans le chat, au-dessus de la tête et dans la liste des joueurs. Visibles au hub et
-            dans les jeux sans équipe ni rôle secret. Un titre ne donne aucun droit.
+            dans les jeux sans équipe ni rôle secret. Le fondateur a aussi un menu dans le jeu (<code>/fondateur</code>) pour
+            mener la soirée ; le titre d’admin ne donne aucun droit.
           </p>
           <datalist id={`${id}-players`}>
             {view.known_players.map((name) => <option key={name} value={name} />)}
