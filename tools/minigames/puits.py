@@ -8,6 +8,9 @@ wells are.
 
 import math
 import random
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import cached_property
 
 from arenas import hsh, noise, pick
 from jump import AIR, WAIT, lodge
@@ -23,19 +26,7 @@ PLACES = [(x * SPACING, z * SPACING) for z in (0, -1) for x in (-1, 0, 1)]
 FIRST, LAST = TOP - 16, WATER + 9  # where obstacles start and end
 PULL = 0.0245  # what a player gains each tick in the air, a little less than when sprinting
 SWING = 8.5  # how far from the middle a player goes before turning back
-# name, clearance around the way down, radius of the water, what the check asks for around the player,
-# changes of direction on the way
-WELLS = [
-    ("Les lanternes", 2.2, 5.0, 0.6, 2),
-    ("Le cerisier géant", 1.4, 4.0, 0.3, 3),
-    ("Les torii", 1.4, 3.5, 0.3, 3),
-    ("La bambouseraie", 1.3, 3.0, 0.2, 2),
-    ("La pagode", 1.3, 2.5, 0.2, 2),
-    ("Le dragon", 1.25, 2.0, 0.15, 2),
-]
-SEEDS = [5, 4, 37, 14, 13, 0]  # the drawing of each well, chosen with chute.py
-DISC = [(x, z) for x in range(-11, 12) for z in range(-11, 12) if math.hypot(x, z) <= OUTER]
-ROOM = [(x, z) for x, z in DISC if math.hypot(x, z) <= INNER]
+ROOM = [(x, z) for x in range(-9, 10) for z in range(-9, 10) if math.hypot(x, z) <= INNER]
 
 
 def heights():
@@ -51,7 +42,7 @@ def heights():
 FALL = heights()
 
 
-def fall(rnd, water, turns):
+def fall(rnd, water, turns, rim=math.hypot):
     """The way down of a player who changes direction now and then: [(x, z)] at each tick."""
     a = rnd.random() * math.tau
     x, z, vx, vz = 3.5 * math.cos(a), 3.5 * math.sin(a), 0.0, 0.0
@@ -61,7 +52,8 @@ def fall(rnd, water, turns):
     for t in range(1, len(FALL)):
         if t - 1 in legs:
             a += math.pi + rnd.uniform(-1.1, 1.1)
-            goal = (SWING * math.cos(a), SWING * math.sin(a)) if t - 1 != legs[-1] else end
+            far = SWING if rim is math.hypot else (SWING - 0.6) / rim(math.cos(a), math.sin(a))
+            goal = (far * math.cos(a), far * math.sin(a)) if t - 1 != legs[-1] else end
         # brakes before the goal, as one does
         dx, dz = goal[0] - x - 6 * vx, goal[1] - z - 6 * vz
         d = math.hypot(dx, dz)
@@ -220,36 +212,144 @@ def dragon(D, G, rnd):
                 D[a, y, b] = "white_stained_glass" if (a + b) % 5 else "white_wool"
 
 
-DRAWINGS = (lanterns, cherry, torii, bamboo, pagoda, dragon)
-WALLS = (
-    (("black_terracotta", 0.5), ("deepslate_bricks", 0.35), ("cracked_deepslate_bricks", 0.15)),
-    (("purple_terracotta", 0.45), ("magenta_terracotta", 0.35), ("pink_terracotta", 0.2)),
-    (("deepslate_tiles", 0.6), ("polished_deepslate", 0.4)),
-    (("moss_block", 0.4), ("mossy_stone_bricks", 0.35), ("mossy_cobblestone", 0.25)),
-    (("smooth_quartz", 0.8), ("calcite", 0.2)),
-    (("blue_terracotta", 0.5), ("lapis_block", 0.12), ("cyan_terracotta", 0.38)),
-)
-BANDS = (
-    "shroomlight",
-    "pearlescent_froglight",
-    "ochre_froglight",
-    "verdant_froglight",
-    "ochre_froglight",
-    "sea_lantern",
+def of(*parts):
+    """The walls of a well: (block, share) for each of its materials."""
+    return parts
+
+
+@dataclass(frozen=True)
+class Well:
+    """One well: what is drawn in it and how close the way down passes."""
+
+    name: str
+    draw: Callable
+    wall: tuple  # (block, share)
+    band: str  # what lights the walls, every 12 blocks
+    plug: str  # what closes the last straight ways
+    clear: float  # clearance around the way down
+    water: float  # radius of the water
+    wide: float  # what the check asks for around the player
+    turns: int  # changes of direction on the way
+    seed: int = 0  # the drawing, chosen with chute.py
+    hint: str = ""  # what stands along the way down, where everything else looks the same
+
+
+@dataclass(frozen=True)
+class Level:
+    """Six wells of the same world, and what their tops are made of."""
+
+    wells: tuple
+    rim: Callable = math.hypot  # how far from the middle: the walls start at INNER
+    post: str = "dark_oak_planks"
+    floor: str = "bamboo_mosaic"
+    lamp: str = "ochre_froglight"
+    tile: str = "deepslate_tiles"
+    bottom: str = "polished_blackstone"
+    edge: str = "gold_block"
+    light: int = 15
+    open: bool = False  # no walls: the sky, and a barrier nobody sees
+    lodge: dict = field(default_factory=dict)  # other blocks for the pavilion
+
+    @cached_property
+    def disc(self):
+        return [(x, z) for x in range(-12, 13) for z in range(-12, 13) if self.rim(x, z) <= OUTER]
+
+    @cached_property
+    def room(self):
+        return [(x, z) for x, z in self.disc if self.rim(x, z) <= INNER]
+
+
+PUITS = Level(
+    (
+        Well(
+            "Les lanternes",
+            lanterns,
+            of(("black_terracotta", 0.5), ("deepslate_bricks", 0.35), ("cracked_deepslate_bricks", 0.15)),
+            "shroomlight",
+            "orange_wool",
+            2.2,
+            5.0,
+            0.6,
+            2,
+            5,
+        ),
+        Well(
+            "Le cerisier géant",
+            cherry,
+            of(("purple_terracotta", 0.45), ("magenta_terracotta", 0.35), ("pink_terracotta", 0.2)),
+            "pearlescent_froglight",
+            "cherry_leaves[persistent=true]",
+            1.4,
+            4.0,
+            0.3,
+            3,
+            4,
+        ),
+        Well(
+            "Les torii",
+            torii,
+            of(("deepslate_tiles", 0.6), ("polished_deepslate", 0.4)),
+            "ochre_froglight",
+            "red_wool",
+            1.4,
+            3.5,
+            0.3,
+            3,
+            37,
+        ),
+        Well(
+            "La bambouseraie",
+            bamboo,
+            of(("moss_block", 0.4), ("mossy_stone_bricks", 0.35), ("mossy_cobblestone", 0.25)),
+            "verdant_froglight",
+            "bamboo_block",
+            1.3,
+            3.0,
+            0.2,
+            2,
+            14,
+            hint="verdant_froglight",
+        ),
+        Well(
+            "La pagode",
+            pagoda,
+            of(("smooth_quartz", 0.8), ("calcite", 0.2)),
+            "ochre_froglight",
+            "shroomlight",
+            1.3,
+            2.5,
+            0.2,
+            2,
+            13,
+        ),
+        Well(
+            "Le dragon",
+            dragon,
+            of(("blue_terracotta", 0.5), ("lapis_block", 0.12), ("cyan_terracotta", 0.38)),
+            "sea_lantern",
+            "gold_block",
+            1.25,
+            2.0,
+            0.15,
+            2,
+            0,
+        ),
+    )
 )
 
 
-def well(k, seed):
+def well(L, k, seed):
     """One well around (0, 0): its blocks and the way down."""
-    _, clear, water, _, turns = WELLS[k]
+    W = L.wells[k]
+    clear, water = W.clear, W.water
     rnd = random.Random(seed * 100 + k)
-    way = fall(rnd, water, turns)
+    way = fall(rnd, water, W.turns, L.rim)
     guide = by_height(way)
     D = {}
-    DRAWINGS[k](D, guide, rnd)
+    W.draw(D, guide, rnd)
     B = {}
     for (x, y, z), b in D.items():
-        if not LAST - 3 <= y <= FIRST + 4 or math.hypot(x, z) > INNER:
+        if not LAST - 3 <= y <= FIRST + 4 or L.rim(x, z) > INNER:
             continue
         # from the middle of the player to the edge of the block
         near = min(
@@ -258,56 +358,57 @@ def well(k, seed):
         )
         if near >= clear - 0.5:
             # the canes all look the same: light shows where they open
-            B[x, y, z] = "verdant_froglight" if k == 3 and near < clear + 0.3 else b
-    if not plug(B, k, guide):
+            B[x, y, z] = W.hint if W.hint and near < clear + 0.3 else b
+    if not plug(B, L, k, guide):
         return None, way
-    for x, z in DISC:
-        r = math.hypot(x, z)
+    for x, z in L.disc:
+        r = L.rim(x, z)
         for y in range(LOW - 1, TOP + 8):
             if r > INNER:
                 post = abs(x) == abs(z) or 0 in (x, z)
                 B[x, y, z] = (
-                    BANDS[k]
+                    "barrier"
+                    if L.open and y > LOW + 6 and y != TOP + 1
+                    else W.band
                     if (y - LOW) % 12 == 6 and not post
-                    else "dark_oak_planks"
+                    else L.post
                     if (y - LOW) % 12 in (5, 7) or post
-                    else pick(hsh(x * 3 + y, z * 5 - y, 60 + k), *WALLS[k])
+                    else pick(hsh(x * 3 + y, z * 5 - y, 60 + k), *W.wall)
                 )
         if r <= INNER:
-            pond = r <= water
-            B[x, LOW - 1, z] = "dark_oak_planks"
+            d = math.hypot(x, z)
+            pond = d <= water
+            B[x, LOW - 1, z] = L.post
             for y in range(LOW, WATER):
-                B[x, y, z] = "water" if pond else "polished_blackstone"
+                B[x, y, z] = "water" if pond else L.bottom
             if pond:
                 B[x, LOW, z] = "sea_lantern"
-            elif r <= water + 1.2:
-                B[x, WATER - 1, z] = "gold_block"
+            elif d <= water + 1.2:
+                B[x, WATER - 1, z] = L.edge
             if max(abs(x), abs(z)) > HOLE:
-                B[x, TOP, z] = "dark_oak_planks" if max(abs(x), abs(z)) == HOLE + 1 else "bamboo_mosaic"
-            B[x, TOP + 7, z] = "dark_oak_planks" if (x * z) % 4 else "ochre_froglight"
+                B[x, TOP, z] = L.post if max(abs(x), abs(z)) == HOLE + 1 else L.floor
+            B[x, TOP + 7, z] = "barrier" if L.open else L.post if (x * z) % 4 else L.lamp
     for y in range(LAST, TOP, 6):
         for x, z in ((0, 0), (6, 0), (-6, 0), (0, 6), (0, -6)):
-            B.setdefault((x, y, z), "light[level=15]")
+            B.setdefault((x, y, z), f"light[level={L.light}]")
     for x in range(-12, 13):  # eaves, seen from the pavilion
         for z in range(-12, 13):
-            r = math.hypot(x, z)
-            if r <= 12.4:
+            r = L.rim(x, z)
+            if r <= 12.4 and not L.open:
                 for h in range(4):
                     if r <= 12.4 - 3 * h:
-                        B[x, TOP + 8 + h, z] = (
-                            "deepslate_tiles" if r > 11.4 - 3 * h or h == 3 else "dark_oak_planks"
-                        )
+                        B[x, TOP + 8 + h, z] = L.tile if r > 11.4 - 3 * h or h == 3 else L.post
     return B, way
 
 
 GRID = 0.25
 
 
-def blocked(B, y, wide):
+def blocked(B, y, wide, room=ROOM):
     """Places of the grid where a player this wide would touch a block of this height."""
     out = set()
     far = 0.3 + wide
-    for x, z in ROOM:
+    for x, z in room:
         if B.get((x, y, z), "light[").startswith((*AIR, "water")):
             continue
         for i in range(math.ceil((x - far) / GRID), math.floor((x + 1 + far) / GRID) + 1):
@@ -316,36 +417,26 @@ def blocked(B, y, wide):
     return out
 
 
-def layers(B, wide):
+def layers(B, wide, room=ROOM):
     """What is in the way during each tick."""
-    seen = {y: blocked(B, y, wide) for y in range(WATER, TOP)}
+    seen = {y: blocked(B, y, wide, room) for y in range(WATER, TOP)}
     for t in range(1, len(FALL)):
         rows = range(max(WATER, math.floor(FALL[t])), min(TOP, math.floor(FALL[t - 1]) + 2))
         yield set().union(*(seen[y] for y in rows))
 
 
-def straight(B):
+def straight(B, room=ROOM):
     """The places of the opening that lead to the water without steering."""
-    shut = set().union(*(blocked(B, y, 0) for y in range(WATER, TOP)))
+    shut = set().union(*(blocked(B, y, 0, room) for y in range(WATER, TOP)))
     n = round((HOLE + 0.7) / GRID)
     return [(i, j) for i in range(-n + 2, n + 3) for j in range(-n + 2, n + 3) if (i, j) not in shut]
 
 
-PLUGS = (
-    "orange_wool",
-    "cherry_leaves[persistent=true]",
-    "red_wool",
-    "bamboo_block",
-    "shroomlight",
-    "gold_block",
-)
-
-
-def plug(B, k, guide):
+def plug(B, L, k, guide):
     """Something of the scenery in each straight way, where the player of the check is far from it."""
-    clear = WELLS[k][1]
+    clear, block = L.wells[k].clear, L.wells[k].plug
     for _ in range(30):
-        ways = straight(B)
+        ways = straight(B, L.room)
         if not ways:
             return True
         i, j = ways[len(ways) // 2]
@@ -357,39 +448,50 @@ def plug(B, k, guide):
             return False
         for a in range(-size, size + 1):
             for b in range(-size, size + 1):
-                if math.hypot(x + a, z + b) <= INNER:
-                    B[x + a, y, z + b] = PLUGS[k]
+                if L.rim(x + a, z + b) <= INNER:
+                    B[x + a, y, z + b] = block
         if size:
-            B[x, y + 1, z] = B[x, y - 1, z] = PLUGS[k]
+            B[x, y + 1, z] = B[x, y - 1, z] = block
     return False
 
 
-def passes(B, k, way):
+def cells(L):
+    """Where a player must not be: the walls too, but in the first level, chosen without them."""
+    return L.room if L.rim is math.hypot and not L.open else L.disc
+
+
+def passes(B, L, k, way):
     """The player of ``way``, wider than a real one, touches nothing and ends in the water."""
-    _, _, water, wide, _ = WELLS[k]
-    for shut, (x1, z1), (x2, z2) in zip(layers(B, wide), way, way[1:]):
+    water, wide = L.wells[k].water, L.wells[k].wide
+    for shut, (x1, z1), (x2, z2) in zip(layers(B, wide, cells(L)), way, way[1:]):
         for x, z in ((x1, z1), (x2, z2), ((x1 + x2) / 2, (z1 + z2) / 2)):
             if (round((x + 0.5) / GRID), round((z + 0.5) / GRID)) in shut:
                 return False
     return math.hypot(*way[-1]) < water - 0.5
 
 
+def levels():
+    """The levels, in the order of the window: the first one, then those of gouffres.py."""
+    from gouffres import ABYSSES, FESTIN, FORGE, MANOIR, VOIE
+
+    return PUITS, ABYSSES, FESTIN, FORGE, VOIE, MANOIR
+
+
 def puits(g):
     """The blocks; fills ``g`` with what the rules need."""
-    B, told = {}, []
+    B, L = {}, levels()[g.get("level", 1) - 1]
     g["checks"] = []
     cx = g["x"]
     for k, (px, pz) in enumerate(PLACES):
-        W, way = well(k, SEEDS[k])
-        assert W and passes(W, k, way), ("no way down", k)
-        assert not straight(W), ("too easy", k)
-        told.append(str(SEEDS[k]))
+        W, way = well(L, k, L.wells[k].seed)
+        assert W and passes(W, L, k, way), ("no way down", k)
+        assert not straight(W, L.room), ("too easy", k)
         B.update({(x + px, y, z + pz): b for (x, y, z), b in W.items()})
         # on the edge of the opening, facing it
         g["checks"].append((cx + px, TOP + 1, pz + HOLE + 2, 180, TOP - 1))
     T = {}
     lodge(T)
-    B.update(T)
+    B.update({c: L.lodge.get(b, b) for c, b in T.items()})
     x, z = PLACES[0]
     g["wait"] = (cx + WAIT[0], WAIT[1], WAIT[2])
     g["shutter"] = (cx + x - HOLE, TOP, z - HOLE, cx + x + HOLE, TOP, z + HOLE)
@@ -399,13 +501,13 @@ def puits(g):
         for a, b in around
     ]
     g["sign"] = (cx + x + 0.5, TOP + 4.2, z - 6.5)
-    g["names"] = [name for name, *_ in WELLS]
+    g["names"] = [W.name for W in L.wells]
     g["water"] = [WATER] * len(PLACES)
     for a, y, b, _ in g["starts"]:
         assert B.get((a - cx, y - 1, b)) and (a - cx, y, b) not in B, ("bad start", a - cx, b)
-    print("puits:", len(B), "blocks, seeds", " ".join(told))
+    print("puits:", g["map"], len(B), "blocks, seeds", *(W.seed for W in L.wells))
     return {(x + cx, y, z): b for (x, y, z), b in B.items()}
 
 
 if __name__ == "__main__":
-    puits(dict(x=0))
+    puits(dict(x=0, map="Puits"))

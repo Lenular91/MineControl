@@ -210,6 +210,21 @@ GAMES = [
             "Une chute te ramène à la dernière étape : le premier en haut gagne !",
             "Quand 30 % des joueurs sont en haut, il reste une minute aux autres.",
         ],
+        about="La montagne aux cerisiers, jusqu'à la pagode du sommet.",
+        maps=[
+            dict(
+                map="Falaise",
+                about="Une paroi gelée en lacets, du lac de glace à la tempête.",
+                minutes=10,
+                best="mj_record_jump_2",
+            ),
+            dict(
+                map="Squelette",
+                about="Un gashadokuro sort du marais noir : grimpe sur ses os, sous la lune rouge.",
+                minutes=10,
+                best="mj_record_jump_3",
+            ),
+        ],
     ),
     dict(
         id="hide_seek",
@@ -232,9 +247,17 @@ GAMES = [
         shovel=False,
         rock=[("stone", 1.0)],
         rules=[
-            "Change-toi en objet du village et ne bouge plus.",
+            "Change-toi en objet du décor et ne bouge plus.",
             "Les chercheurs ont 5 minutes ; un joueur trouvé cherche avec eux.",
-            "Seul, tu visites le village en attendant un ami.",
+            "Seul, tu visites la carte en attendant un ami.",
+        ],
+        about="Un village sous les cerisiers, avec ses maisons, son temple et ses bains.",
+        maps=[
+            dict(map="Port", about="Un port de pêche au couchant : quais, bateaux, marché et phare."),
+            dict(
+                map="Maudit",
+                about="Un village abandonné sous la lune rouge. Quelque chose vit au fond du puits.",
+            ),
         ],
     ),
     dict(
@@ -351,6 +374,34 @@ GAMES = [
             top=" au bout",
         ),
         best="mj_record_puits",
+        about="Lanternes, bambous et rochers : les six puits du jardin.",
+        maps=[
+            dict(
+                map="Abysses",
+                about="Du récif jusqu'aux profondeurs, entre les méduses et une épave.",
+                best="mj_record_puits_2",
+            ),
+            dict(
+                map="Festin",
+                about="Dango, sushis et baguettes géantes : ne finis pas dans le bol.",
+                best="mj_record_puits_3",
+            ),
+            dict(
+                map="Forge",
+                about="La forge des oni : chaînes, marteaux et crocs au-dessus de la lave.",
+                best="mj_record_puits_4",
+            ),
+            dict(
+                map="Cosmos",
+                about="À ciel ouvert : nuages, grues en papier et carpes volantes.",
+                best="mj_record_puits_5",
+            ),
+            dict(
+                map="Manoir",
+                about="Un manoir hanté : escaliers sans fin, lanternes vivantes et mains pâles.",
+                best="mj_record_puits_6",
+            ),
+        ],
     ),
     dict(
         id="de_a_coudre",
@@ -531,6 +582,12 @@ ROOMS = [
     dict(g, id=f"{g['id']}_s{k}", of=g["id"], arena=f"{g['arena']}{k}", x=0)
     for g in GAMES
     for k in range(2, g.get("rooms", 1) + 1)
+]
+# Other maps of a game: each one is an arena too, with its own times. « level » says which drawing.
+ROOMS += [
+    {**g, **more, "id": f"{g['id']}_m{k}", "of": g["id"], "arena": f"{g['arena']}{k}", "level": k}
+    for g in GAMES
+    for k, more in enumerate(g.get("maps", ()), 2)
 ]
 for k, room in enumerate(ROOMS):
     room["x"] = 3100 + 400 * k

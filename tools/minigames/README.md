@@ -35,6 +35,15 @@ they could break it.
 
 `bassins.py` holds the dives that Shiro and The Towers share.
 
+Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
+levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the
+build stops if a jump can be skipped), the other places of Hide and Seek in `port.py` and
+`maudit.py`. `cartes.py` writes the choice of the map, `vignettes.py` its pictures.
+
+`atelier.py` makes the drawings on eight processes. `structures.py` turns them into structures, so
+that the server does not keep hundreds of thousands of commands in memory
+([ADR 0070](../../docs/adr/0070-cartes-en-structures.md)).
+
 These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
 with its own functions, drawn from the same map a little further east. `salles.py` finds
 a room for the size a player picks, and shares out an evening. The characters of the lobby

@@ -8,6 +8,7 @@ plugin. A drawn button is a few squares holding an item nobody sees: it still ha
 import textwrap
 from random import Random
 
+import vignettes
 from hud import GL, ICONS, PAL
 
 W = 176  # of every window of the game, and where its squares are
@@ -382,6 +383,44 @@ def modes(title, icon, col, names):
     (at, columns), (other, wide) = WATCHED, OTHERS
     s.button(at, columns, 1, (255, 214, 92), "oeil", "Regarder")
     s.button(other, wide, 1, (190, 134, 255), "boussole", "Les jeux")
+    return s.im
+
+
+def cards(count):
+    """Where the cards of the maps stand, three columns by two rows each: under a gate, or under the moon only."""
+    top = 2 if count < 4 else 1
+    return [(top + 2 * (k // 3), 3 * (k % 3)) for k in range(count)]
+
+
+def maps(title, icon, col, game, names):
+    """The maps of a game: a picture for each. Its upper right square is for the lantern of who is there."""
+    places = cards(len(names))
+    top, rows = places[0][0], places[-1][0] + 3
+    s = Sheet(rows, title, seed=2)
+    middle, y = W // 2, TOP + top * SLOT - 2
+    if top > 1:
+        s.village(y, middle, 36, seed=5)
+        s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
+        s.torii(middle, y + 1, 66, 33)
+        s.picture(middle - 9, y - 19, icon, 2)
+        for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
+            s.lantern(x, TOP - 1, rope=rope)
+    else:
+        s.moon(middle, TOP + 8, 8, mix(col, NIGHT, 0.55), mix(col, NIGHT, 0.64))
+        s.village(y - 1, middle, 15, seed=11)
+        s.picture(middle - 4, TOP + 4, icon)
+    for k, (name, at) in enumerate(zip(names, places), 1):
+        x, y = s.square(*at)
+        w, h = 3 * SLOT - 2, 2 * SLOT - 2
+        s.box(x + 1, y + 1, w, h, mix(col, INK, 0.62))
+        vignettes.scene(game, k, s.dot, x + 2, y + 2)
+        s.d.rectangle((x + 1, y + 1, x + w, y + h), outline=(*mix(col, INK, 0.12), 255))
+        s.box(x + 2, y + 2 + vignettes.H, w - 2, 1, mix(col, INK, 0.36))
+        for a, b in ((1, 1), (1, h), (w, 1), (w, h)):
+            s.dot(x + a, y + b, NIGHT)
+        s.write(x + 1 + (w - s.wide(name)) // 2, y + h - 8, name)
+    s.button((rows - 1, 0), 4, 1, (110, 206, 122), "de", "Au hasard")
+    s.button((rows - 1, 5), 4, 1, (190, 134, 255), "boussole", "Les jeux")
     return s.im
 
 

@@ -1,0 +1,129 @@
+"""The drawings of the arenas, and the commands that lay them, made on several processors at once."""
+
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import duels
+from arenas import arena as build_arena
+from bassin import bassin as build_bassin
+from donjons import donjons as build_donjons
+from hameau import hameau as build_hameau
+from iles import iles as build_iles
+from jardins import jardins as build_jardins
+from jump import jump as build_jump
+from maudit import maudit as build_maudit
+from pagodes import pagodes as build_pagodes
+from passerelle import passerelle as build_passerelle
+from port import port as build_port
+from puits import puits as build_puits
+from rivages import rivages as build_rivages
+from ryokan import ryokan as build_ryokan
+from village import village as build_village
+
+build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
+DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup": build_hameau}
+DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
+DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
+DRAW["towers"] = build_pagodes
+
+
+FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube
+LATE = (
+    "lantern",
+    "candle",
+    "carpet",
+    "petals",
+    "tulip",
+    "allium",
+    "bluet",
+    "lily",
+    "short_grass",
+    "fern",
+    "firefly",
+    "bush",
+    "azalea",
+    "banner",
+    "vines",
+    "hanging_roots",
+    "cluster",
+    "rod",
+    "pot",
+    "bell",
+    "water",
+    "lava",
+    "light[",
+)
+
+
+def commands(B, base):
+    """Few fill commands: hidden blocks get one material, then equal blocks are merged into boxes."""
+    # half a bed alone goes, and falling water spreads: these are placed without waking their neighbours
+    strict = lambda b: " strict" if "_bed[" in b or "water[level" in b else ""
+    clear = lambda b: b.split("[")[0].split("{")[0] not in FULL
+    hid = lambda x, y, z: all(
+        (n in B and not clear(B[n]))
+        for n in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1))
+    )
+    # but for the iron that a beacon needs under it, and what players break
+    kept = {"iron_block", *duels.PLACED}
+    C = {k: (base if b not in kept and not clear(b) and hid(*k) else b) for k, b in B.items()}
+    done = set()
+    out = ([], [], [], [])
+    for k in sorted(C, key=lambda k: (k[1], k[2], k[0])):
+        if k in done:
+            continue
+        x, y, z = k
+        b = C[k]
+        same = lambda c: C.get(c) == b and c not in done
+        x2 = x
+        while same((x2 + 1, y, z)) and x2 - x < 60:
+            x2 += 1
+        z2 = z
+        while z2 - z < 60 and all(same((i, y, z2 + 1)) for i in range(x, x2 + 1)):
+            z2 += 1
+        y2 = y
+        while y2 - y < 7 and all(same((i, y2 + 1, j)) for i in range(x, x2 + 1) for j in range(z, z2 + 1)):
+            y2 += 1
+        done.update((i, m, j) for i in range(x, x2 + 1) for m in range(y, y2 + 1) for j in range(z, z2 + 1))
+        n = b.split("[")[0]
+        w = (
+            0
+            if n in FULL
+            else 3
+            if "vines" in n or n == "amethyst_cluster" and "down" in b
+            else 2
+            if any(q in b for q in LATE) or n in ("bamboo",)
+            else 1
+        )
+        out[w].append(
+            f"setblock {x} {y} {z} {b}{strict(b)}"
+            if (x, y, z) == (x2, y2, z2)
+            else f"fill {x} {y} {z} {x2} {y2} {z2} {b}{strict(b)}"
+        )
+    out[3].sort(key=lambda c: -int(c.split()[2]))  # vines hang from the block above
+    return out[0] + out[1] + out[2] + out[3]
+
+
+def one(g):
+    """The blocks of an arena, their commands, and what its drawing adds to « g »."""
+    B = DRAW.get(g.get("of", g["id"]), DRAW.get(g["game"], build_arena))(g)
+    copy = "of" in g and "level" not in g  # a room of a duel: the commands of the first one serve
+    return B, [] if copy else commands({**B, **g.get("bridge", {})}, g["rock"][0][0]), g
+
+
+def make(arenas):
+    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
+    main = sys.modules["__main__"]
+    path = main.__dict__.pop("__file__", None)  # or each worker would run the whole script again
+    try:
+        with ProcessPoolExecutor(8) as pool:
+            made = list(pool.map(one, arenas))
+    finally:
+        if path:
+            main.__file__ = path
+    for g, (_, _, told) in zip(arenas, made):
+        g.clear()
+        g.update(told)
+    return tuple({g["id"]: made[k][n] for k, g in enumerate(arenas)} for n in (0, 1))

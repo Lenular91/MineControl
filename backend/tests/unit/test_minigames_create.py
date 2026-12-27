@@ -1,10 +1,13 @@
 """Creating a minigames server: Paper, four pinned plugins, their settings and
 the data pack that draws the lobby (ADR 0053)."""
 
+import gzip
 import io
 import json
 import re
+import struct
 import zipfile
+from collections.abc import Iterator
 from dataclasses import replace
 from functools import cache
 from itertools import groupby, product
@@ -251,6 +254,69 @@ def _data_pack() -> dict[str, str]:
         }
 
 
+@cache
+def structure(name: str) -> dict[str, Any]:
+    """What a structure of the data pack holds: NBT, compressed as the game writes it."""
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        packed = archive.read(f"files/{DATAPACK}/data/minijeux/structure/{name}.nbt")
+    data = io.BytesIO(gzip.decompress(packed))
+
+    def number(form: str) -> int:
+        return int(struct.unpack(f">{form}", data.read(struct.calcsize(form)))[0])
+
+    def text() -> str:
+        return data.read(number("H")).decode("utf-8")
+
+    def value(kind: int) -> Any:
+        if kind == 3:
+            return number("i")
+        if kind == 8:
+            return text()
+        if kind == 9:
+            child = number("b")
+            return [value(child) for _ in range(number("i"))]
+        assert kind == 10, kind
+        fields = {}
+        while child := number("b"):
+            key = text()
+            fields[key] = value(child)
+        return fields
+
+    assert number("b") == 10 and text() == ""
+    found: dict[str, Any] = value(10)
+    assert data.read() == b""
+    return found
+
+
+def drawing(name: str) -> Iterator[tuple[list[int], str]]:
+    """The boxes of blocks of a map, x1 y1 z1 x2 y2 z2, in the order they are laid."""
+    pack = _data_pack()
+    parts = [n for n in pack if re.fullmatch(rf"function/pose/{name}_\d+\.mcfunction", n)]
+    for part in sorted(parts, key=lambda n: int(re.findall(r"\d+", n)[-1])):
+        for line in pack[part].splitlines():
+            order, *words = line.split(" ")
+            if order == "place":
+                assert words[:2] == ["template", f"minijeux:decor/{name}"]
+                corner = [int(n.lstrip("~") or 0) for n in words[2:5]]
+                held = structure(f"decor/{name}")
+                states = [
+                    entry["Name"].removeprefix("minecraft:")
+                    + (
+                        f"[{','.join(f'{k}={v}' for k, v in entry['Properties'].items())}]"
+                        if "Properties" in entry
+                        else ""
+                    )
+                    for entry in held["palette"]
+                ]
+                for block in held["blocks"]:
+                    spot = [low + n for low, n in zip(corner, block["pos"], strict=True)]
+                    yield spot * 2, states[block["state"]]
+            elif order in ("fill", "setblock"):
+                count = 6 if order == "fill" else 3
+                spot = [int(n.lstrip("~") or 0) for n in words[:count]]  # from the middle of a room
+                yield (spot if count == 6 else spot * 2), " ".join(words[count:])
+
+
 def _players_pack() -> bytes:
     name = minigames_bundle().properties["resource-pack"].rsplit("/", 1)[-1]
     return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
@@ -299,11 +365,14 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lines.index(lobby[0]) < leaves
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(str(number) for number in range(1, 26)),  # the games, then the other rooms of the duels
+        *(
+            str(number) for number in range(1, 35)
+        ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
         "108",  # or the wells
+        *(str(number) for number in range(130, 135)),  # those of the other maps too
         *(str(number) for number in range(110, 126)),  # or a duel
     ]
 
@@ -564,7 +633,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 18" in done[2]  # only then
+    assert "set #carte mj_n 19" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -852,11 +921,7 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
         )[0]
         if world != "minecraft:overworld":
             continue
-        for box, block in re.findall(
-            r"^(?:fill|setblock)((?: -?\d+)+) (\S+)", pack[f"function/{part}.mcfunction"], re.M
-        ):
-            spot = [int(n) for n in box.split()]
-            x1, y1, z1, x2, y2, z2 = spot if len(spot) == 6 else spot * 2
+        for (x1, y1, z1, x2, y2, z2), block in drawing(re.sub(r"^pose/|_\d+$", "", part)):
             if y2 <= 100:
                 continue
             for x, y, z in product(range(x1, x2 + 1), range(y1, y2 + 1), range(z1, z2 + 1)):
@@ -917,14 +982,7 @@ def test_the_four_gates_of_the_duels_face_the_same_ring() -> None:
 
 def _walls() -> list[tuple[list[int], str]]:
     """The boxes of blocks of the drawing of the rooms."""
-    pack = _data_pack()
-    out = []
-    for path, text in pack.items():
-        if path.startswith("function/pose/build_battle_"):
-            for box, block in re.findall(r"^(?:fill|setblock)((?: -?\d+)+) (\S+)$", text, re.M):
-                spot = [int(n) for n in box.split()]
-                out.append((spot if len(spot) == 6 else spot * 2, block))
-    return out
+    return list(drawing("build_battle"))
 
 
 def test_nobody_sees_the_others_build() -> None:

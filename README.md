@@ -176,6 +176,9 @@ Les jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
 plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
 Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.
 
+Le Dropper a six cartes, le Jump et Hide and Seek trois chacun, dont une sombre, inspirée
+des histoires d'horreur japonaises. Vous choisissez en entrant.
+
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
 et suivez les scores. Le hub affiche le classement, avec les trois meilleurs sur le podium.
 
