@@ -54,6 +54,7 @@ from batir import rules as build_rules
 from batir import when as build_when
 import bedwars
 import cartes
+import couronne
 import ciel
 import classement
 import duels
@@ -131,7 +132,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 19  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 26  # raise it with every change: MineControl then offers to update older servers
+REVISION = 27  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -3010,7 +3011,9 @@ for path, (plugin, member, old) in BASE.items():
         {"path": path, "project_id": PLUGINS[plugin][0], "member": member, "set": put, "remove": gone}
     )
 raw_pack = S.parent / f"{S.name}.zip"
-h = hud.build(raw_pack, fenetres.files(SHEETS) | personnages.files() | banniere.files(NAME))
+h = hud.build(
+    raw_pack, fenetres.files(SHEETS) | personnages.files() | banniere.files(NAME) | couronne.files()
+)
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
 shutil.move(raw_pack, PACKS / name)

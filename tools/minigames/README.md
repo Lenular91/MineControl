@@ -56,6 +56,7 @@ player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).
 `titres.py` writes the titles before a name, which MineControl tells to the game
 ([ADR 0072](../../docs/adr/0072-titres-des-joueurs.md)). `fondateur.py` writes the menu of the founder, its
 windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.md)).
+`couronne.py` draws the crown of the title.
 
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.

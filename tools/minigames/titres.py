@@ -10,6 +10,8 @@ a title would give its owner away: it is taken off as soon as they enter. A race
 anybody: each title has a second one like it.
 """
 
+import couronne
+
 FOUNDER, ADMIN, PLAIN = "mj_a_fondateur", "mj_b_admin", "mj_c_joueur"  # the player list follows this order
 RACE = "_course"
 TEAMS = (
@@ -17,7 +19,7 @@ TEAMS = (
         1,
         FOUNDER,
         "light_purple",
-        [{"text": "♛ ", "color": "#ffd166"}, {"text": "FONDATEUR ", "color": "#ffc27a"}],
+        [couronne.PART, {"text": " FONDATEUR ", "color": "#ffd166"}],
     ),
     (2, ADMIN, "white", [{"text": "✿ ", "color": "#ff9ecf"}, {"text": "ADMIN ", "color": "#8fe0b0"}]),
 )
@@ -88,7 +90,7 @@ def write(kit, arenas, races):
                     f"team modify {team} seeFriendlyInvisibles false",
                     f"team modify {team} color {color}",
                     f"team modify {team} prefix "
-                    + kit.SNBT(["", *({**part, "bold": True} for part in prefix)]),
+                    + kit.SNBT(["", *({"bold": True, **part} for part in prefix)]),
                 )
             ],
             *[f"team modify {team}{RACE} collisionRule never" for _, team, _, _ in TEAMS],
