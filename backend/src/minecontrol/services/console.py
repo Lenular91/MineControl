@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Protocol
 
 from minecontrol.core.paths import DataLayout
+from minecontrol.services import titles
 
 MAX_LINES = 2000
 MAX_LINE_CHARS = 4096
@@ -142,8 +143,9 @@ class ConsoleHub:
             self._next_seq += 1
             self._console(server_id).lines.append(line)
             self._notify(server_id)
+        bare = titles.without(line.text)  # names as every reader expects them
         for listener in self.listeners:
-            listener.line(server_id, line.text)
+            listener.line(server_id, bare)
         return line
 
     def end(self, server_id: str) -> None:

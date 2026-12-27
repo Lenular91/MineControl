@@ -40,6 +40,7 @@ from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.file_browser import locate
 from minecontrol.services.fk_commands import GameAction
 from minecontrol.services.fk_watch import Sample
+from minecontrol.services.players import logged_in
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CODES = re.compile(r"[§&][0-9a-fk-orA-FK-OR]")
@@ -436,6 +437,7 @@ class FkTracker:
         self._placements: dict[str, tuple[str, str, object]] = {}
         self._waiters: dict[str, tuple[Callable[[str], str | None], queue.SimpleQueue[str]]] = {}
         self.on_ready: Callable[[str], None] | None = None
+        self.on_join: Callable[[str, str], None] | None = None
         self._falls: dict[str, deque[FkFall]] = {}
         self._launched: dict[str, datetime] = {}
         self._over: dict[str, datetime] = {}
@@ -622,6 +624,10 @@ class FkTracker:
         if self._ordered(server_id, text):
             if self.on_order is not None:
                 self.on_order(server_id, self._clock())
+            return
+        if (name := logged_in(text)) is not None:
+            if self.on_join is not None:
+                self.on_join(server_id, name)
             return
         if _READY.match(clean(text)):
             callback = self.on_ready

@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Titles before a player's name. On a minigames server, the new « Titres » card of the evening tab
+  chooses one « ♛ FONDATEUR » and up to ten « ✿ ADMIN ». The chat, the player list and the name above the head
+  show them in the lobby and in the games without teams or secrets. In a Fallen Kingdom, the game master
+  gets « ♛ MAÎTRE DU JEU » (« ♛ MAÎTRE » before Minecraft 1.13) while in no team, above the head and in the player list.
+  A title gives no permission. Existing minigames servers get them with « Mettre à jour » once stopped.
+  See [ADR 0072](docs/adr/0072-titres-des-joueurs.md).
 - Minigames: players can make their own groups with `/party`, or with the new item of the lobby. Invite
   someone with a click in the chat; when the leader enters a game, the whole group follows, in the same room and in
   the same team when it is large enough. No operator is needed. Existing servers get it with « Mettre à

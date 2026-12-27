@@ -47,6 +47,7 @@ from minecontrol.services.minigames_tracker import (
     RoundResult,
 )
 from minecontrol.services.performance_mods import PerformanceMod, PerformanceResult, addon_rows
+from minecontrol.services.player_lists import read_player_lists
 from minecontrol.services.servers import ServerService
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,10 @@ class EveningView:
     round_count: int
     started_at: datetime | None
     update_available: bool
+    founder: str | None  # with a title before their name (ADR 0072), like the admins
+    admins: list[str]
+    titles_ready: bool  # the installed files know them
+    known_players: list[str]
 
 
 def standings(rounds: list[PlayedRound]) -> list[Standing]:
@@ -174,10 +179,12 @@ class MinigamesEvening:
         with self.database.session() as session:
             server = self._server(session, server_id)
             started_at = server.evening_started_at
+            founder, admins = server.founder, list(server.admins)
             rounds = self._rounds(session, server)
             running = self.lifecycle(session).status(server_id).status is ServerStatus.RUNNING
         pack = self._datapack(server_id)
         online = self.online(server_id) if running else []
+        known = self._known(server_id, online, rounds)
         live = self.tracker.state(server_id)
         return EveningView(
             games=[
@@ -190,6 +197,10 @@ class MinigamesEvening:
             round_count=len(rounds),
             started_at=started_at,
             update_available=installed_revision(pack) < minigames_bundle().revision,
+            founder=founder,
+            admins=admins,
+            titles_ready=(pack / _TITLES).is_file(),
+            known_players=known,
         )
 
     def _rounds(
@@ -216,8 +227,9 @@ class MinigamesEvening:
     # ------------------------------------------------------------------ lobby
 
     def on_ready(self, server_id: str) -> None:
-        """A server takes commands (its console's thread): its lobby gets its rankings back."""
+        """A server takes commands (its console's thread): the lobby gets what it shows."""
         self.run_later(lambda: self._show(server_id))
+        self.run_later(lambda: self._tell_titles(server_id))
 
     def _show(self, server_id: str) -> None:
         """Computed and sent under the same lock: an older ranking never comes last."""
@@ -240,6 +252,61 @@ class MinigamesEvening:
             logger.debug("No ranking for the lobby of server %s: %s", server_id, exc.code)
         except Exception:
             logger.exception("The lobby of server %s was not told its ranking", server_id)
+
+    # ------------------------------------------------------------------ titles
+
+    def set_titles(self, server_id: str, founder: str | None, admins: Sequence[str]) -> None:
+        """Kept, then told to the game now or at its next start. One title each."""
+        online = self.online(server_id)
+        with self.database.session() as session:
+            server = self._server(session, server_id)
+            rounds = self._rounds(session, server, every=True)
+            known = {name.casefold(): name for name in self._known(server_id, online, rounds)}
+            named = {name.casefold(): known.get(name.casefold(), name) for name in admins}
+            if founder is not None:
+                named.pop(founder.casefold(), None)
+                founder = known.get(founder.casefold(), founder)
+            server.founder, server.admins = founder, list(named.values())
+            session.commit()
+        self.run_later(lambda: self._tell_titles(server_id))
+
+    def _tell_titles(self, server_id: str) -> None:
+        try:
+            with self._sending, self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None or not server.minigames:
+                    return
+                if not (self._datapack(server_id) / _TITLES).is_file():
+                    return  # an older lobby
+                founders = [server.founder] if server.founder else []
+                players = [
+                    {"nom": name, "rang": rank}
+                    for rank, names in enumerate((founders, server.admins), 1)
+                    for name in names
+                ]
+                self.lifecycle(session).send_internal(
+                    server_id, "function minijeux:titres/maj " + json.dumps({"joueurs": players})
+                )
+        except ServiceError as exc:  # not running: it will be told at its next start
+            logger.debug("No title for the lobby of server %s: %s", server_id, exc.code)
+        except Exception:
+            logger.exception("The game of server %s was not told its titles", server_id)
+
+    def _known(
+        self, server_id: str, online: list[str] | None, rounds: list[PlayedRound]
+    ) -> list[str]:
+        """Names as the game writes them: who is there, who played, who is on a list."""
+        lists = read_player_lists(self.layout.server_dir(server_id))
+        names = [
+            *(online or []),
+            *(result.name for done in rounds for result in done.results),
+            *(entry.name for entry in lists.whitelist),
+            *(entry.name for entry in lists.operators),
+        ]
+        first: dict[str, str] = {}
+        for name in names:
+            first.setdefault(name.casefold(), name)
+        return [first[key] for key in sorted(first)]
 
     # ------------------------------------------------------------------ orders
 
@@ -336,6 +403,7 @@ class MinigamesEvening:
 
 _FUNCTIONS = Path("data/minijeux/function/soiree")
 _BOARDS = Path("data/minijeux/function/classement/maj.mcfunction")
+_TITLES = Path("data/minijeux/function/titres/maj.mcfunction")
 
 
 def _knows(pack: Path, game_id: str) -> bool:

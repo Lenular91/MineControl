@@ -17,6 +17,10 @@ function evening(change: Partial<Evening> = {}): Evening {
     round_count: 0,
     started_at: null,
     update_available: false,
+    founder: null,
+    admins: [],
+    titles_ready: true,
+    known_players: [],
     ...change,
   };
 }

@@ -42,7 +42,7 @@ class FakeLifecycle:
     def send_internal(self, server_id: str, command: str) -> None:
         if self.status(server_id).status is not ServerStatus.RUNNING:
             raise ConflictError("server_not_running", "Not running.")
-        self.game.sent.append(command)
+        (self.game.titles if " mc_maitre" in command else self.game.sent).append(command)
         self.game.tracker.line(server_id, f"> {command}")
         reply = self.game.reply(command) if self.game.reply else None
         if reply is not None:
@@ -117,6 +117,7 @@ class Game:
         self.statuses: dict[str, ServerStatus] = {}
         self.online: list[str] | None = []
         self.sent: list[str] = []
+        self.titles: list[str] = []  # the orders about the game master's title, apart
         # A console answer to a command, as the server would print it.
         self.reply: Callable[[str], str | None] | None = None
         self.tracker = FkTracker()

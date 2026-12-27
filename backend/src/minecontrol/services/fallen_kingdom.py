@@ -34,6 +34,7 @@ from minecontrol.services import (
     fk_reports,
     fk_scores,
     fk_terrain,
+    fk_titles,
     fk_watch,
 )
 from minecontrol.services import fk_commands as fk
@@ -257,6 +258,7 @@ class FallenKingdom:
         self._lock = threading.RLock()
         self._launches = _Launches()
         tracker.on_ready = self.on_ready
+        tracker.on_join = self.on_join
         tracker.on_rule = self.on_rule
         tracker.on_order = self.on_order
         self._orders = threading.Lock()
@@ -567,6 +569,7 @@ class FallenKingdom:
                 raise ConflictError("world_changed", "World changed. Refresh first.")
             spots = fk_maps.spots_for(game, len(teams))
             changed_host_slot = bool(game.game_master) != bool(game_master)
+            changed_master = game.game_master != game_master
             game.game_master = game_master
             game.teams = [
                 _row(
@@ -587,6 +590,8 @@ class FallenKingdom:
                 if (directory / PROPERTIES_FILE).is_file():
                     update_properties(directory, {"max-players": str(slots)})
             session.commit()
+        if changed_master:
+            self.run_later(lambda: self._title(server_id))
 
     def split(self, server_id: str, sizes: list[int]) -> None:
         """New teams for a proposed split: default names and colours, nobody placed."""
@@ -725,8 +730,48 @@ class FallenKingdom:
         """The server is up (console listener): send what waited while it was stopped.
 
         Off the console's thread: sending writes to the console too."""
+        self.run_later(lambda: self._title(server_id, set_up=True))
         self.run_later(lambda: self._send_pending(server_id))
         self.run_later(lambda: self._release(server_id))
+
+    def on_join(self, server_id: str, name: str) -> None:
+        """A player comes in (console listener)."""
+        self.run_later(lambda: self._title(server_id, joined=name))
+
+    def before_start(self, server_id: str) -> None:
+        """The files of the server are free, for a moment."""
+        with self.database.session() as session:
+            game = session.get(FkGame, server_id)
+            if game is None or not fk_titles.legacy(game.server.minecraft_version):
+                return
+        fk_titles.write_team(self.layout.server_dir(server_id))
+
+    def _title(self, server_id: str, *, set_up: bool = False, joined: str | None = None) -> None:
+        """The title of the game master, on a server that runs (ADR 0072)."""
+        try:
+            with self._lock, self.database.session() as session:
+                game = session.get(FkGame, server_id)
+                if game is None:
+                    return
+                master, version = game.game_master, game.server.minecraft_version
+                if joined is not None:
+                    if master is None or joined.casefold() != master.casefold():
+                        return
+                    commands = [fk_titles.join(version, joined)]
+                else:
+                    commands = fk_titles.set_up(version) if set_up else []
+                    commands += fk_titles.give(version, self._as_online(server_id, master))
+                lifecycle = self.lifecycle(session)
+                for command in commands:
+                    lifecycle.send_internal(server_id, command)
+        except ServiceError as exc:  # not running: its next start will tell it
+            logger.debug("No title for the master of server %s: %s", server_id, exc.code)
+
+    def _as_online(self, server_id: str, name: str | None) -> str | None:
+        """The game tells « ana » from « Ana »."""
+        online = self.online(server_id) or []
+        same = (seen for seen in online if name and seen.casefold() == name.casefold())
+        return next(same, name)
 
     def _send_pending(self, server_id: str) -> None:
         try:
@@ -835,6 +880,10 @@ class FallenKingdom:
             game.prepared_teams = created
             game.sent_roster = {p: t.name for t in teams if t.name in created for p in t.players}
             session.commit()
+            if (master := self._as_online(server_id, game.game_master)) is not None:
+                # Just taken out of a team, maybe: the title is back.
+                version = game.server.minecraft_version
+                lifecycle.send_internal(server_id, fk_titles.join(version, master))
             return steps
 
     def _old_combat(self, lifecycle: Lifecycle, server_id: str) -> FkStep:

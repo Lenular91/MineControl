@@ -2322,6 +2322,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/minigames/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The players with a title before their name in game */
+        put: operations["set_titles_api_v1_servers__server_id__minigames_titles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/minigames/update": {
         parameters: {
             query?: never;
@@ -3402,6 +3419,26 @@ export interface components {
             started_at: string | null;
             /** Update Available */
             update_available: boolean;
+            /**
+             * Founder
+             * @description The player shown as « Fondateur » in game
+             */
+            founder: string | null;
+            /**
+             * Admins
+             * @description The players shown as « Admin »
+             */
+            admins: string[];
+            /**
+             * Titles Ready
+             * @description False: update the server's files to see them
+             */
+            titles_ready: boolean;
+            /**
+             * Known Players
+             * @description Online, on a list, or in a round
+             */
+            known_players: string[];
         };
         /**
          * EventLevel
@@ -6351,6 +6388,13 @@ export interface components {
          * @enum {string}
          */
         TickState: "normal" | "lagging" | "frozen" | "sprinting";
+        /** TitlesRequest */
+        TitlesRequest: {
+            /** Founder */
+            founder: string | null;
+            /** Admins */
+            admins: string[];
+        };
         /**
          * TpsResponse
          * @description A measure asked by the user (ADR 0021): the server's answer to a command.
@@ -17545,6 +17589,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EveningResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_minigames */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_titles_api_v1_servers__server_id__minigames_titles_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TitlesRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

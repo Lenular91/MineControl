@@ -191,7 +191,7 @@ def _block(block: str | None) -> str | None:
 
 def check_wall(block: str | None, version: str) -> None:
     """« wool:14 »: a variant's number, before Minecraft 1.13 only."""
-    if block is not None and ":" in block and _numbers(version) >= (1, 13):
+    if block is not None and ":" in block and version_numbers(version) >= (1, 13):
         raise RuleViolationError("invalid_wall_block", "This version names each variant.")
 
 
@@ -258,14 +258,14 @@ def border(side: int, x: int = 0, z: int = 0) -> list[str]:
 _SURFACE_TP = (1, 19, 4)  # « execute positioned over »
 
 
-def _numbers(version: str) -> tuple[int, ...]:
+def version_numbers(version: str) -> tuple[int, ...]:
     """« 1.19.4 » -> (1, 19, 4); « 26.4-rc-1 » -> (26, 4)."""
     head = re.match(r"\d+(?:\.\d+)*", version)
     return tuple(int(part) for part in head.group(0).split(".")) if head else ()
 
 
 def supports_oldschool(version: str) -> bool:
-    return _numbers(version) >= (26, 3)
+    return version_numbers(version) >= (26, 3)
 
 
 PreloadMode = Literal["load", "generate", "none"]
@@ -274,7 +274,7 @@ PreloadMode = Literal["load", "generate", "none"]
 def preload_mode(version: str) -> PreloadMode:
     """How the bases are made ready before a game (ADR 0052): ``forceload``
     exists since 1.13.1; from 1.8 to 1.10 a marker generates what is missing."""
-    numbers = _numbers(version)
+    numbers = version_numbers(version)
     if numbers >= (1, 13, 1):
         return "load"
     return "generate" if (1, 8) <= numbers < (1, 11) else "none"
@@ -282,12 +282,12 @@ def preload_mode(version: str) -> PreloadMode:
 
 def supports_chest_edit(version: str) -> bool:
     """``item replace block`` exists since 1.17."""
-    return _numbers(version) >= (1, 17)
+    return version_numbers(version) >= (1, 17)
 
 
 def supports_positions(version: str) -> bool:
     """Dimension is a namespaced string from Java 1.16 onwards."""
-    return _numbers(version) >= (1, 16)
+    return version_numbers(version) >= (1, 16)
 
 
 def join_player(master: str, target: str) -> str:
@@ -319,7 +319,7 @@ def spread(player: str, x: int, z: int, version: str) -> list[str]:
     Before, ``spreadplayers`` is the only way."""
     name = valid_player(player)
     x, z = int(x), int(z)
-    if _numbers(version) >= _SURFACE_TP:
+    if version_numbers(version) >= _SURFACE_TP:
         return [
             f"forceload add {x} {z}",
             f"execute positioned {x} 0 {z} positioned over motion_blocking run tp {name} ~ ~ ~",
@@ -441,7 +441,7 @@ def board_model() -> list[str]:
 def board_edit(tool: Tool, value: str, line: int, color: str, version: str) -> str:
     """The title or one line, by the number the plugin shows beside it."""
     # The plugin cuts what it shows at 30 characters before 1.13, colour included.
-    limit = 29 if tool == "title" else 28 if _numbers(version) < (1, 13) else 40
+    limit = 29 if tool == "title" else 28 if version_numbers(version) < (1, 13) else 40
     if (
         tool not in ("title", "line")
         or not _SCORE_TEXT.fullmatch(value)

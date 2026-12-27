@@ -39,6 +39,12 @@ _SESSION_EVENT = re.compile(
 )
 
 
+def logged_in(line: str) -> str | None:
+    """The name of the player this line of the server lets in."""
+    match = _SESSION_EVENT.match(line)
+    return match["name"] if match is not None and match["login"] is not None else None
+
+
 class PlayerSource(StrEnum):
     MSMP = "msmp"  # exact
     CONSOLE = "console"  # estimated from the console

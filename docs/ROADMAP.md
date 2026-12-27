@@ -427,4 +427,9 @@
   - [x] « Mettre à jour » installe le plugin qui manque aux serveurs déjà créés
   - [x] Essais avec cinq robots sur un vrai serveur
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 62 - Titres des joueurs** (branche `feat/titres`) ([ADR 0072](adr/0072-titres-des-joueurs.md))
+  - [x] « Fondateur » et « Admin » sur le serveur de mini-jeux, choisis dans l'onglet Soirée
+  - [x] « Maître du jeu » dans un Fallen Kingdom, en 1.8.8 et en 26.1.2
+  - [x] Console toujours comprise avec un titre : joueurs, manches et morts
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

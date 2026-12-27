@@ -20,9 +20,8 @@ import { usePlayerAction } from "@/api/queries/players";
 import { useMutation } from "@tanstack/react-query";
 import type { TeamsDraft } from "@/features/servers/fk/FallenKingdomTab";
 import { COLOR_LABELS } from "@/features/servers/fk/fkLabels";
+import { isPlayerName } from "@/lib/players";
 import { cn } from "@/lib/utils";
-
-const PLAYER = /^[A-Za-z0-9_]{3,16}$/;
 
 interface TeamsCardProps {
   server: ServerItem;
@@ -43,13 +42,13 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
   const [roster, setRoster] = useState("");
   const names = roster.trim().split(/[\s,;]+/u).filter(Boolean);
   const rosterError = names.length > 40 ? "40 joueurs maximum."
-    : names.some((name) => !PLAYER.test(name)) ? "Vérifiez les pseudos. Utilisez 3 à 16 lettres, chiffres ou traits de soulignement."
+    : names.some((name) => !isPlayerName(name)) ? "Vérifiez les pseudos. Utilisez 3 à 16 lettres, chiffres ou traits de soulignement."
     : new Set(names.map((name) => name.toLowerCase())).size !== names.length ? "Un pseudo apparaît plusieurs fois." : "";
   const fromPlayers = (list: string[]) => {
     const pool = new Map<string,string>();
     for (const name of list) {
       // The game master joins a team only when chosen by hand.
-      if (PLAYER.test(name) && name.toLowerCase() !== draft.gameMaster?.toLowerCase()) pool.set(name.toLowerCase(), name);
+      if (isPlayerName(name) && name.toLowerCase() !== draft.gameMaster?.toLowerCase()) pool.set(name.toLowerCase(), name);
     }
     setRoster([...pool.values()].join(", "));
   };
@@ -70,7 +69,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
       return { applied, total: list.length };
     },
   });
-  const clean = (list: string[]) => [...new Map(list.filter(p => PLAYER.test(p)).map(p => [p.toLowerCase(), p])).values()];
+  const clean = (list: string[]) => [...new Map(list.filter(p => isPlayerName(p)).map(p => [p.toLowerCase(), p])).values()];
   const registered = clean([...known, ...(rosterError ? [] : names)]);
   const candidates = clean([...names, ...draft.teams.flatMap(t => t.players), draft.gameMaster ?? ""])
     .filter(n => !players.data?.whitelist.some(p => p.name.toLowerCase() === n.toLowerCase()));
@@ -143,6 +142,7 @@ export function FkTeamsCard({ server, view, draft, playersStep }: TeamsCardProps
           </datalist>
           <p className="text-xs text-muted-foreground">
             Il peut aussi jouer si vous l’ajoutez à une équipe. « Préparer » lui donne les droits d’opérateur.
+            Sans équipe, il porte le titre « ♛ Maître du jeu » au-dessus de la tête et dans la liste des joueurs.
           </p>
         </div>
 
@@ -305,7 +305,7 @@ function TeamEditor({ index, draft, colors, playersStep }: { playersStep: boolea
   const taken = new Set(draft.teams.flatMap((item) => item.players.map((p) => p.toLowerCase())));
   const candidate = newPlayer.trim();
   // The game master may also play in a team.
-  const canAdd = PLAYER.test(candidate) && !taken.has(candidate.toLowerCase());
+  const canAdd = isPlayerName(candidate) && !taken.has(candidate.toLowerCase());
   const swatch = COLOR_LABELS[team.color]?.swatch;
 
   return (

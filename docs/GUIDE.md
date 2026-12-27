@@ -342,7 +342,9 @@ suivantes décrivent le format prévu par leurs auteurs.
    utilisez **Ajouter une équipe**. Vous pouvez aussi créer un ensemble
    vide avec les noms par défaut. Indiquez votre pseudo de maître du jeu
    et enregistrez. Il peut aussi jouer : ajoutez-le à la main dans une
-   équipe, le tirage au sort le laisse de côté. MineControl transmet les commandes à
+   équipe, le tirage au sort le laisse de côté. Sans équipe, il porte le titre
+   « ♛ MAÎTRE DU JEU » (« ♛ MAÎTRE » avant Minecraft 1.13) au-dessus de la tête et dans la
+   liste des joueurs. MineControl transmet les commandes à
    FallenKingdom quand vous cliquez sur **Préparer**.
 3. Dans **Bases**, vérifiez les plateformes reconnues. **Utiliser les
    bases** enregistre les centres et les rayons proposés. Sélectionnez une
@@ -650,6 +652,17 @@ encore dans une autre partie reçoit un lien pour les rejoindre.
 
 `/groupe` et `/p` font la même chose. Un joueur déconnecté garde sa place cinq minutes.
 Si le chef est absent plus de 30 secondes, un autre membre le remplace.
+
+### Les titres : fondateur et admins
+
+Dans l'onglet **Soirée**, la carte **Titres** met un titre devant un pseudo : « ♛ FONDATEUR »
+pour une personne, « ✿ ADMIN » pour dix au plus. Tapez les pseudos ou choisissez-les dans la
+liste proposée, puis cliquez sur **Enregistrer**. Le titre apparaît aussitôt dans le chat, au-dessus de la tête et en
+haut de la liste des joueurs.
+
+Il reste visible au hub, en regardant une partie, et dans TNT Run, Spleef, Dé à coudre, Jump et Dropper. Les
+autres jeux le cachent, pour ne trahir personne et laisser la couleur des équipes. Un titre
+ne donne aucun droit : pour cela, il y a les opérateurs, dans l'onglet **Joueurs**.
 
 ### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
 

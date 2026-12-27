@@ -223,6 +223,8 @@ class ProcessManager:
         self.start_listeners: list[Callable[[str], None]] = []
         # Called once a server takes commands, from its console's thread: it must not wait.
         self.ready_listeners: list[Callable[[str], None]] = []
+        # Told just before a launch, while the server's files are still free.
+        self.launch_listeners: list[Callable[[str], None]] = []
 
     # ------------------------------------------------------------------ queries
 
@@ -249,6 +251,7 @@ class ProcessManager:
                 raise ConflictError("server_running", "This server is already running.")
             self._starting.add(server_id)
         try:
+            self._tell(self.launch_listeners, server_id)
             managed = self._launch(server_id)
         finally:
             with self._lock:

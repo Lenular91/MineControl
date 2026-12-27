@@ -14,6 +14,7 @@ from minecontrol.schemas.minigames import (
     MinigameResponse,
     MinigamesResponse,
     SendRequest,
+    TitlesRequest,
 )
 from minecontrol.services.minigames import minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
@@ -104,6 +105,16 @@ def announce_ranking(server_id: ServerId, service: EveningDep) -> Response:
 )
 def start_evening(server_id: ServerId, service: EveningDep) -> EveningResponse:
     service.new_evening(server_id)
+    return EveningResponse.build(service.view(server_id))
+
+
+@router.put(
+    "/servers/{server_id}/minigames/titles",
+    summary="The players with a title before their name in game",
+    responses=_responses(),
+)
+def set_titles(server_id: ServerId, body: TitlesRequest, service: EveningDep) -> EveningResponse:
+    service.set_titles(server_id, body.founder, body.admins)
     return EveningResponse.build(service.view(server_id))
 
 

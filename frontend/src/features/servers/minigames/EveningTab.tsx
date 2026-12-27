@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 
 import { byCategory } from "./categories";
 import { PHASE_LABELS, inLobby, points, roundRunning, sendBlocked } from "./evening";
+import { TitlesCard } from "./TitlesCard";
 
 /** The evening on a minigames server: next game, players and scores (ADR 0054). */
 export function EveningTab({ server }: { server: ServerItem }) {
@@ -52,6 +53,7 @@ export function EveningTab({ server }: { server: ServerItem }) {
         <RankingCard server={server} view={view} />
         <RoundsCard view={view} />
       </div>
+      <TitlesCard server={server} view={view} />
     </div>
   );
 }

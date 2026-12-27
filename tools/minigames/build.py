@@ -65,6 +65,7 @@ import personnages
 import rush
 import salles
 import structures
+import titres
 import tours
 import towers
 from hide import SOUNDS
@@ -129,7 +130,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 19  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 24  # raise it with every change: MineControl then offers to update older servers
+REVISION = 25  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1914,6 +1915,17 @@ W(
     ),
 )
 tick += ["# Groups", *lines["tick"]]
+sec += lines["second"]
+charge += lines["load"]
+# Where nobody hides and no colour tells a team
+NO_PUSH = ("jump", "dropper", "de_a_coudre")
+lines = titres.write(
+    lobby,
+    *(
+        [NUMBER[g["id"]] for g in ALL if BASE_OF(g) in games]
+        for games in (("tnt_run", "spleef", *NO_PUSH), NO_PUSH)
+    ),
+)
 sec += lines["second"]
 charge += lines["load"]
 for g in ALL:

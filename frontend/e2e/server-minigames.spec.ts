@@ -29,6 +29,10 @@ const EVENING = {
   round_count: 0,
   started_at: null as string | null,
   update_available: false,
+  founder: null as string | null,
+  admins: [] as string[],
+  titles_ready: true,
+  known_players: ["Ana", "Bob", "Cyd"],
 };
 const SCORES = {
   standings: [
@@ -62,7 +66,8 @@ async function open(page: Page, change: Partial<typeof EVENING> = {}, running = 
       if (mock.refuse) return route.fulfill({ status: 409, json: { error: { code: mock.refuse, message: "x", details: [] } } });
       if (path.endsWith("evenings")) mock.view = { ...mock.view, standings: [], rounds: [], round_count: 0, started_at: "2026-12-22T20:30:00Z" };
       if (path.endsWith("update")) mock.view = { ...mock.view, update_available: false, games: EVENING.games };
-      return path.endsWith("evenings") || path.endsWith("update")
+      if (path.endsWith("titles")) mock.view = { ...mock.view, ...(request.postDataJSON() as Partial<typeof EVENING>) };
+      return !/send|recall|announce/.test(path)
         ? route.fulfill({ json: mock.view })
         : route.fulfill({ status: 204 });
     }
@@ -123,10 +128,32 @@ test("the ranking is announced, then starts again from zero", async ({ page }) =
   expect(mock.sent).toEqual(["announce", "evenings"]);
 });
 
+test("the founder and the admins get their titles", async ({ page }) => {
+  const mock = await open(page, { admins: ["Cyd"] });
+  const save = page.getByRole("button", { name: "Enregistrer" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Fondateur").fill("Ana");
+  await page.getByLabel("✿ Admins").fill("Bob");
+  await page.getByLabel("✿ Admins").press("Enter");
+  await page.getByRole("button", { name: "Retirer Cyd des admins" }).click();
+  await expect(page.getByRole("list", { name: "Admins" })).toHaveText("Bob");
+  await save.click();
+  await expect(page.getByText("Titres enregistrés.")).toBeVisible();
+  expect(mock.sent).toEqual(['titles {"founder":"Ana","admins":["Bob"]}']);
+
+  await page.getByLabel("Fondateur").fill("bob");
+  await expect(page.getByText("Un joueur porte un seul titre")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Fondateur").fill("");
+  await save.click();
+  await expect.poll(() => mock.sent.at(-1)).toBe('titles {"founder":null,"admins":["Bob"]}');
+});
+
 test("an older server is updated once stopped", async ({ page }) => {
-  const older = { update_available: true, online: [], games: EVENING.games.map((item) => ({ ...item, ready: false })) };
+  const older = { update_available: true, titles_ready: false, online: [], games: EVENING.games.map((item) => ({ ...item, ready: false })) };
   const mock = await open(page, older, false);
   await expect(page.getByText("Serveur éteint")).toBeVisible();
+  await expect(page.getByText("Mettez les mini-jeux à jour pour voir les titres en jeu.")).toBeVisible();
   const card = page.getByRole("region", { name: "Mise à jour des mini-jeux" });
   await card.getByRole("button", { name: "Mettre à jour" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Mettre à jour" }).click();

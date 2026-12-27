@@ -25,13 +25,14 @@ export function useEvening(server: ServerItem) {
 
 function useEveningAction<T = void>(
   serverId: string,
-  path: "send" | "recall" | "announce" | "evenings" | "update",
+  path: "send" | "recall" | "announce" | "evenings" | "update" | "titles",
   body: (value: T) => unknown = () => undefined,
+  method: "POST" | "PUT" = "POST",
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (value: T) =>
-      sendJson<unknown>("POST", `/api/v1/servers/${serverId}/minigames/${path}`, body(value)),
+      sendJson<unknown>(method, `/api/v1/servers/${serverId}/minigames/${path}`, body(value)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: eveningKey(serverId) }),
   });
 }
@@ -54,4 +55,8 @@ export function useNewEvening(serverId: string) {
 
 export function useUpdateMinigames(serverId: string) {
   return useEveningAction(serverId, "update");
+}
+
+export function useSaveTitles(serverId: string) {
+  return useEveningAction<components["schemas"]["TitlesRequest"]>(serverId, "titles", (titles) => titles, "PUT");
 }

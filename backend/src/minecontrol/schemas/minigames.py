@@ -1,6 +1,7 @@
 """The minigames a server can be made with (ADR 0053), and an evening (ADR 0054)."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +28,16 @@ class SendRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     game: str = Field(max_length=32, examples=["spleef"])
+
+
+PlayerName = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{3,16}$", examples=["Alex"])]
+
+
+class TitlesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    founder: PlayerName | None
+    admins: list[PlayerName] = Field(max_length=10)
 
 
 class _FromService(BaseModel):
@@ -73,6 +84,10 @@ class EveningResponse(BaseModel):
     round_count: int
     started_at: datetime | None = Field(description="null: since the first round")
     update_available: bool
+    founder: str | None = Field(description="The player shown as « Fondateur » in game")
+    admins: list[str] = Field(description="The players shown as « Admin »")
+    titles_ready: bool = Field(description="False: update the server's files to see them")
+    known_players: list[str] = Field(description="Online, on a list, or in a round")
 
     @classmethod
     def build(cls, view: EveningView) -> "EveningResponse":
@@ -96,4 +111,8 @@ class EveningResponse(BaseModel):
             round_count=view.round_count,
             started_at=view.started_at,
             update_available=view.update_available,
+            founder=view.founder,
+            admins=view.admins,
+            titles_ready=view.titles_ready,
+            known_players=view.known_players,
         )
