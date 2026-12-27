@@ -78,3 +78,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0070](0070-cartes-en-structures.md) | Cartes des mini-jeux livrées en structures : moitié moins de mémoire occupée | Implémentée sur la branche `feat/cartes-mini-jeux` |
 | [0071](0071-groupes-et-liste-des-joueurs.md) | Groupes de joueurs avec `/party`, et une liste des joueurs lisible dans tous les jeux | Implémentée sur la branche `feat/groupes-et-tab` |
 | [0072](0072-titres-des-joueurs.md) | Titres devant le pseudo : fondateur et admins des mini-jeux, maître du jeu d'un Fallen Kingdom | Implémentée sur la branche `feat/titres` |
+| [0073](0073-menu-du-fondateur.md) | Menu du fondateur dans le jeu : envoyer, rappeler, lancer, arrêter, annoncer, rejoindre ou expulser | Implémentée sur la branche `feat/menu-fondateur` |

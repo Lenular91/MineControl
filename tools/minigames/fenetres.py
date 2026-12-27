@@ -478,6 +478,44 @@ def grid(title, rows, squares, col, icon):
     return s.im
 
 
+# The founder's menu (fondateur.py): six buttons, then a list and a question that several windows share
+SIX = [(row, column) for row in (1, 3) for column in (0, 3, 6)]  # three columns, two rows each
+BACK = ((4, 2), 5)
+YES_NO = (1, 0), (1, 5)  # four columns, two rows each
+
+
+def founder(title, buttons):
+    """buttons: (its first square, name, icon, colour)."""
+    s = Sheet(5, title, seed=4)
+    middle = W // 2
+    s.moon(middle, TOP + 8, 8)
+    s.village(TOP + SLOT - 3, middle, 15, seed=8)
+    s.picture(middle - 4, TOP + 4, "fleur")
+    for at, name, icon, col in buttons:
+        s.button(at, 3, 2, col, icon, name)
+    return s.im
+
+
+def founder_list(title, squares):
+    s = Sheet(5, title, seed=9)
+    middle = W // 2
+    s.moon(middle, TOP + 8, 8, (112, 88, 120), (92, 72, 108))
+    s.village(TOP + SLOT - 3, middle, 15, seed=11)
+    s.picture(middle - 4, TOP + 4, "fleur")
+    s.wells(squares, PINK)
+    s.button(BACK[0], BACK[1], 1, (190, 134, 255), "boussole", "Retour")
+    return s.im
+
+
+def sure(title):
+    s = Sheet(3, title, seed=6)
+    s.village(TOP + SLOT - 3, W // 2, 13, seed=6)
+    s.wells([(0, 4)], (255, 214, 92))
+    s.button(YES_NO[0], 4, 2, (255, 122, 122), "cloche", "Oui")
+    s.button(YES_NO[1], 4, 2, (214, 219, 228), "torii", "Non")
+    return s.im
+
+
 # ---------------------------------------------------------------------- how the menu plugin writes them
 def title(number, text):
     """The start of a title: the background with that number, then the text over it."""

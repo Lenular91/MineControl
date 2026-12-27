@@ -1011,9 +1011,8 @@ def test_every_window_has_its_drawing_in_the_players_pack() -> None:
     arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {
         *(f"mj_entrer_{arena}.yml" for arena in arenas),
-        *(f"mj_voir_{arena}.yml" for arena in HALLS),
-        *(f"mj_voir_{game}.yml" for game in MAPS),
-        *(f"mj_voir_{arena}.yml" for arena, game in bundle.rooms if game in MAPS),
+        *(f"mj_voir_{arena}.yml" for arena in arenas),
+        *(f"mj_lancer_{arena}.yml" for arena in arenas),
     }  # these only pass an order on: nobody ever sees them
     for look in ("background", "frame"):
         assert f"assets/minijeux/textures/gui/sprites/tooltip/hanami_{look}.png" in held
