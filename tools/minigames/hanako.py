@@ -411,6 +411,7 @@ def rules(g, kit):
     F(
         "souffle",
         f"execute {test('court')} {test('bouge')} run return run {call('court')}",
+        "execute if score @s mj_hn_souffle matches ..-1 run scoreboard players set @s mj_hn_souffle 0",
         f"execute if score @s mj_hn_souffle matches ..{BREATH - 1} run scoreboard players add @s mj_hn_souffle 2",
         f"execute if score @s mj_hn_souffle matches 40.. run attribute @s movement_speed modifier remove {NS}:hn_souffle",
     )
@@ -418,9 +419,11 @@ def rules(g, kit):
         "court",  # called every four ticks
         "scoreboard players remove @s mj_hn_souffle 4",
         "execute if score @s mj_hn_souffle matches 1.. run return 0",
+        # out of breath: slowed down, one pants at once, then every two seconds (below zero, the score counts them)
+        f"execute store success score #neuf mj_n run attribute @s movement_speed modifier add {NS}:hn_souffle -0.3 add_multiplied_total",
+        "execute if score #neuf mj_n matches 0 if score @s mj_hn_souffle matches -39.. run return 0",
         "scoreboard players set @s mj_hn_souffle 0",
         "playsound entity.player.breath player @a ~ ~ ~ 0.7 0.8",
-        f"attribute @s movement_speed modifier add {NS}:hn_souffle -0.3 add_multiplied_total",
     )
     F(
         "bruit",  # four times a second, unless one is hidden
