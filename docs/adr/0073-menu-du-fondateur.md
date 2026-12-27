@@ -35,3 +35,5 @@ attendre, en arrêter une seule, afficher une annonce, rejoindre un joueur.
 - On ne clique pas dans une fenêtre en mode spectateur : le menu demande de revenir au hub d'abord.
 - Les fenêtres ont trois nouveaux fonds : les joueurs téléchargent un nouveau pack de textures (moins de 120 Ko).
 - Les serveurs existants reçoivent le menu avec « Mettre à jour », une fois arrêtés.
+- **Un opérateur n'a pas le double saut du hub** : Akropolis le refuse à qui peut utiliser `/fly`. Comme « Lancer » demande d'être
+  opérateur, le hub donne le vol aux opérateurs à chaque arrivée, et les jeux le retirent.

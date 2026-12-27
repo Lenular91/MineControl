@@ -164,6 +164,8 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
     assert hub["join_settings"]["clear_inventory"] is True
     assert list(hub["custom_join_items"]["items"]) == ["boussole", "groupe"]
     assert hub["kept"] == "by the plugin"
+    # The lobby plugin refuses the double jump to operators: they fly instead, each time they come
+    assert hub["fly"]["force_on_join"] is True
     assert (folder / "plugins/BattleArena/arenas").is_dir()
     assert (folder / "plugins/ArenaSpleef/arenas/tnt_run.yml").is_file()
     assert (folder / DATAPACK / "pack.mcmeta").is_file()
