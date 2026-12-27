@@ -602,6 +602,34 @@ GAMES = [
             "De 1 à 8 joueurs de préférence. Âmes sensibles, passez votre chemin.",
         ],
     ),
+    dict(
+        id="kamikakushi",
+        family="secret",
+        arena="Kamikakushi",
+        name="Kamikakushi",
+        color="aqua",
+        hexa="#b9c8e8",
+        game="kamikakushi",  # a story (kamikakushi.py) in a night train and a forest (foret.py); all together
+        least=1,
+        minutes=60,  # a safety only: the story ends by itself
+        x=-3500,
+        half=112,
+        layers=[],
+        icon="creaking_heart",
+        glass="gray_stained_glass",
+        floor="deepslate_tiles",
+        map="Forêt",
+        shovel=False,
+        rock=[("deepslate", 0.6), ("stone", 0.4)],
+        rules=[
+            "Une histoire d'horreur, tous ensemble. Le dernier train s'arrête en pleine forêt, et il n'y a plus personne.",
+            "Fouille, lis, écoute, et suis le chemin. Parfois, il vaut mieux éteindre sa lampe.",
+            "Quand elle compte, elle a le dos tourné. Quand elle se retourne, ne bouge plus.",
+            "Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
+            "La forêt sait imiter vos amis : un message sous leur nom peut être faux.",
+            "De 1 à 6 joueurs de préférence, 15 à 30 minutes. Âmes sensibles, passez votre chemin.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies

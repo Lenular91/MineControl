@@ -66,6 +66,7 @@ def test_a_title_never_gives_a_player_away() -> None:
         "bedwars",
         "hikabrain",
         "hanako",
+        "kamikakushi",
     ):
         assert not any(arena.startswith(secret) for arena in kept), secret
 

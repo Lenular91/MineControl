@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, play on the five-camp Hanami map or import your own, place bases on an interactive plan, customize the rules and scoreboard, follow the game, keep its report (kills, deaths, winning team) and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, fifteen games sorted by category and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, sixteen games sorted by category and scores kept by MineControl. |
 | **Discord** | In the channel you choose: a message that tells whether the server is open, and the results of the evening. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
@@ -135,6 +135,7 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="144" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="144" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hanako.svg" width="144" alt="Hanako: All together in a haunted school: find the talismans, then run."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-kamikakushi.svg" width="144" alt="Kamikakushi: The last train stops in the woods. Somebody is counting out there."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-build-battle.svg" width="144" alt="Build Battle: Everybody builds the same theme, then gives a mark to the others."></a>
 </p>
 
@@ -166,6 +167,7 @@ portal, alone or as a group with `/party`:
 - **Murder**: one murderer hides in a Japanese inn, unmask them before it is too late.
 - **Loup-garou**: werewolves among the villagers, debate by the fire, then vote.
 - **Hanako**: all together in a haunted school, find the talismans, then run.
+- **Kamikakushi**: the last train stops in the woods, and somebody is counting out there.
 
 **Creation**
 
@@ -177,7 +179,7 @@ The PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
 (1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3. Pick the size as you enter: several games
 run at the same time, each in its own room. While you wait for an
 opponent, you can train against the clock. Jump and Dropper can also be played alone,
-and the server keeps your best times. So can Hanako, if you dare.
+and the server keeps your best times. So can Hanako and Kamikakushi, if you dare.
 
 The Dropper has six maps, the Jump and Hide and Seek three each, one of them dark, drawn
 from Japanese horror stories. You choose as you enter.

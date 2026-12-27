@@ -8,6 +8,7 @@ wants (``mj_hn_vers``); « suite » gives the ways out worth taking. It heads fo
 way (step 0), then after it (step 1), then for what it wants once in the same place.
 """
 
+import lampe
 from village import OPEN
 
 EXIT_HOLD, RUN = 30, 60  # seconds: before the front door gives way, then to reach the torii
@@ -284,14 +285,7 @@ def rules(g, kit):
     F("pose_pile", thing("pile", 0.5, 5), "tag @e[type=item_display,tag=mj_hn_neuf] remove mj_hn_neuf")
 
     # ------------------------------------------------------------------ the players
-    lamp = (
-        f'goat_horn[item_model="{NS}:npc/lampe",custom_name={{text:"Lampe",color:"{GOLD}",italic:false}},'
-        'lore=[{text:"Clic droit : allumer ou éteindre",color:"gray",italic:false}],custom_data={mj:"lampe"},'
-        "max_stack_size=1,max_damage=100,damage=0,"
-        'instrument={sound_event:"minecraft:intentionally_empty",use_duration:.2f,range:1f,description:""},'
-        f'use_cooldown={{seconds:.3f,cooldown_group:"{NS}:lampe"}},tooltip_display={{hidden_components:[instrument]}},'
-        "use_effects={can_sprint:true,speed_multiplier:1f,interact_vibrations:false}]"
-    )
+    lamp = lampe.item(NS, GOLD)
     F(
         "entre",
         f"scoreboard players add {n('id')} 1",
@@ -306,9 +300,7 @@ def rules(g, kit):
         "scoreboard players set @s mj_hn_lampe 1",
         "scoreboard players set @s mj_hn_songe 40",
         f"item replace entity @s hotbar.0 with {lamp}",
-        'summon marker ~ ~1 ~ {Tags:["mj_hn_ent","mj_hn_lum","mj_hn_neuf"]}',
-        "scoreboard players operation @e[type=marker,tag=mj_hn_neuf] mj_hn_id = @s mj_hn_id",
-        "tag @e[type=marker,tag=mj_hn_neuf] remove mj_hn_neuf",
+        *lampe.give("hn"),
     )
     F(
         "arrive",
@@ -344,8 +336,8 @@ def rules(g, kit):
     F("zone_ici", "$scoreboard players set @s mj_hn_zone $(z)", "tag @s remove mj_hn_aile")
     F("zone_aile", "$scoreboard players set @s mj_hn_zone $(z)", "tag @s add mj_hn_aile")
 
-    # The lamp: one block of light goes where the player looks
-    beam = "@e[type=marker,tag=mj_hn_ici,limit=1]"
+    # The lamp (lampe.py)
+    lampe.rules(F, call, NS, "hn")
     F(
         "clic",
         "scoreboard players set @s mj_tir 0",
@@ -357,7 +349,7 @@ def rules(g, kit):
     F(
         "lampe",
         "scoreboard players operation #id mj_n = @s mj_hn_id",
-        "execute as @e[type=marker,tag=mj_hn_lum] if score @s mj_hn_id = #id mj_n run tag @s add mj_hn_ici",
+        lampe.mine("hn"),
         "scoreboard players operation #feu mj_n = @s mj_hn_lampe",
         "execute unless score @s mj_hn_choc matches 0 run scoreboard players set #feu mj_n 0",
         "execute if entity @s[tag=mj_hn_casier] run scoreboard players set #feu mj_n 0",
@@ -372,20 +364,6 @@ def rules(g, kit):
         "tag @e[type=marker,tag=mj_hn_ici] remove mj_hn_ici",
         "execute if score @s mj_hn_lampe matches 1.. run scoreboard players remove @s mj_hn_pile 2",
         "execute if score @s mj_hn_lampe matches 1.. if score @s mj_hn_pile matches ..0 run " + call("morte"),
-    )
-    F("eteint", f"execute at {beam} run fill ~ ~ ~ ~ ~ ~ air replace light")
-    F(
-        "rayon",
-        "scoreboard players add #pas mj_n 1",
-        f"execute if score #pas mj_n matches ..11 positioned ^ ^ ^.7 if block ~ ~ ~ #{NS}:hn_creux run return run {call('rayon')}",
-        f"execute align xyz positioned ~.5 ~.5 ~.5 run {call('eclaire')}",
-    )
-    F(
-        "eclaire",
-        "execute if entity @e[type=marker,tag=mj_hn_ici,distance=..0.2] if block ~ ~ ~ light run return 0",
-        call("eteint"),
-        f"tp {beam} ~ ~ ~",
-        "setblock ~ ~ ~ light[level=13] keep",
     )
     F(
         "morte",
@@ -1020,12 +998,6 @@ def rules(g, kit):
         "scoreboard players set @s mj_tenu 0",
         f"function {NS}:spectre/aide",
     )
-    F(
-        "sans_lampe",
-        "scoreboard players operation #id mj_n = @s mj_hn_id",
-        f"execute as @e[type=marker,tag=mj_hn_lum] if score @s mj_hn_id = #id mj_n at @s run {call('noir')}",
-    )
-    F("noir", "fill ~ ~ ~ ~ ~ ~ air replace light", "kill @s")
     F(
         "perdu",
         call("sorti"),

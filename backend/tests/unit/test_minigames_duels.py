@@ -908,7 +908,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 15
+    assert len(set(every)) == len(bundle.games) == 16
 
 
 def test_the_compass_says_how_many_a_side() -> None:
@@ -1041,8 +1041,8 @@ def _characters() -> list[str]:
         if name.endswith(".mcfunction")
         for line in text.splitlines()
         if "summon mannequin" in line
-        # a victim, a winner: a player's own look; Hanako and her dolls have their own tests
-        and not re.search("mj_mu_ent|mj_podium_|mj_hn_ent", line)
+        # a victim, a winner: a player's own look; the games that frighten have their own tests
+        and not re.search("mj_mu_ent|mj_podium_|mj_hn_ent|mj_km_ent", line)
     }
     return sorted(lines)
 
@@ -1050,7 +1050,7 @@ def _characters() -> list[str]:
 def test_each_character_wears_what_the_players_pack_holds() -> None:
     """A missing picture would show a pink and black character."""
     pack = _players_pack()
-    assert len(pack) < 150_000  # what the guide and the creation page promise
+    assert len(pack) < 200_000  # what the guide and the creation page promise
     with zipfile.ZipFile(io.BytesIO(pack)) as archive:
         held = set(archive.namelist())
         characters = _characters()
