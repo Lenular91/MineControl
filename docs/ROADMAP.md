@@ -437,4 +437,10 @@
   - [x] `/annonce` en grand chez tous les joueurs
   - [x] Rejoindre un joueur, ou l'expulser après confirmation
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 64 - Hanako, un jeu d'horreur en équipe** (branche `feat/ecole`) ([ADR 0074](adr/0074-hanako.md))
+  - [x] Une école japonaise abandonnée sur trois niveaux, sombre, avec une vieille aile qui s'ouvre en cours de partie
+  - [x] Hanako : elle rôde, entend, voit, poursuit, ouvre les portes et fouille les casiers ; les poupées bougent hors du regard
+  - [x] Lampe à piles, talismans, cachot et amis à libérer, fuite finale, frayeurs propres à chaque joueur
+  - [x] Parties entières jouées par des robots, seul et à huit, et école parcourue à pied
+  - [ ] Valider la peur et la difficulté avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

@@ -9,6 +9,7 @@ import duels
 from arenas import arena as build_arena
 from bassin import bassin as build_bassin
 from donjons import donjons as build_donjons
+from ecole import ecole as build_ecole
 from hameau import hameau as build_hameau
 from iles import iles as build_iles
 from jardins import jardins as build_jardins
@@ -26,7 +27,7 @@ build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), buil
 DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup": build_hameau}
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
-DRAW["towers"] = build_pagodes
+DRAW |= {"towers": build_pagodes, "hanako": build_ecole}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

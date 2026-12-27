@@ -18,7 +18,9 @@ closed, or an object is too rare to hide among. The inn of Murder is in `ryokan.
 and its rules in `murder.py`: the build stops if a room has a single way out, a
 corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou is in
 `hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
-or is dark. The rooms of Build Battle are in `jardins.py` and its rules in
+or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its faces in `fantome.py`: the
+build stops if a room, a locker or one of the ghost's ways is blocked
+([ADR 0074](../../docs/adr/0074-hanako.md)). The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
@@ -48,7 +50,7 @@ These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an are
 with its own functions, drawn from the same map a little further east. `salles.py` finds
 a room for the size a player picks, and shares out an evening. The characters of the lobby
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
-pack, which must stay under 120 KB.
+pack, which must stay under 150 KB.
 
 `groupes.py` writes `/party`, the groups that follow their leader, and `banniere.py` the banner of the
 player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).

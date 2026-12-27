@@ -180,6 +180,22 @@ EMBERS = HAUNTED | {  # the forge of the oni
     "audio/ambient_sounds": {"loop": "minecraft:ambient.basalt_deltas.loop"},
     FALLING: air("white_ash", 0.01),
 }
+SCHOOL = HAUNTED | {  # Hanako: beyond a few steps there is nothing, whatever the brightness of the screen
+    "visual/sky_color": "#000000",
+    "visual/fog_color": "#020104",
+    "visual/fog_start_distance": 1.5,
+    "visual/fog_end_distance": 21.0,
+    "visual/sky_fog_end_distance": 21.0,
+    "visual/cloud_color": "#00000000",
+    "visual/ambient_light_color": "#030304",
+    "visual/sky_light_color": "#7a86b8",
+    "visual/sky_light_factor": 0.1,
+    "audio/ambient_sounds": {
+        "loop": "minecraft:ambient.soul_sand_valley.loop",
+        "additions": {"sound": "minecraft:ambient.cave", "tick_chance": 0.0012},
+    },
+    FALLING: air("white_ash", 0.004),
+}
 MAPS = {  # over the maps that are not those of a duel, by arena
     "dropper_m2": "abysses",
     "dropper_m3": "festin",
@@ -190,6 +206,7 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "jump_m3": "hante",
     "hide_seek_m2": "port",
     "hide_seek_m3": "hante",
+    "hanako": "ecole",
 }
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
@@ -197,6 +214,7 @@ BIOMES = {
     "forge": biome(EMBERS, "#8a3a22", "#7a4a30", "#c0502a"),
     "cosmos": biome(MOON, "#b79af0", "#8fa0e0", "#7a6cf0"),
     "hante": biome(HAUNTED, "#5a4038", "#5c5a46", "#3a1020", dry="#6a4a3a"),
+    "ecole": biome(SCHOOL, "#3a3630", "#46463c", "#20101a", dry="#4a3a30"),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),

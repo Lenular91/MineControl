@@ -428,11 +428,12 @@ def stand(B, x, z, n, g):
 # The seven gates are taken: the next games have their own small building in the garden
 SIDES = [(-22, 7), (16, 12)]
 LAST = (-32, 6)  # and the last one stands beside the court of the duels
+SCHOOL = (-12, -29)  # the door of Hanako, apart from the others, on the way to the crystal pool
 STANDS = set().union(
     *(room(*s) for s in SPOTS7),
     {
         (x + a, G + k, z + b)
-        for x, z in (*SIDES, LAST)
+        for x, z in (*SIDES, LAST, SCHOOL)
         for a in range(-3, 4)
         for b in range(-3, 4)
         for k in range(1, 16)
@@ -556,6 +557,39 @@ def small_tower(B, x, z, g):
     d.p(0, G + 15, 0, "lightning_rod[facing=up]")
     for a, b in ((3, 3), (-3, 3), (3, -3), (-3, -3)):
         d.p(a, G + 3, b, "lantern[hanging=true]")
+    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def small_school(B, x, z, g):
+    """The way to Hanako: a corner of an old school, open to the east, with the red door of the third stall."""
+    d = Draw()
+    paved(d, g)
+    post = "stripped_dark_oak_log"
+    for b in range(-3, 4):
+        for k in range(1, 5):
+            d.p(-3, G + k, b, post if abs(b) == 3 or k == 4 else ("calcite", "diorite")[hsh(b, k, 7) < 0.3])
+    for a in range(-2, 2):
+        for b in (-3, 3):
+            for k in range(1, 5):
+                d.p(a, G + k, b, "spruce_planks" if k == 1 else post if a == 1 or k == 4 else "calcite")
+    for k in (2, 3):
+        for b in (-3, 3):
+            d.p(-1, G + k, b, "light_gray_stained_glass")
+    for k, half in ((1, "lower"), (2, "upper")):  # the only one that is not white
+        d.p(-2, G + k, 0, f"mangrove_door[facing=east,half={half},hinge=left]")
+        for b in (-1, 1):
+            d.p(-2, G + k, b, "polished_andesite")
+    for b in (-1, 0, 1):
+        d.p(-2, G + 3, b, "polished_andesite_slab")
+    for k in range(3):  # the roof
+        for a in range(-4 + k, 4 - k):
+            for b in range(-4 + k, 5 - k):
+                d.p(a, G + 5 + k, b, "deepslate_tiles")
+    d.p(0, G + 8, 0, "deepslate_tile_slab")
+    d.p(0, G + 4, 0, "soul_lantern[hanging=true]")
+    for b in (-3, 3):
+        d.p(3, G + 1, b, "polished_blackstone")
+        d.p(3, G + 2, b, "soul_lantern")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
 
 
@@ -1124,6 +1158,8 @@ def hub(games):
     court(B, games[after : after + len(GATES)])
     for g in games[after + len(GATES) :][:1]:
         small_tower(B, *LAST, g)
+    for g in games[after + len(GATES) + 1 :][:1]:
+        small_school(B, *SCHOOL, g)
     honours(B)
     # ---- trees
     LOW.update(PATH)
@@ -1450,7 +1486,10 @@ def hub(games):
                 if f:
                     B[x, y + 1, z] = f
     spots = (
-        [SPOTS7[i][:2] for i in ORDER] + SIDES + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES] + [LAST]
+        [SPOTS7[i][:2] for i in ORDER]
+        + SIDES
+        + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES]
+        + [LAST, SCHOOL]
     )
     assert len(games) <= len(spots), "no place left for a game"
     return B, spots[: len(games)]

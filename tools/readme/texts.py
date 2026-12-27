@@ -165,6 +165,10 @@ GAMES = {
         "en": ("Loup-garou", ["Werewolves among the villagers:", "debate by the fire, then vote."]),
         "fr": ("Loup-garou", ["Des loups parmi les villageois :", "débattez autour du feu, puis votez."]),
     },
+    "hanako": {
+        "en": ("Hanako", ["All together in a haunted school:", "find the talismans, then run."]),
+        "fr": ("Hanako", ["Tous ensemble dans une école hantée :", "trouvez les talismans, puis fuyez."]),
+    },
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
         "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),

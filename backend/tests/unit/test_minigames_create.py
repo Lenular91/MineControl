@@ -106,6 +106,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "tours": 2,
         "hikabrain": 2,
         "towers": 2,
+        "hanako": 1,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -117,7 +118,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
         ("PvP", ["BedWars", "Rush", "Shiro", "Hikabrain", "The Towers"]),
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
         ("Parcours", ["Jump", "Dropper"]),
-        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou"]),
+        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako"]),
         ("Création", ["Build Battle"]),
     ]
 
@@ -326,7 +327,7 @@ def _players_pack() -> bytes:
 
 
 @pytest.mark.parametrize(
-    "game", ["jump", "hide_seek", "murder", "loup_garou", "dropper", "de_a_coudre"]
+    "game", ["jump", "hide_seek", "murder", "loup_garou", "dropper", "de_a_coudre", "hanako"]
 )
 def test_nobody_flies_in_our_own_games(game: str) -> None:
     """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
@@ -369,14 +370,15 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 35)
+            str(number) for number in range(1, 36)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
+        "115",  # or the school
         "108",  # or the wells
-        *(str(number) for number in range(130, 135)),  # those of the other maps too
-        *(str(number) for number in range(110, 126)),  # or a duel
+        *(str(number) for number in range(131, 136)),  # those of the other maps too
+        *(str(number) for number in range(110, 127) if number != 115),  # or a duel
     ]
 
 
@@ -636,7 +638,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 19" in done[2]  # only then
+    assert "set #carte mj_n 20" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -933,7 +935,7 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
 
 
 # The old well, the small bath and the small tower: seven gates are enough around the lobby.
-SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6)}
+SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29)}
 # The court of the duels: a gate on each side, and the way to its back.
 COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
@@ -942,7 +944,7 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
     gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
-    assert (len(stands), len(gates)) == (14, 7)
+    assert (len(stands), len(gates)) == (15, 7)
     for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
@@ -1041,7 +1043,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 14
+    assert len(named) == 15
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

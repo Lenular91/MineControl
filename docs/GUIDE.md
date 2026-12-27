@@ -580,7 +580,7 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les quatorze
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les quinze
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
@@ -588,7 +588,7 @@ jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
 | Parcours | Jump, Dropper | 1 à 20 |
-| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6) | jusqu'à 20 |
+| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1) | jusqu'à 20 |
 | Création | Build Battle | 3 à 20 |
 
 MineControl choisit la version de Minecraft et installe Paper et les plugins
@@ -597,7 +597,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 120 Ko) pour l'affichage et les menus. Il est
+petit pack de textures (moins de 150 Ko) pour l'affichage et les menus. Il est
 nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
@@ -611,7 +611,8 @@ déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 
 Vous pouvez aussi vous promener dans le hub et cliquer sur un portail. Les jeux de
 PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
-à côté. Le Dropper s'ouvre sur le vieux puits et le Dé à coudre sur le petit bain. En haut de l'écran, le hub
+à côté. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
+d'une vieille école, sur le chemin du bassin aux cristaux. En haut de l'écran, le hub
 indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
 chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
 
@@ -810,7 +811,7 @@ Dans les deux jeux, dès que 30 % des joueurs sont arrivés, les autres ont une 
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
 chaque carte et affiche le record au départ.
 
-### Mystère : Hide and Seek, Murder et Loup-garou
+### Mystère : Hide and Seek, Murder, Loup-garou et Hanako
 
 À **Hide and Seek**, les joueurs se cachent en se changeant en objet du décor : un
 village de nuit, un port au couchant, ou un village maudit, plus sombre. Un chercheur est tiré au sort pour environ cinq joueurs :
@@ -877,6 +878,29 @@ Sur Discord, coupez tous vos micros la nuit ; les morts les gardent coupés jusq
 la fin. N'écrivez pas non plus dans le chat ordinaire la nuit : le jeu ne peut pas
 le bloquer.
 
+**Hanako** est un jeu d'horreur, et tout le monde est dans la même équipe. Vous êtes
+enfermés la nuit dans une vieille école japonaise avec le fantôme d'une écolière :
+
+- **Le but** : trouvez les talismans cachés dans les salles et rapportez-les à l'autel du
+  hall, deux au plus à la fois. Il en faut de 4 à 8 selon le nombre de joueurs. Une fois les premiers
+  posés, une vieille aile s'ouvre : les derniers sont là. Leur place change à chaque partie.
+- **La lampe** : un clic droit l'allume ou l'éteint. Elle éclaire quatre minutes ; des piles
+  sont cachées dans les salles.
+- **Hanako** entend courir de loin, marcher de près, et n'entend pas les joueurs accroupis. Elle vous voit mieux
+  avec la lampe allumée. Un cœur qui bat annonce qu'elle approche. Pour lui échapper, sortez de sa vue ou
+  cachez-vous dans un casier d'un clic droit, sans qu'elle vous voie y entrer. Accroupissez-vous pour en sortir.
+- **Attrapé**, vous vous réveillez au cachot, au sous-sol. Un ami vous libère en restant
+  quelques secondes devant la grille. La deuxième fois, vous regardez la fin en volant.
+  Seul, la serrure finit par céder.
+- **Les poupées** de la vieille aile n'avancent que si personne ne les regarde.
+- **La fuite** : au dernier talisman, tenez 30 secondes, puis la porte du hall s'ouvre. Vous avez une
+  minute pour traverser la cour jusqu'au torii.
+
+Une partie dure 10 à 15 minutes. Le jeu est pensé pour 1 à 8 joueurs : à plus, on a moins peur. Mettez un casque
+et baissez la luminosité de Minecraft. Certains bruits et certaines ombres ne sont que pour vous.
+Le jeu contient des cris et des visages qui surgissent en plein écran : prévenez les personnes sensibles
+et ne le proposez pas aux plus jeunes.
+
 ### Création : Build Battle
 
 À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
@@ -914,7 +938,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Build Battle, les moyennes des notes font le podium. Aux jeux de
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.

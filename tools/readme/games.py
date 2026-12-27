@@ -495,6 +495,62 @@ def de_a_coudre() -> Art:
     return art
 
 
+def hanako() -> Art:
+    """The corridor of the old school: a lamp, and what stands at the end of its light."""
+    art = Art(W, H)
+    cx, cy = 118, 40  # where the lines meet
+    dx, dy = (art.x - cx) / 100, (art.y - cy) / 48
+    far = np.maximum(np.abs(dx), np.abs(dy))
+    near = np.clip(far, 0.12, 1)
+    wall, floor = np.abs(dx) > np.abs(dy), dy > 0
+    art.ramp(near, ["0d0a1c", "141027", "1c1633", "241c3e"], wall)
+    art.ramp(near, ["120c1a", "1f1524", "2c1d2c", "3a2632"], ~wall & floor)
+    art.ramp(near, ["0a0816", "100c20", "161129", "1c1631"], ~wall & ~floor)
+    deep = np.log(near) * 4
+    course = deep - np.floor(deep)
+    art.tint(~wall & floor & (np.abs((dx / near * 5) % 1 - 0.5) > 0.44), NIGHT, 0.5)  # boards
+    height = np.where(wall, dy / near, 0)
+    door = wall & (height > -0.55) & (course > 0.25) & (course < 0.75)
+    art.paint(door & (near > 0.13), "2b1d33")
+    art.tint(door & (height > -0.4) & (height < 0.1) & (course > 0.36) & (course < 0.64), "5b6f96", 0.35)
+    art.tint(wall & (np.abs(height - 0.45) < 0.03), NIGHT, 0.6)
+    # the beam of the lamp
+    hand = (57, 77)
+    along = (art.x - hand[0]) / (cx - hand[0])
+    axis = hand[1] + (cy + 4 - hand[1]) * along
+    for wide, much in ((26, 0.10), (19, 0.14), (12, 0.16)):
+        lit = (along > 0) & (np.abs(art.y - axis) < 2 + wide * np.clip(along, 0, 1.2))
+        art.tint(lit, "ffe2a0", much * np.clip((1.75 - along) / 0.6, 0, 1))
+    # her: long black hair, a white blouse, a red skirt
+    x, y = cx, cy + 22
+    art.rect(x - 4, y - 7, x - 2, y, "cbb9c9")
+    art.rect(x + 1, y - 7, x + 3, y, "cbb9c9")
+    art.rect(x - 6, y - 16, x + 5, y - 7, "a8212c")
+    art.rect(x - 6, y - 16, x + 5, y - 15, "d43a35")
+    art.rect(x - 5, y - 27, x + 4, y - 17, "e9e0ee")
+    art.rect(x - 8, y - 27, x - 6, y - 12, "d8cddf")
+    art.rect(x + 5, y - 27, x + 7, y - 12, "d8cddf")
+    art.rect(x - 6, y - 39, x + 5, y - 28, "0b0714")
+    art.rect(x - 7, y - 36, x - 4, y - 17, "0b0714")
+    art.rect(x + 3, y - 36, x + 6, y - 17, "0b0714")
+    art.rect(x - 3, y - 35, x + 2, y - 29, "f4edf6")
+    art.rect(x - 3, y - 34, x - 2, y - 32, "120a18")
+    art.rect(x + 1, y - 34, x + 2, y - 32, "120a18")
+    art.dot(x - 2, y - 33, "ff3b3b")
+    art.dot(x + 1, y - 33, "ff3b3b")
+    art.rect(x - 1, y - 30, x, y - 29, "5a0f1c")
+    player(art, "run", 44, 84, "3f7fc4")
+    art.rect(50, 77, 54, 78, "8a7a9c")
+    art.rect(55, 76, 56, 79, "ffe7a8")
+    # a talisman on the wall, the only other light
+    art.light(182, 40, [(16, 0.10), (9, 0.18)], "ffb45c")
+    art.rect(179, 33, 185, 48, "f4e6c8")
+    art.rect(181, 35, 183, 46, "c83532")
+    art.rect(180, 38, 184, 38, "c83532")
+    art.rect(180, 42, 184, 42, "c83532")
+    return art
+
+
 ARENAS = {
     "bedwars": bedwars,
     "rush": rush,
@@ -509,6 +565,7 @@ ARENAS = {
     "hide-and-seek": hide_and_seek,
     "murder": murder,
     "loup-garou": loup_garou,
+    "hanako": hanako,
     "build-battle": build_battle,
 }
 

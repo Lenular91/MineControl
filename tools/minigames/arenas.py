@@ -575,6 +575,33 @@ GAMES = [
             "Du 1v1 au 4v4.",
         ],
     ),
+    dict(
+        id="hanako",
+        family="secret",
+        arena="Hanako",
+        name="Hanako",
+        color="light_purple",
+        hexa="#cbbcf2",
+        game="hanako",  # our own rules (hanako.py) in an abandoned school (ecole.py); everybody together
+        least=1,
+        minutes=20,  # a safety only: a game ends by itself within seventeen minutes
+        x=-3100,
+        half=70,
+        layers=[],
+        icon="soul_lantern",
+        glass="black_stained_glass",
+        floor="black_concrete",
+        map="École",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Tous ensemble, enfermés la nuit dans une vieille école. Trouvez les talismans et fuyez !",
+            "Hanako entend ceux qui courent : marche accroupi, éteins ta lampe, cache-toi dans un casier.",
+            "Attrapé une fois, tu finis au cachot : un ami peut t'ouvrir. La deuxième, c'est fini.",
+            "Les poupées de la vieille aile ne bougent que si personne ne les regarde.",
+            "De 1 à 8 joueurs de préférence. Âmes sensibles, passez votre chemin.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies
