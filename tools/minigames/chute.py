@@ -3,7 +3,7 @@
 They see about a second and a half ahead, react in 0.15 s and aim almost well. What counts is their share of
 falls that end in the water, on a well they do not know: real players also learn it, fall after fall.
 
-    python tools/minigames/chute.py [number of drawings to compare for each well]
+    python tools/minigames/chute.py [level, from 1] [number of drawings to compare for each well]
 """
 
 import math
@@ -64,19 +64,23 @@ def lands(shut, seen, water, rnd):
     return math.hypot(s[0], s[1]) < water + 0.3
 
 
-def share(k, seed, falls=200):
+def share(level, k, seed, falls=200):
     """The share of falls that end in the water; None for a drawing the build would refuse."""
-    B, way = P.well(k, seed)
-    if B is None or not P.passes(B, k, way):
+    L = P.levels()[level - 1]
+    B, way = P.well(L, k, seed)
+    if B is None or not P.passes(B, L, k, way):
         return k, seed, None
-    shut, seen = list(P.layers(B, 0)), list(P.layers(B, 0.1))
+    room = P.cells(L)
+    shut, seen = list(P.layers(B, 0, room)), list(P.layers(B, 0.1, room))
     rnd = random.Random(5)
-    return k, seed, sum(lands(shut, seen, P.WELLS[k][2], rnd) for _ in range(falls)) / falls
+    return k, seed, sum(lands(shut, seen, L.wells[k].water, rnd) for _ in range(falls)) / falls
 
 
 if __name__ == "__main__":
-    seeds = [P.SEEDS] if len(sys.argv) < 2 else [[s] * 6 for s in range(int(sys.argv[1]))]
-    jobs = [(k, row[k]) for k in range(6) for row in seeds]
+    level = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    wells = P.levels()[level - 1].wells
+    tried = [range(int(sys.argv[2])) if len(sys.argv) > 2 else [w.seed] for w in wells]
+    jobs = [(level, k, seed) for k, seeds in enumerate(tried) for seed in seeds]
     with ProcessPoolExecutor(8) as pool:
         for k, seed, value in pool.map(share, *zip(*jobs)):
-            print(P.WELLS[k][0], seed, "-" if value is None else f"{value:.0%}", flush=True)
+            print(wells[k].name, seed, "-" if value is None else f"{value:.1%}", flush=True)

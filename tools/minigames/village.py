@@ -83,6 +83,9 @@ OPEN = (  # walked through, and seen through by a search
     "bluet",
     "lily_of",
     "water",
+    "poppy",
+    "dead_bush",
+    "pale_hanging_moss",
 )
 CLEAR = (*OPEN, "glass", "leaves", "azalea", "fence", "lantern", "slab", "stairs", "wall", "chain", "bamboo[")
 CLEAR += ("cauldron", "composter", "barrier", "campfire", "ladder")
@@ -94,6 +97,8 @@ SHINE = {
     "jack_o_lantern": 15,
     "campfire": 15,
     "sea_lantern": 15,
+    "soul_lantern": 10,
+    "crying_obsidian": 10,
 }
 
 
@@ -634,20 +639,22 @@ def petals(B):
                     B[x, y + 1, z] = f"pink_petals[flower_amount={1 + int(4 * hsh(z, x, 63))}]"
 
 
-def scatter(B, seen):
+ZONES = (  # what lies about, by part of the village
+    (lambda x, z: z < -17 and x < -20, (BAMB, BAMB, LANT, STONE, LOG)),
+    (lambda x, z: z < -17 and x > 20, (AZAL, BUSH, STONE, LANT)),
+    (lambda x, z: z < -17, (STONE, LANT, AZAL, LAMPION, BUSH)),
+    (lambda x, z: z > 25 and x < 0, (HAY, MEL, PUMP, COMP, BEE, JACK)),
+    (lambda x, z: z > 25, (MEL, KELP, LOG, WOOL, CAUL, HAY)),
+    (lambda x, z: True, (HAY, COMP, LOG, LANT, PUMP, AZAL, CAUL, LAMPION, KELP, BEE, BUSH, JACK)),
+)
+
+
+def scatter(B, seen, zones=ZONES, centre=(0, 4), most=210):
     """More objects against walls, trees and rocks, where they close no way."""
-    zones = (
-        (lambda x, z: z < -17 and x < -20, (BAMB, BAMB, LANT, STONE, LOG)),
-        (lambda x, z: z < -17 and x > 20, (AZAL, BUSH, STONE, LANT)),
-        (lambda x, z: z < -17, (STONE, LANT, AZAL, LAMPION, BUSH)),
-        (lambda x, z: z > 25 and x < 0, (HAY, MEL, PUMP, COMP, BEE, JACK)),
-        (lambda x, z: z > 25, (MEL, KELP, LOG, WOOL, CAUL, HAY)),
-        (lambda x, z: True, (HAY, COMP, LOG, LANT, PUMP, AZAL, CAUL, LAMPION, KELP, BEE, BUSH, JACK)),
-    )
     n = 0
     solid = lambda c: c in B and not B[c].startswith(OPEN)
     for x, y, z in sorted(seen, key=lambda c: hsh(c[0] + c[1] * 7, c[2], 50)):
-        if n == 210 or not Y < y <= Y + TERRACE + 2 or (x, y, z) in B or (x, y + 1, z) in B:
+        if n == most or not Y < y <= Y + TERRACE + 2 or (x, y, z) in B or (x, y + 1, z) in B:
             continue
         if (
             B.get((x, y - 1, z), "water") in ("water", "barrier")
@@ -663,7 +670,7 @@ def scatter(B, seen):
         ways = sum(shut[i] and not shut[(i + 1) % 8] for i in range(8))
         if ways != 1 or not any(shut[::2]) or any("ladder" in B.get(c, "") for c in ring):
             continue
-        if math.hypot(x, z - 4) < 4 or any("stairs" in B.get((c[0], y, c[2]), "") for c in ring):
+        if math.dist((x, z), centre) < 4 or any("stairs" in B.get((c[0], y, c[2]), "") for c in ring):
             continue
         kinds = next(k for f, k in zones if f(x, z))
         B[x, y, z] = kinds[int(hsh(x, z, 51) * len(kinds)) % len(kinds)]
@@ -792,6 +799,15 @@ def village(g):
         (32, 31),
     ):
         lamp(B, x, z, height(x, z))
+    return settle(B, g, "village")
+
+
+def settle(
+    B, g, name, props=PROPS, zones=ZONES, houses=HOUSES, start=(2, Y + 1, 9), centre=(0, 4), dark=None, glow=13, most=210,
+    wall=("calcite", "bamboo_mosaic", "ochre_froglight"), lodge=lodge,
+):  # fmt: skip
+    """What every map of the game needs once drawn: the room of the seekers, objects, light and proofs."""
+    dark = dark or DARK
     for c, b in list(B.items()):  # nothing that reacts to a click
         for k, new in REACTS.items():
             if k in b.split("[")[0]:
@@ -804,55 +820,56 @@ def village(g):
     for x in range(-5, 6):
         for z in range(-5, 6):
             for y in range(-1, 6):
-                wall = abs(x) == 5 or abs(z) == 5
+                side = abs(x) == 5 or abs(z) == 5
                 B[rx + x, ry + y, rz + z] = (
-                    "bamboo_mosaic"
+                    wall[1]
                     if y == -1
-                    else "ochre_froglight"
+                    else wall[2]
                     if y == 5 and x % 3 == 0 and z % 3 == 0
                     else "dark_oak_planks"
-                    if y in (0, 5) and (wall or y == 5)
-                    else (RED if (x if abs(z) == 5 else z) % 5 == 0 else "calcite")
-                    if wall
+                    if y in (0, 5) and (side or y == 5)
+                    else (RED if (x if abs(z) == 5 else z) % 5 == 0 else wall[0])
+                    if side
                     else None
                 )
                 if B[rx + x, ry + y, rz + z] is None:
                     del B[rx + x, ry + y, rz + z]
-    scatter(B, cells(B, (2, Y + 1, 9)))
-    seen = cells(B, (2, Y + 1, 9))
-    hidden = brighten(B, seen)
+    scatter(B, cells(B, start), zones, centre, most)
+    seen = cells(B, start)
+    hidden = brighten(B, seen, dark, glow)
     lodge(B)
-    check(B, seen)
+    check(B, seen, start, props, houses, dark)
     cx = g["x"]
     g["wait"] = (cx + WAIT[0], WAIT[1], WAIT[2])
     g["starts"] = [
         (cx + x, Y + 1, z)
-        for x, z in sorted(round_cells(0, 4, 8), key=lambda c: -math.hypot(c[0], c[1] - 4))
-        if (x, Y + 1, z) not in B and (x + z) % 2 == 0
+        for x, z in sorted(round_cells(*centre, 8), key=lambda c: -math.dist(c, centre))
+        if (x, Y + 1, z) in seen and (x, Y + 1, z) not in B and (x + z) % 2 == 0
     ][:20]
+    assert len(g["starts"]) == 20, len(g["starts"])
     g["room"] = (cx + rx, ry, rz)
-    g["plaza"] = (cx + 2, Y + 1, 9)
-    g["props"] = PROPS
+    g["plaza"] = (cx + start[0], start[1], start[2])
+    g["props"] = props
     n = Counter(B.values())
     print(
-        f"village: {len(seen)} places to stand, {sum(n[p] for p, _ in PROPS)} objects, {hidden} hidden lights"
+        f"{name}: {len(seen)} places to stand, {sum(n[p] for p, _ in props)} objects, {hidden} hidden lights"
     )
     return {(x + cx, y, z): b for (x, y, z), b in B.items()}
 
 
-def brighten(B, seen):
+def brighten(B, seen, dark=DARK, glow=13):
     """Invisible lights at head height or above until no corner is dark."""
     n = 0
     L = light(B)
     for c in sorted(seen, key=lambda c: hsh(c[0], c[2], c[1])):
         x, y, z = c
-        if L.get(c, 0) >= DARK or L.get((x, y + 1, z), 0) >= DARK + 1:
+        if L.get(c, 0) >= dark or L.get((x, y + 1, z), 0) >= dark + 1:
             continue
         for k in (3, 2, 1):
             if all((x, y + j, z) not in B for j in range(1, k + 1)):
-                B[x, y + k, z] = "light[level=13]"
+                B[x, y + k, z] = f"light[level={glow}]"
                 n += 1
-                todo = deque([((x, y + k, z), 13)])
+                todo = deque([((x, y + k, z), glow)])
                 while todo:
                     p, v = todo.popleft()
                     if v <= L.get(p, 0):
@@ -866,8 +883,8 @@ def brighten(B, seen):
     return n
 
 
-def check(B, seen):
-    again = cells(B, (2, Y + 1, 9))
+def check(B, seen, start, props, houses, least):
+    again = cells(B, start)
     assert again == seen, "the lights changed the ways"
     for x, y, z in seen:
         assert far(x, z) < EDGE + 0.1, ("outside", x, y, z)
@@ -877,10 +894,10 @@ def check(B, seen):
     dark = [
         c
         for c in seen
-        if B.get(c) != "water" and max(L.get(c, 0), L.get((c[0], c[1] + 1, c[2]), 0)) < DARK - 1
+        if B.get(c) != "water" and max(L.get(c, 0), L.get((c[0], c[1] + 1, c[2]), 0)) < least - 1
     ]
     assert len(dark) < 5, ("dark", len(dark), dark[:5])
-    for x, z, n, hw, hd, up, kind, _ in HOUSES:
+    for x, z, n, hw, hd, up, kind, _ in houses:
         for f in (Y + 2, *([Y + 7] if up else [])):
             inside = [
                 c for c in seen if abs(c[0] - x) < min(hw, hd) and abs(c[2] - z) < min(hw, hd) and c[1] == f
@@ -892,7 +909,7 @@ def check(B, seen):
             (x + a, y + k, z + c) in seen for a, c in ((1, 0), (-1, 0), (0, 1), (0, -1)) for k in (0, 1, -1)
         ):
             count[b] += 1
-    rare = {p: count[p] for p, _ in PROPS if count[p] < 12}
+    rare = {p: count[p] for p, _ in props if count[p] < 12}
     assert not rare, ("too rare", rare)
     holds(B)
 
@@ -909,7 +926,19 @@ def holds(B):
             (0, 1, 0)
             if "hanging=true" in b
             else (0, -1, 0)
-            if name in ("lantern", "bamboo", "pink_petals", "fern", "short_grass", "moss_carpet")
+            if name
+            in (
+                "lantern",
+                "soul_lantern",
+                "poppy",
+                "red_tulip",
+                "dead_bush",
+                "bamboo",
+                "pink_petals",
+                "fern",
+                "short_grass",
+                "moss_carpet",
+            )
             else {"south": (0, 0, -1), "north": (0, 0, 1), "east": (-1, 0, 0), "west": (1, 0, 0)}[
                 b.split("facing=")[1][:-1]
             ]
