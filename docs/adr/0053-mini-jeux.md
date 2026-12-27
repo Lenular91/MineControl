@@ -9,14 +9,15 @@ serveurs de survie, dont le Fallen Kingdom.
 ## Décision
 
 La création propose deux onglets, « Survie » et « Mini-jeux ». Le second crée
-un seul serveur Paper, sans proxy, avec quatre plugins publiés sur Modrinth :
+un seul serveur Paper, sans proxy, avec cinq plugins publiés sur Modrinth :
 
 | Plugin | Rôle |
 |---|---|
 | BattleArena | arènes, attente, départ et fin de partie |
 | ArenaSpleef | règles de TNT Run et de Spleef |
 | Akropolis | hub : objets, protection, retour en cas de chute |
-| zMenu | menu de la boussole |
+| zMenu | menu de la boussole, commande `/party` |
+| TAB | en-tête de la liste des joueurs ([ADR 0071](0071-groupes-et-liste-des-joueurs.md)) |
 
 Le Fallen Kingdom reste un serveur séparé, dans l'onglet « Survie ».
 

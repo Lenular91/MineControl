@@ -117,7 +117,7 @@ The full [user guide](docs/GUIDE.md) is in French.
 
 In **Nouveau serveur**, the **Mini-jeux** tab installs a Japanese lobby, the games
 and their settings. Your friends join, then pick a game with the compass or at its
-portal:
+portal, alone or as a group with `/party`:
 
 <p align="center">
 <a href="#minigames-evening"><img src="docs/readme/en/game-bedwars.svg" width="144" alt="BedWars: Protect your bed and break those of the other islands."></a>

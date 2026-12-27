@@ -50,6 +50,9 @@ a room for the size a player picks, and shares out an evening. The characters of
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
 pack, which must stay under 120 KB.
 
+`groupes.py` writes `/party`, the groups that follow their leader, and `banniere.py` the banner of the
+player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).
+
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.
 

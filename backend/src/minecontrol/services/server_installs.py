@@ -25,7 +25,7 @@ files are put on the server once, by the first installation that succeeds
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -67,7 +67,7 @@ from minecontrol.services.fk_setup import FK_PROPERTIES, fk_addons
 from minecontrol.services.forge_install import install_forge
 from minecontrol.services.java_runtimes import InstallPhase, RuntimeStore
 from minecontrol.services.loader_install import Popen
-from minecontrol.services.minigames import install_minigames
+from minecontrol.services.minigames import install_minigames, install_plugins
 from minecontrol.services.modpack_installs import (
     ModpackUploads,
     PackProgress,
@@ -79,6 +79,7 @@ from minecontrol.services.modpacks import read_modpack
 from minecontrol.services.neoforge_install import install_neoforge
 from minecontrol.services.performance_mods import (
     CHUNKY,
+    PerformanceMod,
     PerformanceResult,
     addon_rows,
     install_addons,
@@ -489,6 +490,16 @@ class ServerInstaller:
         return install_minigames(
             self.mods(ServerSoftware.PAPER), self.client, directory, cancel=cancel
         )
+
+    def add_minigames_plugins(
+        self, directory: Path, plugins: Sequence[PerformanceMod]
+    ) -> PerformanceResult:
+        """Those an update brings to a server made before them (ADR 0071)."""
+        if self.mods is None:
+            raise UnavailableError(
+                "minigames_plugin_unavailable", "No plugin catalogue configured."
+            )
+        return install_plugins(self.mods(ServerSoftware.PAPER), self.client, directory, plugins)
 
     def _record_chunky(
         self, session: Session, server: Server, result: PerformanceResult | ServiceError

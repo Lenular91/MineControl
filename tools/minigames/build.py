@@ -33,19 +33,21 @@ PLUGINS = {
     "ArenaSpleef": ("Fhmq1alH", "6ia5BMR9"),
     "Akropolis": ("TSZZyvNu", "IPwPm1Da"),
     "zMenu": ("XPQ42u1g", "v6xNp3NN"),
+    "TAB": ("gG7VFbG0", "mhcHVbI0"),
 }
 BASE = {}
 
 
-def base(plugin, member):
-    """A settings file as the plugin ships it, remembered to store only our changes."""
+def base(plugin, member, path=None):
+    """A settings file as the plugin ships it, remembered to store only our changes. path: where it goes."""
     jar = next(j for j in JARS.glob("*.jar") if j.name.lower().startswith(plugin.lower()))
     text = zipfile.ZipFile(jar).read(member).decode("utf-8")
-    BASE[f"plugins/{plugin}/{member}"] = (plugin, member, yaml.safe_load(text))
+    BASE[f"plugins/{plugin}/{path or member}"] = (plugin, member, yaml.safe_load(text))
     return text
 
 
 import atelier
+import banniere
 from arenas import ALL, FAMILIES, GAMES, G
 from atelier import FULL, commands
 from batir import rules as build_rules
@@ -56,6 +58,7 @@ import ciel
 import classement
 import duels
 import fenetres
+import groupes
 import hikabrain
 import metal
 import personnages
@@ -126,7 +129,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 19  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 23  # raise it with every change: MineControl then offers to update older servers
+REVISION = 24  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1840,6 +1843,7 @@ lobby = SimpleNamespace(
     nowhere=ANY[1:],
     where=lambda g: NUMBER[g["id"]],
     bar_of=lambda g, mode: NAMED(g, pill("epees", seg(mode, "white"))),
+    leave=leave,
 )
 CHOICES = [g for g in GAMES if g in MAPPED]
 lines = cartes.shared(
@@ -1858,6 +1862,58 @@ for g in OPENED:
     salles.rooms(g, HALLS(g), lobby, number=NUMBER[g["id"]], teams=len(g["bases"]))
 lines = salles.shared(lobby, [(NUMBER[g["id"]], g["id"]) for g in OPENED])
 tick += ["# Rooms", *lines["tick"]]
+sec += lines["second"]
+charge += lines["load"]
+
+
+def follow(g):
+    """How a member of a group enters the arena of their leader: an order, and the one that makes a team."""
+    i, base = g["id"], BASE_OF(g)
+    if g in DUELS:
+        return f"function {NS}:salon/{base}/suit_{i}", f"function {NS}:salon/{base}/ensemble_{i}"
+    if g in MAPPED or base in {o["id"] for o in MAPPED}:
+        return f"function {NS}:carte/{base}/va_{i}", None
+    watch = {
+        "text": "[Regarder]",
+        "color": "#ff9ecf",
+        "bold": True,
+        "click_event": {"action": "run_command", "command": f"{g['arena'].lower()} spectate"},
+        "hover_event": {"action": "show_text", "value": "Suivre la partie du groupe"},
+    }
+    late = {"text": "La partie a déjà commencé.  ", "color": GR}
+    W(
+        fn / f"groupe/entre_{i}.mcfunction",
+        (
+            ""
+            if g in LATE_JOIN
+            else f"execute if score #{i}_p mj_n matches 2..3 run return run tellraw @s {SNBT(['', late, watch])}\n"
+        )
+        + f'function {NS}:menu {{menu:"mj_entrer_{i}"}}\n',
+    )
+    return f"function {NS}:groupe/entre_{i}", None
+
+
+lines = groupes.write(lobby, [(NUMBER[g["id"]], g["id"], *follow(g)) for g in ALL])
+W(
+    pack / f"data/{NS}/loot_table/tete.json",  # the head of a player holds their name
+    J(
+        {
+            "pools": [
+                {
+                    "rolls": 1,
+                    "entries": [
+                        {
+                            "type": "minecraft:item",
+                            "name": "minecraft:player_head",
+                            "functions": [{"function": "minecraft:fill_player_head", "entity": "this"}],
+                        }
+                    ],
+                }
+            ]
+        }
+    ),
+)
+tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 for g in ALL:
@@ -2202,18 +2258,7 @@ for k in ("anti_wdl", "announcements", "anti_swear", "fight_mode", "groups", "la
     c[k]["enabled"] = False
 TITLE = GRAD % f"✿ {SC(NAME)} {KANJI} ✿"
 c["scoreboard"]["enabled"] = False  # the pills replace it
-c["tablist"].update(
-    header=["", TITLE, "<dark_gray>" + "─" * 24],
-    footer=[
-        "<dark_gray>" + "─" * 24,
-        "<gray>"
-        + SC("en ligne")
-        + " <white><online>  <dark_gray>•  <gray>"
-        + SC("ping")
-        + " <white><ping> ms",
-        "",
-    ],
-)
+c["tablist"]["enabled"] = False  # it takes its own away in the arenas: TAB shows it everywhere
 c["world_settings"]["disable_mob_spawning"] = False  # the game rule already stops mobs; characters need it
 c["double_jump"].update(cooldown=1, launch_power=1.1)
 c["join_leave_messages"].update(
@@ -2237,7 +2282,17 @@ c["custom_join_items"]["items"] = {
         "display_name": "<light_purple><b>Choisir un jeu</b> <gray>(clic droit)",
         "lore": ["<gray>Ouvre le menu des mini-jeux"],
         "actions": ["[COMMAND] jeux"],
-    }
+    },
+    "groupe": {
+        "material": "PINK_PETALS",
+        "amount": 1,
+        "slot": 0,
+        "glow": False,
+        "cooldown": 0,
+        "display_name": "<#ff9ecf><b>Jouer en groupe</b> <gray>(clic droit)",
+        "lore": ["<gray>Invite tes amis : ils te suivent dans les jeux"],
+        "actions": ["[COMMAND] party"],
+    },
 }
 h = c["player_hider"]
 h["not_hidden"].update(
@@ -2248,6 +2303,28 @@ h["hidden"].update(
     display_name="<gray>Joueurs : <red>cachés <gray>(clic droit)", lore=["<gray>Clique pour les revoir"]
 )
 W(ak / "config.yml", D(c))
+
+# The player list, the same in the lobby and in the games. Its header starts over the pills at the top of the
+# screen: a picture hides them (banniere.py), and the names come below. The plugin does nothing else.
+c = yaml.safe_load(base("TAB", "config/config.yml", "config.yml"))
+for k in ("tablist-name-formatting", "scoreboard-teams", "playerlist-objective", "proxy-support"):
+    c[k]["enabled"] = False
+rule = "<dark_gray>" + "─" * 24
+dot = "  <dark_gray>•  "
+c["header-footer"]["designs"] = {
+    "default": {
+        "header": [banniere.TEXT] + [""] * (banniere.LINES - 1),
+        "footer": [
+            rule,
+            f"<gray>{SC('en ligne')} <white>%online%{dot}<gray>{SC('ping')} <white>%ping% ms",
+            f"<#ff9ecf>/jeux <gray>{SC('choisir')}{dot}<#ff9ecf>/party <gray>{SC('groupe')}{dot}<#ff9ecf>/hub <gray>{SC('sortir')}",
+            "",
+        ],
+    }
+}
+c["placeholder-output-replacements"] = {}
+c["conditions"] = {}
+W(S / "plugins/TAB/config.yml", D(c))
 
 
 W(
@@ -2779,6 +2856,7 @@ for g in OPENED:
     )
     for name, content in (WINDOWS[g["id"]] or (lambda frame: {}))(frame).items():
         window(name, content)
+W(z / "commands/groupe.yml", D({"commands": {"party": groupes.command(NS)}}))
 # The compass, and the way back to the lobby for who lost the bed that leads there
 W(
     z / "commands/hub.yml",
@@ -2869,7 +2947,7 @@ for path, (plugin, member, old) in BASE.items():
         {"path": path, "project_id": PLUGINS[plugin][0], "member": member, "set": put, "remove": gone}
     )
 raw_pack = S.parent / f"{S.name}.zip"
-h = hud.build(raw_pack, fenetres.files(SHEETS) | personnages.files())
+h = hud.build(raw_pack, fenetres.files(SHEETS) | personnages.files() | banniere.files(NAME))
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
 shutil.move(raw_pack, PACKS / name)

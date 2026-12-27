@@ -118,7 +118,7 @@ Tout est expliqué dans le [guide d'utilisation](docs/GUIDE.md).
 
 Dans **Nouveau serveur**, l'onglet **Mini-jeux** installe un hub japonais, les jeux
 et leurs réglages. Vos amis se connectent, puis choisissent un jeu avec la boussole
-ou devant son portail :
+ou devant son portail, seuls ou en groupe avec `/party` :
 
 <p align="center">
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bedwars.svg" width="144" alt="BedWars : Protégez votre lit et détruisez ceux des autres îles."></a>

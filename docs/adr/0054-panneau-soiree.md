@@ -83,5 +83,6 @@ main sont remplacés, ce que la confirmation annonce.
   fermé n'est pas comptée.
 - Un joueur est reconnu par son pseudo. S'il en change, ses points restent à
   l'ancien.
-- La mise à jour ne change pas la version des plugins.
+- La mise à jour ne change pas la version des plugins. Elle installe ceux que le serveur n'a jamais eus
+  ([ADR 0071](0071-groupes-et-liste-des-joueurs.md)).
 - Les scores ne sont pas dans le fichier d'export d'un serveur.

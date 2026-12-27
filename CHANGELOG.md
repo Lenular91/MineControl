@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: players can make their own groups with `/party`, or with the new item of the lobby. Invite
+  someone with a click in the chat; when the leader enters a game, the whole group follows, in the same room and in
+  the same team when it is large enough. No operator is needed. Existing servers get it with « Mettre à
+  jour » once stopped; this time the update downloads a plugin, TAB, and players download a new texture
+  pack of less than 120 KB. See [ADR 0071](docs/adr/0071-groupes-et-liste-des-joueurs.md).
 - Minigames: more maps for three games. The Dropper gets five new levels of six wells each (Abysses,
   Festin, Forge, Cosmos, Manoir), the Jump two new courses (Falaise, Squelette) and Hide and Seek two new
   places to hide (Port, Maudit). Squelette and Maudit are dark, in the spirit of Japanese horror. The gate
@@ -214,6 +219,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: « Mettre à jour » now installs a plugin that the server was created without, checked like the others.
 - Minigames servers use half the memory: about 0.8 GB really in use after a start, instead of 1.5 with the
   new maps drawn the old way. The maps are now read from files when they are laid, instead of staying in
   memory as commands, and laying them takes half the time. After an update, restart the server once more
@@ -271,6 +277,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: the player list (Tab key) no longer mixes with the bars at the top of the screen: a banner
+  hides them while the key is held. It also keeps its look in every game, instead of only in the lobby.
 - Minigames: a landing of the Jump counts from rim to rim. Cutting across its inner edge missed the stage,
   then the summit did not count as an arrival.
 - Fallen Kingdom: a launch is confirmed at once. It could stay « Lancement envoyé » for up to five
