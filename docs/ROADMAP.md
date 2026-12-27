@@ -443,4 +443,10 @@
   - [x] Lampe à piles, talismans, cachot et amis à libérer, fuite finale, frayeurs propres à chaque joueur
   - [x] Parties entières jouées par des robots, seul et à huit, et école parcourue à pied
   - [ ] Valider la peur et la difficulté avec de vrais joueurs
+- [ ] **Phase 65 - État du serveur et résultats sur Discord** (branche `feat/discord-webhook`) ([ADR 0075](adr/0075-discord-webhook.md))
+  - [x] Un salon relié à un serveur par le lien d'un webhook, gardé secret
+  - [x] Un message d'état tenu à jour, sans notification
+  - [x] Résultats publiés à la fin de la soirée, ou tout de suite avec un bouton
+  - [x] Essais avec des robots sur un vrai serveur et un faux Discord
+  - [ ] Valider sur le vrai Discord
 - [ ] Plus tard : Forge avant 1.13

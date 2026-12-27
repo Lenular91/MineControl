@@ -3,6 +3,7 @@ export * from "./queries/addons";
 export * from "./queries/backups";
 export * from "./queries/catalog";
 export * from "./queries/console";
+export * from "./queries/discord";
 export * from "./queries/fallenKingdom";
 export * from "./queries/files";
 export * from "./queries/friends";

@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ServerConsole } from "@/features/servers/console/ServerConsole";
 import { ServerHeader } from "@/features/servers/ServerHeader";
+import { DiscordCard } from "@/features/servers/discord/DiscordCard";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { PregenCard } from "@/features/servers/PregenCard";
 import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
@@ -140,6 +141,7 @@ function ServerTabs({ server }: { server: ServerItem }) {
         </div>
         <aside id="outils-serveur" tabIndex={-1} aria-label="Outils du serveur" className="grid min-w-0 scroll-mt-16 items-start gap-4 @min-[41rem]/server:grid-cols-2 @min-[59rem]/server:grid-cols-1">
           <FriendsCard server={server} />
+          <DiscordCard server={server} />
           <PregenCard server={server} />
         </aside>
       </div>

@@ -214,6 +214,34 @@ Les redirections manuelles restent sous votre contrôle.
 - Le bouton « Autoriser dans le pare-feu Windows » ajoute la règle du
   serveur, après la confirmation de Windows.
 
+## Écrire dans un salon Discord
+
+La carte « Discord », sur la page d'un serveur, relie un salon à ce serveur :
+
+1. Sur Discord, ouvrez les paramètres du salon, puis « Intégrations » et
+   « Webhooks ». Créez un webhook : son nom et son image seront ceux des messages.
+   Copiez son lien.
+2. Dans MineControl, cliquez sur « Relier un salon », collez le lien, puis
+   « Relier le salon ».
+
+Choisissez ensuite ce que MineControl écrit :
+
+- **État du serveur** : un seul message, tenu à jour. Il dit si le serveur est ouvert
+  ou fermé et depuis quand, combien de joueurs y sont, et les mini-jeux en cours. Il
+  n'envoie pas de notification. Épinglez-le, ou réservez-lui un salon.
+- **Résultats de la soirée**, sur un serveur de mini-jeux : le classement, publié
+  quand plus personne n'est connecté depuis cinq minutes, ou quand vous cliquez sur
+  « Nouvelle soirée ». Si la soirée reprend, le même message est corrigé.
+  « Publier les résultats » les envoie tout de suite.
+
+Gardez ce lien secret : il permet à n'importe qui d'écrire dans le salon.
+MineControl ne l'affiche plus après l'avoir enregistré. S'il a circulé, supprimez le
+webhook sur Discord et créez-en un autre. Personne ne peut commander le serveur
+depuis Discord.
+
+Le message d'état ne change que si MineControl tourne. Après une coupure de
+courant, il reste sur « Ouvert » jusqu'au prochain démarrage de MineControl.
+
 ## Statistiques des joueurs
 
 L'onglet « Statistiques » d'un serveur montre ce que Minecraft compte pour
@@ -945,6 +973,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
 - **Nouvelle soirée** remet le classement à zéro.
+- Les résultats peuvent aussi partir [dans un salon Discord](#écrire-dans-un-salon-discord).
 
 Les joueurs lisent aussi le classement dans le jeu. Sur la place du hub, derrière
 l'arrivée, un panneau donne les dix premiers de la soirée, et les trois meilleurs

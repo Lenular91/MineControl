@@ -97,6 +97,11 @@ class EveningView:
     known_players: list[str]
 
 
+def played_round(row: MinigameRound) -> PlayedRound:
+    results = [RoundResult(str(r["name"]), int(r["place"]), int(r["points"])) for r in row.results]
+    return PlayedRound(row.id, row.game, row.ended_at, results)
+
+
 def standings(rounds: list[PlayedRound]) -> list[Standing]:
     """Best first; the same points share a place."""
     points: dict[str, int] = {}
@@ -211,17 +216,16 @@ class MinigamesEvening:
         if server.evening_started_at is not None and not every:
             query = query.where(MinigameRound.ended_at >= server.evening_started_at)
         query = query.order_by(MinigameRound.ended_at.desc(), MinigameRound.id.desc())
+        return [played_round(row) for row in session.scalars(query)]
+
+    def playing(self, server_id: str) -> list[str]:
+        """The names of the games being played, or about to be."""
+        live, online = self.tracker.state(server_id), self.online(server_id)
+        busy = (GamePhase.COUNTDOWN, GamePhase.PLAYING)
         return [
-            PlayedRound(
-                row.id,
-                row.game,
-                row.ended_at,
-                [
-                    RoundResult(str(r["name"]), int(r["place"]), int(r["points"]))
-                    for r in row.results
-                ],
-            )
-            for row in session.scalars(query)
+            game.name
+            for game in minigames_bundle().by_category()
+            if _present(live.get(game.id), online).phase in busy
         ]
 
     # ------------------------------------------------------------------ lobby
