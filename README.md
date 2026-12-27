@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez la partie, gardez son bilan (kills, morts, équipe gagnante) et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quatorze jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, quinze jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
 | **Jouer avec des amis** | Activez la liste blanche avant d'ouvrir le port Internet par UPnP. Un accès sans liste blanche demande un accord explicite. |
@@ -134,6 +134,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="144" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="144" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="144" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hanako.svg" width="144" alt="Hanako : Tous ensemble dans une école hantée : trouvez les talismans, puis fuyez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-build-battle.svg" width="144" alt="Build Battle : Tout le monde construit le même thème, puis note les autres."></a>
 </p>
 
@@ -164,6 +165,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Hide and Seek** : changez-vous en objet du village et ne bougez plus.
 - **Murder** : un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard.
 - **Loup-garou** : des loups parmi les villageois, débattez autour du feu, puis votez.
+- **Hanako** : tous ensemble dans une école hantée, trouvez les talismans, puis fuyez.
 
 **Création**
 
@@ -174,7 +176,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 Les jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
 équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3. Choisissez la taille en entrant :
 plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
-Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps.
+Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps. Hanako aussi, si vous l'osez.
 
 Le Dropper a six cartes, le Jump et Hide and Seek trois chacun, dont une sombre, inspirée
 des histoires d'horreur japonaises. Vous choisissez en entrant.

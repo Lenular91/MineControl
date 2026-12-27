@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: Hanako, a horror game where everybody is on the same side, fifteen games in all. Locked at night in an old
+  Japanese school, you look for talismans with a lamp that runs out, while the ghost of a schoolgirl listens to who runs.
+  Hide in the lockers, free the friends she locked in the cellar, never lose sight of the dolls of the old wing, then run
+  for the gate. It is made for one to eight players and needs no mod; it has screams and sudden faces. Existing
+  servers get it with « Mettre à jour » once stopped; players download a new texture pack of less than 150 KB.
+  See [ADR 0074](docs/adr/0074-hanako.md).
 - Minigames: a menu for the founder, inside the game. The player with the « ♛ FONDATEUR » title gets an item in the
   lobby and in the waiting rooms, and the `/fondateur` command. They can send everybody to a game, call everybody back,
   start a game without waiting for the countdown (this one needs an operator), stop a single game, show an

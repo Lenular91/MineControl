@@ -59,6 +59,7 @@ import ciel
 import classement
 import duels
 import fenetres
+import fantome
 import fondateur
 import groupes
 import hikabrain
@@ -75,7 +76,9 @@ from hide import mark as hide_mark
 from hide import own as hide_own
 from hide import rules as hide_rules
 from hide import when as hide_when
-from hub import COURT, GATES, LAST as TOWER, PAG, POOL, RP, SPOTS7, STANDS, TEA, hub
+from hub import COURT, GATES, LAST as TOWER, PAG, POOL, RP, SCHOOL, SPOTS7, STANDS, TEA, hub
+from hanako import rules as hanako_rules
+from hanako import when as hanako_when
 from murder import rules as murder_rules
 from murder import when as murder_when
 from loup import MENUS as LOUP_MENUS
@@ -95,6 +98,7 @@ MURDER = [g for g in GAMES if g["game"] == "murder"]
 LOUP = [g for g in GAMES if g["game"] == "loup"]
 BUILD = [g for g in GAMES if g["game"] == "build"]
 DAC = [g for g in GAMES if g["game"] == "dac"]
+HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
 DUEL = {
     "hikabrain": hikabrain,
@@ -118,9 +122,9 @@ DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel 
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + WELLS + DUELS
+    MURDER + LOUP + BUILD + HANAKO + WELLS + DUELS
 )  # who watches flies: walls would hide everything from the balcony
-LATE_JOIN = HIDE + MURDER + LOUP + BUILD + DAC + DUELS  # their rules say what a late player does
+LATE_JOIN = HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + DUELS  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 HUB, SPOTS = hub(GAMES)
@@ -129,10 +133,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 19  # raise it when the drawn map changes
+MAP = 20  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 27  # raise it with every change: MineControl then offers to update older servers
+REVISION = 28  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -764,6 +768,7 @@ TXT = lambda x, y, z, size, text, tags="mj_deco": (
 )
 HIGH = {spot[:2]: 10.6 for spot in SPOTS7} | {(COURT[0] + a, COURT[1] + b): 9.9 for a, b, _ in GATES}
 HIGH[TOWER] = 16.4
+HIGH[SCHOOL] = 10.4
 for (x, z), g in zip(SPOTS, GAMES):
     bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
     size = 2.6 if bed else 1.5
@@ -982,6 +987,21 @@ for g in DUELS:  # shopkeepers, signs
     if hasattr(DUEL[g["game"]], "decor"):
         tools = SimpleNamespace(npc=npc, text=TXT, spin=SPIN, small=SC)
         deco += [f"execute in {DIM} run {line}" for line in DUEL[g["game"]].decor(g, tools)]
+for g in HANAKO:  # the plates of the rooms: no light of their own, the lamp has to find them
+    deco += [
+        f"execute in {DIM} run summon text_display {x} {y} {z} "
+        + f"{{Tags:[mj_deco],Rotation:[{yaw}f,0f],background:{0xFF3B2A1E - (1 << 32)},view_range:0.4f,"
+        + T % (0.62, 0.62, 0.62)
+        + ",text:"
+        + SNBT(
+            [
+                {"text": f" {kanji} ", "color": "#f4e6c8", "bold": True},
+                {"text": f"\n {french} ", "color": "#c9b28a", "bold": False},
+            ]
+        )
+        + "}"
+        for x, y, z, yaw, kanji, french in g["signs"]
+    ]
 # They look at who comes near, then turn back
 deco.append(
     "execute as @e[type=mannequin,tag=mj_pnj] store result score @s mj_yaw run data get entity @s Rotation[0]"
@@ -1555,7 +1575,7 @@ charge += [
 own_sec = {}
 WINDOWS = {}  # those a duel draws itself: a function that takes the way to write a title
 RULES_OF = {"hide": hide_rules, "murder": murder_rules, "loup": loup_rules, "build": build_rules}
-RULES_OF |= {"dac": dac_rules} | {k: m.rules for k, m in DUEL.items()}
+RULES_OF |= {"dac": dac_rules, "hanako": hanako_rules} | {k: m.rules for k, m in DUEL.items()}
 for g in LATE_JOIN:
     lines = RULES_OF[g["game"]](
         g,
@@ -1623,6 +1643,7 @@ for g in ALL:
             if g in RACES
             else {
                 "dac": "mj_dc_classe",
+                "hanako": "mj_hn_classe",
                 "hide": f"{hide_mark(g)}_classe",
                 "murder": "mj_mu_classe",
                 "loup": "mj_lg_classe",
@@ -1750,6 +1771,7 @@ NEED = {
     "rush": ("eclair", "#ffa45c"),
     "tours": ("donjon", "#d8e06a"),
     "towers": ("pagode", "#8fd9c4"),
+    "hanako": ("fantome", "#cbbcf2"),
 }
 
 
@@ -2000,7 +2022,7 @@ for g in ALL:
             # everybody left in the middle of the day: the other arenas get their evening back
             (
                 f"execute unless score #{i}_p mj_n matches 0 run function {NS}:{i}/pret\n"
-                if g in LOUP and k == 0
+                if g in LOUP + HANAKO and k == 0
                 else ""
             )
             + f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
@@ -2035,6 +2057,8 @@ for g in ALL:
             if g in BUILD
             else "tag=mj_dc_joue]"
             if g in DAC
+            else "tag=mj_hn_vivant]"
+            if g in HANAKO
             else "tag=mj_pv,tag=!mj_pv_fini]"
             if g in DUELS
             else f"tag=mj_vivant_{i}]"
@@ -2059,6 +2083,7 @@ for g in ALL:
         *put("#s", "s", "z"),
         *put("#s", "s1"),
         *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
+        *([*put(f"#{i}_pose", "a"), *put(f"#{i}_but", "b")] if g in HANAKO else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
         *[
@@ -2143,6 +2168,15 @@ for g in ALL:
             (f"execute {turn} run ", row(lives, jump)),
             (f"execute {alone} run ", row(train)),
             (f"execute {alone} {turn} run ", row(train, jump)),
+        ]
+    if g in HANAKO:
+        soon, open_ = (f"execute {c} run " for c in hanako_when(i))
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        found = pill("fantome", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" talismans", GR))
+        playing = [
+            ("", row(found, lives, live)),
+            (soon, row(lives, pill("sablier", seg("La porte cède dans ", GR), *digits("#ff8a8a")))),
+            (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *digits("#ff8a8a")))),
         ]
     if g in DUELS:
         playing = [
@@ -3012,7 +3046,8 @@ for path, (plugin, member, old) in BASE.items():
     )
 raw_pack = S.parent / f"{S.name}.zip"
 h = hud.build(
-    raw_pack, fenetres.files(SHEETS) | personnages.files() | banniere.files(NAME) | couronne.files()
+    raw_pack,
+    fenetres.files(SHEETS) | personnages.files() | banniere.files(NAME) | couronne.files() | fantome.files(),
 )
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
@@ -3054,7 +3089,7 @@ manifest = {
         "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
         "require-resource-pack": "true",
         "resource-pack-prompt": json.dumps(
-            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 120 Ko."}
+            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 150 Ko."}
         ),
     },
 }

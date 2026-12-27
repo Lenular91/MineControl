@@ -411,20 +411,25 @@ MATERIALS = {
     "blanc": ((240, 238, 240), (214, 212, 220)),
     "rose": ((250, 164, 200), (236, 128, 176)),
     "ruban": ((206, 48, 52), (170, 34, 42)),
+    "noir": ((26, 20, 28), (14, 10, 16)),
+    "papier": ((236, 226, 200), (214, 200, 168)),
+    "encre": ((168, 22, 30), (124, 14, 24)),
+    "verre": ((255, 246, 190), (255, 226, 130)),
+    "cuivre": ((214, 122, 84), (176, 92, 64)),
 }
-STEP = 4  # dots of a side of the square of a material; sixteen of them on the picture
+STEP, ROW = 4, 8  # dots of a side of the square of a material; how many of them on a line of the picture
 
 
 def cloth():
     """The colours of the models, one square each."""
     from PIL import Image
 
-    im, r = Image.new("RGBA", (16, 16)), Random(8)
+    im, r = Image.new("RGBA", (STEP * ROW, STEP * ROW)), Random(8)
     for k, (a, b) in enumerate(MATERIALS.values()):
         for x in range(STEP):
             for y in range(STEP):
                 col = a if (x + y) % 2 == 0 or r.random() < 0.3 else mix(a, b, 0.75)
-                im.putpixel((STEP * (k % 4) + x, STEP * (k // 4) + y), (*col, 255))
+                im.putpixel((STEP * (k % ROW) + x, STEP * (k // ROW) + y), (*col, 255))
     return im
 
 
@@ -551,7 +556,82 @@ def fan():
     ]
 
 
+def long_hair():
+    """Hanako's: down to the waist, and over half of the face."""
+    out = [
+        ((1, 13.6, 1), (15, 15.4, 15), "noir"),
+        ((0.9, 5, 14.2), (15.1, 14, 15.8), "noir"),
+        ((2, -7, 14.6), (14, 5, 16), "noir"),
+        ((3.4, -13, 14.9), (12.6, -7, 15.8), "noir"),
+        ((0.4, -3, 3), (1.7, 14, 15), "noir"),
+        ((14.3, -3, 3), (15.6, 14, 15), "noir"),
+    ]
+    for x, low, wide in (
+        (0.8, -8, 2.6),
+        (3.4, 5.5, 1.4),
+        (4.9, 9.4, 1.8),
+        (9.6, 8.6, 1.2),
+        (10.9, 1.5, 1.6),
+        (12.6, -9, 2.6),
+    ):
+        out.append(((x, low, 0.7), (x + wide, 14.4, 1.7), "noir"))
+    return out
+
+
+def doll_hair():
+    """Straight, cut at the shoulders, with a red knot."""
+    return [
+        ((1, 13.4, 1), (15, 15.2, 15), "noir"),
+        ((0.8, 0.4, 4), (1.8, 14, 15.4), "noir"),
+        ((14.2, 0.4, 4), (15.2, 14, 15.4), "noir"),
+        ((1, 0.4, 14.2), (15, 14, 15.4), "noir"),
+        ((1, 10, 0.8), (15, 14, 1.6), "noir"),
+        ((11, 14.6, 2.6), (15.4, 17.4, 5), "ruban"),
+        ((12.4, 15, 2.2), (14, 17, 5.4), "or"),
+    ]
+
+
+def lamp():
+    """An old hand lamp, held forward."""
+    return [
+        ((6.9, -2.5, 6.9), (9.1, 8, 9.1), "fer"),
+        ((6.4, 1.5, 6.4), (9.6, 2.4, 9.6), "laque2"),
+        ((6, 8, 6), (10, 9.6, 10), "cuivre"),
+        ((5.2, 9.6, 5.2), (10.8, 12.6, 10.8), "fer"),
+        ((5.8, 12.6, 5.8), (10.2, 13, 10.2), "verre"),
+        ((9, 5, 7.4), (9.8, 6.6, 8.6), "ruban"),
+    ]
+
+
+def talisman():
+    """A strip of paper with its red signs, the same on both sides."""
+    out = [((4.8, 0, 7.7), (11.2, 16, 8.3), "papier")]
+    for a, b, c, d in (
+        (5.4, 14.4, 10.6, 15.2),
+        (7.5, 1.4, 8.5, 13.6),
+        (5.8, 11.6, 10.2, 12.5),
+        (6.4, 9, 9.6, 9.9),
+        (5.6, 6.2, 10.4, 7.1),
+        (5.8, 3.4, 6.7, 6.2),
+        (9.3, 3.4, 10.2, 6.2),
+    ):
+        out.append(((a, b, 7.55), (c, d, 8.45), "encre"))
+    return out
+
+
+def battery():
+    return [
+        ((5, 2, 5), (11, 11, 11), "laque2"),
+        ((4.9, 11, 4.9), (11.1, 14, 11.1), "cuivre"),
+        ((6.8, 14, 6.8), (9.2, 15.4, 9.2), "acier"),
+    ]
+
+
 HATS = {
+    "longs": long_hair(),
+    "poupee": doll_hair(),
+    "ofuda": talisman(),
+    "pile": battery(),
     "kasa": straw_hat("paille", "paille2", "ruban"),
     "kasa_nuit": straw_hat("nuit", "nuit2", "or"),
     "casque": helmet(),
@@ -559,7 +639,7 @@ HATS = {
     "barbe": beard(),
     "queue": ponytail(),
 }
-TOOLS = {"katana": katana(), "marteau": hammer(), "eventail": fan()}
+TOOLS = {"katana": katana(), "marteau": hammer(), "eventail": fan(), "lampe": lamp()}
 HELD = {  # upright, a little forward
     f"{view}_{hand}hand": {"rotation": turn, "translation": move, "scale": [0.85] * 3}
     for hand in ("right", "left")
@@ -570,17 +650,28 @@ HELD = {  # upright, a little forward
 }
 
 
+AHEAD = {  # a lamp shows what is in front
+    f"{view}person_{hand}hand": {"rotation": turn, "translation": move, "scale": [size] * 3}
+    for view, turn, move, size in (
+        ("third", [0, 0, 0], [0, 2, 1], 0.85),
+        ("first", [-72, 0, 0], [0, 3.5, -1], 0.7),
+    )
+    for hand in ("right", "left")
+}
+
+
 def model(boxes):
     """The model of the pack: the six faces of each box show the square of its material."""
     names, faces = list(MATERIALS), ("north", "south", "east", "west", "up", "down")
     out = []
     for a, b, material, *turn in boxes:
         k = names.index(material)
-        u, v = STEP * (k % 4), STEP * (k // 4)
+        side = 16 / ROW  # a picture counts sixteen, whatever its size
+        u, v = side * (k % ROW), side * (k // ROW)
         element = {
             "from": [round(q, 3) for q in a],
             "to": [round(q, 3) for q in b],
-            "faces": {face: {"uv": [u, v, u + STEP, v + STEP], "texture": "#t"} for face in faces},
+            "faces": {face: {"uv": [u, v, u + side, v + side], "texture": "#t"} for face in faces},
         }
         if turn and turn[0]:
             axis, angle = turn[0]
@@ -596,7 +687,7 @@ def files():
     out["assets/minijeux/textures/item/npc.png"] = cloth()
     for name, boxes in {**HATS, **TOOLS}.items():
         out[f"assets/minijeux/models/npc/{name}.json"] = model(boxes) | (
-            {"display": HELD} if name in TOOLS else {}
+            {"display": AHEAD if name == "lampe" else HELD} if name in TOOLS else {}
         )
         out[f"assets/minijeux/items/npc/{name}.json"] = {
             "model": {"type": "minecraft:model", "model": f"minijeux:npc/{name}"}

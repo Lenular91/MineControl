@@ -44,6 +44,7 @@ GAMES = (
     "tours",
     "hikabrain",
     "towers",
+    "hanako",
 )
 ROOMS = (("bedwars_s2", "bedwars"), ("hikabrain_s2", "hikabrain"), ("hikabrain_s3", "hikabrain"))
 SID = "a" * 32
@@ -239,7 +240,7 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     console = Console()
     console.play("Ana", "Bob", game="hikabrain")
     console.play("Cyd", "Dan", game="hikabrain_s3")
-    console.place(100 + 16, "Eve")  # watches the third room
+    console.place(100 + 17, "Eve")  # watches the third room
     both = console.tracker.state(SID)
     assert set(both) == set(GAMES)
     assert both["hikabrain"].phase is GamePhase.PLAYING

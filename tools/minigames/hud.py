@@ -142,6 +142,7 @@ ICONS = {
     "jouer": ".v....... .vvv..... .vwvvv... .vwvvvvv. .vvvvvvvv .vvvvvVV. .vvvVV... .vVV..... .V.......",
     "boussole": "..ggggg.. .glllllg. gllllrrlg glllrRrlg gllwkRllg glwwwlllg glwwllllg .glllllg. ..ggggg..",
     "de": ".wwwwwww. wwwwwwwww wwkwwwkww wwwwwwwww wwwwkwwww wwwwwwwww wwkwwwkww lwwwwwwwl .lllllll.",
+    "fantome": "..kkkkk.. .kkkkkkk. kkwwwwwkk kwkkwkkwk kwkrwkrwk kwwwwwwwk kkwkkkwkk kkwwkwwkk kk.www.kk",
     "cloche": "....r.... ...yyy... ..ywyyo.. ..ywyyo.. ..ywyyo.. .yywyyyo. ooooooooo ...nnn... ....n....",
     "etoile": "....y.... ....y.... ...ywy... yyyywyyyy .yyyyyyo. ..yyyyo.. ..yyoyo.. .yyo..yo. .y.....o.",
 }

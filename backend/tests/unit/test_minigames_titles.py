@@ -58,7 +58,15 @@ def test_a_title_never_gives_a_player_away() -> None:
     pose = _function("titres/pose")
     kept = {ARENAS[int(n) - 1] for n in re.findall(r"mj_lieu matches (\d+) run", pose)}
     assert {"tnt_run", "spleef", "jump", "dropper", "de_a_coudre"} <= kept
-    for secret in ("hide_seek", "murder", "loup_garou", "build_battle", "bedwars", "hikabrain"):
+    for secret in (
+        "hide_seek",
+        "murder",
+        "loup_garou",
+        "build_battle",
+        "bedwars",
+        "hikabrain",
+        "hanako",
+    ):
         assert not any(arena.startswith(secret) for arena in kept), secret
 
 
