@@ -415,4 +415,10 @@
   - [x] Affichage suivi avec des robots sur un vrai serveur : manches, nouvelle soirée, redémarrage, mise à jour
   - [x] Bilan d'une partie de Fallen Kingdom, essayé avec des robots en 1.8.8 et en 26.1.2
   - [ ] Valider les deux avec de vrais joueurs
+- [ ] **Phase 60 - Autres cartes pour le Dropper, le Jump et Hide and Seek** (branche `feat/cartes-mini-jeux`) ([ADR 0069](adr/0069-choix-de-la-carte.md), [ADR 0070](adr/0070-cartes-en-structures.md))
+  - [x] Cinq niveaux de Dropper de six puits, deux parcours de Jump et deux cartes de Hide and Seek, dont une sombre pour chacun de ces deux jeux
+  - [x] Choix de la carte au portail et à la boussole, temps et record par carte, tirage en soirée
+  - [x] Cartes livrées en structures : mémoire occupée divisée par deux, dessin deux fois plus rapide
+  - [x] Cartes finies par des robots sur un vrai serveur, monde comparé au dessin bloc par bloc
+  - [ ] Valider la difficulté et l'ambiance avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

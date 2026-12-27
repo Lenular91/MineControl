@@ -6,8 +6,9 @@ in the cell is kept aside to be put back. Everything they own in the world carri
 """
 
 import json
+import re
 
-from village import OPEN, PROPS
+from village import OPEN
 
 HIDING, SEEKING = 30, 300  # seconds
 STILL = 20  # ticks without a key before turning into a real block
@@ -32,16 +33,24 @@ SOUNDS = (
     ("firework_rocket", "Feu d'artifice", "entity.firework_rocket.large_blast"),
 )
 EVERYWHERE = 25  # volume: 16 blocks for each 1, so it still has two thirds of its strength across the village
-MASK = 'paper[custom_data~{mj:"deguise"}]'
-BELL = 'paper[custom_data~{mj:"bruit"}]'
 LAMP = 'goat_horn[custom_data~{mj:"fouille"}]'
 VIOLET, GREY, GOLD, RED = "#d59bff", "gray", "#ffd65c", "#ff7a7a"
 
 
-def forms():
+def mark(g):
+    """The start of the tags of a map: two games can go on at once, each on its own."""
+    return "mj_hs" + own(g)
+
+
+def own(g):
+    """What follows the names a map does not share: nothing for the first one."""
+    return str(g.get("level", ""))
+
+
+def forms(props):
     """[block, its state, its name] for each choice; the first is never used, choices start at 1."""
     out = []
-    for block, name in PROPS:
+    for block, name in props:
         kind, _, states = block.partition("[")
         state = f'Name:"minecraft:{kind}"'
         if states:
@@ -60,7 +69,8 @@ def when(i):
 def rules(g, kit):
     """Writes the functions; returns the lines to run every tick, every second and at load."""
     i, NS, SC, SNBT, bar, leave = g["id"], kit.NS, kit.SC, kit.SNBT, kit.bar, kit.leave
-    ST = f"{NS}:cache"
+    ST, T, PROPS = f"{NS}:cache{own(g)}", mark(g), g["props"]
+    mask, bell = (f'paper[custom_data~{{mj:"{what}{own(g)}"}}]' for what in ("deguise", "bruit"))
     here = f"@a[tag=mj_{i}]"
     alive = f"@a[tag=mj_vivant_{i}]"
     inside = f"tag=mj_{i},scores={{mj_lieu={kit.number}}}"  # not those who watch from the balcony
@@ -69,7 +79,10 @@ def rules(g, kit):
     ears = (seekers, EVERYWHERE), (f"@a[tag=mj_{i},tag=!mj_hs_cherche]", 1)
     n = lambda k: f"#{i}_{k} mj_n"
     call = lambda name: f"function {NS}:{i}/{name}"
-    F = lambda name, *lines: kit.W(kit.fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
+    # The tags are written « mj_hs_ » below, and get here the name of the map. All of them share who has
+    # already been a seeker, « deja »: each one in turn, wherever the evening goes.
+    here_only = lambda text: re.sub(r"\bmj_hs_(?!deja)", f"{T}_", text)
+    F = lambda name, *lines: kit.W(kit.fn / f"{i}/{name}.mcfunction", here_only("\n".join(lines)) + "\n")
     at = lambda sel, name: f"execute as {sel} at @s run {call(name)}"
     mine = lambda kind, run: f"execute as @e[{kind}] if score @s mj_id = #id mj_id {run}"
     key = lambda k: f"{NS}:{k}"
@@ -109,12 +122,14 @@ def rules(g, kit):
     )
     for what, opens in (("deguise", "masque"), ("bruit", "bruits")):
         kit.data(
-            f"advancement/{what}.json",
+            f"advancement/{what}{own(g)}.json",
             {
                 "criteria": {
                     "clic": {
                         "trigger": "minecraft:using_item",
-                        "conditions": {"item": {"predicates": {"minecraft:custom_data": {"mj": what}}}},
+                        "conditions": {
+                            "item": {"predicates": {"minecraft:custom_data": {"mj": what + own(g)}}}
+                        },
                     }
                 },
                 "rewards": {"function": f"{NS}:{i}/clic_{what}"},
@@ -122,7 +137,7 @@ def rules(g, kit):
         )
         F(
             f"clic_{what}",  # like the way out: a click after a pause, not a held button
-            f"advancement revoke @s only {NS}:{what}",
+            f"advancement revoke @s only {NS}:{what}{own(g)}",
             "execute store result score #now mj_clic run time query gametime",
             "scoreboard players operation #ecart mj_clic = #now mj_clic",
             "scoreboard players operation #ecart mj_clic -= @s mj_clic",
@@ -131,7 +146,7 @@ def rules(g, kit):
         )
     names = sorted({b.split("[")[0] for b in kit.map.values()})
     tag = lambda path, keep: kit.data(
-        f"tags/block/{path}.json",
+        f"tags/block/{path}{own(g)}.json",
         {"values": ["#minecraft:air"] * (path != "plein") + [f"minecraft:{b}" for b in names if keep(b)]},
     )
     free = lambda b: (
@@ -139,7 +154,9 @@ def rules(g, kit):
     )
     tag("libre", free)  # a disguise may take the place of these, and gives it back
     tag("creux", lambda b: free(b) or b in ("ladder", "water"))  # no floor
-    kit.data("tags/block/objets.json", {"values": [f"minecraft:{b.split('[')[0]}" for b, _ in PROPS]})
+    kit.data(
+        f"tags/block/objets{own(g)}.json", {"values": [f"minecraft:{b.split('[')[0]}" for b, _ in PROPS]}
+    )
     # a search stops there; it goes between the bars of a fence as the eyes do
     tag("plein", lambda b: b in kit.FULL or b in WHOLE or "leaves" in b or "glass" in b)
 
@@ -239,8 +256,8 @@ def rules(g, kit):
         "team join mj_cache @s",
         "effect give @s invisibility infinite 0 true",
         "effect give @s resistance infinite 4 true",
-        tool(0, "masque", "Changer de déguisement", "choisir un objet du village", "deguise"),
-        tool(1, "clochette", "Faire du bruit", "choisir un son", "bruit"),
+        tool(0, "masque", "Changer de déguisement", "choisir un objet du décor", "deguise" + own(g)),
+        tool(1, "clochette", "Faire du bruit", "choisir un son", "bruit" + own(g)),
         *[
             line
             for k in ("mj_choix", "mj_son")
@@ -258,12 +275,12 @@ def rules(g, kit):
         + SNBT(
             [
                 {"text": "◆ ", "color": VIOLET},
-                {"text": "Tu es seul : découvre le village, les objets et les sons. ", "color": "white"},
+                {"text": "Tu es seul : découvre la carte, les objets et les sons. ", "color": "white"},
                 {"text": "La partie commence dès qu'un autre joueur arrive.", "color": GREY},
             ]
         ),
     )
-    F("masque", f'function {NS}:menu {{menu:"mj_deguise"}}')
+    F("masque", f'function {NS}:menu {{menu:"mj_deguise{own(g)}"}}')
     F("bruits", f'function {NS}:menu {{menu:"mj_bruit"}}')
     F(
         "bruit",  # a sound was chosen; mj_bruit: seconds since then
@@ -349,8 +366,8 @@ def rules(g, kit):
         "execute store result score #y mj_n run data get entity @s Pos[1] 100",
         "scoreboard players operation #y mj_n %= #100 mj_n",
         f"execute unless score #y mj_n matches ..10 run return run {call('refus')}",
-        f"execute align xyz unless block ~ ~ ~ #{key('libre')} run return run {call('refus')}",
-        f"execute align xyz if block ~ ~-1 ~ #{key('creux')} run return run {call('refus')}",
+        f"execute align xyz unless block ~ ~ ~ #{key('libre' + own(g))} run return run {call('refus')}",
+        f"execute align xyz if block ~ ~-1 ~ #{key('creux' + own(g))} run return run {call('refus')}",
         "tag @s add mj_hs_moi",
         "scoreboard players set #ok mj_n 1",
         "execute align xyz if entity @a[tag=!mj_hs_moi,dx=0,dy=0,dz=0] run scoreboard players set #ok mj_n 0",
@@ -433,7 +450,7 @@ def rules(g, kit):
         "tag @s remove mj_hs_cache",
         "effect clear @s invisibility",
         *[f"scoreboard players reset @s mj_{k}" for k in ("choix", "son")],
-        *[f"clear @s {item}" for item in (MASK, BELL)],
+        *[f"clear @s {item}" for item in (mask, bell)],
         'title @s actionbar ""',
     )
 
@@ -464,7 +481,7 @@ def rules(g, kit):
         'custom_data={mj:"fouille"},max_stack_size=1,'
         'instrument={sound_event:"minecraft:intentionally_empty",use_duration:1.5f,range:1f,description:""},'
         # no block has an outline in adventure mode, except those an item can be placed on
-        f'can_place_on={{blocks:"#{key("objets")}"}},tooltip_display={{hidden_components:[instrument,can_place_on]}},'
+        f'can_place_on={{blocks:"#{key("objets" + own(g))}"}},tooltip_display={{hidden_components:[instrument,can_place_on]}},'
         "use_effects={can_sprint:true,speed_multiplier:1f,interact_vibrations:false}]",
     )
     F(
@@ -476,7 +493,7 @@ def rules(g, kit):
     F(
         "ouverture",
         at(seekers, "lache"),
-        f"clear {hidden} {MASK}",
+        f"clear {hidden} {mask}",
         *title(hidden, "ils arrivent !", "ne bouge plus quand ils te regardent"),
         f"tellraw {hidden} "
         + SNBT(
@@ -504,7 +521,7 @@ def rules(g, kit):
         f"{cell} if entity {held} run return run {call('touche')}",
         "execute positioned ~ ~-0.5 ~ as @a[tag=mj_hs_cache,tag=!mj_hs_pose,distance=..0.75,sort=nearest,limit=1]"
         f" run return run {call('trouve')}",
-        f"execute if block ~ ~ ~ #{key('plein')} run return run {call('rien')}",
+        f"execute if block ~ ~ ~ #{key('plein' + own(g))} run return run {call('rien')}",
         f"execute if score #pas mj_n matches ..{round(REACH / STEP)} positioned ^ ^ ^{STEP} run return run {call('rayon')}",
         call("rien"),
     )
@@ -683,23 +700,27 @@ def rules(g, kit):
         tick=[f"execute if score {n('p')} matches 2 run {call('partie')}"],
         second=[
             f"execute if score {n('p')} matches 2 run {call('horloge')}",
-            f"execute as @e[tag=mj_hs_ent] run {call('menage')}",
+            f"execute as @e[tag={T}_ent] run {call('menage')}",
         ],
         load=[
-            f"data modify storage {ST} formes set value {forms()}",
-            *(f"scoreboard objectives add {k} dummy" for k in ("mj_id", "mj_deg", "mj_fixe", "mj_bruit")),
-            *(f"scoreboard objectives add {k} trigger" for k in ("mj_choix", "mj_son")),
-            "scoreboard objectives add mj_corne minecraft.used:minecraft.goat_horn",
-            *(f"scoreboard players set #{k} mj_n {k}" for k in (7, 10, 25, 100)),
-            "team add mj_cache",
-            "team modify mj_cache nametagVisibility never",
-            "team modify mj_cache seeFriendlyInvisibles false",
-            "team modify mj_cache collisionRule never",
-            "team add mj_cherche",
-            "team modify mj_cherche color red",
-            "team modify mj_cherche collisionRule never",
+            f"data modify storage {ST} formes set value {forms(PROPS)}",
+            *(() if own(g) else SHARED),
         ],
     )
 
 
+# What all the maps use, made once
+SHARED = (
+    *(f"scoreboard objectives add {k} dummy" for k in ("mj_id", "mj_deg", "mj_fixe", "mj_bruit")),
+    *(f"scoreboard objectives add {k} trigger" for k in ("mj_choix", "mj_son")),
+    "scoreboard objectives add mj_corne minecraft.used:minecraft.goat_horn",
+    *(f"scoreboard players set #{k} mj_n {k}" for k in (7, 10, 25, 100)),
+    "team add mj_cache",
+    "team modify mj_cache nametagVisibility never",
+    "team modify mj_cache seeFriendlyInvisibles false",
+    "team modify mj_cache collisionRule never",
+    "team add mj_cherche",
+    "team modify mj_cherche color red",
+    "team modify mj_cherche collisionRule never",
+)
 WHOLE = ("cauldron", "composter")  # hollow, but nothing goes through them

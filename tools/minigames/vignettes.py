@@ -1,0 +1,312 @@
+"""A small picture of each map, for the cards of the windows (fenetres.py): 50 pixels by 22."""
+
+import math
+from random import Random
+
+W, H = 50, 22
+BLACK, WHITE, GOLD = (12, 8, 18), (246, 242, 250), (255, 206, 104)
+
+
+def mix(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+class View:
+    """Places are pixels from the corner of the picture; what is outside is not drawn."""
+
+    def __init__(self, dot, x, y, seed):
+        self.put, self.x, self.y, self.random = dot, x, y, Random(seed)
+
+    def dot(self, x, y, col):
+        if 0 <= x < W and 0 <= y < H:
+            self.put(self.x + x, self.y + y, col)
+
+    def box(self, x, y, w, h, col):
+        for a in range(x, x + w):
+            for b in range(y, y + h):
+                self.dot(a, b, col)
+
+    def sky(self, top, low, bands=6):
+        for y in range(H):
+            self.box(0, y, W, 1, mix(top, low, (y * bands // H) / (bands - 1)))
+
+    def disc(self, x, y, r, col, shade=None):
+        for a in range(-r, r + 1):
+            for b in range(-r, r + 1):
+                if a * a + b * b <= r * r + r * 0.6:
+                    dark = shade and (a + r // 3) ** 2 + (b + r // 3) ** 2 > r * r * 0.75
+                    self.dot(x + a, y + b, shade if dark else col)
+
+    def hill(self, x, y, half, col, snow=None, deep=4):
+        """A mountain: its top at (x, y), as steep as it is high."""
+        for b in range(y, H):
+            wide = round((b - y) * half / max(1, H - y))
+            self.box(x - wide, b, 2 * wide + 1, 1, col)
+            if snow and b - y < deep + (b % 2):
+                self.box(x - wide, b, 2 * wide + 1, 1, snow)
+
+    def stars(self, count, high=H, col=WHITE):
+        for _ in range(count):
+            self.dot(self.random.randrange(W), self.random.randrange(high), col)
+
+    def roof(self, x, y, wide, col, wall, light=None, high=5):
+        """A house: the middle of its roof at (x, y), the corners turned up."""
+        half = wide // 2
+        self.box(x - half + 2, y + 3, wide - 3, high, wall)
+        for k in range(3):
+            self.box(x - half + 2 - k, y + k, 2 * (half - 2 + k) + 1, 1, col)
+        self.dot(x - half - 1, y + 1, col)
+        self.dot(x + half + 1, y + 1, col)
+        if light:
+            for a in range(x - half + 4, x + half - 3, 4):
+                self.box(a, y + 5, 2, 2, light)
+
+    def torii(self, x, y, col=(206, 62, 58)):
+        self.box(x - 5, y, 11, 1, BLACK)
+        self.box(x - 4, y + 1, 9, 1, col)
+        self.box(x - 3, y + 3, 7, 1, col)
+        for a in (-3, 3):
+            self.box(x + a, y + 1, 1, H - y, col)
+
+    def blossom(self, x, y, r, col=(246, 158, 202), light=(255, 214, 232)):
+        self.disc(x, y, r, col)
+        for _ in range(r * 3):
+            a, b = self.random.randint(-r, r), self.random.randint(-r, r)
+            if a * a + b * b < r * r:
+                self.dot(x + a, y + b, light)
+
+    def rope(self, x, y, col=(255, 156, 72), long=3):
+        """A lantern at the end of its rope."""
+        self.box(x, 0, 1, y, (70, 50, 60))
+        self.box(x - 1, y, 3, long, col)
+        self.dot(x, y + 1, (255, 236, 190))
+
+
+# ---------------------------------------------------------------------- Dropper
+def puits(v):
+    v.sky((26, 40, 58), (16, 24, 40))
+    for k in range(5):  # down a well: rings of stone, water at the bottom
+        half, col = 24 - 4 * k, mix((96, 104, 118), (30, 38, 56), k / 4)
+        v.box(25 - half, 2 * k, 2 * half, H - 3 * k, col)
+        v.box(25 - half + 2, 2 * k + 1, 2 * half - 4, H - 3 * k - 2, mix(col, BLACK, 0.45))
+    v.box(16, 9, 18, 7, (72, 160, 236))
+    v.box(18, 11, 8, 1, (170, 220, 255))
+    v.box(24, 13, 7, 1, (170, 220, 255))
+    v.rope(9, 5)
+    v.rope(41, 8)
+
+
+def abysses(v):
+    v.sky((34, 108, 176), (6, 18, 58))
+    for k in range(4):  # rays of light
+        v.box(6 + 11 * k, 0, 3, 7 - k, (70, 150, 206))
+    for x, y, col in ((14, 6, (244, 150, 214)), (33, 9, (150, 190, 255))):  # jellyfish
+        v.box(x - 2, y - 1, 5, 1, col)
+        v.box(x - 3, y, 7, 2, col)
+        v.dot(x - 1, y, WHITE)
+        for a in (-3, -1, 1, 3):
+            v.box(x + a, y + 2, 1, 4 + abs(a) % 2, mix(col, (10, 24, 66), 0.35))
+    for x, col in ((3, (228, 92, 122)), (22, (240, 150, 70)), (44, (178, 96, 220))):  # coral
+        v.box(x, 16, 2, 6, col)
+        v.box(x - 2, 17, 1, 3, col)
+        v.box(x + 3, 15, 1, 4, col)
+        v.box(x - 2, 19, 6, 1, col)
+    v.stars(8, col=(170, 220, 255))
+
+
+def festin(v):
+    v.sky((126, 62, 48), (70, 32, 34))
+    v.box(0, 18, W, 4, (112, 68, 44))
+    v.box(0, 18, W, 1, (150, 96, 62))
+    for x in range(9, 41):  # a bowl of noodles
+        deep = round(9 * math.sqrt(max(0, 1 - ((x - 24.5) / 16) ** 2)))
+        v.box(x, 10, 1, deep, (206, 58, 54))
+    v.box(9, 9, 32, 2, (238, 224, 214))
+    for x in range(11, 39):
+        v.dot(x, 8 + (x // 2) % 2, (255, 222, 140))
+    v.disc(18, 7, 2, WHITE, (255, 176, 190))
+    v.dot(18, 7, (240, 96, 130))
+    v.box(27, 6, 5, 3, (92, 160, 82))
+    for k in range(13):  # chopsticks
+        v.dot(33 + k, 8 - k // 2 - 1, (226, 178, 112))
+        v.dot(35 + k, 9 - k // 2 - 1, (190, 138, 84))
+    for x in (5, 45):
+        v.box(x, 12, 1, 7, (226, 178, 112))
+        for k, col in enumerate(((246, 158, 202), WHITE, (150, 200, 110))):
+            v.box(x - 1, 9 + 3 * k, 3, 2, col)
+
+
+def forge(v):
+    v.sky((30, 16, 22), (112, 34, 20))
+    v.box(0, 19, W, 3, (255, 128, 32))
+    for x in range(0, W, 7):
+        v.box(x, 18 + x % 2, 4, 1, (255, 206, 92))
+    red, dark = (198, 44, 44), (128, 24, 34)
+    v.box(17, 5, 17, 12, red)  # the mask of an oni
+    v.box(18, 17, 15, 1, dark)
+    v.box(16, 7, 1, 8, dark)
+    v.box(34, 7, 1, 8, dark)
+    for s in (-1, 1):
+        for k in range(5):
+            v.box(25 + s * (5 + k // 2), 4 - k, 2, 1, (240, 226, 196))
+        v.box(25 + s * 5 - 1, 8, 3, 2, GOLD)
+        v.dot(25 + s * 5, 9, BLACK)
+        v.box(25 + s * 4 - 1, 6, 4, 1, BLACK)
+        v.box(25 + s * 3, 12, 1, 4, WHITE)
+    v.box(21, 13, 9, 2, BLACK)
+    for a in range(21, 30, 2):
+        v.dot(a, 13, WHITE)
+    v.box(24, 10, 3, 2, dark)
+    for x in (6, 43):  # chains
+        for y in range(0, 13, 3):
+            v.box(x, y, 2, 2, (118, 112, 128))
+
+
+def cosmos(v):
+    v.sky((14, 10, 48), (84, 50, 128))
+    v.stars(34, col=(214, 214, 255))
+    for k in range(60):  # the milky way
+        x = v.random.randrange(W)
+        v.dot(x, 17 - x // 4 + v.random.randint(-2, 2), mix((150, 120, 220), WHITE, v.random.random()))
+    v.disc(40, 6, 4, (255, 240, 206), (232, 206, 180))
+    for x, y, col in ((9, 6, WHITE), (24, 13, (255, 158, 178))):  # paper cranes
+        for a in range(5):
+            v.box(x - 1 - a, y - a // 2 - 1, 1, 2, col)
+            v.box(x + 1 + a, y - a // 2 - 1, 1, 2, mix(col, (90, 80, 140), 0.3))
+        v.box(x - 1, y, 3, 2, col)
+        v.dot(x + 3, y + 1, col)
+    for x in (4, 38):
+        v.box(x, 19, 11, 3, (206, 204, 240))
+        v.box(x + 2, 18, 6, 1, WHITE)
+
+
+def manoir(v):
+    v.sky((34, 26, 54), (74, 60, 88))
+    v.disc(9, 6, 4, (226, 232, 214), (182, 190, 178))
+    wall, roof = (52, 40, 48), (20, 14, 26)
+    v.roof(27, 9, 29, roof, wall, (255, 190, 86), 11)
+    v.roof(27, 2, 17, roof, wall, (255, 190, 86), 5)
+    v.box(25, 17, 5, 5, BLACK)
+    for x in (3, 46):  # dead trees
+        v.box(x, 8, 1, 14, BLACK)
+        for k in range(4):
+            v.dot(x - 1 - k // 2, 11 - k, BLACK)
+            v.dot(x + 1 + k // 2, 13 - k, BLACK)
+    v.box(0, 20, W, 2, (32, 26, 38))
+    for x, y in ((12, 14), (43, 5)):  # souls
+        v.box(x - 1, y, 3, 3, (150, 236, 236))
+        v.dot(x, y + 3, (150, 236, 236))
+        v.dot(x, y + 1, WHITE)
+
+
+# ---------------------------------------------------------------------- Jump
+def ascension(v):
+    v.sky((72, 92, 168), (250, 170, 178))
+    v.hill(25, 6, 26, (98, 108, 128))
+    for k, (x, y) in enumerate(((10, 18), (17, 16), (33, 15), (37, 18), (27, 11), (20, 12))):
+        v.box(x, y, 4, 1, (206, 184, 150) if k % 2 else (150, 196, 110))
+    v.roof(25, 0, 9, (178, 48, 58), (246, 230, 214), None, 4)
+    v.blossom(6, 15, 4)
+    v.blossom(44, 13, 5)
+    v.box(6, 19, 1, 3, (92, 58, 62))
+    v.box(44, 18, 1, 4, (92, 58, 62))
+
+
+def falaise(v):
+    v.sky((126, 164, 214), (222, 236, 248))
+    v.hill(38, 2, 20, (120, 140, 168), WHITE, 6)
+    for x in range(26):  # the wall, and its ledges to and fro
+        v.box(x, 3 + x // 5 + (x * 7 % 3 == 0), 1, H, (150, 186, 220))
+        v.box(x, 3 + x // 5 + (x * 7 % 3 == 0), 1, 2, WHITE)
+    for k, y in enumerate((9, 13, 17)):
+        v.box(3 + 3 * (k % 2), y, 17, 1, (74, 104, 146))
+        v.box(3 + 3 * (k % 2), y - 1, 17, 1, WHITE)
+    for x, y in ((31, 11), (42, 13), (36, 15)):  # firs
+        for k in range(6):
+            v.box(x - k // 2, y + k, 2 * (k // 2) + 1, 1, (44, 88, 84) if k % 2 else (232, 242, 250))
+    v.box(0, 20, W, 2, (170, 214, 240))
+    v.stars(16)
+
+
+def squelette(v):
+    v.sky((26, 6, 14), (92, 18, 26))
+    v.disc(39, 7, 5, (222, 48, 48), (164, 26, 38))
+    bone, shade = (232, 224, 204), (170, 158, 144)
+    v.box(13, 3, 13, 9, bone)  # the skull
+    v.box(14, 2, 11, 1, bone)
+    v.box(15, 12, 9, 4, bone)
+    v.box(12, 5, 1, 5, shade)
+    for x in (15, 21):
+        v.box(x, 6, 4, 4, BLACK)
+        v.dot(x + 1, 8, (255, 70, 60))
+    v.box(19, 10, 1, 2, BLACK)
+    for a in range(15, 24, 2):
+        v.box(a, 13, 1, 3, shade)
+    for k in range(3):  # its ribs, out of the water
+        v.box(12 - 3 * k, 17 + k, 15 + 6 * k, 1, bone if k % 2 == 0 else shade)
+    for a in range(4):  # a hand
+        v.box(32 + 3 * a, 14 - (a in (1, 2)) * 2, 2, 6, bone)
+    v.box(32, 18, 11, 3, bone)
+    v.box(0, 20, W, 2, (12, 10, 22))
+
+
+# ---------------------------------------------------------------------- Hide and Seek
+def village(v):
+    v.sky((40, 44, 92), (120, 84, 140))
+    v.disc(41, 5, 3, (255, 238, 200), (240, 212, 178))
+    v.stars(9, 9)
+    v.roof(12, 9, 17, (54, 40, 68), (150, 104, 84), (255, 206, 110), 8)
+    v.roof(35, 12, 15, (54, 40, 68), (150, 104, 84), (255, 206, 110), 6)
+    v.blossom(24, 9, 4)
+    v.box(24, 13, 1, 8, (92, 58, 62))
+    v.box(0, 20, W, 2, (74, 110, 74))
+    v.rope(3, 7)
+
+
+def port(v):
+    v.sky((96, 78, 160), (255, 164, 108))
+    v.disc(16, 12, 5, (255, 226, 150), (255, 202, 116))
+    v.box(0, 14, W, 8, (70, 84, 150))
+    for y in range(14, 21, 2):
+        v.box(12 + y % 4, y, 8, 1, (255, 196, 130))
+    v.box(24, 15, 17, 3, (88, 52, 48))  # a boat and its sail
+    v.box(26, 18, 13, 1, (62, 36, 40))
+    v.box(32, 3, 1, 12, (62, 36, 40))
+    for k in range(5):
+        v.box(27, 4 + 2 * k, 11, 2, (246, 232, 214) if k % 2 == 0 else (222, 196, 184))
+    v.box(44, 5, 4, 12, (240, 232, 226))  # the lighthouse
+    v.box(44, 9, 4, 2, (206, 62, 58))
+    v.box(43, 3, 6, 2, (255, 224, 130))
+    v.box(44, 2, 4, 1, (120, 36, 46))
+    v.box(41, 17, 9, 5, (72, 66, 88))
+    v.box(0, 18, 9, 1, (120, 78, 58))
+    for x in (2, 7):
+        v.box(x, 18, 1, 4, (84, 54, 48))
+
+
+def maudit(v):
+    v.sky((20, 8, 20), (72, 18, 34))
+    v.disc(25, 7, 5, (206, 40, 44), (150, 22, 34))
+    v.torii(25, 6, (122, 30, 36))
+    v.roof(8, 11, 13, (14, 10, 18), (42, 30, 36), (255, 84, 60), 8)
+    for x, k in ((38, 0), (46, 1)):  # dead trees
+        v.box(x, 6 + 2 * k, 1, 16, BLACK)
+        for a in range(4):
+            v.dot(x - 1 - a, 10 + 2 * k - a, BLACK)
+            v.dot(x + 1 + a // 2, 9 + 2 * k - a, BLACK)
+    for x in (15, 33, 42):  # graves and their flames
+        v.box(x, 16, 3, 5, (96, 92, 106))
+        v.dot(x + 1, 14, (112, 226, 236))
+    v.box(0, 20, W, 2, (18, 12, 22))
+
+
+SCENES = {
+    "dropper": (puits, abysses, festin, forge, cosmos, manoir),
+    "jump": (ascension, falaise, squelette),
+    "hide_seek": (village, port, maudit),
+}
+
+
+def scene(game, number, dot, x, y):
+    """Draws the picture of a map with its corner at (x, y); number: from 1."""
+    SCENES[game][number - 1](View(dot, x, y, 10 * number))

@@ -176,6 +176,9 @@ run at the same time, each in its own room. While you wait for an
 opponent, you can train against the clock. Jump and Dropper can also be played alone,
 and the server keeps your best times.
 
+The Dropper has six maps, the Jump and Hide and Seek three each, one of them dark, drawn
+from Japanese horror stories. You choose as you enter.
+
 From the server's **Soirée** (evening) tab, you send everyone to the next game
 and follow the scores. The lobby shows the ranking, with the three best players on a podium.
 

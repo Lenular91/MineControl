@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: more maps for three games. The Dropper gets five new levels of six wells each (Abysses,
+  Festin, Forge, Cosmos, Manoir), the Jump two new courses (Falaise, Squelette) and Hide and Seek two new
+  places to hide (Port, Maudit). Squelette and Maudit are dark, in the spirit of Japanese horror. The gate
+  and the compass open a window to choose the map, with the record and your own best time on each; the
+  chat tells the others which map somebody is waiting on. An evening draws one map for everybody. Existing
+  servers get them with « Mettre à jour » once stopped; best times are kept. See
+  [ADR 0069](docs/adr/0069-choix-de-la-carte.md).
 - Minigames lobby: the rankings kept by MineControl are now shown in the game. On the square, a notice
   board lists the ten best players of the evening, next to a podium where the first three stand with
   their own skin. The second floor of the pagoda does the same for every round since the beginning.
@@ -207,6 +214,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames servers use half the memory: about 0.8 GB really in use after a start, instead of 1.5 with the
+  new maps drawn the old way. The maps are now read from files when they are laid, instead of staying in
+  memory as commands, and laying them takes half the time. After an update, restart the server once more
+  to free the memory used by the drawing. See [ADR 0070](docs/adr/0070-cartes-en-structures.md).
 - Minigames: Rush and Hikabrain now follow the rules players know. In Rush, only TNT
   destroys a bed: place it, then light it with a flint and steel. Four shopkeepers sell
   blocks, TNT, potions and weapons, diamonds fall on two islets, and a death takes
@@ -260,6 +271,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a landing of the Jump counts from rim to rim. Cutting across its inner edge missed the stage,
+  then the summit did not count as an arrival.
 - Fallen Kingdom: a launch is confirmed at once. It could stay « Lancement envoyé » for up to five
   minutes. A game started or stopped by a command typed in game is followed too.
 - Fallen Kingdom: after a stopped game, the application advises to restart the server before the

@@ -1,0 +1,425 @@
+"""The other maps of a minigame: each one is an arena of its own, chosen at the gate (ADR 0069)."""
+
+import json
+import math
+import re
+from typing import Any
+
+import pytest
+from test_minigames_create import _data_pack, _settings, structure
+
+from minecontrol.services.minigames import minigames_bundle
+
+MAPS = {"dropper": 6, "jump": 3, "hide_seek": 3}  # the first one is the game itself
+RACES = ("dropper", "jump")
+ARENAS = {game: [game, *(f"{game}_m{k}" for k in range(2, n + 1))] for game, n in MAPS.items()}
+EVERY = [arena for arenas in ARENAS.values() for arena in arenas]
+WELLS, HIDING = ARENAS["dropper"], ARENAS["hide_seek"]
+
+
+def _function(name: str) -> str:
+    return _data_pack()[f"function/{name}.mcfunction"]
+
+
+def _number(arena: str) -> int:
+    bundle = minigames_bundle()
+    return [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)].index(
+        arena
+    ) + 1
+
+
+def _window(name: str) -> dict[str, Any]:
+    items: dict[str, Any] = _settings(f"zMenu/inventories/mj_{name}.yml")["items"]
+    return items
+
+
+def _orders(button: dict[str, Any]) -> dict[str, int]:
+    """What each click of a button asks for."""
+    return {
+        click: int(action["commands"][0].removeprefix("trigger mj_carte set "))
+        for wanted in button["click-requirement"].values()
+        for click in wanted["clicks"]
+        for action in wanted["success"]
+        if action["type"] == "player_command"
+    }
+
+
+def test_three_games_have_other_maps() -> None:
+    more = [(room, game) for room, game in minigames_bundle().rooms if game in MAPS]
+    assert sorted(more) == sorted((arena, g) for g, all_ in ARENAS.items() for arena in all_[1:])
+    names = [_settings(f"BattleArena/maps/{_arena(a)}/{_map_file(a)}")["name"] for a in EVERY]
+    assert len(set(names)) == len(EVERY)
+
+
+def _arena(arena: str) -> str:
+    name: str = _settings(f"ArenaSpleef/arenas/{arena}.yml")["name"]
+    return name.lower()
+
+
+def _map_file(arena: str) -> str:
+    if "_m" in arena:
+        return f"{arena}.yml"
+    return {"dropper": "puits.yml", "jump": "ascension.yml", "hide_seek": "village.yml"}[arena]
+
+
+@pytest.mark.parametrize("game", MAPS)
+def test_each_card_leads_to_its_map(game: str) -> None:
+    """Left click to play, right click to watch, whatever goes on there."""
+    items, orders = _window(game), _function("carte/demande")
+    for k, arena in enumerate(ARENAS[game], 1):
+        cards = [button for name, button in items.items() if name.startswith(f"carte_{k}_")]
+        assert len(cards) >= 3
+        number = _number(arena)
+        for card in cards:
+            assert _orders(card)["LEFT"] == number
+            assert _orders(card)["RIGHT"] == 100 + number
+        for order, what in ((number, "va"), (100 + number, "voir")):
+            assert (
+                f"if score #q mj_n matches {order} run return run "
+                f"function minijeux:carte/{game}/{what}_{arena}" in orders
+            )
+        assert f'menu:"mj_entrer_{arena}"' in _function(f"carte/{game}/va_{arena}")
+        assert f'menu:"mj_voir_{arena}"' in _function(f"carte/{game}/voir_{arena}")
+        command = _settings(f"zMenu/inventories/mj_entrer_{arena}.yml")["open-requirement"]["deny"]
+        assert command[0]["commands"] == [f"{_arena(arena)} join"]
+
+
+@pytest.mark.parametrize("game", MAPS)
+def test_the_window_gets_all_it_shows(game: str) -> None:
+    """A text of the window that nobody gives would show its own name to the players."""
+    shown = set(re.findall(r"%zmenu_argument_(\w+)%", json.dumps(_window(game))))
+    given = set(re.findall(r"(\w+):\$\(\1\)", _function(f"carte/{game}/fenetre_ouvre")))
+    told = _function(f"carte/{game}/fenetre")
+    assert shown <= given
+    for name in given:
+        assert re.search(rf"\ba\.{name}\b|vers:\"{name}\"", told), name
+
+
+def test_the_gate_and_the_compass_open_the_choice() -> None:
+    tick, orders = _function("tick"), _function("carte/demande")
+    for game in MAPS:
+        opens = f"function minijeux:carte/{game}/fenetre"
+        assert f"on target at @s run {opens}" in tick
+        order = 200 + _number(game)
+        assert f"if score #q mj_n matches {order} run return run {opens}" in orders
+
+
+@pytest.mark.parametrize("game", RACES)
+def test_a_race_under_way_is_not_joined(game: str) -> None:
+    for arena in ARENAS[game]:
+        lines = _function(f"carte/{game}/va_{arena}").splitlines()
+        busy = next(
+            k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2..3" in line
+        )
+        joins = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
+        assert "run return run" in lines[busy]
+        assert busy < joins
+
+
+def test_each_map_has_its_own_times() -> None:
+    pack = _data_pack()
+    kept: dict[str, str] = {}
+    for game in RACES:
+        for arena in ARENAS[game]:
+            (mine,) = re.findall(
+                r"scoreboard players operation @s (\w+) = @s mj_temps",
+                pack[f"function/{arena}/perso.mcfunction"],
+            )
+            kept[arena] = mine
+            assert f"scoreboard objectives add {mine} dummy" in pack["function/charge.mcfunction"]
+            assert f"#{arena}_record mj_n = @s mj_temps" in _function(f"{arena}/record")
+    assert len(set(kept.values())) == len(kept)
+    assert (kept["jump"], kept["dropper"]) == ("mj_record", "mj_record_puits")  # older times
+
+
+def _written(ticks: int) -> str:
+    """The commands that write a time for a window, run here."""
+    score = {"#u": ticks, "#20": 20, "#60": 60, "#5": 5, "#1200": 1200}
+    held = {"y": "", "z": ""}
+    for line in _function("carte/duree").splitlines():
+        if step := re.fullmatch(r"scoreboard players operation (\S+) mj_n (\S+) (\S+) mj_n", line):
+            to, sign, value = step[1], step[2], score[step[3]]
+            before = score.get(to, 0)
+            score[to] = {
+                "=": value,
+                "/=": before // (value or 1),
+                "%=": before % (value or 1),
+                "*=": before * value,
+            }[sign]
+        elif pad := re.fullmatch(
+            r"execute if score (#\w) mj_n matches \.\.9 run data modify storage \S+ b\.(\w) "
+            r'set value "0"',
+            line,
+        ):
+            held[pad[2]] = "0" if score[pad[1]] <= 9 else ""
+        elif kept := re.fullmatch(
+            r"execute store result storage \S+ b\.(\w) int 1 run scoreboard players get (#\w) mj_n",
+            line,
+        ):
+            held[kept[1]] = str(score[kept[2]])
+    text = re.search(r'set value "([^"]+)"', _function("carte/duree_ecrit"))
+    assert text
+    return re.sub(r"\$\((\w)\)", lambda found: held[found[1]], text[1])
+
+
+@pytest.mark.parametrize(
+    ("ticks", "text"), [(0, "0m00.00s"), (1265, "1m03.25s"), (24199, "20m09.95s")]
+)
+def test_a_time_goes_in_a_window(ticks: int, text: str) -> None:
+    """No space and no colon: the menu plugin would cut it there."""
+    assert _written(ticks) == text
+
+
+@pytest.mark.parametrize("arena", WELLS)
+def test_every_dropper_has_six_wells(arena: str) -> None:
+    lines = _function(f"{arena}/joueur").splitlines()
+    water = [line for line in lines if "if score #eau mj_n matches 1 " in line]
+    assert [line.rsplit("/", 1)[1] for line in water] == [
+        *(f"suite_{number}" for number in range(1, 6)),
+        "arrivee",
+    ]
+
+
+@pytest.mark.parametrize("arena", [arena for game in RACES for arena in ARENAS[game]])
+def test_racers_start_in_front_of_their_gate(arena: str) -> None:
+    """A course may leave the other way round the mountain."""
+    found = re.search(r"run fill (.*) pink_stained_glass", _function(f"{arena}/depart"))
+    assert found
+    x1, _, z1, x2, _, z2 = map(int, found[1].split())
+    gate = ((x1 + x2 + 1) / 2, (z1 + z2 + 1) / 2)
+    places = _settings(f"BattleArena/maps/{_arena(arena)}/{_map_file(arena)}")["spawns"]
+    spots = places["team-spawns"]["Default"]["spawns"]
+    assert len({(spot["x"], spot["z"]) for spot in spots}) == 20
+    if arena in WELLS:  # all around the mouth of the well
+        return
+    for spot in spots:
+        look = math.radians(spot["yaw"])
+        ahead = (gate[0] - spot["x"]) * -math.sin(look) + (gate[1] - spot["z"]) * math.cos(look)
+        assert ahead > 0, spot
+
+
+@pytest.mark.parametrize("arena", HIDING)
+def test_each_place_to_hide_has_its_own_objects(arena: str) -> None:
+    """The window and the rules number the objects each on their own side."""
+    pack = _data_pack()
+    (menu,) = re.findall(r'menu:"mj_(\w+)"', _function(f"{arena}/masque"))
+    window = _window(menu)
+    (storage,) = set(re.findall(r"set from storage (\S+) formes", _function(f"{arena}/forme_lit")))
+    forms = pack["function/charge.mcfunction"].split(f"{storage} formes set value ")[1]
+    objects = re.findall(r'bloc:"(\w+).*?nom:"([^"]+)"', forms.splitlines()[0])
+    assert len(objects) == len(window) == 18
+    for number, (block, name) in enumerate(objects, 1):
+        entry = window[f"objet_{number}"]
+        assert entry["item"]["material"] == block.upper()
+        assert name.split(" ", 1)[1].capitalize() in entry["item"]["name"]
+        assert entry["actions"][1]["commands"] == [f"trigger mj_choix set {number}"]
+
+
+def test_two_places_to_hide_never_mix() -> None:
+    """Two games at once: whoever hides here is not looked for over there."""
+    pack = _data_pack()
+    marks: dict[str, set[str]] = {}
+    for arena in HIDING:
+        text = "".join(t for path, t in pack.items() if path.startswith(f"function/{arena}/"))
+        marks[arena] = {
+            *re.findall(r"\bmj_hs\d*_(?!deja)\w+", text),
+            *re.findall(r"#minijeux:\w+", text),
+            *re.findall(r"storage (minijeux:\w+)", text),
+            *re.findall(r"only (minijeux:\w+)", text),
+            *re.findall(r'mj:"(deguise\d*|bruit\d*)"', text),
+        }
+        assert len(marks[arena]) > 10
+        for what in ("deguise", "bruit"):
+            clicks = [
+                path
+                for path, t in pack.items()
+                if path.startswith("advancement/") and f"minijeux:{arena}/clic_{what}" in t
+            ]
+            assert len(clicks) == 1
+    for a in HIDING:
+        for b in HIDING:
+            assert a == b or not marks[a] & marks[b], (a, b)
+
+
+@pytest.mark.parametrize("game", MAPS)
+def test_an_evening_draws_a_free_map(game: str) -> None:
+    """Never the same twice in a row, and never one where others are playing."""
+    count, arenas = MAPS[game], ARENAS[game]
+    for picked in range(1, count + 1):
+        for last in range(count + 1):
+            for busy in (set(), {picked}, {picked, picked % count + 1}):
+                phases = {f"#{arena}_p": 2 if k in busy else 0 for k, arena in enumerate(arenas, 1)}
+                drawn = _draw(game, picked, {f"#{game}_derniere": last, **phases})
+                assert 1 <= drawn <= count
+                assert drawn not in busy, (picked, last, busy)
+                assert busy or drawn != last
+    sends = _function(f"soiree/entrer_{game}")
+    assert f"function minijeux:carte/{game}/tire" in sends
+    for k, arena in enumerate(arenas, 1):
+        assert re.search(
+            rf"if score #tire mj_n matches {k} as @a\[\S+\] at @s run function minijeux:menu "
+            rf'\{{menu:"mj_entrer_{arena}"\}}',
+            sends,
+        )
+    out = _function(f"soiree/aller_{game}")  # those who wait on another map come too
+    assert all(f"as @a[tag=mj_{arena}," in out for arena in arenas)
+
+
+def _draw(game: str, picked: int, score: dict[str, int]) -> int:
+    def holds(text: str) -> bool:
+        if same := re.fullmatch(r"score (\S+) mj_n = (\S+) mj_n", text):
+            return score.get(same[1]) == score.get(same[2])
+        found = re.fullmatch(r"score (\S+) mj_n matches (\d+)(\.\.)?(\d+)?", text)
+        assert found, text
+        value, low = score.get(found[1], 0), int(found[2])
+        return low <= value <= (int(found[4]) if found[4] else 10**9 if found[3] else low)
+
+    def run(name: str) -> int:
+        for line in _function(f"carte/{game}/{name}").splitlines():
+            result = command(line)
+            if result is not None:
+                return result
+        return 0
+
+    def command(line: str) -> int | None:
+        if line == f"execute store result score #tire mj_n run random value 1..{MAPS[game]}":
+            score["#tire"] = picked
+        elif test := re.match(r"(if|unless) (score .+?|function \S+) (?=if |unless |run )", line):
+            if test[2].startswith("function"):
+                fine = run(test[2].rsplit("/", 1)[1]) > 0
+            else:
+                fine = holds(test[2])
+            if fine == (test[1] == "if"):
+                return command(line[test.end() :])
+        elif line.startswith("execute "):
+            return command(line.removeprefix("execute "))
+        elif line.startswith("run "):
+            return command(line.removeprefix("run "))
+        elif line.startswith("return "):
+            return int(line.removeprefix("return "))
+        elif line.startswith("function "):
+            run(line.rsplit("/", 1)[1])
+        elif step := re.fullmatch(r"scoreboard players (add|set) (\S+) mj_n (\d+)", line):
+            before = score.get(step[2], 0) if step[1] == "add" else 0
+            score[step[2]] = before + int(step[3])
+        elif copy := re.fullmatch(r"scoreboard players operation (\S+) mj_n = (\S+) mj_n", line):
+            score[copy[1]] = score[copy[2]]
+        else:
+            raise AssertionError(line)
+        return None
+
+    run("tire")
+    assert score[f"#{game}_derniere"] == score["#tire"]
+    return score["#tire"]
+
+
+def test_each_new_map_has_its_sky() -> None:
+    pack = _data_pack()
+    laid = {
+        path: set(re.findall(r"minijeux:(\w+)$", text, re.MULTILINE))
+        for path, text in pack.items()
+        if "/ciel_" in path
+    }
+    for arena in EVERY:
+        if "_m" in arena:
+            (sky,) = laid[f"function/pose/ciel_{arena}_0.mcfunction"]
+            assert f"worldgen/biome/{sky}.json" in pack
+
+
+def test_a_sky_only_changes_what_may_change_from_place_to_place() -> None:
+    """The level of the daylight belongs to a whole dimension: with it in a biome, the game
+    refuses the data pack and the server does not start."""
+    skies = [t for path, t in _data_pack().items() if path.startswith("worldgen/biome/")]
+    assert len(skies) > 15
+    assert not [sky for sky in skies if "gameplay/sky_light_level" in sky]
+
+
+@pytest.mark.parametrize("game", MAPS)
+def test_a_map_everybody_just_left_is_not_open_yet(game: str) -> None:
+    """The arena closes for some seconds after a game, while nobody is there any more."""
+    count, arenas = MAPS[game], ARENAS[game]
+    each_second = _function("seconde")
+    for k, arena in enumerate(arenas, 1):
+        assert _draw(game, k, {f"#{game}_derniere": 0, f"#{arena}_fin": 3}) != k
+        (kept,) = re.findall(rf"run scoreboard players set #{arena}_fin mj_n (\d+)", each_second)
+        assert int(kept) >= 6  # five seconds, and the one that may just have passed
+        lines = _function(f"carte/{game}/va_{arena}").splitlines()
+        wait = next(n for n, line in enumerate(lines) if f"if score #{arena}_fin mj_n" in line)
+        assert "run return run" in lines[wait]
+        assert wait < next(n for n, line in enumerate(lines) if "mj_entrer_" in line)
+    assert count == len(arenas)
+
+
+@pytest.mark.parametrize("arena", ["jump", "jump_m2", "jump_m3"])
+def test_a_landing_counts_from_rim_to_rim(arena: str) -> None:
+    """Whoever cut across the inner edge missed the stage, then reached the summit for nothing."""
+    player = _function(f"{arena}/joueur")
+    for k in range(1, 7):
+        back = re.search(r"tp @s (\S+) (\S+) (\S+)", _function(f"{arena}/retour_{k}"))
+        zone = re.search(
+            r"@s\[x=([\d.-]+),y=([\d.-]+),z=([\d.-]+),dx=([\d.]+),dy=(\d+),dz=([\d.]+)\]"
+            rf" run return run function minijeux:{arena}/etape_{k}$",
+            player,
+            re.MULTILINE,
+        )
+        assert back and zone
+        x, y, z, dx, dy, dz = map(float, zone.groups())
+        # A player is 0.6 wide and is seen as soon as one touches the zone: feet over the rim count.
+        assert (dx + 1.6, dz + 1.6) == pytest.approx((11, 11))
+        assert x - 0.3 < float(back[1]) < x + dx + 1.3
+        assert z - 0.3 < float(back[3]) < z + dz + 1.3
+        # On the ground of the landing, sneaking (1.5 high) or not, and never from below it.
+        feet = float(back[2])
+        assert y < feet + 1.5 and y + dy + 1 > feet and y - 1.8 > feet - 0.5
+
+
+DATA_VERSIONS = {"26.1.2": 4790}  # « world_version » in the version.json of the game
+
+
+def _drawings() -> dict[str, str]:
+    """The function that lays each structure."""
+    return {
+        name: path
+        for path, text in _data_pack().items()
+        for name in re.findall(r"^place template minijeux:(\S+) ", text, re.MULTILINE)
+    }
+
+
+def test_the_drawings_are_not_kept_in_memory() -> None:
+    """The game keeps every line of a function for as long as it runs: 770,000 of them, for maps
+    drawn once, took more than a gigabyte."""
+    sizes = {
+        path: text.count("\n")
+        for path, text in _data_pack().items()
+        if path.endswith(".mcfunction")
+    }
+    assert sum(sizes.values()) < 90_000
+    drawn = {path: size for path, size in sizes.items() if path.startswith("function/pose/")}
+    assert sum(drawn.values()) < 30_000
+
+
+def test_every_map_is_a_structure_the_game_can_read() -> None:
+    drawings = _drawings()
+    maps = {arena for game in (*RACES, "hide_seek") for arena in ARENAS[game]}
+    assert {f"decor/{name}" for name in maps | {"hub", "bedwars", "murder"}} <= drawings.keys()
+    for name, path in drawings.items():
+        held = structure(name)
+        assert held["DataVersion"] == DATA_VERSIONS[minigames_bundle().minecraft_version]
+        assert path == f"function/pose/{name.removeprefix('decor/')}_0.mcfunction"
+        # large boxes first, water included: what floats or hangs would fall before they are there
+        orders = _data_pack()[path].splitlines()
+        rest = orders[next(k for k, line in enumerate(orders) if line.startswith("place ")) + 1 :]
+        small = [
+            line for line in rest if not line.endswith(" strict") and not line.startswith("clone ")
+        ]
+        assert all(line.startswith("setblock ") or "{" in line for line in small)
+        kept = {block["Name"].removeprefix("minecraft:") for block in held["palette"]}
+        assert kept & {"lantern", "soul_lantern", "lily_pad"} == set()  # some hang from nothing
+        spots = {tuple(block["pos"]) for block in held["blocks"]}
+        assert len(spots) == len(held["blocks"])  # nothing drawn twice
+        for axis, size in enumerate(held["size"]):
+            assert {min(spot[axis] for spot in spots), max(spot[axis] for spot in spots)} == {
+                0,
+                size - 1,
+            }
+        assert {block["state"] for block in held["blocks"]} == set(range(len(held["palette"])))

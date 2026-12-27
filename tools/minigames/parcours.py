@@ -873,7 +873,14 @@ def parcours(g):
     dx, dz = r.get("aside", (0, 0))
     g["wait"] = (cx + WAIT[0] + dx, WAIT[1], WAIT[2] + dz)
     dx, dz, s = r["first"]
-    g["starts"] = [(cx + dx + s * x, Y0 + 1, z + dz) for z in (30, 32, 34, 36) for x in (2, 4, 6, 8, 9)]
+    g["starts"] = [
+        (cx + dx + s * x, Y0 + 1, z + dz, 90 * s) for z in (30, 32, 34, 36) for x in (2, 4, 6, 8, 9)
+    ]
+    if s < 0:  # it leaves the other way: its sign is behind the gate too
+        _, y, z1, x2, _, z2 = g["shutter"]
+        g["sign"] = (x2 + 2.5, y + 3.2, (z1 + z2 + 1) / 2)
+    x, z = g["wait"][0] - cx, g["wait"][2]
+    g["look"] = (round(math.degrees(math.atan2(x, -z))), 0)  # from the pavilion to the middle
     print(
         f"jump {g['level']}: {len(path) - 1} pads, {sum(p[2].thin for p in path)} posts, {y1 - Y0} up, "
         f"hardest {hardest:.0%}"

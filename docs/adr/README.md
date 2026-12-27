@@ -74,3 +74,5 @@ un nouvel ADR qui remplace l'ancien.
 | [0066](0066-java-des-paquets-linux.md) | Java des paquets Linux, utilisé sur place quand l'utilisateur le choisit | Implémentée sur la branche `feat/java-debian` |
 | [0067](0067-carte-fk-hanami.md) | Hanami, les cinq jardins : une carte Fallen Kingdom à cinq camps livrée avec MineControl, en 1.8 et en version récente | Implémentée sur la branche `feat/carte-fk-hanami` |
 | [0068](0068-bilan-fallen-kingdom.md) | Bilan d'une partie de Fallen Kingdom : kills, morts, salles capturées et équipe gagnante | Implémentée sur la branche `feat/classement-et-bilan` |
+| [0069](0069-choix-de-la-carte.md) | Plusieurs cartes pour le Dropper, le Jump et Hide and Seek, choisies au portail, avec un record par carte | Implémentée sur la branche `feat/cartes-mini-jeux` |
+| [0070](0070-cartes-en-structures.md) | Cartes des mini-jeux livrées en structures : moitié moins de mémoire occupée | Implémentée sur la branche `feat/cartes-mini-jeux` |

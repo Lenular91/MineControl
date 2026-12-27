@@ -11,11 +11,12 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cache
+from itertools import product
 from operator import eq, ge, gt, le, lt
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings
+from test_minigames_create import _data_pack, _players_pack, _settings, drawing
 
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
@@ -27,6 +28,7 @@ HALLS = [
     *DUELS,
     *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
 ]  # each room is an arena of its own, in this order
+MAPS = {"jump": 3, "hide_seek": 3, "dropper": 6}  # games on several maps, each an arena too
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
     "boutique_bedwars": "bedwars",
@@ -382,7 +384,8 @@ def test_a_room_has_the_number_the_app_knows() -> None:
     bundle = minigames_bundle()
     arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert [game for _, game in bundle.rooms] == [
-        duel for duel in DUELS for _ in range(ROOMS[duel] - 1)
+        *(duel for duel in DUELS for _ in range(ROOMS[duel] - 1)),
+        *(game for game in MAPS for _ in range(MAPS[game] - 1)),
     ]
     assert [arena for arena in arenas if arena in HALLS] == HALLS
     places = set()
@@ -515,11 +518,7 @@ def test_only_a_lost_bed_ends_a_game_for_somebody(duel: str) -> None:
 
 def _drawn(duel: str) -> Iterator[tuple[list[int], str]]:
     """The boxes of blocks of a map: x1 y1 z1 x2 y2 z2, and what they are made of."""
-    for path, text in _data_pack().items():
-        if re.fullmatch(rf"function/pose/{duel}_\d+\.mcfunction", path):
-            for box, block in re.findall(r"^(?:fill|setblock)((?: ~?-?\d*)+) (.+)$", text, re.M):
-                spot = [int(number.lstrip("~") or 0) for number in box.split()]  # from the middle
-                yield (spot if len(spot) == 6 else spot * 2), block
+    return drawing(duel)
 
 
 def _name(block: str) -> str:
@@ -564,7 +563,9 @@ def test_the_bridge_of_hikabrain_is_a_single_straight_line() -> None:
     way = {
         (x, z): _name(block)
         for (x1, y, z1, x2, top, z2), block in _drawn("hikabrain")
-        if y == top == 99 and max(abs(x1), abs(x2)) <= 16 and max(abs(z1), abs(z2)) <= 10
+        if y == top == 99
+        and max(abs(x1), abs(x2)) <= 16
+        and max(abs(z1), abs(z2)) < 7  # between the walls
         for x in range(x1, x2 + 1)
         for z in range(z1, z2 + 1)
     }
@@ -783,11 +784,16 @@ def test_the_falls_and_the_beacons_of_the_castles_work() -> None:
     falls = [block for _, block in blocks if block.startswith("water[level=")]
     assert len(falls) >= 4
     assert all(block.endswith(" strict") for block in falls)
-    iron = [box for box, block in blocks if _name(block) == "iron_block"]
+    iron = {
+        (x, y, z)
+        for (x1, y1, z1, x2, y2, z2), block in blocks
+        if _name(block) == "iron_block"
+        for x, y, z in product(range(x1, x2 + 1), range(y1, y2 + 1), range(z1, z2 + 1))
+    }
     beacons = [box for box, block in blocks if _name(block) == "beacon"]
     assert len(beacons) == 2
     for x, y, z, *_ in beacons:
-        assert [x - 1, y - 1, z - 1, x + 1, y - 1, z + 1] in iron
+        assert {(x + a, y - 1, z + b) for a in (-1, 0, 1) for b in (-1, 0, 1)} <= iron
 
 
 # --------------------------------------------------------------------------- the shops
@@ -949,6 +955,11 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 assert clicks["LEFT"] == f"trigger mj_mode set {number}8"
                 assert clicks["RIGHT"] == f"trigger mj_mode set {number}9"
                 continue
+            if game in MAPS:  # first the map
+                number = [game.id for game in minigames_bundle().games].index(game) + 1
+                assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
+                assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
+                continue
             assert clicks["LEFT"] == f"{arena} join"
             assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
@@ -1001,6 +1012,8 @@ def test_every_window_has_its_drawing_in_the_players_pack() -> None:
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {
         *(f"mj_entrer_{arena}.yml" for arena in arenas),
         *(f"mj_voir_{arena}.yml" for arena in HALLS),
+        *(f"mj_voir_{game}.yml" for game in MAPS),
+        *(f"mj_voir_{arena}.yml" for arena, game in bundle.rooms if game in MAPS),
     }  # these only pass an order on: nobody ever sees them
     for look in ("background", "frame"):
         assert f"assets/minijeux/textures/gui/sprites/tooltip/hanami_{look}.png" in held

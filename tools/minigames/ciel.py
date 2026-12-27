@@ -129,8 +129,10 @@ def biome(sky, leaves, grass, water="#4fa3d9", dry=None, **more):
     effects = {"foliage_color": leaves, "grass_color": grass, "water_color": water}
     if dry:
         effects["dry_foliage_color"] = dry
+    attributes = sky | more
+    attributes.pop("gameplay/sky_light_level", None)  # of a whole dimension: refused in a biome
     return {
-        "attributes": named(sky | more),
+        "attributes": named(attributes),
         "carvers": [],
         "features": [],
         "downfall": 0.4,
@@ -143,7 +145,60 @@ def biome(sky, leaves, grass, water="#4fa3d9", dry=None, **more):
 
 
 FALLING = "visual/ambient_particles"
+SNOW = DAY | {  # the cliff of the Jump: a white winter day
+    "visual/sky_color": "#9dbbe0",
+    "visual/fog_color": "#dfe9f5",
+    "visual/fog_end_distance": 150.0,
+    "visual/cloud_color": "#ccf4f8ff",
+    "visual/cloud_height": 150.0,
+    "visual/sky_light_color": "#f1f6ff",
+    "visual/sun_angle": 40.0,
+    "visual/moon_angle": 220.0,
+    "visual/sunrise_sunset_color": "#00ffffff",
+    FALLING: air("snowflake", 0.012),
+}
+HAUNTED = NIGHT | {  # the maps that frighten: a red fog, ash, and far voices
+    "visual/sky_color": "#1d060b",
+    "visual/fog_color": "#2b0a10",
+    "visual/fog_start_distance": 12.0,
+    "visual/fog_end_distance": 120.0,
+    "visual/cloud_color": "#aa240a10",
+    "visual/sky_light_color": "#ff9a90",
+    "visual/star_brightness": 0.0,
+    "visual/sunrise_sunset_color": "#00000000",
+    "audio/firefly_bush_sounds": False,
+    "audio/background_music": {},
+    "audio/ambient_sounds": {
+        "loop": "minecraft:ambient.soul_sand_valley.loop",
+        "additions": {"sound": "minecraft:ambient.soul_sand_valley.additions", "tick_chance": 0.008},
+    },
+    FALLING: air("ash", 0.012),
+}
+EMBERS = HAUNTED | {  # the forge of the oni
+    "visual/fog_color": "#3a1408",
+    "visual/sky_light_color": "#ffb48a",
+    "audio/ambient_sounds": {"loop": "minecraft:ambient.basalt_deltas.loop"},
+    FALLING: air("white_ash", 0.01),
+}
+MAPS = {  # over the maps that are not those of a duel, by arena
+    "dropper_m2": "abysses",
+    "dropper_m3": "festin",
+    "dropper_m4": "forge",
+    "dropper_m5": "cosmos",
+    "dropper_m6": "hante",
+    "jump_m2": "falaise",
+    "jump_m3": "hante",
+    "hide_seek_m2": "port",
+    "hide_seek_m3": "hante",
+}
 BIOMES = {
+    "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
+    "festin": biome(DUSK, "#e79ac0", "#8fbf5a"),
+    "forge": biome(EMBERS, "#8a3a22", "#7a4a30", "#c0502a"),
+    "cosmos": biome(MOON, "#b79af0", "#8fa0e0", "#7a6cf0"),
+    "hante": biome(HAUNTED, "#5a4038", "#5c5a46", "#3a1020", dry="#6a4a3a"),
+    "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
+    "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),
     "erables": biome(DUSK, "#d8432c", "#8fae3c", dry="#c8502a"),
     "vagues": biome(DUSK, "#5f9f7a", "#74b06a", "#3f9fd8"),

@@ -617,6 +617,19 @@ La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueur
 renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
 le lit de votre barre ou tapez `/hub`.
 
+Trois jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
+
+| Jeu | Cartes |
+|---|---|
+| Dropper | Puits, Abysses, Festin, Forge, Cosmos, Manoir |
+| Jump | Ascension, Falaise, Squelette |
+| Hide and Seek | Village, Port, Maudit |
+
+Une lanterne montre les cartes où quelqu'un joue déjà. Un clic gauche y entre, un clic
+droit regarde, et **Au hasard** choisit une carte libre. Quand un joueur attend sur une
+carte, le chat propose de le rejoindre. En soirée, tout le monde va sur la même carte,
+tirée au sort.
+
 ### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
 
 Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
@@ -720,29 +733,31 @@ ami arrive.
 
 ### Parcours : Jump et Dropper
 
-Le **Jump** est une course jusqu'à la pagode, au sommet de la montagne. Le parcours a
-six étapes, marquées par un torii : une chute ramène à la dernière étape atteinte.
-Une course dure au plus 8 minutes.
+Le **Jump** est une course jusqu'au sommet. Chaque parcours a six étapes, marquées par
+un torii : une chute ramène à la dernière étape atteinte. Ascension fait le tour de la
+montagne jusqu'à la pagode, en 8 minutes au plus. Falaise grimpe une paroi gelée, et
+Squelette les os d'un géant sous la lune rouge, en 10 minutes au plus.
 
-Le **Dropper** est une course vers le bas, dans six puits de plus en plus difficiles.
+Le **Dropper** est une course vers le bas. Chacune de ses six cartes a six puits, de plus
+en plus difficiles.
 Les passages sont étroits : attendez-vous à recommencer. Laissez-vous tomber, évitez
 les obstacles et finissez dans l'eau : elle mène au puits suivant. Si vous touchez
 autre chose, l'écran affiche « Raté ! » et vous recommencez le même puits. Une course
 dure au plus 15 minutes.
 
 Dans les deux jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
-pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun et
-affiche le record au départ.
+pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
+chaque carte et affiche le record au départ.
 
 ### Mystère : Hide and Seek, Murder et Loup-garou
 
-À **Hide and Seek**, les joueurs se cachent dans un village en se changeant en
-objet. Un chercheur est tiré au sort pour environ cinq joueurs :
+À **Hide and Seek**, les joueurs se cachent en se changeant en objet du décor : un
+village de nuit, un port au couchant, ou un village maudit, plus sombre. Un chercheur est tiré au sort pour environ cinq joueurs :
 
 - **Cachés** : vous avez 30 secondes pour choisir un objet et vous placer. Après
   une seconde sans bouger, vous devenez un vrai bloc. Bougez pour repartir. Avec
   la clochette, choisissez un des neuf sons pour narguer les chercheurs : ils
-  l'entendent de partout dans le village, et savent de quelle direction il vient.
+  l'entendent de partout sur la carte, et savent de quelle direction il vient.
 - **Chercheurs** : vous avez 5 minutes. Avec la lanterne en main, faites un clic
   droit sur un objet pour savoir si c'est un joueur. Un joueur trouvé cherche
   avec vous.
@@ -750,7 +765,7 @@ objet. Un chercheur est tiré au sort pour environ cinq joueurs :
 Un joueur caché qui ne se sert pas de sa clochette miaule de temps en temps, plus
 souvent pendant la dernière minute. Les cachés gagnent s'il en reste un à la fin.
 Un joueur qui arrive en cours de partie cherche avec les autres. Seul, vous
-pouvez visiter le village et essayer les déguisements et les sons : la partie
+pouvez visiter la carte et essayer les déguisements et les sons : la partie
 commence dès qu'un ami vous rejoint.
 
 À **Murder**, un tueur se cache parmi vous dans une auberge japonaise, la nuit.

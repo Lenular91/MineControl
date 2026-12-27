@@ -595,9 +595,11 @@ def lay(B, path, away, light=12):
 def rules(g, way, path, checks):
     """The checkpoints: where one comes back to, which way one looks, and how low is a fall."""
     cx = g["x"]
-    g["checks"] = []
+    g["checks"], g["landings"] = [], []
     for k, (x, y, z) in enumerate(checks):
         first = next(i for i, p in enumerate(path) if p[1] == (x, z)) + 1
+        xs, zs = zip(*path[first - 1][2].cells)
+        g["landings"].append((cx + min(xs), min(zs), max(xs) - min(xs), max(zs) - min(zs)))
         floor = min(p[2].y for p in path if p[0] == k)
         if k:  # behind the gate, looking through it
             ahead = way.heading(way.goal(k - 1))

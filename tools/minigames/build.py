@@ -45,12 +45,13 @@ def base(plugin, member):
     return text
 
 
+import atelier
 from arenas import ALL, FAMILIES, GAMES, G
-from arenas import arena as build_arena
+from atelier import FULL, commands
 from batir import rules as build_rules
 from batir import when as build_when
-from bassin import bassin as build_bassin
 import bedwars
+import cartes
 import ciel
 import classement
 import duels
@@ -60,16 +61,14 @@ import metal
 import personnages
 import rush
 import salles
+import structures
 import tours
 import towers
-from donjons import donjons as build_donjons
-from hameau import hameau as build_hameau
 from hide import SOUNDS
+from hide import mark as hide_mark
+from hide import own as hide_own
 from hide import rules as hide_rules
 from hide import when as hide_when
-from iles import iles as build_iles
-from jardins import jardins as build_jardins
-from jump import jump as build_jump
 from hub import COURT, GATES, LAST as TOWER, PAG, POOL, RP, SPOTS7, STANDS, TEA, hub
 from murder import rules as murder_rules
 from murder import when as murder_when
@@ -78,27 +77,14 @@ from loup import NOTHING, POISON, SAVE
 from loup import SIX as LOUP_PLAYERS
 from loup import rules as loup_rules
 from loup import when as loup_when
-from pagodes import pagodes as build_pagodes
-from passerelle import passerelle as build_passerelle
 from plongeon import rules as dac_rules
 from plongeon import when as dac_when
-from puits import puits as build_puits
-from rivages import rivages as build_rivages
-from ryokan import ryokan as build_ryokan
-from village import PROPS
-from village import village as build_village
 
-DRAW = {"course": build_jump, "hide": build_village, "murder": build_ryokan, "loup": build_hameau}
-DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
-DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
-DRAW["towers"] = build_pagodes
-ARENAS = {
-    g["id"]: DRAW.get(g["id"], DRAW.get(g["game"], build_arena))(g) for g in ALL
-}  # also sets the balcony spot
+ARENAS, LINES = atelier.make(ALL)  # the blocks of each arena and their commands; also sets the balcony spot
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
-RACES = [g for g in GAMES if g["game"] == "course"]
-HIDE = [g for g in GAMES if g["game"] == "hide"]
+RACES = [g for g in ALL if g["game"] == "course"]
+HIDE = [g for g in ALL if g["game"] == "hide"]
 MURDER = [g for g in GAMES if g["game"] == "murder"]
 LOUP = [g for g in GAMES if g["game"] == "loup"]
 BUILD = [g for g in GAMES if g["game"] == "build"]
@@ -121,6 +107,8 @@ SKY = {
 DUELS = [g for g in ALL if g["game"] in DUEL]  # each of their rooms
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
 HALLS = lambda g: [o for o in ALL if BASE_OF(o) == g["id"]]
+MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
+DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
@@ -135,10 +123,10 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 18  # raise it when the drawn map changes
+MAP = 19  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 22  # raise it with every change: MineControl then offers to update older servers
+REVISION = 23  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -320,8 +308,11 @@ def arena(g):
     }
 
 
-LOOK_FROM = lambda g: {"course": (180, 0), "hide": (180, 25), "murder": (180, 15)}.get(
-    g["game"], (180, 25) if g in OWN else (0, 35)
+LOOK_FROM = lambda g: (
+    g.get("look")
+    or {"course": (180, 0), "hide": (180, 25), "murder": (180, 15)}.get(
+        g["game"], (180, 25) if g in OWN else (0, 35)
+    )
 )  # what the balcony faces
 
 
@@ -378,7 +369,8 @@ def gmap(g):
 D = lambda o: yaml.safe_dump(o, allow_unicode=True, sort_keys=False, width=1000)
 for g in ALL:
     W(sp / f"arenas/{g['id']}.yml", D(arena(g)))
-    W(ba / f"maps/{g['arena'].lower()}/{g['map'].lower()}.yml", D(gmap(g)))
+    name = g["id"] if "level" in g else g["map"].lower()
+    W(ba / f"maps/{g['arena'].lower()}/{name}.yml", D(gmap(g)))
 c = yaml.safe_load(base("BattleArena", "config.yml"))
 c["events"] = {}
 W(ba / "config.yml", D(c))
@@ -454,7 +446,8 @@ W(
     ),
 )
 W(pack / f"data/{NS}/dimension_type/arenes.json", J(ciel.dimension_type()))
-for name in sorted({*SKY.values(), *(b[-1] for g in DUELS for b in g.get("biomes", ()))}):
+OVER = {g["id"]: SKY.get(g["game"], ciel.MAPS.get(g["id"])) for g in DRAWN}  # the sky of each map
+for name in sorted({*filter(None, OVER.values()), *(b[-1] for g in DUELS for b in g.get("biomes", ()))}):
     W(pack / f"data/{NS}/worldgen/biome/{name}.json", J(ciel.BIOMES[name]))
 W(
     pack / f"data/{NS}/advancement/quitter.json",
@@ -599,102 +592,6 @@ L += [
 ]
 W(fn / "spectre/tick.mcfunction", "\n".join(L) + "\n")
 
-SOLIDLESS = (
-    "lantern",
-    "iron_chain",
-    "bamboo",
-    "firefly",
-    "light[",
-    "lily_pad",
-    "pink_carpet",
-    "lightning_rod",
-    "water",
-    "lava",
-    "pink_petals",
-    "short_grass",
-    "allium",
-    "lily",
-    "azure",
-    "end_rod",
-    "barrier",
-)
-FULL = set(json.load((HERE / "solid.json").open()))  # blocks that fill their whole cube
-LATE = (
-    "lantern",
-    "candle",
-    "carpet",
-    "petals",
-    "tulip",
-    "allium",
-    "bluet",
-    "lily",
-    "short_grass",
-    "fern",
-    "firefly",
-    "bush",
-    "azalea",
-    "banner",
-    "vines",
-    "hanging_roots",
-    "cluster",
-    "rod",
-    "pot",
-    "bell",
-    "water",
-    "lava",
-    "light[",
-)
-
-
-def commands(B, base):
-    """Few fill commands: hidden blocks get one material, then equal blocks are merged into boxes."""
-    # half a bed alone goes, and falling water spreads: these are placed without waking their neighbours
-    strict = lambda b: " strict" if "_bed[" in b or "water[level" in b else ""
-    clear = lambda b: b.split("[")[0].split("{")[0] not in FULL
-    hid = lambda x, y, z: all(
-        (n in B and not clear(B[n]))
-        for n in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1))
-    )
-    # but for the iron that a beacon needs under it, and what players break
-    kept = {"iron_block", *duels.PLACED}
-    C = {k: (base if b not in kept and not clear(b) and hid(*k) else b) for k, b in B.items()}
-    done = set()
-    out = ([], [], [], [])
-    for k in sorted(C, key=lambda k: (k[1], k[2], k[0])):
-        if k in done:
-            continue
-        x, y, z = k
-        b = C[k]
-        same = lambda c: C.get(c) == b and c not in done
-        x2 = x
-        while same((x2 + 1, y, z)) and x2 - x < 60:
-            x2 += 1
-        z2 = z
-        while z2 - z < 60 and all(same((i, y, z2 + 1)) for i in range(x, x2 + 1)):
-            z2 += 1
-        y2 = y
-        while y2 - y < 7 and all(same((i, y2 + 1, j)) for i in range(x, x2 + 1) for j in range(z, z2 + 1)):
-            y2 += 1
-        done.update((i, m, j) for i in range(x, x2 + 1) for m in range(y, y2 + 1) for j in range(z, z2 + 1))
-        n = b.split("[")[0]
-        w = (
-            0
-            if n in FULL
-            else 3
-            if "vines" in n or n == "amethyst_cluster" and "down" in b
-            else 2
-            if any(q in b for q in LATE) or n in ("bamboo",)
-            else 1
-        )
-        out[w].append(
-            f"setblock {x} {y} {z} {b}{strict(b)}"
-            if (x, y, z) == (x2, y2, z2)
-            else f"fill {x} {y} {z} {x2} {y2} {z2} {b}{strict(b)}"
-        )
-    out[3].sort(key=lambda c: -int(c.split()[2]))  # vines hang from the block above
-    return out[0] + out[1] + out[2] + out[3]
-
-
 parts = []
 stats = {}
 
@@ -704,7 +601,7 @@ def relative(lines, x):
     out = []
     for line in lines:
         words = line.split(" ")
-        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4)}[words[0]]:
+        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4), "place": (3,)}[words[0]]:
             words[k] = f"~{int(words[k]) - x or ''}"
         out.append(" ".join(words))
     return out
@@ -725,20 +622,30 @@ def emit(name, L, dim, at=()):
         parts.append((n, dim))
 
 
+def drawing(name, lines):
+    """The commands of a drawing: nearly all of it goes in a structure, read once (structures.py)."""
+    before, blocks, after = structures.split(lines)
+    (x, y, z), data = structures.structure(blocks)
+    file = pack / f"data/{NS}/structure/decor/{name}.nbt"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(data)
+    return [*before, f"place template {NS}:decor/{name} {x} {y} {z}", *after]
+
+
 # The lobby is drawn over the old one: what grew where the stands are must go
 emit(
     "vide_hub",
     [f"fill {x} {G + 1} {z} {x} {G + 13} {z} air" for x, z in sorted({(x, z) for x, _, z in STANDS})],
     "minecraft:overworld",
 )
-emit("hub", commands(HUB, "stone"), "minecraft:overworld")
+emit("hub", drawing("hub", commands(HUB, "stone")), "minecraft:overworld")
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
 for g in DUELS:
     first = next(o for o in GAMES if o["id"] == BASE_OF(g))
     assert moved(ARENAS[g["id"]], g["x"]) == moved(ARENAS[first["id"]], first["x"]), g["id"]
 for g in OWN:  # a drawing that changed: the old one must go, from the top so that no water is left falling
-    if "of" in g:
+    if g not in DRAWN:
         continue
     cx, w = g["x"], g["half"]
     top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
@@ -750,21 +657,21 @@ for g in OWN:  # a drawing that changed: the old one must go, from the top so th
     ]
     at = ROOMS_AT(g)
     emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at)
-for g in GAMES:
-    drawn = {**ARENAS[g["id"]], **g.get("bridge", {})}
-    lines = commands(drawn, g["rock"][0][0]) + g.get("copy", [])
+for g in DRAWN:
+    lines = drawing(g["id"], LINES[g["id"]] + g.get("copy", []))
     at = ROOMS_AT(g)
     emit(g["id"], relative(lines, g["x"]) if at else lines, DIM, at)
-for g in GAMES:  # the sky of a duel, from below the clouds to well above who watches
-    if g not in DUELS:
+for g in DRAWN:  # the sky of a map, from below the clouds to well above who watches
+    if not OVER[g["id"]]:
         continue
     cx, w = g["x"], AREA(g)
     sky = [
-        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} 255 {min(z + 63, w)} {NS}:{SKY[g['game']]}"
+        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} 255 {min(z + 63, w)} {NS}:{OVER[g['id']]}"
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
     ] + [f"fillbiome {x1} 0 {z1} {x2} 255 {z2} {NS}:{name}" for x1, z1, x2, z2, name in g.get("biomes", ())]
-    emit(f"ciel_{g['id']}", relative(sky, cx), DIM, ROOMS_AT(g))
+    at = ROOMS_AT(g)
+    emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
 FRAGILE = (
     "candle",
     "red_carpet",
@@ -1158,6 +1065,8 @@ for g in GAMES:
     go = (
         f"at @s run function {NS}:salon/{g['id']}/fenetre"
         if g in DUELS
+        else f"at @s run function {NS}:carte/{g['id']}/fenetre"
+        if g in MAPPED
         else f'run function {NS}:menu {{menu:"mj_{g["id"]}"}}'
     )
     tick += [
@@ -1471,8 +1380,12 @@ def race(g):
                 f"execute at @s run function {NS}:{i}/etape_{k}",
             )
         elif k:
+            # the whole landing, rim included: the body (0.6 wide) only has to touch the zone, which
+            # starts at the height of the head of who sneaks, so not of who falls past it
+            x, z, dx, dz = g["landings"][k]
             player.append(
-                f"{at(k - 1)} @s[x={a - 3},y={b - 1},z={c - 3},dx=6,dy=3,dz=6] run return run function {NS}:{i}/etape_{k}"
+                f"{at(k - 1)} @s[x={x + 0.3:.1f},y={b + 1.4:.1f},z={z + 0.3:.1f},dx={dx - 0.6:.1f},dy=0,dz={dz - 0.6:.1f}]"
+                f" run return run function {NS}:{i}/etape_{k}"
             )
         if k:
             F(
@@ -1689,7 +1602,7 @@ for g in ALL:
             if g in RACES
             else {
                 "dac": "mj_dc_classe",
-                "hide": "mj_hs_classe",
+                "hide": f"{hide_mark(g)}_classe",
                 "murder": "mj_mu_classe",
                 "loup": "mj_lg_classe",
                 "build": "mj_bb_classe",
@@ -1714,6 +1627,44 @@ for g in ALL:
             + (f"scoreboard players set #{i}_g mj_n 1\n" if value == 1 else ""),
         )
     if "of" in g:
+        continue
+    if g in MAPPED:  # everybody who does not play comes out, from its own maps too: one is drawn for all
+        halls = HALLS(g)
+        free = "".join(f",tag=!mj_vivant_{o['id']}" for o in ALL)
+        W(
+            fn / f"soiree/aller_{i}.mcfunction",
+            "\n".join(
+                shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
+                + [f"execute as @a[tag=mj_{o['id']}{free}] at @s run {leave}" for o in ALL]
+                + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
+            )
+            + "\n",
+        )
+        W(
+            fn / f"soiree/entrer_{i}.mcfunction",
+            "\n".join(
+                [f"execute unless entity @a[{ANY[1:]}] run return 0", f"function {NS}:carte/{i}/tire"]
+                + [
+                    line
+                    for k, o in enumerate(halls, 1)
+                    for line in (
+                        f"execute if score #tire mj_n matches {k} run tellraw @a[{ANY[1:]}] "
+                        + SNBT(
+                            [
+                                "",
+                                {"text": "◆ ", "color": "#ff9ecf"},
+                                {"text": g["name"], "color": g["hexa"], "bold": True},
+                                {"text": ", carte ", "color": "gray"},
+                                {"text": o["map"], "color": "white", "bold": True},
+                            ]
+                        ),
+                        f"execute if score #tire mj_n matches {k} as @a[{ANY[1:]}] at @s"
+                        f' run function {NS}:menu {{menu:"mj_entrer_{o["id"]}"}}',
+                    )
+                ]
+            )
+            + "\n",
+        )
         continue
     others = [o["id"] for o in ALL if BASE_OF(o) != i]
     free = "".join(f",tag=!mj_vivant_{o['id']}" for o in ALL)
@@ -1890,6 +1841,18 @@ lobby = SimpleNamespace(
     where=lambda g: NUMBER[g["id"]],
     bar_of=lambda g, mode: NAMED(g, pill("epees", seg(mode, "white"))),
 )
+CHOICES = [g for g in GAMES if g in MAPPED]
+lines = cartes.shared(
+    lobby,
+    [
+        order
+        for g in CHOICES
+        for order in cartes.maps(g, HALLS(g), lobby, number=NUMBER[g["id"]], race=g in RACES)
+    ],
+)
+tick += ["# Maps", *lines["tick"]]
+sec += lines["second"]
+charge += lines["load"]
 OPENED = [g for g in GAMES if g in DUELS]
 for g in OPENED:
     salles.rooms(g, HALLS(g), lobby, number=NUMBER[g["id"]], teams=len(g["bases"]))
@@ -1945,12 +1908,14 @@ for g in ALL:
                 else ""
             ),
         )
+    if BASE_OF(g) in {o["id"] for o in MAPPED}:
+        sec += cartes.closing(i)
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
         + (
-            "tag=mj_hs_cache]"
+            f"tag={hide_mark(g)}_cache]"
             if g in HIDE
             else "tag=mj_mu_vivant]"
             if g in MURDER
@@ -2199,7 +2164,7 @@ snd = lambda x, y, z, n, v, p, d=24: (
 )
 # A click picks the berries of a vine, and its light goes with them: they grow again
 berries = lambda B: commands({k: b for k, b in B.items() if "berries=true" in b}, "stone")
-assert not any(berries(ARENAS[g["id"]]) for g in GAMES if g not in DUELS)  # a duel draws its own again
+assert not any(berries(ARENAS[g["id"]]) for g in ALL if g not in DUELS)  # a duel draws its own again
 W(
     fn / "vignes.mcfunction",
     "clear @a glow_berries\n"
@@ -2337,7 +2302,9 @@ facts = lambda g: [
     f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{SHOWN(g)} à {SLOTS}"
     if g not in DUELS
     else f"<#ff9ecf>◆ <gray>{SC('équipes')} <white>{', '.join(SIDES(g))}",
-    f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}",
+    f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}"
+    if g not in MAPPED
+    else f"<#ff9ecf>◆ <gray>{SC('cartes')} <white>{', '.join(o['map'] for o in HALLS(g))}",
 ]
 run = lambda *commands: [{"type": "close"}, {"type": "player_command", "commands": list(commands)}]
 given = lambda key, value, how="EQUAL_TO": {
@@ -2355,6 +2322,8 @@ for line, (_, _, _, games) in enumerate(ROWS):
         a, k = g["arena"].lower(), NUMBER[g["id"]]
         ask = lambda what: f"trigger mj_mode set {salles.order(k, what)}"
         play, watch = (ask(salles.OPEN), ask(salles.WATCH)) if g in DUELS else (f"{a} join", f"{a} spectate")
+        if g in MAPPED:
+            play, watch = (f"trigger mj_carte set {k + what}" for what in (cartes.WINDOW, cartes.BUSIEST))
         for state, now in enumerate(
             (
                 "<gray>Personne pour l'instant",
@@ -2377,7 +2346,13 @@ for line, (_, _, _, games) in enumerate(ROWS):
                         now,
                         "",
                         "<green>Clic gauche : "
-                        + ("choisir la taille des équipes" if g in DUELS else "jouer"),
+                        + (
+                            "choisir la taille des équipes"
+                            if g in DUELS
+                            else "choisir la carte"
+                            if g in MAPPED
+                            else "jouer"
+                        ),
                         "<yellow>Clic droit : regarder",
                     ],
                     **({"glow": True} if state else {}),
@@ -2478,9 +2453,104 @@ for g in OPENED:
         }
     draw = lambda text: fenetres.modes(text, NEED[g["id"]][0], rgb(g["hexa"]), names)
     window(f"mj_{g['id']}", {"size": 45, "name": frame(g["id"], draw, g["name"], g["hexa"]), "items": it})
+# A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a
+# race, the record of the server (r) and the best time of who looks (b).
+for g in CHOICES:
+    halls = HALLS(g)
+    draw = lambda text: fenetres.maps(
+        text, NEED[g["id"]][0], rgb(g["hexa"]), g["id"], [o["map"] for o in halls]
+    )
+    places = fenetres.cards(len(halls))
+    top = places[0][0]
+    it = {
+        "infos": {
+            "slots": fenetres.spread((0, 3), 3, top),
+            "item": fenetres.unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]),
+        }
+    }
+    for k, (o, at) in enumerate(zip(halls, places), 1):
+        slots = fenetres.spread(at, 3, 2)
+        corner = slots[2]  # upper right: a lantern when somebody is there
+        times = (
+            [
+                f"<#ff9ecf>◆ <gray>Record du serveur : <white>%zmenu_argument_r{k}%",
+                f"<#ff9ecf>◆ <gray>Ton meilleur temps : <white>%zmenu_argument_b{k}%",
+                "",
+            ]
+            if g in RACES
+            else []
+        )
+        ask = lambda order: run(f"trigger mj_carte set {order}")
+        act = {
+            "sound": "UI_BUTTON_CLICK",
+            "click-requirement": {
+                "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": ask(NUMBER[o["id"]])},
+                "voir": {
+                    "clicks": ["RIGHT", "SHIFT_RIGHT"],
+                    "success": ask(cartes.WATCH + NUMBER[o["id"]]),
+                },
+            },
+        }
+        title = f"<{g['hexa']}><b>{SC(o['map'])}</b>"
+        for state, (now, lamp) in enumerate(
+            (
+                ("<gray>Personne pour l'instant", None),
+                (f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%", "LANTERN"),
+                (f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%", "SOUL_LANTERN"),
+            )
+        ):
+            text = [
+                *("<gray>" + line for line in fenetres.lore(o["about"])),
+                "",
+                *times,
+                now,
+                "",
+                "<green>Clic gauche : jouer",
+                "<yellow>Clic droit : regarder",
+            ]
+            when = given(f"e{k}", state)
+            it[f"carte_{k}_{state}"] = {
+                "slots": [s for s in slots if not lamp or s != corner],
+                "view-requirement": when,
+                "item": fenetres.unseen(title, text),
+                **act,
+            }
+            if lamp:
+                it[f"carte_{k}_{state}_lampe"] = {
+                    "slot": corner,
+                    "view-requirement": when,
+                    "item": {
+                        "material": lamp,
+                        "amount": f"%zmenu_argument_n{k}%",
+                        "name": title,
+                        "lore": text,
+                        "glow": True,
+                    },
+                    **act,
+                }
+    row = places[-1][0] + 2
+    for column, name, lines, act in (
+        (
+            0,
+            "<green><b>" + SC("au hasard") + "</b>",
+            ["<gray>Une carte où personne ne joue"],
+            run(f"trigger mj_carte set {cartes.ANY + NUMBER[g['id']]}"),
+        ),
+        (5, "<#c77dff><b>" + SC("tous les jeux") + "</b>", ["<gray>Rangés par catégorie"], run("jeux")),
+    ):
+        it[f"bas_{column}"] = {
+            "slots": fenetres.spread((row, column), 4, 1),
+            "item": fenetres.unseen(name, lines),
+            "sound": "UI_BUTTON_CLICK",
+            "actions": act,
+        }
+    window(
+        f"mj_{g['id']}",
+        {"size": 9 * (row + 1), "name": frame(g["id"], draw, g["name"], g["hexa"]), "items": it},
+    )
 # One game, at its gate
 for g in GAMES:
-    if g in DUELS:
+    if g in DUELS or g in MAPPED:
         continue
     a = g["arena"].lower()
     press = lambda key, name, lines, command: {
@@ -2532,14 +2602,14 @@ for g in GAMES:
 for g in HIDE:
     for file, title, lore, order, found, extra in (
         (
-            "deguise",
+            "deguise" + hide_own(g),
             "choisis ton objet",
             "Clique pour te déguiser",
             "mj_choix",
-            [(block.split("[")[0], name.split(" ", 1)[1].capitalize()) for block, name in PROPS],
+            [(block.split("[")[0], name.split(" ", 1)[1].capitalize()) for block, name in g["props"]],
             {"sound": "UI_BUTTON_CLICK"},
         ),
-        # no click on top of the sound itself
+        # no click on top of the sound itself; the same sounds everywhere
         ("bruit", "fais du bruit", "Clique pour te faire entendre", "mj_son", [s[:2] for s in SOUNDS], {}),
     ):
         rows = 2 + -(-len(found) // 9)  # whole rows of nine under the moon, petals below
@@ -2560,8 +2630,9 @@ for g in HIDE:
                 ],
             }
         places = [divmod(9 + k, 9) for k in range(len(found))]
-        draw = lambda text: fenetres.grid(text, rows, places, rgb(g["hexa"]), NEED[g["id"]][0])
-        window(f"mj_{file}", {"size": 9 * rows, "name": frame(file, draw, title, g["hexa"]), "items": it})
+        draw = lambda text: fenetres.grid(text, rows, places, rgb(g["hexa"]), NEED[BASE_OF(g)][0])
+        same = f"objets_{len(found)}" if file != "bruit" else file  # one drawing for all the maps
+        window(f"mj_{file}", {"size": 9 * rows, "name": frame(same, draw, title, g["hexa"]), "items": it})
 # Loup-garou: the heads of the players one can choose. The data pack gives the names when it opens the
 # window (« j1:Bob j2:- »), so each player sees their own list; « - »: nobody at this place.
 for g in LOUP:
@@ -2755,7 +2826,7 @@ for name, command in [("quitter", f"{GAMES[0]['arena'].lower()} leave")] + [
     (f"{name}_{g['id']}", f"{g['arena'].lower()} {order}")
     for g in ALL
     for name, order in (("entrer", "join"), ("voir", "spectate"))
-    if name == "entrer" or g in DUELS
+    if name == "entrer" or g in DUELS or g in MAPPED
 ]:
     W(
         z / f"inventories/mj_{name}.yml",
