@@ -1,9 +1,11 @@
 """The titles in the minigames' data pack (ADR 0072)."""
 
+import io
 import json
 import re
+import zipfile
 
-from test_minigames_create import _data_pack
+from test_minigames_create import _data_pack, _players_pack
 
 from minecontrol.services import titles
 from minecontrol.services.minigames import minigames_bundle
@@ -85,3 +87,17 @@ def test_the_team_of_a_game_always_wins() -> None:
     for team in ("mj_a_fondateur", "mj_b_admin", "mj_c_joueur"):
         assert f"@a[team={team}]" in each
     assert each.count("titres/pose") == 6  # and those who come out of a race
+
+
+def test_the_crown_is_a_drawing_of_the_players_pack() -> None:
+    """The letter stays the same, so the console still reads it; only its font changes."""
+    crown = next(part for part in json.loads(_teams()["mj_a_fondateur"]["prefix"]) if part)
+    assert crown["text"] == titles.FOUNDER[0]
+    assert crown["font"] == "minijeux:titre"
+    assert crown["color"] == "white"  # any other would tint the drawing
+    assert crown["bold"] is False  # it would be drawn twice
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as pack:
+        (letter,) = json.loads(pack.read("assets/minijeux/font/titre.json"))["providers"]
+        assert letter["chars"] == [crown["text"]]
+        assert letter["ascent"] <= letter["height"] <= 9  # a line of the player list
+        assert "assets/minijeux/textures/" + letter["file"].split(":")[1] in pack.namelist()

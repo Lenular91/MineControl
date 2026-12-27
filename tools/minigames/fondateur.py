@@ -14,6 +14,7 @@ Scores: ``mj_fd_no`` the place of a player in the list; ``mj_fd_t`` ticks before
 There is one founder: names that start with #fd are only used for them.
 """
 
+import couronne
 import fenetres
 from duels import GREY, PINK_LINK, ROSE
 
@@ -45,7 +46,7 @@ def write(kit, arenas):
     call = lambda name: f"function {NS}:fondateur/{name}"
     menu = lambda name: f'function {NS}:menu {{menu:"mj_{name}"}}'
     grey = lambda text: {"text": text, "color": GREY}
-    say = lambda *parts: "tellraw @s " + SNBT(["", {"text": "♛ ", "color": GOLD}, *parts])
+    say = lambda *parts: "tellraw @s " + SNBT(["", couronne.PART, {"text": " "}, *parts])
     white = lambda text: {"text": text, "color": "white"}
     target = "@a[tag=mj_fd_vise,limit=1]"
     them = {"selector": target}
@@ -273,7 +274,8 @@ def write(kit, arenas):
         + SNBT(
             [
                 "\n",
-                {"text": "♛ " + kit.small("annonce du fondateur"), "color": GOLD, "bold": True},
+                couronne.PART,
+                {"text": " " + kit.small("annonce du fondateur"), "color": GOLD, "bold": True},
                 "\n  ",
                 {**typed, "color": "white"},
                 "\n",
@@ -531,7 +533,7 @@ def windows(NS, frame, small, games):
                 {
                     "type": "message",
                     "messages": [
-                        f"<{GOLD}>♛ <gray>Pour lancer une partie, il faut être opérateur :"
+                        f"{couronne.TEXT} <gray>Pour lancer une partie, il faut être opérateur :"
                         " l'onglet <white>Joueurs<gray> de MineControl."
                     ],
                 },

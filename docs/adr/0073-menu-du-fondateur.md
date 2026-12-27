@@ -33,5 +33,5 @@ attendre, en arrêter une seule, afficher une annonce, rejoindre un joueur.
 - Le titre suit un pseudo. Il faut garder la vérification des comptes (`online-mode`), sinon n'importe qui peut
   prendre ce pseudo, et le menu avec.
 - On ne clique pas dans une fenêtre en mode spectateur : le menu demande de revenir au hub d'abord.
-- Les fenêtres ont trois nouveaux fonds : les joueurs téléchargent un nouveau pack de textures (115 Ko).
+- Les fenêtres ont trois nouveaux fonds : les joueurs téléchargent un nouveau pack de textures (moins de 120 Ko).
 - Les serveurs existants reçoivent le menu avec « Mettre à jour », une fois arrêtés.

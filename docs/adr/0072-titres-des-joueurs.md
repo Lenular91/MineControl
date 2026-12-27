@@ -19,6 +19,9 @@ ni pendant un Fallen Kingdom. Une arrivée mise en scène et une statue ont ét�
   le temps d'un test, un titre non. Depuis l'[ADR 0073](0073-menu-du-fondateur.md), celui du fondateur ouvre un menu.
 - **Un titre est le préfixe d'une équipe du jeu.** Minecraft l'affiche alors au-dessus de la tête et dans la
   liste des joueurs, triée par nom d'équipe : les titres viennent en premier, sans plugin.
+- **La couronne est un dessin** du pack de textures, avec une fleur de cerisier. C'est la même lettre « ♛ », dans une
+  police à nous : la console l'écrit comme avant, et MineControl la lit toujours. Un Fallen Kingdom, sans pack, garde la
+  couronne du jeu.
 - **Paper laisse les équipes hors du chat** par défaut. MineControl change une seule ligne de
   `config/paper-world-defaults.yml` (`use-vanilla-world-scoreboard-name-coloring`), à la création et à la mise à
   jour. Les autres réglages de ce fichier sont gardés. En partie, le chat prend aussi la couleur de l'équipe.
