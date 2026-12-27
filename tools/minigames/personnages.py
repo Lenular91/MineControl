@@ -627,8 +627,49 @@ def battery():
     ]
 
 
+def suitcase():
+    """Lying on a seat, two straps around it."""
+    return [
+        ((1, 0, 3.5), (15, 5, 12.5), "bois"),
+        ((0.9, 2.2, 3.4), (15.1, 2.8, 12.6), "laque2"),
+        ((3.4, -0.1, 3.3), (4.8, 5.1, 12.7), "noir"),
+        ((11.2, -0.1, 3.3), (12.6, 5.1, 12.7), "noir"),
+        ((6.4, 1.8, 2.6), (9.6, 3.2, 3.5), "cuivre"),
+    ]
+
+
+def named_doll():
+    """A wooden doll without arms, a strip of paper around its neck: a name is on it."""
+    face = [
+        ((6.2, 11.6, 4.7), (7.2, 12.2, 5.2), "noir"),
+        ((8.8, 11.6, 4.7), (9.8, 12.2, 5.2), "noir"),
+        ((7.6, 9.9, 4.7), (8.4, 10.3, 5.2), "encre"),
+    ]
+    return [
+        ((5.6, 0, 5.6), (10.4, 8, 10.4), "ruban"),
+        ((5.4, 2.4, 5.4), (10.6, 3.2, 10.6), "or"),
+        ((5, 8.4, 5), (11, 14, 11), "papier"),
+        ((4.8, 13, 4.8), (11.2, 14.8, 11.2), "noir"),
+        ((4.8, 9.4, 8), (11.2, 14, 11.2), "noir"),
+        *face,
+        ((6.8, 3.6, 5.1), (9.2, 8.2, 5.5), "blanc"),
+        ((7.7, 4.2, 5), (8.3, 7.6, 5.4), "noir"),
+    ]
+
+
+def letter():
+    return [
+        ((3, 7.6, 2), (13, 8.2, 14), "papier"),
+        *[((4.4, 8.1, z), (11.6 - (z * 7) % 3, 8.35, z + 0.7), "noir") for z in (3.6, 5.6, 7.6, 9.6)],
+        ((10, 8.1, 11.2), (11.8, 8.4, 13), "encre"),
+    ]
+
+
 HATS = {
     "longs": long_hair(),
+    "valise": suitcase(),
+    "kokeshi": named_doll(),
+    "lettre": letter(),
     "poupee": doll_hair(),
     "ofuda": talisman(),
     "pile": battery(),

@@ -449,4 +449,11 @@
   - [x] Résultats publiés à la fin de la soirée, ou tout de suite avec un bouton
   - [x] Essais avec des robots sur un vrai serveur et un faux Discord
   - [ ] Valider sur le vrai Discord
+- [ ] **Phase 66 - Kamikakushi, une aventure d'horreur en chapitres** (branche `feat/kamikakushi`) ([ADR 0076](adr/0076-kamikakushi.md))
+  - [x] Chapitre 1, l'arrêt : le train de nuit, les valises, la cabine et les phares
+  - [x] Chapitre 2, la forêt : le chemin qui se répète, les feux bleus, la clairière et la fuite
+  - [x] Frayeurs propres à chaque joueur, faux messages compris
+  - [x] Histoire jouée du début à la fin par des robots, seul et à trois ; charge mesurée à huit
+  - [ ] Valider l'ambiance et la difficulté avec de vrais joueurs
+  - [ ] Chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite finale
 - [ ] Plus tard : Forge avant 1.13

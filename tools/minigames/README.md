@@ -20,7 +20,9 @@ corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou i
 `hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
 or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its faces in `fantome.py`: the
 build stops if a room, a locker or one of the ghost's ways is blocked
-([ADR 0074](../../docs/adr/0074-hanako.md)). The rooms of Build Battle are in `jardins.py` and its rules in
+([ADR 0074](../../docs/adr/0074-hanako.md)). The train and the forest of Kamikakushi are in `foret.py`, its rules in
+`kamikakushi.py` and its characters and faces in `disparus.py`: the build stops if a place of the story cannot be reached
+([ADR 0076](../../docs/adr/0076-kamikakushi.md)). Both games share the lamp of `lampe.py`. The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard

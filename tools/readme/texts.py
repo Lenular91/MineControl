@@ -169,6 +169,10 @@ GAMES = {
         "en": ("Hanako", ["All together in a haunted school:", "find the talismans, then run."]),
         "fr": ("Hanako", ["Tous ensemble dans une école hantée :", "trouvez les talismans, puis fuyez."]),
     },
+    "kamikakushi": {
+        "en": ("Kamikakushi", ["The last train stops in the woods.", "Somebody is counting out there."]),
+        "fr": ("Kamikakushi", ["Le dernier train s'arrête en forêt.", "Quelqu'un compte entre les arbres."]),
+    },
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
         "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),

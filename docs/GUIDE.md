@@ -608,7 +608,7 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les quinze
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les seize
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
@@ -616,7 +616,7 @@ jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
 | Parcours | Jump, Dropper | 1 à 20 |
-| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1) | jusqu'à 20 |
+| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20 |
 | Création | Build Battle | 3 à 20 |
 
 MineControl choisit la version de Minecraft et installe Paper et les plugins
@@ -625,7 +625,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 150 Ko) pour l'affichage et les menus. Il est
+petit pack de textures (moins de 200 Ko) pour l'affichage et les menus. Il est
 nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
@@ -642,7 +642,7 @@ n'ont pas le double saut : ils y volent, comme en mode créatif. Personne ne peu
 bloc dans le hub, même un opérateur en mode créatif. Les jeux de
 PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
 à côté. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
-d'une vieille école, sur le chemin du bassin aux cristaux. En haut de l'écran, le hub
+d'une vieille école, sur le chemin du bassin aux cristaux. Kamikakushi part de la petite gare, en face de l'école. En haut de l'écran, le hub
 indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
 chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
 
@@ -841,7 +841,7 @@ Dans les deux jeux, dès que 30 % des joueurs sont arrivés, les autres ont une 
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
 chaque carte et affiche le record au départ.
 
-### Mystère : Hide and Seek, Murder, Loup-garou et Hanako
+### Mystère : Hide and Seek, Murder, Loup-garou, Hanako et Kamikakushi
 
 À **Hide and Seek**, les joueurs se cachent en se changeant en objet du décor : un
 village de nuit, un port au couchant, ou un village maudit, plus sombre. Un chercheur est tiré au sort pour environ cinq joueurs :
@@ -931,6 +931,24 @@ et baissez la luminosité de Minecraft. Certains bruits et certaines ombres ne s
 Le jeu contient des cris et des visages qui surgissent en plein écran : prévenez les personnes sensibles
 et ne le proposez pas aux plus jeunes.
 
+**Kamikakushi** (« caché par les dieux ») est une aventure d'horreur qui se vit comme une histoire, tous dans la même
+équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. Les deux premiers
+chapitres sont jouables, la suite viendra :
+
+- **L'arrêt** : fouillez les valises pour trouver la clé de la cabine, puis rallumez les phares.
+- **La forêt** : suivez le chemin. Il change dans votre dos. Au bout, rapportez une par une à l'autel les poupées qui
+  pleurent, de 3 à 6 selon le nombre de joueurs, puis courez.
+- **Pour avancer**, lisez ce que vous trouvez : le carnet du conducteur et la gravure de l'autel expliquent les
+  règles de la forêt. Quatre indices racontent ce qui s'est passé.
+- **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use pas, mais elle n'est pas toujours votre amie.
+- **Attrapé**, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière. Un ami vous libère en restant
+  devant ses racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
+
+Ces deux chapitres durent 15 à 30 minutes. Le jeu est pensé pour 1 à 6 joueurs, avec un casque et la luminosité au plus
+bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certains bruits, certaines silhouettes et même
+**certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
+des cris et des visages en plein écran.
+
 ### Création : Build Battle
 
 À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
@@ -968,7 +986,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle atteint le village. À Build Battle, les moyennes des notes font le podium. Aux jeux de
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.

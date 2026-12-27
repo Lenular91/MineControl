@@ -8,6 +8,7 @@ import re
 import shutil
 import struct
 import zipfile
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from functools import cache
@@ -107,6 +108,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "hikabrain": 2,
         "towers": 2,
         "hanako": 1,
+        "kamikakushi": 1,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -118,7 +120,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
         ("PvP", ["BedWars", "Rush", "Shiro", "Hikabrain", "The Towers"]),
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
         ("Parcours", ["Jump", "Dropper"]),
-        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako"]),
+        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi"]),
         ("Création", ["Build Battle"]),
     ]
 
@@ -338,7 +340,17 @@ def _players_pack() -> bytes:
 
 
 @pytest.mark.parametrize(
-    "game", ["jump", "hide_seek", "murder", "loup_garou", "dropper", "de_a_coudre", "hanako"]
+    "game",
+    [
+        "jump",
+        "hide_seek",
+        "murder",
+        "loup_garou",
+        "dropper",
+        "de_a_coudre",
+        "hanako",
+        "kamikakushi",
+    ],
 )
 def test_nobody_flies_in_our_own_games(game: str) -> None:
     """The lobby's double jump is a right to fly: only a real change of game mode takes it away."""
@@ -381,15 +393,16 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 36)
+            str(number) for number in range(1, 37)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
         "107",  # or the garden
         "115",  # or the school
+        "116",  # or the forest
         "108",  # or the wells
-        *(str(number) for number in range(131, 136)),  # those of the other maps too
-        *(str(number) for number in range(110, 127) if number != 115),  # or a duel
+        *(str(number) for number in range(132, 137)),  # those of the other maps too
+        *(str(number) for number in range(110, 128) if number not in (115, 116)),  # or a duel
     ]
 
 
@@ -649,7 +662,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 21" in done[2]  # only then
+    assert "set #carte mj_n 22" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -927,7 +940,7 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
         re.M,
     )
     stands = [(int(float(x) // 1), int(float(z) // 1)) for x, z in icons]
-    blocks = {}
+    blocks: dict[tuple[int, int, int], str] = {}
     steps = [n for n in pack if re.fullmatch(r"function/etape/\d+\.mcfunction", n)]
     for step in sorted(steps, key=lambda n: int(re.findall(r"\d+", n)[0])):
         world, part = re.findall(
@@ -938,15 +951,34 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
         if world != "minecraft:overworld":
             continue
         for (x1, y1, z1, x2, y2, z2), block in drawing(re.sub(r"^pose/|_\d+$", "", part)):
-            if y2 <= 100:
+            if y2 <= 100 or (block == "air" and not blocks):
                 continue
             for x, y, z in product(range(x1, x2 + 1), range(y1, y2 + 1), range(z1, z2 + 1)):
                 blocks[x, y, z] = block
     return blocks, stands
 
 
+def test_nothing_of_an_older_lobby_stays_above_the_ground() -> None:
+    """The lobby is drawn over the old one: a tree that moved must not stay where it was."""
+    steps = list(drawing("vide_hub"))
+    assert steps
+    assert all(block == "air" for _, block in steps)
+    # the whole loaded area, layer after layer, from the top: nothing is left hanging
+    tops = [box[4] for box, _ in steps]
+    assert tops == sorted(tops, reverse=True)
+    covered = Counter[int]()
+    for (x1, y1, z1, x2, y2, z2), _ in steps:
+        for y in range(y1, y2 + 1):
+            covered[y] += (x2 - x1 + 1) * (z2 - z1 + 1)
+    highest = max(box[4] for box, block in drawing("hub") if block != "air")
+    assert set(range(101, highest + 1)) <= set(covered)
+    assert min(covered) == 101  # neither the ground nor the ponds
+    assert set(covered.values()) == {191 * 171}
+    assert "forceload add -100 -105 90 65" in _data_pack()["function/construire.mcfunction"]
+
+
 # The old well, the small bath and the small tower: seven gates are enough around the lobby.
-SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29)}
+SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29), (12, -29)}
 # The court of the duels: a gate on each side, and the way to its back.
 COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
@@ -955,7 +987,7 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
     gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
-    assert (len(stands), len(gates)) == (15, 7)
+    assert (len(stands), len(gates)) == (16, 7)
     for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
@@ -1054,7 +1086,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 15
+    assert len(named) == 16
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

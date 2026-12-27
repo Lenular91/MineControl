@@ -551,6 +551,61 @@ def hanako() -> Art:
     return art
 
 
+def kamikakushi() -> Art:
+    """The last train among the trees, its two lights, and the little girl who waits on the rails."""
+    art = Art(W, H)
+    deep = art.y / H
+    art.ramp(np.clip(deep, 0, 1), ["060912", "0b111d", "121b29", "18222e"])
+    for k, (x, wide, colour) in enumerate(  # trunks, the far ones first
+        (
+            *((9 + 17 * j, 3, "162030") for j in range(13)),
+            *((2 + 41 * j, 6, "0f1723") for j in range(6)),
+            (84, 9, "090e17"),
+            (188, 11, "090e17"),
+        )
+    ):
+        art.rect(x, 0, x + wide, 70 + (k > 12) * 5 + (k > 18) * 6, colour)
+    ground = art.y > 68 + 2 * np.sin(art.x / 9)
+    art.paint(ground, "141a1c")
+    art.tint(ground & ((art.x * 7 + art.y * 13) % 11 < 2), "2c3a34", 0.6)
+    # the rails go to her
+    for x in range(58, 200, 9):
+        art.rect(x, 79, x + 4, 81, "2f2430")
+    art.rect(52, 77, 200, 77, "59627a")
+    art.rect(52, 83, 200, 83, "59627a")
+    # the train: cream above, red below, nobody at the window
+    art.rect(0, 30, 50, 80, "7d2432")
+    art.rect(0, 30, 50, 55, "d9cbb0")
+    art.rect(0, 26, 52, 30, "3a3f4c")
+    art.rect(0, 55, 51, 57, "4a1722")
+    art.rect(34, 35, 47, 49, "1b2230")
+    art.rect(12, 35, 27, 49, "1b2230")
+    art.rect(0, 80, 48, 84, "11141c")
+    for wide, much in ((24, 0.09), (17, 0.12), (10, 0.15)):  # the headlights
+        along = (art.x - 51) / 100
+        lit = (along > 0) & (np.abs(art.y - 66) < 3 + wide * np.clip(along, 0, 1.3))
+        art.tint(lit, "ffe9b8", much * np.clip((1.5 - along) / 0.7, 0, 1))
+    art.light(51, 66, [(9, 0.25), (5, 0.4)], "fff0c4")
+    art.rect(49, 63, 52, 69, "fff6da")
+    # her: short hair, a red coat, and a shadow far too tall
+    x, y = 142, 80
+    art.rect(x + 14, y - 62, x + 21, y - 4, "05070c")
+    art.rect(x + 12, y - 70, x + 23, y - 58, "05070c")
+    art.rect(x - 3, y - 5, x - 1, y, "cbb9c9")
+    art.rect(x + 1, y - 5, x + 3, y, "cbb9c9")
+    art.rect(x - 5, y - 17, x + 5, y - 5, "a8212c")
+    art.rect(x - 5, y - 17, x + 5, y - 16, "d43a35")
+    art.rect(x - 5, y - 27, x + 5, y - 18, "0b0714")
+    art.rect(x - 3, y - 24, x + 3, y - 18, "f4edf6")
+    art.dot(x - 2, y - 22, "120a18")
+    art.dot(x + 2, y - 22, "120a18")
+    art.rect(x - 2, y - 20, x + 2, y - 20, "5a0f1c")
+    for x, y in ((112, 60), (170, 64), (194, 56)):  # blue fires
+        art.light(x, y, [(9, 0.12), (5, 0.25)], "6fd0ff")
+        art.rect(x - 1, y - 2, x + 1, y + 1, "a8e8ff")
+    return art
+
+
 ARENAS = {
     "bedwars": bedwars,
     "rush": rush,
@@ -566,6 +621,7 @@ ARENAS = {
     "murder": murder,
     "loup-garou": loup_garou,
     "hanako": hanako,
+    "kamikakushi": kamikakushi,
     "build-battle": build_battle,
 }
 

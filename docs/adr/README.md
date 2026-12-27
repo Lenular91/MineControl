@@ -81,3 +81,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0073](0073-menu-du-fondateur.md) | Menu du fondateur dans le jeu : envoyer, rappeler, lancer, arrêter, annoncer, rejoindre ou expulser | Implémentée sur la branche `feat/menu-fondateur` |
 | [0074](0074-hanako.md) | Hanako, un jeu d'horreur en équipe dans une école abandonnée, sans mod | Implémentée sur la branche `feat/ecole` |
 | [0075](0075-discord-webhook.md) | État du serveur et résultats de la soirée sur Discord, par un webhook | Implémentée sur la branche `feat/discord-webhook` |
+| [0076](0076-kamikakushi.md) | Kamikakushi, une aventure d'horreur en chapitres, dans un train puis une forêt | Implémentée sur la branche `feat/kamikakushi` (chapitres 1 et 2) |
