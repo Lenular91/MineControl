@@ -3,7 +3,7 @@
 import re
 
 from test_minigames_create import _data_pack
-from test_minigames_kamikakushi import GAME, _all, _function
+from test_minigames_kamikakushi import GAME, _all, _function, _spoken
 
 HOUSES = range(1, 8)
 
@@ -50,7 +50,7 @@ def test_the_wrong_house_costs_something_and_the_right_one_goes_on() -> None:
 
 
 def test_only_who_answers_the_telephone_hears_it() -> None:
-    told = [line for line in _function("combine_dit").splitlines() if "tellraw" in line]
+    told = [line for line in _spoken("combine_dit").splitlines() if "tellraw" in line]
     assert len(told) == len(HOUSES)
     assert all("tellraw @s " in line for line in told)
     # and it can be heard again, by somebody who comes back to the same telephone
@@ -113,7 +113,7 @@ def test_the_lanterns_are_lit_in_the_order_of_the_years() -> None:
     assert re.search(
         _score("suite5") + r" matches 7\.\. run function \S+/escalier", _function("lampion_juste")
     )
-    years = [int(y) for y in re.findall(r"\b(19\d\d|20\d\d)\b", _function("aide_lanternes_2"))]
+    years = [int(y) for y in re.findall(r"\b(19\d\d|20\d\d)\b", _spoken("aide_lanternes_2"))]
     assert years == sorted(years)
     assert len(years) == 7
 
@@ -134,12 +134,13 @@ def test_the_three_clues_leave_one_name() -> None:
     lot = _function("nom_tirage")
     assert re.search(_score("nom") + rf" run random value 1\.\.{names}", lot)
     for j in (1, 2, 3):
-        assert len(re.findall(r"tellraw", _function(f"trace_{j}"))) == names
+        told = re.findall(r"_el(\d) mj_n matches (\d) .*tellraw", _spoken(f"trace_{j}"))
+        assert {(int(a), int(b)) for a, b in told} == {(j, name) for name in range(1, names + 1)}
 
 
 def test_a_name_is_never_given_by_a_single_click() -> None:
     assert re.search(r"_choix mj_n", _function("plaque"))
-    assert "Touche encore" in _function("plaque_vise")
+    assert "Touche encore" in _spoken("plaque_vise")
     chosen = _function("plaque_dite")
     assert f"scoreboard players set #{GAME}_fin_nom mj_n 1" in chosen
     assert f"scoreboard players set #{GAME}_fin_nom mj_n 2" in chosen

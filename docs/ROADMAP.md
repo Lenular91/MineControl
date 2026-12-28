@@ -484,4 +484,13 @@
   - [x] L'arbre aux lanternes, la fuite jusqu'au train et deux fins
   - [x] Histoire jouée jusqu'aux deux fins par des robots, seul et à quatre
   - [ ] Valider la peur, la difficulté et la durée avec de vrais joueurs
+- [ ] **Phase 72 - Les quartiers du hub** (branche `feat/hub-quartiers`) ([ADR 0082](adr/0082-quartiers-du-hub.md))
+  - [x] Un quartier par catégorie, son entrée et ses chemins, le nord de l'île agrandi
+  - [x] Dix places libres déjà dessinées, attribuées par catégorie
+  - [x] Clic sur une catégorie de la boussole pour y aller
+  - [ ] Valider le nouveau hub avec de vrais joueurs
+- [ ] **Phase 73 - Messages de Kamikakushi** (branche `feat/hub-quartiers`) ([ADR 0083](adr/0083-messages-de-kamikakushi.md))
+  - [x] Panneau au milieu de l'écran pour les indices, les objectifs et les dangers
+  - [x] Carnet qui garde tout, transmis à qui arrive en cours de partie
+  - [ ] Valider la lisibilité dans une vraie partie
 - [ ] Plus tard : Forge avant 1.13

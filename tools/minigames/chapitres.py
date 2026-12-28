@@ -60,6 +60,7 @@ def rules(g, k):
     F, n, call, put, at, also = k.F, k.n, k.call, k.put, k.at, k.also
     alive, free, here, NS, ST, SNBT, cx = k.alive, k.free, k.here, k.NS, k.ST, k.SNBT, g["x"]
     sound, near, tell, title, ours, says, age = k.sound, k.near, k.tell, k.title, k.ours, k.says, k.age
+    notice = k.notice
     figure, creature, display, fill, gone = k.figure, k.creature, k.display, k.fill, k.gone
     P = g["bourg"]
     draw = lambda name, a, b: f"execute store result score {n(name)} run random value {a}..{b}"
@@ -95,7 +96,7 @@ def rules(g, k):
         figure(["mj_km_haut", *t], name, size, yaw, f"brightness:{{sky:0,block:{light}}}," if light else ""),
     )
     named = lambda sel, v: f"scoreboard players set {sel} mj_km_id {v}"
-    paper = lambda *lines: f"tellraw {here} " + SNBT(["", *lines])
+    paper = lambda label, *lines, **more: notice(here, "indice", *lines, label=[{"text": label}], **more)
     page = sound(here, "item.book.page_turn", 1, 0.7)
     bars = lambda name: fill(P["fermetures"][name], "iron_bars")
     unbar = lambda name: fill(P["fermetures"][name], "air")
@@ -122,7 +123,7 @@ def rules(g, k):
             f"tag @e[tag={tag}] add mj_km_su",
         ]
 
-    hint = lambda *parts: tell(here, {"text": "La forêt murmure : ", "color": BLUE}, *parts)
+    hint = lambda *parts: notice(here, "foret", *parts)
     village = level(-90, FRONT + 1, 20, 56)
 
     # ------------------------------------------------------------------ what is put back
@@ -173,14 +174,11 @@ def rules(g, k):
                 when(
                     f"el{j}",
                     m,
-                    paper(
-                        {"text": "✎ Indice ", "color": GOLD, "bold": True},
-                        score("indices"),
-                        grey(f"/{k.CLUES}  "),
-                        {"text": why, "color": "white", "italic": True},
-                    ),
+                    f"execute {if_('indices', v)} run "
+                    + paper(f"Indice {v}/{k.CLUES}", {"text": why, "color": "white", "italic": True}),
                 )
                 for m, (_, _, why) in enumerate(NAMES, 1)
+                for v in range(1, k.CLUES + 1)
             ],
             page,
         )
@@ -288,7 +286,7 @@ def rules(g, k):
         *age(
             150,
             paper(
-                {"text": "✎ Cloué sur le portail\n", "color": GOLD, "bold": True},
+                "Cloué sur le portail",
                 {
                     "text": "« Elle s'invite à toutes les tables. On pose un bol de plus que nous ne sommes, et on ne dit rien.\n",
                     "color": "white",
@@ -358,8 +356,7 @@ def rules(g, k):
         "photo_juste",
         "kill @e[type=interaction,tag=mj_km_photo]",
         paper(
-            who,
-            grey(" décroche le portrait. Une carte est glissée derrière.\n"),
+            "Une carte, derrière le portrait",
             {
                 "text": "« Cabinet du médecin. N'appelez pas : c'est lui qui appelle. "
                 "Il n'ouvre sa grille que lorsque tout le village dort. »",
@@ -399,12 +396,12 @@ def rules(g, k):
         "cortege_cloche",
         strike + near("block.bell.use", 4, 0.5),
         strike + near("block.bell.resonate", 4, 0.6),
-        tell(
+        notice(
             here,
+            "danger",
             red("La cloche du village. "),
             white("Ils vont passer. Entrez dans une maison, éteignez votre lampe, et attendez."),
         ),
-        *title(alive, "", "à l'abri, et sans lumière", RED, 50),
     )
     F("cortege_glas", strike + near("block.bell.use", 4, 0.5), sound(alive, ours("cortege"), 0.25, 0.9))
     south, north = P["bouts"]
@@ -544,8 +541,9 @@ def rules(g, k):
             when(
                 "cible",
                 h,
-                tell(
+                notice(
                     "@s",
+                    "secret",
                     grey("Au bout du fil : "),
                     {
                         "text": f"« Elle n'arrive pas à dormir. Éteignez chez {who_}. »",
@@ -623,8 +621,9 @@ def rules(g, k):
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('libere')}",
         fill(F_, "air replace " + fenced),
         f"execute positioned {pos(P['hall'])} run " + near("block.fence_gate.open", 4, 0.5),
-        tell(
+        notice(
             here,
+            "but",
             white("Tout le village dort. "),
             gold("Au bout de la rue, la grille du médecin est ouverte."),
         ),
@@ -725,7 +724,7 @@ def rules(g, k):
         *age(
             60,
             paper(
-                {"text": "✎ Affiché dans le hall\n", "color": GOLD, "bold": True},
+                "Affiché dans le hall",
                 {
                     "text": "« Aile ouest, lits 1 à 3. Aile est, lits 4 à 6. Les dossiers d'une aile sont rangés dans l'autre.\n",
                     "color": "white",
@@ -761,7 +760,7 @@ def rules(g, k):
         ],
         *[
             f"execute {if_('porte', 0)} {if_('c', t)} run "
-            + tell(here, white("Deux ailes, deux portes. "), gold("Séparez-vous en deux groupes."))
+            + notice(here, "but", white("Deux ailes, deux portes. "), gold("Séparez-vous en deux groupes."))
             for t in (300, 900, 1500)
         ],
         # they will not: the house goes on without it
@@ -775,8 +774,9 @@ def rules(g, k):
         bars("est"),
         sound(here, "block.iron_door.close", 1, 0.5),
         sound(here, ours("choc"), 0.7),
-        tell(
+        notice(
             here,
+            "but",
             red("Les grilles sont tombées. "),
             white("Vous ne vous voyez plus, mais vous pouvez encore vous parler."),
         ),
@@ -810,7 +810,9 @@ def rules(g, k):
             )
         ],
         *[
-            when("cote", c, tell(here, white(f"Dans l'aile {side}, "), gold("un écran s'est allumé.")))
+            when(
+                "cote", c, notice(here, "but", white(f"Dans l'aile {side}, "), gold("un écran s'est allumé."))
+            )
             for c, side in enumerate(("ouest", "est"))
         ],
         sound(here, "block.copper_bulb.turn_on", 1, 0.6),
@@ -1023,8 +1025,9 @@ def rules(g, k):
             )
         ],
         sound(here, "block.iron_door.open", 1, 0.5),
-        tell(
+        notice(
             here,
+            "but",
             white("Les trois morceaux n'en font qu'un. "),
             gold("Au fond du hall, la chambre noire est ouverte."),
         ),
@@ -1056,7 +1059,7 @@ def rules(g, k):
         page,
         *[when("cl16", j, call(f"cliche_{j}")) for j in range(1, 6)],
     )
-    note = lambda *parts: paper({"text": "✎ ", "color": GOLD, "bold": True}, *parts)
+    note = lambda *parts, **more: paper("Une photo", *parts, **more)
     told = lambda text_: {"text": text_, "color": "white", "italic": True}
     F(
         "cliche_1",
@@ -1101,13 +1104,19 @@ def rules(g, k):
             told("La dernière est encore mouillée. C'est un wagon, ce soir. On reconnaît "),
             {"selector": alive, "color": RED},
             told(". Et, assise au milieu de vous, une petite fille."),
+            short=[
+                told(
+                    "La dernière est encore mouillée. C'est un wagon, ce soir. On vous reconnaît tous. Et, assise au milieu de vous, une petite fille."
+                )
+            ],
         ),
         at(alive, "eclair"),
         call("trace_3"),
         unbar("arriere"),
         f"execute positioned {pos(P['noire'])} run " + near("block.iron_door.open", 2, 0.5),
-        tell(
+        notice(
             here,
+            "but",
             gold("La porte de derrière donne sur les bois. "),
             white("Au bout du chemin, quelque chose brille."),
         ),
@@ -1177,7 +1186,7 @@ def rules(g, k):
         *age(
             60,
             paper(
-                {"text": "✎ Sur une pierre, au pied de l'arbre\n", "color": GOLD, "bold": True},
+                "Sur une pierre, au pied de l'arbre",
                 {
                     "text": "« Ici, c'est la nuit qui prend. Restez dans la lumière.\n",
                     "color": RED,
@@ -1316,8 +1325,9 @@ def rules(g, k):
             )
         ],
         sound(here, "block.mangrove_roots.break", 1, 0.5),
-        tell(
+        notice(
             here,
+            "but",
             white("Les sept lanternes brûlent. "),
             gold("Au pied du tronc, à l'ouest, les racines s'écartent : montez."),
         ),
@@ -1326,8 +1336,9 @@ def rules(g, k):
         "lanternes",
         [hint(white("allumez-les dans l'ordre où ils ont disparu. Leurs années étaient sur les photos."))],
         [
-            tell(
+            notice(
                 here,
+                "foret",
                 *[grey(f"{year} ") if x else white(f"{name}.  ") for name, year in years for x in (1, 0)],
             ),
         ],
@@ -1357,17 +1368,19 @@ def rules(g, k):
             )
         ],
         *title(here, "", "une lanterne sans nom", PALE, 50),
-        tell(
+        notice(
             here,
+            "but",
             white("Quatre noms sont suspendus à côté. Un seul est le sien. "),
-            gold("Dites-le bien : elle n'entendra que le premier."),
+            gold("Dites-le bien : elle n'entendra que le premier. "),
+            grey("Ce que vous savez d'elle est dans vos carnets."),
         ),
         call("ce_que_l_on_sait"),
     )
     F(
         "ce_que_l_on_sait",
         *[
-            f"execute {if_(f'tr{j}', 1)} {if_(f'el{j}', m)} run " + paper(grey("   "), told(why))
+            f"execute {if_(f'tr{j}', 1)} {if_(f'el{j}', m)} run " + tell(here, told(why))
             for j in (1, 2, 3)
             for m, (_, _, why) in enumerate(NAMES, 1)
         ],
@@ -1392,13 +1405,20 @@ def rules(g, k):
         "plaque_vise",
         *[
             f"execute if score #lieu mj_n matches {m} run "
-            + tell(
+            + notice(
                 here,
+                "voix",
                 who,
                 grey(" va l'appeler "),
                 gold(name),
                 grey(". "),
                 white("Touche encore cette plaque pour le dire."),
+                short=[
+                    grey("Elle s'appellerait "),
+                    gold(name),
+                    grey(" ? "),
+                    white("Touche encore cette plaque pour le dire."),
+                ],
             )
             for m, (name, _, _) in enumerate(NAMES, 1)
         ],

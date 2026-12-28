@@ -315,15 +315,23 @@ def mouse(s, x, y, right):
 
 
 # ---------------------------------------------------------------------- the windows
+def beside(count):
+    """How many squares the name of a family takes, before its games: up to six of them in a row."""
+    assert count < 7, "a family has too many games for one row of the compass"
+    return 4 if count < 6 else 3
+
+
 def games(title, rows):
     """The compass: one row for each family of games. rows: (name, icon, colour, how many games)."""
     s = Sheet(6, title, seed=1)
     for k, (name, icon, col, count) in enumerate(rows):
         x, y = s.square(k, 0)
-        s.plate(x, y + 1, 71, 16, col)
-        s.picture(x + 7, y + 4, icon)
-        s.write(x + 20, y + 5, name)
-        s.wells(((k, 4 + c) for c in range(count)), col)
+        first = beside(count)
+        s.plate(x, y + 1, SLOT * first - 1, 16, col)
+        if first > 3:
+            s.picture(x + 7, y + 4, icon)
+        s.write(x + (20 if first > 3 else 5), y + 5, name)
+        s.wells(((k, first + c) for c in range(count)), col)
         if count < 5:
             s.petals(2 * (5 - count), LEFT + SLOT * (4 + count) + 3, y + 3, W - 9, y + 15)
     x, y = s.square(5, 0)

@@ -644,12 +644,22 @@ La **boussole** ouvre la liste des jeux, une ligne par catégorie. Un clic gauch
 vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
 déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 
-Vous pouvez aussi vous promener dans le hub, avec un double saut, et cliquer sur un portail. Les opérateurs
+Le hub est rangé en **cinq quartiers**, un par catégorie. Un clic sur le nom d'une catégorie, à gauche dans la boussole, vous
+y emmène directement.
+
+| Quartier | Où | Ce que vous y trouvez |
+|---|---|---|
+| Élimination | autour de la place, face à votre arrivée | TNT Run, Spleef, Dé à coudre |
+| PvP | à l'ouest | la cour des duels et ses quatre portails, The Towers dans sa petite tour |
+| Parcours | au sud, autour de l'étang | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump après le pont rouge |
+| Mystère | au nord, plus sombre | Hanako derrière la porte rouge de la vieille école, Kamikakushi dans la petite gare en face, puis Loup-garou, Murder et Hide and Seek derrière le bassin aux cristaux |
+| Création | à l'est, près de la maison de thé | Build Battle |
+
+Un torii porte le nom et la couleur de chaque quartier. Les petits jardins avec deux bancs sont les places des prochains jeux.
+
+Vous pouvez aussi vous promener, avec un double saut, et cliquer sur un portail. Les opérateurs
 n'ont pas le double saut : ils y volent, comme en mode créatif. Personne ne peut casser ni poser un
-bloc dans le hub, même un opérateur en mode créatif. Les jeux de
-PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
-à côté. La course de bateaux part d'un petit ponton au bord de l'eau. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
-d'une vieille école, sur le chemin du bassin aux cristaux. Kamikakushi part de la petite gare, en face de l'école. En haut de l'écran, le hub
+bloc dans le hub, même un opérateur en mode créatif. En haut de l'écran, le hub
 indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
 chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
 
@@ -966,7 +976,8 @@ et ne le proposez pas aux plus jeunes.
 
 **Kamikakushi** (« caché par les dieux ») est une aventure d'horreur qui se vit comme une histoire, tous dans la même
 équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. L'histoire
-a six chapitres et deux fins :
+a six chapitres et deux fins. Les indices, les papiers trouvés et les objectifs s'affichent au milieu de l'écran, et le **carnet**,
+à côté de la lampe, les garde tous :
 
 - **L'arrêt** : fouillez les valises pour trouver trois billets, qui donnent le code de la cabine. Trouvez ensuite un fusible
   dans chacun des trois wagons et branchez-les dans le bon ordre pour rallumer les phares. Un contrôleur fait des rondes, toujours annoncées : cachez-vous accroupis entre deux

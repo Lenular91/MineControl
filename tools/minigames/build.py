@@ -47,6 +47,7 @@ def base(plugin, member, path=None):
 
 
 import atelier
+import avis
 import banniere
 import bateaux
 from arenas import ALL, FAMILIES, GAMES, G
@@ -70,6 +71,7 @@ import monstres
 import personnages
 import places
 import profil
+import quartiers
 import rush
 import salles
 import sculpture
@@ -84,7 +86,7 @@ from hide import mark as hide_mark
 from hide import own as hide_own
 from hide import rules as hide_rules
 from hide import when as hide_when
-from hub import COURT, GATES, HALT, LANDING, LAST as TOWER, PAG, POOL, RP, SCHOOL, SPOTS7, TEA, hub
+from hub import COURT, PAG, POOL, RP, TEA, hub
 from hanako import rules as hanako_rules
 from hanako import when as hanako_when
 from kamikakushi import rules as kami_rules
@@ -148,10 +150,10 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 25  # raise it when the drawn map changes
+MAP = 26  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 37  # raise it with every change: MineControl then offers to update older servers
+REVISION = 38  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -698,6 +700,11 @@ emit(
     ],
     "minecraft:overworld",
 )
+emit(  # until map 25, the observatory stood where the island now goes: what hung under it would stay
+    "vide_ilot",
+    ["fill 4 93 -92 19 100 -83 air", "fill -59 100 -56 -59 100 -56 air"],
+    "minecraft:overworld",
+)
 emit("hub", drawing("hub", commands(HUB, "stone")), "minecraft:overworld")
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
@@ -804,11 +811,6 @@ TXT = lambda x, y, z, size, text, tags="mj_deco": (
     + SNBT(text)
     + "}"
 )
-HIGH = {spot[:2]: 10.6 for spot in SPOTS7} | {(COURT[0] + a, COURT[1] + b): 9.9 for a, b, _ in GATES}
-HIGH[TOWER] = 16.4
-HIGH[SCHOOL] = 10.4
-HIGH[HALT] = 10.4
-HIGH[LANDING] = 10.4
 for (x, z), g in zip(SPOTS, GAMES):
     bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
     size = 2.6 if bed else 1.5
@@ -826,23 +828,18 @@ for (x, z), g in zip(SPOTS, GAMES):
         + "],width:3.2f,height:4f,response:1b}",
         TXT(
             x + 0.5,
-            G + HIGH.get((x, z), 10.2),
+            G + quartiers.height(g, x, z),
             z + 0.5,
             3,
             [{"text": SC(g["name"]), "color": g["color"], "bold": True}],
             "mj_deco,mj_titre_" + g["id"],
         ),
     ]
-for x, z, _ in SPOTS7:
-    if (x, z) not in SPOTS:
-        deco.append(
-            TXT(x + 0.5, G + 10.4, z + 0.5, 2.2, [{"text": SC("bientôt"), "color": "gray", "bold": True}])
-        )
 deco += [
     TXT(
         0.5,
-        G + 15.5,
-        -21.5,
+        G + 19,
+        -22.5,
         4.5,
         [
             {"text": f"✿ {SC(NAME)} {KANJI} ✿\n", "bold": True, "color": "#ff9ecf"},
@@ -958,10 +955,10 @@ for z, k in ((-1, "iron"), (2, "golden")):
             for p, n in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
         )
     )
-deco += classement.signs(TXT, SC)
+deco += classement.signs(TXT, SC) + quartiers.signs(TXT, SC)
 for name, lines in classement.functions(NS).items():
     W(fn / f"classement/{name}.mcfunction", "\n".join(lines) + "\n")
-for name, lines in (efface.files(NS) | monstres.functions(NS)).items():
+for name, lines in (efface.files(NS) | monstres.functions(NS) | quartiers.functions(NS)).items():
     W(fn / f"{name}.mcfunction", "\n".join(lines) + "\n")
 # secrets: a place to step in, counted once per player
 SECRETS = {
@@ -2094,6 +2091,9 @@ PLAYED = {
     for g in ALL
 }
 lines = profil.write(lobby, list(PLAYED.values()), PROFILES)
+tick += ["# Quarters of the lobby", *quartiers.TICK(NS)]
+sec += quartiers.SECOND
+charge += quartiers.LOAD
 tick += ["# Profiles", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
@@ -2614,10 +2614,19 @@ given = lambda key, value, how="EQUAL_TO": {
 # The compass: a row for each family of games. The data pack opens it, and tells for each game how many
 # players it has (n) and what they do (e: 0 nobody, 1 they wait, 2 they play).
 ROWS = [(*FAMILIES[f], [g for g in GAMES if g["family"] == f]) for f in FAMILIES]
-assert sum(len(r[-1]) for r in ROWS) == len(GAMES) and max(len(r[-1]) for r in ROWS) < 6
+assert sum(len(r[-1]) for r in ROWS) == len(GAMES)
 it = {}
-for line, (_, _, _, games) in enumerate(ROWS):
-    for column, g in enumerate(games, 4):
+for line, (family, (name, _, color, games)) in enumerate(zip(FAMILIES, ROWS)):
+    first = fenetres.beside(len(games))
+    it[f"quartier_{family}"] = {  # its name leads to its quarter of the lobby
+        "slots": fenetres.spread((line, 0), first, 1),
+        "item": fenetres.unseen(
+            f"<{color}><b>{SC(name)}</b>", ["<gray>Un quartier du hub", "", "<green>Clique pour y aller"]
+        ),
+        "sound": "UI_BUTTON_CLICK",
+        "actions": run(quartiers.ORDER(family)),
+    }
+    for column, g in enumerate(games, first):
         a, k = g["arena"].lower(), NUMBER[g["id"]]
         ask = lambda what: f"trigger mj_mode set {salles.order(k, what)}"
         play, watch = (ask(salles.OPEN), ask(salles.WATCH)) if g in DUELS else (f"{a} join", f"{a} spectate")
@@ -3188,6 +3197,7 @@ h = hud.build(
     raw_pack,
     fenetres.files(SHEETS)
     | personnages.files()
+    | avis.files()
     | banniere.files(NAME)
     | couronne.files()
     | fantome.files()
