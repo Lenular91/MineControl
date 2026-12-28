@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from boutique import COINS
 from duels import CLOCK, DIM, GREY, MARK_NBT, RED, item
 
-NEAR = 2.5  # blocks around a spot where its pile is looked for
+NEAR = 1.5  # blocks around a spot where its pile is looked for
 LEVELS = ("", "I", "II", "III")
 
 
@@ -69,18 +69,71 @@ def spoils(d, *coins):
         d.F(f"butin_{k}", f"$give @a[tag=mj_pv_tueur,limit=1] {item(COINS[k].item)} $({k})")
 
 
+def spots_of(own):
+    """For each spot of a forge, the numbers of players it is there for."""
+    found = {}
+    for players, spots in enumerate(own, 1):
+        for spot in spots:
+            found.setdefault(spot, []).append(players)
+    return found
+
+
+def floor(d, t, own):
+    """The lines that show on the ground where the piles of a team are: a golden stone under each."""
+    middle = own[0][0]
+    for (x, y, z), sizes in spots_of(own).items():
+        away = abs(x - middle[0]), abs(z - middle[2])
+        plain = (
+            "chiseled_polished_blackstone"
+            if away == (0, 0)
+            else f"{t.dye}_concrete"
+            if away[0] == away[1]
+            else "polished_blackstone_bricks"
+        )
+        yield f"execute in {DIM} run setblock {x} {y - 1} {z} {plain}"
+        for k in sizes:
+            yield (
+                f"execute if score {d.n(f'tas_{t.n}')} matches {k} in {DIM}"
+                f" run setblock {x} {y - 1} {z} raw_gold_block"
+            )
+
+
+def pour(d, t, own, coin):
+    """The lines that add #k of a metal to each of the piles a team has."""
+    yield "scoreboard players operation #g mj_n = #k mj_n"  # a pile uses #k up
+    for spot, sizes in spots_of(own).items():
+        for k in sizes:
+            here = f"execute if score {d.n(f'tas_{t.n}')} matches {k}"
+            yield f"{here} run scoreboard players operation #k mj_n = #g mj_n"
+            yield f"{here} {pile(d, spot, coin)}"
+
+
 def forges(d, metals, levels=(100,)):
     """« forge_N », each second: the metals of a base. metals: (coin, hundredths of a second for one alone, most in
-    the pile); levels: the speed, in hundredths, at each level of the forge of the team (score fo_N)."""
+    the pile); levels: the speed, in hundredths, at each level of the forge of the team (score fo_N).
+    A base with « piles » has one for each player of its team (score tas_N), each as fast as alone; else the
+    team shares one, a little faster for each more player."""
     n = d.n
     for t, b in zip(d.teams, d.g["bases"]):
+        own = b.get("piles")
         lines = [
             f"scoreboard players operation #q mj_n = {n(f'nb_{t.n}')}",
             "execute if score #q mj_n matches 6.. run scoreboard players set #q mj_n 5",
-            "scoreboard players remove #q mj_n 1",
-            "scoreboard players operation #q mj_n *= #50 mj_n",
-            "scoreboard players add #q mj_n 100",  # half as much again for each more player in the team
         ]
+        if own:
+            lines += [
+                # one more for who comes late; who is out leaves theirs
+                f"execute if score #q mj_n > {n(f'tas_{t.n}')} run {d.call(f'tas_{t.n}')}",
+                "scoreboard players set #q mj_n 100",
+            ]
+            d.F(f"tas_{t.n}", f"scoreboard players operation {n(f'tas_{t.n}')} = #q mj_n", *floor(d, t, own))
+            d.zero.append(f"tas_{t.n}")
+        else:
+            lines += [
+                "scoreboard players remove #q mj_n 1",
+                "scoreboard players operation #q mj_n *= #50 mj_n",
+                "scoreboard players add #q mj_n 100",  # half as much again for each more player in the team
+            ]
         if len(levels) > 1:
             lines += [
                 "scoreboard players set #r mj_n 100",
@@ -100,8 +153,11 @@ def forges(d, metals, levels=(100,)):
                 f"scoreboard players operation #k mj_n /= #{every} mj_n",
                 f"scoreboard players operation {part} %= #{every} mj_n",
                 f"scoreboard players set #cap mj_n {most}",
-                f"execute if score #k mj_n matches 1.. {pile(d, b['forge'], coin)}",
+                "execute if score #k mj_n matches 1.. "
+                + (f"run {d.call(f'verse_{coin}_{t.n}')}" if own else pile(d, b["forge"], coin)),
             ]
+            if own:
+                d.F(f"verse_{coin}_{t.n}", *pour(d, t, own, coin))
         d.F(f"forge_{t.n}", *lines)
     d.zero += [f"f_{coin}_{t.n}" for t in d.teams for coin, _, _ in metals]
     d.load += [f"scoreboard players set #{k} mj_n {k}" for k in sorted({50, *(e for _, e, _ in metals)})]

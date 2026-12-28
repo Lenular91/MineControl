@@ -759,7 +759,8 @@ haut : un bloc posé là disparaît aussitôt et revient dans votre inventaire.
 
 **BedWars**, dans l'Archipel, oppose jusqu'à quatre équipes. Chacune a une île et un
 lit. Tant que votre lit tient, vous revenez après 5 secondes. Sans lui, la prochaine
-mort est la dernière. Le fer et l'or tombent à votre forge, les diamants sur les
+mort est la dernière. Le fer et l'or tombent à votre forge, avec un tas par joueur de l'équipe, chacun
+aussi rapide que pour un joueur seul : une pierre dorée marque chaque emplacement. Les diamants tombent sur les
 îlots, les émeraudes sous le grand cerisier. Contre des diamants, le forgeron améliore
 toute l'équipe et pose des pièges sur votre île. Les lits disparaissent après
 18 minutes et la partie finit au plus tard 5 minutes après. Défi : cassez les trois

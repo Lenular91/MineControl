@@ -53,6 +53,11 @@ aussi.
 | Lits retirés | à 18 min | à 10 min | | |
 | Fin | à 23 min | à 14 min | à 20 min | à 12 min |
 
+Au BedWars, la forge a un tas de fer et d'or **par joueur de l'équipe** (décembre 2026), chacun aussi rapide que pour
+un joueur seul et assez loin des autres pour ne pas prendre celui d'un ami. Avant, une équipe de quatre se partageait un
+seul tas, 2,5 fois plus rapide. Un retardataire ajoute le sien, un joueur éliminé laisse le sien, et il n'y en a jamais
+plus de cinq. L'émeraude de la forge améliorée tombe au milieu, pour toute l'équipe. Au Rush, le tas reste commun.
+
 À la fin du temps, les deux jeux de lits donnent la victoire à l'équipe qui a le plus de joueurs en
 vie, puis le plus d'éliminations. Dans les deux autres, l'équipe en tête gagne ; à égalité, le
 prochain point décide.
