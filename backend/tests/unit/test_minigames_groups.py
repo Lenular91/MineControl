@@ -15,6 +15,7 @@ BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]
 ARENAS = [*GAMES, *(room for room, _ in BUNDLE.rooms)]
 DUELS = ("hikabrain", "bedwars", "rush", "tours", "towers")
+LIMITED = ("hanako", "kamikakushi")  # fewer places than the server
 MAPPED = ("jump", "hide_seek", "dropper")
 GAME_OF = {**{game: game for game in GAMES}, **dict(BUNDLE.rooms)}
 
@@ -157,6 +158,8 @@ def test_the_group_follows_its_leader_into_every_arena(arena: str) -> None:
         assert line.endswith(f"function minijeux:salon/{game}/suit_{arena}")
     elif game in MAPPED:
         assert line.endswith(f"function minijeux:carte/{game}/va_{arena}")
+    elif game in LIMITED:
+        assert line.endswith(f"function minijeux:places/{game}/va")
     else:
         assert line.endswith(f"function minijeux:groupe/entre_{arena}")
         assert f"mj_entrer_{arena}" in _function(f"groupe/entre_{arena}")

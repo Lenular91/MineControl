@@ -78,19 +78,11 @@ def spots_of(own):
     return found
 
 
-def floor(d, t, own):
-    """The lines that show on the ground where the piles of a team are: a golden stone under each."""
-    middle = own[0][0]
+def floor(d, t, own, ground):
+    """The lines that show on the ground where the piles of a team are: a golden stone under each. ground: what the
+    map has there."""
     for (x, y, z), sizes in spots_of(own).items():
-        away = abs(x - middle[0]), abs(z - middle[2])
-        plain = (
-            "chiseled_polished_blackstone"
-            if away == (0, 0)
-            else f"{t.dye}_concrete"
-            if away[0] == away[1]
-            else "polished_blackstone_bricks"
-        )
-        yield f"execute in {DIM} run setblock {x} {y - 1} {z} {plain}"
+        yield f"execute in {DIM} run setblock {x} {y - 1} {z} {ground[x, y, z]}"
         for k in sizes:
             yield (
                 f"execute if score {d.n(f'tas_{t.n}')} matches {k} in {DIM}"
@@ -111,32 +103,26 @@ def pour(d, t, own, coin):
 def forges(d, metals, levels=(100,)):
     """« forge_N », each second: the metals of a base. metals: (coin, hundredths of a second for one alone, most in
     the pile); levels: the speed, in hundredths, at each level of the forge of the team (score fo_N).
-    A base with « piles » has as many as a full team has players (score tas_N), each as fast as for one alone:
-    all the bases give as much, whoever plays there. Else the team shares one, a little faster for each more
-    player."""
+    There are as many piles as a full team has players (score tas_N), each as fast as for one alone: all the bases
+    give as much, whoever plays there. A base says where they are for each number (piles) and what is under them."""
     n = d.n
     for t, b in zip(d.teams, d.g["bases"]):
-        own = b.get("piles")
+        own = b["piles"]
         lines = [
             f"scoreboard players operation #q mj_n = {n(f'nb_{t.n}')}",
             # a training counts who is there: its best times do not depend on the size of the room
-            *([f"execute {d.game} run scoreboard players operation #q mj_n = {n('taille')}"] if own else []),
-            "execute if score #q mj_n matches 6.. run scoreboard players set #q mj_n 5",
+            f"execute {d.game} run scoreboard players operation #q mj_n = {n('taille')}",
+            f"execute if score #q mj_n matches {len(own) + 1}.. run scoreboard players set #q mj_n {len(own)}",
+            # one more for who joins a training; who is out leaves theirs
+            f"execute if score #q mj_n > {n(f'tas_{t.n}')} run {d.call(f'tas_{t.n}')}",
+            "scoreboard players set #q mj_n 100",
         ]
-        if own:
-            lines += [
-                # one more for who joins a training; who is out leaves theirs
-                f"execute if score #q mj_n > {n(f'tas_{t.n}')} run {d.call(f'tas_{t.n}')}",
-                "scoreboard players set #q mj_n 100",
-            ]
-            d.F(f"tas_{t.n}", f"scoreboard players operation {n(f'tas_{t.n}')} = #q mj_n", *floor(d, t, own))
-            d.zero.append(f"tas_{t.n}")
-        else:
-            lines += [
-                "scoreboard players remove #q mj_n 1",
-                "scoreboard players operation #q mj_n *= #50 mj_n",
-                "scoreboard players add #q mj_n 100",  # half as much again for each more player in the team
-            ]
+        d.F(
+            f"tas_{t.n}",
+            f"scoreboard players operation {n(f'tas_{t.n}')} = #q mj_n",
+            *floor(d, t, own, b["under"]),
+        )
+        d.zero.append(f"tas_{t.n}")
         if len(levels) > 1:
             lines += [
                 "scoreboard players set #r mj_n 100",
@@ -156,21 +142,20 @@ def forges(d, metals, levels=(100,)):
                 f"scoreboard players operation #k mj_n /= #{every} mj_n",
                 f"scoreboard players operation {part} %= #{every} mj_n",
                 f"scoreboard players set #cap mj_n {most}",
-                "execute if score #k mj_n matches 1.. "
-                + (f"run {d.call(f'verse_{coin}_{t.n}')}" if own else pile(d, b["forge"], coin)),
+                f"execute if score #k mj_n matches 1.. run {d.call(f'verse_{coin}_{t.n}')}",
             ]
-            if own:
-                d.F(f"verse_{coin}_{t.n}", *pour(d, t, own, coin))
+            d.F(f"verse_{coin}_{t.n}", *pour(d, t, own, coin))
         d.F(f"forge_{t.n}", *lines)
     d.zero += [f"f_{coin}_{t.n}" for t in d.teams for coin, _, _ in metals]
-    d.load += [f"scoreboard players set #{k} mj_n {k}" for k in sorted({50, *(e for _, e, _ in metals)})]
+    d.load += [f"scoreboard players set #{k} mj_n {k}" for k in sorted({e for _, e, _ in metals})]
 
 
-def rare(d, coin, spots, waits, most, told="", fall="", first=None, told_by_sign=True):
+def rare(d, coin, spots, waits, most, told="", fall="", first=None, told_by_sign=True, share=None):
     """What falls far from the bases: seconds between two at each level, how many can lie there; told and fall:
     how everybody hears that the level goes up; first: seconds before the first one. A sign over each spot counts
-    the seconds, if told_by_sign."""
+    the seconds, if told_by_sign. share: the score that says how many fall at once, instead of one."""
     F, n, call, c = d.F, d.n, d.call, COINS[coin]
+    many = f"operation #k mj_n = {n(share)}" if share else "set #k mj_n 1"
     rises = len(waits) > 1  # else its sign shows no level
     d.rares = {**getattr(d, "rares", {}), coin: SimpleNamespace(told=told, fall=fall)}
     d.zero += [coin, f"g_{coin}"]
@@ -197,7 +182,7 @@ def rare(d, coin, spots, waits, most, told="", fall="", first=None, told_by_sign
         *[
             line
             for spot in spots
-            for line in ("scoreboard players set #k mj_n 1", f"execute {pile(d, spot, coin)}")
+            for line in (f"scoreboard players {many}", f"execute {pile(d, spot, coin)}")
         ],
     )
     if not told_by_sign:

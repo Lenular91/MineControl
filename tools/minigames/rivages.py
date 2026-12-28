@@ -40,6 +40,14 @@ HOME = 45  # from the middle to the heart of a side
 LOW = 84  # who falls below is lost
 TOP = 124  # nothing is built above
 FORGE = (-13, 0)
+# One pile for each player of a team, by how many they are
+PILES = (
+    (FORGE,),
+    ((-14, -2), (-14, 2)),
+    ((-14, -2), (-14, 2), (-11, 0)),
+    ((-14, -2), (-14, 2), (-11, -2), (-11, 2)),
+    ((-14, -2), (-14, 2), (-11, -2), (-11, 2), FORGE),
+)
 SPAWN = (-9, 0)
 # Four shopkeepers along the two sides of the hall, behind their counters
 STALLS = {"batisseur": (-12, -5), "artificier": (-8, -5), "tavernier": (-8, 5), "armurier": (-12, 5)}
@@ -680,13 +688,15 @@ def rivages(g):
             return min(p[0], q[0]), Y + 1, min(p[2], q[2]), max(p[0], q[0]), Y + h, max(p[2], q[2])
 
         yaw = -90 if n == 0 else 90
+        piles = [[spot(k) for k in spots] for spots in PILES]
         sx, _, sz = spot(SPAWN)
         bases.append(
             dict(
                 kind=kind,
                 spawn=(sx + 0.5, Y + 1, sz + 0.5, yaw),
                 bed=(spot((BED, 0)), spot((BED + 1, 0)), "east" if n == 0 else "west"),
-                forge=spot(FORGE),
+                piles=piles,
+                under={(a, b, c): B[a - cx, b - 1, c] for spots in piles for a, b, c in spots},
                 heart=spot((-3, 0)),
                 **{
                     page: (*spot(place), yaw + (90 if place[1] < 0 else -90))

@@ -3,7 +3,7 @@
 As on the map of the same name: two bases over the void, a pool at the far end of each. Whoever jumps into the pool
 of the others scores, and the first team with ten points wins. Nothing is bought: the chests of the store hold a
 little gear, the three pagodas between the bases give iron, lapis, gold and diamonds, and one crafts and enchants
-the rest at home. A death takes everything but a leather tunic and some glass.
+the rest at home. There is more of everything for larger teams. A death takes everything but a leather tunic and some glass.
 """
 
 import bassins
@@ -28,12 +28,13 @@ FALLS = (
 )
 SHOWN = MARK.replace(",enchantments]", "]")  # what gets enchanted here says so
 gear = lambda kind: item(kind, mark=SHOWN)
-CHESTS = (  # what each chest of a store holds: slot, item, how many
+CHESTS = (  # what each chest of a store holds for two players: slot, item, how many
     ((10, gear("stone_sword"), 1), (12, gear("stone_sword"), 1), (14, gear("wooden_sword"), 1), (16, gear("wooden_sword"), 1)),
     ((10, gear("stone_pickaxe"), 1), (12, gear("stone_pickaxe"), 1), (14, item("sandstone"), 32), (15, item("sandstone"), 32), (16, item("ladder"), 16)),
     ((10, item("stick"), 16), (12, item("string"), 6), (14, item("apple"), 3), (16, item("iron_ingot"), 6)),
     ((11, bow().replace(",enchantments]", "]"), 1), (13, item("arrow"), 16), (15, item("golden_apple"), 1)),
 )  # fmt: skip
+ROWS = (0, 9, -9)  # the same again for the next two players, then for more: a row of the chest for each
 SHAPES = {  # no axe: without a pause between two blows, it would beat the sword
     "sword": ("X", "X", "#"),
     "pickaxe": ("XXX", " # ", " # "),
@@ -106,16 +107,37 @@ def rules(g, kit):
         "experience set @s 0 points",
     ]
     for coin, where, wait, most, first in FALLS:
-        rare(d, coin, g[where], (wait,), most, first=first, told_by_sign=coin in ("or", "diamant"))
+        rare(
+            d,
+            coin,
+            g[where],
+            (wait,),
+            most,
+            first=first,
+            told_by_sign=coin in ("or", "diamant"),
+            share="doses",
+        )
     spoils(d, *(coin for coin, *_ in FALLS))
     into = dives(d, "towers", "retourne là-bas !", CLOSED)
     boxes = [(spot, things) for b in g["bases"] for spot, things in zip(b["chests"], CHESTS)]
+    # everything once for each two players of a team: both teams have as much, whoever plays there
+    F(
+        "doses",
+        "scoreboard players operation #q mj_n = #n mj_n",  # a training: who is there
+        f"execute {d.game} run scoreboard players operation #q mj_n = {n('taille')}",
+        "scoreboard players add #q mj_n 1",
+        "scoreboard players operation #q mj_n /= #2 mj_n",
+        f"execute if score #q mj_n matches {len(ROWS) + 1}.. run scoreboard players set #q mj_n {len(ROWS)}",
+        f"scoreboard players operation {n('doses')} = #q mj_n",
+    )
     F(
         "coffres",  # only what is missing
         f"scoreboard players set {n('coffres')} {REFILL}",
         *[
-            f"execute in {DIM} unless items block {x} {y} {z} container.{slot} * run"
-            f" item replace block {x} {y} {z} container.{slot} with {thing} {count}"
+            f"execute {f'if score {n("doses")} matches {dose}.. ' if dose > 1 else ''}in {DIM}"
+            f" unless items block {x} {y} {z} container.{slot + row} * run"
+            f" item replace block {x} {y} {z} container.{slot + row} with {thing} {count}"
+            for dose, row in enumerate(ROWS, 1)
             for (x, y, z), things in boxes
             for slot, thing, count in things
         ],
@@ -123,6 +145,7 @@ def rules(g, kit):
     F(
         "ouverture",
         *[f"execute in {DIM} run data remove block {x} {y} {z} Items" for (x, y, z), _ in boxes],
+        call("doses"),
         call("coffres"),
         *[call(f"rouvre_{t.n}") for t in d.teams],
         *[call(f"rare_{coin}_debut") for coin in d.rares],

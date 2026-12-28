@@ -879,6 +879,7 @@ def iles(g):
 
         yaw = -90 + 90 * n
         spot = lambda k, h=1: (there(*k)[0], Y + h, there(*k)[1])
+        piles = [[spot((FORGE[0] + a, FORGE[1] + c)) for a, c in spots] for spots in PILES]
         sx, _, sz = spot(SPAWN)
         facing = ("east", "south", "west", "north")[n]
         bases.append(
@@ -887,7 +888,8 @@ def iles(g):
                 spawn=(sx + 0.5, Y + 1, sz + 0.5, yaw),
                 bed=(spot((BED, 0)), spot((BED + 1, 0)), facing),
                 forge=spot(FORGE),
-                piles=[[spot((FORGE[0] + a, FORGE[1] + c)) for a, c in spots] for spots in PILES],
+                piles=piles,
+                under={(a, b, c): B[a - cx, b - 1, c] for spots in piles for a, b, c in spots},
                 heart=spot((-3, 0)),
                 shop=(*spot((SHOP[0], SHOP[1] - 1)), yaw + 90),
                 smith=(*spot((SMITH[0], SMITH[1] + 1)), yaw - 90),

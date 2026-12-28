@@ -53,13 +53,15 @@ aussi.
 | Lits retirés | à 18 min | à 10 min | | |
 | Fin | à 23 min | à 14 min | à 20 min | à 12 min |
 
-Au BedWars, la forge a autant de tas de fer et d'or que **le mode a de joueurs par équipe** (décembre 2026) : un en 1v1,
+Au BedWars, au Rush et à Shiro, la forge a autant de tas de fer et d'or que **le mode a de joueurs par équipe** (décembre 2026) : un en 1v1,
 quatre en 4v4. Chacun est aussi rapide que pour un joueur seul, et assez loin des autres pour ne pas prendre celui d'un
 ami. Avant, une équipe de quatre se partageait un seul tas, 2,5 fois plus rapide. Toutes les bases en ont autant, même une
 équipe incomplète : compter les joueurs présents aurait laissé un joueur seul loin derrière celui qui ramasse les quatre
 tas de son équipe. Il n'y en a jamais plus de cinq. À l'entraînement, ce sont les joueurs présents qui comptent, pour que
-les meilleurs temps ne dépendent pas de la salle. L'émeraude de la forge améliorée tombe au milieu. Au Rush, le tas
-reste commun.
+les meilleurs temps ne dépendent pas de la salle. L'émeraude de la forge améliorée tombe au milieu.
+
+The Towers n'a pas de forge : ses coffres et ses pagodes donnaient autant à quatre joueurs qu'à un seul. Ils donnent
+maintenant une part pour deux joueurs par équipe, trois parts au plus, toujours selon le mode et non les présents.
 
 À la fin du temps, les deux jeux de lits donnent la victoire à l'équipe qui a le plus de joueurs en
 vie, puis le plus d'éliminations. Dans les deux autres, l'équipe en tête gagne ; à égalité, le

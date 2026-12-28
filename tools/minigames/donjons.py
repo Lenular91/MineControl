@@ -36,7 +36,7 @@ from decor import (
     turn,
     waiting_room,
 )
-from iles import tower
+from iles import PILES, tower
 from pagoda import RED
 
 Y = 100  # ground of the valley: players stand one block higher
@@ -975,11 +975,13 @@ def donjons(g):
         yaw = -90 if way < 0 else 90
         sx, _, sz = spot(SPAWN, 0)
         px, _, pz = spot(KEEP, 0)
+        piles = [[spot((FORGE[0] + a, FORGE[1] + c), YARD + 1) for a, c in spots] for spots in PILES]
         bases.append(
             dict(
                 kind=kind,
                 spawn=(sx + 0.5, YARD + 1, sz + 0.5, yaw),
-                forge=spot(FORGE, YARD + 1),
+                piles=piles,
+                under={(a, b, c): B[a - cx, b - 1, c] for spots in piles for a, b, c in spots},
                 heart=spot(KEEP, YARD + 1),
                 shop=(*spot(SHOP, YARD + 1), 180 if way < 0 else 0),
                 chest=spot(CHEST, YARD + 1),

@@ -67,6 +67,7 @@ import groupes
 import hikabrain
 import metal
 import personnages
+import places
 import rush
 import salles
 import sons
@@ -141,6 +142,7 @@ DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
+MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 23  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
@@ -188,7 +190,7 @@ def arena(g):
         "team-options": {
             "named-teams": False,
             "team-size": 1,
-            "team-amount": f"{LEAST(g)}+",
+            "team-amount": f"{LEAST(g)}-{g['most']}" if "most" in g else f"{LEAST(g)}+",
             "team-selection": "none",
         },
         "modules": ["scoreboards"],
@@ -1770,7 +1772,9 @@ for g in ALL:
     )
     W(
         fn / f"soiree/entrer_{i}.mcfunction",
-        f'execute as @a[{ANY[1:]}] at @s run function {NS}:menu {{menu:"mj_entrer_{i}"}}\n',
+        f"function {NS}:places/{i}/partage\n"
+        if "most" in g
+        else f'execute as @a[{ANY[1:]}] at @s run function {NS}:menu {{menu:"mj_entrer_{i}"}}\n',
     )
 W(
     fn / "soiree/rappel.mcfunction",  # nobody scores in a game cut short
@@ -1920,13 +1924,18 @@ lobby = SimpleNamespace(
     leave=leave,
 )
 CHOICES = [g for g in GAMES if g in MAPPED]
+FEW = [g for g in GAMES if "most" in g]
+lines = places.shared(lobby, [(NUMBER[g["id"]], g["id"]) for g in FEW])
+sec += lines["second"]
+charge += lines["load"]
 lines = cartes.shared(
     lobby,
     [
         order
         for g in CHOICES
         for order in cartes.maps(g, HALLS(g), lobby, number=NUMBER[g["id"]], race=g in RACES)
-    ],
+    ]
+    + [places.limit(g, lobby, MOST(g)) for g in FEW],
 )
 tick += ["# Maps", *lines["tick"]]
 sec += lines["second"]
@@ -1947,6 +1956,8 @@ def follow(g):
         return f"function {NS}:salon/{base}/suit_{i}", f"function {NS}:salon/{base}/ensemble_{i}"
     if g in MAPPED or base in {o["id"] for o in MAPPED}:
         return f"function {NS}:carte/{base}/va_{i}", None
+    if "most" in g:
+        return f"function {NS}:places/{i}/va", None
     watch = {
         "text": "[Regarder]",
         "color": "#ff9ecf",
@@ -2078,7 +2089,9 @@ for g in ALL:
         sec += cartes.closing(i)
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
-        f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}]",
+        f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}"
+        # with few places, who watches is not one of the players
+        + (f",scores={{mj_lieu={NUMBER[i]}}}]" if g in FEW else "]"),
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
         + (
             f"tag={hide_mark(g)}_cache]"
@@ -2130,7 +2143,7 @@ for g in ALL:
     of = (
         (seg("/", GR), raw("$(cap)", GR), seg(" joueurs", GR))
         if g in DUELS
-        else (seg(f"/{SLOTS} joueurs", GR),)
+        else (seg(f"/{MOST(g)} joueurs", GR),)
     )
     many = pill("gens", raw(f"$({i})", "white"), *of)
     left = lambda col, text: (raw("$(v)", col), seg("/", GR), raw("$(d)", GR), seg(text, GR))
@@ -2513,7 +2526,7 @@ def window(name, content):
 rgb = fenetres.rgb
 told = lambda g: ["<gray>" + line for rule in g["rules"] for line in fenetres.lore(rule)]
 facts = lambda g: [
-    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{SHOWN(g)} à {SLOTS}"
+    f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{SHOWN(g)} à {MOST(g)}"
     if g not in DUELS
     else f"<#ff9ecf>◆ <gray>{SC('équipes')} <white>{', '.join(SIDES(g))}",
     f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}"
@@ -2536,6 +2549,8 @@ for line, (_, _, _, games) in enumerate(ROWS):
         a, k = g["arena"].lower(), NUMBER[g["id"]]
         ask = lambda what: f"trigger mj_mode set {salles.order(k, what)}"
         play, watch = (ask(salles.OPEN), ask(salles.WATCH)) if g in DUELS else (f"{a} join", f"{a} spectate")
+        if "most" in g:
+            play = f"trigger mj_carte set {k}"
         if g in MAPPED:
             play, watch = (f"trigger mj_carte set {k + what}" for what in (cartes.WINDOW, cartes.BUSIEST))
         for state, now in enumerate(
@@ -2774,7 +2789,7 @@ for g in GAMES:
         "actions": run(command),
     }
     draw = lambda text: fenetres.gate(
-        text, NEED[g["id"]][0], rgb(g["hexa"]), f"{SHOWN(g)} à {SLOTS} joueurs", g["map"]
+        text, NEED[g["id"]][0], rgb(g["hexa"]), f"{SHOWN(g)} à {MOST(g)} joueurs", g["map"]
     )
     window(
         f"mj_{g['id']}",
@@ -2795,7 +2810,7 @@ for g in GAMES:
                         "<gray>Départ 20 secondes après",
                         "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur",
                     ],
-                    f"{a} join",
+                    f"trigger mj_carte set {NUMBER[g['id']]}" if "most" in g else f"{a} join",
                 ),
                 "voir": press(
                     "voir",
@@ -3119,7 +3134,7 @@ manifest = {
             "category": FAMILIES[g["family"]][0],
             "description": " ".join(g["rules"]),
             "min_players": SHOWN(g),
-            "max_players": SLOTS,
+            "max_players": MOST(g),
         }
         for g in GAMES
     ],

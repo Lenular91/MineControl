@@ -51,7 +51,8 @@ that the server does not keep hundreds of thousands of commands in memory
 
 These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
 with its own functions, drawn from the same map a little further east. `salles.py` finds
-a room for the size a player picks, and shares out an evening. The characters of the lobby
+a room for the size a player picks, and shares out an evening. A game with fewer places than the server
+has `most` in `arenas.py`: `places.py` counts them. The characters of the lobby
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
 pack, which must stay under 150 KB.
 

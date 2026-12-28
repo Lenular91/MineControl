@@ -584,6 +584,7 @@ GAMES = [
         hexa="#cbbcf2",
         game="hanako",  # our own rules (hanako.py) in an abandoned school (ecole.py); everybody together
         least=1,
+        most=8,  # nobody is afraid in a crowd
         minutes=20,  # a safety only: a game ends by itself within seventeen minutes
         x=-3100,
         half=70,
@@ -599,7 +600,7 @@ GAMES = [
             "Hanako entend ceux qui courent : marche accroupi, éteins ta lampe, cache-toi dans un casier.",
             "Attrapé une fois, tu finis au cachot : un ami peut t'ouvrir. La deuxième, c'est fini.",
             "Les poupées de la vieille aile ne bougent que si personne ne les regarde.",
-            "De 1 à 8 joueurs de préférence. Âmes sensibles, passez votre chemin.",
+            "De 1 à 8 joueurs. Âmes sensibles, passez votre chemin.",
         ],
     ),
     dict(
@@ -611,6 +612,7 @@ GAMES = [
         hexa="#b9c8e8",
         game="kamikakushi",  # a story (kamikakushi.py) in a night train and a forest (foret.py); all together
         least=1,
+        most=8,  # nobody is afraid in a crowd
         minutes=60,  # a safety only: the story ends by itself
         x=-3500,
         half=112,
@@ -627,7 +629,7 @@ GAMES = [
             "Ce qui te cherche ne voit pas toujours, mais entend parfois. Lis ce qui est écrit, et cache-toi.",
             "Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
             "La forêt sait imiter vos amis : un message sous leur nom peut être faux.",
-            "De 1 à 6 joueurs de préférence, 30 à 45 minutes. Beaucoup de cris et de visages : baisse le son.",
+            "De 1 à 8 joueurs, 6 au plus de préférence, 30 à 45 minutes. Beaucoup de cris et de visages : baisse le son.",
         ],
     ),
 ]
