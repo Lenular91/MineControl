@@ -9,6 +9,7 @@ way (step 0), then after it (step 1), then for what it wants once in the same pl
 """
 
 import lampe
+from efface import gone
 from village import OPEN
 
 EXIT_HOLD, RUN = 30, 60  # seconds: before the front door gives way, then to reach the torii
@@ -160,7 +161,7 @@ def rules(g, kit):
     keep = ("t", "e", "pose", "but", "aile", "id", "verrou", "seule", "aide", "panne", "fuite", "joue")
     keep += ("h", "hc", "vu", "repos", "air", "sauves", "manque")
     zero = [put(k, 0) for k in keep]
-    clean = ["kill @e[tag=mj_hn_ent]", *zero, there("ferme")]
+    clean = [gone("@e[tag=mj_hn_ent]"), *zero, there("ferme")]
     F("pret", *clean, f"schedule clear {NS}:{i}/sortie")
     F("depart", *clean, *[f"tag {playing} remove mj_hn_{k}" for k in STATES], at(playing, "vide"))
     own = ("zone", "lampe", "pile", "souffle", "ofuda", "choc", "abri", "songe", "presse")
@@ -718,7 +719,7 @@ def rules(g, kit):
     )
     F(
         "apparait",
-        "kill @e[type=mannequin,tag=mj_hn_elle]",
+        gone("@e[type=mannequin,tag=mj_hn_elle]"),
         "kill @e[type=marker,tag=mj_hn_pas,scores={mj_hn_id=0}]",
         "scoreboard players operation #piece mj_n = @s mj_hn_piece",
         *walker("mj_hn_elle", "hanako", "longs", 1.0, 0),
@@ -731,7 +732,7 @@ def rules(g, kit):
     F(
         "disparait",
         f"execute at {she} run particle smoke ~ ~1 ~ 0.3 0.7 0.3 0.01 30",
-        "kill @e[type=mannequin,tag=mj_hn_elle]",
+        gone("@e[type=mannequin,tag=mj_hn_elle]"),
         "kill @e[type=marker,tag=mj_hn_pas,scores={mj_hn_id=0}]",
         "tag @a remove mj_hn_proie",
         put("h", 0),
@@ -1086,7 +1087,7 @@ def rules(g, kit):
         put("e", 2),
         put("fuite", 20 * EXIT_HOLD),
         put("seule", 0),
-        "kill @e[type=mannequin,tag=mj_hn_poupee]",
+        gone("@e[type=mannequin,tag=mj_hn_poupee]"),
         "kill @e[type=item_display,tag=mj_hn_pile]",
         call("disparait"),
         *title(
@@ -1151,7 +1152,7 @@ def rules(g, kit):
         f"function {NS}:phase/{i}_3",
         put("e", 4),
         put("h", 0),
-        "kill @e[tag=mj_hn_ent]",
+        gone("@e[tag=mj_hn_ent]"),
         there("ferme"),
         sound(here, "ui.toast.challenge_complete", 0.5, 0.6),
         f"tellraw {here} " + SNBT({"text": "Partie finie, retour au hub dans 8 secondes.", "color": GREY}),
@@ -1246,7 +1247,7 @@ def rules(g, kit):
     F(
         "vision",
         "scoreboard players remove @s mj_hn_attend 1",
-        "execute if score @s mj_hn_attend matches ..0 run kill @s",
+        "execute if score @s mj_hn_attend matches ..0 run function minijeux:efface",
     )
     piece = lambda k: g["zones"][k][3]
     F(

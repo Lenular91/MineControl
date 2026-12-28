@@ -1429,3 +1429,43 @@ def test_the_update_needs_a_stopped_server(
         app.dependency_overrides.clear()
     assert (response.status_code, response.json()["error"]["code"]) == (409, "server_running")
     assert (folder / DATAPACK / "old.txt").exists()
+
+
+def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
+    """« kill » plays the death of a living being for a second, where it stands: they are taken away first."""
+    pack = {
+        name.removeprefix("function/").removesuffix(".mcfunction"): text.splitlines()
+        for name, text in _data_pack().items()
+        if name.startswith("function/")
+    }
+    bodies = [re.search(r"mannequin.*?Tags:\[([^\]]*)\]", line) for lines in pack.values() for line in lines]
+    tags = {tag.strip('"') for found in bodies if found for tag in found[1].split(",")}
+    assert {"mj_km_fille", "mj_km_elle", "mj_hn_elle"} <= tags
+
+    def of_a_character(selector: str) -> bool:
+        kind = re.search(r"type=(!?)(#?[\w:]+)", selector)
+        if kind and not kind[1] and kind[2] != "mannequin":
+            return False
+        return bool(kind and kind[2] == "mannequin") or bool(
+            tags & set(re.findall(r"tag=(\w+)", selector))
+        )
+
+    wrong = []
+    for name, lines in pack.items():
+        for line in lines:
+            for killed in re.findall(r"\bkill (@e\[[^\]]*\])", line):
+                if of_a_character(killed) and "mj_parti" not in killed:
+                    wrong.append((name, line[:120]))
+            who = re.findall(r"\bas (@\w(?:\[[^\]]*\])?)", line)
+            if not who or not of_a_character(who[-1]):
+                continue
+            called = re.search(r"run function minijeux:(\S+)", line)
+            if "run kill @s" in line or called and "kill @s" in pack.get(called[1], []):
+                if not (called and called[1] == "efface"):
+                    wrong.append((name, line[:120]))
+    assert not wrong
+    gone = pack["efface"]
+    assert gone[0] == "execute unless entity @s[type=mannequin] run return run kill @s"
+    assert gone[-1] == "schedule function minijeux:efface_loin 2t append"  # not in the same tick
+    assert "tp @s ~ ~-400 ~" in gone
+    assert pack["efface_loin"] == ["kill @e[type=mannequin,tag=mj_parti]"]

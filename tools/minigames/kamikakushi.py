@@ -10,6 +10,7 @@ is drawn for each of them by « songe ».
 """
 
 import lampe
+from efface import gone
 from foret import BUSH, FL, PERIOD, RIDE, TZ
 from village import Y
 
@@ -182,7 +183,7 @@ def rules(g, kit):
     ]
     clean = [
         f"execute as @e[type=marker,tag=mj_km_lum] at @s run {call('noir')}",
-        "kill @e[tag=mj_km_ent]",
+        gone("@e[tag=mj_km_ent]"),
         *zero,
         there("ferme"),
     ]
@@ -299,7 +300,7 @@ def rules(g, kit):
     )
     F(
         "apparait",  # the little girl, somewhere, for some ticks
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         "$execute positioned $(x) $(y) $(z) run summon mannequin ~ ~ ~ "
         + body(["mj_km_fille"], "fille", "poupee", 0.72).replace("Rotation:[0f,0f]", "Rotation:[$(r)f,0f]"),
         "$scoreboard players set @e[type=mannequin,tag=mj_km_fille] mj_km_attend $(t)",
@@ -313,7 +314,7 @@ def rules(g, kit):
         "execute if score @s mj_km_attend matches 1.. unless entity @a[tag=mj_km_vivant,distance=..5] run return 0",
         "particle smoke ~ ~.7 ~ 0.2 0.5 0.2 0.01 20",
         near("entity.vex.ambient", 0.8, 0.5),
-        "kill @s",
+        f"function {NS}:efface",
     )
     F(
         "retourne",  # who stands there turns to the nearest player
@@ -354,7 +355,7 @@ def rules(g, kit):
     F(
         "passante",
         "tp @s ~1.7 ~ ~",
-        f"execute if entity @s[x={cx + 95},y=0,z=0,dx=40,dy=300,dz=200] run kill @s",
+        f"execute if entity @s[x={cx + 95},y=0,z=0,dx=40,dy=300,dz=200] run function {NS}:efface",
     )
     speaker = lambda text, low=1: [
         sound(here, "block.note_block.bell", 0.5, 1.2 * low),
@@ -365,7 +366,7 @@ def rules(g, kit):
     F("jour_train", *lamps(g["ride_bulbs"], True), sound(here, "block.copper_bulb.turn_on", 1, 0.7))
     F(
         "debout",  # in the dark they left their seats: the aisle is full of them
-        "kill @e[tag=mj_km_gens]",
+        gone("@e[tag=mj_km_gens]"),
         "kill @e[tag=mj_km_siege]",
         *[
             f"execute positioned {cx + 33 + 2.4 * k:.1f} {FL + 1 + RIDE} {TZ + (0.1 if k % 2 else 0.9)} run summon mannequin ~ ~ ~ "
@@ -400,7 +401,7 @@ def rules(g, kit):
         *age(624, call("debout")),
         *age(632, call("jour_train"), sound(here, "entity.elder_guardian.curse", 0.6, 0.6)),
         *age(668, call("nuit_train")),
-        *age(670, "kill @e[tag=mj_km_gens]"),
+        *age(670, gone("@e[tag=mj_km_gens]")),
         *age(680, call("jour_train"), *speaker("Terminus.", 0.5)),
         *age(720, call("nuit_train"), sound(here, "block.grindstone.use", 1, 0.5)),
         *age(724, sound(here, "entity.minecart.riding", 1, 1.6)),
@@ -421,9 +422,9 @@ def rules(g, kit):
         put("e", 2),
         put("c", 0),
         "kill @e[tag=mj_km_poteau]",
-        "kill @e[tag=mj_km_gens]",
+        gone("@e[tag=mj_km_gens]"),
         "kill @e[tag=mj_km_siege]",
-        "kill @e[tag=mj_km_fille]",
+        gone("@e[tag=mj_km_fille]"),
         *[
             line
             for x, y, z in g["bags"]
@@ -612,7 +613,7 @@ def rules(g, kit):
     F(
         "scene_3",
         *age(50, call("releve")),
-        *age(66, "kill @e[tag=mj_km_gens]", *lamps(g["bulbs"], False)),
+        *age(66, gone("@e[tag=mj_km_gens]"), *lamps(g["bulbs"], False)),
         *age(66, sound(here, "entity.ghast.scream", 0.8, 0.5)),
         *age(90, *title(here, "", "la cabine, à l'avant du train", PALE, 40)),
         *steps(500, range(60, 14, -3)),
@@ -665,7 +666,7 @@ def rules(g, kit):
     on = lambda c, k: age(
         c, *lamps(g["heads"], True), beam(rails[k]), sound(here, "block.copper_bulb.turn_on", 1, 0.7)
     )
-    F("acte_4", put("e", 4), put("c", 0), "kill @e[tag=mj_km_fille]", near("block.lever.click", 1, 0.7))
+    F("acte_4", put("e", 4), put("c", 0), gone("@e[tag=mj_km_fille]"), near("block.lever.click", 1, 0.7))
     F(
         "scene_4",
         *on(10, 0),
@@ -683,7 +684,7 @@ def rules(g, kit):
         *on(174, 2),
         *age(174, sound(here, "entity.ghast.scream", 1, 0.6), sound(here, "entity.fox.screech", 1, 0.5)),
         *off(188),
-        *age(188, "kill @e[tag=mj_km_fille]"),
+        *age(188, gone("@e[tag=mj_km_fille]")),
         *on(230, 0),
         *age(300, call("acte_5")),
     )
@@ -741,7 +742,7 @@ def rules(g, kit):
         put("e", 6),
         put("c", 0),
         put("passe", 0),
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         *title(here, "la forêt", "chapitre 2", PALE, 70),
         sound(here, "entity.creaking.ambient", 1, 0.5),
         sound(here, "ambient.cave", 1, 0.6),
@@ -845,14 +846,14 @@ def rules(g, kit):
     )
     F(
         "tourne",  # the end of the third turn is the end of the second: nobody sees the difference
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         f"execute as {also(alive, zone(-90, -125, -20, -16))} at @s run tp @s ~ ~ ~{PERIOD}",
         *gather(zone(-90, -90, -20, 30), zone(-90, 31, -20, 90)),
         call("passage"),
     )
     F(
         "recule",  # the same for who turns back
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         f"execute as {also(alive, 'tag=mj_km_dedans', zone(-90, -28, -20, 60))} at @s run tp @s ~ ~ ~-{PERIOD}",
     )
     F(
@@ -908,7 +909,7 @@ def rules(g, kit):
     )
     F(
         "passage_4",  # nobody on the ledge, but her
-        f"kill {statues}",
+        gone(statues),
         *[
             f"execute positioned {x} {y} {z} run summon mannequin ~ ~ ~ "
             + body(["mj_km_seule"], "fille", "poupee", 0.72, -90)
@@ -922,7 +923,7 @@ def rules(g, kit):
     )
     F(
         "passage_5",  # she is behind
-        "kill @e[type=mannequin,tag=mj_km_seule]",
+        gone("@e[type=mannequin,tag=mj_km_seule]"),
         at(also(alive, "sort=random", "limit=1"), "eclair"),
         sound(alive, "entity.creaking.activate", 1, 0.5, "^ ^ ^-7"),
     )
@@ -949,7 +950,7 @@ def rules(g, kit):
         put("e", 8),
         put("c", 0),
         put("passe", 0),
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         f"execute as {also(alive, zone(-90, -125, -40, -43))} at @s run tp @s ~ ~ ~{PERIOD}",
         f"execute as {also(alive, zone(-90, 3, -20, 90))} at @s run tp @s ~ ~ ~-{PERIOD}",
         opened(hedges["way"]),
@@ -1285,7 +1286,7 @@ def rules(g, kit):
         "eloigne",
         f"execute at {she} run particle smoke ~ ~1.3 ~ 0.4 1 0.4 0.01 50",
         f"execute at {she} run " + near("entity.creaking.death", 1, 0.6),
-        "kill @e[type=mannequin,tag=mj_km_elle]",
+        gone("@e[type=mannequin,tag=mj_km_elle]"),
         "tag @a remove mj_km_proie",
         put("h", 0),
         f"execute store result score {n('ht')} run random value 200..340",
@@ -1368,7 +1369,7 @@ def rules(g, kit):
         "recommence",  # the dolls on the altar stay there
         "tag @a remove mj_km_prise",
         put("verrou", 0),
-        "kill @e[type=mannequin,tag=mj_km_elle]",
+        gone("@e[type=mannequin,tag=mj_km_elle]"),
         put("h", 0),
         put("ht", 300),
         f"effect give {alive} blindness 2 0 true",
@@ -1385,7 +1386,7 @@ def rules(g, kit):
         "acte_10",
         put("e", 10),
         put("c", 0),
-        "kill @e[type=mannequin,tag=mj_km_elle]",
+        gone("@e[type=mannequin,tag=mj_km_elle]"),
         "tag @a remove mj_km_proie",
         put("h", 0),
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('libere')}",
@@ -1493,7 +1494,7 @@ def rules(g, kit):
         put("e", 12),
         put("c", 0),
         put("h", 0),
-        "kill @e[type=mannequin,tag=mj_km_elle]",
+        gone("@e[type=mannequin,tag=mj_km_elle]"),
         "tag @a remove mj_km_prise",
         "tag @a remove mj_km_proie",
         # one for all: those she kept come out of the trees
@@ -1533,7 +1534,7 @@ def rules(g, kit):
         put("e", 13),
         put("h", 0),
         f"execute as @e[type=marker,tag=mj_km_lum] at @s run {call('noir')}",
-        "kill @e[tag=mj_km_ent]",
+        gone("@e[tag=mj_km_ent]"),
         there("ferme"),
         f"tellraw {here} " + SNBT({"text": "Partie finie, retour au hub dans 8 secondes.", "color": GREY}),
         f"schedule function {NS}:{i}/sortie 160t",
@@ -1631,7 +1632,7 @@ def rules(g, kit):
     )
     F(
         "silhouette",
-        "kill @e[type=mannequin,tag=mj_km_fille]",
+        gone("@e[type=mannequin,tag=mj_km_fille]"),
         "summon mannequin ~ ~ ~ " + body(["mj_km_fille"], "fille", "poupee", 0.72),
         "scoreboard players set @e[type=mannequin,tag=mj_km_fille] mj_km_attend 34",
         f"execute as @e[type=mannequin,tag=mj_km_fille] at @s run {call('retourne')}",

@@ -60,6 +60,7 @@ import classement
 import disparus
 import duels
 import fenetres
+import efface
 import fantome
 import fondateur
 import groupes
@@ -142,7 +143,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 22  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 31  # raise it with every change: MineControl then offers to update older servers
+REVISION = 32  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -770,9 +771,7 @@ STEP = 1
 W(fn / "verif.mcfunction", "\n".join(V + [f"say VERIF {len(V)} blocs"]) + "\n")
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
-    # The console tells the death of whoever has a name
-    "execute as @e[type=mannequin,tag=mj_deco] run data remove entity @s CustomName",
-    "kill @e[tag=mj_deco]",
+    efface.gone("@e[tag=mj_deco]"),
     "kill @e[type=armor_stand]",
     "kill @e[type=item]",
     "clear @a lantern",
@@ -943,6 +942,8 @@ for z, k in ((-1, "iron"), (2, "golden")):
 deco += classement.signs(TXT, SC)
 for name, lines in classement.functions(NS).items():
     W(fn / f"classement/{name}.mcfunction", "\n".join(lines) + "\n")
+for name, lines in efface.files(NS).items():
+    W(fn / f"{name}.mcfunction", "\n".join(lines) + "\n")
 # secrets: a place to step in, counted once per player
 SECRETS = {
     "sanctuaire": (px + 2, F0 + 4 * PITCH + 1, pz, "Le petit sanctuaire"),

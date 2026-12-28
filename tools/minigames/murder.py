@@ -5,6 +5,7 @@ which look for a player along the way and put them out. Weapons are goat horns b
 counted at once and starts a pause the player sees, and an enchantment of ours tells the left clicks.
 """
 
+from efface import gone
 from hide import WHOLE
 from village import OPEN
 
@@ -91,7 +92,7 @@ def rules(g, kit):
     )
 
     # ------------------------------------------------------------------ start
-    clean = ["kill @e[tag=mj_mu_ent]"]
+    clean = [gone("@e[tag=mj_mu_ent]")]
     zero = [f"scoreboard players set {n(k)} 0" for k in ("t", "seul", "k")]
     F("pret", *zero, f"schedule clear {NS}:{i}/sortie", *clean)
     F("depart", *zero, *clean, *[f"tag {playing} remove mj_mu_{k}" for k in ROLES], at(playing, "vide"))
