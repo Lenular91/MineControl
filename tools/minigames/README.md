@@ -76,7 +76,7 @@ windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.m
 
 `profil.py` writes the profile of a player, the achievements and what they unlock. Their numbers are kept by the
 worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)). `parures.py` writes what only the
-founder can wear ([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
+founder can wear, with the wings of `ailes.py` ([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
 
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.

@@ -1519,6 +1519,8 @@ def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
         kind = re.search(r"type=(!?)(#?[\w:]+)", selector)
         if kind and not kind[1] and kind[2] not in ("mannequin", "item_display"):
             return False
+        if "tag=mj_pr_aile" in selector:  # the founder's wings: a drawing, nothing that falls
+            return False
         return bool(kind and kind[2] == "mannequin") or bool(
             tags & set(re.findall(r"tag=(\w+)", selector))
         )

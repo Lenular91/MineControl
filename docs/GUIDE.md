@@ -736,7 +736,7 @@ un objet que les autres n'ont pas : « Menu du fondateur », une étoile à ouvr
 Il a aussi trois récompenses à lui, dans **Ton profil**, puis **Récompenses**, à côté de la couronne :
 
 - **Shogun de Hanami**, un titre en lettres d'or qui brillent ;
-- **Ailes du phénix**, une traînée : des ailes d'or dans le dos et une fleur sous chaque pas ;
+- **Ailes du phénix**, une traînée : de grandes ailes de feu, qui battent quand vous courez ou volez ;
 - **Le couronnement**, un effet de victoire : une couronne géante descend du ciel entre deux dragons.
 
 Un clic les met, un autre les enlève. Les autres joueurs ne voient pas ces trois cases.

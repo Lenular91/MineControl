@@ -4,11 +4,15 @@ Worn with the scores of the profile (profil.py), under a number of their own, fa
 unlock. The score ``mj_titre`` of titres.py says who the founder is: it is checked when one of them is chosen, and
 every second after that. Choosing one again takes it off.
 
-Particles and sounds, and a crown made of ``block_display``: a root (``mj_pr_racine``) that follows the winner, and
-its pieces (``mj_pr_or``). It goes with the last tick of the effect, or within a second if its owner left.
+The wings are a model (ailes.py) that stands where its owner does. The coronation: particles and sounds, and a crown
+made of ``block_display``, a root (``mj_pr_racine``) that follows the winner, and its pieces (``mj_pr_or``). It goes
+with the last tick of the effect, or within a second if its owner left.
 """
 
 import math
+
+import ailes
+import monstres
 
 OWN = 99  # the number of each, in mj_honneur, mj_trainee and mj_effet
 TITLE, TRAIL, EFFECT = "Shogun de Hanami", "Ailes du phénix", "Le couronnement"
@@ -16,14 +20,19 @@ ICONS = ("golden_helmet", "feather", "gold_block")
 PLACES = ((5, 5), (5, 6), (5, 7))  # in the window of the rewards
 
 SHINE = 3  # ticks of a picture of the title
-BEAT, BEATS = 3, 16  # ticks of a picture of the wings, and how many
-STEP, STEPS = 2, 59  # the same for the coronation: less than the six seconds that end the shortest game
+STEP, STEPS = (
+    2,
+    59,
+)  # ticks of a step of the coronation, and how many: less than the six seconds that end the shortest game
 LENGTH = STEP * STEPS
 LANDS = 40  # the step when the crown stops
 
 ROOT = "@e[type=item_display,tag=mj_pr_racine]"
 PIECES = "@e[type=block_display,tag=mj_pr_or]"
 CLEAR = (f"kill {PIECES}", f"kill {ROOT}")
+WINGS = "@e[type=item_display,tag=mj_pr_aile,tag=mj_mo,limit=1]"
+FOLD = "kill @e[type=item_display,tag=mj_pr_aile]"
+FLIES = monstres.CREATURES["ailes"].asked["court"]
 
 mix = lambda a, b, t: tuple(p + (q - p) * t for p, q in zip(a, b, strict=True))
 IVORY, GOLD, AMBER, CHERRY = (1.0, 0.95, 0.72), (1.0, 0.76, 0.25), (1.0, 0.5, 0.14), (1.0, 0.42, 0.66)
@@ -48,57 +57,6 @@ def shine():
             letters.append({"text": c, "color": "#" + "".join(f"{round(255 * v):02x}" for v in col)})
         out.append(["", *letters])
     return out
-
-
-# ---------------------------------------------------------------------- the trail
-def wing(t):
-    """One wing, open to the left of its owner. t: 0 to 1, where the beat is.
-    -> (left, up, behind, colour, size)."""
-    beat = math.sin(math.tau * t)
-    fold, lift = math.radians(24 + 13 * beat), 0.16 * beat
-    out = []
-
-    def dot(u, v, col, size):  # u along the wing, v above the shoulder
-        out.append((u * math.cos(fold), 1.3 + v + lift * u, 0.24 + u * math.sin(fold), col, size))
-
-    arm = lambda s: (0.12 + 1.5 * s, 0.95 * math.sin(math.pi * 0.62 * s))  # up, then out
-    for k in range(9):
-        dot(*arm(k / 8), IVORY, 0.8)
-    for k in range(7):  # feathers, the longest at the end of the arm
-        s = 0.22 + 0.78 * k / 6
-        x, y = arm(s)
-        long, angle = 0.55 + 0.95 * s, math.radians(-96 + 62 * s**1.5)
-        for j in range(1, 5):
-            r = long * (j + 0.2) / 4.2
-            col = mix(GOLD, AMBER, j / 2) if j < 3 else mix(AMBER, CHERRY, (j - 2) / 2)
-            dot(x + r * math.cos(angle), y + r * math.sin(angle), col, 0.8 - 0.05 * j)
-    return out
-
-
-def wings(k):
-    """As the founder, turned like them but level."""
-    L = [
-        f"particle {dust(col, size)} ^{side * x:.2f} ^{y:.2f} ^{-z:.2f} 0 0 0 0 1"
-        for x, y, z, col, size in wing(k / BEATS)
-        for side in (1, -1)
-    ]
-    if k % 4 == 0:  # embers fall from them
-        side = 1 if k % 8 else -1
-        L.append(f"particle flame ^{side * 1.1:g} ^1.5 ^-0.7 0.25 0.3 0.25 0.005 1")
-    return L
-
-
-def lotus(k):
-    """A flower that opens under each step; k: its two shapes, one after the other."""
-    turn = math.pi / 8 * k
-    L = [f"particle {dust(IVORY, 0.9)} ~ ~0.06 ~ 0.05 0 0.05 0 2"]
-    for a in range(8):
-        x, z = math.cos(turn + math.tau * a / 8), math.sin(turn + math.tau * a / 8)
-        L += [
-            f"particle {dust(col, size)} ~{r * x:.2f} ~0.06 ~{r * z:.2f} 0 0 0 0 1"
-            for r, col, size in ((0.28, GOLD, 0.8), (0.5, CHERRY, 1.0))
-        ]
-    return [*L, "particle cherry_leaves ~ ~0.7 ~ 0.4 0.4 0.4 0 2"]
 
 
 # ---------------------------------------------------------------------- the crown
@@ -307,25 +265,24 @@ def write(F, call, say, SNBT, moving):
             for k in range(len(pictures))
         ],
     )
-    for k in range(BEATS):
-        F(f"aile_{k}", *wings(k))
-    for k in (0, 1):
-        F(f"lotus_{k}", *lotus(k))
+    state = lambda flag: (
+        f'predicate {{condition:"entity_properties",entity:"this",predicate:{{flags:{{{flag}:true}}}}}}'
+    )
     F(
-        "ailes",  # seen at rest too, unlike the other trails
-        *clock(BEAT, BEATS),
-        *[
-            f"execute if score #pr_h mj_n matches {at} if {moving} if predicate"
-            f' {{condition:"entity_properties",entity:"this",predicate:{{flags:{{is_on_ground:true}}}}}}'
-            f" run {call(f'lotus_{at // 6 % 2}')}"
-            for at in range(0, BEAT * BEATS, 6)
-        ],
-        *[
-            # at rest, one picture out of two is enough: each dot is a message to every player around
-            f"execute if score #pr_h mj_n matches {BEAT * k} {f'if {moving} ' if k % 2 else ''}rotated ~ 0"
-            f" run return run {call(f'aile_{k}')}"
-            for k in range(BEATS)
-        ],
+        "ailes",  # as the founder, in the lobby: a model without a body that stands where they do (ailes.py)
+        "scoreboard players set #pr_vol mj_n 2",
+        f"execute unless entity {WINGS} rotated ~ 0 run summon item_display ~ ~ ~ "
+        + monstres.creature("ailes", ailes.SIZE, ["mj_pr_aile"], more="view_range:2f,"),
+        f"execute unless {state('is_sneaking')} rotated ~ 0 as {WINGS} run tp @s ~ ~ ~ ~ ~",
+        f"execute if {state('is_sneaking')} rotated ~ 0 positioned ~ ~-0.2 ~ as {WINGS} run tp @s ~ ~ ~ ~ ~",
+        # they beat in the air, whatever the speed
+        "scoreboard players set #pr_a mj_n 0",
+        f"execute unless {state('is_on_ground')} run scoreboard players set #pr_a mj_n {FLIES}",
+        f"execute as {WINGS} run scoreboard players operation @s mj_mo_a = #pr_a mj_n",
+        *clock(2, 3),
+        f"execute if score #pr_h mj_n matches 0 if {moving} run particle"
+        " tinted_leaves{color:[1.0,0.72,0.2,1.0]} ~ ~1 ~ 0.6 0.5 0.6 0 1",
+        f"execute if score #pr_h mj_n matches 3 if {moving} run particle cherry_leaves ~ ~1 ~ 0.6 0.5 0.6 0 1",
     )
     for k in range(STEPS):
         F(f"sacre_{k}", *coronation(k))
@@ -346,6 +303,16 @@ def write(F, call, say, SNBT, moving):
                 f"execute unless entity @a[scores={{mj_effet={OWN},mj_pr_fete=1..}}] run {line}"
                 for line in CLEAR
             ],
+            # those that a stop of the server left in the world
+            "execute store result score #pr_a mj_n if entity @e[type=item_display,tag=mj_pr_aile,tag=mj_mo]",
+            f"execute if score #pr_a mj_n matches 2.. run {FOLD}",
+            f"execute if score #pr_vol mj_n matches ..0 run {FOLD}",
         ],
-        tick=[f"execute as @a[scores={{mj_honneur={OWN}}}] run {call('eclat')}"],
+        tick=[
+            f"execute as @a[scores={{mj_honneur={OWN}}}] run {call('eclat')}",
+            # after the trails: a wing that nobody holds any more
+            "execute if score #pr_vol mj_n matches 0.. run scoreboard players remove #pr_vol mj_n 1",
+            f"execute if score #pr_vol mj_n matches 0 run {FOLD}",
+        ],
+        load=["scoreboard players set #pr_vol mj_n 0"],
     )

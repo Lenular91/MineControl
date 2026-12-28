@@ -10,8 +10,9 @@ traînée et un effet de victoire que personne d'autre ne porte, bien plus beaux
 ## Décision
 
 - **Un titre, « Shogun de Hanami »** : des lettres d'or sous le pseudo, où passe une lumière.
-- **Une traînée, « Ailes du phénix »** : deux ailes d'or qui battent dans le dos, visibles même à l'arrêt, et une fleur qui s'ouvre
-  sous chaque pas. Au hub seulement, comme les autres traînées.
+- **Une traînée, « Ailes du phénix »** : de grandes ailes et une queue de feu, un modèle 3D de notre pack. Elles sont repliées au
+  repos, s'ouvrent en marchant, et battent en courant ou en l'air. Au hub seulement, comme les autres traînées. Une première version en
+  particules a été abandonnée : dans le vrai jeu, elles étaient ternes et trop petites.
 - **Un effet de victoire, « Le couronnement »** : une couronne d'or géante descend du ciel entre deux dragons, s'arrête au-dessus de
   la tête, puis le ciel s'illumine. Il dure moins de six secondes, le temps de la plus courte fin de partie.
 - **Au choix** : chacune se met d'un clic et s'enlève d'un autre. Le titre porté avant revient.
@@ -20,7 +21,9 @@ traînée et un effet de victoire que personne d'autre ne porte, bien plus beaux
 
 ## Conséquences
 
-- Elles ne changent rien au jeu : des particules, des sons, et une couronne seulement dessinée, retirée à la fin de l'effet ou en
-  une seconde si le joueur part.
+- Elles ne changent rien au jeu : des particules, des sons, et des modèles sans corps. La couronne part à la fin de l'effet, les ailes
+  dès que leur propriétaire quitte le hub.
 - Elles portent le numéro 99, loin de ceux des récompenses à venir.
-- À l'arrêt, les ailes envoient deux fois moins de particules : chacune est un message à tous les joueurs proches.
+- Minecraft ne permet pas d'attacher un objet à un joueur : les ailes le rejoignent à chaque instant. En courant, leur propriétaire
+  peut les voir flotter un peu derrière lui.
+- Le pack de textures atteint 1 998 Ko, pour 2 Mo promis : le prochain ajout devra alléger autre chose.
