@@ -10,11 +10,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 ### Added
 
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
-  trees and everybody has vanished but you. The first two chapters are playable: search the train, follow a path that
-  changes behind your back, bring the crying dolls to the altar while somebody counts, then run. For one to six
-  players, no mod needed. It has screams, sudden faces, and chat messages under a friend's name that the forest makes up
-  for one player only. Existing servers get it with « Mettre à jour » once stopped; players download a new texture
-  pack of less than 200 KB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
+  trees and everybody has vanished but you. The first two chapters are playable, 30 to 45 minutes long: search the
+  train and hide from its inspector, follow a path that changes behind your back, bring the crying dolls to the altar
+  while somebody counts, crawl through a burrow without a sound, then run. For one to six players, no mod needed. It has
+  its own sounds, many screams and sudden faces, and chat messages under a friend's name that the forest makes up for
+  one player only. Existing servers get it with « Mettre à jour » once stopped; players download a new texture
+  pack of less than 2 MB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
 - Discord: a server can write in one of your channels, through a webhook link you paste in its new « Discord » card.
   One message shows whether it is open, how many players are there and which games are on, edited in place without
   any notification. On a minigames server, the evening's ranking is posted once everybody has left for five minutes,
@@ -307,6 +308,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: in Hanako and Kamikakushi, one saw the characters fall and die each time they moved elsewhere. They now
+  go away without a trace. Existing servers get it with « Mettre à jour » once stopped.
 - Minigames: when an update redraws the lobby, no piece of the former trees and bushes stays behind any more.
 - Minigames lobby: operators could neither double jump nor fly without typing `/fly` each time. They now fly in the lobby
   as soon as they arrive or come back from a game, and never inside a game. Existing servers get it with « Mettre à

@@ -662,7 +662,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 22" in done[2]  # only then
+    assert "set #carte mj_n 23" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -1129,9 +1129,12 @@ def test_a_ranking_is_never_given_a_line_of_its_own() -> None:
 def test_characters_lose_their_name_before_they_go() -> None:
     """The console tells the death of whoever has one: 17 lines for nothing at each update."""
     pack = _data_pack()
-    for name, order in (("deco", "kill @e[tag=mj_deco]"), ("classement/part", "kill @s")):
-        lines = pack[f"function/{name}.mcfunction"].splitlines()
-        assert lines[lines.index(order) - 1].endswith(" CustomName")
+    away = "function minijeux:efface"
+    assert f"execute as @e[tag=mj_deco] at @s run {away}" in pack["function/deco.mcfunction"]
+    assert away in pack["function/classement/part.mcfunction"].splitlines()
+    lines = pack["function/efface.mcfunction"].splitlines()
+    unnamed = lines.index("data remove entity @s CustomName")
+    assert unnamed < next(k for k, line in enumerate(lines) if "efface_loin" in line)
 
 
 def test_the_other_arenas_get_their_evening_back() -> None:
@@ -1432,13 +1435,17 @@ def test_the_update_needs_a_stopped_server(
 
 
 def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
-    """« kill » plays the death of a living being for a second, where it stands: they are taken away first."""
+    """« kill » plays the death where a being stands: it is taken away first."""
     pack = {
         name.removeprefix("function/").removesuffix(".mcfunction"): text.splitlines()
         for name, text in _data_pack().items()
         if name.startswith("function/")
     }
-    bodies = [re.search(r"mannequin.*?Tags:\[([^\]]*)\]", line) for lines in pack.values() for line in lines]
+    bodies = [
+        re.search(r"mannequin.*?Tags:\[([^\]]*)\]", line)
+        for lines in pack.values()
+        for line in lines
+    ]
     tags = {tag.strip('"') for found in bodies if found for tag in found[1].split(",")}
     assert {"mj_km_fille", "mj_km_elle", "mj_hn_elle"} <= tags
 
@@ -1460,12 +1467,26 @@ def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
             if not who or not of_a_character(who[-1]):
                 continue
             called = re.search(r"run function minijeux:(\S+)", line)
-            if "run kill @s" in line or called and "kill @s" in pack.get(called[1], []):
-                if not (called and called[1] == "efface"):
-                    wrong.append((name, line[:120]))
+            kills = "run kill @s" in line or (called and "kill @s" in pack.get(called[1], []))
+            if kills and not (called and called[1] == "efface"):
+                wrong.append((name, line[:120]))
     assert not wrong
     gone = pack["efface"]
     assert gone[0] == "execute unless entity @s[type=mannequin] run return run kill @s"
     assert gone[-1] == "schedule function minijeux:efface_loin 2t append"  # not in the same tick
     assert "tp @s ~ ~-400 ~" in gone
     assert pack["efface_loin"] == ["kill @e[type=mannequin,tag=mj_parti]"]
+
+
+def test_every_number_one_divides_by_is_known() -> None:
+    """« #20 » is twenty only once it was set: without it, the command does nothing at all."""
+    pack = _data_pack()
+    used = {
+        n: name
+        for name, text in pack.items()
+        if name.endswith(".mcfunction")
+        for n in re.findall(r"[%*/]= #(\d+) mj_n", text)
+    }
+    known = {n for text in pack.values() for n in re.findall(r"players set #(\d+) mj_n \1\b", text)}
+    assert used
+    assert not {n: used[n] for n in used.keys() - known}

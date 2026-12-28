@@ -69,10 +69,12 @@ import metal
 import personnages
 import rush
 import salles
+import sons
 import structures
 import titres
 import tours
 import towers
+import visages
 from hide import SOUNDS
 from hide import mark as hide_mark
 from hide import own as hide_own
@@ -140,7 +142,7 @@ WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 22  # raise it when the drawn map changes
+MAP = 23  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
 REVISION = 32  # raise it with every change: MineControl then offers to update older servers
@@ -473,7 +475,7 @@ W(
 )
 W(pack / f"data/{NS}/dimension_type/arenes.json", J(ciel.dimension_type()))
 OVER = {g["id"]: SKY.get(g["game"], ciel.MAPS.get(g["id"])) for g in DRAWN}  # the sky of each map
-for name in sorted({*filter(None, OVER.values()), *(b[-1] for g in DRAWN for b in g.get("biomes", ()))}):
+for name in sorted({*filter(None, OVER.values()), *(b[4] for g in DRAWN for b in g.get("biomes", ()))}):
     W(pack / f"data/{NS}/worldgen/biome/{name}.json", J(ciel.BIOMES[name]))
 W(
     pack / f"data/{NS}/advancement/quitter.json",
@@ -716,7 +718,12 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
         f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} 255 {min(z + 63, w)} {NS}:{OVER[g['id']]}"
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
-    ] + [f"fillbiome {x1} 0 {z1} {x2} 255 {z2} {NS}:{name}" for x1, z1, x2, z2, name in g.get("biomes", ())]
+    ] + [
+        "fillbiome {} {} {} {} {} {} {}:{}".format(
+            x1, *(ys or (0, 255))[:1], z1, x2, *(ys or (0, 255))[1:], z2, NS, name
+        )
+        for x1, z1, x2, z2, name, *ys in g.get("biomes", ())
+    ]
     at = ROOMS_AT(g)
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
 FRAGILE = (
@@ -1591,7 +1598,7 @@ for g in RACES:
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
     *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
-    *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 100, 1000, 1200)),
+    *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 50, 100, 160, 1000, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
 ]
@@ -2208,13 +2215,14 @@ for g in ALL:
             (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *digits("#ff8a8a")))),
         ]
     if g in KAMI:
-        dolls, flight, forest = (f"execute {c} run " for c in kami_when(i))
+        dolls, flight, forest, below = (f"execute {c} run " for c in kami_when(i))
         many_ = pill("gens", *left("white", " voyageurs"))
         found = pill("sapin", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" poupées", GR))
         playing = [
             ("", row(pill("sapin", seg("Chapitre 1 : l'arrêt", "#b9c8e8")), many_)),
             (forest, row(pill("sapin", seg("Chapitre 2 : la forêt", "#b9c8e8")), many_)),
             (dolls, row(found, many_)),
+            (below, row(pill("sapin", seg("Sous la clairière", "#ff8a8a")), many_)),
             (flight, row(pill("torii", seg("Fuyez !", "#ff8a8a")), many_)),
         ]
     if g in DUELS:
@@ -3093,7 +3101,9 @@ h = hud.build(
     | banniere.files(NAME)
     | couronne.files()
     | fantome.files()
-    | disparus.files(),
+    | disparus.files()
+    | sons.files()
+    | visages.files(),
 )
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
