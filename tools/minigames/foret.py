@@ -48,6 +48,9 @@ FLIGHT = [(58, -32), (74, -40), (84, -56), (80, -74), (64, -86), (42, -92), (16,
 ALTAR = (26, -20)
 HOLLOW = (46, -42)  # the tree where the lost are kept
 ROPE = (60, -37, -27)  # the gate of the glade: x, z1, z2
+ROOTS = (-40, 4)  # the way back to the train, at the end of the story: curtains of roots across it
+TRUNKS = (-78, -54, -12, 34)  # and trunks to jump over
+AGAIN = ((-86, -104), (-34, -54), (10, -12))  # where one starts again, where it comes from
 LINE = 12  # west of it, in the flight, one is safe
 THROUGH = (*OPEN, "leaf_litter", "iron_chain", "dark_oak_door", "azalea_leaves", "firefly_bush")
 BUSH = "azalea_leaves[persistent=true]"  # what closes a way: nothing else is made of it
@@ -359,6 +362,10 @@ def track(B):
             B.pop((x, Y + 1, TZ + b), None)
         for b in (-2, 2):
             B[x, Y + 1, TZ + b] = "iron_chain[axis=x]"
+    for x0 in CARS:  # a step before each door: at the end one has to climb in again
+        x = OUT if x0 == CARS[0] else x0 + 1
+        for a in (-1, 0, 1):
+            B[x + a, Y + 1, TZ - 5] = "polished_blackstone_stairs[facing=south]"
 
 
 # ---------------------------------------------------------------------- the glade
@@ -653,6 +660,7 @@ def prove(g, B, dolls, trees):
     )
     x1, y1, z1, x2, y2, z2 = g["hedges"]["way"]
     g["blind"] = [(x1, y1, z1 + PERIOD * k, x2, y2, z2 + PERIOD * k) for k in (1, -1)]
+    flee(g, seen, opened)
     ground_ = [c for c in seen if c[1] == Y + 1 and level(c)]
     near = lambda x, z: min(ground_, key=lambda c: (math.dist((c[0], c[2]), (x, z)), c))
     lit = [
@@ -689,6 +697,38 @@ def prove(g, B, dolls, trees):
     g["lost"], g["comes"] = [move(c) for c in lost], [move(c) for c in comes]
     g["altar"], g["hollow"] = move((ALTAR[0], Y + 1, ALTAR[1])), move((HOLLOW[0], Y + 1, HOLLOW[1]))
     print(f"foret: {len(seen)} places to stand, {trees} trees, {len(B)} blocks")
+
+
+def flee(g, seen, opened):
+    """The way back to the train (chapitres.py): what bars it, and where one starts again."""
+    cx, on_way = g["x"], lambda z: (round(bend((SOUTH - z) % PERIOD)), Y + 1, z)
+
+    def across(z, high):
+        xs = [c[0] for c in seen if c[2] == z and abs(c[0] - CX) < 10]
+        return (min(xs) - 1, Y + 1, z, max(xs) + 1, Y + high, z)
+
+    within = lambda b: [
+        (x, y, z) for x in range(b[0], b[3] + 1) for y in range(b[1], b[4] + 1) for z in range(b[2], b[5] + 1)
+    ]
+    curtains, trunks = [across(z, 7) for z in ROOTS], [across(z, 1) for z in TRUNKS]
+    hedges = [g["hedges"]["way"], *g["blind"]]
+    closed = {(x - cx, y, z): "barrier" for b in hedges for x, y, z in within(b)}
+    assert not [c for b in curtains for c in within(b) if opened.get(c) == "mangrove_roots"], (
+        "roots of its own"
+    )
+    assert not [c for b in trunks for c in within(b) if "spruce_log" in opened.get(c, "")], "a log of its own"
+    logs = {c: "spruce_log[axis=x]" for b in trunks for c in within(b) if c not in opened}
+    start, train_ = on_way(AGAIN[0][0]), (OUT, FL + 1, TZ)
+    assert train_ in cells({**opened, **closed, **logs}, start, THROUGH), "the train is out of reach"
+    for b, (z, _) in zip(curtains, AGAIN[1:]):
+        shut = {c: "barrier" for c in within(b)}
+        assert on_way(z) not in cells({**opened, **closed, **shut}, start, THROUGH), "a curtain with a hole"
+    place = lambda z: (cx + on_way(z)[0] + 0.5, Y + 1, z + 0.5)
+    for z in sum(AGAIN, ()):
+        assert on_way(z) in seen, ("the way back", z)
+    span = lambda b: (cx + b[0], *b[1:3], cx + b[3], *b[4:])
+    g["retour"] = [(place(front), place(back)) for front, back in AGAIN]
+    g["rideaux_foret"], g["troncs"] = [span(b) for b in curtains], [span(b) for b in trunks]
 
 
 def shut_doors():

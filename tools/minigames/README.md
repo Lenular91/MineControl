@@ -21,7 +21,8 @@ corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou i
 or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its ghost in `fantome.py`: the
 build stops if a room, a locker or one of the ghost's ways is blocked
 ([ADR 0074](../../docs/adr/0074-hanako.md)). The train and the forest of Kamikakushi are in `foret.py`, its rules in
-`kamikakushi.py`, its puzzles in `enigmes.py` and its burrow in `terrier.py`. The creatures of both games are drawn in
+`kamikakushi.py`, its puzzles in `enigmes.py` and its burrow in `terrier.py`. Its last four chapters are drawn over the forest by
+`bourg.py`, with their rules in `chapitres.py` ([ADR 0081](../../docs/adr/0081-kamikakushi-la-suite.md)). The creatures of both games are drawn in
 `monstres.py` with the bones and the moves of `sculpture.py`
 ([ADR 0077](../../docs/adr/0077-creatures-et-enigmes.md)). Its sounds and its faces are made by
 `sons.py` and `visages.py` into the folders of the same names; the build only reads them, and stops if a place of the

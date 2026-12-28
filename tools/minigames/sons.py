@@ -12,7 +12,15 @@ from pathlib import Path
 
 HOME = Path(__file__).parent / "sons"
 RATE = 32000
-LOOPS = ("route", "foret", "terrier", "poursuite")  # long ones, read little by little by the game
+LOOPS = (
+    "route",
+    "foret",
+    "terrier",
+    "poursuite",
+    "bourg",
+    "clinique",
+    "arbre",
+)  # long ones, read little by little by the game
 
 
 def files():
@@ -350,6 +358,75 @@ def make():
         a = int((k * 1.6 + 1.2) * RATE)
         chase[a : a + len(n)] += n * 0.4
     out["poursuite"] = chase
+    # ------------------------------------------------------------------ the village, and after
+    s = 2.6  # an old telephone: two gongs and a hammer, then what is left of them
+    gongs = sum(
+        np.sin(2 * np.pi * f * T(s)) * w for f, w in ((1180, 1), (1487, 0.9), (2790, 0.5), (3560, 0.4))
+    )
+    hammer = 0.35 + 0.65 * np.abs(signal.sawtooth(2 * np.pi * 21 * T(s))) ** 2
+    held = np.where(T(s) < 0.95, 1.0, np.exp(-(T(s) - 0.95) * 5))
+    out["telephone"] = room(hard(gongs * np.where(T(s) < 0.95, hammer, 0.6) * held, 1.6), 0.9, 0.18, 5000)
+    knock = drum(210, 120, 0.16, 1.5) + 0.5 * np.pad(crack(900), (0, int(0.16 * RATE) - int(0.09 * RATE)))
+    out["frappe"] = room(lay(1.5, (0, knock, 0.8), (0.34, knock, 0.9), (0.66, knock, 1)), 0.7, 0.2, 2600)
+    # those who walk: a drum for each step of all of them, small bells, and a flute without breath
+    s = 6.0
+    step = lay(s, *[(1.5 * k, drum(95, 48, 0.7, 0.4, 0.004), 0.9) for k in range(4)], *[(1.5 * k + 0.75, drum(150, 90, 0.3, 0.8), 0.35) for k in range(4)])  # fmt: skip
+    small = lay(s, *[(0.3 * k + 0.02 * r.uniform(), unit(bell(2093 * r.choice((1, 1.059, 1.5)), 0.5)), 0.16 * r.uniform(0.4, 1)) for k in range(18)])  # fmt: skip
+    tune = np.repeat([392, 415.3, 392, 311.1, 293.7, 311.1], int(RATE))[: int(s * RATE)].astype(float)
+    flute = np.sin(phase(under(tune, 6, 1) * (1 + 0.008 * np.sin(2 * np.pi * 5 * T(s))))) + 0.35 * band(
+        white(s), 500, 1600
+    )
+    march = step[: int(s * RATE)] + small[: int(s * RATE)] + 0.16 * unit(flute) * (0.6 + 0.4 * slow(s, 1))
+    out["cortege"] = room(march, 1.6, 0.3, 3200)
+    # a village where everything still turns: a wind chime, insects, a wireless in some kitchen
+    s = 14.0
+    air = both(lambda: band(white(s + 2), 160, 600) * (1 + 0.8 * slow(s + 2, 0.3)))
+    night = unit(air) * 0.35
+    cricket = np.sin(2 * np.pi * 4300 * T(s + 2)) * (np.sin(2 * np.pi * 31 * T(s + 2)) > 0.2) * np.clip(slow(s + 2, 0.8) * 3, 0, 1)  # fmt: skip
+    night += pan(under(cricket, 6000) * 0.05, 0.6 * np.ones(len(cricket)))
+    for f, a in ((1568, 1.2), (1976, 1.7), (2349, 5.9), (1568, 6.3), (1760, 10.4), (2349, 10.7)):
+        n, k = pan(bell(f, 2.2) * 0.12, -0.5), int(a * RATE)
+        night[k : k + len(n)] += n
+    song = np.interp(np.arange(int(5 * RATE)) * 0.8, np.arange(len(out["boite"])), out["boite"])
+    k = int(7 * RATE)
+    night[k : k + len(song)] += pan(speaker(unit(song)) * np.hanning(len(song)) * 0.16, 0.8)
+    out["bourg"] = ring(night, s, 1.5)
+    # a lamp that hums, water that drips, and something on wheels far down a corridor
+    s = 12.0
+    hums = sum(np.sin(2 * np.pi * 100 * m * T(s + 2)) / m**1.4 for m in (1, 2, 3, 5, 8)) * (
+        1 + 0.25 * slow(s + 2, 3)
+    )
+    ward = unit(both(lambda: under(white(s + 2), 160, 2))) * 0.5 + 0.12 * unit(hums)[:, None]
+    for a in np.cumsum(r.uniform(0.9, 2.3, 8)):
+        d = 0.25
+        n = pan(
+            np.sin(phase(900 + 700 * np.exp(-T(d) * 40))) * np.exp(-T(d) * 26) * 0.3, r.uniform(-0.8, 0.8)
+        )
+        n, k = room(n, 0.9, 0.5), int(a * RATE)
+        ward[k : k + len(n)] += n[: len(ward) - k]
+    squeak = (
+        np.sin(phase(1900 + 260 * np.sin(2 * np.pi * 1.1 * T(4))))
+        * (0.5 + 0.5 * np.sin(2 * np.pi * 1.1 * T(4))) ** 6
+    )
+    k = int(6 * RATE)
+    ward[k : k + int(4 * RATE)] += pan(
+        squeak * np.hanning(int(4 * RATE)) * 0.05, np.linspace(-0.9, 0.9, int(4 * RATE))
+    )
+    out["clinique"] = ring(ward, s, 1.5)
+    # leaves, paper that turns in the wind, and a choir with its mouths closed
+    s = 14.0
+    leaves = unit(both(lambda: band(white(s + 2), 900, 4200) * (1 + slow(s + 2, 0.5)) ** 2)) * 0.28
+    choir = sum(np.sin(phase(np.full(int((s + 2) * RATE), f) * (1 + 0.004 * slow(s + 2, 4)))) * (1 + 0.7 * slow(s + 2, 0.25)) for f in (130.8, 155.6, 196, 207.7, 261.6))  # fmt: skip
+    crownwind = (
+        leaves
+        + 0.2 * unit(under(choir, 700))[:, None]
+        + 0.4 * unit(both(lambda: under(white(s + 2), 120, 2)))
+    )
+    for a in np.cumsum(r.uniform(0.5, 1.6, 12)):
+        n = pan(band(white(0.12), 1500, 5000) * np.hanning(int(0.12 * RATE)), r.uniform(-0.9, 0.9)) * 0.14
+        k = int(a * RATE)
+        crownwind[k : k + len(n)] += n[: len(crownwind) - k]
+    out["arbre"] = ring(crownwind, s, 1.5)
     low, high = (
         signal.butter(2, f, kind, fs=RATE, output="sos") for f, kind in ((22, "high"), (14000, "low"))
     )
@@ -376,16 +453,30 @@ LEVEL = {
     "boite": 0.6,
     "cri_loin": 0.6,
     "annonce": 0.6,
+    "bourg": 0.5,
+    "clinique": 0.5,
+    "arbre": 0.5,
+    "telephone": 0.6,
 }
 
 
-def write():
+SOFT = {
+    "bourg": 0.95,
+    "clinique": 0.95,
+    "arbre": 0.96,
+}  # what is behind everything else can be packed tighter
+
+
+def write(*wanted):
+    """All of them, or only those named on the command line: a file that is not written again does not change."""
     import numpy as np
     import soundfile
 
     HOME.mkdir(exist_ok=True)
     total = 0
     for name, x in make().items():
+        if wanted and name not in wanted:
+            continue
         x = x / np.max(np.abs(x))
         if name in PUSH:
             x = np.tanh(x * PUSH[name]) / np.tanh(PUSH[name])
@@ -396,7 +487,13 @@ def write():
             x[-n:] = x[-n:] * (tail[:, None] if x.ndim == 2 else tail)
         path = HOME / f"{name}.ogg"
         with soundfile.SoundFile(
-            path, "w", RATE, 1 if x.ndim == 1 else 2, format="OGG", subtype="VORBIS", compression_level=0.75
+            path,
+            "w",
+            RATE,
+            1 if x.ndim == 1 else 2,
+            format="OGG",
+            subtype="VORBIS",
+            compression_level=SOFT.get(name, 0.75),
         ) as f:
             for k in range(0, len(x), 4096):  # one long write is too much for the encoder
                 f.write(x[k : k + 4096])
@@ -407,4 +504,6 @@ def write():
 
 
 if __name__ == "__main__":
-    write()
+    import sys
+
+    write(*sys.argv[1:])

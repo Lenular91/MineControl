@@ -8,6 +8,7 @@ from pathlib import Path
 import duels
 from arenas import arena as build_arena
 from bassin import bassin as build_bassin
+from bourg import bourg as build_bourg
 from circuit import circuit as build_circuit
 from donjons import donjons as build_donjons
 from ecole import ecole as build_ecole
@@ -26,10 +27,11 @@ from ryokan import ryokan as build_ryokan
 from village import village as build_village
 
 build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
+build_kami = lambda g: build_foret(g) | build_bourg(g)  # the village is over the forest, higher than the fog
 DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup": build_hameau}
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
-DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_foret, "bateaux": build_circuit}
+DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_circuit}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

@@ -86,3 +86,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0078](0078-protection-hub-et-carte-fk.md) | Hub des mini-jeux et carte Fallen Kingdom protégés de tous, opérateurs compris | Implémentée sur la branche `feat/profil-et-protection` |
 | [0079](0079-profil-et-succes.md) | Profil du joueur, succès et récompenses visuelles dans les mini-jeux | Implémentée sur la branche `feat/profil-et-protection` |
 | [0080](0080-course-de-bateaux.md) | Course de bateaux sur glace, à travers un jardin japonais | Implémentée sur la branche `feat/profil-et-protection` |
+| [0081](0081-kamikakushi-la-suite.md) | Kamikakushi, chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite | Implémentée sur la branche `feat/profil-et-protection` |

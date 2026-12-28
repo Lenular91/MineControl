@@ -667,7 +667,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 24" in done[2]  # only then
+    assert "set #carte mj_n 25" in done[2]  # only then
 
 
 def _pool(name: str) -> str:

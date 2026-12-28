@@ -22,12 +22,17 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   them helps to win. The rounds already kept by MineControl are counted. See
   [ADR 0079](docs/adr/0079-profil-et-succes.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
-  trees and everybody has vanished but you. The first two chapters are playable: search the
+  trees and everybody has vanished but you. Search the
   train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
-  belong to while somebody counts, crawl through a burrow without a sound, then run. For one to six players, no mod needed. It has
+  belong to while somebody counts, crawl through a burrow without a sound, then run. For one to eight players, no mod needed. It has
   its own sounds, many screams and sudden faces, and chat messages under a friend's name that the forest makes up for
   one player only. Existing servers get it with « Mettre à jour » once stopped; players download a new texture
   pack of less than 2 MB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
+- Kamikakushi: four more chapters, up to two endings. A village where every table is laid and nobody is there, the house of
+  its doctor, which a group explores in two halves, a giant tree where the dark itself takes you, and the way back to
+  the train. Each has its own puzzles, creature and sounds. Existing servers get them with « Mettre à jour » once
+  stopped; players download a new texture pack of less than 2 MB. See
+  [ADR 0081](docs/adr/0081-kamikakushi-la-suite.md).
 - Discord: a server can write in one of your channels, through a webhook link you paste in its new « Discord » card.
   One message shows whether it is open, how many players are there and which games are on, edited in place without
   any notification. On a minigames server, the evening's ranking is posted once everybody has left for five minutes,
@@ -335,6 +340,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 - Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.
   Existing servers get it with « Mettre à jour » once stopped. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
+- Kamikakushi: in the glade, the one who counts stayed for ever when nobody moved. She now comes closer, then leaves.
 - Minigames: the start of a race no longer wipes the arrivals of another race being played (Jump, Dropper).
 - Minigames: in Hanako and Kamikakushi, one saw the characters fall and die each time they moved elsewhere. They now
   go away without a trace. Existing servers get it with « Mettre à jour » once stopped.

@@ -965,8 +965,8 @@ Le jeu contient des cris et des visages qui surgissent en plein écran : préven
 et ne le proposez pas aux plus jeunes.
 
 **Kamikakushi** (« caché par les dieux ») est une aventure d'horreur qui se vit comme une histoire, tous dans la même
-équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. Les deux premiers
-chapitres sont jouables, la suite viendra :
+équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. L'histoire
+a six chapitres et deux fins :
 
 - **L'arrêt** : fouillez les valises pour trouver trois billets, qui donnent le code de la cabine. Trouvez ensuite un fusible
   dans chacun des trois wagons et branchez-les dans le bon ordre pour rallumer les phares. Un contrôleur fait des rondes, toujours annoncées : cachez-vous accroupis entre deux
@@ -976,18 +976,28 @@ chapitres sont jouables, la suite viendra :
 - **Le terrier** : sous la clairière, suivez le fil rouge, coupez ses bobines, puis serrez les deux cœurs en même temps pour rouvrir la
   sortie. Ce qui rampe là n'a
   pas d'yeux mais entend tout : courir s'entend de loin, marcher de près, avancer accroupi ne s'entend pas.
+- **Le village** : les tables sont mises et il n'y a personne. Comparez les portraits et les bols, puis écoutez les téléphones.
+  Quand la cloche sonne, entrez dans une maison et éteignez votre lampe.
+- **La maison du médecin** : séparez-vous en deux groupes, un par aile. Ce qu'une aile montre s'explique dans l'autre. Ne
+  regardez pas la patiente.
+- **L'arbre** : rallumez les lanternes des disparus, du premier au dernier. Ici, le noir est dangereux : votre lampe s'épuise et se
+  recharge près d'une lanterne allumée.
+- **La fuite** : courez jusqu'au train. La fin dépend d'un choix fait juste avant.
 - **Les énigmes** changent de solution à chaque partie. Parlez-vous : certains indices ne sont donnés qu'à un seul joueur, et
   la réponse est souvent loin de la question. Si vous restez bloqués, la forêt murmure un indice au bout de deux minutes,
   puis un meilleur, puis la réponse.
 - **Le souffle** : on court cinq secondes, puis il faut le reprendre. La barre d'expérience montre ce qu'il en reste. Poursuivi,
   vous courez sans limite.
 - **Pour avancer**, lisez ce que vous trouvez : le carnet du conducteur et la gravure de l'autel expliquent les
-  règles de la forêt. Quatre indices racontent ce qui s'est passé.
-- **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use pas, mais elle n'est pas toujours votre amie.
+  règles de la forêt. Sept indices racontent ce qui s'est passé, et les
+  derniers servent à la fin.
+- **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use que sous l'arbre, mais elle n'est pas toujours votre amie.
 - **Attrapé** dans la forêt, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière, ou dans une niche au sud
-  du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
+  du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises. C'est pareil au
+  village et sous l'arbre. Chez le médecin et pendant la fuite, vous repartez simplement un peu plus loin.
 
-Comptez au moins 13 minutes pour ces deux chapitres quand on connaît toutes les réponses, et bien plus la première fois.
+Comptez au moins 20 minutes pour toute l'histoire quand on connaît toutes les réponses, et bien plus la première fois. Un
+ami peut vous rejoindre en cours de route.
 Le jeu est pensé pour 1 à 6 joueurs et en accepte 8, comme Hanako. Mettez un casque et la luminosité au plus
 bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certains bruits, certaines silhouettes et même
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
@@ -1030,7 +1040,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle atteint le village. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle arrive au bout de l'histoire. À Build Battle, les moyennes des notes font le podium. Aux jeux de
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.

@@ -148,10 +148,10 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 24  # raise it when the drawn map changes
+MAP = 25  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 36  # raise it with every change: MineControl then offers to update older servers
+REVISION = 37  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -2291,7 +2291,7 @@ for g in ALL:
             (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *digits("#ff8a8a")))),
         ]
     if g in KAMI:
-        dolls, flight, forest, below = (f"execute {c} run " for c in kami_when(i))
+        dolls, flight, forest, below, *later = (f"execute {c} run " for c in kami_when(i))
         many_ = pill("gens", *left("white", " voyageurs"))
         found = pill("sapin", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" poupées", GR))
         playing = [
@@ -2300,6 +2300,14 @@ for g in ALL:
             (dolls, row(found, many_)),
             (below, row(pill("sapin", seg("Sous la clairière", "#ff8a8a")), many_)),
             (flight, row(pill("torii", seg("Fuyez !", "#ff8a8a")), many_)),
+            *[
+                (when_, row(pill("sapin", seg(f"Chapitre {c} : {name}", "#b9c8e8")), many_))
+                for when_, c, name in zip(
+                    later,
+                    (3, 4, 5, 6, 6),
+                    ("le village", "le médecin", "l'arbre", "la fuite", "le dernier train"),
+                )
+            ],
         ]
     if g in DUELS:
         playing = [
