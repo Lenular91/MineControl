@@ -101,7 +101,7 @@ def functions(ns):
             f'$data modify {st} t.p append value {{text:"\\n$(points)",color:"#d9c9e2"}}',
         ],
         "blanc": [f'data modify {st} t.{column} append value {{text:"\\n"}}' for column in "np"],
-        "part": ["data remove entity @s CustomName", "kill @s"],  # a named one would be told in the console
+        "part": ["function minijeux:efface"],
     }
     for b in BOARDS:
         name = b["id"]

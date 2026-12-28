@@ -201,6 +201,7 @@ SCHOOL = HAUNTED | {
     FALLING: air("white_ash", 0.004),
 }
 # Kamikakushi: the same black, colder. On the way of the flight, something red behind the trees.
+OURS = lambda name: {"sound_id": f"minijeux:kami.{name}"}  # a sound of the players' pack (sons.py)
 FOREST = SCHOOL | {
     "visual/fog_color": "#05070b",
     "visual/fog_start_distance": 2.0,
@@ -209,7 +210,7 @@ FOREST = SCHOOL | {
     "visual/sky_light_color": "#8296c8",
     "visual/sky_light_factor": 0.13,
     "audio/ambient_sounds": {
-        "loop": "minecraft:ambient.warped_forest.loop",
+        "loop": OURS("foret"),
         "additions": {"sound": "minecraft:entity.creaking.ambient", "tick_chance": 0.0015},
     },
     FALLING: air("pale_oak_leaves", 0.003),
@@ -225,6 +226,18 @@ FLEEING = FOREST | {
     "visual/sky_light_color": "#c88282",
     "audio/ambient_sounds": {"loop": "minecraft:ambient.crimson_forest.loop"},
     FALLING: air("ash", 0.02),
+}
+RIDING = CARRIAGE | {"audio/ambient_sounds": {"loop": OURS("route")}}
+BURROW = FOREST | {  # under the glade: a few steps of earth, and a heart in the walls
+    "visual/fog_color": "#070302",
+    "visual/fog_start_distance": 1.0,
+    "visual/fog_end_distance": 14.0,
+    "visual/sky_light_factor": 0.02,
+    "audio/ambient_sounds": {
+        "loop": OURS("terrier"),
+        "additions": {"sound": OURS("rampe"), "tick_chance": 0.0008},
+    },
+    FALLING: air("white_ash", 0.002),
 }
 MAPS = {  # over the maps that are not those of a duel, by arena
     "dropper_m2": "abysses",
@@ -249,6 +262,8 @@ BIOMES = {
     "kami_foret": biome(FOREST, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
     "kami_train": biome(CARRIAGE, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
     "kami_fuite": biome(FLEEING, "#4a3a36", "#544640", "#201010", dry="#5a3a30"),
+    "kami_route": biome(RIDING, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
+    "kami_terrier": biome(BURROW, "#4a3a36", "#544640", "#201010", dry="#5a3a30"),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),

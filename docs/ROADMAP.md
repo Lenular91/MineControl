@@ -454,6 +454,8 @@
   - [x] Chapitre 2, la forêt : le chemin qui se répète, les feux bleus, la clairière et la fuite
   - [x] Frayeurs propres à chaque joueur, faux messages compris
   - [x] Histoire jouée du début à la fin par des robots, seul et à trois ; charge mesurée à huit
+  - [x] Après un premier essai : contrôleur et fusibles dans le train, terrier sous la clairière, sons et visages faits
+        maison, frayeurs bien plus fréquentes (branche `feat/kamikakushi-plus`)
   - [ ] Valider l'ambiance et la difficulté avec de vrais joueurs
   - [ ] Chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite finale
 - [ ] Plus tard : Forge avant 1.13

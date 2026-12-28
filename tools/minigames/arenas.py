@@ -624,10 +624,10 @@ GAMES = [
         rules=[
             "Une histoire d'horreur, tous ensemble. Le dernier train s'arrête en pleine forêt, et il n'y a plus personne.",
             "Fouille, lis, écoute, et suis le chemin. Parfois, il vaut mieux éteindre sa lampe.",
-            "Quand elle compte, elle a le dos tourné. Quand elle se retourne, ne bouge plus.",
+            "Ce qui te cherche ne voit pas toujours, mais entend parfois. Lis ce qui est écrit, et cache-toi.",
             "Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
             "La forêt sait imiter vos amis : un message sous leur nom peut être faux.",
-            "De 1 à 6 joueurs de préférence, 15 à 30 minutes. Âmes sensibles, passez votre chemin.",
+            "De 1 à 6 joueurs de préférence, 30 à 45 minutes. Beaucoup de cris et de visages : baisse le son.",
         ],
     ),
 ]

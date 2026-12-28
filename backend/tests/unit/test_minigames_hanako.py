@@ -232,7 +232,7 @@ def test_the_places_go_to_those_who_got_out() -> None:
 def test_an_empty_school_is_put_away() -> None:
     """Everybody left in the middle of a game: the ghost and her dolls go too."""
     assert "function minijeux:hanako/pret" in _data_pack()["function/phase/hanako_0.mcfunction"]
-    assert "kill @e[tag=mj_hn_ent]" in _function("pret")
+    assert "execute as @e[tag=mj_hn_ent] at @s run function minijeux:efface" in _function("pret")
 
 
 def test_the_school_is_dark_whatever_the_screen() -> None:

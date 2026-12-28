@@ -625,8 +625,8 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 200 Ko) pour l'affichage et les menus. Il est
-nécessaire pour jouer.
+petit pack de textures (moins de 2 Mo, sons compris) pour l'affichage et les menus.
+Il est nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
 remplacer par un monde qui ne les contient pas.
@@ -935,19 +935,23 @@ et ne le proposez pas aux plus jeunes.
 équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. Les deux premiers
 chapitres sont jouables, la suite viendra :
 
-- **L'arrêt** : fouillez les valises pour trouver la clé de la cabine, puis rallumez les phares.
+- **L'arrêt** : fouillez les valises pour trouver la clé de la cabine, puis un fusible dans chacun des trois wagons pour
+  rallumer les phares. Un contrôleur fait des rondes, toujours annoncées : cachez-vous accroupis entre deux
+  banquettes, lampe éteinte, et ne bougez plus.
 - **La forêt** : suivez le chemin. Il change dans votre dos. Au bout, rapportez une par une à l'autel les poupées qui
-  pleurent, de 3 à 6 selon le nombre de joueurs, puis courez.
+  pleurent, de 4 à 8 selon le nombre de joueurs.
+- **Le terrier** : sous la clairière, suivez le fil rouge et coupez ses bobines pour rouvrir la sortie. Ce qui rampe là n'a
+  pas d'yeux mais entend tout : courir s'entend de loin, marcher de près, avancer accroupi ne s'entend pas.
 - **Pour avancer**, lisez ce que vous trouvez : le carnet du conducteur et la gravure de l'autel expliquent les
   règles de la forêt. Quatre indices racontent ce qui s'est passé.
 - **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use pas, mais elle n'est pas toujours votre amie.
-- **Attrapé**, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière. Un ami vous libère en restant
-  devant ses racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
+- **Attrapé** dans la forêt, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière, ou dans une niche au sud
+  du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
 
-Ces deux chapitres durent 15 à 30 minutes. Le jeu est pensé pour 1 à 6 joueurs, avec un casque et la luminosité au plus
+Ces deux chapitres durent 30 à 45 minutes. Le jeu est pensé pour 1 à 6 joueurs, avec un casque et la luminosité au plus
 bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certains bruits, certaines silhouettes et même
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
-des cris et des visages en plein écran.
+des cris et des visages en plein écran, et il en contient bien plus : baissez le son avant de lancer la partie.
 
 ### Création : Build Battle
 

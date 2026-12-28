@@ -665,7 +665,41 @@ def letter():
     ]
 
 
+def cap():
+    """The cap of a railway man: a hard peak, a badge."""
+    return [
+        ((0.6, 13, 0.6), (15.4, 16.4, 15.4), "nuit"),
+        ((0.4, 12.4, 0.4), (15.6, 13.4, 15.6), "noir"),
+        ((1.4, 12, -2.6), (14.6, 12.8, 1), "noir"),
+        ((6.6, 13.6, 0.1), (9.4, 16, 0.7), "or"),
+    ]
+
+
+def fuse():
+    return [
+        ((6, 2, 6), (10, 5, 10), "cuivre"),
+        ((6.6, 5, 6.6), (9.4, 11, 9.4), "verre"),
+        ((7.6, 5, 7.6), (8.4, 11, 8.4), "ruban"),
+        ((6, 11, 6), (10, 14, 10), "cuivre"),
+    ]
+
+
+def spool():
+    """Red thread around old wood."""
+    return [
+        ((3, 1, 3), (13, 2.6, 13), "bois"),
+        ((4.4, 2.6, 4.4), (11.6, 12, 11.6), "ruban"),
+        ((4.2, 4.6, 4.2), (11.8, 5.4, 11.8), "encre"),
+        ((4.2, 8.6, 4.2), (11.8, 9.4, 11.8), "encre"),
+        ((3, 12, 3), (13, 13.6, 13), "bois"),
+        ((7.4, 13.6, 7.4), (8.6, 40, 8.6), "ruban"),
+    ]
+
+
 HATS = {
+    "casquette": cap(),
+    "fusible": fuse(),
+    "bobine": spool(),
     "longs": long_hair(),
     "valise": suitcase(),
     "kokeshi": named_doll(),

@@ -382,7 +382,13 @@ def build(out, more):
     for path, content in models.items():
         F[f"assets/minijeux/{path}.json"] = json.dumps(content).encode()
     for path, content in more.items():
-        F[path] = json.dumps(content).encode() if isinstance(content, dict) else png(content)
+        F[path] = (
+            content
+            if isinstance(content, bytes)
+            else json.dumps(content).encode()
+            if isinstance(content, dict)
+            else png(content)
+        )
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k in sorted(F):
             z.writestr(zipfile.ZipInfo(k, (2026, 1, 1, 0, 0, 0)), F[k], zipfile.ZIP_DEFLATED, 9)

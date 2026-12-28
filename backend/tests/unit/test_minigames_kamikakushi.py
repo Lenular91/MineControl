@@ -33,7 +33,7 @@ def test_the_story_goes_from_one_scene_to_the_next() -> None:
     """Each scene is entered from the one before, and the last one ends the game."""
     functions = _all()
     scenes = sorted(int(k[6:]) for k in functions if k.startswith("scene_"))
-    assert scenes == list(range(1, 13))
+    assert scenes == list(range(1, 14))
     begun = {k: set[int]() for k in scenes}
     for k in scenes:
         todo, seen = [f"scene_{k}"], set[str]()
@@ -46,10 +46,11 @@ def test_the_story_goes_from_one_scene_to_the_next() -> None:
             todo += re.findall(rf"function minijeux:{GAME}/(\w+)", functions[name])
     touched = {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["pupitre"])}
     assert 4 in touched  # the desk of the driver starts the fourth
+    assert "matches ..2 run return" in functions["pupitre"]  # with its three fuses only
     assert 3 in {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["valise_5"])}
-    for k in (1, 4, 5, 6, 7, 8, 9, 10, 11):
+    for k in (1, 4, 5, 6, 7, 8, 9, 10, 11, 12):
         assert k + 1 in begun[k], k
-    assert f"function minijeux:{GAME}/fin" in functions["scene_12"]
+    assert f"function minijeux:{GAME}/fin" in functions["scene_13"]
 
 
 def test_nobody_feels_the_seams() -> None:
@@ -157,7 +158,7 @@ def test_the_places_go_to_those_who_reach_the_village() -> None:
 
 def test_an_empty_forest_is_put_away() -> None:
     assert f"function minijeux:{GAME}/pret" in _data_pack()[f"function/phase/{GAME}_0.mcfunction"]
-    assert "kill @e[tag=mj_km_ent]" in _function("pret")
+    assert "execute as @e[tag=mj_km_ent] at @s run function minijeux:efface" in _function("pret")
 
 
 def test_who_comes_back_finds_the_others() -> None:
@@ -174,7 +175,9 @@ def test_a_false_message_is_only_shown_to_one_player() -> None:
     assert all("tellraw @s " in line for line in lines)
 
 
-@pytest.mark.parametrize("sky", ["kami_train", "kami_foret", "kami_fuite"])
+@pytest.mark.parametrize(
+    "sky", ["kami_train", "kami_route", "kami_foret", "kami_terrier", "kami_fuite"]
+)
 def test_the_night_is_dark_whatever_the_screen(sky: str) -> None:
     held = json.loads(_data_pack()[f"worldgen/biome/{sky}.json"])["attributes"]
     assert held["minecraft:visual/fog_end_distance"] <= 28
@@ -195,6 +198,110 @@ def test_what_the_game_shows_is_in_the_pack() -> None:
             assert path.format(name) in files, name
             found += 1
     assert found > 10
+
+
+def test_every_sound_of_ours_is_in_the_pack() -> None:
+    """A sound that is missing is only silence: nobody would say so."""
+    with zipfile.ZipFile(BytesIO(_players_pack())) as archive:
+        files = set(archive.namelist())
+        index = json.loads(archive.read("assets/minijeux/sounds.json"))
+        for sound in index.values():
+            for part in sound["sounds"]:
+                path = f"assets/minijeux/sounds/{part['name'].removeprefix('minijeux:')}.ogg"
+                assert archive.read(path)[:4] == b"OggS", path
+    pack = _data_pack()
+    heard = set(re.findall(r"minijeux:(kami\.\w+)", "".join(_all().values())))
+    for name, text in pack.items():
+        if name.startswith("worldgen/biome/kami_"):
+            heard |= set(re.findall(r"minijeux:(kami\.\w+)", text))
+    assert len(heard) > 20
+    assert heard <= set(index), heard - set(index)
+    assert files
+
+
+def test_a_face_moves_and_always_leaves() -> None:
+    """Each fright shows its pictures one after the other, then nothing is left before the eyes."""
+    functions = _all()
+    faces = [name[5:] for name in functions if name.startswith("face_")]
+    assert len(faces) >= 7
+    for name in faces:
+        length = int(re.findall(r"mj_km_flash (\d+)", functions[f"face_{name}"])[0])
+        at = [int(t) for t in re.findall(r"_image matches (\d+) run", functions[f"image_{name}"])]
+        assert at == sorted(at), name
+        assert all(0 < t < length for t in at), name
+        assert f"image_{name}" in functions["flash"], name
+    assert re.search(r"_flash matches \.\.0 run clear @s", functions["flash"])
+    assert "clear @s" in functions["choc"]
+
+
+def test_the_frights_come_often_and_never_during_a_hunt() -> None:
+    fright = _function("peur")
+    low, high = map(int, re.findall(r"random value (\d+)\.\.(\d+)", fright)[0])
+    assert low >= 30, "too often is no longer frightening"
+    assert high <= 120, "not often enough"
+    first = fright.index("random value 1..")
+    assert "mj_km_chasseur" in fright[:first]
+    kinds = set(re.findall(r"matches \d+ run return run function \S+/(\w+)", fright))
+    assert len(kinds) >= 7
+    for name in kinds:  # one at a time
+        assert "mj_km_choc matches 0 run return 0" in _function(name), name
+
+
+def test_the_three_fuses_are_one_in_each_car() -> None:
+    opened = _function("ouvre_cabine")
+    assert opened.count("store result score #alea") == 3
+    seats = re.findall(r"positioned (\S+) (\S+) (\S+) run summon interaction", opened)
+    assert len(seats) == len(set(seats)) == 9
+
+
+def test_the_inspector_only_misses_who_hides() -> None:
+    """Crouching, without a light, out of the aisle: the three of them."""
+    look = _function("ronde_voit").splitlines()
+    seen = [line for line in look if line.endswith("run scoreboard players set #vue mj_n 1")]
+    assert any("mj_km_lampe matches 1" in line for line in seen)
+    assert any("unless predicate minijeux:km_accroupi" in line for line in seen)
+    assert any("dz=0.8" in line for line in seen)
+    assert f"function minijeux:{GAME}/renvoie" in _function("choc")  # nobody is out for that
+    assert "mj_km_prise" not in _function("renvoie")
+
+
+def test_what_crawls_only_hears() -> None:
+    noise = _function("bruit").splitlines()
+    quiet = next(k for k, line in enumerate(noise) if "km_accroupi run return 0" in line)
+    assert all("entendu" not in line for line in noise[:quiet])
+    assert "lampe" not in _function("bruit") + _function("rampe") + _function("rampe_voit")
+    run, walk = (int(n) for n in re.findall(r"distance=\.\.(\d+)", _function("bruit")))
+    assert run > walk
+
+
+def test_the_burrow_is_read_from_any_room_to_any_other() -> None:
+    table = re.search(r"suite set value \{([^}]+)\}", _function("acte_11"))
+    assert table
+    after = {k: int(v) for k, v in (pair.split(":") for pair in table[1].split(","))}
+    assert len(after) == 256
+    for start in range(16):
+        for goal in range(16):
+            here, steps = start, 0
+            while here != goal:
+                here, steps = after[f"z{here}_{goal}"], steps + 1
+                assert steps < 16, (start, goal)
+
+
+def test_the_spools_and_the_dolls_grow_with_the_players() -> None:
+    needed = [int(v) for v in re.findall(r"_bobines mj_n (\d+)", _function("acte_11"))]
+    assert needed == sorted(needed)
+    assert max(needed) < _function("acte_11").count("mj_km_place")
+    dolls = [int(v) for v in re.findall(r"_but mj_n (\d+)", _function("tirage"))]
+    assert dolls == sorted(dolls)
+    given = _function("rend")
+    assert all(f"_pose mj_n matches {k} positioned" in given for k in range(1, max(dolls) + 1))
+
+
+def test_the_music_of_a_chase_stops_with_it() -> None:
+    for name in ("rampe_perd", "rampe_part"):
+        assert "minijeux:kami.poursuite" in _function(name), name
+        assert "stopsound" in _function(name), name
+    assert re.search(r"stopsound \S+ master$", _function("scene_13"), re.M)
 
 
 def test_one_player_is_enough() -> None:

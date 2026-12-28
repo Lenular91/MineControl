@@ -662,7 +662,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 22" in done[2]  # only then
+    assert "set #carte mj_n 23" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -1129,9 +1129,12 @@ def test_a_ranking_is_never_given_a_line_of_its_own() -> None:
 def test_characters_lose_their_name_before_they_go() -> None:
     """The console tells the death of whoever has one: 17 lines for nothing at each update."""
     pack = _data_pack()
-    for name, order in (("deco", "kill @e[tag=mj_deco]"), ("classement/part", "kill @s")):
-        lines = pack[f"function/{name}.mcfunction"].splitlines()
-        assert lines[lines.index(order) - 1].endswith(" CustomName")
+    away = "function minijeux:efface"
+    assert f"execute as @e[tag=mj_deco] at @s run {away}" in pack["function/deco.mcfunction"]
+    assert away in pack["function/classement/part.mcfunction"].splitlines()
+    lines = pack["function/efface.mcfunction"].splitlines()
+    unnamed = lines.index("data remove entity @s CustomName")
+    assert unnamed < next(k for k, line in enumerate(lines) if "efface_loin" in line)
 
 
 def test_the_other_arenas_get_their_evening_back() -> None:
@@ -1429,3 +1432,61 @@ def test_the_update_needs_a_stopped_server(
         app.dependency_overrides.clear()
     assert (response.status_code, response.json()["error"]["code"]) == (409, "server_running")
     assert (folder / DATAPACK / "old.txt").exists()
+
+
+def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
+    """« kill » plays the death where a being stands: it is taken away first."""
+    pack = {
+        name.removeprefix("function/").removesuffix(".mcfunction"): text.splitlines()
+        for name, text in _data_pack().items()
+        if name.startswith("function/")
+    }
+    bodies = [
+        re.search(r"mannequin.*?Tags:\[([^\]]*)\]", line)
+        for lines in pack.values()
+        for line in lines
+    ]
+    tags = {tag.strip('"') for found in bodies if found for tag in found[1].split(",")}
+    assert {"mj_km_fille", "mj_km_elle", "mj_hn_elle"} <= tags
+
+    def of_a_character(selector: str) -> bool:
+        kind = re.search(r"type=(!?)(#?[\w:]+)", selector)
+        if kind and not kind[1] and kind[2] != "mannequin":
+            return False
+        return bool(kind and kind[2] == "mannequin") or bool(
+            tags & set(re.findall(r"tag=(\w+)", selector))
+        )
+
+    wrong = []
+    for name, lines in pack.items():
+        for line in lines:
+            for killed in re.findall(r"\bkill (@e\[[^\]]*\])", line):
+                if of_a_character(killed) and "mj_parti" not in killed:
+                    wrong.append((name, line[:120]))
+            who = re.findall(r"\bas (@\w(?:\[[^\]]*\])?)", line)
+            if not who or not of_a_character(who[-1]):
+                continue
+            called = re.search(r"run function minijeux:(\S+)", line)
+            kills = "run kill @s" in line or (called and "kill @s" in pack.get(called[1], []))
+            if kills and not (called and called[1] == "efface"):
+                wrong.append((name, line[:120]))
+    assert not wrong
+    gone = pack["efface"]
+    assert gone[0] == "execute unless entity @s[type=mannequin] run return run kill @s"
+    assert gone[-1] == "schedule function minijeux:efface_loin 2t append"  # not in the same tick
+    assert "tp @s ~ ~-400 ~" in gone
+    assert pack["efface_loin"] == ["kill @e[type=mannequin,tag=mj_parti]"]
+
+
+def test_every_number_one_divides_by_is_known() -> None:
+    """« #20 » is twenty only once it was set: without it, the command does nothing at all."""
+    pack = _data_pack()
+    used = {
+        n: name
+        for name, text in pack.items()
+        if name.endswith(".mcfunction")
+        for n in re.findall(r"[%*/]= #(\d+) mj_n", text)
+    }
+    known = {n for text in pack.values() for n in re.findall(r"players set #(\d+) mj_n \1\b", text)}
+    assert used
+    assert not {n: used[n] for n in used.keys() - known}

@@ -21,6 +21,7 @@ from maudit import OLD, repaint
 from pagoda import Draw
 from parcours import BLACK
 from ryokan import spread
+from terrier import terrier
 from village import OPEN, WAIT, Y, cells, house, spin
 
 RIDE = 48  # from the train that stopped up to the one that rides
@@ -562,6 +563,9 @@ def foret(g):
     repaint(T, BLACK)
     B.update(T)
     prove(g, B, dict(first=dolls, loop=around, glade=here, flight=last), n)
+    x1, z1, x2, z2 = terrier(g, B)
+    g["burrow"] = (x1, z1, x2, z2)
+    g["biomes"] += [(x1, z1, x2, z2, "kami_terrier", 48, 71)]
     return {(x + g["x"], y, z): b for (x, y, z), b in B.items()}
 
 
@@ -598,7 +602,9 @@ def prove(g, B, dolls, trees):
     comes = spread(sorted(clear), 18, max(clear, key=lambda c: (c[0], c)))
     seats = [(x, b) for x0 in CARS for x in range(x0, x0 + LONG) for b in (-3, -2, 2, 3)]
     sofa = lambda x, b, y=0: B[x, FL + 1 + y, TZ + b].startswith("crimson_stairs")
-    assert all(sofa(x, b) for x, b, *_ in (*BAGS, *PEOPLE)), "a bag or a traveller without a seat"
+    assert all(sofa(x, b) for x, b, *_ in (*BAGS, *PEOPLE, *sum(FUSES, ()))), (
+        "a bag or a traveller without a seat"
+    )
     # ---------------------------------------------------------------- proofs
     assert len(seats) and len(lost) == len(set(lost)) == 14 and len(comes) == len(set(comes)) == 18
     for x, b in BAGS:
@@ -663,6 +669,7 @@ def prove(g, B, dolls, trees):
     # the air of the train, and of the last way
     g["biomes"] = [(cx - 40, 91, cx + 104, 112, "kami_train"), (cx + 64, -112, cx + 104, -20, "kami_fuite")]
     g["biomes"] += [(cx - 26, -112, cx + 63, -62, "kami_fuite")]
+    g["biomes"] += [(cx - 40, 91, cx + 104, 112, "kami_route", FL + RIDE - 10, 255)]
     # ---------------------------------------------------------------- for the rules
     g["starts"] = [
         (*move(c[:1] + (c[1] + RIDE,) + c[2:]), 90) for c in spread(sorted(ride), 20, (40, FL + 1, TZ))
@@ -670,6 +677,7 @@ def prove(g, B, dolls, trees):
     g["wait"], g["look"] = move(WAIT), (180, 20)
     g["bags"] = [(cx + x + 0.5, FL + 1.5, TZ + b + 0.5) for x, b in BAGS]
     g["people"] = [(cx + x + 0.5, FL + 1.5, TZ + b + 0.5, -90 if x % 4 == 1 else 90) for x, b in PEOPLE]
+    g["fuses"] = [[(cx + x + 0.5, FL + 1.5, TZ + b + 0.5) for x, b in car_] for car_ in FUSES]
     g["cars"] = [(cx + x, cx + x + LONG) for x in CARS]
     lamps = lambda y: sorted(move(c) for c, b in B.items() if b.startswith(LAMP) and c[1] == FL + 5 + y)
     g["bulbs"], g["ride_bulbs"], g["bulb"] = lamps(0), lamps(RIDE), LAMP
@@ -691,6 +699,11 @@ def shut_doors():
 
 
 BAGS = ((19, 3), (24, -3), (36, 3), (41, -3), (48, 2), (57, -3), (62, 3), (69, -2))
+FUSES = (  # by car, the seats where its fuse may be
+    ((23, 3), (27, -3), (16, -3)),
+    ((33, -3), (44, 3), (40, -3)),
+    ((54, 3), (65, -3), (69, 3)),
+)
 PEOPLE = ((33, -2), (36, -3), (37, 3), (40, 2), (41, -2), (44, 3), (48, -3))
 
 
