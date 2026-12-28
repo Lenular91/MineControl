@@ -1,9 +1,9 @@
 """BedWars: the rules, as functions of the data pack. The map is drawn by iles.py, the shop by boutique.py.
 
 Four isles, a bed to defend on each. As long as it stands one comes back after a few seconds; without it, the
-next death is the last. Iron and gold come out of the forge of the isle, a pile for each player; diamonds fall on
-the islets, emeralds in the middle, more and more often. Alone or with friends of the same team, it is a race:
-the three beds of the others.
+next death is the last. Iron and gold come out of the forge of the isle, a pile for each player of a full team;
+diamonds fall on the islets, emeralds in the middle, more and more often. Alone or with friends of the same team,
+it is a race: the three beds of the others.
 """
 
 from boutique import Gear, Shop, bow, dyed, fireball, give, potion, tnt, tower
@@ -306,9 +306,7 @@ def rules(g, kit):
         f"execute {d.game} run "
         + d.tell(
             d.here,
-            d.text(
-                "À ta forge, un tas de fer et d'or par joueur : prends le tien, puis achète chez les marchands."
-            ),
+            d.text("Ramasse les tas de fer et d'or de ta forge, puis achète chez les deux marchands."),
         ),
         f"execute {d.game} run "
         + d.tell(d.here, d.text("Diamants sur les îlots, émeraudes sous le grand cerisier.")),

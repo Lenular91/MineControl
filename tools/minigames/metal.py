@@ -111,18 +111,21 @@ def pour(d, t, own, coin):
 def forges(d, metals, levels=(100,)):
     """« forge_N », each second: the metals of a base. metals: (coin, hundredths of a second for one alone, most in
     the pile); levels: the speed, in hundredths, at each level of the forge of the team (score fo_N).
-    A base with « piles » has one for each player of its team (score tas_N), each as fast as alone; else the
-    team shares one, a little faster for each more player."""
+    A base with « piles » has as many as a full team has players (score tas_N), each as fast as for one alone:
+    all the bases give as much, whoever plays there. Else the team shares one, a little faster for each more
+    player."""
     n = d.n
     for t, b in zip(d.teams, d.g["bases"]):
         own = b.get("piles")
         lines = [
             f"scoreboard players operation #q mj_n = {n(f'nb_{t.n}')}",
+            # a training counts who is there: its best times do not depend on the size of the room
+            *([f"execute {d.game} run scoreboard players operation #q mj_n = {n('taille')}"] if own else []),
             "execute if score #q mj_n matches 6.. run scoreboard players set #q mj_n 5",
         ]
         if own:
             lines += [
-                # one more for who comes late; who is out leaves theirs
+                # one more for who joins a training; who is out leaves theirs
                 f"execute if score #q mj_n > {n(f'tas_{t.n}')} run {d.call(f'tas_{t.n}')}",
                 "scoreboard players set #q mj_n 100",
             ]

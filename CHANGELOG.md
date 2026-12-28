@@ -250,9 +250,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
-- Minigames: in BedWars, the forge of a base has one pile of iron and gold for each player of the team, instead of a
-  single one to share: one alone, two in 2v2, four in 4v4. Each is as fast as for a player alone, and a golden stone
-  marks its place. Existing servers get it with « Mettre à jour » once stopped; the map and the texture pack do not change.
+- Minigames: in BedWars, the forge of a base has as many piles of iron and gold as a full team has players, instead of a
+  single one to share: one in 1v1, two in 2v2, four in 4v4. Every base gives as much, even to a player alone in their
+  team, and a golden stone marks each place. Existing servers get it with « Mettre à jour » once stopped; the map and
+  the texture pack do not change.
 - Minigames: « Mettre à jour » now installs a plugin that the server was created without, checked like the others.
 - Minigames servers use half the memory: about 0.8 GB really in use after a start, instead of 1.5 with the
   new maps drawn the old way. The maps are now read from files when they are laid, instead of staying in

@@ -482,9 +482,14 @@ class Forge(Draw):
         self.fallen: Counter[tuple[str, tuple[float, ...]]] = Counter()
         self.floor: dict[tuple[int, ...], str] = {}
 
-    def seconds(self, count: int, players: int, level: int = 0) -> dict[str, dict[Any, int]]:
-        """What falls meanwhile: for each metal, how many at each place."""
+    def seconds(
+        self, count: int, players: int, size: int | None = None, level: int = 0
+    ) -> dict[str, dict[Any, int]]:
+        """What falls meanwhile: for each metal, how many at each place. size: of the teams of a
+        real game, else it is a training."""
         self.fallen.clear()
+        self.scores[f"#{self.duel}_seul"] = int(size is None)
+        self.scores[f"#{self.duel}_taille"] = size or 4
         self.scores[f"#{self.duel}_nb_{self.team}"] = players
         self.scores[f"#{self.duel}_fo_{self.team}"] = level
         for _ in range(count):
@@ -514,14 +519,14 @@ class Forge(Draw):
 
 
 @pytest.mark.parametrize("hall", [hall for hall in HALLS if hall.startswith("bedwars")])
-def test_each_player_of_a_team_has_their_own_iron_and_gold(hall: str) -> None:
+def test_there_is_iron_and_gold_for_each_player_of_a_full_team(hall: str) -> None:
     """As many piles as players, far enough for nobody to take from two, each as fast as alone."""
     near = float(re.findall(r"distance=\.\.([\d.]+)", _function("duel/pile"))[0])
     for team in range(1, 5):
         everywhere = set()
         for players in range(1, 6):
             forge = Forge(hall, team)
-            fell = forge.seconds(60, players)
+            fell = forge.seconds(60, players, players)
             assert set(fell) == {"fer", "or"}
             assert set(fell["fer"].values()) == {60} and set(fell["or"].values()) == {10}
             spots = set(fell["fer"])
@@ -543,15 +548,25 @@ def test_each_player_of_a_team_has_their_own_iron_and_gold(hall: str) -> None:
             assert a == b or math.dist(a, b) > near
 
 
-def test_a_forge_grows_with_its_team_and_never_shrinks() -> None:
+def test_every_base_gives_as_much_whoever_plays_there() -> None:
+    """Else a player alone against four could never catch up with who takes the four piles."""
+    for size in range(1, 5):
+        for players in range(1, size + 1):
+            fell = Forge("bedwars", 1).seconds(60, players, size)
+            assert list(fell["fer"].values()) == [60] * size
+            assert list(fell["or"].values()) == [10] * size
     forge = Forge("bedwars", 1)
-    assert len(forge.seconds(10, 1)["fer"]) == 1
-    assert len(forge.seconds(10, 3)["fer"]) == 3  # two friends came late
-    assert len(forge.seconds(10, 2)["fer"]) == 3  # one is out: their pile stays
-    assert len(forge.seconds(10, 8)["fer"]) == 5  # an evening: there is no more room
-    better = forge.seconds(10, 4, level=2)["fer"]
+    assert len(forge.seconds(10, 8, 8)["fer"]) == 5  # an evening: there is no more room
+    better = forge.seconds(10, 1, 4, level=2)["fer"]
     assert set(better.values()) == {20}  # what the smith sells is for every pile
     assert "scoreboard players set #bedwars_tas_1 mj_n 0" in _function("bedwars/remise")
+
+
+def test_a_training_counts_its_players() -> None:
+    """A best time may not depend on the size of the room one trains in."""
+    forge = Forge("bedwars", 1)
+    assert len(forge.seconds(10, 1)["fer"]) == 1
+    assert len(forge.seconds(10, 3)["fer"]) == 3
 
 
 def test_the_forge_of_rush_is_still_shared() -> None:
