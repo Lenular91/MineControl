@@ -31,6 +31,8 @@ between two rooms has a hole. The wells of the Dropper are in `puits.py`: the bu
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
 they are. The pool of Dé à coudre is
 in `bassin.py` and its rules in `plongeon.py`.
+The track of the boat race is in `circuit.py` and its rules in `bateaux.py`: the build stops if the ice is
+blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md)).
 
 BedWars, Rush, Shiro, Hikabrain and The Towers share `duels.py` (teams, deaths, explosions,
 cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`
@@ -65,6 +67,9 @@ player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).
 ([ADR 0072](../../docs/adr/0072-titres-des-joueurs.md)). `fondateur.py` writes the menu of the founder, its
 windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.md)).
 `couronne.py` draws the crown of the title.
+
+`profil.py` writes the profile of a player, the achievements and what they unlock. Their numbers are kept by the
+worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)).
 
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.

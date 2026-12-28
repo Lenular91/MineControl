@@ -897,6 +897,7 @@ def rules(g, kit):
         "execute unless entity @s[tag=mj_hn_vivant,tag=!mj_hn_prise,scores={mj_hn_choc=0}] run return 0",
         f"execute if entity @s[tag=mj_hn_casier] run {call('sort_casier')}",
         f"scoreboard players set @s mj_hn_choc {SHOCK}",
+        "scoreboard players add @s mj_pr_faute 1",  # for the achievements (profil.py)
         call("lache"),
         f"attribute @s movement_speed modifier add {NS}:hn_choc -1 add_multiplied_total",
         f"attribute @s jump_strength modifier add {NS}:hn_choc -1 add_multiplied_total",

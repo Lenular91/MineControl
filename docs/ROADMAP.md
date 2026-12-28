@@ -468,4 +468,13 @@
   - [x] Au hub, un opérateur ne peut plus frapper les joueurs ni les personnages
   - [x] Avant une partie de Fallen Kingdom, seul le maître du jeu peut casser ou poser
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 69 - Profil du joueur, succès et récompenses** (branche `feat/profil-et-protection`) ([ADR 0079](adr/0079-profil-et-succes.md))
+  - [x] Un profil dans le hub : parties, victoires et records de chaque jeu
+  - [x] 28 succès, qui débloquent des titres, des traînées et des effets de victoire
+  - [x] Reprise des manches déjà jouées ; parties et fenêtres essayées avec des robots
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 70 - Course de bateaux** (branche `feat/profil-et-protection`) ([ADR 0080](adr/0080-course-de-bateaux.md))
+  - [x] Un circuit de glace dans un jardin japonais, trois tours, records et places en direct
+  - [x] Courses entières conduites par des robots, chutes et bateaux quittés compris ; charge mesurée
+  - [ ] Valider la conduite et la durée avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

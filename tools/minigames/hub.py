@@ -430,15 +430,18 @@ SIDES = [(-22, 7), (16, 12)]
 LAST = (-32, 6)  # and the last one stands beside the court of the duels
 SCHOOL = (-12, -29)  # the door of Hanako, apart from the others, on the way to the crystal pool
 HALT = (12, -29)  # and the one of Kamikakushi, on the other side of the way
+LANDING = (10, 22)  # the boats leave from the shore of the pond, beside the red bridge
+PIER = [(LANDING[0] + a, LANDING[1] + b) for a in (-1, 0, 1) for b in range(4, 11)]
 STANDS = set().union(
     *(room(*s) for s in SPOTS7),
     {
         (x + a, G + k, z + b)
-        for x, z in (*SIDES, LAST, SCHOOL, HALT)
+        for x, z in (*SIDES, LAST, SCHOOL, HALT, LANDING)
         for a in range(-3, 4)
         for b in range(-3, 4)
         for k in range(1, 16)
     },
+    {(x, G + k, z) for x, z in PIER for k in range(1, 16)},
 )
 # The duels share a court beside the plaza: a wrestling ring, and a gate on each of its four sides
 COURT = (-26, 21)
@@ -624,6 +627,56 @@ def small_halt(B, x, z, g):
                 d.p(a, G + 5 + k, b, "deepslate_tiles" if a > -2 + 2 * k or k == 2 else "deepslate_tile_slab")
     for b in (-2, 2):
         d.p(0, G + 4, b, "soul_lantern[hanging=true]")
+    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+
+
+def small_landing(B, x, z, g):
+    """The way to the boat race: a boathouse on the shore, its pier, and the ice that waits to be laid."""
+    d = Draw()
+    paved(d, g)
+    beam = "stripped_dark_oak_log"
+    for a in (-3, 3):
+        for b in (-3, 3):
+            for k in range(1, 6):
+                d.p(a, G + k, b, "polished_blackstone" if k == 1 else RED)
+    for a in range(-3, 4):
+        for s in (-3, 3):
+            d.p(a, G + 6, s, f"{beam}[axis=x]")
+            d.p(s, G + 6, a, f"{beam}[axis=z]")
+        if abs(a) < 3:  # the back, towards the garden
+            for k in (1, 2, 5):
+                d.p(3, G + k, a, "dark_oak_planks" if k < 3 else g["glass2"])
+    for k in range(5):  # a small roof with four sides
+        r = 4 - k
+        for a in range(-r, r + 1):
+            for b in range(-r, r + 1):
+                if max(abs(a), abs(b)) == r or k == 0 and r - 1 <= max(abs(a), abs(b)):
+                    d.p(
+                        a,
+                        G + 6 + k + (k == 0) * (max(abs(a), abs(b)) < 4),
+                        b,
+                        "deepslate_tile_slab" if k == 0 else "deepslate_tiles",
+                    )
+    d.p(0, G + 5, 0, None)
+    for a, b in ((2, -2), (2, 2), (-2, -2)):
+        d.p(a, G + 5, b, "lantern[hanging=true]")
+        d.p(a, G + 6, b, f"{beam}[axis=x]")
+    for a, k, b, ice in (
+        (2, 1, -2, "blue_ice"),
+        (2, 2, -2, "packed_ice"),
+        (2, 1, -1, "packed_ice"),
+        (2, 1, 2, "packed_ice"),
+    ):
+        d.p(a, G + k, b, ice)
+    for b in range(4, 11):
+        for a in (-1, 0, 1):
+            d.p(a, G, b, "spruce_planks" if (a + b) % 2 else "stripped_spruce_wood")
+            if a and b % 3 == 1:
+                for k in (1, 2):
+                    d.p(a, G - k, b, "stripped_dark_oak_wood")
+    for a in (-1, 1):
+        d.p(a, G + 1, 10, "dark_oak_fence")
+        d.p(a, G + 2, 10, "lantern")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
 
 
@@ -913,6 +966,7 @@ def hub(games):
         ([(33, 8), (40, -6), (52, -14)], 1.8),
         ([(-11, 9), (-15, 12), (-20, 15)], 2.4),
         ([(-32, 15), (-35, 11), (-37, 7)], 1.6),
+        ([(1, 17), (5, 18), (8, 20)], 1.6),
     ]
     RD = [p for r, _ in ROADS for p in spline(r, 8)]
     dp = lambda x, z: min(math.hypot(x - a, z - b) for a, b in RD)
@@ -1179,6 +1233,7 @@ def hub(games):
         "rush": ("shroomlight", "orange_stained_glass"),
         "tours": ("ochre_froglight", "yellow_stained_glass"),
         "towers": ("sea_lantern", "cyan_stained_glass"),
+        "bateaux": ("sea_lantern", "light_blue_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
@@ -1197,6 +1252,8 @@ def hub(games):
         small_school(B, *SCHOOL, g)
     for g in games[after + len(GATES) + 2 :][:1]:
         small_halt(B, *HALT, g)
+    for g in games[after + len(GATES) + 3 :][:1]:
+        small_landing(B, *LANDING, g)
     honours(B)
     # ---- trees
     LOW.update(PATH)
@@ -1526,7 +1583,7 @@ def hub(games):
         [SPOTS7[i][:2] for i in ORDER]
         + SIDES
         + [(COURT[0] + a, COURT[1] + b) for a, b, _ in GATES]
-        + [LAST, SCHOOL, HALT]
+        + [LAST, SCHOOL, HALT, LANDING]
     )
     assert len(games) <= len(spots), "no place left for a game"
     return B, spots[: len(games)]

@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, play on the five-camp Hanami map or import your own, place bases on an interactive plan, customize the rules and scoreboard, follow the game, keep its report (kills, deaths, winning team) and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, sixteen games sorted by category and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, seventeen games sorted by category and scores kept by MineControl. |
 | **Discord** | In the channel you choose: a message that tells whether the server is open, and the results of the evening. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
@@ -130,6 +130,7 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="144" alt="Spleef: Break the snow under the others without falling yourself."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="144" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="144" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-bateaux.svg" width="144" alt="Boat race: Three laps on ice through a Japanese garden."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="144" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="144" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="144" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
@@ -159,6 +160,7 @@ portal, alone or as a group with `/party`:
 **Races**
 
 - **Jump**: a parkour race up to the pagoda, alone or with others.
+- **Boat race**: three laps on ice through a Japanese garden.
 - **Dropper**: fall down six wells, dodge everything and land in the water.
 
 **Mystery**
@@ -178,11 +180,14 @@ portal, alone or as a group with `/party`:
 The PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
 (1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3. Pick the size as you enter: several games
 run at the same time, each in its own room. While you wait for an
-opponent, you can train against the clock. Jump and Dropper can also be played alone,
+opponent, you can train against the clock. Jump, the boat race and Dropper can also be played alone,
 and the server keeps your best times. So can Hanako and Kamikakushi, if you dare.
 
 The Dropper has six maps, the Jump and Hide and Seek three each, one of them dark, drawn
 from Japanese horror stories. You choose as you enter.
+
+In the lobby, every player has a profile: their games, wins, records and 28 achievements, which
+unlock titles, trails of petals and victory effects. They are only for show: none of them helps to win.
 
 From the server's **Soirée** (evening) tab, you send everyone to the next game
 and follow the scores. The lobby shows the ranking, with the three best players on a podium.

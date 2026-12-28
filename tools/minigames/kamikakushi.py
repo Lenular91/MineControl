@@ -1785,6 +1785,7 @@ def rules(g, kit):
         "attrape",
         "execute unless entity @s[tag=mj_km_vivant,tag=!mj_km_prise,scores={mj_km_choc=0}] run return 0",
         f"scoreboard players set @s mj_km_choc {SHOCK}",
+        "scoreboard players add @s mj_pr_faute 1",  # for the achievements (profil.py)
         call("lache"),
         f"attribute @s movement_speed modifier add {NS}:km_choc -1 add_multiplied_total",
         f"attribute @s jump_strength modifier add {NS}:km_choc -1 add_multiplied_total",

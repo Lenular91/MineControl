@@ -632,6 +632,42 @@ GAMES = [
             "De 1 à 8 joueurs, 6 au plus de préférence. Prends ton temps. Beaucoup de cris et de visages : baisse le son.",
         ],
     ),
+    dict(
+        id="bateaux",
+        family="course",
+        arena="Bateaux",
+        name="Course de bateaux",
+        color="aqua",
+        hexa="#8fe0ff",
+        game="course",  # the race of the Jump, in a boat (bateaux.py), around a garden (circuit.py)
+        least=1,
+        minutes=10,
+        x=-3900,
+        half=100,
+        layers=[],
+        icon="cherry_boat",
+        glass="light_blue_stained_glass",
+        floor="light_blue_concrete",
+        map="Jardin de glace",
+        shovel=False,
+        rock=[("stone", 0.6), ("tuff", 0.4)],
+        rules=[
+            "Trois tours du jardin sur la glace : le premier à passer la ligne gagne !",
+            "Tombé dans le lac ou coincé contre un mur ? Descends avec la touche S'accroupir :"
+            " tu repars à la dernière porte.",
+            "La bande bleu foncé va plus vite. Lâche l'accélérateur avant le virage.",
+            "Quand 30 % des joueurs ont fini, il reste une minute aux autres.",
+        ],
+        words=dict(
+            go="PARTEZ !",
+            hurry="vite, jusqu'à la ligne",
+            minute="Plus qu'une minute pour finir la course !",
+            stage="porte",
+            done="arrivée !",
+            top=" arrivés",
+        ),
+        best="mj_record_bateaux",
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies

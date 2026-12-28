@@ -8,7 +8,7 @@ import gzip
 import struct
 
 DATA_VERSION = 4790  # that of GAME_VERSION; a later game converts the files when it reads them
-BIG = 32  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
+BIG = 64  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
 
 
 # What the game takes away when nothing holds it. A command lays it all the same, a structure does not:

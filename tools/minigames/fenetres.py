@@ -516,6 +516,52 @@ def sure(title):
     return s.im
 
 
+# The profile of a player (profil.py)
+def profile(title, squares):
+    s = Sheet(5, title, seed=12)
+    middle = W // 2
+    s.village(TOP + SLOT - 3, middle, 17, seed=8)
+    s.wells([(0, 4)], (255, 214, 92))
+    for x in (middle - 15, middle + 14):
+        s.lantern(x, TOP - 1, rope=3)
+    s.wells(squares, PINK)
+    free = [q for q in ((r, c) for r in (1, 2, 3) for c in range(1, 8)) if q not in squares]
+    for x, y in (s.square(*q) for q in free):
+        s.petals(4, x + 2, y + 2, x + 15, y + 15)
+    s.button((4, 0), 4, 1, (255, 214, 92), "coupe", "Succès")
+    s.button((4, 4), 5, 1, (255, 158, 207), "fleur", "Récompenses")
+    return s.im
+
+
+def achievements(title, squares):
+    s = Sheet(6, title, seed=13)
+    middle = W // 2
+    s.moon(middle, TOP + 8, 8)
+    s.village(TOP + SLOT - 3, middle, 15, seed=6)
+    s.picture(middle - 4, TOP + 4, "coupe")
+    s.wells(squares, (255, 214, 92))
+    s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
+    return s.im
+
+
+def rewards(title, trails, effects):
+    s = Sheet(6, title, seed=14)
+    middle = W // 2
+    s.moon(middle, TOP + 8, 8)
+    s.village(TOP + SLOT - 3, middle, 15, seed=11)
+    s.picture(middle - 4, TOP + 4, "fleur")
+    for row, icon, text, squares, col in (
+        (1, "fleur", "Traînées", trails, (255, 158, 207)),
+        (3, "etoile", "Effets de victoire", effects, (255, 214, 92)),
+    ):
+        x, y = s.square(row, 1)
+        s.picture(x + 2, y + 5, icon)
+        s.write(x + 15, y + 6, text)
+        s.wells(squares, col)
+    s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
+    return s.im
+
+
 # ---------------------------------------------------------------------- how the menu plugin writes them
 def title(number, text):
     """The start of a title: the background with that number, then the text over it."""

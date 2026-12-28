@@ -271,6 +271,7 @@ def rules(g, kit):
         call("part"),
         near("entity.arrow.shoot", 1, 1.1),
         f"execute {visit} run return 0",
+        "scoreboard players add @s mj_pr_faute 1",  # arrows shot (profil.py)
         "execute if entity @s[tag=mj_mu_arc] run return 0",
         "scoreboard players remove @s mj_fleches 1",
         f"execute if score @s mj_fleches matches ..0 run clear @s {BOW}",

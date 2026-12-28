@@ -12,6 +12,15 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Fallen Kingdom: the map is protected before the game. Until the launch, and after a stop, players are in adventure mode
   and can break or place nothing; only the game master keeps their mode. A box of the « Carte » tab turns it
   off. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
+- Minigames: a boat race on ice through a Japanese garden, seventeen games in all. Three laps over a lake, through a
+  tunnel of torii, a temple hall, a crystal hill and a bamboo grove, each in a boat of their own that nothing breaks.
+  A fall brings you back to the last gate, and the server keeps the best times. It is played by one to twenty
+  players. Existing servers get it with « Mettre à jour » once stopped; players download a new
+  texture pack. See [ADR 0080](docs/adr/0080-course-de-bateaux.md).
+- Minigames: a profile for every player, with the item « Ton profil » of the lobby or `/profil`. It shows their games,
+  wins and records in each game, and 28 achievements, which unlock titles, trails and victory effects. None of
+  them helps to win. The rounds already kept by MineControl are counted. See
+  [ADR 0079](docs/adr/0079-profil-et-succes.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
   trees and everybody has vanished but you. The first two chapters are playable: search the
   train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
@@ -326,6 +335,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 - Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.
   Existing servers get it with « Mettre à jour » once stopped. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
+- Minigames: the start of a race no longer wipes the arrivals of another race being played (Jump, Dropper).
 - Minigames: in Hanako and Kamikakushi, one saw the characters fall and die each time they moved elsewhere. They now
   go away without a trace. Existing servers get it with « Mettre à jour » once stopped.
 - Minigames: when an update redraws the lobby, no piece of the former trees and bushes stays behind any more.
