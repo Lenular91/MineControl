@@ -10,9 +10,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 ### Added
 
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
-  trees and everybody has vanished but you. The first two chapters are playable, 30 to 45 minutes long: search the
-  train and hide from its inspector, follow a path that changes behind your back, bring the crying dolls to the altar
-  while somebody counts, crawl through a burrow without a sound, then run. For one to six players, no mod needed. It has
+  trees and everybody has vanished but you. The first two chapters are playable: search the
+  train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
+  belong to while somebody counts, crawl through a burrow without a sound, then run. For one to six players, no mod needed. It has
   its own sounds, many screams and sudden faces, and chat messages under a friend's name that the forest makes up for
   one player only. Existing servers get it with « Mettre à jour » once stopped; players download a new texture
   pack of less than 2 MB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
@@ -250,6 +250,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the creatures of Hanako and Kamikakushi no longer have the shape of a player. They are sculpted and
+  animated for these games, and still need no mod. See [ADR 0077](docs/adr/0077-creatures-et-enigmes.md).
+- Kamikakushi: six puzzles to solve together, with another solution at every game: a lock, an electric panel, stone
+  guardians, bells, the names of the missing, and two hearts to hold at once. One runs for five seconds in a row, except
+  when hunted. A group that stays stuck hears a hint after two minutes, a better one after four, and the answer
+  after six. Existing servers get all this with « Mettre à jour » once stopped.
 - Minigames: in BedWars, Rush and Shiro, the forge of a base has as many piles of iron and gold as a full team has players, instead of a
   single one to share: one in 1v1, two in 2v2, four in 4v4. Every base gives as much, even to a player alone in their
   team, and a golden stone marks each place. In The Towers, the chests and the pagodas give twice as much from three

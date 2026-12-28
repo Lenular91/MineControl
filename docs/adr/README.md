@@ -82,3 +82,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0074](0074-hanako.md) | Hanako, un jeu d'horreur en équipe dans une école abandonnée, sans mod | Implémentée sur la branche `feat/ecole` |
 | [0075](0075-discord-webhook.md) | État du serveur et résultats de la soirée sur Discord, par un webhook | Implémentée sur la branche `feat/discord-webhook` |
 | [0076](0076-kamikakushi.md) | Kamikakushi, une aventure d'horreur en chapitres, dans un train puis une forêt | Implémentée sur la branche `feat/kamikakushi` (chapitres 1 et 2) |
+| [0077](0077-creatures-et-enigmes.md) | Créatures sculptées sans mod pour les deux jeux d'horreur, énigmes et course limitée dans Kamikakushi | Implémentée sur la branche `feat/modeles-horreur` |

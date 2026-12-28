@@ -18,10 +18,12 @@ closed, or an object is too rare to hide among. The inn of Murder is in `ryokan.
 and its rules in `murder.py`: the build stops if a room has a single way out, a
 corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou is in
 `hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
-or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its faces in `fantome.py`: the
+or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its ghost in `fantome.py`: the
 build stops if a room, a locker or one of the ghost's ways is blocked
 ([ADR 0074](../../docs/adr/0074-hanako.md)). The train and the forest of Kamikakushi are in `foret.py`, its rules in
-`kamikakushi.py`, its burrow in `terrier.py` and its characters in `disparus.py`. Its sounds and its faces are made by
+`kamikakushi.py`, its puzzles in `enigmes.py` and its burrow in `terrier.py`. The creatures of both games are drawn in
+`monstres.py` with the bones and the moves of `sculpture.py`
+([ADR 0077](../../docs/adr/0077-creatures-et-enigmes.md)). Its sounds and its faces are made by
 `sons.py` and `visages.py` into the folders of the same names; the build only reads them, and stops if a place of the
 story cannot be reached ([ADR 0076](../../docs/adr/0076-kamikakushi.md)). Both games share the lamp of `lampe.py`. The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall

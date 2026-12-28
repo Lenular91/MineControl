@@ -458,4 +458,10 @@
         maison, frayeurs bien plus fréquentes (branche `feat/kamikakushi-plus`)
   - [ ] Valider l'ambiance et la difficulté avec de vrais joueurs
   - [ ] Chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite finale
+- [ ] **Phase 67 - Créatures sculptées et énigmes** (branche `feat/modeles-horreur`) ([ADR 0077](adr/0077-creatures-et-enigmes.md))
+  - [x] Des créatures en relief, animées, à la place des corps de joueurs, dans Hanako et Kamikakushi
+  - [x] Six énigmes à résoudre ensemble dans Kamikakushi, différentes à chaque partie
+  - [x] Course limitée hors des poursuites, et indices pour un groupe bloqué
+  - [x] Chaque énigme jouée par des robots, seul et à plusieurs ; charge mesurée à huit
+  - [ ] Valider les créatures, les énigmes et la durée avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

@@ -556,41 +556,6 @@ def fan():
     ]
 
 
-def long_hair():
-    """Hanako's: down to the waist, and over half of the face."""
-    out = [
-        ((1, 13.6, 1), (15, 15.4, 15), "noir"),
-        ((0.9, 5, 14.2), (15.1, 14, 15.8), "noir"),
-        ((2, -7, 14.6), (14, 5, 16), "noir"),
-        ((3.4, -13, 14.9), (12.6, -7, 15.8), "noir"),
-        ((0.4, -3, 3), (1.7, 14, 15), "noir"),
-        ((14.3, -3, 3), (15.6, 14, 15), "noir"),
-    ]
-    for x, low, wide in (
-        (0.8, -8, 2.6),
-        (3.4, 5.5, 1.4),
-        (4.9, 9.4, 1.8),
-        (9.6, 8.6, 1.2),
-        (10.9, 1.5, 1.6),
-        (12.6, -9, 2.6),
-    ):
-        out.append(((x, low, 0.7), (x + wide, 14.4, 1.7), "noir"))
-    return out
-
-
-def doll_hair():
-    """Straight, cut at the shoulders, with a red knot."""
-    return [
-        ((1, 13.4, 1), (15, 15.2, 15), "noir"),
-        ((0.8, 0.4, 4), (1.8, 14, 15.4), "noir"),
-        ((14.2, 0.4, 4), (15.2, 14, 15.4), "noir"),
-        ((1, 0.4, 14.2), (15, 14, 15.4), "noir"),
-        ((1, 10, 0.8), (15, 14, 1.6), "noir"),
-        ((11, 14.6, 2.6), (15.4, 17.4, 5), "ruban"),
-        ((12.4, 15, 2.2), (14, 17, 5.4), "or"),
-    ]
-
-
 def lamp():
     """An old hand lamp, held forward."""
     return [
@@ -665,16 +630,6 @@ def letter():
     ]
 
 
-def cap():
-    """The cap of a railway man: a hard peak, a badge."""
-    return [
-        ((0.6, 13, 0.6), (15.4, 16.4, 15.4), "nuit"),
-        ((0.4, 12.4, 0.4), (15.6, 13.4, 15.6), "noir"),
-        ((1.4, 12, -2.6), (14.6, 12.8, 1), "noir"),
-        ((6.6, 13.6, 0.1), (9.4, 16, 0.7), "or"),
-    ]
-
-
 def fuse():
     return [
         ((6, 2, 6), (10, 5, 10), "cuivre"),
@@ -697,14 +652,11 @@ def spool():
 
 
 HATS = {
-    "casquette": cap(),
     "fusible": fuse(),
     "bobine": spool(),
-    "longs": long_hair(),
     "valise": suitcase(),
     "kokeshi": named_doll(),
     "lettre": letter(),
-    "poupee": doll_hair(),
     "ofuda": talisman(),
     "pile": battery(),
     "kasa": straw_hat("paille", "paille2", "ruban"),

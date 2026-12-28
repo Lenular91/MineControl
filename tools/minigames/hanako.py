@@ -3,12 +3,13 @@
 Everybody plays together. Talismans are hidden in the rooms; each one brought to the altar of the hall puts out
 some lights and makes the ghost faster. The last ones are in the old wing, where dolls move when nobody looks.
 
-Hanako and the dolls are mannequins without a mind. A walker knows its place (``mj_hn_zone``) and the one it
+Hanako and the dolls are models without a mind (monstres.py). A walker knows its place (``mj_hn_zone``) and the one it
 wants (``mj_hn_vers``); « suite » gives the ways out worth taking. It heads for a marker of its own: before the
 way (step 0), then after it (step 1), then for what it wants once in the same place.
 """
 
 import lampe
+import monstres
 from efface import gone
 from village import OPEN
 
@@ -98,7 +99,7 @@ def rules(g, kit):
     inside = f"tag=mj_{i},scores={{mj_lieu={kit.number}}}"
     alive = "@a[tag=mj_hn_vivant]"
     free = "@a[tag=mj_hn_vivant,tag=!mj_hn_prise,scores={mj_hn_choc=0}]"
-    she = "@e[type=mannequin,tag=mj_hn_elle,limit=1]"
+    she = "@e[type=item_display,tag=mj_hn_elle,limit=1]"
     goal = "@e[type=marker,tag=mj_hn_but,limit=1]"
     step = "@e[type=marker,tag=mj_hn_la,limit=1]"
     n = lambda k: f"#{i}_{k} mj_n"
@@ -680,12 +681,8 @@ def rules(g, kit):
         f"execute if score #pas mj_n matches ..44 positioned ^ ^ ^.5 run return run {call('ligne')}",
         "return 0",
     )
-    walker = lambda tag, skin, hair, size, k: [
-        f'summon mannequin ~ ~ ~ {{Tags:["mj_hn_ent","{tag}","mj_hn_marcheur","mj_hn_neuf"],immovable:1b,Invulnerable:1b,'
-        "Silent:1b,NoGravity:1b,hide_description:1b,"
-        f'profile:{{texture:"{NS}:entity/npc/{skin}",model:"slim"}},'
-        f'equipment:{{head:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"{NS}:npc/{hair}"}}}}}},'
-        f'attributes:[{{id:"minecraft:scale",base:{size}}}]}}',
+    walker = lambda tag, body, k: [
+        "summon item_display ~ ~ ~ " + body(["mj_hn_ent", tag, "mj_hn_marcheur", "mj_hn_neuf"]),
         'summon marker ~ ~ ~ {Tags:["mj_hn_ent","mj_hn_pas","mj_hn_neuf"],data:{p:-1}}',
         f"scoreboard players set @e[tag=mj_hn_neuf] mj_hn_id {k}",
         "scoreboard players set @e[tag=mj_hn_neuf] mj_hn_sens 0",
@@ -719,10 +716,10 @@ def rules(g, kit):
     )
     F(
         "apparait",
-        gone("@e[type=mannequin,tag=mj_hn_elle]"),
+        gone("@e[type=item_display,tag=mj_hn_elle]"),
         "kill @e[type=marker,tag=mj_hn_pas,scores={mj_hn_id=0}]",
         "scoreboard players operation #piece mj_n = @s mj_hn_piece",
-        *walker("mj_hn_elle", "hanako", "longs", 1.0, 0),
+        *walker("mj_hn_elle", lambda tags: monstres.creature("hanako", 1, tags), 0),
         put("h", 1),
         put("vu", 0),
         put("repos", 200),
@@ -732,7 +729,7 @@ def rules(g, kit):
     F(
         "disparait",
         f"execute at {she} run particle smoke ~ ~1 ~ 0.3 0.7 0.3 0.01 30",
-        gone("@e[type=mannequin,tag=mj_hn_elle]"),
+        gone("@e[type=item_display,tag=mj_hn_elle]"),
         "kill @e[type=marker,tag=mj_hn_pas,scores={mj_hn_id=0}]",
         "tag @a remove mj_hn_proie",
         put("h", 0),
@@ -741,6 +738,8 @@ def rules(g, kit):
     )
     F(
         "elle",  # every tick, as her
+        monstres.asks("hanako", None),
+        "execute if score @s mj_hn_attend matches 1.. run " + monstres.asks("hanako", "frappe"),
         f"execute if score @s mj_hn_attend matches 1.. run return run {call('frappe')}",
         f"execute if score {n('h')} matches 1..2 run {call('rode')}",
         f"execute if score {n('h')} matches 3..4 run {call('chasse')}",
@@ -870,7 +869,7 @@ def rules(g, kit):
     F(
         "regard",
         "scoreboard players set #pas mj_n 0",
-        f"execute at {she} anchored eyes positioned ^ ^ ^ facing entity @s eyes store result score #vue mj_n run {call('ligne')}",
+        f"execute at {she} positioned ~ ~1.6 ~ facing entity @s eyes store result score #vue mj_n run {call('ligne')}",
     )
     F(
         "vu",  # as the player she has just seen
@@ -1044,14 +1043,14 @@ def rules(g, kit):
         sound(here, "entity.warden.emerge", 0.6, 0.6),
     )
     for k in range(1, len(homes) + 1):
-        F(f"poupee_{k}", *walker("mj_hn_poupee", "poupee", "poupee", 0.62, k))
+        F(f"poupee_{k}", *walker("mj_hn_poupee", lambda tags: monstres.figure("poupee_0", 1, tags), k))
     F(
         "poupee",  # every tick, as each doll
         "execute unless entity @a[tag=mj_hn_vivant,tag=mj_hn_aile,tag=!mj_hn_prise,distance=..34] run return 0",
-        "tag @s add mj_hn_vise",
+        "tag @s add mj_hn_guettee",
         "scoreboard players set #vue mj_n 0",
         f"execute as @a[tag=mj_hn_vivant,tag=mj_hn_aile,scores={{mj_hn_choc=0}},distance=..22] at @s run {call('fixe')}",
-        "tag @s remove mj_hn_vise",
+        "tag @s remove mj_hn_guettee",
         "execute if score #vue mj_n matches 1.. run return 0",
         "tag @a[tag=mj_hn_vivant,tag=mj_hn_aile,tag=!mj_hn_prise,scores={mj_hn_choc=0},sort=nearest,limit=1] add mj_hn_cible",
         "execute unless entity @a[tag=mj_hn_cible] run return 0",
@@ -1061,6 +1060,12 @@ def rules(g, kit):
         "tag @a remove mj_hn_cible",
         "execute store result score #alea mj_n run random value 1..9",
         "execute if score #alea mj_n matches 1 run " + near("block.bamboo_wood.step", 0.5, 1.8),
+        # it never stands twice in the same way
+        *[
+            f"execute if score #alea mj_n matches {k + 2} run data modify entity @s"
+            f' item.components."minecraft:item_model" set value "{NS}:monstre/poupee_{k}_tout"'
+            for k in range(3)
+        ],
         "execute at @s as @a[tag=mj_hn_vivant,tag=!mj_hn_prise,tag=!mj_hn_casier,scores={mj_hn_choc=0},distance=..1,limit=1]"
         f" at @s run {call('poupee_attrape')}",
     )
@@ -1068,17 +1073,20 @@ def rules(g, kit):
         "fixe",  # as a player: is the doll in sight?
         "execute if score #vue mj_n matches 1.. run return 0",
         "scoreboard players set #pas mj_n 0",
-        "execute facing entity @e[type=mannequin,tag=mj_hn_vise,limit=1] feet positioned ^ ^ ^1 rotated as @s positioned ^ ^ ^-1"
+        "execute facing entity @e[type=item_display,tag=mj_hn_guettee,limit=1] feet positioned ^ ^ ^1 rotated as @s positioned ^ ^ ^-1"
         " unless entity @s[distance=..1.02] run return 0",
-        "execute anchored eyes positioned ^ ^ ^ facing entity @e[type=mannequin,tag=mj_hn_vise,limit=1] eyes"
+        # from the face of the doll to the eyes of the player
+        "tag @s add mj_hn_vise",
+        "execute at @e[type=item_display,tag=mj_hn_guettee,limit=1] positioned ~ ~.9 ~ facing entity @s eyes"
         f" store result score #vue mj_n run {call('ligne')}",
+        "tag @s remove mj_hn_vise",
     )
     F(
         "poupee_attrape",
         near("entity.witch.celebrate", 1.5, 1.8),
         call("attrape"),
         # the others get a moment
-        "scoreboard players set @e[type=mannequin,tag=mj_hn_poupee] mj_hn_attend 100",
+        "scoreboard players set @e[type=item_display,tag=mj_hn_poupee] mj_hn_attend 100",
     )
 
     # ------------------------------------------------------------------ the end
@@ -1087,7 +1095,7 @@ def rules(g, kit):
         put("e", 2),
         put("fuite", 20 * EXIT_HOLD),
         put("seule", 0),
-        gone("@e[type=mannequin,tag=mj_hn_poupee]"),
+        gone("@e[type=item_display,tag=mj_hn_poupee]"),
         "kill @e[type=item_display,tag=mj_hn_pile]",
         call("disparait"),
         *title(
@@ -1183,8 +1191,8 @@ def rules(g, kit):
         f"execute if score {n('h')} matches 0 run scoreboard players remove {n('hc')} 1",
         f"execute if score {n('h')} matches 0 if score {n('hc')} matches ..0 run {call('revient')}",
         f"execute if score {n('h')} matches 1.. as {she} at @s run {call('elle')}",
-        "scoreboard players remove @e[type=mannequin,tag=mj_hn_poupee,scores={mj_hn_attend=1..}] mj_hn_attend 1",
-        at("@e[type=mannequin,tag=mj_hn_poupee,scores={mj_hn_attend=..0}]", "poupee"),
+        "scoreboard players remove @e[type=item_display,tag=mj_hn_poupee,scores={mj_hn_attend=1..}] mj_hn_attend 1",
+        at("@e[type=item_display,tag=mj_hn_poupee,scores={mj_hn_attend=..0}]", "poupee"),
         f"execute if score {n('panne')} matches 1.. run scoreboard players remove {n('panne')} 1",
         f"execute if entity @a[tag=mj_hn_vivant,tag=mj_hn_prise] run {call('serrure')}",
         "execute as @e[tag=mj_hn_vision] run " + call("vision"),
@@ -1235,12 +1243,11 @@ def rules(g, kit):
     )
     F(
         "silhouette",
-        'summon mannequin ~ ~ ~ {Tags:["mj_hn_ent","mj_hn_vision","mj_hn_neuf"],immovable:1b,Invulnerable:1b,Silent:1b,'
-        f'NoGravity:1b,hide_description:1b,profile:{{texture:"{NS}:entity/npc/hanako",model:"slim"}},'
-        f'equipment:{{head:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"{NS}:npc/longs"}}}}}}}}',
-        "tp @e[type=mannequin,tag=mj_hn_neuf] ~ ~ ~ ~ 0",
-        "scoreboard players set @e[type=mannequin,tag=mj_hn_neuf] mj_hn_attend 16",
-        "tag @e[type=mannequin,tag=mj_hn_neuf] remove mj_hn_neuf",
+        "summon item_display ~ ~ ~ "
+        + monstres.creature("hanako", 1, ["mj_hn_ent", "mj_hn_vision", "mj_hn_neuf"]),
+        "tp @e[type=item_display,tag=mj_hn_neuf] ~ ~ ~ ~ 0",
+        "scoreboard players set @e[type=item_display,tag=mj_hn_neuf] mj_hn_attend 16",
+        "tag @e[type=item_display,tag=mj_hn_neuf] remove mj_hn_neuf",
         "playsound block.note_block.basedrum master @s ~ ~ ~ 1 0.5",
         "playsound entity.enderman.stare master @s ~ ~ ~ 0.5 0.5",
     )

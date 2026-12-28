@@ -400,7 +400,7 @@ def test_the_drawings_are_not_kept_in_memory() -> None:
         for path, text in _data_pack().items()
         if path.endswith(".mcfunction")
     }
-    assert sum(sizes.values()) < 90_000
+    assert sum(sizes.values()) < 100_000
     drawn = {path: size for path, size in sizes.items() if path.startswith("function/pose/")}
     assert sum(drawn.values()) < 30_000
 

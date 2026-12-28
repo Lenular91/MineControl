@@ -11,6 +11,7 @@ def files(NS):
     """name -> lines, for the data pack."""
     return {
         "efface": [
+            "execute if entity @s[tag=mj_mo] on passengers run kill @s",  # the bones of a creature (sculpture.py)
             "execute unless entity @s[type=mannequin] run return run kill @s",
             'data modify entity @s Tags set value ["mj_parti"]',  # nothing finds it by its name any more
             "data remove entity @s CustomName",  # the console tells the death of who has one

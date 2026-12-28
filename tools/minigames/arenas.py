@@ -613,7 +613,7 @@ GAMES = [
         game="kamikakushi",  # a story (kamikakushi.py) in a night train and a forest (foret.py); all together
         least=1,
         most=8,  # nobody is afraid in a crowd
-        minutes=60,  # a safety only: the story ends by itself
+        minutes=90,  # a safety only: the story ends by itself
         x=-3500,
         half=112,
         layers=[],
@@ -629,7 +629,7 @@ GAMES = [
             "Ce qui te cherche ne voit pas toujours, mais entend parfois. Lis ce qui est écrit, et cache-toi.",
             "Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
             "La forêt sait imiter vos amis : un message sous leur nom peut être faux.",
-            "De 1 à 8 joueurs, 6 au plus de préférence, 30 à 45 minutes. Beaucoup de cris et de visages : baisse le son.",
+            "De 1 à 8 joueurs, 6 au plus de préférence. Prends ton temps. Beaucoup de cris et de visages : baisse le son.",
         ],
     ),
 ]

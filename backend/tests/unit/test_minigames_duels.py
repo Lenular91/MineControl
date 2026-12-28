@@ -535,7 +535,7 @@ def test_there_is_iron_and_gold_for_each_player_of_a_full_team(hall: str) -> Non
         for zone in re.findall(r"^fill (.+) air replace", _function(f"{hall}/degage"), re.M)
     ]
     for team in range(1, DUELS[game] + 1):
-        everywhere = set()
+        everywhere: set[tuple[float, float, float]] = set()
         for players in range(1, 6):
             forge = Forge(hall, team)
             fell = forge.seconds(60, players, players)

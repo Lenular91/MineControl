@@ -2,10 +2,10 @@
 
 A story in scenes. ``#kamikakushi_e`` is the scene, ``_c`` its age in ticks: « acte_k » opens the scene k, then
 « scene_k » runs every tick until the next one is opened. What only one player lives (steps, whispers, a face)
-is drawn for each of them by « songe ».
+is drawn for each of them by « songe ». The puzzles are in enigmes.py.
 
  1 the train rides       5 out of the train                9 the glade and who counts
- 2 a key in the bags     6 the path                       10 silence, and the ground opens
+ 2 tickets in the bags   6 the path                       10 silence, and the ground opens
  3 the driver's cab,     7 the path that repeats itself   11 the burrow (terrier.py)
    and three fuses       8 the blue fires                 12 the flight
  4 the headlights                                         13 the first houses
@@ -15,8 +15,11 @@ moves, what crawls in the burrow has no eyes and hears. The sounds are in sons.p
 """
 
 import math
+from types import SimpleNamespace
 
+import enigmes
 import lampe
+import monstres
 from efface import gone
 from foret import BUSH, FL, PERIOD, RIDE, TZ
 from village import Y
@@ -52,16 +55,6 @@ LAMP = 'goat_horn[custom_data~{mj:"lampe"}]'
 MASK = 'paper[custom_data~{mj:"visage"}]'
 DOLL = 'paper[custom_data~{mj:"kokeshi"}]'
 NUMBERS = ("un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit")
-MISSING = (  # whose doll it was, in the order they come back; the last one is always the last
-    "Kiyo, 9 ans, 1926. Elle croyait jouer à cache-cache.",
-    "Haru, 1951. Il était revenu chercher la petite fille.",
-    "Les jumeaux Aoki, 1963. Une seule poupée pour deux.",
-    "Mme Tachibana, 1978. Elle avait entendu la voix de son fils.",
-    "Un contrôleur, 1994. Son train est reparti sans lui.",
-    "Deux campeurs, 2003. On n'a retrouvé que la tente.",
-    "Une conductrice, 2011. Elle était descendue voir ce qu'il y avait sur la voie.",
-    "Pas de nom. La laine est encore humide.",
-)
 WHISPERS = (  # under the name of a friend, to one player only
     "attends moi",
     "t'es où ??",
@@ -96,8 +89,8 @@ def rules(g, kit):
     alive = "@a[tag=mj_km_vivant]"
     free = "@a[tag=mj_km_vivant,tag=!mj_km_prise,tag=!mj_km_sorti,scores={mj_km_choc=0}]"
     prey = "@a[tag=mj_km_proie,limit=1]"
-    she = "@e[type=mannequin,tag=mj_km_elle,limit=1]"
-    hunter = "@e[type=mannequin,tag=mj_km_chasseur,limit=1]"  # any of the three
+    she = "@e[type=item_display,tag=mj_km_elle,limit=1]"
+    hunter = "@e[type=item_display,tag=mj_km_chasseur,limit=1]"  # any of the three
     ours = lambda name: f"{NS}:kami.{name}"
     n = lambda k: f"#{i}_{k} mj_n"
     call = lambda name: f"function {NS}:{i}/{name}"
@@ -142,18 +135,27 @@ def rules(g, kit):
         f"scale:[{size}f,{size}f,{size}f]}}}}"
     )
 
-    def body(tags, skin, hat=None, size=1, yaw=0, slim=True):
-        """The data of a mannequin: it never moves by itself, and nobody can hurt it."""
+    def body(tags, skin, size=1, yaw=0):
+        """A character of the game: only for those who take the faces of the players."""
         return (
             f'{{Tags:["mj_km_ent",{",".join(json(t) for t in tags)}],immovable:1b,Invulnerable:1b,Silent:1b,'
             f"NoGravity:1b,hide_description:1b,Rotation:[{yaw}f,0f],"
-            f'profile:{{texture:"{NS}:entity/npc/{skin}",model:"{"slim" if slim else "wide"}"}}'
-            + (f',equipment:{{head:{{id:"minecraft:paper",count:1,{model(hat)}}}}}' if hat else "")
-            + (f',attributes:[{{id:"minecraft:scale",base:{size}}}]' if size != 1 else "")
-            + "}"
+            f'profile:{{texture:"{NS}:entity/npc/{skin}",model:"wide"}},'
+            f'attributes:[{{id:"minecraft:scale",base:{size}}}]}}'
         )
 
-    traveller = lambda k: ("voyageuse", None) if k % 3 == 1 else ("voyageur", None)
+    creature = lambda tags, name, size, yaw=0: monstres.creature(name, size, ["mj_km_ent", *tags], yaw)
+    figure = lambda tags, name, size, yaw=0, more="": monstres.figure(
+        name, size, ["mj_km_ent", *tags], yaw, more
+    )
+    guardians = [(j, (x, y, round(z + (j - 1.5) * 1.9, 2))) for x, y, z in g["ledge"] for j in range(4)]
+
+    def traveller(k, seated=False):
+        """The one opposite: a woman now and then."""
+        if k % 3 == 1:
+            return "femme_assise" if seated else "femme_debout"
+        return "homme_assis" if seated else "homme_debout"
+
     of = lambda **what: {"condition": "minecraft:entity_properties", "entity": "this", "predicate": what}
     kit.data("predicate/km_bouge.json", of(movement={"horizontal_speed": {"min": 0.7}}))
     kit.data("predicate/km_court.json", of(flags={"is_sprinting": True}))
@@ -214,8 +216,9 @@ def rules(g, kit):
                 "pose",
                 "but",
             ),
-            *("h", "ht", "nb", "jusque", "rythme", "verrou", "manque", "sauves", "regle", "pris"),
+            *("h", "ht", "nb", "jusque", "rythme", "verrou", "sauves", "regle", "pris"),
             *("cab", "fus", "k", "kt", "kp", "ks", "panne", "r", "rt", "rb", "coupe", "bobines", "mus"),
+            *enigmes.SCORES,
         )
     ]
     clean = [
@@ -226,7 +229,21 @@ def rules(g, kit):
     ]
     F("pret", *clean, f"schedule clear {NS}:{i}/sortie")
     F("depart", *clean, *[f"tag {playing} remove mj_km_{k}" for k in STATES], at(playing, "vide"))
-    own = ("lampe", "choc", "songe", "suivi", "echo", "flash", "voix", "face", "image", "peur", "bruit")
+    own = (
+        "souffle",
+        "poupee",
+        "lampe",
+        "choc",
+        "songe",
+        "suivi",
+        "echo",
+        "flash",
+        "voix",
+        "face",
+        "image",
+        "peur",
+        "bruit",
+    )
     F(
         "vide",
         f"clear @s {LAMP}",
@@ -237,6 +254,9 @@ def rules(g, kit):
         f"attribute @s movement_speed modifier remove {NS}:km_choc",
         f"attribute @s jump_strength modifier remove {NS}:km_choc",
         f"attribute @s movement_speed modifier remove {NS}:km_poids",
+        f"attribute @s movement_speed modifier remove {NS}:km_souffle",
+        "xp set @s 0 levels",
+        "xp set @s 0 points",
     )
 
     # ------------------------------------------------------------------ the players
@@ -259,6 +279,7 @@ def rules(g, kit):
         "team join mj_kami @s",
         "effect give @s resistance infinite 4 true",
         "scoreboard players set @s mj_km_songe 30",
+        f"scoreboard players set @s mj_km_souffle {enigmes.BREATH}",
         "execute store result score @s mj_km_peur run random value 25..60",
         "scoreboard players set @s mj_km_voix 25",
         *lampe.give("km"),
@@ -385,10 +406,10 @@ def rules(g, kit):
         "scoreboard players add #pas mj_n 1",
         f"execute if score #pas mj_n matches ..6 positioned ^ ^ ^1 if block ~ ~ ~ #{NS}:km_vide run return run {call('bondit_loin')}",
         f"execute if score #pas mj_n matches ..3 run return run {call('eclair_pendu')}",  # a wall: nearer still
-        "execute positioned ~ ~-.6 ~ run summon mannequin ~ ~ ~ "
-        + body(["mj_km_bond"], "compteuse", "longs", 1.1),
-        "scoreboard players set @e[type=mannequin,tag=mj_km_bond] mj_km_attend 16",
-        "execute as @e[type=mannequin,tag=mj_km_bond] at @s run " + call("retourne"),
+        "execute positioned ~ ~-.6 ~ run summon item_display ~ ~ ~ "
+        + creature(["mj_km_bond"], "compteuse", 0.8),
+        "scoreboard players set @e[type=item_display,tag=mj_km_bond] mj_km_attend 16",
+        "execute as @e[type=item_display,tag=mj_km_bond] at @s run " + call("retourne"),
         alone("cri2", 1, 1.15),
         alone("archet"),
     )
@@ -402,14 +423,15 @@ def rules(g, kit):
     F(
         "derriere",  # somebody stands behind one player, and only cries out when they turn round
         *calm,
-        "execute if entity @e[type=mannequin,tag=mj_km_dos] run return 0",
+        "execute if entity @e[type=item_display,tag=mj_km_dos] run return 0",
         f"execute rotated ~ 0 unless block ^ ^ ^-2 #{NS}:km_vide run return 0",
         f"execute rotated ~ 0 positioned ^ ^1 ^-2 unless block ~ ~ ~ #{NS}:km_vide run return 0",
-        "execute rotated ~ 0 positioned ^ ^ ^-2 run summon mannequin ~ ~ ~ "
-        + body(["mj_km_dos"], "compteuse", "longs", 1.12),
-        "scoreboard players set @e[type=mannequin,tag=mj_km_dos] mj_km_attend 170",
-        "scoreboard players operation @e[type=mannequin,tag=mj_km_dos] mj_km_id = @s mj_km_id",
-        "execute as @e[type=mannequin,tag=mj_km_dos] at @s run " + call("retourne"),
+        "execute rotated ~ 0 positioned ^ ^ ^-2 run summon item_display ~ ~ ~ "
+        + creature(["mj_km_dos"], "compteuse", 0.8),
+        "scoreboard players set @e[type=item_display,tag=mj_km_dos] mj_km_attend 170",
+        "scoreboard players operation @e[type=item_display,tag=mj_km_dos] mj_km_id = @s mj_km_id",
+        "execute as @e[type=item_display,tag=mj_km_dos] at @s run " + call("retourne"),
+        "execute as @e[type=item_display,tag=mj_km_dos] run " + monstres.asks("compteuse", "guette"),
         alone("haleine", 1, 0.8, "^ ^1.5 ^-1.2"),
         "title @s times 5 30 10",
         "title @s subtitle " + SNBT({"text": "ne te retourne pas", "color": GREY, "italic": True}),
@@ -429,8 +451,8 @@ def rules(g, kit):
     )
     F(
         "dos_vu",  # as the player: is it before their eyes?
-        "execute unless entity @e[type=mannequin,tag=mj_km_la,distance=..9] run return run scoreboard players set #vue mj_n 1",
-        "execute facing entity @e[type=mannequin,tag=mj_km_la,limit=1] feet positioned ^ ^ ^1 rotated as @s"
+        "execute unless entity @e[type=item_display,tag=mj_km_la,distance=..9] run return run scoreboard players set #vue mj_n 1",
+        "execute facing entity @e[type=item_display,tag=mj_km_la,limit=1] feet positioned ^ ^ ^1 rotated as @s"
         f" positioned ^ ^ ^-1 if entity @s[distance=..0.62] run return run {call('dos_crie')}",
     )
     F("dos_crie", "scoreboard players set #vue mj_n 1", call("eclair"), alone("cri2", 0.8, 0.9))
@@ -465,10 +487,10 @@ def rules(g, kit):
     )
     F(
         "apparait",  # the little girl, somewhere, for some ticks
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
-        "$execute positioned $(x) $(y) $(z) run summon mannequin ~ ~ ~ "
-        + body(["mj_km_fille"], "fille", "poupee", 0.72).replace("Rotation:[0f,0f]", "Rotation:[$(r)f,0f]"),
-        "$scoreboard players set @e[type=mannequin,tag=mj_km_fille] mj_km_attend $(t)",
+        gone("@e[type=item_display,tag=mj_km_fille]"),
+        "$execute positioned $(x) $(y) $(z) run summon item_display ~ ~ ~ "
+        + creature(["mj_km_fille"], "fille", 0.9, "$(r)"),
+        "$scoreboard players set @e[type=item_display,tag=mj_km_fille] mj_km_attend $(t)",
     )
     girl = lambda x, y, z, r, t: f"{call('apparait')} {{x:{cx + x},y:{y},z:{z},r:{r},t:{t}}}"
     F(
@@ -493,9 +515,7 @@ def rules(g, kit):
         put("c", 0),
         *[
             f"execute in {DIM} positioned {x} {y + RIDE} {z} run summon item_display ~ ~ ~ "
-            f'{{Tags:["mj_km_ent","mj_km_siege"],Rotation:[{yaw}f,0f],Passengers:[{{id:"minecraft:mannequin",'
-            + body(["mj_km_gens"], traveller(k)[0], yaw=yaw, slim=k % 3 == 1)[1:]
-            + "]}"
+            + figure(["mj_km_gens"], traveller(k, seated=True), 1, yaw)
             for k, (x, y, z, yaw) in enumerate(g["people"])
         ],
         *[  # what the windows show: posts and trunks, that start again far behind
@@ -531,28 +551,26 @@ def rules(g, kit):
     F(
         "debout",  # in the dark they left their seats: the aisle is full of them
         gone("@e[tag=mj_km_gens]"),
-        "kill @e[tag=mj_km_siege]",
         *[
-            f"execute positioned {cx + 33 + 2.4 * k:.1f} {FL + 1 + RIDE} {TZ + (0.1 if k % 2 else 0.9)} run summon mannequin ~ ~ ~ "
-            + body(["mj_km_gens"], traveller(k)[0], slim=k % 3 == 1)
+            f"execute positioned {cx + 33 + 2.4 * k:.1f} {FL + 1 + RIDE} {TZ + (0.1 if k % 2 else 0.9)} run summon item_display ~ ~ ~ "
+            + figure(["mj_km_gens"], traveller(k), 1)
             for k in range(len(g["people"]))
         ],
-        at("@e[type=mannequin,tag=mj_km_gens]", "retourne"),
+        at("@e[type=item_display,tag=mj_km_gens]", "retourne"),
     )
-    ctrl = "@e[type=mannequin,tag=mj_km_ctrl,limit=1]"
+    ctrl = "@e[type=item_display,tag=mj_km_ctrl,limit=1]"
     inspector = lambda yaw=0: (
-        "summon mannequin ~ ~ ~ "
-        + body(["mj_km_ctrl", "mj_km_chasseur"], "controleur", "casquette", 1.12, yaw, False)
+        "summon item_display ~ ~ ~ " + creature(["mj_km_ctrl", "mj_km_chasseur"], "controleur", 0.95, yaw)
     )
     inspects = lambda x: [
         gone("@e[tag=mj_km_ctrl]"),
         f"execute positioned {cx + x} {FL + 1 + RIDE} {TZ + 0.5} run {inspector()}",
-        at("@e[type=mannequin,tag=mj_km_ctrl]", "retourne"),
+        at("@e[type=item_display,tag=mj_km_ctrl]", "retourne"),
     ]
     F(
         "scene_1",
         at("@e[type=block_display,tag=mj_km_poteau]", "defile"),
-        at("@e[type=mannequin,tag=mj_km_fille]", "passante"),
+        at("@e[type=item_display,tag=mj_km_fille]", "passante"),
         *age(110, *speaker("Prochain arrêt dans onze minutes.")),
         *age(230, *speaker("Merci de ne pas regarder par les fenêtres.")),
         *age(262, girl(8, FL + RIDE, TZ - 9, 0, 60)),
@@ -561,7 +579,7 @@ def rules(g, kit):
         *age(410, sound(here, "block.glass.hit", 1, 0.5)),
         *age(490, *speaker("Merci.", 0.7)),
         *age(540, call("nuit_train")),
-        *age(546, at("@e[type=mannequin,tag=mj_km_gens]", "retourne")),
+        *age(546, at("@e[type=item_display,tag=mj_km_gens]", "retourne")),
         *age(554, call("jour_train"), sound(here, ours("murmure2"), 0.8)),
         # somebody wants the tickets; nearer each time the light comes back
         *age(600, *inspects(33.2), sound(here, "block.iron_door.open", 0.8, 0.6)),
@@ -604,7 +622,6 @@ def rules(g, kit):
         put("c", 0),
         "kill @e[tag=mj_km_poteau]",
         gone("@e[tag=mj_km_gens]"),
-        "kill @e[tag=mj_km_siege]",
         gone("@e[tag=mj_km_ctrl]"),
         gone("@e[tag=mj_km_fille]"),
         *[
@@ -617,18 +634,28 @@ def rules(g, kit):
         ],
         f"summon interaction {cab[0] + 0.5} {cab[1]} {cab[2] + 0.5} "
         '{Tags:["mj_km_ent","mj_km_cabine"],width:1.1f,height:2f,response:1b}',
+        call("prepare"),
         # those who hang from the branches, and the statues of the path
         *[
-            f"execute in {DIM} positioned {x} {y} {z} run summon mannequin ~ ~ ~ "
-            + body(["mj_km_pendue", f"mj_km_{group}"], "poupee", "poupee", 0.5, (37 * k) % 360)
+            f"execute in {DIM} positioned {x} {y} {z} run summon item_display ~ ~ ~ "
+            + figure(["mj_km_pendue", f"mj_km_{group}"], f"pendue_{k % 2}", 0.85, (37 * k) % 360)
             for group, found in g["dolls"].items()
             for k, (x, y, z) in enumerate(found)
         ],
         *[
-            f"execute in {DIM} positioned {x} {y} {z + (j - 2.5) * 1.3:.2f} run summon mannequin ~ ~ ~ "
-            + body(["mj_km_statue", f"mj_km_s{j}"], "statue", None, 0.55, -90)
-            for x, y, z in g["ledge"]
-            for j in range(6)
+            f"execute in {DIM} positioned {x} {y} {z} run summon item_display ~ ~ ~ "
+            + figure(["mj_km_statue", f"mj_km_s{j}"], "jizo", 1.05, -90)
+            for j, (x, y, z) in guardians
+        ],
+        *[
+            line
+            for j, (x, y, z) in guardians
+            for line in (
+                f"summon interaction {x} {y - 0.4:.1f} {z} "
+                f'{{Tags:["mj_km_ent","mj_km_gardien","mj_km_j{j}"],width:1.3f,height:1.7f,response:1b}}',
+                f'summon text_display {x + 0.53:.2f} {y - 0.45:.2f} {z} {{Tags:["mj_km_ent"],Rotation:[-90f,0f],'
+                f'view_range:0.3f,background:0,brightness:{{sky:0,block:8}},text:{{text:"{j + 1}",color:"{GREY}"}}}}',
+            )
         ],
         *[
             line
@@ -640,14 +667,14 @@ def rules(g, kit):
             )
         ],
         # the first one waits higher, among the needles
-        "execute as @e[type=mannequin,tag=mj_km_first] at @s if entity @s["
+        "execute as @e[type=item_display,tag=mj_km_first] at @s if entity @s["
         + zone(-47, 60, -44, 63)
         + "] run tp @s ~ ~4 ~",
         *title(here, "", "le train s'est arrêté", PALE, 40),
         tell(
             here,
             {
-                "text": "Tout le monde a disparu. La cabine du conducteur est fermée à clé.\n",
+                "text": "Tout le monde a disparu. Un cadenas à trois chiffres ferme la cabine du conducteur.\n",
                 "color": "white",
             },
             {
@@ -668,7 +695,7 @@ def rules(g, kit):
         near("block.chest.open", 0.7, 1.3),
         *[
             f"execute if score {n('valise')} matches {k} as @a[tag=mj_km_moi,limit=1] at @s run {call(f'valise_{k}')}"
-            for k in range(1, 6)
+            for k in range(1, 7)
         ],
         "tag @a remove mj_km_moi",
         "kill @s",
@@ -678,7 +705,8 @@ def rules(g, kit):
     )
     F(
         "valise_1",
-        found("Des vêtements d'enfant. Ils sont trempés."),
+        found("Des vêtements d'enfant, trempés. Un billet dans la poche."),
+        call("billet_1"),
         "playsound entity.fishing_bobber.splash master @s ~ ~ ~ 0.4 0.6",
     )
     clue = lambda text: [
@@ -712,13 +740,19 @@ def rules(g, kit):
     )
     F(
         "valise_4",
-        found("Une boîte à musique. Elle joue toute seule."),
+        found("Une boîte à musique. Elle joue toute seule, un billet coincé dedans."),
+        call("billet_2"),
         near(ours("boite"), 1),
     )
     F(
         "valise_5",
-        found("Une clé, attachée à un ruban rouge."),
-        "playsound block.chain.place master @s ~ ~ ~ 1 1.6",
+        found("Elle est vide. Le cuir est tiède."),
+        call("eclair_ombre"),
+    )
+    F(
+        "valise_6",
+        found("Un ruban rouge, noué autour d'un dernier billet."),
+        call("billet_3"),
         call("acte_3"),
     )
     F(
@@ -726,9 +760,8 @@ def rules(g, kit):
         clicked,
         "data remove entity @s interaction",
         "execute unless entity @a[tag=mj_km_moi] run return 0",
-        f"execute if score {n('e')} matches 3 if score {n('c')} matches 90.. run return run {call('ouvre_cabine')}",
         near("block.chain.hit", 1, 0.6),
-        *title("@a[tag=mj_km_moi]", "", "fermée à clé", PALE, 20),
+        *title("@a[tag=mj_km_moi]", "", "trois chiffres, trois billets", PALE, 20),
         "tag @a remove mj_km_moi",
     )
     steps = lambda first, xs: [  # somebody walks on the roof
@@ -774,16 +807,17 @@ def rules(g, kit):
         put("e", 3),
         put("c", 0),
         "kill @e[type=interaction,tag=mj_km_valise]",
+        put("aide", 0),
     )
     F(
         "releve",  # the light comes back: they are all there, in the aisle, looking at you
         *lamps(g["bulbs"], True),
         *[
-            f"execute positioned {x} {FL + 1} {TZ + (0.1 if k % 2 else 0.9)} run summon mannequin ~ ~ ~ "
-            + body(["mj_km_gens"], traveller(k)[0], slim=k % 3 == 1)
+            f"execute positioned {x} {FL + 1} {TZ + (0.1 if k % 2 else 0.9)} run summon item_display ~ ~ ~ "
+            + figure(["mj_km_gens"], traveller(k), 1)
             for k, x in enumerate(x0 + a for x0, _ in g["cars"] for a in (5.5, 9.5, 13.5))
         ],
-        at("@e[type=mannequin,tag=mj_km_gens]", "retourne"),
+        at("@e[type=item_display,tag=mj_km_gens]", "retourne"),
         sound(here, "block.copper_bulb.turn_on", 1, 0.6),
     )
     F(
@@ -794,12 +828,15 @@ def rules(g, kit):
         *age(90, *title(here, "", "la cabine, à l'avant du train", PALE, 40)),
         *steps(500, range(60, 14, -3)),
         *age(1200, put("c", 400)),
+        f"execute if score {n('cab')} matches 0 run {call('cadenas')}",
+        f"execute if score {n('cab')} matches 1 if score {n('fus')} matches {FUSES}.. run {call('aide_tableau')}",
         f"execute if score {n('cab')} matches 1 run {call('ronde')}",
     )
     F(
         "ouvre_cabine",
-        "tag @a remove mj_km_moi",
-        "kill @s",
+        "kill @e[type=interaction,tag=mj_km_cabine]",
+        "kill @e[type=interaction,tag=mj_km_chiffre]",
+        put("aide", 0),
         *iron(cab, "east", True),
         put("cab", 1),
         put("k", 0),
@@ -850,9 +887,7 @@ def rules(g, kit):
         "data remove entity @s interaction",
         "execute unless entity @a[tag=mj_km_moi] run return 0",
         f"execute if score {n('fus')} matches ..{FUSES - 1} run return run {call('pupitre_mort')}",
-        "tag @a remove mj_km_moi",
-        "kill @s",
-        call("acte_4"),
+        call("courant"),
     )
     F(
         "pupitre_mort",
@@ -880,8 +915,11 @@ def rules(g, kit):
         f"execute if score {n('fus')} matches {FUSES} run {put('kt', 101)}",
         f"execute if score {n('fus')} matches {FUSES} run "
         + tell(
-            here, {"text": "Le courant peut revenir : le pupitre, dans la cabine.", "color": GOLD}
-        ),  # fmt: skip
+            here,
+            {"text": "Un rouge, un bleu, un jaune. ", "color": "white"},
+            {"text": "Branchez-les sur le tableau de la cabine, puis essayez le pupitre.", "color": GOLD},
+        ),
+        f"execute if score {n('fus')} matches {FUSES} run {put('aide', 0)}",
         "tag @a remove mj_km_moi",
         "kill @s",
     )
@@ -933,6 +971,7 @@ def rules(g, kit):
         f"scoreboard players operation #q mj_n = {n('kt')}",
         "scoreboard players operation #q mj_n %= #20 mj_n",
         f"execute as {also(free, 'distance=..9')} at @s run {call('ronde_voit')}",
+        f"execute if score {n('kp')} matches 2 run " + monstres.asks("controleur", None),
         f"execute if score {n('kp')} matches 2.. run scoreboard players remove {n('kp')} 1",
         f"execute if score {n('kp')} matches 2.. run return 0",
         "execute if score #q mj_n matches 0 run " + near("block.wood.step", 1.6, 0.5),
@@ -968,6 +1007,7 @@ def rules(g, kit):
     F(
         "ronde_flaire",
         put("kp", 46),
+        f"execute as {ctrl} run " + monstres.asks("controleur", "flaire"),
         "tag @s add mj_km_moi",
         f"execute as {ctrl} at @s facing entity @a[tag=mj_km_moi,limit=1] feet run rotate @s ~ 0",
         "tag @s remove mj_km_moi",
@@ -1048,7 +1088,7 @@ def rules(g, kit):
         *age(400, sound(alive, ours("rire1"), 0.8, 1, "^ ^ ^14")),
         *age(800, put("c", 100)),
         # she does not wait
-        f"execute as @e[type=mannequin,tag=mj_km_fille] at @s if entity {also(alive, 'distance=..13')} run scoreboard players set @s mj_km_attend 1",
+        f"execute as @e[type=item_display,tag=mj_km_fille] at @s if entity {also(alive, 'distance=..13')} run scoreboard players set @s mj_km_attend 1",
         f"execute if entity {also(alive, zone(-24, 66, -12, 100))} run {call('acte_6')}",
     )
 
@@ -1081,7 +1121,7 @@ def rules(g, kit):
         put("e", 6),
         put("c", 0),
         put("passe", 0),
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
+        gone("@e[type=item_display,tag=mj_km_fille]"),
         *title(here, "la forêt", "chapitre 2", PALE, 70),
         sound(here, "entity.creaking.ambient", 1, 0.5),
         sound(here, "ambient.cave", 1, 0.6),
@@ -1113,7 +1153,7 @@ def rules(g, kit):
         sound(alive, "block.wood.break", 1, 0.5, "^4 ^ ^-5"),
         girl(-46, Y + 1, 60.5, -60, 70),
     )
-    drop = "@e[type=mannequin,tag=mj_km_first,limit=1,sort=nearest,x={},y={},z={}]".format(
+    drop = "@e[type=item_display,tag=mj_km_first,limit=1,sort=nearest,x={},y={},z={}]".format(
         cx - 45.5, Y + 6, 61.5
     )
     F(
@@ -1162,12 +1202,13 @@ def rules(g, kit):
         F(f"lettre_{k}", f"kill @e[type=item_display,tag=mj_km_l{k}]", *clue(text))
 
     # ------------------------------------------------------------------ 7. the path that repeats itself
-    statues = "@e[type=mannequin,tag=mj_km_statue]"
+    statues = "@e[tag=mj_km_statue]"
     F(
         "acte_7",
         put("e", 7),
         put("c", 0),
         put("noir", 0),
+        put("aide", 0),
         f"execute if score {n('clos')} matches 0 run {call('ferme_retour')}",
     )
     F(
@@ -1177,22 +1218,23 @@ def rules(g, kit):
         f"execute if score {n('boucle')} matches 1 if entity {also(alive, zone(-80, -120, -50, -36))} run {call('passage')}",
         f"execute if entity {also(alive, zone(-90, -125, -50, -80))} run {call('tourne')}",
         f"execute if entity {also(alive, 'tag=mj_km_dedans', zone(-90, 38, -50, 60))} run {call('recule')}",
-        # not one lamp: the way shows itself
+        f"execute if score {n('gok')} matches 0 if score {n('boucle')} matches 1.. run {call('aide_gardiens')}",
+        # not one lamp: the way shows itself, once the guardians look where they should
         f"execute store result score #lampes mj_n if entity {also(alive, 'scores={mj_km_lampe=1}')}",
         f"execute if score #lampes mj_n matches 1.. run {put('noir', 0)}",
-        f"execute if score #lampes mj_n matches 0 if score {n('boucle')} matches 1.. run {call('attend_noir')}",
+        f"execute if score #lampes mj_n matches 0 if score {n('gok')} matches 1 run {call('attend_noir')}",
         f"execute if score {n('noir')} matches {DARK}.. run {call('acte_8')}",
     )
     F(
         "tourne",  # the end of the third turn is the end of the second: nobody sees the difference
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
+        gone("@e[type=item_display,tag=mj_km_fille]"),
         f"execute as {also(alive, zone(-90, -125, -20, -16))} at @s run tp @s ~ ~ ~{PERIOD}",
         *gather(zone(-90, -90, -20, 30), zone(-90, 31, -20, 90)),
         call("passage"),
     )
     F(
         "recule",  # the same for who turns back
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
+        gone("@e[type=item_display,tag=mj_km_fille]"),
         f"execute as {also(alive, 'tag=mj_km_dedans', zone(-90, -28, -20, 60))} at @s run tp @s ~ ~ ~-{PERIOD}",
     )
     F(
@@ -1209,31 +1251,42 @@ def rules(g, kit):
     F(
         "passage",  # once more by the same place; something changed
         f"scoreboard players add {n('boucle')} 1",
-        *[f"execute if score {n('boucle')} matches {k} run {call(f'passage_{k}')}" for k in range(1, 7)],
-        f"execute if score {n('boucle')} matches 7.. run {call('passage_7')}",
+        f"execute if score {n('gok')} matches 1 run return run {call('apres')}",
+        *[f"execute if score {n('boucle')} matches {k} run {call(f'passage_{k}')}" for k in range(1, 6)],
+        call("vers"),
     )
     F(
         "passage_1",  # they all look where you come from
-        f"execute as {statues} at @s run rotate @s 0 0",
+        *[put(f"gar{j}", 1) for j in range(4)],
+        call("pose_gardiens"),
         sound(alive, "block.wood.break", 0.8, 0.5, "^-5 ^ ^-6"),
+        tell(
+            here,
+            {"text": "Sur le muret, quatre gardiens de pierre se sont tournés vers vous. ", "color": "white"},
+            {"text": "Ils pivotent quand on les touche.", "color": GOLD},
+        ),
     )
     F(
         "passage_2",
-        f"execute as {statues} at @s run rotate @s 90 0",
         sound(alive, ours("rire2"), 0.7),
         *title(here, "", "vous êtes déjà passés ici", PALE, 40),
         at(alive, "voix"),
         at(also(alive, "sort=random", "limit=1"), "bondit"),
     )
     F(
-        "passage_3",  # they have your faces
-        f"execute as {statues} at @s run rotate @s -90 0",
+        "passage_3",  # they have your faces, and your bodies
+        gone(statues),
+        *[
+            f"execute positioned {x} {y} {z} run summon mannequin ~ ~ ~ "
+            + body(["mj_km_statue", f"mj_km_s{j}"], "statue", 0.55, -90)
+            for j, (x, y, z) in guardians
+        ],
         *[
             f"execute as {also(alive, 'sort=random', 'limit=1')} run {call('portrait')} {{j:{j}}}"
-            for j in range(6)
+            for j in range(4)
         ],
+        call("pose_gardiens"),
         sound(alive, "block.stone.place", 1, 0.5),
-        says(here, "Une voix d'enfant", "La lumière ment."),
     )
     F(
         "portrait",
@@ -1247,13 +1300,35 @@ def rules(g, kit):
         "tag @s remove mj_km_moi",
     )
     F(
-        "passage_4",  # nobody on the ledge, but her
+        "passage_4",  # stone again
         gone(statues),
         *[
-            f"execute positioned {x} {y} {z} run summon mannequin ~ ~ ~ "
-            + body(["mj_km_seule"], "fille", "poupee", 0.72, -90)
+            f"execute positioned {x} {y} {z} run summon item_display ~ ~ ~ "
+            + figure(["mj_km_statue", f"mj_km_s{j}"], "jizo", 1.05, -90)
+            for j, (x, y, z) in guardians
+        ],
+        call("pose_gardiens"),
+        sound(alive, "block.stone.place", 1, 0.6),
+    )
+    F(
+        "passage_5",
+        at(also(alive, "sort=random", "limit=1"), "derriere"),
+        sound(alive, "entity.creaking.activate", 1, 0.5, "^ ^ ^-7"),
+    )
+    F(
+        "gardiens_ok",  # nobody on the ledge any more, but her
+        put("gok", 1),
+        put("apres", 0),
+        put("noir", 0),
+        "kill @e[type=interaction,tag=mj_km_gardien]",
+        gone(statues),
+        sound(alive, "block.stone.break", 1, 0.5),
+        *[
+            f"execute positioned {x} {y} {z} run summon item_display ~ ~ ~ "
+            + creature(["mj_km_seule"], "fille", 0.9, -90)
             for x, y, z in g["ledge"]
         ],
+        says(here, "Une voix d'enfant", "La lumière ment."),
         tell(
             here,
             {"text": "Le carnet du conducteur : ", "color": GREY},
@@ -1261,19 +1336,25 @@ def rules(g, kit):
         ),
     )
     F(
-        "passage_5",  # she is behind
-        gone("@e[type=mannequin,tag=mj_km_seule]"),
+        "apres",  # the turns that follow: first she comes nearer, then it is said plainly
+        f"scoreboard players add {n('apres')} 1",
+        *[f"execute if score {n('apres')} matches {k} run {call(f'apres_{k}')}" for k in (1, 2)],
+        f"execute if score {n('apres')} matches 3.. run {call('apres_3')}",
+    )
+    F(
+        "apres_1",  # she is behind
+        gone("@e[type=item_display,tag=mj_km_seule]"),
         at(also(alive, "sort=random", "limit=1"), "eclair"),
         sound(alive, "entity.creaking.activate", 1, 0.5, "^ ^ ^-7"),
     )
     plain = lambda text: tell(here, {"text": text, "color": BLUE, "bold": True})
     F(
-        "passage_6",
+        "apres_2",
         plain("Les feux bleus ne se montrent que dans le noir. Éteignez vos lampes."),
         at(alive, "voix"),
     )
     F(
-        "passage_7",
+        "apres_3",
         plain("Éteignez toutes les lampes, sans exception, et attendez cinq secondes dans le noir."),
         sound(alive, "entity.warden.nearby_closest", 1, 0.7),
     )
@@ -1289,10 +1370,12 @@ def rules(g, kit):
         put("e", 8),
         put("c", 0),
         put("passe", 0),
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
+        gone("@e[type=item_display,tag=mj_km_fille]"),
         f"execute as {also(alive, zone(-90, -125, -40, -43))} at @s run tp @s ~ ~ ~{PERIOD}",
         f"execute as {also(alive, zone(-90, 3, -20, 90))} at @s run tp @s ~ ~ ~-{PERIOD}",
         opened(hedges["way"]),
+        shut(hedges["behind"]),
+        call("cloches_pose"),
         *[
             line
             for x, y, z in fires
@@ -1320,6 +1403,8 @@ def rules(g, kit):
         shut(hedges["way"]),
         *[f"fill {at_(c)} {at_(c)} air replace light" for c in fires],
         "kill @e[type=block_display,tag=mj_km_feu]",
+        "kill @e[tag=mj_km_carillon]",
+        put("cl", 0),
         sound(alive, "block.fire.extinguish", 0.8, 0.6),
         tell(here, {"text": "La lumière a chassé les feux.", "color": GREY}),
     )
@@ -1329,6 +1414,7 @@ def rules(g, kit):
         "execute at @e[type=block_display,tag=mj_km_feu] run particle soul_fire_flame ~.4 ~.6 ~.4 0.2 0.3 0.2 0.01 1",
         f"execute store result score #lampes mj_n if entity {also(alive, 'scores={mj_km_lampe=1}')}",
         f"execute if score #lampes mj_n matches 1.. unless entity {also(alive, zone(-57, -50, 0, 0))} run return run {call('rallume')}",
+        call("cloches"),
         *wait(zone(-18, -60, 70, 30), zone(-90, -125, -19, 90), "acte_9"),
     )
 
@@ -1347,7 +1433,11 @@ def rules(g, kit):
         put("regle", 0),
         put("h", 0),
         put("ht", 500),
+        put("aide", 0),
+        put("feu", 0),
         shut(hedges["behind"]),
+        "kill @e[tag=mj_km_carillon]",
+        call("steles_pose"),
         "kill @e[type=block_display,tag=mj_km_feu]",
         *[f"fill {at_(c)} {at_(c)} air replace light" for c in fires],
         *spots("mj_km_lieu", g["comes"]),
@@ -1359,11 +1449,12 @@ def rules(g, kit):
         tell(
             here,
             {"text": "Des poupées pleurent entre les arbres. ", "color": "white"},
-            {"text": "Rapportez-les à l'autel, au milieu, une par une.", "color": GOLD},
+            {"text": "Autour de l'autel, huit pierres attendent la leur.", "color": GOLD},
         ),
     )
     F(
         "cache_un",
+        call("choisit"),
         call("pose_poupee"),
         "kill @s",
         "scoreboard players remove #n mj_n 1",
@@ -1371,7 +1462,9 @@ def rules(g, kit):
     )
     F(
         "pose_poupee",  # one of the lost dolls, here
-        "execute positioned ~ ~.45 ~ run " + display(["mj_km_perdue"], "kokeshi", 0.75, 3),
+        "execute positioned ~ ~.45 ~ run " + display(["mj_km_perdue", "mj_km_neuve"], "kokeshi", 0.75, 3),
+        "scoreboard players operation @e[type=item_display,tag=mj_km_neuve] mj_km_id = #poupee mj_n",
+        "tag @e[type=item_display,tag=mj_km_neuve] remove mj_km_neuve",
     )
     F(
         "regles",  # at the altar, on a plate; it is the only help
@@ -1397,6 +1490,7 @@ def rules(g, kit):
         f"execute if score {n('regle')} matches 0 if score {n('c')} matches 300 run {call('regles')}",
         f"scoreboard players operation #q mj_n = {n('c')}",
         "scoreboard players operation #q mj_n %= #20 mj_n",
+        f"execute if score #q mj_n matches 12 if score {n('feu')} matches 1 if entity {also(alive, 'tag=mj_km_porteur')} run {call('montre_stele')}",
         f"execute if score #q mj_n matches 7 as @e[type=item_display,tag=mj_km_perdue] at @s run {call('pleure')}",
         f"execute if score #q mj_n matches 0 run {call('compte_poupees')}",
         *[
@@ -1404,8 +1498,9 @@ def rules(g, kit):
             for k in (2, 6, 10, 14, 18)
         ],
         call("elle"),
+        call("aide_steles"),
         f"execute if score {n('panne')} matches 1.. run {call('panne')}",
-        at("@e[type=mannequin,tag=mj_km_devant]", "devant_part"),
+        at("@e[type=item_display,tag=mj_km_devant]", "devant_part"),
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('serrure')}",
         call("juge"),
         f"execute if score {n('pose')} >= {n('but')} run {call('acte_10')}",
@@ -1428,7 +1523,7 @@ def rules(g, kit):
             )  # fmt: skip
         ],
     )
-    hanging = "@e[type=mannequin,tag=mj_km_glade]"
+    hanging = "@e[type=item_display,tag=mj_km_glade]"
     F(
         "offre_rire",  # those of the branches come down a little, and look
         f"execute as {hanging} at @s run tp @s ~ ~-1 ~",
@@ -1456,10 +1551,10 @@ def rules(g, kit):
     )
     F(
         "devant",  # when the lamps come back, she is there
-        f"execute rotated ~ 0 positioned ^ ^ ^2.4 if block ~ ~ ~ #{NS}:km_vide if block ~ ~1 ~ #{NS}:km_vide run summon mannequin ~ ~ ~ "
-        + body(["mj_km_devant"], "fille", "poupee", 0.95),
-        "scoreboard players set @e[type=mannequin,tag=mj_km_devant] mj_km_attend 42",
-        at("@e[type=mannequin,tag=mj_km_devant]", "retourne"),
+        f"execute rotated ~ 0 positioned ^ ^ ^2.4 if block ~ ~ ~ #{NS}:km_vide if block ~ ~1 ~ #{NS}:km_vide run summon item_display ~ ~ ~ "
+        + creature(["mj_km_devant"], "fille", 1.2),
+        "scoreboard players set @e[type=item_display,tag=mj_km_devant] mj_km_attend 42",
+        at("@e[type=item_display,tag=mj_km_devant]", "retourne"),
     )
     F("crie_devant", alone("cri1", 0.9, 1.1), alone("archet"))
     F(
@@ -1482,19 +1577,25 @@ def rules(g, kit):
     )
     F(
         "mains",
-        f"execute if entity @s[tag=mj_km_porteur] positioned {ax + 0.5} {ay} {az + 0.8} if entity @s[distance=..2.9] run return run {call('rend')}",
         "execute if entity @s[tag=!mj_km_porteur] as @e[type=item_display,tag=mj_km_perdue,distance=..1.7,limit=1]"
         f" run {call('trouvee')}",
     )
-    F("trouvee", f"execute as {also(free, 'sort=nearest', 'limit=1')} at @s run {call('ramasse')}", "kill @s")
+    F(
+        "trouvee",
+        "scoreboard players operation #poupee mj_n = @s mj_km_id",
+        f"execute as {also(free, 'sort=nearest', 'limit=1')} at @s run {call('ramasse')}",
+        "kill @s",
+    )
     F(
         "ramasse",
         "tag @s add mj_km_porteur",
+        "scoreboard players operation @s mj_km_poupee = #poupee mj_n",
         f'item replace entity @s hotbar.4 with paper[item_model="{NS}:npc/kokeshi",custom_name={{text:"Poupée",'
         f'color:"{GOLD}",italic:false}},custom_data={{mj:"kokeshi"}},max_stack_size=1]',
         f"attribute @s movement_speed modifier add {NS}:km_poids -0.12 add_multiplied_total",
         "playsound entity.baby_wolf.whine master @s ~ ~ ~ 1 0.6",
-        *title("@s", "", "elle serre ta main. Ramène-la à l'autel", GOLD, 40),
+        *title("@s", "", "elle serre ta main", GOLD, 40),
+        call("decrit"),
         tell(here, who, {"text": " porte une poupée.", "color": GREY}),
     )
     F(
@@ -1503,6 +1604,7 @@ def rules(g, kit):
         "tag @s remove mj_km_porteur",
         f"clear @s {DOLL}",
         f"attribute @s movement_speed modifier remove {NS}:km_poids",
+        "scoreboard players operation #poupee mj_n = @s mj_km_poupee",
         call("pose_poupee"),
     )
     F(
@@ -1511,36 +1613,9 @@ def rules(g, kit):
         f"clear @s {DOLL}",
         f"attribute @s movement_speed modifier remove {NS}:km_poids",
         f"scoreboard players add {n('pose')} 1",
-        *[
-            f"execute if score {n('pose')} matches {k} positioned {ax + 0.5 + (k - 4.5) * 0.36:.2f} {ay + 1.9} {az - 0.4:.1f} run "
-            + display(["mj_km_rendue"], "kokeshi", 0.6, 8)
-            for k in range(1, SHARE[-1][1] + 1)
-        ],
-        *[
-            f"execute if score {n('pose')} matches {k} unless score {n('pose')} >= {n('but')} run "
-            + tell(here, {"text": text, "color": "white", "italic": True})
-            for k, text in enumerate(MISSING[:-1], 1)
-        ],
-        f"execute if score {n('pose')} >= {n('but')} run "
-        + tell(here, {"text": MISSING[-1], "color": RED, "italic": True}),
         sound(here, "block.bell.use", 0.8, 0.5),
         f"execute if score {n('pose')} < {n('but')} run {call('offre')}",
     )
-    F(
-        "compte_poupees",  # somebody left with one: it is found again near the altar
-        f"execute unless score {n('e')} matches 9 run return 0",
-        "execute store result score #n mj_n if entity @e[type=item_display,tag=mj_km_perdue]",
-        f"execute store result score #q mj_n if entity {also(alive, 'tag=mj_km_porteur')}",
-        "scoreboard players operation #n mj_n += #q mj_n",
-        f"scoreboard players operation #n mj_n += {n('pose')}",
-        "scoreboard players set #q mj_n 0",
-        f"execute if score #n mj_n >= {n('but')} run return run {put('manque', 0)}",
-        f"scoreboard players add {n('manque')} 1",
-        f"execute unless score {n('manque')} matches 3.. run return 0",
-        put("manque", 0),
-        f"execute in {DIM} positioned {ax + 5.5} {ay} {az + 4.5} run {call('pose_poupee')}",
-    )
-
     # Who counts: 0 away, 1 comes, 2 counts, 3 looks, 4 runs at somebody, 5 breathes in a face
     F(
         "elle",
@@ -1558,11 +1633,11 @@ def rules(g, kit):
         f"execute if score {n('ht')} matches 40 run " + sound(alive, "block.bell.use", 0.5, 0.5),
         f"execute if score {n('ht')} matches ..0 if entity {free} run {call('revient')}",
     )
-    counter = lambda size: body(["mj_km_elle", "mj_km_chasseur"], "compteuse", "longs", size)
+    counter = lambda size: creature(["mj_km_elle", "mj_km_chasseur"], "compteuse", size)
     F(
         "revient",
         f"execute at {free} run tag @e[type=marker,tag=mj_km_lieu,distance=..17] add mj_km_pres",
-        f"execute as @e[type=marker,tag=mj_km_lieu,tag=!mj_km_pres,sort=random,limit=1] at @s run summon mannequin ~ ~ ~ {counter(1.45)}",
+        f"execute as @e[type=marker,tag=mj_km_lieu,tag=!mj_km_pres,sort=random,limit=1] at @s run summon item_display ~ ~ ~ {counter(1)}",
         "tag @e[type=marker,tag=mj_km_pres] remove mj_km_pres",
         f"execute unless entity {she} run return run {put('ht', 40)}",
         put("h", 1),
@@ -1598,6 +1673,7 @@ def rules(g, kit):
         f"execute if score {n('jusque')} matches ..2 run {put('jusque', 3)}",
         f"execute if score {n('jusque')} matches {len(NUMBERS) + 1}.. run {put('jusque', len(NUMBERS))}",
         f"execute facing entity {prey} feet run rotate @s ~180 0",
+        monstres.asks("compteuse", "compte"),
         sound(alive, "entity.warden.sniff", 0.7, 0.6),
     )
     F(
@@ -1626,6 +1702,7 @@ def rules(g, kit):
         "se_tourne",
         put("h", 3),
         put("ht", 0),
+        monstres.asks("compteuse", "guette"),
         f"execute facing entity {also(free, 'sort=nearest', 'limit=1')} feet run rotate @s ~ 0",
         f"title {alive} times 0 {STOP + 8} 10",
         f"title {alive} subtitle " + SNBT({"text": "ne bouge plus", "color": RED, "bold": True}),
@@ -1658,6 +1735,7 @@ def rules(g, kit):
         "tag @s add mj_km_proie",
         put("h", 4),
         put("ht", 0),
+        f"execute as {she} run " + monstres.asks("compteuse", None),
         "playsound entity.elder_guardian.curse master @s ~ ~ ~ 1 0.8",
         f"execute at {she} run " + near(ours("cri2"), 2),
     )
@@ -1674,6 +1752,7 @@ def rules(g, kit):
         "souffle",  # nobody moved: she comes to look closer
         put("h", 5),
         put("ht", 0),
+        monstres.asks("compteuse", "souffle"),
         "tag @a remove mj_km_proie",
         f"tag {also(free, f'distance=..{SEES}', 'sort=random', 'limit=1')} add mj_km_proie",
         f"execute unless entity @a[tag=mj_km_proie] run return run {call('eloigne')}",
@@ -1692,7 +1771,7 @@ def rules(g, kit):
         "eloigne",
         f"execute at {she} run particle smoke ~ ~1.3 ~ 0.4 1 0.4 0.01 50",
         f"execute at {she} run " + near("entity.creaking.death", 1, 0.6),
-        gone("@e[type=mannequin,tag=mj_km_elle]"),
+        gone("@e[type=item_display,tag=mj_km_elle]"),
         "tag @a remove mj_km_proie",
         put("h", 0),
         f"execute store result score {n('ht')} run random value 200..340",
@@ -1796,7 +1875,7 @@ def rules(g, kit):
         "recommence",  # the dolls on the altar stay there
         "tag @a remove mj_km_prise",
         put("verrou", 0),
-        gone("@e[type=mannequin,tag=mj_km_elle]"),
+        gone("@e[type=item_display,tag=mj_km_elle]"),
         put("h", 0),
         put("ht", 300),
         f"effect give {alive} blindness 2 0 true",
@@ -1815,7 +1894,7 @@ def rules(g, kit):
         "acte_10",
         put("e", 10),
         put("c", 0),
-        gone("@e[type=mannequin,tag=mj_km_elle]"),
+        gone("@e[type=item_display,tag=mj_km_elle]"),
         "tag @a remove mj_km_proie",
         put("h", 0),
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('libere')}",
@@ -1849,7 +1928,7 @@ def rules(g, kit):
     )
 
     # ------------------------------------------------------------------ 11. the burrow
-    crawl = "@e[type=mannequin,tag=mj_km_rampe,limit=1]"
+    crawl = "@e[type=item_display,tag=mj_km_rampe,limit=1]"
     nodes = "@e[type=marker,tag=mj_km_noeud]"
     toward_ = "@e[type=marker,tag=mj_km_vers,limit=1]"
     track = "@a[tag=mj_km_piste,limit=1]"
@@ -1864,6 +1943,7 @@ def rules(g, kit):
         put("r", 0),
         put("rt", 0),
         put("coupe", 0),
+        put("coe", 0),
         put("passe", 0),
         *[f"execute if score {n('joue')} matches {least}.. run {put('bobines', k)}" for least, k in SPOOLS],
         *[
@@ -1920,11 +2000,13 @@ def rules(g, kit):
         f"execute as @a[tag=mj_km_moi,limit=1] at @s run {call('entendu')}",
         f"execute if score {n('coupe')} matches 2 as {also(alive, 'tag=!mj_km_moi', 'tag=!mj_km_prise', 'sort=random', 'limit=1')} at @s run {call('eclair_terrier')}",
         "tag @a remove mj_km_moi",
-        f"execute if score {n('coupe')} >= {n('bobines')} run {call('rouvre')}",
+        f"execute if score {n('coupe')} >= {n('bobines')} run {call('coeurs')}",
         "kill @s",
     )
     F(
         "rouvre",
+        put("coe", 2),
+        gone("@e[type=item_display,tag=mj_km_coeur]"),
         fill(g["racines"], "air replace mangrove_roots"),
         tell(
             here,
@@ -1966,6 +2048,7 @@ def rules(g, kit):
         "scoreboard players operation #q mj_n %= #5 mj_n",
         f"execute if score #q mj_n matches 0 as {free} at @s run {call('bruit')}",
         f"execute as {crawl} at @s run {call('rampe')}",
+        f"execute if score {n('coe')} matches 1 run {call('coeurs_tic')}",
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('serrure')}",
         call("juge"),
         *wait(below(exit_x, x2), below(x1, exit_x - 2), "acte_12"),
@@ -1974,16 +2057,12 @@ def rules(g, kit):
     # What crawls: 0 listens, 1 wanders, 2 goes to what it heard, 3 chases
     F(
         "rampe_vient",  # as far as possible from everybody
-        gone("@e[type=mannequin,tag=mj_km_rampe]"),
+        gone("@e[type=item_display,tag=mj_km_rampe]"),
         f"execute at {alive} run tag @e[type=marker,tag=mj_km_noeud,distance=..22] add mj_km_pres",
-        "execute as @e[type=marker,tag=mj_km_noeud,tag=!mj_km_pres,sort=random,limit=1] at @s run summon mannequin ~ ~ ~ "
-        + body(["mj_km_rampe", "mj_km_chasseur"], "rampante", None, 1.35).replace(
-            "immovable:1b", 'pose:"swimming",immovable:1b'
-        ),
-        f"execute unless entity {crawl} as @e[type=marker,tag=mj_km_noeud,sort=random,limit=1] at @s unless entity {also(alive, 'distance=..12')} run summon mannequin ~ ~ ~ "
-        + body(["mj_km_rampe", "mj_km_chasseur"], "rampante", None, 1.35).replace(
-            "immovable:1b", 'pose:"swimming",immovable:1b'
-        ),
+        "execute as @e[type=marker,tag=mj_km_noeud,tag=!mj_km_pres,sort=random,limit=1] at @s run summon item_display ~ ~ ~ "
+        + creature(["mj_km_rampe", "mj_km_chasseur"], "rampante", 1.1),
+        f"execute unless entity {crawl} as @e[type=marker,tag=mj_km_noeud,sort=random,limit=1] at @s unless entity {also(alive, 'distance=..12')} run summon item_display ~ ~ ~ "
+        + creature(["mj_km_rampe", "mj_km_chasseur"], "rampante", 1.1),
         "tag @e[type=marker] remove mj_km_pres",
         f"execute unless entity {crawl} run return run {put('rb', 40)}",
         "tag @e[type=marker] remove mj_km_vers",
@@ -1995,7 +2074,7 @@ def rules(g, kit):
     )
     F(
         "rampe_part",
-        gone("@e[type=mannequin,tag=mj_km_rampe]"),
+        gone("@e[type=item_display,tag=mj_km_rampe]"),
         f"stopsound {here} master {ours('poursuite')}",
         "tag @a remove mj_km_piste",
         "tag @e[type=marker] remove mj_km_vers",
@@ -2157,7 +2236,7 @@ def rules(g, kit):
         f"execute if score {n('h')} matches 1 as {she} at @s run {call('poursuit')}",
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('serrure')}",
         # the dolls of the last way laugh when one passes
-        f"execute as @e[type=mannequin,tag=mj_km_flight] at @s if entity {also(alive, 'distance=..6')} run {call('rit')}",
+        f"execute as @e[type=item_display,tag=mj_km_flight] at @s if entity {also(alive, 'distance=..6')} run {call('rit')}",
         f"execute as {also(free, zone(-24, -112, 11, -84))} at @s run {call('sauve')}",
         f"execute if entity {also(alive, 'tag=mj_km_sorti')} run scoreboard players add {n('passe')} 1",
         call("juge"),
@@ -2168,7 +2247,7 @@ def rules(g, kit):
     F(
         "surgit",  # from the far side of the glade
         put("h", 1),
-        f"execute positioned {cx + 6.5} {Y + 1} -18.5 run summon mannequin ~ ~ ~ {counter(1.8)}",
+        f"execute positioned {cx + 6.5} {Y + 1} -18.5 run summon item_display ~ ~ ~ {counter(1.25)}",
         f"execute at {she} run " + near(ours("cri2"), 3, 0.9),
     )
     F(
@@ -2217,7 +2296,7 @@ def rules(g, kit):
         put("e", 13),
         put("c", 0),
         put("h", 0),
-        gone("@e[type=mannequin,tag=mj_km_elle]"),
+        gone("@e[type=item_display,tag=mj_km_elle]"),
         "tag @a remove mj_km_prise",
         "tag @a remove mj_km_proie",
         # one for all: those she kept come out of the trees
@@ -2283,19 +2362,35 @@ def rules(g, kit):
         at(also(alive, "scores={mj_tir=1..}"), "clic"),
         *[
             f"execute as @e[type=interaction,tag=mj_km_{name}] if data entity @s interaction at @s run {call(name)}"
-            for name in ("valise", "cabine", "pupitre", "fusible", "lettre", "bobine")
+            for name in (
+                *("valise", "cabine", "pupitre", "fusible", "lettre", "bobine"),
+                *("chiffre", "borne", "gardien", "cloche", "stele"),
+            )
         ],
         at(also(alive, "scores={mj_km_choc=1..}"), "choc"),
         at(also(alive, "scores={mj_km_flash=1..}"), "flash"),
-        at("@e[type=mannequin,tag=mj_km_bond]", "bond"),
-        at("@e[type=mannequin,tag=mj_km_dos]", "dos"),
+        at("@e[type=item_display,tag=mj_km_bond]", "bond"),
+        at("@e[type=item_display,tag=mj_km_dos]", "dos"),
         at(also(alive, "scores={mj_km_suivi=1..}"), "suit"),
-        f"execute if score {n('e')} matches 2.. as @e[type=mannequin,tag=mj_km_fille] at @s run {call('fille')}",
+        f"execute if score {n('e')} matches 2.. as @e[type=item_display,tag=mj_km_fille] at @s run {call('fille')}",
         f"scoreboard players operation #q mj_n = {n('t')}",
         "scoreboard players operation #q mj_n %= #2 mj_n",
         f"execute if score #q mj_n matches 0 as {alive} at @s run {call('lampe')}",
+        f"scoreboard players operation #q mj_n = {n('t')}",
+        "scoreboard players operation #q mj_n %= #4 mj_n",
+        f"execute if score #q mj_n matches 1 as {also(alive, 'scores={mj_km_choc=0}')} at @s run {call('souffle')}",
         f"scoreboard players operation #scene mj_n = {n('e')}",
         *[f"execute if score #scene mj_n matches {k} run {call(f'scene_{k}')}" for k in range(1, 14)],
+    )
+
+    puzzles = enigmes.rules(
+        g,
+        SimpleNamespace(
+            **{k: v for k, v in kit.__dict__.items() if k in ("NS", "SNBT")},
+            **dict(F=F, n=n, call=call, put=put, at=at, also=also, alive=alive, free=free, here=here, ST=ST),
+            **dict(sound=sound, near=near, tell=tell, title=title, ours=ours, zone=zone),
+            **dict(clicked=clicked, figure=figure, display=display, opened=opened),
+        ),
     )
 
     # ------------------------------------------------------------------ what only one player hears
@@ -2387,10 +2482,10 @@ def rules(g, kit):
     )
     F(
         "silhouette",
-        gone("@e[type=mannequin,tag=mj_km_fille]"),
-        "summon mannequin ~ ~ ~ " + body(["mj_km_fille"], "fille", "poupee", 0.72),
-        "scoreboard players set @e[type=mannequin,tag=mj_km_fille] mj_km_attend 34",
-        f"execute as @e[type=mannequin,tag=mj_km_fille] at @s run {call('retourne')}",
+        gone("@e[type=item_display,tag=mj_km_fille]"),
+        "summon item_display ~ ~ ~ " + creature(["mj_km_fille"], "fille", 0.9),
+        "scoreboard players set @e[type=item_display,tag=mj_km_fille] mj_km_attend 34",
+        f"execute as @e[type=item_display,tag=mj_km_fille] at @s run {call('retourne')}",
         "playsound entity.enderman.stare master @s ~ ~ ~ 0.5 0.5",
     )
     F(
@@ -2421,24 +2516,33 @@ def rules(g, kit):
         + bar({"text": "Tu es pris dans les racines. Appelle à l'aide !", "color": RED}),
         "execute if entity @s[tag=mj_km_prise] run return run "
         + bar({"text": "Tu es dans l'arbre mort. Appelle à l'aide !", "color": RED}),
-        goal(2, white("Fouillez les valises : il faut la clé de la cabine")),
+        goal(2, white("Fouillez les valises : que cachent-elles ?")),
         f"execute if score {n('e')} matches 3 if entity {ctrl} run return run "
         + bar({"text": "Accroupis entre deux banquettes, lampe éteinte", "color": RED}),
         f"execute if score {n('e')} matches 3 if score {n('fus')} matches {FUSES}.. run return run "
-        + bar({"text": "Remettez le courant : le pupitre, dans la cabine", "color": GOLD}),
+        + bar({"text": "Branchez les fusibles dans le bon ordre, puis le pupitre", "color": GOLD}),
         f"execute if score {n('e')} matches 3 if score {n('cab')} matches 1 run return run "
         + bar(white("Trouvez les fusibles : "), score_("fus"), white(f"/{FUSES}, un par wagon")),
-        goal(3, white("Ouvrez la cabine, tout à l'avant du train")),
+        goal(3, white("Trouvez les trois chiffres du cadenas de la cabine")),
         goal(5, white("Descendez du train")),
-        f"execute if score {n('e')} matches 7 if score {n('boucle')} matches 3.. run return run "
+        f"execute if score {n('e')} matches 7 if score {n('gok')} matches 1 run return run "
         + bar(white("Le chemin se répète")),
+        f"execute if score {n('e')} matches 7 if score {n('boucle')} matches 1.. run return run "
+        + bar(white("Tournez les quatre gardiens comme le dit la comptine")),
+        f"execute if score {n('e')} matches 8 if score {n('cl')} matches 2 run return run "
+        + bar(white("Rejouez l'air des cloches : "), score_("tour"), white(f"/{len(enigmes.TUNES)}")),
         goal("6..7", white("Suivez le chemin")),
         goal(8, {"text": "Suivez les feux bleus, sans lumière", "color": BLUE}),
-        f"execute if score {n('e')} matches 9 if entity @s[tag=mj_km_porteur] run return run "
-        + bar({"text": "Rapporte la poupée à l'autel", "color": GOLD}),
+        *[
+            f"execute if score {n('e')} matches 9 if entity @s[tag=mj_km_porteur,scores={{mj_km_poupee={m}}}] run return run "
+            + bar({"text": f"Sur la poupée : {seen}", "color": GOLD})
+            for m, seen in puzzles.seen.items()
+        ],
         f"execute if score {n('e')} matches 9 if score {n('h')} matches 0..1 run return run "
         + bar(white("Trouvez les poupées qui pleurent")),
-        f"execute if score {n('e')} matches 11 if score {n('coupe')} >= {n('bobines')} run return run "
+        f"execute if score {n('e')} matches 11 if score {n('coe')} matches 1 run return run "
+        + bar({"text": "Deux cœurs, serrés en même temps, accroupis", "color": RED}),
+        f"execute if score {n('e')} matches 11 if score {n('coe')} matches 2 run return run "
         + bar({"text": "Suivez le fil rouge jusqu'au bout, et remontez", "color": GOLD}),
         goal(
             11,
@@ -2488,6 +2592,7 @@ def rules(g, kit):
         tick=[f"execute if score {n('p')} matches 2 in {DIM} run {call('partie')}"],
         second=[f"execute if score {n('p')} matches 2 in {DIM} run {call('horloge')}"],
         load=[
+            *puzzles.load,
             *(f"scoreboard objectives add mj_km_{k} dummy" for k in ("id", *own, "attend")),
             "team add mj_kami",
             "team modify mj_kami nametagVisibility never",  # a name would be read through the trees

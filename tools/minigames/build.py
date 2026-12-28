@@ -57,7 +57,6 @@ import cartes
 import couronne
 import ciel
 import classement
-import disparus
 import duels
 import fenetres
 import efface
@@ -66,10 +65,12 @@ import fondateur
 import groupes
 import hikabrain
 import metal
+import monstres
 import personnages
 import places
 import rush
 import salles
+import sculpture
 import sons
 import structures
 import titres
@@ -147,7 +148,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 23  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 33  # raise it with every change: MineControl then offers to update older servers
+REVISION = 34  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -951,7 +952,7 @@ for z, k in ((-1, "iron"), (2, "golden")):
 deco += classement.signs(TXT, SC)
 for name, lines in classement.functions(NS).items():
     W(fn / f"classement/{name}.mcfunction", "\n".join(lines) + "\n")
-for name, lines in efface.files(NS).items():
+for name, lines in (efface.files(NS) | monstres.functions(NS)).items():
     W(fn / f"{name}.mcfunction", "\n".join(lines) + "\n")
 # secrets: a place to step in, counted once per player
 SECRETS = {
@@ -1635,6 +1636,9 @@ for g in LATE_JOIN:
     own_sec[g["id"]] = lines["second"]
     WINDOWS[g["id"]] = lines.get("windows")
     charge += lines["load"]
+# The creatures of the horror games walk by themselves when a game moves them (sculpture.py)
+tick += [f"execute as @e[type=item_display,tag=mj_mo] at @s run function {NS}:modele/tic"]
+charge += sculpture.LOAD
 # What the duels share. Their maps never use a block that players place: they could be broken with it.
 drawn = {b.split("[")[0] for g in DUELS for b in ARENAS[g["id"]].values()}
 assert not drawn & set(duels.PLACED), sorted(drawn & set(duels.PLACED))
@@ -3116,7 +3120,7 @@ h = hud.build(
     | banniere.files(NAME)
     | couronne.files()
     | fantome.files()
-    | disparus.files()
+    | monstres.files(fenetres.light)
     | sons.files()
     | visages.files(),
 )
@@ -3160,7 +3164,7 @@ manifest = {
         "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
         "require-resource-pack": "true",
         "resource-pack-prompt": json.dumps(
-            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 150 Ko."}
+            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 2 Mo."}
         ),
     },
 }

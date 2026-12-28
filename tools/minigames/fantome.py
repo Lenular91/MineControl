@@ -1,76 +1,13 @@
-"""What is only seen in the school of Hanako: her clothes, those of the dolls, and her face on the whole screen."""
+"""What is only seen in the school of Hanako: her face on the whole screen."""
 
 import math
 from random import Random
 
 from fenetres import light as light_file
-from personnages import ARMS, LEGS, SIDES, SNOW, Skin, dark, mix
+from personnages import mix
 
 HAIR, DEAD = (18, 14, 20), (206, 208, 200)
 SCREEN = (160, 90)  # stretched over the screen of the player
-
-
-def hanako():
-    """A white blouse, a red skirt with its straps, bare feet; no eyes under the hair."""
-    s = Skin(31)
-    s.head(DEAD, HAIR, fringe=2, back=8)
-    for y in range(3, 7):
-        for x in (0, 7):
-            s.dot("head", "front", x, y, HAIR)
-    for x in (1, 2, 5, 6):  # two holes, and what runs down from them
-        for y in (3, 4):
-            s.dot("head", "front", x, y, (14, 8, 12))
-    for x, y in ((2, 5), (5, 5), (5, 6)):
-        s.dot("head", "front", x, y, (110, 24, 30))
-    for x in range(2, 6):
-        s.dot("head", "front", x, 6, (40, 10, 16))
-        s.dot("head", "front", x, 7, (22, 6, 10) if x in (3, 4) else dark(DEAD, 0.3))
-    blouse, skirt = (214, 210, 200), (142, 22, 30)
-    s.fill("body", blouse, grain=0.12)
-    s.fill("body", skirt, rows=range(7, 12), grain=0.2)
-    for y in range(7):
-        for side in ("front", "back"):
-            for x in (1, 6):
-                s.dot("body", side, x, y, dark(skirt, 0.1))
-    for x, y in ((3, 2), (4, 4), (3, 5), (5, 6), (2, 6)):  # old stains
-        s.dot("body", "front", x, y, (122, 44, 40))
-    for arm in ARMS:
-        s.fill(arm, DEAD, grain=0.08)
-        s.fill(arm, blouse, rows=range(0, 5), grain=0.12)
-        for side in SIDES:
-            for x in range(3):
-                s.dot(arm, side, x, 11, (70, 40, 44))
-    for leg in LEGS:
-        s.fill(leg, DEAD, grain=0.1)
-        s.fill(leg, skirt, rows=range(0, 5), grain=0.2)
-        s.fill(leg, skirt, rows=range(0, 6), over=True, ends=False, grain=0.2)
-        for side in SIDES:
-            for x in range(4):
-                s.dot(leg, side, x, 11, (96, 78, 76))
-    return s.im
-
-
-def doll():
-    """An ichimatsu: a white face that smiles, straight black hair, a red kimono."""
-    s = Skin(32)
-    white = (246, 240, 232)
-    s.head(white, HAIR, eyes=(10, 8, 12), fringe=3, back=8)
-    for x in (0, 7):
-        for y in range(2, 8):
-            s.dot("head", "front", x, y, HAIR)
-    for x in (1, 2, 5, 6):
-        s.dot("head", "front", x, 4, (12, 8, 14))
-    for x in (1, 6):
-        s.dot("head", "front", x, 5, (236, 150, 150))
-    for x, y in ((2, 6), (3, 7), (4, 7), (5, 6)):  # wider than it should be
-        s.dot("head", "front", x, y, (150, 16, 28))
-    s.dot("head", "front", 3, 5, dark(white, 0.1))
-    for y in range(4):  # a crack
-        s.dot("head", "front", 5 + (y > 1), 3 + y, dark(white, 0.45))
-    s.kimono((170, 28, 40), (246, 236, 220), (220, 172, 76), (150, 24, 36), white)
-    for leg, x, y in (("leg_r", 1, 3), ("leg_l", 2, 6), ("leg_r", 2, 8)):
-        s.flower(leg, "front", x, y, SNOW, over=True)
-    return s.im
 
 
 def face(step):
@@ -136,6 +73,4 @@ def face(step):
 def files():
     """path -> picture, for the pack."""
     out = {f"assets/minijeux/textures/misc/hanako_{k}.png": light_file(face(k)) for k in (1, 2, 3)}
-    out["assets/minijeux/textures/entity/npc/hanako.png"] = light_file(hanako())
-    out["assets/minijeux/textures/entity/npc/poupee.png"] = light_file(doll())
     return out
