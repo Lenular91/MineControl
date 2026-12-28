@@ -131,7 +131,7 @@ def rules(g, k):
     """Writes the functions of the puzzles. k: the helpers of kamikakushi.py. Returns what its scenes call."""
     F, n, call, put, at, also = k.F, k.n, k.call, k.put, k.at, k.also
     alive, free, here, NS, ST, SNBT, cx = k.alive, k.free, k.here, k.NS, k.ST, k.SNBT, g["x"]
-    sound, near, tell, title, ours = k.sound, k.near, k.tell, k.title, k.ours
+    sound, near, tell, title, ours, notice = k.sound, k.near, k.tell, k.title, k.ours, k.notice
     draw = lambda name, a, b: f"execute store result score {n(name)} run random value {a}..{b}"
     copy = lambda to, of: f"scoreboard players operation {n(to)} = {n(of)}"
     same = lambda *names: " ".join(f"if score {n(a)} = {n(b)}" for a, b in names)
@@ -176,7 +176,7 @@ def rules(g, k):
         for j, lines in enumerate(steps, 1):
             F(f"aide_{name}_{j}", *lines, sound(here, "block.bell.resonate", 0.5, 1.4))
 
-    hint = lambda *parts: tell(here, {"text": "La forêt murmure : ", "color": BLUE}, *parts)
+    hint = lambda *parts: notice(here, "foret", *parts)
 
     # ------------------------------------------------------------------ the lock of the driver's cab
     wall, desk_side = cx + 15.03, cx + 13.97
@@ -243,10 +243,11 @@ def rules(g, k):
                 f"execute if score {n(f'bil{j}')} matches {s} run {line}"
                 for s in two
                 for line in (
-                    tell(
+                    notice(
                         here,
-                        {"text": f"✎ Billet n° {j}. ", "color": GOLD, "bold": True},
+                        "indice",
                         white(f"Destination : {STATIONS[s - 1]}."),
+                        label=[{"text": f"Billet n° {j}"}],
                     ),
                     writes(f"mj_km_bil{j}", white(f"n° {j}  {STATIONS[s - 1]}")),
                 )
@@ -393,7 +394,8 @@ def rules(g, k):
         [hint(white("le schéma du tableau est affiché tout au fond du dernier wagon."))],
         [hint(white("quatre bornes, trois fusibles : une couleur par borne, et une borne reste vide."))],
         [
-            f"execute if score {n(f'sch{j}')} matches {c} run " + tell(here, *says_(j, c))
+            f"execute if score {n(f'sch{j}')} matches {c} run "
+            + notice(here, "foret", *says_(j, c), label=[{"text": "Le schéma du tableau"}])
             for j in range(SOCKETS)
             for c in range(4)
         ],
@@ -429,8 +431,9 @@ def rules(g, k):
             f"vers_{j}",  # as the only one who hears it
             *[
                 f"execute if score {n(f'ver{j}')} matches {v} run "
-                + tell(
+                + notice(
                     "@s",
+                    "secret",
                     grey("À ton oreille, une voix d'enfant : "),
                     {"text": verse(j, v), "color": PALE, "italic": True},
                 )
@@ -518,8 +521,9 @@ def rules(g, k):
         put("cl", 2),
         put("aide", 0),
         put("mel", -30),
-        tell(
+        notice(
             here,
+            "but",
             white("Une haie barre le chemin. Quatre cloches sonnent toutes seules, puis se taisent. "),
             {"text": "Elles attendent une réponse.", "color": GOLD},
         ),
@@ -719,8 +723,9 @@ def rules(g, k):
             for x, y, z in (g["noeuds"][r] for r in two)
         ],
         f"scoreboard players set {hearts('')} mj_km_attend 0",
-        tell(
+        notice(
             here,
+            "but",
             white("Le fil se tend, mais les racines tiennent bon. Deux cœurs battent dans le terrier. "),
             {"text": "Accroupissez-vous contre les deux, en même temps.", "color": GOLD},
         ),

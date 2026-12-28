@@ -21,6 +21,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   wins and records in each game, and 28 achievements, which unlock titles, trails and victory effects. None of
   them helps to win. The rounds already kept by MineControl are counted. See
   [ADR 0079](docs/adr/0079-profil-et-succes.md).
+- Minigames: three rewards for the founder of the server alone, put on or taken off with a click in their profile. A title in
+  shining gold letters, the wings of a phoenix with a flower under each step, and a coronation after a win: a giant
+  crown comes down from the sky between two dragons. Other players do not see them in their own profile. See
+  [ADR 0084](docs/adr/0084-parures-du-fondateur.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
   trees and everybody has vanished but you. Search the
   train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
@@ -33,6 +37,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   the train. Each has its own puzzles, creature and sounds. Existing servers get them with « Mettre à jour » once
   stopped; players download a new texture pack of less than 2 MB. See
   [ADR 0081](docs/adr/0081-kamikakushi-la-suite.md).
+- Kamikakushi: clues, papers, goals and dangers now show in the middle of the screen, one after the other, instead of only
+  going by in the chat. A notebook next to the lamp keeps them all, and whoever joins late gets the pages already found.
+  See [ADR 0083](docs/adr/0083-messages-de-kamikakushi.md).
 - Discord: a server can write in one of your channels, through a webhook link you paste in its new « Discord » card.
   One message shows whether it is open, how many players are there and which games are on, edited in place without
   any notification. On a minigames server, the evening's ranking is posted once everybody has left for five minutes,
@@ -267,6 +274,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the lobby is arranged in five quarters, one for each family of games: the plaza for the last one standing,
+  PvP to the west, races to the south around the pond, mystery to the north in a darker garden, and building to the
+  east. A gate names each of them, and a click on a family in the compass takes you there. Ten places are already
+  drawn for the next games. Existing servers get it with « Mettre à jour » once stopped. See
+  [ADR 0082](docs/adr/0082-quartiers-du-hub.md).
 - Minigames: the creatures of Hanako and Kamikakushi no longer have the shape of a player. They are sculpted and
   animated for these games, and still need no mod. See [ADR 0077](docs/adr/0077-creatures-et-enigmes.md).
 - Kamikakushi: six puzzles to solve together, with another solution at every game: a lock, an electric panel, stone

@@ -21,11 +21,20 @@ def _all() -> dict[str, str]:
     return {k.removeprefix(home)[:-11]: v for k, v in _data_pack().items() if k.startswith(home)}
 
 
+def _spoken(name: str) -> str:
+    """A function with the words of its notices, each one where it is said."""
+
+    def said(call: re.Match[str]) -> str:
+        return _function(call[1]).splitlines()[0]
+
+    return re.sub(rf"function minijeux:{GAME}/(avis_\w+)", said, _function(name))
+
+
 def test_every_function_exists() -> None:
     """A call to a missing function stops the story without a word."""
     pack = _data_pack()
     for name, text in _all().items():
-        for called in re.findall(r"function minijeux:([\w/]+)", text):
+        for called in re.findall(r"function minijeux:([\w/]+)(?![\w/$])", text):
             assert f"function/{called}.mcfunction" in pack, (name, called)
 
 
@@ -90,7 +99,7 @@ def test_nobody_stays_in_the_loop_for_ever() -> None:
     last = [line for line in _function("apres").splitlines() if "matches 3.." in line]
     assert last
     name = last[0].rsplit("/", 1)[1]
-    assert "éteignez toutes les lampes" in _function(name).lower()
+    assert "éteignez toutes les lampes" in _spoken(name).lower()
 
 
 def test_she_counts_one_more_than_there_are_players() -> None:
@@ -351,7 +360,7 @@ def test_the_lock_only_asks_for_what_can_be_read() -> None:
     for k in (1, 2, 3):
         assert _draws("prepare", f"voie{k}") == (1, 9)
         low, high = _draws("prepare", f"bil{k}")
-        given = _function(f"billet_{k}")
+        given = _spoken(f"billet_{k}")
         for station in range(low, high + 1):
             assert f"_bil{k} mj_n matches {station} run tellraw" in given
         assert f"_cad{k} mj_n matches 10.. run" in _function(f"chiffre_r{k}")
@@ -377,7 +386,7 @@ def test_each_verse_is_only_heard_by_one_player() -> None:
     verses = _function("vers")
     for j in range(4):
         assert re.search(rf"matches {j + 1} run return run execute as @a\S+limit=1\]", verses)
-        told = [line for line in _function(f"vers_{j}").splitlines() if "tellraw" in line]
+        told = [line for line in _spoken(f"vers_{j}").splitlines() if "tellraw" in line]
         assert len(told) == 4
         assert all("tellraw @s " in line for line in told)
     # the guardians show the way in the dark only once they look where they should
@@ -457,3 +466,97 @@ def test_who_counts_goes_away_when_nobody_moves() -> None:
     assert late
     assert f"scoreboard players set #{GAME}_h mj_n 5" in _function(late[1])
     assert f"function minijeux:{GAME}/eloigne" in _function("respire")
+
+
+def _notices() -> dict[str, str]:
+    return {k: v for k, v in _all().items() if re.fullmatch(r"montre_\d+", k)}
+
+
+def test_what_matters_is_shown_in_the_middle_of_the_screen() -> None:
+    """The chat runs too fast: a hint, a goal, a paper or a verse is also a notice, then a page."""
+    functions = _all()
+    for opener in ("acte_2", "vers_0", "billet_1", "aide_cadenas_1", "lettre_1", "cortege_cloche"):
+        received = [
+            r
+            for told in re.findall(rf"{GAME}/(avis_\w+)", functions[opener])
+            for r in re.findall(rf"{GAME}/(recoit_\d+)", functions[told])
+        ]
+        assert received, opener
+        for name in received:
+            assert f"function minijeux:{GAME}/note" in functions[name], opener
+    # a danger does not wait behind the others
+    [bell] = re.findall(rf"{GAME}/(avis_\w+)", functions["cortege_cloche"])
+    [urgent] = re.findall(rf"{GAME}/(recoit_\d+)", functions[bell])
+    assert f"{GAME}/montre_" in functions[urgent].split("/en_file")[0]
+
+
+def test_a_notice_is_drawn_with_letters_of_the_pack_and_fits_the_screen() -> None:
+    pack = _players_pack()
+    with zipfile.ZipFile(BytesIO(pack)) as files:
+        fonts = {
+            f"minijeux:avis_{k}": json.loads(files.read(f"assets/minijeux/font/avis_{k}.json"))
+            for k in range(1, 5)
+        }
+    known = {
+        name: {c for p in font["providers"] for line in p.get("chars", []) for c in line}
+        | set(font["providers"][0]["advances"])
+        for name, font in fonts.items()
+    }
+    assert len(_notices()) > 40
+    for name, text in _notices().items():
+        assert re.search(r"title @s times \d+ \d+ \d+", text), name
+        [drawn] = [line for line in text.splitlines() if line.startswith("title @s subtitle ")]
+        pieces = json.loads(drawn.removeprefix("title @s subtitle "))["extra"]
+        assert len({piece["font"] for piece in pieces}) <= len(fonts)
+        for piece in pieces:
+            assert set(piece.get("text", "0")) <= known[piece["font"]] - {"\0"}, name
+
+
+def _book_lines(text: str) -> int:
+    """The lines a text takes in a book of the game, whose pages are 114 pixels wide."""
+    narrow = {
+        ".": 2,
+        ",": 2,
+        ":": 2,
+        "i": 2,
+        "!": 2,
+        "'": 2,
+        "l": 3,
+        "t": 4,
+        " ": 4,
+        "f": 5,
+        "k": 5,
+    }
+    count = 0
+    for line in text.split("\n"):
+        count, used = count + 1, 0
+        for word in line.split(" "):
+            size = sum(narrow.get(letter, 6) for letter in word)
+            if used and used + size > 114:
+                count, used = count + 1, 0
+            used += size + 4
+    return count
+
+
+def test_no_page_of_the_notebook_is_cut() -> None:
+    """A page of a book shows fourteen lines: the rest of a paper would never be read."""
+    longest = 0
+    for name, text in _data_pack().items():
+        if not name.startswith(f"function/{GAME}/recoit_") or f"{GAME}/note" not in text:
+            continue
+        kept = text.splitlines()[0].partition(" set value ")[2]
+        for page in re.split(r'(?:page|suite):(?=\[")', kept)[1:]:
+            parts, _ = json.JSONDecoder().raw_decode(page)
+            words = "".join(p if isinstance(p, str) else p.get("text", "00") for p in parts)
+            longest = max(longest, _book_lines(words))
+    assert 8 < longest <= 14
+
+
+def test_the_notebook_keeps_each_thing_once_and_follows_who_comes_late() -> None:
+    written = _function("ecrit").splitlines()
+    assert written[0].startswith("$execute if data storage")
+    assert written[0].endswith("run return 0")
+    assert "prepend" in written[-1]  # the last thing found is on the first page
+    assert f"function minijeux:{GAME}/herite" in _function("rejoint")
+    assert "written_book" in _function("vide")  # nobody keeps it in the lobby
+    assert "written_book" in _function("chaque")  # and nobody loses it

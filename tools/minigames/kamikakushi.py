@@ -19,6 +19,7 @@ moves, what crawls in the burrow has no eyes and hears. The sounds are in sons.p
 import math
 from types import SimpleNamespace
 
+import avis
 import chapitres
 import enigmes
 import lampe
@@ -59,6 +60,7 @@ STATES = (
 LAMP = 'goat_horn[custom_data~{mj:"lampe"}]'
 MASK = 'paper[custom_data~{mj:"visage"}]'
 DOLL = 'paper[custom_data~{mj:"kokeshi"}]'
+NOTES = 'written_book[custom_data~{mj:"carnet"}]'
 NUMBERS = ("un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit")
 WHISPERS = (  # under the name of a friend, to one player only
     "attends moi",
@@ -128,6 +130,7 @@ def rules(g, kit):
             f"title {sel} times 5 {stay} 15",
             f"title {sel} subtitle " + SNBT({"text": small, "color": "white"}),
             f"title {sel} title " + SNBT({"text": SC(big), "color": col, "bold": True}),
+            f"scoreboard players set {sel} mj_km_lit {stay + 15}",  # a notice waits until it is gone
         ]
 
     sound = lambda sel, what, vol=1, pitch=1, where="~ ~ ~": (
@@ -137,9 +140,164 @@ def rules(g, kit):
         f"playsound {what} hostile {here} {where} {vol} {pitch}"
     )
     tell = lambda sel, *parts: f"tellraw {sel} " + SNBT(["", {"text": "◆ ", "color": PALE}, *parts])
-    says = lambda sel, name, text, col="white": tell(
-        sel, {"text": f"{name} : ", "color": GREY}, {"text": text, "color": col, "italic": True}
+
+    # What matters is also shown in the middle of the screen, one notice after the other, and kept in a notebook:
+    # the lists are in the storage, one for each player, whose number is « mj_km_id ».
+    notices, received, heard = [], [], {}
+
+    def flat(parts):
+        """[(words or score, colour)]: what avis.py draws."""
+        return [
+            ({"score": p["score"]} if "score" in p else p["text"], p.get("color", "white")) for p in parts
+        ]
+
+    def number(label, rows, colour):
+        """The notice with these words: « montre_k » draws it for one player."""
+        if (label, rows, colour) not in notices:
+            notices.append((label, rows, colour))
+            k, stay = len(notices), avis.lasts(rows)
+            F(
+                f"montre_{k}",
+                f"title @s times 4 {stay} 8",
+                "title @s subtitle " + SNBT(avis.notice(label, rows, colour)),
+                'title @s title ""',
+                f"scoreboard players set @s mj_km_lit {stay + 14}",
+            )
+        return notices.index((label, rows, colour)) + 1
+
+    def notice(sel, kind, *parts, short=None, label=None):
+        """One command: says it in the chat, shows it as soon as the screen is free, writes it in the notebook.
+        short: other words for the screen, when these name a player. label: what is written above, a paper mostly."""
+        name, colour, ink = avis.KINDS[kind]
+        told = parts
+        if label:
+            told = [{"text": "✎ ", "color": GOLD, "bold": True}]
+            told += [w | {"color": GOLD, "bold": True} for w in label] + [{"text": "\n"}, *parts]
+        title_ = [w for w, _ in flat(label)] if label else name and [name]
+        shown = short or parts
+        kept = shown if any("selector" in w for w in parts) else parts
+        dark = {GOLD: "#8a5a00", RED: "#a02020", BLUE: "#1f5f8a"}
+        head = [w | {"color": ink, "bold": True} for w in (label or [{"text": name or ""}])]
+        page = [
+            [
+                *head,
+                {"text": "\n\n"},
+                *(
+                    (w if isinstance(w, dict) else {"text": w}) | {"color": dark.get(c, "black")}
+                    for w, c in leaf
+                ),
+            ]
+            for leaf in avis.leaves("".join(w.get("text", "00") for w in head), flat(kept))
+        ]
+        ks = [number(title_, rows, colour) for rows in avis.pages(flat(shown), bool(title_))]
+        if (ks, page) not in received:
+            received.append((ks, page))
+            r = len(received)
+            F(
+                f"recoit_{r}",
+                f"data modify storage {ST} avis set value {{n:{ks[0]},"
+                + ",".join(f"{key}:{SNBT(['', *leaf])}" for key, leaf in zip(("page", "suite"), page))
+                + "}",
+                *([call("note")] if title_ else []),  # what is only said is not kept
+                *[call(f"montre_{k}") for k in ks[:1] if kind == "danger"],
+                *[
+                    line
+                    for k in (ks[1:] if kind == "danger" else ks)
+                    for line in (f"data modify storage {ST} avis.n set value {k}", call("en_file"))
+                ],
+            )
+        r = received.index((ks, page)) + 1
+        fn = f"avis_{r}_{heard.setdefault((sel, SNBT(list(told))), len(heard))}"
+        if fn not in written:
+            F(
+                fn,
+                tell(sel, *told),
+                f"execute as {sel} if entity @s[tag=mj_km_vivant] run {call(f'recoit_{r}')}",
+            )
+        return call(fn)
+
+    def says(sel, name, text, col="white"):
+        """Somebody speaks: under the picture as in a film, unless something is already written there."""
+        told = [{"text": f"{name} : ", "color": GREY}, {"text": text, "color": col, "italic": True}]
+        [rows] = avis.pages(flat(told), label=False)
+        k = number(None, rows, "white")
+        fn = f"dit_{k}_{heard.setdefault(sel, len(heard))}"
+        if fn not in written:
+            F(
+                fn,
+                tell(sel, *told),
+                f"execute as {sel} if score @s mj_km_lit matches ..0 run {call(f'montre_{k}')}",
+            )
+        return call(fn)
+
+    number_of = f"execute store result storage {ST} avis.id int 1 run scoreboard players get @s mj_km_id"
+    F(
+        "en_file",  # as a player: the notice waits for its turn, a danger never does
+        number_of,
+        "scoreboard players add @s mj_km_file 1",
+        f"{call('range')} with storage {ST} avis",
     )
+    F("range", f"$data modify storage {ST} files.j$(id) append value $(n)")
+    F(
+        "note",  # as a player: written once in their notebook
+        number_of,
+        f"data remove storage {ST} avis.neuf",
+        f"{call('ecrit')} with storage {ST} avis",
+        f"execute if data storage {ST} avis.neuf run {call('carnet')}",
+    )
+    F(
+        "ecrit",
+        f"$execute if data storage {ST} lus.j$(id).n$(n) run return 0",
+        f"$data modify storage {ST} lus.j$(id).n$(n) set value 1b",
+        f"data modify storage {ST} avis.neuf set value 1b",
+        f"$execute if data storage {ST} avis.suite run"
+        f" data modify storage {ST} pages.j$(id) prepend from storage {ST} avis.suite",
+        f"$data modify storage {ST} pages.j$(id) prepend from storage {ST} avis.page",
+    )
+    F(
+        "herite",  # as who comes in late: what the friend beside them has already found
+        number_of,
+        f"execute store result storage {ST} avis.de int 1 run scoreboard players get #ami mj_n",
+        f"{call('recopie')} with storage {ST} avis",
+        call("carnet"),
+    )
+    F(
+        "recopie",
+        f"$data modify storage {ST} pages.j$(id) set from storage {ST} pages.j$(de)",
+        f"$data modify storage {ST} lus.j$(id) set from storage {ST} lus.j$(de)",
+    )
+    F(
+        "carnet",  # as a player: the notebook, the last thing found on its first page
+        number_of,
+        f"{call('relie')} with storage {ST} avis",
+        f"execute if data storage {ST} livre.p[0] run {call('donne_carnet')} with storage {ST} livre",
+    )
+    F(
+        "relie",
+        f"data modify storage {ST} livre set value {{p:[]}}",
+        f"$data modify storage {ST} livre.p set from storage {ST} pages.j$(id)",
+    )
+    F(
+        "donne_carnet",
+        '$item replace entity @s hotbar.1 with written_book[item_model="minecraft:writable_book",'
+        f'custom_name={{text:"Carnet",color:"{GOLD}",italic:false}},enchantment_glint_override=false,'
+        'lore=[{text:"Tout ce que tu as trouvé.",color:"gray",italic:false}],'
+        'tooltip_display={hidden_components:["minecraft:written_book_content"]},custom_data={mj:"carnet"},'
+        'written_book_content={title:"Carnet",author:"",pages:$(p)}]',
+    )
+    F(
+        "suivant",  # as a player whose screen is free: the first of those that wait
+        number_of,
+        f"{call('prend')} with storage {ST} avis",
+        f"{call('montre')} with storage {ST} avis",
+    )
+    F(
+        "prend",
+        "scoreboard players remove @s mj_km_file 1",
+        f"$data modify storage {ST} avis.n set from storage {ST} files.j$(id)[0]",
+        f"$data remove storage {ST} files.j$(id)[0]",
+    )
+    F("montre", f"$function {NS}:{i}/montre_$(n)")
     box = lambda c: " ".join(map(str, c))
     fill = lambda c, block: f"fill {box(c)} {block}"
     model = lambda name: f'components:{{"minecraft:item_model":"{NS}:npc/{name}"}}'
@@ -241,6 +399,7 @@ def rules(g, kit):
         f"execute as @e[type=marker,tag=mj_km_lum] at @s run {call('noir')}",
         gone("@e[tag=mj_km_ent]"),
         *zero,
+        *[f"data remove storage {ST} {what}" for what in ("files", "pages", "lus")],
         there("ferme"),
     ]
     F("pret", *clean, f"schedule clear {NS}:{i}/sortie")
@@ -262,9 +421,12 @@ def rules(g, kit):
         "vu",
         "nuit",
         "charge",
+        "file",
+        "lit",
     )
     F(
         "vide",
+        f"clear @s {NOTES}",
         f"clear @s {LAMP}",
         f"clear @s {MASK}",
         f"clear @s {DOLL}",
@@ -319,9 +481,11 @@ def rules(g, kit):
         f"tag @s add mj_vivant_{i}",
         "tp @s @a[tag=mj_km_ami,limit=1]",
         "execute if entity @a[tag=mj_km_ami,tag=mj_km_prise] run tag @s add mj_km_prise",
+        "scoreboard players operation #ami mj_n = @a[tag=mj_km_ami,limit=1] mj_km_id",
         "tag @a remove mj_km_ami",
         f"scoreboard players add {n('joue')} 1",
         f"execute at @s run {call('entre')}",
+        call("herite"),
         f"execute if score {n('e')} matches 2.. run {call('allume')}",
         tell(here, who, {"text": " était dans un autre wagon.", "color": GREY}),
     )
@@ -549,9 +713,15 @@ def rules(g, kit):
         ],
         *scenery,
         *title(here, "Kamikakushi", "chapitre 1 : l'arrêt", PALE, 80),
-        tell(
+        notice(
             here,
-            {"text": "13 novembre, dernier train. Vous vous étiez endormis.", "color": GREY, "italic": True},
+            "indice",
+            {
+                "text": "13 novembre, dernier train. Vous vous étiez endormis.",
+                "color": "white",
+                "italic": True,
+            },
+            label=[{"text": "Le dernier train"}],
         ),
     )
     F(
@@ -693,8 +863,9 @@ def rules(g, kit):
         + zone(-47, 60, -44, 63)
         + "] run tp @s ~ ~4 ~",
         *title(here, "", "le train s'est arrêté", PALE, 40),
-        tell(
+        notice(
             here,
+            "but",
             {
                 "text": "Tout le monde a disparu. Un cadenas à trois chiffres ferme la cabine du conducteur.\n",
                 "color": "white",
@@ -733,16 +904,11 @@ def rules(g, kit):
     )
     clue = lambda text: [
         f"scoreboard players add {n('indices')} 1",
-        f"tellraw {here} "
-        + SNBT(
-            [
-                "",
-                {"text": "✎ Indice ", "color": GOLD, "bold": True},
-                {"score": {"name": f"#{i}_indices", "objective": "mj_n"}, "color": GOLD, "bold": True},
-                {"text": f"/{CLUES}  ", "color": GREY},
-                *text,
-            ]
-        ),
+        *[  # the number is written once for all: the notebook would show the last one everywhere
+            f"execute if score {n('indices')} matches {v} run "
+            + notice(here, "indice", *text, label=[{"text": f"Indice {v}/{CLUES}"}])
+            for v in range(1, CLUES + 1)
+        ],
         sound(here, "item.book.page_turn", 1, 0.7),
     ]
     read = lambda text: [{"text": text, "color": "white", "italic": True}]
@@ -880,26 +1046,24 @@ def rules(g, kit):
         ],
         near("block.iron_door.open", 1, 0.6),
         f'summon interaction {desk[0]} {desk[1]} {desk[2]} {{Tags:["mj_km_ent","mj_km_pupitre"],width:1.3f,height:1.6f,response:1b}}',
-        f"tellraw {here} "
-        + SNBT(
-            [
-                "",
-                {"text": "✎ Carnet du conducteur\n", "color": GOLD, "bold": True},
-                {
-                    "text": "« 13 novembre. Elle est encore sur la voie. Chaque année je freine, chaque année il n'y a "
-                    "personne sous les roues.\n",
-                    "color": "white",
-                    "italic": True,
-                },
-                {
-                    "text": "Mon père disait : quand le chemin se répète, éteins ta lumière. Les feux bleus "
-                    "connaissent la sortie.\n",
-                    "color": BLUE,
-                    "italic": True,
-                },
-                {"text": "Cette fois, je descends la chercher. »\n", "color": "white", "italic": True},
-                {"text": "   Le pupitre est mort : il manque trois fusibles. Un par wagon.", "color": GREY},
-            ]
+        notice(
+            here,
+            "indice",
+            {
+                "text": "« 13 novembre. Elle est encore sur la voie. Chaque année je freine, chaque année il n'y a "
+                "personne sous les roues.\n",
+                "color": "white",
+                "italic": True,
+            },
+            {
+                "text": "Mon père disait : quand le chemin se répète, éteins ta lumière. Les feux bleus "
+                "connaissent la sortie.\n",
+                "color": BLUE,
+                "italic": True,
+            },
+            {"text": "Cette fois, je descends la chercher. »\n", "color": "white", "italic": True},
+            {"text": "   Le pupitre est mort : il manque trois fusibles. Un par wagon.", "color": GREY},
+            label=[{"text": "Carnet du conducteur"}],
         ),
         sound(here, "item.book.page_turn", 1, 0.7),
     )
@@ -936,8 +1100,9 @@ def rules(g, kit):
         f"execute if score {n('fus')} matches 2 as @a[tag=mj_km_moi,limit=1] at @s run {call('eclair_pendu')}",
         f"execute if score {n('fus')} matches {FUSES} run {put('kt', 101)}",
         f"execute if score {n('fus')} matches {FUSES} run "
-        + tell(
+        + notice(
             here,
+            "but",
             {"text": "Un rouge, un bleu, un jaune. ", "color": "white"},
             {"text": "Branchez-les sur le tableau de la cabine, puis essayez le pupitre.", "color": GOLD},
         ),
@@ -962,8 +1127,9 @@ def rules(g, kit):
             f"execute if score {n('kt')} matches 100 run {line}"
             for line in (
                 *speaker("Contrôle des billets.", 0.8),
-                tell(
+                notice(
                     here,
+                    "danger",
                     {"text": "Cachez-vous : ", "color": RED, "bold": True},
                     {
                         "text": "accroupis entre deux banquettes, lampe éteinte, et ne bougez plus.",
@@ -1282,8 +1448,9 @@ def rules(g, kit):
         *[put(f"gar{j}", 1) for j in range(4)],
         call("pose_gardiens"),
         sound(alive, "block.wood.break", 0.8, 0.5, "^-5 ^ ^-6"),
-        tell(
+        notice(
             here,
+            "but",
             {"text": "Sur le muret, quatre gardiens de pierre se sont tournés vers vous. ", "color": "white"},
             {"text": "Ils pivotent quand on les touche.", "color": GOLD},
         ),
@@ -1351,8 +1518,9 @@ def rules(g, kit):
             for x, y, z in g["ledge"]
         ],
         says(here, "Une voix d'enfant", "La lumière ment."),
-        tell(
+        notice(
             here,
+            "indice",
             {"text": "Le carnet du conducteur : ", "color": GREY},
             {"text": "« quand le chemin se répète, éteins ta lumière ».", "color": BLUE, "italic": True},
         ),
@@ -1369,7 +1537,7 @@ def rules(g, kit):
         at(also(alive, "sort=random", "limit=1"), "eclair"),
         sound(alive, "entity.creaking.activate", 1, 0.5, "^ ^ ^-7"),
     )
-    plain = lambda text: tell(here, {"text": text, "color": BLUE, "bold": True})
+    plain = lambda text: notice(here, "foret", {"text": text, "color": BLUE})
     F(
         "apres_2",
         plain("Les feux bleus ne se montrent que dans le noir. Éteignez vos lampes."),
@@ -1411,8 +1579,9 @@ def rules(g, kit):
         ],
         sound(alive, "block.soul_sand.place", 1, 0.5),
         sound(alive, "block.bell.resonate", 0.7, 0.6),
-        tell(
+        notice(
             here,
+            "but",
             {"text": "Des feux bleus s'allument sur le côté du chemin. ", "color": BLUE},
             {"text": "Gardez vos lampes éteintes.", "color": GREY},
         ),
@@ -1468,8 +1637,9 @@ def rules(g, kit):
         f"execute as @e[type=marker,tag=mj_km_cache,sort=random,limit=1] at @s run {call('cache_un')}",
         "kill @e[type=marker,tag=mj_km_cache]",
         *title(here, "la clairière", "écoutez : elles pleurent", PALE, 60),
-        tell(
+        notice(
             here,
+            "but",
             {"text": "Des poupées pleurent entre les arbres. ", "color": "white"},
             {"text": "Autour de l'autel, huit pierres attendent la leur.", "color": GOLD},
         ),
@@ -1491,18 +1661,16 @@ def rules(g, kit):
     F(
         "regles",  # at the altar, on a plate; it is the only help
         put("regle", 1),
-        f"tellraw {here} "
-        + SNBT(
-            [
-                "",
-                {"text": "✎ Gravé sur l'autel\n", "color": GOLD, "bold": True},
-                {"text": "« Quand elle compte, elle a le dos tourné.\n", "color": "white", "italic": True},
-                {
-                    "text": "Quand elle se retourne, ne bouge plus, et n'aie pas de lumière. »",
-                    "color": RED,
-                    "italic": True,
-                },
-            ]
+        notice(
+            here,
+            "indice",
+            {"text": "« Quand elle compte, elle a le dos tourné.\n", "color": "white", "italic": True},
+            {
+                "text": "Quand elle se retourne, ne bouge plus, et n'aie pas de lumière. »",
+                "color": RED,
+                "italic": True,
+            },
+            label=[{"text": "Gravé sur l'autel"}],
         ),
         sound(here, "item.book.page_turn", 1, 0.7),
     )
@@ -1811,7 +1979,9 @@ def rules(g, kit):
         **dict(
             F=F, n=n, call=call, put=put, at=at, also=also, alive=alive, free=free, here=here, ST=ST, NS=NS
         ),
-        **dict(SNBT=SNBT, sound=sound, near=near, tell=tell, title=title, ours=ours, zone=zone),
+        **dict(
+            SNBT=SNBT, sound=sound, near=near, tell=tell, notice=notice, title=title, ours=ours, zone=zone
+        ),
         **dict(clicked=clicked, figure=figure, display=display, opened=opened),
     )
     puzzles = enigmes.rules(g, SimpleNamespace(**shared))
@@ -1874,20 +2044,33 @@ def rules(g, kit):
         "playsound block.mangrove_roots.break master @s ~ ~ ~ 1 0.5",
         *[
             f"execute if score {n('joue')} matches 2.. if score {n('e')} matches {scenes} run "
-            + tell(
+            + notice(
                 here,
+                "but",
                 who,
                 {"text": f" est {place_}. ", "color": "white"},
                 {"text": "Restez devant pour ouvrir.", "color": GREY},
+                short=[
+                    {"text": f"Un voyageur est {place_}. ", "color": "white"},
+                    {"text": "Restez devant pour ouvrir.", "color": GOLD},
+                ],
             )
             for scenes, place_ in where_.items()
         ],
         f"execute if score {n('joue')} matches 2.. if score {n('e')} matches ..12 run "
-        + tell(
+        + notice(
             here,
+            "but",
             who,
             {"text": " est dans l'arbre mort, au nord-est de la clairière. ", "color": "white"},
             {"text": "Restez devant ses racines pour les arracher.", "color": GREY},
+            short=[
+                {
+                    "text": "Un voyageur est dans l'arbre mort, au nord-est de la clairière. ",
+                    "color": "white",
+                },
+                {"text": "Restez devant ses racines pour les arracher.", "color": GOLD},
+            ],
         ),
     )
     cell = g["niche"]
@@ -1898,11 +2081,16 @@ def rules(g, kit):
         "effect give @s blindness 3 0 true",
         "playsound block.mangrove_roots.break master @s ~ ~ ~ 1 0.5",
         f"execute if score {n('joue')} matches 2.. run "
-        + tell(
+        + notice(
             here,
+            "but",
             who,
             {"text": " a été emporté. ", "color": "white"},
             {"text": "Une niche fermée par des racines, au sud du terrier.", "color": GREY},
+            short=[
+                {"text": "Un voyageur a été emporté. ", "color": "white"},
+                {"text": "Cherchez une niche fermée par des racines, au sud du terrier.", "color": GOLD},
+            ],
         ),
     )
     F(
@@ -2092,8 +2280,9 @@ def rules(g, kit):
         put("coe", 2),
         gone("@e[type=item_display,tag=mj_km_coeur]"),
         fill(g["racines"], "air replace mangrove_roots"),
-        tell(
+        notice(
             here,
+            "but",
             {"text": "Quelque part, des racines lâchent. ", "color": "white"},
             {"text": "Suivez le fil rouge jusqu'au bout, et remontez.", "color": GOLD},
         ),
@@ -2105,23 +2294,21 @@ def rules(g, kit):
         *age(70, *title(here, "", "suivez le fil rouge", PALE, 40)),
         *age(
             130,
-            f"tellraw {here} "
-            + SNBT(
-                [
-                    "",
-                    {"text": "✎ Gravé dans une racine\n", "color": GOLD, "bold": True},
-                    {
-                        "text": "« Elle n'a pas d'yeux. Elle n'en a pas besoin.\n",
-                        "color": "white",
-                        "italic": True,
-                    },
-                    {
-                        "text": "Cours, et elle t'entend de loin. Accroupis-toi, et tu n'existes plus. »\n",
-                        "color": RED,
-                        "italic": True,
-                    },
-                    {"text": "   Coupez les bobines de fil rouge pour rouvrir la sortie.", "color": GREY},
-                ]
+            notice(
+                here,
+                "indice",
+                {
+                    "text": "« Elle n'a pas d'yeux. Elle n'en a pas besoin.\n",
+                    "color": "white",
+                    "italic": True,
+                },
+                {
+                    "text": "Cours, et elle t'entend de loin. Accroupis-toi, et tu n'existes plus. »\n",
+                    "color": RED,
+                    "italic": True,
+                },
+                {"text": "   Coupez les bobines de fil rouge pour rouvrir la sortie.", "color": GREY},
+                label=[{"text": "Gravé dans une racine"}],
             ),
             sound(here, "item.book.page_turn", 1, 0.7),
         ),
@@ -2411,6 +2598,8 @@ def rules(g, kit):
         ],
         at(also(alive, "scores={mj_km_choc=1..}"), "choc"),
         at(also(alive, "scores={mj_km_flash=1..}"), "flash"),
+        f"scoreboard players remove {also(alive, 'scores={mj_km_lit=1..}')} mj_km_lit 1",
+        f"execute as {also(alive, 'scores={mj_km_file=1..,mj_km_lit=..0,mj_km_flash=..0,mj_km_choc=0}')} run {call('suivant')}",
         at("@e[type=item_display,tag=mj_km_bond]", "bond"),
         at("@e[type=item_display,tag=mj_km_dos]", "dos"),
         at(also(alive, "scores={mj_km_suivi=1..}"), "suit"),
@@ -2597,6 +2786,7 @@ def rules(g, kit):
         call("role"),
         f"execute if score {n('e')} matches 2.. unless items entity @s container.* {LAMP} unless items entity @s weapon.offhand {LAMP}"
         f" run item replace entity @s hotbar.0 with {lamp}",
+        f"execute unless items entity @s container.* {NOTES} unless items entity @s weapon.offhand {NOTES} run {call('carnet')}",
         *[
             f"execute if score @s mj_km_{k} matches 1.. run scoreboard players remove @s mj_km_{k} 1"
             for k in ("voix", "songe", "peur")

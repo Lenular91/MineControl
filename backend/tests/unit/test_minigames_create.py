@@ -667,7 +667,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 25" in done[2]  # only then
+    assert "set #carte mj_n 26" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -982,19 +982,79 @@ def test_nothing_of_an_older_lobby_stays_above_the_ground() -> None:
     assert "forceload add -100 -105 90 65" in _data_pack()["function/construire.mcfunction"]
 
 
-# The old well, the small bath and the small tower: seven gates are enough around the lobby.
-SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29), (12, -29), (10, 22)}
+# Where the games of each family stand in the lobby. A game added later must stay with its family.
+QUARTERS = {
+    "Élimination": {(-10, -20), (10, -20), (18, -14)},
+    "PvP": {(-32, 21), (-26, 27), (-26, 15), (-20, 21), (-32, 6)},
+    "Parcours": {(10, 22), (-10, 22), (0, 54)},
+    "Mystère": {(-12, -29), (12, -29), (0, -65), (-10, -63), (10, -63)},
+    "Création": {(43, -12)},
+}
+# Places without a game yet: a small garden, ready for the next one.
+FREE = {(-18, -14), (16, 12), (-22, 7), (-41, 26), (-12, 47), (12, 47), (-19, -57), (19, -57)} | {
+    (58, 6),
+    (58, -7),
+}
+# Those with a gate, and the way to its back.
+GATES = {
+    **dict.fromkeys([(-10, -20), (10, -20), (18, -14), (0, -65), (-10, -63), (10, -63)], (0, -1)),
+    (43, -12): (0, -1),
+    (0, 54): (0, 1),
+}
 # The court of the duels: a gate on each side, and the way to its back.
 COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
+
+
+def test_the_games_of_a_family_stand_together() -> None:
+    _, stands = _lobby()
+    families = {game.id: game.category for game in minigames_bundle().games}
+    names = re.findall(
+        r"^summon interaction \S+ \S+ \S+ \{Tags:\[mj_deco,mj_(\w+)\]",
+        _data_pack()["function/deco.mcfunction"],
+        re.M,
+    )
+    found: dict[str, set[tuple[int, int]]] = {}
+    for name, spot in zip(names, stands, strict=True):
+        found.setdefault(families[name], set()).add(spot)
+    assert found == QUARTERS
+
+
+def test_a_new_game_finds_a_place_already_drawn() -> None:
+    blocks, stands = _lobby()
+    assert not FREE & set(stands)
+    for x, z in FREE:
+        assert blocks.get((x, 101, z), "air") != "air", (x, z)  # a garden, not an empty lot
+        benches = [blocks.get((x + a, 101, z + b), "air") for a in (-1, 0, 1) for b in (-3, 3)]
+        assert all(block.startswith("dark_oak_stairs") for block in benches), (x, z)
+
+
+def test_the_compass_leads_to_each_quarter() -> None:
+    pack = _data_pack()
+    blocks, _ = _lobby()
+    lines = pack["function/quartier/demande.mcfunction"].splitlines()
+    assert any(line.startswith("execute unless dimension minecraft:overworld") for line in lines)
+    moves = [re.search(r"matches (\d) run tp @s (\S+) (\S+) (\S+) ", line) for line in lines]
+    spots = {int(m[1]): tuple(int(float(n) // 1) for n in m.groups()[1:]) for m in moves if m}
+    assert sorted(spots) == [1, 2, 3, 4, 5]
+    for x, y, z in spots.values():
+        assert blocks.get((x, y, z), "air") == blocks.get((x, y + 1, z), "air") == "air", (x, z)
+    assert any("mj_quartier=1.." in line for line in pack["function/tick.mcfunction"].splitlines())
+    window = _settings("zMenu/inventories/mj_jeux.yml")["items"]
+    labels = [item for name, item in window.items() if name.startswith("quartier_")]
+    orders = [item["actions"][1]["commands"] for item in labels]
+    assert orders == [[f"trigger mj_quartier set {k}"] for k in range(1, 6)]
+    used = [slot for item in labels for slot in item["slots"]]
+    games = [item["slot"] for name, item in window.items() if name.endswith("_0")]
+    assert len(set(used)) == len(used)
+    assert not set(used) & set(games)
 
 
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
-    assert (len(stands), len(gates)) == (17, 7)
-    for x, z in gates:
-        turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
+    assert len(stands) == 17
+    assert set(GATES) <= set(stands)
+    for (x, z), turned in GATES.items():
 
         def at(
             side: int, up: int, back: int, x: int = x, z: int = z, t: tuple[int, int] = turned

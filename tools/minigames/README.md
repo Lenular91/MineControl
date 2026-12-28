@@ -11,6 +11,10 @@ Run from the repository root, with a folder holding the four plugin jars
 
     backend/.venv/Scripts/python tools/minigames/build.py <folder>
 
+The lobby is in `hub.py`. `QUARTERS` lists the places of each family of games: a new game takes the first free one of its
+family, which is a small garden until then. The names of the quarters and the way there from the compass are in
+`quartiers.py` ([ADR 0082](../../docs/adr/0082-quartiers-du-hub.md)).
+
 The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
 or blocked. The village of Hide and Seek is in `village.py` and its rules in
 `hide.py`: the build stops if a place is too dark or out of bounds, a house is
@@ -26,7 +30,8 @@ build stops if a room, a locker or one of the ghost's ways is blocked
 `monstres.py` with the bones and the moves of `sculpture.py`
 ([ADR 0077](../../docs/adr/0077-creatures-et-enigmes.md)). Its sounds and its faces are made by
 `sons.py` and `visages.py` into the folders of the same names; the build only reads them, and stops if a place of the
-story cannot be reached ([ADR 0076](../../docs/adr/0076-kamikakushi.md)). Both games share the lamp of `lampe.py`. The rooms of Build Battle are in `jardins.py` and its rules in
+story cannot be reached ([ADR 0076](../../docs/adr/0076-kamikakushi.md)). What it writes in the middle of the screen, and its
+notebook, are in `avis.py` ([ADR 0083](../../docs/adr/0083-messages-de-kamikakushi.md)). Both games share the lamp of `lampe.py`. The rooms of Build Battle are in `jardins.py` and its rules in
 `batir.py`: the build stops if a plot is not flat and empty or if a wall
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
@@ -70,7 +75,8 @@ windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.m
 `couronne.py` draws the crown of the title.
 
 `profil.py` writes the profile of a player, the achievements and what they unlock. Their numbers are kept by the
-worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)).
+worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)). `parures.py` writes what only the
+founder can wear ([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
 
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.

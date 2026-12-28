@@ -315,15 +315,23 @@ def mouse(s, x, y, right):
 
 
 # ---------------------------------------------------------------------- the windows
+def beside(count):
+    """How many squares the name of a family takes, before its games: up to six of them in a row."""
+    assert count < 7, "a family has too many games for one row of the compass"
+    return 4 if count < 6 else 3
+
+
 def games(title, rows):
     """The compass: one row for each family of games. rows: (name, icon, colour, how many games)."""
     s = Sheet(6, title, seed=1)
     for k, (name, icon, col, count) in enumerate(rows):
         x, y = s.square(k, 0)
-        s.plate(x, y + 1, 71, 16, col)
-        s.picture(x + 7, y + 4, icon)
-        s.write(x + 20, y + 5, name)
-        s.wells(((k, 4 + c) for c in range(count)), col)
+        first = beside(count)
+        s.plate(x, y + 1, SLOT * first - 1, 16, col)
+        if first > 3:
+            s.picture(x + 7, y + 4, icon)
+        s.write(x + (20 if first > 3 else 5), y + 5, name)
+        s.wells(((k, first + c) for c in range(count)), col)
         if count < 5:
             s.petals(2 * (5 - count), LEFT + SLOT * (4 + count) + 3, y + 3, W - 9, y + 15)
     x, y = s.square(5, 0)
@@ -544,7 +552,8 @@ def achievements(title, squares):
     return s.im
 
 
-def rewards(title, trails, effects):
+def rewards(title, trails, effects, founder=()):
+    """founder: the squares of what only they can wear, next to a crown."""
     s = Sheet(6, title, seed=14)
     middle = W // 2
     s.moon(middle, TOP + 8, 8)
@@ -558,7 +567,16 @@ def rewards(title, trails, effects):
         s.picture(x + 2, y + 5, icon)
         s.write(x + 15, y + 6, text)
         s.wells(squares, col)
-    s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
+    if founder:
+        import couronne
+
+        crown = couronne.draw()
+        x, y = s.square(5, 4)
+        s.im.alpha_composite(crown, (x - 9 + (SLOT - crown.width) // 2, y))
+        s.wells(founder, (232, 58, 84))
+        s.button((5, 0), 3, 1, (190, 134, 255), "boussole", "Retour")
+    else:
+        s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
     return s.im
 
 
