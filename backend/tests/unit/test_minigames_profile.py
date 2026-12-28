@@ -14,6 +14,8 @@ GAMES = [game.id for game in BUNDLE.games]
 ROOMS = dict(BUNDLE.rooms)
 ARENAS = [*GAMES, *ROOMS]
 TOGETHER = ("hanako", "kamikakushi")  # everybody on the same side
+FOUNDERS = (199, 299, 399)  # the title, the trail and the victory effect of the founder
+IS_FOUNDER = "if score @s mj_titre matches 1"
 
 
 def _function(name: str) -> str:
@@ -92,6 +94,7 @@ def test_no_window_gets_a_value_it_does_not_show_or_misses_one() -> None:
         ("profil", "ouvre_profil"),
         ("profil_succes", "ouvre_succes"),
         ("profil_recompenses", "ouvre_recompenses"),
+        ("profil_parures", "ouvre_parures"),
     ):
         given = set(re.findall(r"(\w+):\$\(\1\)", _profile(function)))
         assert given == set(re.findall(r"%zmenu_argument_(\w+)%", str(_window(window))))
@@ -117,12 +120,12 @@ def test_only_what_is_unlocked_can_be_worn() -> None:
     """The orders come from the players: each checks the achievement behind it."""
     asked = _profile("demande")
     runs = dict(re.findall(r"#q mj_n matches (\d+) run return run function (\S+)", asked))
-    for window in ("profil", "profil_succes", "profil_recompenses"):
+    for window in ("profil", "profil_succes", "profil_recompenses", "profil_parures"):
         assert _orders(window)
         for order in _orders(window):
             assert str(order) in runs, order
     for order, run in runs.items():
-        if int(order) > 100:
+        if int(order) > 100 and int(order) not in FOUNDERS:
             text = _function(run.removeprefix("minijeux:"))
             assert "execute unless entity @s[advancements={minijeux:succes/" in text.splitlines()[0]
 
@@ -134,6 +137,87 @@ def test_a_reward_never_changes_a_game() -> None:
             for line in _function(name).splitlines():
                 run = line.rsplit(" run ", 1)[-1]
                 assert run.startswith(("particle ", "playsound ")), (name, line)
+
+
+def test_what_the_founder_wears_is_refused_to_everybody_else() -> None:
+    asked = _profile("demande")
+    for order in FOUNDERS:
+        (run,) = re.findall(
+            rf"#q mj_n matches {order} run return run function minijeux:(\S+)", asked
+        )
+        first = _function(run).splitlines()[0]
+        assert first.startswith(
+            "execute unless score @s mj_titre matches 1 run return run tellraw @s"
+        )
+
+
+def test_only_the_founder_sees_that_these_rewards_exist() -> None:
+    assert not set(_orders("profil_recompenses")) & set(FOUNDERS)
+    assert set(_orders("profil_parures")) == set(_orders("profil_recompenses")) | set(FOUNDERS)
+    opened = [line for line in _profile("recompenses").splitlines() if "profil/parures" in line]
+    assert len(opened) == 1 and opened[0].startswith(f"execute {IS_FOUNDER} run return run ")
+
+
+def test_who_is_no_longer_the_founder_loses_what_only_they_wear() -> None:
+    second = _profile("seconde")
+    for score in ("mj_honneur", "mj_trainee", "mj_effet"):
+        (line,) = (
+            line for line in second.splitlines() if f"{score}=99" in line and "destitue" in line
+        )
+        assert "unless score @s mj_titre matches 1" in line
+        assert re.search(rf"if score @s {score} matches 99 run .*{score}", _profile("destitue"))
+
+
+def test_the_founder_takes_each_one_off_by_choosing_it_again() -> None:
+    """The title they had before comes back; there is no other trail or effect behind."""
+    title = _profile("titre_99")
+    assert (
+        "if score @s mj_honneur matches 99 run return run function minijeux:profil/titre_avant"
+        in title
+    )
+    assert "scoreboard players operation @s mj_honneur = @s mj_pr_avant" in _profile("titre_avant")
+    assert "scoreboard players operation @s mj_pr_avant = @s mj_honneur" in title
+    for kind, score in (("trainee", "mj_trainee"), ("fete", "mj_effet")):
+        text = _profile(f"choisit_{kind}_99")
+        assert f"scoreboard players set @s {score} 99" in text
+        assert f"scoreboard players set @s {score} 0" in text
+
+
+def test_the_founders_rewards_never_change_a_game() -> None:
+    """Pictures and sounds, and a crown that is only drawn: it goes with the effect."""
+    crown = "type=block_display,tag=mj_pr_or"
+    drawn = [name for name in _names() if re.match(r"profil/(aile|lotus|sacre)_\d+$", name)]
+    assert len(drawn) > 50
+    for name in drawn:
+        for line in _function(name).splitlines():
+            run = line.rsplit(" run ", 1)[-1]
+            if run.startswith(("particle ", "playsound ")):
+                continue
+            assert "mj_pr_or" in line or "mj_pr_racine" in line, (name, line)
+            assert run.startswith(("summon item_display ", "tp @s ", "rotate @s ", "kill @e[")), (
+                line
+            )
+    last = max((n for n in drawn if "sacre" in n), key=lambda n: int(n.rsplit("_", 1)[1]))
+    assert f"kill @e[{crown}]" in _function(last)
+    assert f"kill @e[{crown}]" in _profile("seconde")  # who leaves in the middle
+
+
+def test_the_founders_effect_ends_before_the_players_leave() -> None:
+    (length,) = re.findall(
+        r"mj_effet matches 99 run scoreboard players set @s mj_pr_fete (\d+)", _profile("fete")
+    )
+    assert int(length) <= 6 * 20  # the shortest end of a game
+
+
+def test_the_founders_title_shines() -> None:
+    """The same letters in every picture, never the same colours twice in a row."""
+    frames = [
+        _profile(f"eclat_{k}") for k in range(len([n for n in _names() if "profil/eclat_" in n]))
+    ]
+    assert len(frames) > 10
+    words = {"".join(re.findall(r'"?text"?: ?"([^"]*)"', frame)) for frame in frames}
+    assert words == {"Shogun de Hanami"}
+    assert len(set(frames)) == len(frames)
 
 
 def test_the_trails_stay_in_the_lobby() -> None:

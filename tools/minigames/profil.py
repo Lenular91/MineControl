@@ -10,12 +10,14 @@ and ``mj_su`` the totals, ``mj_suite`` the wins in a row. ``mj_honneur``, ``mj_t
 they wear: the numbers below. They are kept by the worlds, so a number never changes its meaning: add at the end.
 
 An achievement is one of the game (a toast, the page behind L). It gives a title, shown under the name and never
-in it: MineControl reads names in the console. Rewards are only seen: they never change a game.
+in it: MineControl reads names in the console. Rewards are only seen: they never change a game. Three of them are
+for the founder alone (parures.py), who has a window of rewards of their own.
 """
 
 import math
 
 import fenetres
+import parures
 
 OPEN, SUCCESS, REWARDS = (
     1,
@@ -381,6 +383,7 @@ def write(kit, arenas, games):
     F(
         "nom",  # the title under the name
         "scoreboard players set @s mj_nom 0",
+        f"execute if score @s mj_honneur matches {parures.OWN} run return run {call('eclat_0')}",
         *[
             f"execute if score @s mj_honneur matches {k} run return run scoreboard players display numberformat @s mj_nom fixed "
             + SNBT({"text": title, "color": GOLD})
@@ -422,6 +425,7 @@ def write(kit, arenas, games):
                 *([call("fete")] if kind == "fete" else []),  # shown at once
             )
     moving = 'predicate {condition:"entity_properties",entity:"this",predicate:{movement:{speed:{min:1}}}}'
+    own_things = parures.write(F, call, say, SNBT, moving)
     walk = {
         "petales": ["particle cherry_leaves ~ ~0.5 ~ 0.25 0.3 0.25 0 1"],
         "lucioles": ["particle firefly ~ ~0.7 ~ 0.4 0.5 0.4 0 1"],
@@ -435,6 +439,7 @@ def write(kit, arenas, games):
         F(f"trainee_{k}", *walk[name])
     F(
         "trainee",
+        f"execute if score @s mj_trainee matches {parures.OWN} run return run {call('ailes')}",
         f"execute unless {moving} run return 0",
         *[
             f"execute if score @s mj_trainee matches {k} run return run {call(f'trainee_{k}')}"
@@ -446,6 +451,7 @@ def write(kit, arenas, games):
     F(
         "fete",
         "execute if score @s mj_effet matches 1.. run scoreboard players set @s mj_pr_fete " + str(FEAST + 1),
+        f"execute if score @s mj_effet matches {parures.OWN} run scoreboard players set @s mj_pr_fete {parures.LENGTH}",
     )
     F(
         "fete_suite",
@@ -454,6 +460,7 @@ def write(kit, arenas, games):
             f"execute if score @s mj_effet matches {k} run return run {call(f'effet_{k}')}"
             for k in range(1, len(EFFECTS) + 1)
         ],
+        f"execute if score @s mj_effet matches {parures.OWN} run return run {call('sacre')}",
     )
 
     # ------------------------------------------------------------------ the windows
@@ -508,7 +515,10 @@ def write(kit, arenas, games):
         f'data modify storage {ST} a.ti set value "{soft(FIRST)}"',
         *[
             f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.ti set value "{soft(title)}"'
-            for k, (_, _, title, _, _) in enumerate(ACHIEVEMENTS, 1)
+            for k, title in (
+                *((k, a[2]) for k, a in enumerate(ACHIEVEMENTS, 1)),
+                (parures.OWN, parures.TITLE),
+            )
         ],
         f"{call('ouvre_profil')} with storage {ST} a",
     )
@@ -580,17 +590,32 @@ def write(kit, arenas, games):
                 f'execute if score @s {score} matches {k} run data modify storage {ST} a.e{key}{k} set value "{soft("en service")}"',
             )
         ],
+        f"execute if score @s mj_titre matches 1 run return run {call('parures')}",
         f"{call('ouvre_recompenses')} with storage {ST} a",
     )
+    theirs = [
+        f"{c}{key}{k}"
+        for key, all_of in (("t", TRAILS), ("v", EFFECTS))
+        for k in range(1, len(all_of) + 1)
+        for c in "me"
+    ]
+    F("ouvre_recompenses", "$zmenu open mj_profil_recompenses @s false " + argument(theirs))
     F(
-        "ouvre_recompenses",
-        "$zmenu open mj_profil_recompenses @s false "
-        + argument(
-            f"{c}{key}{k}"
-            for key, all_of in (("t", TRAILS), ("v", EFFECTS))
-            for k in range(1, len(all_of) + 1)
-            for c in "me"
-        ),
+        "parures",  # the same window, with three more things
+        *[
+            line
+            for k, score in enumerate(("mj_honneur", "mj_trainee", "mj_effet"), 1)
+            for line in (
+                f'data modify storage {ST} a.ef{k} set value "{soft("clique pour le mettre")}"',
+                f"execute if score @s {score} matches {parures.OWN} run data modify storage {ST} a.ef{k}"
+                f' set value "{soft("en service, clique pour l'enlever")}"',
+            )
+        ],
+        f"{call('ouvre_parures')} with storage {ST} a",
+    )
+    F(
+        "ouvre_parures",
+        "$zmenu open mj_profil_parures @s false " + argument([*theirs, "ef1", "ef2", "ef3"]),
     )
     F(
         "demande",
@@ -606,6 +631,9 @@ def write(kit, arenas, games):
                 *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
                 *((TRAIL + k, f"choisit_trainee_{k}") for k in range(1, len(TRAILS) + 1)),
                 *((EFFECT + k, f"choisit_fete_{k}") for k in range(1, len(EFFECTS) + 1)),
+                (TITLE + parures.OWN, f"titre_{parures.OWN}"),
+                (TRAIL + parures.OWN, f"choisit_trainee_{parures.OWN}"),
+                (EFFECT + parures.OWN, f"choisit_fete_{parures.OWN}"),
             )
         ],
     )
@@ -625,6 +653,7 @@ def write(kit, arenas, games):
     F(
         "seconde",
         "scoreboard players enable @a mj_prof",
+        *own_things["second"],
         f"execute as @a unless score @s mj_nom matches 0 run {call('nom')}",
         *[
             f"execute as @a[scores={{{mark}=1..}}] unless score @s mj_lieu matches 1.. run {call('oublie')}"
@@ -639,6 +668,7 @@ def write(kit, arenas, games):
             "execute as @a[scores={mj_trainee=1..},gamemode=!spectator] unless score @s mj_lieu matches 1.. at @s run "
             + call("trainee"),
             f"execute as @a[scores={{mj_pr_fete=1..}}] at @s run {call('fete_suite')}",
+            *own_things["tick"],
         ],
         second=[call("seconde")],
         load=[
@@ -651,6 +681,7 @@ def write(kit, arenas, games):
                         "mj_honneur",
                         "mj_trainee",
                         "mj_effet",
+                        "mj_pr_avant",
                         "mj_pr_suite_loup_garou",
                         "mj_pr_suite_build_battle",
                     ),
@@ -926,5 +957,47 @@ def windows(frame, small, games):
         "size": 54,
         "name": frame("profil_recompenses", draw, "récompenses", "#ffd9ea"),
         "items": it | {"retour": back},
+    }
+    own = {
+        f"fondateur_{k}": {
+            "slot": slot(at),
+            "item": {
+                "material": icon.upper(),
+                "name": f"<{GOLD}><b>{words}</b>",
+                "flags": flags,
+                "glow": True,
+                "lore": [
+                    f"<gray>{kind}",
+                    *("<gray>" + line for line in fenetres.lore(what)),
+                    "<gray>Réservé au fondateur",
+                    "",
+                    f"<{PINK}>{arg(f'ef{k}')}",
+                ],
+            },
+            **click,
+            "actions": order(base + parures.OWN),
+        }
+        for k, (at, icon, words, kind, what, base) in enumerate(
+            zip(
+                parures.PLACES,
+                parures.ICONS,
+                (parures.TITLE, parures.TRAIL, parures.EFFECT),
+                ("Titre, sous ton nom", "Traînée, dans le hub", "Quand tu gagnes une partie"),
+                (
+                    "Des lettres d'or où passe une lumière",
+                    "Des ailes d'or dans le dos, et une fleur sous chaque pas",
+                    "Une couronne d'or descend du ciel entre deux dragons",
+                ),
+                (TITLE, TRAIL, EFFECT),
+                strict=True,
+            ),
+            1,
+        )
+    }
+    draw = lambda text: fenetres.rewards(text, TRAILS_AT, EFFECTS_AT, parures.PLACES)
+    out["profil_parures"] = {
+        "size": 54,
+        "name": frame("profil_parures", draw, "récompenses", "#ffd9ea"),
+        "items": it | own | {"retour": back | {"slots": fenetres.spread((5, 0), 3, 1)}},
     }
     return out

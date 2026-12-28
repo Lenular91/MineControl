@@ -493,4 +493,8 @@
   - [x] Panneau au milieu de l'écran pour les indices, les objectifs et les dangers
   - [x] Carnet qui garde tout, transmis à qui arrive en cours de partie
   - [ ] Valider la lisibilité dans une vraie partie
+- [ ] **Phase 74 - Parures du fondateur** (branche `feat/hub-quartiers`) ([ADR 0084](adr/0084-parures-du-fondateur.md))
+  - [x] Un titre, une traînée et un effet de victoire à lui, à mettre ou à enlever
+  - [x] Refusés et invisibles pour les autres joueurs, retirés si le fondateur change
+  - [ ] Valider leur allure dans le vrai jeu
 - [ ] Plus tard : Forge avant 1.13

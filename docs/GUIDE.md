@@ -733,6 +733,14 @@ Le fondateur mène la soirée sans quitter Minecraft. Au hub et dans les salles 
 un objet que les autres n'ont pas : « Menu du fondateur », une étoile à ouvrir d'un clic droit. La commande
 `/fondateur` ouvre le même menu.
 
+Il a aussi trois récompenses à lui, dans **Ton profil**, puis **Récompenses**, à côté de la couronne :
+
+- **Shogun de Hanami**, un titre en lettres d'or qui brillent ;
+- **Ailes du phénix**, une traînée : des ailes d'or dans le dos et une fleur sous chaque pas ;
+- **Le couronnement**, un effet de victoire : une couronne géante descend du ciel entre deux dragons.
+
+Un clic les met, un autre les enlève. Les autres joueurs ne voient pas ces trois cases.
+
 | Bouton | Effet |
 |---|---|
 | **Envoyer** | tout le monde dans le jeu choisi, sauf si une partie est en cours |
