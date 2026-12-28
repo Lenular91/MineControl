@@ -180,6 +180,10 @@ export function useFkAutomatic(serverId: string) {
   return useFkMutation(serverId, (enabled: boolean) => sendJson("PUT", fkPath(serverId, "/automatic"), { enabled }));
 }
 
+export function useFkGuard(serverId: string) {
+  return useFkMutation(serverId, (enabled: boolean) => sendJson<FkView>("PUT", fkPath(serverId, "/guard"), { enabled }));
+}
+
 export type FkSurvey = components["schemas"]["Survey"];
 export type TerrainQuery = ReturnType<typeof useFkTerrain>;
 

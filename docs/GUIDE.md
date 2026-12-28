@@ -445,6 +445,13 @@ suivantes décrivent le format prévu par leurs auteurs.
   la première rangée sur le tour de la base. Sur 1.8.8, les blocs ont leur
   ancien nom (`smooth_brick`, `wood`) et une variante s’écrit `stained_clay:14`.
 
+### Protéger la carte avant la partie
+
+Dans **Carte**, la case **Protéger la carte avant la partie** est cochée au départ. Tant que la partie n’est pas lancée, et
+après son arrêt, les joueurs passent en mode aventure : ils visitent, mais ne cassent et ne posent rien. Même un
+joueur en créatif y passe à son arrivée. Seul le **maître du jeu** garde son mode, pour poser les coffres : choisissez-le
+avant de préparer la carte. Au lancement, tout redevient normal. Décochez la case pour construire à plusieurs.
+
 ### Repartir du terrain ou d’une sauvegarde
 
 Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.

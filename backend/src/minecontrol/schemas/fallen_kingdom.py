@@ -202,6 +202,7 @@ class FkView(BaseModel):
     target_teams: int | None
     setup_pending: bool
     original: str | None
+    guarded: bool = Field(description="Only the game master breaks the map before the game")
     world: str
     plans: list[Plan]
     arena: Arena | None
@@ -237,6 +238,7 @@ class FkView(BaseModel):
             target_teams=state.target_teams,
             setup_pending=state.setup_pending,
             original=state.original,
+            guarded=state.guarded,
             tour=state.tour,
             plans=state.plans,
             arena=state.arena,

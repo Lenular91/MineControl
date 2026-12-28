@@ -83,3 +83,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0075](0075-discord-webhook.md) | État du serveur et résultats de la soirée sur Discord, par un webhook | Implémentée sur la branche `feat/discord-webhook` |
 | [0076](0076-kamikakushi.md) | Kamikakushi, une aventure d'horreur en chapitres, dans un train puis une forêt | Implémentée sur la branche `feat/kamikakushi` (chapitres 1 et 2) |
 | [0077](0077-creatures-et-enigmes.md) | Créatures sculptées sans mod pour les deux jeux d'horreur, énigmes et course limitée dans Kamikakushi | Implémentée sur la branche `feat/modeles-horreur` |
+| [0078](0078-protection-hub-et-carte-fk.md) | Hub des mini-jeux et carte Fallen Kingdom protégés de tous, opérateurs compris | Implémentée sur la branche `feat/profil-et-protection` |

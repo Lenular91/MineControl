@@ -464,4 +464,8 @@
   - [x] Course limitée hors des poursuites, et indices pour un groupe bloqué
   - [x] Chaque énigme jouée par des robots, seul et à plusieurs ; charge mesurée à huit
   - [ ] Valider les créatures, les énigmes et la durée avec de vrais joueurs
+- [ ] **Phase 68 - Hub et carte Fallen Kingdom protégés** (branche `feat/profil-et-protection`) ([ADR 0078](adr/0078-protection-hub-et-carte-fk.md))
+  - [x] Au hub, un opérateur ne peut plus frapper les joueurs ni les personnages
+  - [x] Avant une partie de Fallen Kingdom, seul le maître du jeu peut casser ou poser
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

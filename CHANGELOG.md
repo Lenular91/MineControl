@@ -9,6 +9,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Fallen Kingdom: the map is protected before the game. Until the launch, and after a stop, players are in adventure mode
+  and can break or place nothing; only the game master keeps their mode. A box of the « Carte » tab turns it
+  off. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
   trees and everybody has vanished but you. The first two chapters are playable: search the
   train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
@@ -321,6 +324,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.
+  Existing servers get it with « Mettre à jour » once stopped. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
 - Minigames: in Hanako and Kamikakushi, one saw the characters fall and die each time they moved elsewhere. They now
   go away without a trace. Existing servers get it with « Mettre à jour » once stopped.
 - Minigames: when an update redraws the lobby, no piece of the former trees and bushes stays behind any more.

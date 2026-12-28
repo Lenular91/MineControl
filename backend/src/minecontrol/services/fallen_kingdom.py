@@ -28,6 +28,7 @@ from minecontrol.db.types import utc_now
 from minecontrol.services import (
     fk_chests,
     fk_events,
+    fk_guard,
     fk_hanami,
     fk_maps,
     fk_preload,
@@ -48,6 +49,7 @@ from minecontrol.services.errors import (
 )
 from minecontrol.services.fk_console import (
     _ANSI,
+    FK_SAVE,
     UNDERWAY,
     FkLive,
     FkPhase,
@@ -127,6 +129,7 @@ class FkState:
     target_teams: int | None
     setup_pending: bool
     original: str | None
+    guarded: bool  # nobody but the master breaks the map before the game
     plugin_rules: dict[str, PluginRule] | None = None  # None: no readable save
     preload: "FkPreload | None" = None  # the bases are being loaded
 
@@ -264,6 +267,8 @@ class FallenKingdom:
         self._orders = threading.Lock()
         self.atlas = fk_terrain.Atlas()
         self._events: dict[str, fk_events.SessionEvents] = {}
+        # Run of a server -> whether its map was last protected (True) or opened (False).
+        self._guards: dict[str, tuple[object, bool]] = {}
         self._chest_turns: dict[str, threading.Lock] = {}
         # Generated during this run: the server writes them to the disk later.
         self._generated: dict[str, tuple[object | None, str, set[fk_preload.Chunk]]] = {}
@@ -330,6 +335,7 @@ class FallenKingdom:
                 combat=game.combat,
                 target_teams=game.target_teams,
                 setup_pending=_setup_pending(game),
+                guarded=game.guarded,
                 original=game.originals.get(
                     fk_maps.world_name(self.layout.server_dir(server_id)).casefold()
                 ),
@@ -389,6 +395,10 @@ class FallenKingdom:
                 self.release_due(time.monotonic())
             except Exception:
                 logger.exception("Preloaded chunks not released")
+            try:
+                self.watch_maps()
+            except Exception:
+                logger.exception("Maps not protected")
             with self._lock:
                 watched = list(self._events)
             for sid in watched:
@@ -737,6 +747,65 @@ class FallenKingdom:
     def on_join(self, server_id: str, name: str) -> None:
         """A player comes in (console listener)."""
         self.run_later(lambda: self._title(server_id, joined=name))
+        self.run_later(lambda: self._guard(server_id, joined=name))
+
+    def _closed(self, server_id: str) -> bool | None:
+        """True before a game, False in one, None when neither is sure: the countdown, a pause
+        (the plugin holds the players itself), or a save that cannot be read right now."""
+        phase = self.live(server_id).phase
+        if phase is FkPhase.UNKNOWN:
+            return None if (self.layout.server_dir(server_id) / FK_SAVE).exists() else True
+        return {FkPhase.WAITING: True, FkPhase.STARTED: False}.get(phase)
+
+    def watch_maps(self) -> None:
+        """Protect a map when its game is over, open it when the game starts."""
+        runs = self.tracker.runs()
+        self._guards = {sid: seen for sid, seen in self._guards.items() if sid in runs}
+        for server_id, run in runs.items():
+            closed = self._closed(server_id)
+            if closed is not None and self._guards.get(server_id) != (run, closed):
+                self._guards[server_id] = (run, closed)
+                self._guard(server_id)
+
+    def _guard(self, server_id: str, *, joined: str | None = None) -> None:
+        """The mode of who just came in, or of everybody."""
+        closed = self._closed(server_id)
+        if closed is None:
+            return
+        try:
+            with self._lock, self.database.session() as session:
+                game = session.get(FkGame, server_id)
+                if game is None or not game.guarded:
+                    return
+                version = game.server.minecraft_version
+                if closed:
+                    master = (game.game_master or "").casefold()
+                    players = [joined] if joined else self.online(server_id) or []
+                    commands = [
+                        fk_guard.shut(version, name)
+                        for name in players
+                        if name.casefold() != master and fk.is_player(name)
+                    ]
+                else:
+                    commands = [fk_guard.opened(version)]
+                lifecycle = self.lifecycle(session)
+                for command in commands:
+                    lifecycle.send_internal(server_id, command)
+        except ServiceError as exc:  # not running
+            logger.debug("Map of server %s left as it is: %s", server_id, exc.code)
+
+    def guard(self, server_id: str, enabled: bool) -> None:
+        """Whether the map is protected before the game."""
+        with self._lock, self.database.session() as session:
+            game = self._game(session, server_id)
+            changed, game.guarded = game.guarded != enabled, enabled
+            version = game.server.minecraft_version
+            session.commit()
+            running = self.lifecycle(session).status(server_id).status is ServerStatus.RUNNING
+            if changed and running and not enabled and self._closed(server_id):
+                self.lifecycle(session).send_internal(server_id, fk_guard.opened(version))
+        if changed and running and enabled:
+            self._guard(server_id)
 
     def before_start(self, server_id: str) -> None:
         """The files of the server are free, for a moment."""

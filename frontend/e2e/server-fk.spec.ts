@@ -87,6 +87,7 @@ interface State {
   target?: number;
   installed?: boolean;
   automatic?: boolean;
+  guarded?: boolean;
   requested?: string;
   sites?: { x: number; z: number; radius: number }[];
   visiting?: boolean;
@@ -137,6 +138,7 @@ function view(state: State) {
     target_teams: state.target ?? null, original: null,
     arena: state.arena ?? null, capacities: {}, requested_map: state.requested ?? "",
     automatic: state.automatic ?? false,
+    guarded: state.guarded ?? true,
     world: state.world ?? "world",
     tour: state.visiting ? { team: "Rouge", number: 1, total: 2, state: "visiting" } : null,
     plans: [{ world: "arena", teams: 2, players: 10 }],
@@ -232,6 +234,10 @@ async function mockBackend(page: Page, options: { running?: boolean } = {}): Pro
       const body = request.postDataJSON() as { arena: NonNullable<State["arena"]> };
       state.arena = body.arena;
       state.requested = "";
+      return route.fulfill({ json: view(state) });
+    }
+    if (path === "fk/guard") {
+      state.guarded = (request.postDataJSON() as { enabled: boolean }).enabled;
       return route.fulfill({ json: view(state) });
     }
     if (path === "fk/automatic") state.automatic = (request.postDataJSON() as { enabled: boolean }).enabled;
@@ -975,6 +981,20 @@ test("chat and calendar announcements", async ({ page }) => {
   await page.getByLabel("Annoncer les étapes").click();
   await expect(page.getByLabel("Annoncer les étapes")).toBeChecked();
   await expect.poll(() => state.automatic).toBe(true);
+});
+
+test("the map is protected before the game, unless the user says otherwise", async ({ page }) => {
+  const state = await mockBackend(page, { running: false });
+  state.teams = fullTeams();
+  state.master = "Maitre";
+  await open(page);
+  await page.getByRole("button", { name: "Carte", exact: true }).click();
+  const guard = page.getByLabel("Protéger la carte avant la partie");
+  await expect(guard).toBeChecked();
+  await expect(page.getByText(/Seul le maître du jeu, Maitre, garde son mode/)).toBeVisible();
+  await guard.click();
+  await expect(guard).not.toBeChecked();
+  expect(state.guarded).toBe(false);
 });
 
 test("a suggested map requires a deliberate terrain confirmation", async ({ page }) => {
