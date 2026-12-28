@@ -160,6 +160,68 @@ def jump() -> Art:
     return art
 
 
+def _oar(art: Art, x: int, y: int, wood: str, coat: str, hair: str) -> None:
+    """A racer seen from behind the prow; (x, y) is the middle of the keel, on the ice."""
+    art.tint(np.hypot((art.x - x) / 17, (art.y - y - 1) / 3.2) <= 1, "1b3f7a", 0.45)
+    for j in range(8):  # the hull, wider at the top
+        half = 9 + j
+        art.rect(x - half, y - j, x + half, y - j, mix(wood, "1c0d24", 0.42 - j * 0.05))
+    art.rect(x - 17, y - 9, x + 17, y - 8, mix(wood, "ffffff", 0.28))
+    art.rect(x - 13, y - 9, x + 13, y - 8, mix(wood, "140a22", 0.55))
+    player(art, "sit", x, y - 6, coat, hair)
+    art.rect(x - 14, y - 7, x + 14, y - 2, wood)
+    art.rect(x - 14, y - 7, x + 14, y - 7, mix(wood, "ffffff", 0.35))
+    art.rect(x - 13, y - 4, x + 13, y - 4, mix(wood, "140a22", 0.25))
+    for side in (-1, 1):
+        for k in range(10):
+            art.rect(x + side * (13 + k), y - 9 + k * 7 // 9, x + side * (14 + k), y - 9 + k * 7 // 9, "c9a873")
+        art.rect(x + side * 21 - 1, y - 3, x + side * 23 + 1, y, "e3c391")
+
+
+def bateaux() -> Art:
+    art = Art(W, H)
+    night(art, ["120f38", "26174f", "4a266a", "8a3f84", "dd6a88", "ffb596"], (42, 20, 13), 23)
+    for x, half, tall in ((18, 34, 13), (92, 30, 9), (150, 44, 17), (200, 26, 11)):  # hills
+        t = np.clip(1 - ((art.x - x) / half) ** 2, 0, 1)
+        art.paint((art.y >= 40 - tall * np.sqrt(t)) & (t > 0) & (art.y <= 44), "4e2a5e")
+    ground = art.y >= 40
+    art.ramp((art.y - 40) / 52 + (art.noise(6, 4) - 0.5) * 0.3, ["3c5a4a", "33503f", "294536", "1f362c"], ground)
+    deep = np.clip((art.y - 40) / 51, 0, 1)  # the track comes towards us in a bend
+    middle = 128 - 62 * np.sin(deep * 2.1) + 34 * deep**2
+    half = 5 + 78 * deep**1.25
+    far = np.abs(art.x - middle)
+    ice = ground & (far <= half)
+    art.paint(ground & (far <= half + 2 + 5 * deep), "f6f8ff")
+    art.paint(
+        ground & (far <= half + 2 + 5 * deep) & (far > half) & ((art.y * 3 / (2 + 8 * deep)).astype(int) % 2 == 0),
+        "d8405a",
+    )
+    art.ramp(deep * 0.7 + art.noise(7, 8) * 0.4, ["c9e6ff", "a9d2fb", "8dbdf2", "78a8e6"], ice, between=2)
+    art.paint(ice & (np.abs(art.noise(9, 13) - 0.5) < 0.018), "eaf6ff")
+    art.paint(ice & (far < half * 0.18) & (art.noise(5, 17) > 0.44), "5f93e0")  # the fast ice
+    x, y = 126, 45  # the gate of the lap
+    for side in (-1, 1):
+        art.rect(x + side * 15 - 1, y - 22, x + side * 15 + 1, y, "c83532")
+        art.rect(x + side * 15 + 1, y - 22, x + side * 15 + 1, y, "8d2032")
+    art.rect(x - 18, y - 18, x + 18, y - 16, "c83532")
+    art.rect(x - 21, y - 25, x + 21, y - 23, "c83532")
+    art.rect(x - 23, y - 27, x + 23, y - 26, "1d1038")
+    art.rect(x - 2, y - 23, x + 2, y - 18, "ffd98a")
+    for tx, ty, tall in ((180, 52, 30), (14, 54, 26)):  # a cherry tree and a maple
+        branch(art, [(tx, ty), (tx - 1, ty - tall // 2), (tx + 2, ty - tall)], 2.2, 1.0)
+        canopy(art, tx + 2, ty - tall - 2, 21, 10, 90, 7 + tx, toward=(-0.5, -0.6), size=(3.4, 6.2))
+    for lx, ly in ((46, 58), (168, 66)):  # stone lanterns
+        art.light(lx, ly - 7, [(15, 0.10), (9, 0.18), (5, 0.30)], "ffb45a")
+        art.rect(lx - 1, ly - 4, lx + 1, ly, "7a7488")
+        art.rect(lx - 3, ly - 9, lx + 3, ly - 4, "938ca3")
+        art.rect(lx - 1, ly - 8, lx + 1, ly - 5, "ffd98a")
+        art.rect(lx - 5, ly - 11, lx + 5, ly - 10, "5c566b")
+    _oar(art, 74, 68, "c98a5a", "4f8fe0", "2a1430")
+    _oar(art, 122, 82, "e39ab0", "d8527f", "3a2114")
+    petals(art, 26, 5, 84)
+    return art
+
+
 def _home(art: Art, ground: int, x: int, half: int, tall: int, wall: str) -> None:
     art.rect(x - half, ground - tall, x + half, ground, wall)
     for a in (x - half, x + half - 1):
@@ -616,6 +678,7 @@ ARENAS = {
     "spleef": spleef,
     "de-a-coudre": de_a_coudre,
     "jump": jump,
+    "bateaux": bateaux,
     "dropper": dropper,
     "hide-and-seek": hide_and_seek,
     "murder": murder,

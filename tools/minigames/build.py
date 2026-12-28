@@ -48,6 +48,7 @@ def base(plugin, member, path=None):
 
 import atelier
 import banniere
+import bateaux
 from arenas import ALL, FAMILIES, GAMES, G
 from atelier import FULL, commands
 from batir import rules as build_rules
@@ -68,6 +69,7 @@ import metal
 import monstres
 import personnages
 import places
+import profil
 import rush
 import salles
 import sculpture
@@ -82,7 +84,7 @@ from hide import mark as hide_mark
 from hide import own as hide_own
 from hide import rules as hide_rules
 from hide import when as hide_when
-from hub import COURT, GATES, HALT, LAST as TOWER, PAG, POOL, RP, SCHOOL, SPOTS7, TEA, hub
+from hub import COURT, GATES, HALT, LANDING, LAST as TOWER, PAG, POOL, RP, SCHOOL, SPOTS7, TEA, hub
 from hanako import rules as hanako_rules
 from hanako import when as hanako_when
 from kamikakushi import rules as kami_rules
@@ -108,6 +110,7 @@ BUILD = [g for g in GAMES if g["game"] == "build"]
 DAC = [g for g in GAMES if g["game"] == "dac"]
 HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
+BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
 WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
 DUEL = {
     "hikabrain": hikabrain,
@@ -131,7 +134,7 @@ DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel 
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + DUELS
+    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + DUELS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
     HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + DUELS
@@ -145,10 +148,10 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 23  # raise it when the drawn map changes
+MAP = 25  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 34  # raise it with every change: MineControl then offers to update older servers
+REVISION = 37  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -439,6 +442,11 @@ nodes["akropolis.block.*"] = {
     "description": "The lobby stays as it is, for operators too",
     "default": True,
     "children": {f"akropolis.block.{n}": False for n in ("break", "place", "interact")},
+}
+nodes["akropolis.player.*"] = {
+    "description": "Nobody hits anybody in the lobby, not even an operator",
+    "default": True,
+    "children": {"akropolis.player.pvp": False},
 }
 W(S / "permissions.yml", D(nodes))
 
@@ -800,6 +808,7 @@ HIGH = {spot[:2]: 10.6 for spot in SPOTS7} | {(COURT[0] + a, COURT[1] + b): 9.9 
 HIGH[TOWER] = 16.4
 HIGH[SCHOOL] = 10.4
 HIGH[HALT] = 10.4
+HIGH[LANDING] = 10.4
 for (x, z), g in zip(SPOTS, GAMES):
     bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
     size = 2.6 if bed else 1.5
@@ -884,7 +893,7 @@ def npc(x, y, z, yaw, name, sub, skin, head, hand, slim=False):
     return (
         f"summon mannequin {x} {y} {z} "
         + "{Tags:[mj_deco,mj_pnj],immovable:1b,Invulnerable:1b,Silent:1b,NoGravity:1b,"
-        + f"Rotation:[{yaw}f,0f],{personnages.profile(skin, slim)},"
+        + f"{classement.UNHARMED},Rotation:[{yaw}f,0f],{personnages.profile(skin, slim)},"
         + "CustomName:%s,CustomNameVisible:1b,description:%s,equipment:{%s}}"
         % (
             SNBT({"text": name, "color": "#ff9ecf", "bold": True}),
@@ -1311,6 +1320,9 @@ CLOCK = f"{NS}:course"
 clock = lambda path="txt", col="#ffd65c": {"storage": CLOCK, "nbt": path, "interpret": True, "color": col}
 
 
+MISS = "scoreboard players add @s mj_pr_faute 1"  # for the achievements (profil.py)
+
+
 def race(g):
     i, checks, best = g["id"], g["checks"], g.get("best", "mj_record")
     words = g.get("words") or dict(
@@ -1324,14 +1336,20 @@ def race(g):
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
     zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "taf"]
-    F("pret", *zero, gate % "pink_stained_glass", f"schedule clear {NS}:{i}/sortie")
+    walls, boats = [gate], g in BOATS
+    if boats:  # closed behind as well: nobody goes round the other way during the countdown
+        walls.append("execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["behind"]))
+    closed = [w % "pink_stained_glass" for w in walls]
+    left = [bateaux.cleared(DIM)] if boats else []
+    F("pret", *zero, *closed, *left, f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
         *zero,
-        gate % "pink_stained_glass",
-        "tag @a remove mj_arrive",
+        *closed,
+        f"tag @a[tag=mj_vivant_{i}] remove mj_arrive",
         f"scoreboard players set @a[tag=mj_vivant_{i}] mj_etape 0",
         f"team join mj_course @a[tag=mj_vivant_{i}]",
+        *(bateaux.ready(g) if boats else []),
     )
     L = [f"scoreboard players add #{i}_t mj_n 1"]
     for n, (t, col, pitch) in {
@@ -1346,8 +1364,8 @@ def race(g):
     F(
         "course",
         *L,
-        f"execute if score #{i}_t mj_n matches 60 run " + gate % "air",
-        f"execute as {racers} at @s run function {NS}:{i}/joueur",
+        *(f"execute if score #{i}_t mj_n matches 60 run " + w % "air" for w in walls),
+        *(bateaux.tick(g) if boats else [f"execute as {racers} at @s run function {NS}:{i}/joueur"]),
         f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run return run function {NS}:{i}/termine",
         f"execute if score #{i}_f mj_n matches 1.. run return run function {NS}:{i}/compte",
         f"execute if score #{i}_a mj_n matches 1.. run function {NS}:{i}/part",
@@ -1402,7 +1420,9 @@ def race(g):
     last = len(checks) - 1
     at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
     landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
-    if g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
+    if boats:
+        bateaux.rules(g, F, dim=DIM, SC=SC, SNBT=SNBT, bar=bar, clock=clock, miss=MISS)
+    elif g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
         touch = "scoreboard players set #eau mj_n"
         player = [
             f"{touch} 0",
@@ -1427,11 +1447,12 @@ def race(g):
             f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
             for k, (*_, low) in enumerate(checks)
         ]
-    for k, (a, b, c, yaw, _) in enumerate(checks):
+    for k, (a, b, c, yaw, _) in enumerate([] if boats else checks):
         F(
             f"retour_{k}",
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
             "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
+            *([] if g in WELLS else [MISS]),
         )
         if g in WELLS:  # without a word, the same well again looks like a bug
             F(
@@ -1442,6 +1463,7 @@ def race(g):
                 + SNBT({"text": f"tu recommences le puits {k + 1} sur {last + 1}", "color": "white"}),
                 "title @s title " + SNBT({"text": SC("raté !"), "color": "#ff7a7a", "bold": True}),
                 "execute at @s run playsound block.note_block.bass master @s ~ ~ ~ 1 0.7",
+                MISS,
             )
         if k and g in WELLS:
             F(
@@ -1481,13 +1503,14 @@ def race(g):
                 "playsound block.note_block.bell master @s ~ ~ ~ 1 1.4",
                 "particle cherry_leaves ~ ~2 ~ 1 1 1 0 25",
             )
-    if g not in WELLS:
+    if g not in WELLS and not boats:
         x, y, z, r = g["finish"]
         player.append(  # standing anywhere on the summit
             f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
             f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
         )
-    F("joueur", *player)
+    if not boats:
+        F("joueur", *player)
     F(
         "temps",  # ticks since the gate opened, as 1:03.25
         f"scoreboard players operation #u mj_n = #{i}_t mj_n",
@@ -1539,9 +1562,9 @@ def race(g):
         f"execute unless score @s {best} <= @s mj_temps run function {NS}:{i}/perso",
         f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
         # nothing to do at the bottom of a well: they watch the others
-        *([f"function {NS}:{i}/regarde"] if g in WELLS else []),
+        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS else []),
     )
-    if g in WELLS:
+    if g in WELLS + BOATS:
         F(
             "regarde",
             "gamemode spectator @s",
@@ -1569,6 +1592,7 @@ def race(g):
     F(
         "termine",
         f"function {NS}:phase/{i}_3",
+        *left,
         f"tellraw @a[tag=mj_{i}] "
         + SNBT({"text": "Course finie, retour au hub dans 8 secondes.", "color": "gray"}),
         f"schedule function {NS}:{i}/sortie 160t",
@@ -1601,6 +1625,7 @@ for g in RACES:
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
     *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
+    *(line for g in BOATS for line in bateaux.load(g)),
     *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 50, 100, 160, 1000, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
@@ -1662,9 +1687,29 @@ shout = lambda who, small, big, col: [
     f"title {who} title " + SNBT({"text": SC(small), "color": "white"}),
     f"execute as {who} at @s run playsound block.note_block.chime master @s ~ ~ ~ 1 1.2",
 ]
+
+
+def placed(g):
+    """The tag of a player to whom our own rules gave a place; None: the arena knows who won."""
+    if g not in OWN:
+        return None
+    if g in RACES:
+        return "mj_arrive"
+    return {
+        "dac": "mj_dc_classe",
+        "hanako": "mj_hn_classe",
+        "kamikakushi": "mj_km_classe",
+        "hide": f"{hide_mark(g)}_classe",
+        "murder": "mj_mu_classe",
+        "loup": "mj_lg_classe",
+        "build": "mj_bb_classe",
+    }.get(g["game"], "mj_pv_classe")
+
+
 for g in ALL:
     i = g["id"]
     alive = f"@a[tag=mj_vivant_{i}]"
+    count = profil.counted(NS, i)
     W(
         fn / f"soiree/fin_{i}.mcfunction",  # out of the game: as many players were left, winner included
         "$scoreboard players set $(nom) mj_rang 0\n"
@@ -1672,29 +1717,18 @@ for g in ALL:
         f"scoreboard players operation #reste mj_n += #{i}_g mj_n\n"
         f"$execute if score #{i}_x mj_n matches 0 if entity @a[name=$(nom),tag=mj_vivant_{i}]"
         " run scoreboard players operation $(nom) mj_rang = #reste mj_n\n"
+        f"{count}"
         f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
     )
     if g in OWN:  # the place we gave; 101: none
         who = f"@a[name=$(nom),tag=mj_vivant_{i}"
-        placed = (
-            "mj_arrive"
-            if g in RACES
-            else {
-                "dac": "mj_dc_classe",
-                "hanako": "mj_hn_classe",
-                "kamikakushi": "mj_km_classe",
-                "hide": f"{hide_mark(g)}_classe",
-                "murder": "mj_mu_classe",
-                "loup": "mj_lg_classe",
-                "build": "mj_bb_classe",
-            }.get(g["game"], "mj_pv_classe")
-        )
         W(
             fn / f"soiree/fin_{i}.mcfunction",
             "$scoreboard players set $(nom) mj_rang 0\n"
             f"$execute if score #{i}_x mj_n matches 0 if entity {who}] run scoreboard players set $(nom) mj_rang 101\n"
-            f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag={placed}]"
+            f"$execute if score #{i}_x mj_n matches 0 if entity {who},tag={placed(g)}]"
             " run scoreboard players operation $(nom) mj_rang = $(nom) mj_place\n"
+            + count
             + (f"$execute as {who}] at @s run function {NS}:{i}/oublie\n" if g in LATE_JOIN else "")
             + f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n",
         )
@@ -1704,6 +1738,7 @@ for g in ALL:
             "$scoreboard players set $(nom) mj_rang 0\n"
             f"$execute if score #{i}_x mj_n matches 0 if entity @a[name=$(nom),tag=mj_vivant_{i}]"
             f" run scoreboard players set $(nom) mj_rang {value}\n"
+            f"{count}"
             f"$tag @a[name=$(nom)] remove mj_vivant_{i}\n"
             + (f"scoreboard players set #{i}_g mj_n 1\n" if value == 1 else ""),
         )
@@ -1814,6 +1849,7 @@ NEED = {
     "towers": ("pagode", "#8fd9c4"),
     "hanako": ("fantome", "#cbbcf2"),
     "kamikakushi": ("sapin", "#b9c8e8"),
+    "bateaux": ("bateau", "#8fe0ff"),
 }
 
 
@@ -2006,7 +2042,7 @@ tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 # Where nobody hides and no colour tells a team
-NO_PUSH = ("jump", "dropper", "de_a_coudre")
+NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux")
 lines = titres.write(
     lobby,
     *(
@@ -2038,6 +2074,27 @@ lines = fondateur.write(
     ],
 )
 tick += ["# The founder", *lines["tick"]]
+sec += lines["second"]
+charge += lines["load"]
+lobby.data = lambda path, content: W(pack / f"data/{NS}/{path}", J(content))
+PROFILES = [
+    SimpleNamespace(
+        id=g["id"],
+        name=g["name"],
+        icon=g["icon"],
+        hexa=g["hexa"],
+        races=[(o["map"], o.get("best", "mj_record")) for o in HALLS(g)] if g in RACES else [],
+    )
+    for g in GAMES
+]
+PLAYED = {
+    g["id"]: SimpleNamespace(
+        number=NUMBER[g["id"]], id=g["id"], base=BASE_OF(g), placed=placed(g), race=g in RACES
+    )
+    for g in ALL
+}
+lines = profil.write(lobby, list(PLAYED.values()), PROFILES)
+tick += ["# Profiles", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 for g in ALL:
@@ -2077,7 +2134,8 @@ for g in ALL:
             + f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
             + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else "")
             + (
-                f"scoreboard players set #{i}_g mj_n 0\nscoreboard players set #{i}_x mj_n 0\ntag @a remove mj_vivant_{i}\n"
+                f"scoreboard players set #{i}_g mj_n 0\nscoreboard players set #{i}_x mj_n 0\n"
+                f"scoreboard players set #{i}_prof mj_n 0\ntag @a remove mj_vivant_{i}\n"
                 if k == 1
                 else ""
             )
@@ -2087,7 +2145,8 @@ for g in ALL:
                 f"execute as @a[tag=mj_vivant_{i},tag=!mj_arrive,scores={{mj_etape=0..}}] at @s run function {NS}:{i}/perdu\n"
                 if g in RACES and k == 3
                 else ""
-            ),
+            )
+            + (profil.feast(NS, PLAYED[i]) if k == 3 else ""),
         )
     if BASE_OF(g) in {o["id"] for o in MAPPED}:
         sec += cartes.closing(i)
@@ -2232,7 +2291,7 @@ for g in ALL:
             (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *digits("#ff8a8a")))),
         ]
     if g in KAMI:
-        dolls, flight, forest, below = (f"execute {c} run " for c in kami_when(i))
+        dolls, flight, forest, below, *later = (f"execute {c} run " for c in kami_when(i))
         many_ = pill("gens", *left("white", " voyageurs"))
         found = pill("sapin", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" poupées", GR))
         playing = [
@@ -2241,6 +2300,14 @@ for g in ALL:
             (dolls, row(found, many_)),
             (below, row(pill("sapin", seg("Sous la clairière", "#ff8a8a")), many_)),
             (flight, row(pill("torii", seg("Fuyez !", "#ff8a8a")), many_)),
+            *[
+                (when_, row(pill("sapin", seg(f"Chapitre {c} : {name}", "#b9c8e8")), many_))
+                for when_, c, name in zip(
+                    later,
+                    (3, 4, 5, 6, 6),
+                    ("le village", "le médecin", "l'arbre", "la fuite", "le dernier train"),
+                )
+            ],
         ]
     if g in DUELS:
         playing = [
@@ -2447,6 +2514,7 @@ c["custom_join_items"]["items"] = {
         "lore": ["<gray>Invite tes amis : ils te suivent dans les jeux"],
         "actions": ["[COMMAND] party"],
     },
+    "profil": profil.ITEM,
 }
 h = c["player_hider"]
 h["not_hidden"].update(
@@ -3023,6 +3091,9 @@ for name, content in fondateur.windows(
 ).items():
     window(f"mj_{name}", content)
 W(z / "commands/fondateur.yml", D({"commands": fondateur.commands(NS)}))
+for name, content in profil.windows(frame, SC, PROFILES).items():
+    window(f"mj_{name}", content)
+W(z / "commands/profil.yml", D({"commands": profil.commands(NS)}))
 W(z / "commands/groupe.yml", D({"commands": {"party": groupes.command(NS)}}))
 # The compass, and the way back to the lobby for who lost the bed that leads there
 W(

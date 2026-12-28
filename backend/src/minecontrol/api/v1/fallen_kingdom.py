@@ -256,6 +256,16 @@ def put_arena(server_id: ServerId, body: FkArenaUpdate, service: FkDep) -> FkVie
     return FkView.build(service.view(server_id))
 
 
+@router.put(
+    "/servers/{server_id}/fk/guard",
+    summary="Protect the map from the players before the game, or not",
+    responses=_NOT_FOUND,
+)
+def fk_guard(server_id: ServerId, body: Automatic, service: FkDep) -> FkView:
+    service.guard(server_id, body.enabled)
+    return FkView.build(service.view(server_id))
+
+
 @router.post("/servers/{server_id}/fk/chat", status_code=204, responses=_NOT_FOUND)
 def fk_chat(server_id: ServerId, body: Announcement, service: FkDep) -> None:
     service.announce(server_id, body)

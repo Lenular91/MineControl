@@ -564,6 +564,11 @@ class FkTracker:
         with self._lock:
             return self._runs.get(server_id)
 
+    def runs(self) -> dict[str, object]:
+        """The servers that run, each with what tells this run from the others."""
+        with self._lock:
+            return dict(self._runs)
+
     def placement(self, sid: str) -> tuple[str, str, object] | None:
         with self._lock:
             return self._placements.get(sid)

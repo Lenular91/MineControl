@@ -445,6 +445,13 @@ suivantes décrivent le format prévu par leurs auteurs.
   la première rangée sur le tour de la base. Sur 1.8.8, les blocs ont leur
   ancien nom (`smooth_brick`, `wood`) et une variante s’écrit `stained_clay:14`.
 
+### Protéger la carte avant la partie
+
+Dans **Carte**, la case **Protéger la carte avant la partie** est cochée au départ. Tant que la partie n’est pas lancée, et
+après son arrêt, les joueurs passent en mode aventure : ils visitent, mais ne cassent et ne posent rien. Même un
+joueur en créatif y passe à son arrivée. Seul le **maître du jeu** garde son mode, pour poser les coffres : choisissez-le
+avant de préparer la carte. Au lancement, tout redevient normal. Décochez la case pour construire à plusieurs.
+
 ### Repartir du terrain ou d’une sauvegarde
 
 Ouvrez **Carte**, puis **Sauvegarder, restaurer ou réinitialiser**.
@@ -608,14 +615,14 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les seize
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-sept
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
-| Parcours | Jump, Dropper | 1 à 20 |
+| Parcours | Jump, Course de bateaux, Dropper | 1 à 20 |
 | Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20, 8 pour Hanako et Kamikakushi |
 | Création | Build Battle | 3 à 20 |
 
@@ -641,7 +648,7 @@ Vous pouvez aussi vous promener dans le hub, avec un double saut, et cliquer sur
 n'ont pas le double saut : ils y volent, comme en mode créatif. Personne ne peut casser ni poser un
 bloc dans le hub, même un opérateur en mode créatif. Les jeux de
 PvP ont leur propre cour, autour de deux duellistes, et The Towers sa petite tour juste
-à côté. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
+à côté. La course de bateaux part d'un petit ponton au bord de l'eau. Le Dropper s'ouvre sur le vieux puits, le Dé à coudre sur le petit bain, et Hanako derrière la porte rouge
 d'une vieille école, sur le chemin du bassin aux cristaux. Kamikakushi part de la petite gare, en face de l'école. En haut de l'écran, le hub
 indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
 chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
@@ -683,6 +690,21 @@ encore dans une autre partie reçoit un lien pour les rejoindre.
 
 `/groupe` et `/p` font la même chose. Un joueur déconnecté garde sa place cinq minutes.
 Si le chef est absent plus de 30 secondes, un autre membre le remplace.
+
+### Le profil et les succès
+
+Dans le hub, l'objet **Ton profil** ou la commande `/profil` montre vos parties, vos victoires et vos
+records, jeu par jeu. Deux autres pages s'ouvrent depuis le profil :
+
+- **Succès** : 28 défis, comme « gagner un Murder en étant le tueur » ou « finir un Jump sans tomber ».
+  Chacun donne un titre. La touche L de Minecraft les montre aussi.
+- **Récompenses** : choisissez un titre, une traînée et un effet de victoire parmi ceux que vous avez débloqués.
+
+Le titre s'affiche sous le pseudo et la traînée suit vos pas, au hub seulement. L'effet de victoire salue les gagnants à la
+fin d'une partie. Rien de tout cela n'aide à gagner.
+
+Une partie compte dès qu'elle se joue à plusieurs et que vous la finissez, même si MineControl est fermé. En solo, seules
+une course terminée et une sortie dans un jeu d'horreur comptent. Les manches jouées avant cette mise à jour sont reprises du classement de MineControl.
 
 ### Les titres : fondateur et admins
 
@@ -828,7 +850,7 @@ raté. Quand le bassin est plein, il se remplit de nouveau, en plus petit. Le de
 en vie gagne. Si vous êtes seul, c'est un entraînement : la partie commence dès qu'un
 ami arrive.
 
-### Parcours : Jump et Dropper
+### Parcours : Jump, Course de bateaux et Dropper
 
 Le **Jump** est une course jusqu'au sommet. Chaque parcours a six étapes, marquées par
 un torii : une chute ramène à la dernière étape atteinte. Ascension fait le tour de la
@@ -842,7 +864,12 @@ les obstacles et finissez dans l'eau : elle mène au puits suivant. Si vous touc
 autre chose, l'écran affiche « Raté ! » et vous recommencez le même puits. Une course
 dure au plus 15 minutes.
 
-Dans les deux jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
+La **Course de bateaux** se joue sur la glace, en trois tours d'un jardin japonais : un pont sans bordure sur un lac, un tunnel de torii,
+un temple, une colline de cristaux et une forêt de bambous. Chacun a son bateau, que rien ne casse. La glace
+bleu foncé va plus vite. Une chute dans l'eau, ou un bateau quitté avec la touche pour s'accroupir, vous ramène à la
+dernière porte. L'écran indique le tour et votre place. Une course dure au plus 10 minutes.
+
+Dans ces trois jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
 chaque carte et affiche le record au départ.
 
@@ -938,8 +965,8 @@ Le jeu contient des cris et des visages qui surgissent en plein écran : préven
 et ne le proposez pas aux plus jeunes.
 
 **Kamikakushi** (« caché par les dieux ») est une aventure d'horreur qui se vit comme une histoire, tous dans la même
-équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. Les deux premiers
-chapitres sont jouables, la suite viendra :
+équipe. Le dernier train de nuit s'arrête au milieu des arbres, et tout le monde a disparu sauf vous. L'histoire
+a six chapitres et deux fins :
 
 - **L'arrêt** : fouillez les valises pour trouver trois billets, qui donnent le code de la cabine. Trouvez ensuite un fusible
   dans chacun des trois wagons et branchez-les dans le bon ordre pour rallumer les phares. Un contrôleur fait des rondes, toujours annoncées : cachez-vous accroupis entre deux
@@ -949,18 +976,28 @@ chapitres sont jouables, la suite viendra :
 - **Le terrier** : sous la clairière, suivez le fil rouge, coupez ses bobines, puis serrez les deux cœurs en même temps pour rouvrir la
   sortie. Ce qui rampe là n'a
   pas d'yeux mais entend tout : courir s'entend de loin, marcher de près, avancer accroupi ne s'entend pas.
+- **Le village** : les tables sont mises et il n'y a personne. Comparez les portraits et les bols, puis écoutez les téléphones.
+  Quand la cloche sonne, entrez dans une maison et éteignez votre lampe.
+- **La maison du médecin** : séparez-vous en deux groupes, un par aile. Ce qu'une aile montre s'explique dans l'autre. Ne
+  regardez pas la patiente.
+- **L'arbre** : rallumez les lanternes des disparus, du premier au dernier. Ici, le noir est dangereux : votre lampe s'épuise et se
+  recharge près d'une lanterne allumée.
+- **La fuite** : courez jusqu'au train. La fin dépend d'un choix fait juste avant.
 - **Les énigmes** changent de solution à chaque partie. Parlez-vous : certains indices ne sont donnés qu'à un seul joueur, et
   la réponse est souvent loin de la question. Si vous restez bloqués, la forêt murmure un indice au bout de deux minutes,
   puis un meilleur, puis la réponse.
 - **Le souffle** : on court cinq secondes, puis il faut le reprendre. La barre d'expérience montre ce qu'il en reste. Poursuivi,
   vous courez sans limite.
 - **Pour avancer**, lisez ce que vous trouvez : le carnet du conducteur et la gravure de l'autel expliquent les
-  règles de la forêt. Quatre indices racontent ce qui s'est passé.
-- **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use pas, mais elle n'est pas toujours votre amie.
+  règles de la forêt. Sept indices racontent ce qui s'est passé, et les
+  derniers servent à la fin.
+- **La lampe** s'allume et s'éteint d'un clic droit. Elle ne s'use que sous l'arbre, mais elle n'est pas toujours votre amie.
 - **Attrapé** dans la forêt, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière, ou dans une niche au sud
-  du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
+  du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises. C'est pareil au
+  village et sous l'arbre. Chez le médecin et pendant la fuite, vous repartez simplement un peu plus loin.
 
-Comptez au moins 13 minutes pour ces deux chapitres quand on connaît toutes les réponses, et bien plus la première fois.
+Comptez au moins 20 minutes pour toute l'histoire quand on connaît toutes les réponses, et bien plus la première fois. Un
+ami peut vous rejoindre en cours de route.
 Le jeu est pensé pour 1 à 6 joueurs et en accepte 8, comme Hanako. Mettez un casque et la luminosité au plus
 bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certains bruits, certaines silhouettes et même
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
@@ -998,12 +1035,12 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
-  chaque joueur encore en jeu gagne 1 point. Au Jump et au Dropper, ceux qui ne sont pas
+  chaque joueur encore en jeu gagne 1 point. Au Jump, à la Course de bateaux et au Dropper, ceux qui ne sont pas
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle atteint le village. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle arrive au bout de l'histoire. À Build Battle, les moyennes des notes font le podium. Aux jeux de
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.

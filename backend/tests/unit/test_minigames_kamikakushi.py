@@ -33,7 +33,7 @@ def test_the_story_goes_from_one_scene_to_the_next() -> None:
     """Each scene is entered from the one before, and the last one ends the game."""
     functions = _all()
     scenes = sorted(int(k[6:]) for k in functions if k.startswith("scene_"))
-    assert scenes == list(range(1, 14))
+    assert scenes == list(range(1, 22))
     begun = {k: set[int]() for k in scenes}
     for k in scenes:
         todo, seen = [f"scene_{k}"], set[str]()
@@ -50,9 +50,15 @@ def test_the_story_goes_from_one_scene_to_the_next() -> None:
     assert f"function minijeux:{GAME}/courant" in functions["pupitre"]
     assert f"{GAME}/acte_4" in functions["courant_revient"]  # and those where they should be
     assert 3 in {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["valise_6"])}
-    for k in (1, 4, 5, 6, 7, 8, 9, 10, 11, 12):
+    for k in (1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19):
         assert k + 1 in begun[k], k
-    assert f"function minijeux:{GAME}/fin" in functions["scene_13"]
+    for k, opener in (
+        (14, "photo_juste"),
+        (16, "clinique_ok"),
+        (19, "plaque_dite"),
+        (21, "depart_train"),
+    ):
+        assert f"{GAME}/acte_{k}" in functions[opener], k
 
 
 def test_nobody_feels_the_seams() -> None:
@@ -159,7 +165,8 @@ def test_the_lamps_go_out_with_their_bearers() -> None:
     assert f"function minijeux:{GAME}/sans_lampe" in _function("sort")
 
 
-def test_the_places_go_to_those_who_reach_the_village() -> None:
+def test_the_places_go_to_those_who_reach_the_end() -> None:
+    assert "mj_place" not in _function("atteint")  # the first houses are not the end any more
     assert "scoreboard players set @s mj_place 1" in _function("sauve")
     assert "tag @s add mj_km_classe" in _function("sauve")
     assert "tag=mj_km_classe" in _data_pack()[f"function/soiree/fin_{GAME}.mcfunction"]
@@ -185,7 +192,17 @@ def test_a_false_message_is_only_shown_to_one_player() -> None:
 
 
 @pytest.mark.parametrize(
-    "sky", ["kami_train", "kami_route", "kami_foret", "kami_terrier", "kami_fuite"]
+    "sky",
+    [
+        "kami_train",
+        "kami_route",
+        "kami_foret",
+        "kami_terrier",
+        "kami_fuite",
+        "kami_village",
+        "kami_clinique",
+        "kami_arbre",
+    ],
 )
 def test_the_night_is_dark_whatever_the_screen(sky: str) -> None:
     held = json.loads(_data_pack()[f"worldgen/biome/{sky}.json"])["attributes"]
@@ -310,7 +327,8 @@ def test_the_music_of_a_chase_stops_with_it() -> None:
     for name in ("rampe_perd", "rampe_part"):
         assert "minijeux:kami.poursuite" in _function(name), name
         assert "stopsound" in _function(name), name
-    assert re.search(r"stopsound \S+ master$", _function("scene_13"), re.M)
+    assert re.search(r"stopsound \S+ master$", _function("acte_13"), re.M)
+    assert "minijeux:kami.poursuite" in _function("acte_20")
 
 
 def test_one_player_is_enough() -> None:
@@ -404,7 +422,10 @@ def test_the_two_hearts_can_be_held_by_one_or_by_two() -> None:
 def test_nobody_stays_for_ever_on_a_puzzle() -> None:
     """A hint, a better one, then the answer: each of the last ones opens the way, or says how."""
     helps = {name[5:] for name in _all() if re.fullmatch(r"aide_[a-z]+", name)}
-    assert helps == {"cadenas", "tableau", "gardiens", "cloches", "steles", "coeurs"}
+    assert helps == {
+        *("cadenas", "tableau", "gardiens", "cloches", "steles", "coeurs"),
+        *("repas", "appels", "clinique", "lanternes", "plaques"),
+    }
     called = "".join(text for name, text in _all().items() if not name.startswith("aide_"))
     for name in helps:
         assert f"function minijeux:{GAME}/aide_{name}\n" in called, name
@@ -420,7 +441,19 @@ def test_one_runs_out_of_breath_but_never_before_who_hunts() -> None:
     breath = _function("souffle")
     first = breath.index("km_court")
     assert all(
-        way in breath[:first] for way in ("mj_km_proie", "mj_km_piste", "_e mj_n matches 12..")
+        way in breath[:first]
+        for way in ("mj_km_proie", "mj_km_piste", "_e mj_n matches 12 ", "_e mj_n matches 19 ")
     )
     assert "km_souffle -0.3" in _function("court")
     assert "modifier remove minijeux:km_souffle" in _function("vide")
+
+
+def test_who_counts_goes_away_when_nobody_moves() -> None:
+    """She comes to breathe in a face, then leaves; she does not stay and stare for ever."""
+    late = re.search(
+        r"_ht mj_n matches 90\.\. run function minijeux:kamikakushi/(\w+)",
+        _function("regarde_tous"),
+    )
+    assert late
+    assert f"scoreboard players set #{GAME}_h mj_n 5" in _function(late[1])
+    assert f"function minijeux:{GAME}/eloigne" in _function("respire")

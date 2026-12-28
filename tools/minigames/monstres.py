@@ -1130,6 +1130,370 @@ def statue():
     return s.im
 
 
+# ---------------------------------------------------------------------- the village, and who is looked after
+def villager():
+    """One of those who walk at night with a lantern. Under the hat there is nothing to recognise."""
+    cloth = stuff((52, 50, 62), 0.12, 0.25, 0.12, MUD, 2, seed=101)
+    fold = stuff((44, 42, 54), 0.12, 0.25, 0.1, seed=102)
+    skin = stuff((206, 198, 184), 0.06, 0.04, 0.1, seed=103)
+    straw = stuff((150, 126, 82), 0.2, 0.3, 0.1, seed=104)
+    paper = stuff((255, 214, 142), 0.08, 0.02, 0.1, edge=0.2, seed=105)
+    wood = stuff((60, 42, 32), 0.15, 0.2, seed=106)
+    collar = lambda w, h: {
+        (w // 2 + s * k, k): (150, 146, 140) for k in range(min(h, 6)) for s in ((1, -1) if k < 3 else (1,))
+    }
+    bones = {
+        "torse": Bone(
+            None,
+            (0, 16, 0),
+            [
+                Box((-4.6, 16, -2.8), (4.6, 27, 2.8), over(fold, collar)),
+                Box((-4.9, 0.6, -3.4), (4.9, 17, 3.4), cloth),
+                Box((-5, 15, -3.2), (5, 18, 3.2), stuff((92, 38, 44), 0.15, 0.1, seed=107)),
+            ],
+        ),
+        "tete": Bone(
+            "torse",
+            (0, 27, 0),
+            [
+                Box((-1.2, 26, -1.2), (1.2, 29, 1.2), skin),
+                Box((-3.6, 28, -3.4), (3.6, 35.6, 3.4), skin),
+                Box((-3.9, 30, -3.8), (3.9, 36, 0.4), hair),
+                Box((-8, 34.2, -8), (8, 35.2, 8), straw),
+                Box((-5.6, 35, -5.6), (5.6, 36.4, 5.6), straw),
+                Box((-3, 36.2, -3), (3, 37.8, 3), straw),
+            ],
+        ),
+        "bras_g": Bone(
+            "torse",
+            (5.2, 25, 0),
+            [
+                Box((4.5, 15, -2), (7.5, 26, 2), fold),
+                Box((5.2, 13, -0.8), (6.8, 15.4, 0.8), skin),
+                Box((5.7, 13.4, -2), (6.3, 14, 9), wood),
+            ],
+        ),
+        "lampion": Bone(
+            "bras_g",
+            (6, 13.6, 8.4),
+            [
+                Box((5.8, 11.6, 8.2), (6.2, 13.6, 8.6), wood),
+                Box((3.9, 5, 6.3), (8.1, 11, 10.5), paper),
+                Box((4.4, 10.9, 6.8), (7.6, 11.7, 10), wood),
+                Box((4.4, 4.4, 6.8), (7.6, 5.1, 10), wood),
+            ],
+            15,
+        ),
+        "bras_d": Bone(
+            "torse",
+            (-5.2, 25, 0),
+            [Box((-7.5, 13, -2), (-4.5, 26, 2), fold), Box((-6.8, 10.6, -0.8), (-5.2, 13.4, 0.8), skin)],
+        ),
+    }
+    walk = lambda s, c: {
+        "torse": (3, 2 * s, 3 * s, 0, 0.5 * abs(s), 0),
+        "tete": (10, -2 * s, -3 * s),
+        "bras_g": (-38 + 3 * c, 0, 4),
+        "lampion": (36 + 8 * c, 0, 7 * s),
+        "bras_d": (5 * c, 0, -4),
+    }
+    still = lambda turn, lean: {
+        "torse": (2, 0, 0),
+        "tete": (4, turn, lean),
+        "bras_g": (-38, 0, 4),
+        "lampion": (36, 0, 0),
+        "bras_d": (0, 0, -4),
+    }
+    return Creature(
+        "villageois",
+        bones,
+        {
+            "repos": Move([still(0, 0), still(0, 24), still(0, 24), still(0, -8)], 16),
+            "marche": Move(cycle(4, walk), 34, step=True),
+        },
+        shadow=0.5,
+    )
+
+
+def patient():
+    """Bandages where her face should be, and she knows when she is looked at."""
+    gown = stuff((196, 208, 204), 0.08, 0.2, 0.1, (92, 40, 40), 3, seed=111)
+    band = over(
+        stuff((214, 206, 188), 0.1, 0.02, 0.1, seed=112),
+        lambda w, h: {
+            (x, y): (150, 140, 122) for x in range(w) for y in range(h) if (y * 2 + x // 3) % 5 == 0
+        },
+    )
+    blood = lambda w, h: {
+        (x, y): mix((132, 26, 30), (60, 10, 14), 0.2 * ((x + y) % 3))
+        for x in range(w)
+        for y in range(h)
+        if abs(x - w * 0.32) + abs(y - h * 0.42) < 2.4
+        or abs(x - w * 0.7) + abs(y - h * 0.42) < 1.8
+        or abs(x - w * 0.32) < 0.8
+        and y > h * 0.42
+    }
+    skin = stuff((188, 180, 168), 0.14, 0.12, 0.12, (70, 66, 84), seed=113)
+    nail = stuff((58, 44, 42), 0.15, 0.2, seed=114)
+    bones = {
+        "torse": Bone(
+            None,
+            (0, 15, 0),
+            [Box((-4.4, 14, -2.5), (4.4, 27, 2.5), gown), Box((-4.8, 7, -3), (4.8, 16, 3), gown)],
+        ),
+        "tete": Bone(
+            "torse",
+            (0, 27, 0),
+            [
+                Box((-1.2, 26, -1.2), (1.2, 29, 1.2), skin),
+                Box((-3.8, 28, -3.6), (3.8, 36, 3.6), over(band, blood), fine=2),
+                Box((3.5, 18, -1.6), (4.4, 34, 2.4), torn_hair(7)),
+                Box((-4.4, 20, -1.6), (-3.5, 34, 2.4), torn_hair(6)),
+                Box((-3.6, 19, -4.2), (3.6, 35, -3.4), torn_hair(8)),
+                Box((-1.6, 28.6, 3.5), (1.6, 30.8, 3.9), void),
+                Box((1.8, 24.5, 3.5), (2.6, 29.4, 3.8), band),
+            ],
+        ),
+        **pair(
+            "bras",
+            "torse",
+            (5, 26, 0),
+            [Box((4.4, 15.6, -1.1), (6.4, 26.6, 1.1), skin), Box((4.3, 21.5, -1.5), (6.7, 26.8, 1.5), gown)],
+        ),
+        **pair(
+            "avant",
+            "bras_g",
+            (5.4, 16, 0),
+            [
+                Box((4.6, 5, -0.9), (6.2, 16.4, 0.9), skin),
+                Box((4.4, 8, -1.1), (6.4, 11.4, 1.1), band),
+                *[
+                    Box((4.5, 1.4, -1.1 + 0.8 * k), (5.1, 5.4, -0.6 + 0.8 * k), nail, fine=2)
+                    for k in range(3)
+                ],
+            ],
+        ),
+        **pair(
+            "jambe",
+            None,
+            (2.2, 14, 0),
+            [Box((1.2, 0, -1.1), (3.4, 14, 1.1), skin), Box((1, 0, -1.2), (3.6, 1.2, 3), skin)],
+        ),
+    }
+    stands = lambda turn, lean, d=0: {
+        "torse": (4, 0, 3 + d),
+        "tete": (12, turn, lean),
+        **both("bras", -4, 0, 5),
+        **both("avant", -8, 0, 0),
+    }
+    comes = lambda s, c: {
+        "torse": (16, 4 * s, 4 * s, 0, 0.7 * abs(c), 0),
+        "tete": (-10, -6 * s, 16 * s),
+        **both("bras", -86 + 14 * s, 0, 14, -86 - 14 * s),
+        **both("avant", -14 - 10 * c, 0, 0, -14 + 10 * c),
+        **both("jambe", 46 * s, 0, 0, -46 * s),
+    }
+    return Creature(
+        "patiente",
+        bones,
+        {
+            "repos": Move([stands(0, 26), stands(0, 30, 1), stands(8, 34), stands(0, -22, -2)], 13),
+            "marche": Move(cycle(4, comes), 40, step=True),
+            "court": Move(cycle(4, comes), 60, step=True),
+        },
+        shadow=0.5,
+    )
+
+
+def framed(n):
+    """A family on a wall: n of them, from the tallest to the smallest, and no face drawn."""
+    wood, grey = stuff((62, 42, 30), 0.16, 0.2, seed=121), stuff((176, 164, 138), 0.06, 0.02, 0.1, seed=122)
+    ink, pale = (54, 46, 44), (214, 204, 182)
+    heights = (12, 10.6, 8.6, 7.4, 6)[:n]
+
+    def family(w, h):
+        out, step = {}, w / n
+        for j, tall in enumerate(heights):
+            mid, top = round(step * (j + 0.5) - 0.5), round(h - 1.35 * tall)
+            for y in range(top, h - 1):
+                wide = 1 if y < top + 4 else 2
+                for x in range(mid - wide, mid + wide + 1):
+                    if 0 <= x < w and y != top + 4:
+                        head = top < y < top + 4 and x != mid - 2
+                        out[x, y] = pale if head else mix(ink, (120, 90, 80), 0.16 * (j % 3))
+        return out
+
+    return [
+        Box((-10, 0, 0), (10, 13.4, 0.8), over(grey, family), fine=1.6),
+        Box((-10.8, -0.8, 0), (10.8, 0.2, 1.4), wood),
+        Box((-10.8, 13.2, 0), (10.8, 14.2, 1.4), wood),
+        Box((-10.8, 0, 0), (-9.8, 13.4, 1.4), wood),
+        Box((9.8, 0, 0), (10.8, 13.4, 1.4), wood),
+    ]
+
+
+def bowl():
+    """Rice, still warm, and two sticks laid across it."""
+    red, rice = stuff((150, 38, 40), 0.12, 0.05, 0.2, seed=123), stuff((236, 230, 214), 0.1, seed=124)
+    stick = stuff((74, 46, 32), 0.1, 0.1, seed=125)
+    return [
+        Box((-1.6, 0, -1.6), (1.6, 0.8, 1.6), red),
+        Box((-2.8, 0.7, -2.8), (2.8, 3, 2.8), red),
+        Box((-2.3, 2.8, -2.3), (2.3, 3.8, 2.3), rice),
+        Box((-3.6, 3.7, -0.9), (3.8, 4.1, -0.5), stick),
+        Box((-3.6, 3.7, 0.2), (3.8, 4.1, 0.6), stick),
+    ]
+
+
+def telephone():
+    """The black one of all the houses of that time."""
+    black = stuff((26, 25, 30), 0.12, 0.05, 0.1, edge=0.2, seed=126)
+    dial = lambda w, h: {
+        (x, y): (196, 188, 168)
+        for x in range(w)
+        for y in range(h)
+        if 3 < (x - w / 2 + 0.5) ** 2 + (y - h / 2 + 0.5) ** 2 < 11
+    }
+    return [
+        Box((-4.4, 0, -3.6), (4.4, 2.4, 3.6), black),
+        Box((-3.6, 2.2, -3), (3.6, 4.6, 2.4), black),
+        Box((-2.6, 2.4, 2.4), (2.6, 7.4, 3), over(black, dial), ("x", -22.5, (0, 2.4, 2.4)), fine=1.6),
+        Box((-1.6, 4.5, -2), (1.6, 5.8, 0), black),
+        Box((-6, 5.6, -2), (6, 7, 0), black),
+        Box((-6.4, 4.4, -2.4), (-4, 6.6, 0.4), black),
+        Box((4, 4.4, -2.4), (6.4, 6.6, 0.4), black),
+    ]
+
+
+XRAYS = {  # what is wrong with each patient, as the light shows it
+    "main": """
+      #  #
+   #  #  #  #
+   #  #  #  #  #
+   #  #  #  #  #
+ # #  #  #  # #
+ #  # # # ## #
+  # #########
+   ##########
+    ########
+    #######
+     #####
+     ## ##
+     ## ##
+     ## ##""",
+    "crane": """
+    #######
+   #########
+  ###########
+  ###########
+  ###########
+  ###########
+  ###########
+   ####+####
+   ####+####
+    #######
+     # # #
+    #######
+    # # # #
+     #####""",
+    "coeurs": """
+       ##
+  ####.##.####
+ #     ##     #
+  ##++ ## ++##
+ # +++ ## +++ #
+  #++++##++++#
+ #  ++ ## ++  #
+  ##   ##   ##
+ #     ##     #
+  ##   ##   ##
+       ##
+      ####
+     ##  ##
+       ##""",
+    "cle": """
+       ##
+   ### ## ###
+  #    ##    #
+   ### ## ###
+  #    ##    #
+   ##  ##  ##
+    +++
+   +   +
+   +   +
+    +++
+     +
+     ++
+     +
+     +++""",
+    "colonne": """
+       ##
+       ##
+      ####
+       ##
+     ####
+   ###
+  ##
+   ####
+      ####
+         ##
+       ####
+      ##
+      ####
+       ##""",
+    "dents": """
+  ############
+ ##############
+ #            #
+ # + + + + +  #
+ # # # # # #  #
+   # # # # #
+  + + + + + +
+  # # # # # #
+ #            #
+ # # # # # #  #
+ # + + + + +  #
+ ##############
+  ############
+    ########""",
+}
+
+
+def xray(art):
+    """A sheet of film on a lamp."""
+    frame, film = stuff((92, 98, 100), 0.12, 0.05, seed=127), stuff((26, 52, 66), 0.12, 0.05, seed=128)
+    dots = {
+        (x + 1, y + 1): c
+        for (x, y), c in drawn(art, {"#": (196, 226, 232), "+": (255, 122, 96)}).items()
+        if c
+    }
+    return [
+        Box((-8, 0, 0), (8, 16, 0.8), over(film, dots)),
+        Box((-9, -1, 0), (9, 0.2, 1.4), frame),
+        Box((-9, 15.8, 0), (9, 17, 1.4), frame),
+        Box((-9, 0, 0), (-7.9, 16, 1.4), frame),
+        Box((7.9, 0, 0), (9, 16, 1.4), frame),
+    ]
+
+
+def paper_lantern(lit):
+    """One for each of those who were lost: grey as long as nobody says their name."""
+    paper = stuff((255, 206, 128) if lit else (118, 116, 120), 0.08, 0.04, 0.12, edge=0.2, seed=129)
+    ribs = lambda w, h: {
+        (x, y): (190, 120, 60) if lit else (78, 76, 82) for x in range(w) for y in range(1, h, 3)
+    }
+    sides = paper
+    for face in ("front", "back", "left", "right"):
+        sides = over(sides, ribs, face)
+    wood = stuff((44, 32, 30), 0.15, 0.1, seed=130)
+    return [
+        Box((-3.4, 0, -3.4), (3.4, 1.2, 3.4), wood),
+        Box((-4.4, 1, -4.4), (4.4, 12, 4.4), sides),
+        Box((-3.4, 11.8, -3.4), (3.4, 13, 3.4), wood),
+        Box((-0.5, 12.8, -0.5), (0.5, 15, 0.5), wood),
+    ]
+
+
 FIGURES = {  # name -> boxes, the middle of the model
     "poupee_0": (doll((120, 26, 38)), 8),
     "poupee_1": (doll((120, 26, 38), 1), 8),
@@ -1144,8 +1508,14 @@ FIGURES = {  # name -> boxes, the middle of the model
     "cloche": (bell(), 12),
     "stele": (stele(), 11),
     "coeur": (heart(), 0),
+    **{f"photo_{n}": (framed(n), 7) for n in (2, 3, 4, 5)},
+    **{f"radio_{k}": (xray(art), 8) for k, art in enumerate(XRAYS.values(), 1)},
+    "bol": (bowl(), 0),
+    "telephone": (telephone(), 0),
+    "lampion_eteint": (paper_lantern(False), 6),
+    "lampion_allume": (paper_lantern(True), 6),
 }
-CREATURES = {c.name: c for c in (counter(), girl(), inspector(), crawler(), hanako())}
+CREATURES = {c.name: c for c in (counter(), girl(), inspector(), crawler(), hanako(), villager(), patient())}
 STILL = [
     Creature(name, {"tout": Bone(None, (0, middle, 0), boxes)}, {"repos": Move([{}], 20)})
     for name, (boxes, middle) in FIGURES.items()

@@ -501,6 +501,8 @@ class FkGame(Base):
     rewound: Mapped[bool] = mapped_column(Boolean, default=False)
     # World folder -> chunk areas kept loaded around the bases, until released.
     preloaded: Mapped[dict[str, list[list[int]]]] = mapped_column(JSON, default=dict)
+    # Nobody but the game master breaks the map before the game.
+    guarded: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     server: Mapped[Server] = relationship(back_populates="fk_game")

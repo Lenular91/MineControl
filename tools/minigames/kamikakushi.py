@@ -8,7 +8,9 @@ is drawn for each of them by « songe ». The puzzles are in enigmes.py.
  2 tickets in the bags   6 the path                       10 silence, and the ground opens
  3 the driver's cab,     7 the path that repeats itself   11 the burrow (terrier.py)
    and three fuses       8 the blue fires                 12 the flight
- 4 the headlights                                         13 the first houses
+ 4 the headlights
+
+From 13 to 21 (the village, the house of the doctor, the tree, the way back), see chapitres.py and bourg.py.
 
 Three of them hunt: the inspector of the train sees who stands or has a light, the one who counts sees who
 moves, what crawls in the burrow has no eyes and hears. The sounds are in sons.py, the faces in visages.py.
@@ -17,6 +19,7 @@ moves, what crawls in the burrow has no eyes and hears. The sounds are in sons.p
 import math
 from types import SimpleNamespace
 
+import chapitres
 import enigmes
 import lampe
 import monstres
@@ -31,7 +34,7 @@ DARK = 100  # ticks without a single lamp before the way opens
 SHARE = ((1, 4), (2, 5), (4, 6), (6, 8))  # from n players: dolls to bring back
 SEES, STOP = 26, 12  # how far who counts looks for a move, and the ticks one has to stop
 LATE = 200  # ticks that the first of the group waits for the others
-CLUES = 4
+CLUES = 7
 FUSES = 3  # one in each car
 SPOOLS = ((1, 3), (3, 4), (5, 5))  # from n players: spools to cut in the burrow
 RUN, WALK, HEARD = 21, 11, 40  # how far one is heard there, and the ticks one is remembered
@@ -50,6 +53,8 @@ STATES = (
     "tete",
     "dedans",
     "piste",
+    "abri",
+    "victime",
 )
 LAMP = 'goat_horn[custom_data~{mj:"lampe"}]'
 MASK = 'paper[custom_data~{mj:"visage"}]'
@@ -76,6 +81,11 @@ def when(i):
         f"if score #{i}_e mj_n matches 12",
         f"if score #{i}_e mj_n matches 6..",
         f"if score #{i}_e mj_n matches 11",
+        f"if score #{i}_e mj_n matches 13..14",
+        f"if score #{i}_e mj_n matches 15..16",
+        f"if score #{i}_e mj_n matches 17..18",
+        f"if score #{i}_e mj_n matches 19..20",
+        f"if score #{i}_e mj_n matches 21..",
     )
 
 
@@ -94,7 +104,13 @@ def rules(g, kit):
     ours = lambda name: f"{NS}:kami.{name}"
     n = lambda k: f"#{i}_{k} mj_n"
     call = lambda name: f"function {NS}:{i}/{name}"
-    F = lambda name, *lines: kit.W(kit.fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
+    written = set()
+
+    def F(name, *lines):
+        assert name not in written, ("two functions with one name", name)
+        written.add(name)
+        kit.W(kit.fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
+
     at = lambda sel, name: f"execute as {sel} at @s run {call(name)}"
     there = lambda name: f"execute in {DIM} run {call(name)}"
     put = lambda k, v: f"scoreboard players set {n(k)} {v}"
@@ -181,8 +197,7 @@ def rules(g, kit):
 
     rails = [(cx + x, Y + 3, TZ) for x in (-6, 1, 6)]  # where the headlights show her
     fires = [(x, y + 1, z) for x, y, z in g["fires"]]
-    F(
-        "ferme",  # everything that a game changes in the train and in the forest
+    closing = [
         opened(hedges["back"]),
         shut(hedges["way"]),
         *map(shut, blind),
@@ -197,7 +212,7 @@ def rules(g, kit):
         *[line for c in g["exits"] for line in iron(c, "south", False)],
         *[f"setblock {at_(c)} air" for c in rails],
         *[f"fill {at_(c)} {at_(c)} air replace light" for c in fires],
-    )
+    ]
     zero = [
         put(k, 0)
         for k in (
@@ -219,6 +234,7 @@ def rules(g, kit):
             *("h", "ht", "nb", "jusque", "rythme", "verrou", "sauves", "regle", "pris"),
             *("cab", "fus", "k", "kt", "kp", "ks", "panne", "r", "rt", "rb", "coupe", "bobines", "mus"),
             *enigmes.SCORES,
+            *chapitres.SCORES,
         )
     ]
     clean = [
@@ -243,6 +259,9 @@ def rules(g, kit):
         "image",
         "peur",
         "bruit",
+        "vu",
+        "nuit",
+        "charge",
     )
     F(
         "vide",
@@ -280,6 +299,7 @@ def rules(g, kit):
         "effect give @s resistance infinite 4 true",
         "scoreboard players set @s mj_km_songe 30",
         f"scoreboard players set @s mj_km_souffle {enigmes.BREATH}",
+        f"scoreboard players set @s mj_km_charge {chapitres.CHARGE}",
         "execute store result score @s mj_km_peur run random value 25..60",
         "scoreboard players set @s mj_km_voix 25",
         *lampe.give("km"),
@@ -287,7 +307,7 @@ def rules(g, kit):
     F(
         "arrive",
         f"execute if score {n('t')} matches ..4 run return run tag @s add mj_vivant_{i}",
-        f"execute if score {n('e')} matches 1..12 if entity {alive} run return run {call('rejoint')}",
+        f"execute if score {n('e')} matches 1..20 if entity {alive} run return run {call('rejoint')}",
         "tag @s add mj_km_regarde",
         call("regarde"),
     )
@@ -331,6 +351,7 @@ def rules(g, kit):
         "execute store result score #alea mj_n run random value 1..7",
         f"execute if score #alea mj_n matches 1..2 if entity {also(hunter, 'distance=..12')} run scoreboard players set #feu mj_n 0",
         f"execute if score {n('panne')} matches 1.. run scoreboard players set #feu mj_n 0",
+        f"execute if score {n('e')} matches 17 if score @s mj_km_charge matches ..0 run scoreboard players set #feu mj_n 0",
         "scoreboard players set #pas mj_n 0",
         f"execute if score #feu mj_n matches 0 run {call('eteint')}",
         f"execute if score #feu mj_n matches 1.. anchored eyes positioned ^ ^ ^ run {call('rayon')}",
@@ -475,7 +496,7 @@ def rules(g, kit):
     F(
         "peur",  # by lot, each player in turn; never while somebody is hunted
         "execute store result score @s mj_km_peur run random value {}..{}".format(*PANIC),
-        f"execute unless score {n('e')} matches 2..3 unless score {n('e')} matches 5..9 unless score {n('e')} matches 11 run return 0",
+        f"execute unless score {n('e')} matches 2..3 unless score {n('e')} matches 5..9 unless score {n('e')} matches 11 unless score {n('e')} matches 13..14 unless score {n('e')} matches 16..17 run return 0",
         f"execute unless score {n('h')} matches 0..1 run return run scoreboard players set @s mj_km_peur 6",
         f"execute if entity {also(hunter, 'distance=..16')} run return run scoreboard players set @s mj_km_peur 8",
         "execute if entity @s[tag=mj_km_prise] run return 0",
@@ -509,6 +530,14 @@ def rules(g, kit):
     )
 
     # ------------------------------------------------------------------ 1. the train rides
+    scenery = [  # what the windows show: posts and trunks, that start again far behind
+        f"execute in {DIM} run summon block_display {cx + 4 + 10 * k} {FL + RIDE - 4} {TZ + (-7.5 if k % 2 else 7)} "
+        f'{{Tags:["mj_km_ent","mj_km_poteau"],teleport_duration:1,brightness:{{sky:0,block:{4 + k % 3}}},'
+        f'block_state:{{Name:"minecraft:{"spruce_log" if k % 4 else "stripped_dark_oak_log"}"}},'
+        "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
+        f"scale:[{0.5 + 0.3 * (k % 3)}f,14f,{0.5 + 0.3 * (k % 3)}f]}}}}"
+        for k in range(10)
+    ]
     F(
         "acte_1",
         put("e", 1),
@@ -518,14 +547,7 @@ def rules(g, kit):
             + figure(["mj_km_gens"], traveller(k, seated=True), 1, yaw)
             for k, (x, y, z, yaw) in enumerate(g["people"])
         ],
-        *[  # what the windows show: posts and trunks, that start again far behind
-            f"execute in {DIM} run summon block_display {cx + 4 + 10 * k} {FL + RIDE - 4} {TZ + (-7.5 if k % 2 else 7)} "
-            f'{{Tags:["mj_km_ent","mj_km_poteau"],teleport_duration:1,brightness:{{sky:0,block:{4 + k % 3}}},'
-            f'block_state:{{Name:"minecraft:{"spruce_log" if k % 4 else "stripped_dark_oak_log"}"}},'
-            "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
-            f"scale:[{0.5 + 0.3 * (k % 3)}f,14f,{0.5 + 0.3 * (k % 3)}f]}}}}"
-            for k in range(10)
-        ],
+        *scenery,
         *title(here, "Kamikakushi", "chapitre 1 : l'arrêt", PALE, 80),
         tell(
             here,
@@ -1720,7 +1742,7 @@ def rules(g, kit):
         # her head goes from one to the other
         f"execute if score #q mj_n matches 0 facing entity {also(free, 'sort=random', 'limit=1')} feet run rotate @s ~ 0",
         "execute if score #q mj_n matches 0 run " + near("entity.creaking.twitch", 1.6, 0.6),
-        f"execute if score {n('ht')} matches 90.. run {call('souffle')}",
+        f"execute if score {n('ht')} matches 90.. run {call('se_penche')}",
     )
     F(
         "regarde_un",  # as each player in her sight
@@ -1749,7 +1771,7 @@ def rules(g, kit):
     )
     F("par_elle", call("attrape"), call("eloigne"))
     F(
-        "souffle",  # nobody moved: she comes to look closer
+        "se_penche",  # nobody moved: she comes to look closer
         put("h", 5),
         put("ht", 0),
         monstres.asks("compteuse", "souffle"),
@@ -1780,11 +1802,41 @@ def rules(g, kit):
         f"scoreboard players operation {n('ht')} -= #q mj_n",
     )
 
+    # ------------------------------------------------------------------ the puzzles, and the chapters that follow
+    play = lambda found: [
+        f"execute if score #alea mj_n matches {k} run return run playsound {what} master @s {where} {vol} {tone}"
+        for k, (what, where, vol, tone) in enumerate(found, 1)
+    ]
+    shared = dict(
+        **dict(
+            F=F, n=n, call=call, put=put, at=at, also=also, alive=alive, free=free, here=here, ST=ST, NS=NS
+        ),
+        **dict(SNBT=SNBT, sound=sound, near=near, tell=tell, title=title, ours=ours, zone=zone),
+        **dict(clicked=clicked, figure=figure, display=display, opened=opened),
+    )
+    puzzles = enigmes.rules(g, SimpleNamespace(**shared))
+    story = chapitres.rules(
+        g,
+        SimpleNamespace(
+            **shared,
+            **dict(
+                says=says, age=age, creature=creature, fill=fill, gone=gone, alone=alone, wait=wait, play=play
+            ),
+            **dict(gather=gather, iron=iron, speaker=speaker, inspects=inspects, bar=bar, CLUES=CLUES),
+            **dict(paysage=scenery, reopen=[opened(hedges["back"]), shut(hedges["way"]), *map(shut, blind)]),
+            help_=puzzles.help_,
+        ),
+    )
+    F(
+        "ferme", *closing, *story.closes
+    )  # everything that a game changes in the train, the forest and the village
+
     # ------------------------------------------------------------------ caught
     F(
         "attrape",
         "execute unless entity @s[tag=mj_km_vivant,tag=!mj_km_prise,scores={mj_km_choc=0}] run return 0",
         f"scoreboard players set @s mj_km_choc {SHOCK}",
+        "scoreboard players add @s mj_pr_faute 1",  # for the achievements (profil.py)
         call("lache"),
         f"attribute @s movement_speed modifier add {NS}:km_choc -1 add_multiplied_total",
         f"attribute @s jump_strength modifier add {NS}:km_choc -1 add_multiplied_total",
@@ -1807,15 +1859,30 @@ def rules(g, kit):
         f"attribute @s jump_strength modifier remove {NS}:km_choc",
         f"execute if score {n('e')} matches 3 run return run {call('renvoie')}",
         f"execute if score {n('e')} matches 11 run return run {call('niche')}",
+        f"execute if score {n('e')} matches 15..16 run return run {call('reveille')}",
+        f"execute if score {n('e')} matches 19 run return run {call('rattrape')}",
         call("cachot"),
     )
+    kept = {f"{n('e')} matches {when_}": c for when_, c in story.prisons.items()}
+    where_ = {"13..14": "dans la réserve aux murs blancs, à l'ouest de la rue", "17..18": "dans une cage de racines, au sud-est de l'arbre"}  # fmt: skip
     F(
-        "cachot",  # in the dead tree, with those of before
+        "cachot",  # in the dead tree, with those of before; in the storehouse; under the great tree
         "tag @s add mj_km_prise",
-        f"tp @s {hx + 0.5} {hy} {hz + 0.5} 0 0",
+        f"execute if score {n('e')} matches ..12 run tp @s {hx + 0.5} {hy} {hz + 0.5} 0 0",
+        *[f"execute if score {at__} run tp @s {at_(c['at'])} {c['yaw']} 0" for at__, c in kept.items()],
         "effect give @s blindness 3 0 true",
         "playsound block.mangrove_roots.break master @s ~ ~ ~ 1 0.5",
-        f"execute if score {n('joue')} matches 2.. run "
+        *[
+            f"execute if score {n('joue')} matches 2.. if score {n('e')} matches {scenes} run "
+            + tell(
+                here,
+                who,
+                {"text": f" est {place_}. ", "color": "white"},
+                {"text": "Restez devant pour ouvrir.", "color": GREY},
+            )
+            for scenes, place_ in where_.items()
+        ],
+        f"execute if score {n('joue')} matches 2.. if score {n('e')} matches ..12 run "
         + tell(
             here,
             who,
@@ -1841,7 +1908,11 @@ def rules(g, kit):
     F(
         "serrure",  # while somebody is in the tree, or in the niche
         f"execute if score {n('e')} matches 11 positioned {at_(cell['front'])} as {also(free, 'distance=..2.3', 'limit=1')} at @s run return run {call('force')}",
-        f"execute unless score {n('e')} matches 11 positioned {hx + 0.5} {hy} {hz + 5.2} as {also(free, 'distance=..2.6', 'limit=1')} at @s run return run {call('force')}",
+        *[
+            f"execute if score {at__} positioned {at_(c['front'])} as {also(free, 'distance=..2.6', 'limit=1')} at @s run return run {call('force')}"
+            for at__, c in kept.items()
+        ],
+        f"execute if score {n('e')} matches ..12 unless score {n('e')} matches 11 positioned {hx + 0.5} {hy} {hz + 5.2} as {also(free, 'distance=..2.6', 'limit=1')} at @s run return run {call('force')}",
         f"execute if score {n('verrou')} matches 1.. run scoreboard players remove {n('verrou')} 1",
     )
     F(
@@ -1850,7 +1921,7 @@ def rules(g, kit):
         f"scoreboard players operation #q mj_n = {n('verrou')}",
         "scoreboard players operation #q mj_n %= #20 mj_n",
         "execute if score #q mj_n matches 1 run " + near("block.mangrove_roots.break", 1, 0.6),
-        bar({"text": "Tu arraches les racines...", "color": GOLD}),
+        bar({"text": "Tu forces le passage...", "color": GOLD}),
         f"execute if score {n('verrou')} matches {FREE}.. run {call('libere')}",
     )
     F(
@@ -1858,8 +1929,14 @@ def rules(g, kit):
         put("verrou", 0),
         *title(also(alive, "tag=mj_km_prise"), "libre", "et maintenant, sans bruit", GOLD, 40),
         f"execute if score {n('e')} matches 11 run tp {also(alive, 'tag=mj_km_prise')} {at_(cell['front'])} 180 0",
-        f"execute unless score {n('e')} matches 11 run tp {also(alive, 'tag=mj_km_prise')} {hx + 0.5} {hy} {hz + 5.5} 0 0",
-        f"execute positioned {hx + 0.5} {hy} {hz + 5} run " + near("block.wood.break", 1.5, 0.5),
+        f"execute if score {n('e')} matches ..12 unless score {n('e')} matches 11 run tp {also(alive, 'tag=mj_km_prise')} {hx + 0.5} {hy} {hz + 5.5} 0 0",
+        *[
+            f"execute if score {at__} run tp {also(alive, 'tag=mj_km_prise')} {at_(c['front'])} {c['yaw']} 0"
+            for at__, c in kept.items()
+        ],
+        f"scoreboard players set {also(alive, 'tag=mj_km_prise')} mj_km_nuit 0",
+        f"scoreboard players set {also(alive, 'tag=mj_km_prise')} mj_km_charge {chapitres.CHARGE}",
+        f"execute at {also(alive, 'tag=mj_km_prise', 'limit=1')} run " + near("block.wood.break", 1.5, 0.5),
         "tag @a remove mj_km_prise",
     )
     F(
@@ -1884,6 +1961,13 @@ def rules(g, kit):
         f"execute if score {n('e')} matches 12 run {put('ht', 50)}",
         f"execute if score {n('e')} matches 11 run {call('rampe_part')}",
         f"execute if score {n('e')} matches 11 run tp {alive} {at_(fall)} 0 0",
+        *[
+            f"execute if score {n('e')} matches {scenes} run tp {alive} {at_(c)} {yaw} 0"
+            for scenes, (c, yaw) in story.again.items()
+        ],
+        f"execute if score {n('cg')} matches 1 run {call('cortege_passe')}",
+        f"scoreboard players set {alive} mj_km_charge {chapitres.CHARGE}",
+        f"scoreboard players set {alive} mj_km_nuit 0",
         *title(here, "", "encore", RED, 50),
         sound(alive, "block.bell.use", 1, 0.5),
         sound(alive, ours("rire3"), 0.8),
@@ -2237,7 +2321,7 @@ def rules(g, kit):
         f"execute if entity {also(alive, 'tag=mj_km_prise')} run {call('serrure')}",
         # the dolls of the last way laugh when one passes
         f"execute as @e[type=item_display,tag=mj_km_flight] at @s if entity {also(alive, 'distance=..6')} run {call('rit')}",
-        f"execute as {also(free, zone(-24, -112, 11, -84))} at @s run {call('sauve')}",
+        f"execute as {also(free, zone(-24, -112, 11, -84))} at @s run {call('atteint')}",
         f"execute if entity {also(alive, 'tag=mj_km_sorti')} run scoreboard players add {n('passe')} 1",
         call("juge"),
         f"execute if score {n('passe')} matches 1.. unless entity {free} unless entity {also(alive, 'scores={mj_km_choc=1..}')}"
@@ -2280,66 +2364,23 @@ def rules(g, kit):
         f"execute if score #alea mj_n matches 1 as {also(free, 'sort=nearest', 'limit=1')} at @s run {call('eclair_ombre')}",
     )
     F(
-        "sauve",
+        "atteint",  # safe, but it is not over
         "tag @s add mj_km_sorti",
-        "tag @s add mj_km_classe",
-        "scoreboard players set @s mj_place 1",
-        f"scoreboard players add {n('sauves')} 1",
         *title("@s", "une lumière", "tu as traversé la forêt", GOLD, 40),
         sound("@s", "block.bell.use", 0.8, 0.8),
         tell(here, who, {"text": " a atteint les premières maisons.", "color": GOLD}),
     )
-
-    # ------------------------------------------------------------------ 13. the first houses
     F(
-        "acte_13",
-        put("e", 13),
-        put("c", 0),
-        put("h", 0),
-        gone("@e[type=item_display,tag=mj_km_elle]"),
-        "tag @a remove mj_km_prise",
-        "tag @a remove mj_km_proie",
-        # one for all: those she kept come out of the trees
-        f"tp {also(alive, 'tag=!mj_km_sorti')} {cx + 6.5} {Y + 1} -97.5 90 0",
-        f"execute as {also(alive, 'tag=!mj_km_sorti')} at @s run {call('sauve')}",
-    )
-    score = lambda k, col=GOLD: {
-        "score": {"name": f"#{i}_{k}", "objective": "mj_n"},
-        "color": col,
-        "bold": True,
-    }
-    F(
-        "scene_13",
-        *age(
-            1,
-            call("tait"),
-            f"stopsound {here} master",
-            f"execute store result score {n('sauves')} if entity {alive}",
-        ),
-        *age(50, *title(here, "le village", "chapitre 3 : à suivre", PALE, 80)),
-        *age(150, tell(here, {"text": "Voyageurs descendus du train : ", "color": GREY}, score("sauves"))),
-        *age(190, f"scoreboard players add {n('sauves')} 1"),
-        *age(
-            190,
-            tell(here, {"text": "Voyageurs arrivés au village : ", "color": GREY}, score("sauves", RED)),
-            sound(alive, "block.note_block.basedrum", 1, 0.5),
-        ),
-        *age(
-            230,
-            tell(
-                here,
-                {"text": "Indices trouvés : ", "color": GREY},
-                score("indices"),
-                {"text": f"/{CLUES}", "color": GREY},
-            ),
-        ),
-        *age(300, at(alive, "eclair_ombre")),
-        *age(340, call("fin")),
+        "sauve",  # the end of the story, whichever it is
+        "tag @s add mj_km_sorti",
+        "tag @s add mj_km_classe",
+        "scoreboard players set @s mj_place 1",
+        f"scoreboard players add {n('sauves')} 1",
     )
     F(
         "fin",
         f"function {NS}:phase/{i}_3",
-        put("e", 14),
+        put("e", 22),
         put("h", 0),
         f"execute as @e[type=marker,tag=mj_km_lum] at @s run {call('noir')}",
         gone("@e[tag=mj_km_ent]"),
@@ -2355,7 +2396,7 @@ def rules(g, kit):
         f"scoreboard players add {n('t')} 1",
         f"execute if score {n('t')} matches 2.. as @a[{inside},tag=!mj_vivant_{i},tag=!mj_km_regarde] at @s run {call('arrive')}",
         f"execute if score {n('t')} matches 5 run {call('tirage')}",
-        f"execute unless score {n('e')} matches 1..13 run return 0",
+        f"execute unless score {n('e')} matches 1..21 run return 0",
         # everybody left
         f"execute if score {n('t')} matches 20.. unless entity {alive} run return run {call('fin')}",
         f"scoreboard players add {n('c')} 1",
@@ -2365,6 +2406,7 @@ def rules(g, kit):
             for name in (
                 *("valise", "cabine", "pupitre", "fusible", "lettre", "bobine"),
                 *("chiffre", "borne", "gardien", "cloche", "stele"),
+                *story.clicks,
             )
         ],
         at(also(alive, "scores={mj_km_choc=1..}"), "choc"),
@@ -2380,17 +2422,7 @@ def rules(g, kit):
         "scoreboard players operation #q mj_n %= #4 mj_n",
         f"execute if score #q mj_n matches 1 as {also(alive, 'scores={mj_km_choc=0}')} at @s run {call('souffle')}",
         f"scoreboard players operation #scene mj_n = {n('e')}",
-        *[f"execute if score #scene mj_n matches {k} run {call(f'scene_{k}')}" for k in range(1, 14)],
-    )
-
-    puzzles = enigmes.rules(
-        g,
-        SimpleNamespace(
-            **{k: v for k, v in kit.__dict__.items() if k in ("NS", "SNBT")},
-            **dict(F=F, n=n, call=call, put=put, at=at, also=also, alive=alive, free=free, here=here, ST=ST),
-            **dict(sound=sound, near=near, tell=tell, title=title, ours=ours, zone=zone),
-            **dict(clicked=clicked, figure=figure, display=display, opened=opened),
-        ),
+        *[f"execute if score #scene mj_n matches {k} run {call(f'scene_{k}')}" for k in range(1, 22)],
     )
 
     # ------------------------------------------------------------------ what only one player hears
@@ -2444,15 +2476,14 @@ def rules(g, kit):
         (ours("friture"), "^8 ^2 ^", 0.4, 0.8),
         (ours("rire1"), "^ ^ ^14", 0.7, 0.9),
     ]
-    play = lambda found: [
-        f"execute if score #alea mj_n matches {k} run return run playsound {what} master @s {where} {vol} {tone}"
-        for k, (what, where, vol, tone) in enumerate(found, 1)
-    ]
     F(
         "songe",
         "execute store result score @s mj_km_songe run random value 5..13",
         f"execute if score {n('e')} matches 1..4 run return run {call('songe_train')}",
         f"execute if score {n('e')} matches 11 run return run {call('songe_terrier')}",
+        f"execute if score {n('e')} matches 13..14 run return run {call('songe_bourg')}",
+        f"execute if score {n('e')} matches 15..16 run return run {call('songe_clinique')}",
+        f"execute if score {n('e')} matches 17..18 run return run {call('songe_arbre')}",
         f"execute if score {n('e')} matches 10.. run return 0",
         f"execute store result score #alea mj_n run random value 1..{len(dreams) + 5}",
         *play(dreams),
@@ -2514,6 +2545,8 @@ def rules(g, kit):
         "execute if score @s mj_retour matches 1.. run return 0",  # the way out is counting down
         f"execute if score {n('e')} matches 11 if entity @s[tag=mj_km_prise] run return run "
         + bar({"text": "Tu es pris dans les racines. Appelle à l'aide !", "color": RED}),
+        f"execute if score {n('e')} matches 13.. if entity @s[tag=mj_km_prise] run return run "
+        + bar({"text": "Tu es enfermé. Appelle à l'aide !", "color": RED}),
         "execute if entity @s[tag=mj_km_prise] run return run "
         + bar({"text": "Tu es dans l'arbre mort. Appelle à l'aide !", "color": RED}),
         goal(2, white("Fouillez les valises : que cachent-elles ?")),
@@ -2553,6 +2586,7 @@ def rules(g, kit):
             {"text": "   accroupi, elle ne t'entend pas", "color": GREY},
         ),
         goal(12, {"text": "Cours !", "color": RED, "bold": True}),
+        *story.goals,
     )
     beat = lambda r, vol, tone, more="": (
         f"execute if entity {also(hunter, f'distance=..{r}')} run {more}"
@@ -2576,7 +2610,7 @@ def rules(g, kit):
     F(
         "horloge",
         f"effect give {alive} saturation 2 0 true",
-        f"execute if score {n('e')} matches 1..13 as {alive} at @s run {call('chaque')}",
+        f"execute if score {n('e')} matches 1..21 as {alive} at @s run {call('chaque')}",
     )
     F("oublie", *[f"tag @s remove mj_km_{k}" for k in STATES])
     F(
@@ -2593,6 +2627,7 @@ def rules(g, kit):
         second=[f"execute if score {n('p')} matches 2 in {DIM} run {call('horloge')}"],
         load=[
             *puzzles.load,
+            *story.load,
             *(f"scoreboard objectives add mj_km_{k} dummy" for k in ("id", *own, "attend")),
             "team add mj_kami",
             "team modify mj_kami nametagVisibility never",  # a name would be read through the trees

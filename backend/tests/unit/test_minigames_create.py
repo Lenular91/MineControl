@@ -109,6 +109,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "towers": 2,
         "hanako": 1,
         "kamikakushi": 1,
+        "bateaux": 1,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -119,7 +120,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
     assert groups == [
         ("PvP", ["BedWars", "Rush", "Shiro", "Hikabrain", "The Towers"]),
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
-        ("Parcours", ["Jump", "Dropper"]),
+        ("Parcours", ["Jump", "Dropper", "Course de bateaux"]),
         ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi"]),
         ("Création", ["Build Battle"]),
     ]
@@ -164,19 +165,22 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
 
     hub = yaml.safe_load((folder / "plugins/Akropolis/config.yml").read_text("utf-8"))
     assert hub["join_settings"]["clear_inventory"] is True
-    assert list(hub["custom_join_items"]["items"]) == ["boussole", "groupe"]
+    assert list(hub["custom_join_items"]["items"]) == ["boussole", "groupe", "profil"]
     assert hub["kept"] == "by the plugin"
     # The lobby plugin refuses the double jump to operators: they fly instead, each time they come
     assert hub["fly"]["force_on_join"] is True
     # Nor does it protect the lobby from operators, who broke it by accident in creative mode
     # (this group of permissions, read before the plugins, replaces the one of the lobby plugin)
-    rights = yaml.safe_load((folder / "permissions.yml").read_text("utf-8"))["akropolis.block.*"]
-    assert rights["default"] is True
-    assert rights["children"] == {
+    rights = yaml.safe_load((folder / "permissions.yml").read_text("utf-8"))
+    assert rights["akropolis.block.*"]["default"] is True
+    assert rights["akropolis.block.*"]["children"] == {
         "akropolis.block.break": False,
         "akropolis.block.place": False,
         "akropolis.block.interact": False,
     }
+    # They could also hit the others there
+    assert rights["akropolis.player.*"]["default"] is True
+    assert rights["akropolis.player.*"]["children"] == {"akropolis.player.pvp": False}
     assert (folder / "plugins/BattleArena/arenas").is_dir()
     assert (folder / "plugins/ArenaSpleef/arenas/tnt_run.yml").is_file()
     assert (folder / DATAPACK / "pack.mcmeta").is_file()
@@ -393,7 +397,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 37)
+            str(number) for number in range(1, 38)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -401,8 +405,9 @@ def test_a_spectator_stays_around_their_game() -> None:
         "115",  # or the school
         "116",  # or the forest
         "108",  # or the wells
-        *(str(number) for number in range(132, 137)),  # those of the other maps too
-        *(str(number) for number in range(110, 128) if number not in (115, 116)),  # or a duel
+        *(str(number) for number in range(133, 138)),  # those of the other maps too
+        "117",  # or the boats
+        *(str(number) for number in range(110, 129) if number not in (115, 116, 117)),  # or a duel
     ]
 
 
@@ -662,7 +667,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 23" in done[2]  # only then
+    assert "set #carte mj_n 25" in done[2]  # only then
 
 
 def _pool(name: str) -> str:
@@ -978,7 +983,7 @@ def test_nothing_of_an_older_lobby_stays_above_the_ground() -> None:
 
 
 # The old well, the small bath and the small tower: seven gates are enough around the lobby.
-SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29), (12, -29)}
+SIDE_ENTRANCES = {(-22, 7), (16, 12), (-32, 6), (-12, -29), (12, -29), (10, 22)}
 # The court of the duels: a gate on each side, and the way to its back.
 COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
@@ -987,7 +992,7 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
     gates = [spot for spot in stands if spot not in SIDE_ENTRANCES and spot not in COURT]
-    assert (len(stands), len(gates)) == (16, 7)
+    assert (len(stands), len(gates)) == (17, 7)
     for x, z in gates:
         turned = {24: (1, 0), -24: (-1, 0)}.get(x, (0, -1))  # towards the back of the stand
 
@@ -1086,7 +1091,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 16
+    assert len(named) == 17
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

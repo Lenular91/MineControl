@@ -10,7 +10,9 @@ pagoda. The game knows neither, so it is told both at each start and after each 
 
 import json
 import logging
+import re
 import threading
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -234,6 +236,7 @@ class MinigamesEvening:
         """A server takes commands (its console's thread): the lobby gets what it shows."""
         self.run_later(lambda: self._show(server_id))
         self.run_later(lambda: self._tell_titles(server_id))
+        self.run_later(lambda: self._tell_profiles(server_id))
 
     def _show(self, server_id: str) -> None:
         """Computed and sent under the same lock: an older ranking never comes last."""
@@ -295,6 +298,29 @@ class MinigamesEvening:
             logger.debug("No title for the lobby of server %s: %s", server_id, exc.code)
         except Exception:
             logger.exception("The game of server %s was not told its titles", server_id)
+
+    # ------------------------------------------------------------------ profiles
+
+    def _tell_profiles(self, server_id: str) -> None:
+        """The game counts what each player does (ADR 0079); the rounds kept here are older.
+        It never goes down, so the same numbers may be told at every start."""
+        try:
+            with self._sending, self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None or not server.minigames:
+                    return
+                if not (self._datapack(server_id) / _PROFILES).is_file():
+                    return  # an older lobby
+                rounds = self._rounds(session, server, every=True)
+                lifecycle = self.lifecycle(session)
+                for values in _older_rounds(rounds, [game.id for game in minigames_bundle().games]):
+                    lifecycle.send_internal(
+                        server_id, "function minijeux:profil/importe " + json.dumps(values)
+                    )
+        except ServiceError as exc:  # not running: it will be told at its next start
+            logger.debug("No profile for the lobby of server %s: %s", server_id, exc.code)
+        except Exception:
+            logger.exception("The game of server %s was not told its older rounds", server_id)
 
     def _known(
         self, server_id: str, online: list[str] | None, rounds: list[PlayedRound]
@@ -408,10 +434,27 @@ class MinigamesEvening:
 _FUNCTIONS = Path("data/minijeux/function/soiree")
 _BOARDS = Path("data/minijeux/function/classement/maj.mcfunction")
 _TITLES = Path("data/minijeux/function/titres/maj.mcfunction")
+_PROFILES = Path("data/minijeux/function/profil/importe.mcfunction")
+_NAME = re.compile(r"[A-Za-z0-9_]{1,16}")
 
 
 def _knows(pack: Path, game_id: str) -> bool:
     return (pack / _FUNCTIONS / f"aller_{game_id}.mcfunction").is_file()
+
+
+def _older_rounds(rounds: list[PlayedRound], games: list[str]) -> list[dict[str, str | int]]:
+    """For each player: how many rounds (p) and wins (v) of each game."""
+    known: set[str] = set()
+    counts: Counter[tuple[str, str]] = Counter()
+    for done in rounds:
+        for result in done.results:
+            if _NAME.fullmatch(result.name) is None:
+                continue
+            known.add(result.name)
+            counts[result.name, f"{done.game}_p"] += 1
+            counts[result.name, f"{done.game}_v"] += result.place == 1
+    keys = [f"{game}_{key}" for game in games for key in "pv"]
+    return [{"nom": name, **{key: counts[name, key] for key in keys}} for name in sorted(known)]
 
 
 def _update_needed() -> ConflictError:

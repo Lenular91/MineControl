@@ -613,7 +613,7 @@ GAMES = [
         game="kamikakushi",  # a story (kamikakushi.py) in a night train and a forest (foret.py); all together
         least=1,
         most=8,  # nobody is afraid in a crowd
-        minutes=90,  # a safety only: the story ends by itself
+        minutes=180,  # a safety only: the story ends by itself
         x=-3500,
         half=112,
         layers=[],
@@ -627,10 +627,46 @@ GAMES = [
             "Une histoire d'horreur, tous ensemble. Le dernier train s'arrête en pleine forêt, et il n'y a plus personne.",
             "Fouille, lis, écoute, et suis le chemin. Parfois, il vaut mieux éteindre sa lampe.",
             "Ce qui te cherche ne voit pas toujours, mais entend parfois. Lis ce qui est écrit, et cache-toi.",
-            "Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
+            "Six chapitres, deux fins. Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",
             "La forêt sait imiter vos amis : un message sous leur nom peut être faux.",
             "De 1 à 8 joueurs, 6 au plus de préférence. Prends ton temps. Beaucoup de cris et de visages : baisse le son.",
         ],
+    ),
+    dict(
+        id="bateaux",
+        family="course",
+        arena="Bateaux",
+        name="Course de bateaux",
+        color="aqua",
+        hexa="#8fe0ff",
+        game="course",  # the race of the Jump, in a boat (bateaux.py), around a garden (circuit.py)
+        least=1,
+        minutes=10,
+        x=-3900,
+        half=100,
+        layers=[],
+        icon="cherry_boat",
+        glass="light_blue_stained_glass",
+        floor="light_blue_concrete",
+        map="Jardin de glace",
+        shovel=False,
+        rock=[("stone", 0.6), ("tuff", 0.4)],
+        rules=[
+            "Trois tours du jardin sur la glace : le premier à passer la ligne gagne !",
+            "Tombé dans le lac ou coincé contre un mur ? Descends avec la touche S'accroupir :"
+            " tu repars à la dernière porte.",
+            "La bande bleu foncé va plus vite. Lâche l'accélérateur avant le virage.",
+            "Quand 30 % des joueurs ont fini, il reste une minute aux autres.",
+        ],
+        words=dict(
+            go="PARTEZ !",
+            hurry="vite, jusqu'à la ligne",
+            minute="Plus qu'une minute pour finir la course !",
+            stage="porte",
+            done="arrivée !",
+            top=" arrivés",
+        ),
+        best="mj_record_bateaux",
     ),
 ]
 

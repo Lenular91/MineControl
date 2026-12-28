@@ -46,6 +46,7 @@ GAMES = (
     "towers",
     "hanako",
     "kamikakushi",
+    "bateaux",
 )
 ROOMS = (("bedwars_s2", "bedwars"), ("hikabrain_s2", "hikabrain"), ("hikabrain_s3", "hikabrain"))
 SID = "a" * 32
@@ -241,7 +242,7 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     console = Console()
     console.play("Ana", "Bob", game="hikabrain")
     console.play("Cyd", "Dan", game="hikabrain_s3")
-    console.place(100 + 18, "Eve")  # watches the third room
+    console.place(100 + 19, "Eve")  # watches the third room
     both = console.tracker.state(SID)
     assert set(both) == set(GAMES)
     assert both["hikabrain"].phase is GamePhase.PLAYING
@@ -362,6 +363,7 @@ class Evening:
         functions: bool = True,
         boards: bool = False,
         titles: bool = False,
+        profiles: bool = False,
         port: int = 25565,
     ) -> str:
         with self.database.session() as session:
@@ -401,6 +403,10 @@ class Evening:
             folder = pack / "data/minijeux/function/titres"
             folder.mkdir(parents=True)
             (folder / "maj.mcfunction").write_text("say\n", encoding="utf-8")
+        if profiles:
+            folder = pack / "data/minijeux/function/profil"
+            folder.mkdir(parents=True)
+            (folder / "importe.mcfunction").write_text("say\n", encoding="utf-8")
         return server_id
 
     def shown(self) -> dict[str, list[tuple[int, str, str]]]:
@@ -691,3 +697,35 @@ def test_the_players_to_choose_from(evening: Evening) -> None:
     )
     evening.round(server_id, "Cyd", "Bob")
     assert evening.get(server_id)["known_players"] == ["Ana", "Bob", "Cyd", "Zoe"]
+
+
+def test_the_profiles_get_the_rounds_played_before_them(evening: Evening) -> None:
+    """The game counts by itself since then; the older rounds are only known here."""
+    server_id = evening.server(profiles=True)
+    evening.round(server_id, "Ana", "Bob")
+    evening.round(server_id, "Ana", "Cyd", game="tnt_run")
+    evening.service.new_evening(server_id)  # those of every evening count
+    evening.sent.clear()
+    evening.service.on_ready(server_id)
+    told = {}
+    for command in evening.sent:
+        order, values = command.split(" {", 1)
+        assert order == "function minijeux:profil/importe"
+        assert len(command.encode()) < 1400, "a longer command breaks the connection"
+        given = json.loads("{" + values)
+        told[given.pop("nom")] = given
+        assert set(given) == {f"{game}_{key}" for game in GAMES for key in "pv"}
+    assert set(told) == {"Ana", "Bob", "Cyd"}
+    assert {key: n for key, n in told["Ana"].items() if n} == {
+        **{"spleef_p": 1, "spleef_v": 1},
+        **{"tnt_run_p": 1, "tnt_run_v": 1},
+    }
+    assert {key: n for key, n in told["Bob"].items() if n} == {"spleef_p": 1}
+
+
+def test_an_older_lobby_gets_no_profile(evening: Evening) -> None:
+    server_id = evening.server()
+    evening.round(server_id, "Ana", "Bob")
+    evening.sent.clear()
+    evening.service.on_ready(server_id)
+    assert evening.sent == []

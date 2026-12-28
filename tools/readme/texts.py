@@ -149,6 +149,10 @@ GAMES = {
         "en": ("Jump", ["A parkour race up to the pagoda,", "alone or with others."]),
         "fr": ("Jump", ["Une course de sauts jusqu'à la pagode,", "seul ou à plusieurs."]),
     },
+    "bateaux": {
+        "en": ("Boat race", ["Three laps on ice", "through a Japanese garden."]),
+        "fr": ("Course de bateaux", ["Trois tours sur la glace,", "dans un jardin japonais."]),
+    },
     "dropper": {
         "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),
         "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),

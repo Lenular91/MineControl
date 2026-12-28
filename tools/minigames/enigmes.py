@@ -770,7 +770,10 @@ def rules(g, k):
     F(
         "souffle",  # every four ticks, as each player; never while somebody hunts them
         "scoreboard players set #libre mj_n 0",
-        f"execute if score {n('e')} matches 12.. run scoreboard players set #libre mj_n 1",
+        *[
+            f"execute if score {n('e')} matches {k} run scoreboard players set #libre mj_n 1"
+            for k in (12, 19, 20)
+        ],
         f"execute if score {n('h')} matches 4 if entity @s[tag=mj_km_proie] run scoreboard players set #libre mj_n 1",
         f"execute if score {n('r')} matches 3 if entity @s[tag=mj_km_piste] run scoreboard players set #libre mj_n 1",
         f"execute if score #libre mj_n matches 1 run return run {call('reprend')}",
@@ -804,5 +807,6 @@ def rules(g, k):
     )
     return SimpleNamespace(
         load=["scoreboard players set #4 mj_n 4", "scoreboard players set #24 mj_n 24"],
+        help_=help_,
         seen={m: seen for m, (_, _, _, seen, _) in enumerate(MISSING, 1)},
     )

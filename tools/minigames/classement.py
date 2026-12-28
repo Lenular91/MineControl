@@ -17,6 +17,8 @@ LINE = 0.25  # height of a line of text, in blocks, at size 1
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "#a99bb8"
 MEDALS = (GOLD, "#dfe6ee", "#e8a06a")  # of the places: two players with the same points share one
 
+# A creative player hurts what is « invulnerable »: only this effect stops their hits
+UNHARMED = 'active_effects:[{id:"minecraft:resistance",amplifier:4b,duration:-1,show_particles:0b}]'
 _F = F0 + 2 * PITCH  # the floor of the trophies
 BOARDS = (
     {
@@ -140,7 +142,7 @@ def functions(ns):
             out[f"podium/{name}_{i}"] = [
                 f"execute unless entity {who} run summon mannequin {x} {y} {z} "
                 + f"{{Tags:[{b['tags']},{tag}],immovable:1b,Invulnerable:1b,Silent:1b,NoGravity:1b,"
-                + f"CustomNameVisible:1b,Rotation:[180f,0f]{scale}}}",
+                + f"{UNHARMED},CustomNameVisible:1b,Rotation:[180f,0f]{scale}}}",
                 f"$data merge entity @e[type=mannequin,tag={tag},limit=1] "
                 + f'{{profile:{{name:"$(nom)"}},CustomName:{title},description:{{text:"$(points)",color:"white"}}}}',
                 f"scoreboard players set {who} mj_yaw 180",

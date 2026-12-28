@@ -4,6 +4,7 @@ import { useState } from "react";
 import { sendJson } from "@/api/client";
 import { type FkView, type ServerItem, useFkPlayers } from "@/api/queries";
 import { useServerBackups, useCreateBackup, useRestoreBackup } from "@/api/queries/backups";
+import { useFkGuard } from "@/api/queries/fallenKingdom";
 import { ErrorState } from "@/components/states/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -25,6 +26,7 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
   const changed = n !== view.expected_players || count !== view.target_teams;
   const options = authorMaps.filter(map => map.bases >= count &&
     (map.id !== "oldschool" || (supportsOldschool(server.minecraft_version) && n === 6)));
+  const guard = useFkGuard(server.id);
   const cache = useQueryClient();
   const backups = useServerBackups(server.id);
   const create = useCreateBackup(server.id);
@@ -91,6 +93,17 @@ export function FkCatalog({ server, view, dirty, underway }: Props) {
       </>}
       {install.error && <ErrorState title="Opération sur la carte impossible" error={install.error} />}
       {install.isSuccess && install.variables === "reference" && <p role="status">Terrain de référence enregistré.</p>}
+    </section>
+    <section className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+      <label className="flex items-center gap-2 font-medium">
+        <input type="checkbox" className="size-4" checked={guard.isPending ? guard.variables : view.guarded}
+          aria-busy={guard.isPending} disabled={guard.isPending} onChange={e => { guard.mutate(e.target.checked); }} />
+        Protéger la carte avant la partie
+      </label>
+      <p className="text-muted-foreground">Avant le lancement et après l’arrêt de la partie, les joueurs ne peuvent rien casser ni poser : ils passent en mode aventure, même ceux qui étaient en créatif. {view.game_master
+        ? <>Seul le maître du jeu, <strong>{view.game_master}</strong>, garde son mode.</>
+        : "Choisissez un maître du jeu dans Équipes : lui seul pourra préparer la carte."} Au lancement, tout redevient normal.</p>
+      {guard.error && <ErrorState title="Protection non modifiée" error={guard.error} />}
     </section>
     <details className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <summary className="cursor-pointer font-medium">Sauvegarder, restaurer ou réinitialiser</summary>

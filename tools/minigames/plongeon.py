@@ -197,6 +197,7 @@ def rules(g, kit):
         f"execute if score @s mj_dc_vies matches ..{MOST - 1} run scoreboard players add @s mj_dc_vies 1",
         *title(here, "dé à coudre !", [me, say(" gagne une vie", "white")], YELLOW),
         tell(here, me, say(" réussit un dé à coudre et gagne une vie !", YELLOW)),
+        f"function {NS}:profil/succes/goutte",
         sound(here, "ui.toast.challenge_complete", 0.6, 1.4),
     )
     F("tard", tell(here, me, say(" n'a pas sauté à temps.")), call("perd"))

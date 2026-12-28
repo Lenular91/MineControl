@@ -457,11 +457,31 @@
   - [x] Après un premier essai : contrôleur et fusibles dans le train, terrier sous la clairière, sons et visages faits
         maison, frayeurs bien plus fréquentes (branche `feat/kamikakushi-plus`)
   - [ ] Valider l'ambiance et la difficulté avec de vrais joueurs
-  - [ ] Chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite finale
+  - [x] Chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite finale (phase 71)
 - [ ] **Phase 67 - Créatures sculptées et énigmes** (branche `feat/modeles-horreur`) ([ADR 0077](adr/0077-creatures-et-enigmes.md))
   - [x] Des créatures en relief, animées, à la place des corps de joueurs, dans Hanako et Kamikakushi
   - [x] Six énigmes à résoudre ensemble dans Kamikakushi, différentes à chaque partie
   - [x] Course limitée hors des poursuites, et indices pour un groupe bloqué
   - [x] Chaque énigme jouée par des robots, seul et à plusieurs ; charge mesurée à huit
   - [ ] Valider les créatures, les énigmes et la durée avec de vrais joueurs
+- [ ] **Phase 68 - Hub et carte Fallen Kingdom protégés** (branche `feat/profil-et-protection`) ([ADR 0078](adr/0078-protection-hub-et-carte-fk.md))
+  - [x] Au hub, un opérateur ne peut plus frapper les joueurs ni les personnages
+  - [x] Avant une partie de Fallen Kingdom, seul le maître du jeu peut casser ou poser
+  - [x] Partie lancée puis arrêtée par des robots sur un serveur 1.8.8, retardataire et joueur sans équipe compris
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 69 - Profil du joueur, succès et récompenses** (branche `feat/profil-et-protection`) ([ADR 0079](adr/0079-profil-et-succes.md))
+  - [x] Un profil dans le hub : parties, victoires et records de chaque jeu
+  - [x] 28 succès, qui débloquent des titres, des traînées et des effets de victoire
+  - [x] Reprise des manches déjà jouées ; parties et fenêtres essayées avec des robots
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 70 - Course de bateaux** (branche `feat/profil-et-protection`) ([ADR 0080](adr/0080-course-de-bateaux.md))
+  - [x] Un circuit de glace dans un jardin japonais, trois tours, records et places en direct
+  - [x] Courses entières conduites par des robots, chutes et bateaux quittés compris ; charge mesurée
+  - [ ] Valider la conduite et la durée avec de vrais joueurs
+- [ ] **Phase 71 - Kamikakushi, chapitres 3 à 6** (branche `feat/profil-et-protection`) ([ADR 0081](adr/0081-kamikakushi-la-suite.md))
+  - [x] Le village, ses repas, ses téléphones et son cortège
+  - [x] La maison du médecin, ses deux ailes et sa patiente
+  - [x] L'arbre aux lanternes, la fuite jusqu'au train et deux fins
+  - [x] Histoire jouée jusqu'aux deux fins par des robots, seul et à quatre
+  - [ ] Valider la peur, la difficulté et la durée avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

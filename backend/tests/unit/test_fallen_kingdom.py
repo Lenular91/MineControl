@@ -42,7 +42,8 @@ class FakeLifecycle:
     def send_internal(self, server_id: str, command: str) -> None:
         if self.status(server_id).status is not ServerStatus.RUNNING:
             raise ConflictError("server_not_running", "Not running.")
-        (self.game.titles if " mc_maitre" in command else self.game.sent).append(command)
+        aside = self.game.modes if "gamemode " in command else self.game.sent
+        (self.game.titles if " mc_maitre" in command else aside).append(command)
         self.game.tracker.line(server_id, f"> {command}")
         reply = self.game.reply(command) if self.game.reply else None
         if reply is not None:
@@ -118,6 +119,7 @@ class Game:
         self.online: list[str] | None = []
         self.sent: list[str] = []
         self.titles: list[str] = []  # the orders about the game master's title, apart
+        self.modes: list[str] = []  # and those that protect the map
         # A console answer to a command, as the server would print it.
         self.reply: Callable[[str], str | None] | None = None
         self.tracker = FkTracker()
@@ -143,12 +145,13 @@ class Game:
         players: int = 10,
         pregen: int | None = 1000,
         name: str = "FK",
+        version: str = "26.3",
     ) -> str:
         with self.database.session() as session:
             server = Server(
                 name=name,
                 software=ServerSoftware.PAPER,
-                minecraft_version="26.3",
+                minecraft_version=version,
                 java_major=25,
                 memory_min_mb=1024,
                 memory_max_mb=2048,

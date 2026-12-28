@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez la partie, gardez son bilan (kills, morts, équipe gagnante) et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, seize jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, dix-sept jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Discord** | Dans le salon de votre choix : un message qui dit si le serveur est ouvert, et les résultats de la soirée. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
@@ -131,6 +131,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="144" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-de-a-coudre.svg" width="144" alt="Dé à coudre : Sautez dans le bassin à tour de rôle : chaque saut laisse moins d'eau."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="144" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bateaux.svg" width="144" alt="Course de bateaux : Trois tours sur la glace, dans un jardin japonais."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-dropper.svg" width="144" alt="Dropper : Tombez dans six puits, évitez tout et finissez dans l'eau."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="144" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="144" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
@@ -160,6 +161,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 **Parcours**
 
 - **Jump** : une course de sauts jusqu'à la pagode, seul ou à plusieurs.
+- **Course de bateaux** : trois tours sur la glace, dans un jardin japonais.
 - **Dropper** : tombez dans six puits, évitez tout et finissez dans l'eau.
 
 **Mystère**
@@ -179,10 +181,14 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 Les jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
 équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3. Choisissez la taille en entrant :
 plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
-Jump et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps. Hanako et Kamikakushi aussi, si vous l'osez.
+Jump, la course de bateaux et le Dropper se jouent aussi seul, et le serveur garde vos meilleurs temps. Hanako et Kamikakushi aussi, si vous l'osez.
 
 Le Dropper a six cartes, le Jump et Hide and Seek trois chacun, dont une sombre, inspirée
 des histoires d'horreur japonaises. Vous choisissez en entrant.
+
+Dans le hub, chaque joueur a son profil : ses parties, ses victoires, ses records et 28 succès,
+qui débloquent des titres, des traînées de pétales et des effets de victoire. Ils se voient, mais
+n'aident jamais à gagner.
 
 Depuis l'onglet **Soirée** du serveur, vous envoyez tout le monde au jeu suivant
 et suivez les scores. Le hub affiche le classement, avec les trois meilleurs sur le podium.
