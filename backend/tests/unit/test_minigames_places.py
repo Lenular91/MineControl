@@ -1,0 +1,101 @@
+"""The games of the minigames server with fewer places than the server: Hanako and Kamikakushi."""
+
+import json
+import re
+import zipfile
+
+import pytest
+from test_minigames_create import _data_pack, _settings
+
+from minecontrol.services import minigames
+
+LIMITED = {"hanako": 8, "kamikakushi": 8}
+
+
+def _function(name: str) -> str:
+    return _data_pack()[f"function/{name}.mcfunction"]
+
+
+def _number(game: str) -> int:
+    """What the arena writes in mj_lieu for who plays there."""
+    joined = str(_settings(f"ArenaSpleef/arenas/{game}.yml")["events"]["on-join"])
+    [number] = re.findall(r"scoreboard players set %player% mj_lieu (\d+)", joined)
+    return int(number)
+
+
+@pytest.mark.parametrize(("game", "most"), LIMITED.items())
+def test_the_arena_itself_never_takes_more(game: str, most: int) -> None:
+    """Even for who types the command of the arena."""
+    assert _settings(f"ArenaSpleef/arenas/{game}.yml")["team-options"]["team-amount"] == f"1-{most}"
+
+
+def test_the_other_games_keep_every_place() -> None:
+    with zipfile.ZipFile(minigames.BUNDLE) as archive:
+        games = json.loads(archive.read("manifest.json"))["games"]
+    assert {game["id"]: game["max_players"] for game in games} == {
+        game["id"]: LIMITED.get(game["id"], 20) for game in games
+    }
+
+
+@pytest.mark.parametrize("game", LIMITED)
+def test_every_way_in_counts_the_places(game: str) -> None:
+    enter = f"function minijeux:places/{game}/va"
+    order = f"trigger mj_carte set {_number(game)}"
+    door = _settings(f"zMenu/inventories/mj_{game}.yml")
+    assert order in str(door["items"]["jouer"]) and f"{game} join" not in str(door)
+    compass = str(_settings("zMenu/inventories/mj_jeux.yml"))
+    assert f"'{order}'" in compass and f"{game} join" not in compass
+    assert f"matches {_number(game)} run return run {enter}\n" in _function("carte/demande")
+    assert enter in _function("groupe/entre")
+    assert f"function minijeux:places/{game}/partage" in _function(f"soiree/entrer_{game}")
+    opened = {path for path, text in _data_pack().items() if f'"mj_entrer_{game}"' in text}
+    assert opened == {f"function/places/{game}/va.mcfunction"}
+
+
+@pytest.mark.parametrize(("game", "most"), LIMITED.items())
+def test_who_finds_it_full_watches(game: str, most: int) -> None:
+    number = _number(game)
+    lines = _function(f"places/{game}/va").splitlines()
+    count = lines.index(f"function minijeux:places/{game}/compte")
+    full = lines.index(
+        f"execute if score #{game}_ici mj_n matches {most}.. run return run"
+        f" function minijeux:places/{game}/complet"
+    )
+    taken = lines.index(f"scoreboard players set @s mj_va {number}")
+    opened = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
+    assert count < full < taken < opened
+    assert "tag @s remove mj_plein" in lines[full:]
+    counted = _function(f"places/{game}/compte")
+    assert f"scores={{mj_lieu={number}}}" in counted  # there already
+    assert f"@a[scores={{mj_va={number}}}] unless score @s mj_lieu matches {number}" in counted
+    told = _function(f"places/{game}/complet")
+    assert "tag @s add mj_plein" in told and f"{most} joueurs" in told
+    # nobody can watch before the countdown: it is tried again
+    watch = _function(f"places/{game}/voir")
+    assert f"execute unless score #{game}_p mj_n matches 1..2 run return 0" in watch
+    assert "function minijeux:places/seconde" in _function("seconde")
+
+
+@pytest.mark.parametrize("game", LIMITED)
+def test_who_only_watched_comes_first_the_next_time(game: str) -> None:
+    lines = _function(f"places/{game}/partage").splitlines()
+    first, then = (line for line in lines if line.startswith("execute as "))
+    assert "tag=mj_plein" in first and "sort=random" in first
+    assert "mj_plein" not in then and "sort=random" in then
+    one = _function(f"places/{game}/partage_un").splitlines()
+    assert one[0] == "tag @s remove mj_rep"  # only once each
+
+
+@pytest.mark.parametrize(("game", "most"), LIMITED.items())
+def test_players_read_how_many_can_play(game: str, most: int) -> None:
+    for name in ("mj_jeux", f"mj_{game}"):
+        lore = str(_settings(f"zMenu/inventories/{name}.yml"))
+        assert f"<white>1 à {most}" in lore
+
+
+@pytest.mark.parametrize("game", LIMITED)
+def test_who_watches_is_not_counted_among_the_players(game: str) -> None:
+    """The bar said « 11/8 joueurs » while three of them only watched."""
+    line = rf"execute store result score #{game} mj_n if entity (\S+)"
+    [count] = re.findall(line, _function("seconde"))
+    assert count == f"@a[tag=mj_{game},scores={{mj_lieu={_number(game)}}}]"

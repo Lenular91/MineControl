@@ -254,5 +254,5 @@ def test_what_the_game_shows_is_in_the_pack() -> None:
 
 def test_one_player_is_enough() -> None:
     arena = _settings("ArenaSpleef/arenas/hanako.yml")
-    assert arena["team-options"]["team-amount"] == "1+"
+    assert arena["team-options"]["team-amount"] == "1-8"
     assert "damage-players{option=never}" in arena["options"]

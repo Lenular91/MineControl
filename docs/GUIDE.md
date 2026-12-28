@@ -616,7 +616,7 @@ jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
 | Parcours | Jump, Dropper | 1 à 20 |
-| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20 |
+| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20, 8 pour Hanako et Kamikakushi |
 | Création | Build Battle | 3 à 20 |
 
 MineControl choisit la version de Minecraft et installe Paper et les plugins
@@ -759,7 +759,9 @@ haut : un bloc posé là disparaît aussitôt et revient dans votre inventaire.
 
 **BedWars**, dans l'Archipel, oppose jusqu'à quatre équipes. Chacune a une île et un
 lit. Tant que votre lit tient, vous revenez après 5 secondes. Sans lui, la prochaine
-mort est la dernière. Le fer et l'or tombent à votre forge, les diamants sur les
+mort est la dernière. Le fer et l'or tombent à votre forge, sur autant de tas que le mode a de joueurs
+par équipe : un en 1v1, quatre en 4v4. Toutes les bases donnent autant, même celle d'un joueur seul. Une pierre dorée
+marque chaque emplacement. Les diamants tombent sur les
 îlots, les émeraudes sous le grand cerisier. Contre des diamants, le forgeron améliore
 toute l'équipe et pose des pièges sur votre île. Les lits disparaissent après
 18 minutes et la partie finit au plus tard 5 minutes après. Défi : cassez les trois
@@ -767,7 +769,8 @@ autres lits.
 
 **Rush**, sur les Rivages, oppose deux équipes. Seule la TNT détruit un lit : posez-la,
 puis allumez-la au briquet. Elle allume aussi ses voisines, et votre propre lit ne risque
-rien. Le bronze, le fer et l'or tombent à votre forge, l'or plus vite sous le grand torii,
+rien. Le bronze, le fer et l'or tombent à votre forge, sur autant de tas que le mode a de joueurs par équipe,
+comme à BedWars. L'or tombe plus vite sous le grand torii,
 et les diamants sur deux îlots dès 3 minutes. Quatre marchands vous attendent : bâtisseur,
 artificier (TNT et briquet), tavernier et armurier. Vous revenez après 5 secondes tant que
 votre lit tient, mais une mort vous prend tout ce que vous avez acheté. Les lits
@@ -776,7 +779,8 @@ faites sauter le lit d'en face.
 
 **Shiro** se joue entre deux châteaux. Montez en haut du donjon adverse et plongez dans
 son bassin : la première équipe à 10 plongeons gagne. Une mort ne coûte que votre
-équipement. Après 20 minutes, l'équipe en tête gagne ; à égalité, le prochain plongeon
+équipement. La forge de chaque château a autant de tas que le mode a de joueurs par équipe.
+Après 20 minutes, l'équipe en tête gagne ; à égalité, le prochain plongeon
 décide. Défi : trois plongeons.
 
 **The Towers** se joue au-dessus du vide, entre deux bases et trois pagodes. Rien ne les
@@ -785,7 +789,8 @@ bassin au fond de la base d'en face : chaque plongeon vaut un point, il en faut 
 bassin se ferme 5 secondes après un point. Il n'y a pas de marchand : prenez ce qu'il faut
 dans les coffres de votre réserve, remplis toutes les 3 minutes, puis fabriquez épées,
 pioches et armures sur l'établi et enchantez-les à l'étude. Les pagodes du milieu donnent
-le fer et le lapis sur les côtés, l'expérience, l'or et les diamants au centre. Une mort
+le fer et le lapis sur les côtés, l'expérience, l'or et les diamants au centre. Coffres et pagodes
+donnent le double dès 3 joueurs par équipe, et le triple dès 5. Une mort
 vous prend tout, sauf une tenue en cuir et 32 blocs de verre. Après 25 minutes, l'équipe
 en tête gagne ; à égalité, le prochain plongeon décide. Défi : trois plongeons.
 
@@ -926,7 +931,8 @@ enfermés la nuit dans une vieille école japonaise avec le fantôme d'une écol
 - **La fuite** : au dernier talisman, tenez 30 secondes, puis la porte du hall s'ouvre. Vous avez une
   minute pour traverser la cour jusqu'au torii.
 
-Une partie dure 10 à 15 minutes. Le jeu est pensé pour 1 à 8 joueurs : à plus, on a moins peur. Mettez un casque
+Une partie dure 10 à 15 minutes. Le jeu se joue de 1 à 8 : à plus, on a moins peur. Si c'est complet, vous regardez la partie,
+et vous passez en premier la fois suivante. Mettez un casque
 et baissez la luminosité de Minecraft. Certains bruits et certaines ombres ne sont que pour vous.
 Le jeu contient des cris et des visages qui surgissent en plein écran : prévenez les personnes sensibles
 et ne le proposez pas aux plus jeunes.
@@ -948,7 +954,7 @@ chapitres sont jouables, la suite viendra :
 - **Attrapé** dans la forêt, vous vous retrouvez dans l'arbre mort, au nord-est de la clairière, ou dans une niche au sud
   du terrier. Un ami vous libère en restant devant les racines. Si tout le monde est pris, le passage recommence et les poupées rapportées restent acquises.
 
-Ces deux chapitres durent 30 à 45 minutes. Le jeu est pensé pour 1 à 6 joueurs, avec un casque et la luminosité au plus
+Ces deux chapitres durent 30 à 45 minutes. Le jeu est pensé pour 1 à 6 joueurs et en accepte 8, comme Hanako. Mettez un casque et la luminosité au plus
 bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certains bruits, certaines silhouettes et même
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
 des cris et des visages en plein écran, et il en contient bien plus : baissez le son avant de lancer la partie.

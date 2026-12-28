@@ -250,6 +250,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: in BedWars, Rush and Shiro, the forge of a base has as many piles of iron and gold as a full team has players, instead of a
+  single one to share: one in 1v1, two in 2v2, four in 4v4. Every base gives as much, even to a player alone in their
+  team, and a golden stone marks each place. In The Towers, the chests and the pagodas give twice as much from three
+  players per team, and three times as much from five.
+- Minigames: Hanako and Kamikakushi take eight players at most, instead of twenty. Whoever comes too many watches, and
+  plays first the next time the evening sends everybody there. Existing servers get all this with « Mettre à jour » once
+  stopped; players download a new texture pack of less than 2 MB.
 - Minigames: « Mettre à jour » now installs a plugin that the server was created without, checked like the others.
 - Minigames servers use half the memory: about 0.8 GB really in use after a start, instead of 1.5 with the
   new maps drawn the old way. The maps are now read from files when they are laid, instead of staying in

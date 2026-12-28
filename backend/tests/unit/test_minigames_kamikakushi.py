@@ -306,5 +306,5 @@ def test_the_music_of_a_chase_stops_with_it() -> None:
 
 def test_one_player_is_enough() -> None:
     arena = _settings(f"ArenaSpleef/arenas/{GAME}.yml")
-    assert arena["team-options"]["team-amount"] == "1+"
+    assert arena["team-options"]["team-amount"] == "1-8"
     assert "damage-players{option=never}" in arena["options"]

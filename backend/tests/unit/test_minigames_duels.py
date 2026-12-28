@@ -3,6 +3,7 @@ and the compass that lists every game by category (ADR 0062)."""
 
 import io
 import json
+import math
 import random
 import re
 import struct
@@ -300,6 +301,7 @@ class Draw:
             "-=": lambda: before - value,
             "*=": lambda: before * value,
             "/=": lambda: before // value,
+            "%=": lambda: before % value,
             "<": lambda: min(before, value),
             ">": lambda: max(before, value),
         }[how]()
@@ -469,6 +471,136 @@ def test_an_evening_seats_everybody(duel: str) -> None:
         assert 1 <= size <= MODES[duel]
         assert rooms * size * DUELS[duel] >= count, (count, rooms, size)
         assert count == 1 or count // rooms >= 2, (count, rooms)  # nobody alone in a room
+
+
+class Forge(Draw):
+    """Runs the forge of a team, second after second: what falls, and where."""
+
+    def __init__(self, hall: str, team: int) -> None:
+        self.duel, self.team, self.teams = hall, team, []
+        self.pack, self.scores = _data_pack(), dict(_constants())
+        self.fallen: Counter[tuple[str, tuple[float, ...]]] = Counter()
+        self.floor: dict[tuple[int, ...], str] = {}
+
+    def seconds(
+        self, count: int, players: int, size: int | None = None, level: int = 0
+    ) -> dict[str, dict[Any, int]]:
+        """What falls meanwhile: for each metal, how many at each place. size: of the teams of a
+        real game, else it is a training."""
+        self.fallen.clear()
+        self.scores[f"#{self.duel}_seul"] = int(size is None)
+        self.scores[f"#{self.duel}_taille"] = size or 4
+        self.scores[f"#{self.duel}_nb_{self.team}"] = players
+        self.scores[f"#{self.duel}_fo_{self.team}"] = level
+        for _ in range(count):
+            self.run(f"forge_{self.team}")
+        found: dict[str, dict[Any, int]] = {}
+        for (coin, spot), number in self.fallen.items():
+            found.setdefault(coin, {})[spot] = number
+        return found
+
+    def command(self, line: str, me: int | None) -> bool:
+        if called := re.fullmatch(rf"function minijeux:{self.duel}/(\w+)", line):
+            self.run(called[1])
+            return False
+        return super().command(line, me)
+
+    def execute(self, line: str, me: int | None) -> bool:
+        place = r"in minijeux:arenes positioned (\S+) (\S+) (\S+) run function minijeux:duel/pile "
+        if fall := re.match(place + r'\{tag:"mj_pile_(\w+)"', line):
+            x, y, z = (float(fall[k]) for k in (1, 2, 3))
+            self.fallen[fall[4], (x, y, z)] += self.scores["#k"]
+            self.scores["#k"] = 0  # the pile uses it up
+            return False
+        if block := re.match(r"in minijeux:arenes run setblock (\S+) (\S+) (\S+) (\S+)", line):
+            self.floor[int(block[1]), int(block[2]), int(block[3])] = block[4]
+            return False
+        return super().execute(line, me)
+
+
+FORGES = {  # what a pile gives in a minute
+    "bedwars": {"fer": 60, "or": 10},
+    "rush": {"bronze": 60, "fer": 6, "or": 1},
+    "tours": {"fer": 30, "or": 4},
+}
+
+
+@pytest.mark.parametrize("hall", [hall for hall in HALLS if hall.split("_s")[0] in FORGES])
+def test_there_is_iron_and_gold_for_each_player_of_a_full_team(hall: str) -> None:
+    """As many piles as players, far enough for nobody to take from two, each as fast as alone."""
+    game = hall.split("_s")[0]
+    near = float(re.findall(r"distance=\.\.([\d.]+)", _function("duel/pile"))[0])
+    zones = [
+        [int(v) for v in zone.split()]
+        for zone in re.findall(r"^fill (.+) air replace", _function(f"{hall}/degage"), re.M)
+    ]
+    for team in range(1, DUELS[game] + 1):
+        everywhere = set()
+        for players in range(1, 6):
+            forge = Forge(hall, team)
+            fell = forge.seconds(60, players, players)
+            assert {coin: set(there.values()) for coin, there in fell.items()} == {
+                coin: {number} for coin, number in FORGES[game].items()
+            }
+            [spots] = {frozenset(there) for there in fell.values()}
+            assert len(spots) == players
+            for a, b in product(spots, spots):
+                assert a == b or math.dist(a, b) > 2  # one takes from 1.4 blocks around
+            marked = {k for k, block in forge.floor.items() if block == "raw_gold_block"}
+            assert marked == {(int(x // 1), int(y) - 1, int(z // 1)) for x, y, z in spots}
+            everywhere |= spots
+        for x, y, z in everywhere:  # nobody walls up the one of a friend
+            assert any(
+                a <= x < d + 1 and b <= y <= e and c <= z < f + 1 for a, b, c, d, e, f in zones
+            )
+        for a, b in product(everywhere, everywhere):  # a pile never feeds the one of another layout
+            assert a == b or math.dist(a, b) > near
+
+
+@pytest.mark.parametrize("duel", FORGES)
+def test_the_ground_of_a_forge_comes_back_when_its_piles_move(duel: str) -> None:
+    drawn = {
+        (x, y, z): _name(block)
+        for (x1, y1, z1, x2, y2, z2), block in _drawn(duel)
+        for x in range(x1, x2 + 1)
+        for y in range(y1, y2 + 1)
+        for z in range(z1, z2 + 1)
+    }
+    middle = int(re.findall(r"positioned (-?\d+) 0 0 run", _function(f"{duel}/repare"))[0])
+    for team in range(1, DUELS[duel] + 1):
+        for x, y, z, block in re.findall(
+            r"^execute in minijeux:arenes run setblock (\S+) (\S+) (\S+) (\S+)$",
+            _function(f"{duel}/tas_{team}"),
+            re.M,
+        ):
+            assert _name(block) == drawn[int(x) - middle, int(y), int(z)], (x, y, z)
+
+
+@pytest.mark.parametrize("duel", FORGES)
+def test_every_base_gives_as_much_whoever_plays_there(duel: str) -> None:
+    """Else a player alone against four could never catch up with who takes the four piles."""
+    for size in range(1, 5):
+        for players in range(1, size + 1):
+            fell = Forge(duel, 1).seconds(60, players, size)
+            assert {coin: list(there.values()) for coin, there in fell.items()} == {
+                coin: [number] * size for coin, number in FORGES[duel].items()
+            }
+    fell = Forge(duel, 1).seconds(60, 8, 8)
+    assert {len(there) for there in fell.values()} == {5}  # an evening: there is no more room
+    assert f"scoreboard players set #{duel}_tas_1 mj_n 0" in _function(f"{duel}/remise")
+
+
+def test_what_the_smith_sells_is_for_every_pile() -> None:
+    better = Forge("bedwars", 1).seconds(10, 1, 4, level=2)["fer"]
+    assert list(better.values()) == [20] * 4
+
+
+@pytest.mark.parametrize("duel", FORGES)
+def test_a_training_counts_its_players(duel: str) -> None:
+    """A best time may not depend on the size of the room one trains in."""
+    forge = Forge(duel, 1)
+    for players in (1, 3):
+        assert {len(there) for there in forge.seconds(60, players).values()} == {players}
 
 
 def test_an_explosion_never_reaches_another_room() -> None:
@@ -660,6 +792,45 @@ def test_the_chests_of_the_towers_are_the_same_on_both_sides() -> None:
     sides = list(chests.values())
     assert len(sides) == 8
     assert sides[:4] == sides[4:]
+
+
+def test_the_towers_hold_enough_for_a_whole_team() -> None:
+    """As much for each two players of a team, in the chests and in the pagodas."""
+    for size, players, share in (
+        (1, 2, 1),
+        (2, 4, 1),
+        (3, 6, 2),
+        (4, 5, 2),
+        (5, 10, 3),
+        (9, 18, 3),
+    ):
+        for training in (False, True):
+            forge = Forge("towers", 1)
+            forge.scores |= {"#towers_taille": size, "#towers_seul": int(training), "#n": players}
+            forge.run("doses")
+            wanted = min(3, (players + 1) // 2) if training else share
+            assert forge.scores["#towers_doses"] == wanted, (size, players, training)
+    lines = re.findall(
+        r"^execute (?:if score #towers_doses mj_n matches (\d)\.\. )?in minijeux:arenes"
+        r" unless items block (\S+ \S+ \S+) container\.(\d+) \* run .* with (.+) (\d+)$",
+        _function("towers/coffres"),
+        re.M,
+    )
+    assert len(lines) == len(_function("towers/coffres").splitlines()) - 1
+    slots = [(spot, slot) for _, spot, slot, _, _ in lines]
+    assert len(set(slots)) == len(slots) and all(0 <= int(slot) < 27 for _, slot in slots)
+    stock: dict[int, Counter[str]] = {1: Counter(), 2: Counter(), 3: Counter()}
+    for dose, _, _, thing, count in lines:
+        stock[int(dose or 1)][thing] += int(count)
+    assert stock[1] == stock[2] == stock[3]
+    opening = _function("towers/ouverture").splitlines()
+    assert opening.index("function minijeux:towers/doses") < opening.index(
+        "function minijeux:towers/coffres"
+    )
+    for coin in ("fer", "lapis", "xp", "or", "diamant"):
+        falls = _function(f"towers/tombe_{coin}")
+        assert "scoreboard players operation #k mj_n = #towers_doses mj_n" in falls
+        assert "scoreboard players set #k mj_n 1\n" not in falls
 
 
 def _solid(block: str) -> tuple[float, float] | None:
@@ -960,7 +1131,11 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
                 assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
                 continue
-            assert clicks["LEFT"] == f"{arena} join"
+            if game in ("hanako", "kamikakushi"):  # first the places left
+                number = [game.id for game in minigames_bundle().games].index(game) + 1
+                assert clicks["LEFT"] == f"trigger mj_carte set {number}"
+            else:
+                assert clicks["LEFT"] == f"{arena} join"
             assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
 

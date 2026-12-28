@@ -35,3 +35,5 @@ japonais. « Hanako », le fantôme des toilettes d'une école, est une légende
 - La peur ne se teste pas avec des robots : la vitesse de Hanako, la durée de la lampe et le nombre de talismans
   sont des constantes en tête de `hanako.py`, à régler après de vraies parties.
 - Le jeu contient des cris et des images soudaines : sa description et le guide préviennent les joueurs.
+- Hanako et Kamikakushi n'ont que 8 places (28 décembre 2026), alors que les autres jeux en ont 20 : à vingt, personne n'a
+  peur. Qui arrive en trop regarde, et passe en premier quand la soirée renvoie tout le monde (`places.py`).
