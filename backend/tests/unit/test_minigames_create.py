@@ -1442,16 +1442,17 @@ def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
         if name.startswith("function/")
     }
     bodies = [
-        re.search(r"mannequin.*?Tags:\[([^\]]*)\]", line)
+        re.search(r"summon (?:mannequin|item_display) .*?Tags:\[([^\]]*)\]", line)
         for lines in pack.values()
         for line in lines
+        if "summon mannequin" in line or '"mj_mo"' in line
     ]
     tags = {tag.strip('"') for found in bodies if found for tag in found[1].split(",")}
     assert {"mj_km_fille", "mj_km_elle", "mj_hn_elle"} <= tags
 
     def of_a_character(selector: str) -> bool:
         kind = re.search(r"type=(!?)(#?[\w:]+)", selector)
-        if kind and not kind[1] and kind[2] != "mannequin":
+        if kind and not kind[1] and kind[2] not in ("mannequin", "item_display"):
             return False
         return bool(kind and kind[2] == "mannequin") or bool(
             tags & set(re.findall(r"tag=(\w+)", selector))
@@ -1472,7 +1473,8 @@ def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
                 wrong.append((name, line[:120]))
     assert not wrong
     gone = pack["efface"]
-    assert gone[0] == "execute unless entity @s[type=mannequin] run return run kill @s"
+    assert gone[0] == "execute if entity @s[tag=mj_mo] on passengers run kill @s"  # its bones
+    assert gone[1] == "execute unless entity @s[type=mannequin] run return run kill @s"
     assert gone[-1] == "schedule function minijeux:efface_loin 2t append"  # not in the same tick
     assert "tp @s ~ ~-400 ~" in gone
     assert pack["efface_loin"] == ["kill @e[type=mannequin,tag=mj_parti]"]

@@ -45,9 +45,11 @@ def test_the_story_goes_from_one_scene_to_the_next() -> None:
             begun[k] |= {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions[name])}
             todo += re.findall(rf"function minijeux:{GAME}/(\w+)", functions[name])
     touched = {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["pupitre"])}
-    assert 4 in touched  # the desk of the driver starts the fourth
+    assert 4 not in touched
     assert "matches ..2 run return" in functions["pupitre"]  # with its three fuses only
-    assert 3 in {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["valise_5"])}
+    assert f"function minijeux:{GAME}/courant" in functions["pupitre"]
+    assert f"{GAME}/acte_4" in functions["courant_revient"]  # and those where they should be
+    assert 3 in {int(n) for n in re.findall(rf"{GAME}/acte_(\d+)", functions["valise_6"])}
     for k in (1, 4, 5, 6, 7, 8, 9, 10, 11, 12):
         assert k + 1 in begun[k], k
     assert f"function minijeux:{GAME}/fin" in functions["scene_13"]
@@ -76,7 +78,10 @@ def test_the_path_opens_when_every_lamp_is_out() -> None:
 
 def test_nobody_stays_in_the_loop_for_ever() -> None:
     """After a few turns the game says plainly what to do, and says it again at each turn."""
-    last = [line for line in _function("passage").splitlines() if "matches 7.." in line]
+    assert f"_gok mj_n matches 1 run return run function minijeux:{GAME}/apres" in _function(
+        "passage"
+    )
+    last = [line for line in _function("apres").splitlines() if "matches 3.." in line]
     assert last
     name = last[0].rsplit("/", 1)[1]
     assert "éteignez toutes les lampes" in _function(name).lower()
@@ -122,11 +127,15 @@ def test_a_friend_can_open_the_hollow_tree() -> None:
 
 
 def test_no_doll_is_ever_lost() -> None:
+    """Dropped, or gone with who left: the stone that waits for it finds it again."""
     assert f"function minijeux:{GAME}/lache" in _function("attrape")
-    count = _function("compte_poupees")
-    assert f"function minijeux:{GAME}/pose_poupee" in count
-    for of_whom in ("mj_km_porteur", "mj_km_perdue", "_pose mj_n"):
-        assert of_whom in count
+    assert f"function minijeux:{GAME}/cherche" in _function("compte_poupees")
+    missing = _function("cherche")
+    assert f"function minijeux:{GAME}/pose_poupee" in missing
+    for of_whom in ("mj_km_porteur", "mj_km_perdue"):
+        assert of_whom in missing
+    # it stays the doll of the same person
+    assert "#poupee mj_n = @s mj_km_poupee" in _function("lache")
 
 
 def test_the_forest_is_the_same_at_every_game() -> None:
@@ -293,8 +302,8 @@ def test_the_spools_and_the_dolls_grow_with_the_players() -> None:
     assert max(needed) < _function("acte_11").count("mj_km_place")
     dolls = [int(v) for v in re.findall(r"_but mj_n (\d+)", _function("tirage"))]
     assert dolls == sorted(dolls)
-    given = _function("rend")
-    assert all(f"_pose mj_n matches {k} positioned" in given for k in range(1, max(dolls) + 1))
+    stones = {name for name in _all() if re.fullmatch(r"stele_\d+", name)}
+    assert len(stones) >= max(dolls)
 
 
 def test_the_music_of_a_chase_stops_with_it() -> None:
@@ -308,3 +317,110 @@ def test_one_player_is_enough() -> None:
     arena = _settings(f"ArenaSpleef/arenas/{GAME}.yml")
     assert arena["team-options"]["team-amount"] == "1-8"
     assert "damage-players{option=never}" in arena["options"]
+
+
+# ---------------------------------------------------------------------- the puzzles
+def _draws(name: str, score: str) -> tuple[int, int]:
+    found = re.search(rf"_{score} mj_n run random value (\d+)\.\.(\d+)", _function(name))
+    assert found, score
+    return int(found[1]), int(found[2])
+
+
+def test_the_lock_only_asks_for_what_can_be_read() -> None:
+    """Each ticket names a station of a board, and the wheels show every figure."""
+    boards = set(re.findall(r"voie \$\(v(\d)\)", _function("panneaux")))
+    assert boards == set("123456")
+    for k in (1, 2, 3):
+        assert _draws("prepare", f"voie{k}") == (1, 9)
+        low, high = _draws("prepare", f"bil{k}")
+        given = _function(f"billet_{k}")
+        for station in range(low, high + 1):
+            assert f"_bil{k} mj_n matches {station} run tellraw" in given
+        assert f"_cad{k} mj_n matches 10.. run" in _function(f"chiffre_r{k}")
+        assert f"if score #{GAME}_cad{k} mj_n = #{GAME}_code{k} mj_n" in _function("cadenas")
+    bags = "".join(_function(f"valise_{k}") for k in range(1, 7))
+    assert all(f"/billet_{k}" in bags for k in (1, 2, 3))
+
+
+def test_the_diagram_is_an_order_that_the_panel_can_take() -> None:
+    lines = _function("prepare_tableau")
+    orders: dict[int, dict[int, int]] = {}
+    for draw, socket, fuse in re.findall(
+        r"#alea mj_n matches (\d+) run scoreboard players set #\w+_sch(\d) mj_n (\d)", lines
+    ):
+        orders.setdefault(int(draw), {})[int(socket)] = int(fuse)
+    assert len(orders) == 24
+    assert f"random value 1..{len(orders)}" in lines
+    assert all(sorted(order.values()) == [0, 1, 2, 3] for order in orders.values())
+    assert len({tuple(order.values()) for order in orders.values()}) == 24
+
+
+def test_each_verse_is_only_heard_by_one_player() -> None:
+    verses = _function("vers")
+    for j in range(4):
+        assert re.search(rf"matches {j + 1} run return run execute as @a\S+limit=1\]", verses)
+        told = [line for line in _function(f"vers_{j}").splitlines() if "tellraw" in line]
+        assert len(told) == 4
+        assert all("tellraw @s " in line for line in told)
+    # the guardians show the way in the dark only once they look where they should
+    assert re.search(r"_gok mj_n matches 1 run function \S+/attend_noir", _function("scene_7"))
+
+
+def test_the_bells_wait_for_an_answer_as_long_as_their_tune() -> None:
+    strike = _function("cloche")
+    rounds = re.findall(r"_tour mj_n matches (\d) if score \S+ mj_n matches (\d)\.\. run", strike)
+    assert rounds == [("0", "3"), ("1", "4"), ("2", "5")]
+    played = _function("cloches")
+    for note in range(5):
+        assert _draws("cloches_pose", f"not{note}") == (0, 3)
+        for bell in range(4):
+            assert (
+                f"_not{note} mj_n matches {bell} run function minijeux:{GAME}/tinte_{bell}"
+                in played
+            )
+
+
+def test_each_doll_has_a_stone_and_says_whose_it_is() -> None:
+    seen = _function("decrit")
+    for k in range(1, 9):
+        assert f"mj_km_id {k}" in _function(f"stele_{k}")
+        assert f"mj_km_poupee matches {k} run tellraw @s" in seen
+    assert "mj_km_poupee = @s mj_km_id" in _function("stele")
+    assert "rend" not in _function("mains")  # walking by gives nothing back
+
+
+def test_the_two_hearts_can_be_held_by_one_or_by_two() -> None:
+    held = _function("coeur")
+    alone = re.search(
+        r"#seul mj_n matches \.\.1 run scoreboard players set @s mj_km_attend (\d+)", held
+    )
+    assert alone
+    assert int(alone[1]) >= 500  # half a minute to reach the other one
+    rooms = re.findall(r"#alea mj_n matches (\d) positioned", _function("coeurs"))
+    assert sorted(rooms) == [str(k) for k in (1, 1, 2, 2, 3, 3, 4, 4)]
+    assert "tenus mj_n matches 2.." in _function("coeurs_tic")
+
+
+def test_nobody_stays_for_ever_on_a_puzzle() -> None:
+    """A hint, a better one, then the answer: each of the last ones opens the way, or says how."""
+    helps = {name[5:] for name in _all() if re.fullmatch(r"aide_[a-z]+", name)}
+    assert helps == {"cadenas", "tableau", "gardiens", "cloches", "steles", "coeurs"}
+    called = "".join(text for name, text in _all().items() if not name.startswith("aide_"))
+    for name in helps:
+        assert f"function minijeux:{GAME}/aide_{name}\n" in called, name
+        times = [
+            int(t) for t in re.findall(r"matches (\d+) run function", _function(f"aide_{name}"))
+        ]
+        assert times == sorted(times)
+        assert len(times) == 3
+        assert 1200 <= times[0] <= times[-1] <= 9600
+
+
+def test_one_runs_out_of_breath_but_never_before_who_hunts() -> None:
+    breath = _function("souffle")
+    first = breath.index("km_court")
+    assert all(
+        way in breath[:first] for way in ("mj_km_proie", "mj_km_piste", "_e mj_n matches 12..")
+    )
+    assert "km_souffle -0.3" in _function("court")
+    assert "modifier remove minijeux:km_souffle" in _function("vide")
