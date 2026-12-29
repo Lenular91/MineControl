@@ -8,7 +8,7 @@ import json
 from types import SimpleNamespace
 
 import fenetres
-from duels import AIM, GREY, RED, TEAMS, horn, item
+from duels import GREY, PUSHES, RED, TEAMS, horn, item
 
 COINS = {
     key: SimpleNamespace(key=key, item=thing, name=name, many=many, hexa=hexa)
@@ -52,7 +52,7 @@ ROWS = {
     "armurier": {1: ("epees", (255, 107, 126)), 2: ("dague", (255, 164, 92)), 3: ("etoile", (127, 227, 255))},
 }
 SWORDS = ("wooden_sword", "stone_sword", "iron_sword", "diamond_sword")
-AXES = {"wooden": 3, "stone": 4, "iron": 5, "diamond": 6}  # what they add to a bare hand; the swords: 4 to 7
+AXES = {"wooden": 3, "stone": 4, "iron": 5, "diamond": 6}  # what they add to a bare hand; the swords: HARM
 SWORD_NAMES = ("Épée en bois", "Épée en pierre", "Épée en fer", "Épée en diamant")
 PARTS = (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))
 SHARP = '{function:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":1},add:false}'
@@ -289,7 +289,7 @@ class Shop:
             )  # fmt: skip
         self.good(
             (2, 4), "STICK", "Bâton repousseur", *stick,
-            give(item("stick", "Bâton repousseur", "#ffd65c", more='enchantments={"minecraft:knockback":1},'+AIM)),
+            give(item("stick", "Bâton repousseur", "#ffd65c", more=PUSHES)),
             lore=["Pour jeter les autres dans le vide"], glow=True,
         )  # fmt: skip
         names = (("CHAINMAIL_BOOTS", "de mailles"), ("IRON_BOOTS", "de fer"), ("DIAMOND_BOOTS", "de diamant"))

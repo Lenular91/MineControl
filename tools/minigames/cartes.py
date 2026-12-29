@@ -6,10 +6,10 @@ is the number of the arena to play there, 100 more to watch it. 200 and the numb
 last one again, nor one where others play.
 """
 
+import rejouer
 from duels import GREY, PINK_LINK, ROSE
 
 WATCH, WINDOW, BUSIEST, ANY = 100, 200, 300, 400
-CLOSING = 7  # seconds
 
 
 def maps(base, halls, kit, *, number, race):
@@ -40,11 +40,10 @@ def maps(base, halls, kit, *, number, race):
         F(
             f"va_{i}",  # as a player
             outside,
-            f"execute if score #{i}_p mj_n matches {'2' if race else '3'}..3 run return run {call(f'pris_{i}')}",
-            f"execute unless score #{i}_p mj_n matches 2..3 if score #{i}_fin mj_n matches 1.. run return run "
-            + say(
-                "@s", grey("La carte "), name, grey(" se remet en place : réessaie dans quelques secondes.")
-            ),
+            f"execute if score #{i}_p mj_n matches 3 run return run {rejouer.waits(NS, where)}",
+            rejouer.closed(NS, i),
+            f"execute if score #ferme mj_n matches 1 run return run {rejouer.waits(NS, where)}",
+            *([f"execute if score #{i}_p mj_n matches 2 run return run {call(f'pris_{i}')}"] if race else []),
             f"execute unless entity {here(g)} run "
             + say(
                 f"@a[{kit.nowhere}]",
@@ -105,8 +104,7 @@ def maps(base, halls, kit, *, number, race):
     F(
         "libre",  # the map drawn: does nobody play there?
         *[
-            f"execute if score #tire mj_n matches {k} unless score #{g['id']}_p mj_n matches 2..3"
-            f" unless score #{g['id']}_fin mj_n matches 1.. run return 1"
+            f"execute if score #tire mj_n matches {k} unless score #{g['id']}_p mj_n matches 2..3 run return 1"
             for k, g in enumerate(halls, 1)
         ],
         "return 0",
@@ -163,14 +161,6 @@ def maps(base, halls, kit, *, number, race):
         (WINDOW + number, call("fenetre")),
         (BUSIEST + number, call("regarde")),
         (ANY + number, call("hasard")),
-    ]
-
-
-def closing(i):
-    """Once a second: the arena still closes for five seconds after a game everybody has left."""
-    return [
-        f"execute if score #{i}_fin mj_n matches 1.. run scoreboard players remove #{i}_fin mj_n 1",
-        f"execute if score #{i}_p mj_n matches 2..3 run scoreboard players set #{i}_fin mj_n {CLOSING}",
     ]
 
 

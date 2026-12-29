@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // The server's icon (ADR 0040): chosen in the wizard, shown in the list. The backend is mocked.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGM8ISfHgA0wYRWlkwQAmxQBECiKgAAAAAAASUVORK5CYII=",

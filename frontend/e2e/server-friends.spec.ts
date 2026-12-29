@@ -2,6 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { onLinux } from "./linux";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // The backend is mocked: the server's port on the box (ADR 0032).
 const ID = "8".repeat(32);
 

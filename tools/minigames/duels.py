@@ -70,6 +70,60 @@ WEAK = 0.905  # what is left of such a small blast at the height of the feet
 # after a miss.
 MARGIN = 0.2
 AIM = f"attack_range={{max_reach:3f,hitbox_margin:{MARGIN}f}}"
+# A click in the air makes the game ignore those of the next half second. Seen from further, an opponent out of reach
+# is no longer « the air »; the blow itself still stops at three blocks.
+FAR = 5
+HARM = {
+    "wooden": 4,
+    "stone": 5,
+    "iron": 6,
+    "diamond": 7,
+}  # what a sword adds to a bare hand, as before 1.9: one more
+# A right click blocks, as before 1.9: at once, from every side, and half of the harm gets through. The game itself is
+# told to stop nothing: it no longer sends the push to a player whose item stops a part of the blow. What halves the
+# harm is « HALF », worn like the rest, while « mj_pare » says that the sword is up.
+HALF = 12.5  # points of protection, 4 % each
+GUARD = {
+    "block_delay_seconds": 0.0,
+    "disable_cooldown_scale": 0.0,
+    "damage_reductions": [],
+    "item_damage": {"threshold": 0.0, "base": 0.0, "factor": 0.0},
+    "bypassed_by": "#minecraft:bypasses_shield",
+}
+
+
+def strikes(harm):
+    """What a weapon to strike with changes for who holds it. harm: what it adds to a bare hand."""
+    kinds = (
+        ("attack_damage", "minecraft:base_attack_damage", harm),
+        ("entity_interaction_range", "minijeux:loin", FAR),
+    )
+    return [
+        {
+            "type": f"minecraft:{kind}",
+            "id": name,
+            "amount": amount,
+            "operation": "add_value",
+            "slot": "mainhand",
+        }
+        for kind, name, amount in kinds
+    ]
+
+
+def snbt(value):
+    """As written in a command."""
+    if isinstance(value, dict):
+        return "{" + ",".join(f"{k}:{snbt(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ",".join(map(snbt, value)) + "]"
+    return (
+        f'"{value}"' if isinstance(value, str) else f"{value:g}f" if isinstance(value, float) else str(value)
+    )
+
+
+STRIKES = lambda harm: f"attribute_modifiers={snbt(strikes(harm))}"
+BLOCKS = f"blocks_attacks={snbt(GUARD)}"
+PUSHES = f'enchantments={{"minecraft:knockback":1}},{AIM},{STRIKES(0)}'  # the stick
 # Worn in the slot of a horse's armour, that players do not see; the game only lets there what says it belongs there.
 LIFTED = 'stick[equippable={slot:"body"},enchantments={"minijeux:recul":1}]'
 REACH = 7  # blocks around a zone where somebody who places a block may have placed it there
@@ -97,6 +151,8 @@ def item(kind, name="", col="white", lore=(), more="", mark=MARK):
         parts.append(more)
     if kind.endswith(("_sword", "_axe")):
         parts.append(AIM)
+    if kind.endswith("_sword"):
+        parts += [STRIKES(HARM[kind.removesuffix("_sword")]), BLOCKS]
     return f"{kind}[{','.join(parts)}]" if parts else kind
 
 
@@ -124,7 +180,7 @@ def horn(model, name, col, lore, what, pause=0.5, stack=1, mark=False):
     breaks = 'can_break=[{blocks:"#minijeux:cassable"}],' if mark else ""
     lines = ",".join(f'{{text:"{line}",color:"gray",italic:false}}' for line in lore)
     return (
-        f'goat_horn[item_model="minecraft:{model}",custom_name={{text:"{name}",color:"{col}",italic:false}},'
+        f'goat_horn[item_model="{model if ":" in model else f"minecraft:{model}"}",custom_name={{text:"{name}",color:"{col}",italic:false}},'
         f'lore=[{lines}],custom_data={{mj:"{what}"}},max_stack_size={stack},'
         f'instrument={{sound_event:"minecraft:intentionally_empty",use_duration:{pause}f,range:1f,description:""}},'
         f'use_cooldown={{seconds:{pause}f,cooldown_group:"minijeux:{what}"}},'
@@ -173,6 +229,29 @@ def shared(kit, maps):
         },
     )
     kit.data(
+        "predicate/plonge.json",  # a jump while running: the game no longer calls that blow critical
+        {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+                "flags": {"is_on_ground": False, "is_sprinting": True},
+                "movement": {"fall_distance": {"min": 0.01}},
+            },
+        },
+    )
+    kit.data(
+        "advancement/pare.json",  # each tick, for who holds a sword up
+        {
+            "criteria": {
+                "epee": {
+                    "trigger": "minecraft:using_item",
+                    "conditions": {"item": {"items": f"#{NS}:epees"}},
+                }
+            },
+            "rewards": {"function": f"{NS}:duel/pare"},
+        },
+    )
+    kit.data(
         "damage_type/souffle.json", {"message_id": "explosion.player", "scaling": "never", "exhaustion": 0.0}
     )
     for tag in ("no_knockback", "is_explosion"):  # the explosion pushes already, from the right side
@@ -197,6 +276,27 @@ def shared(kit, maps):
             "anvil_cost": 1,
             "slots": ["body"],
             "effects": {
+                "minecraft:damage_protection": [
+                    {
+                        "requirements": {
+                            "condition": "minecraft:all_of",
+                            "terms": [
+                                {
+                                    "condition": "minecraft:entity_scores",
+                                    "entity": "this",
+                                    "scores": {"mj_pare": {"min": 1}},
+                                },
+                                {  # not a fall, nor the void
+                                    "condition": "minecraft:damage_source_properties",
+                                    "predicate": {
+                                        "tags": [{"id": "minecraft:bypasses_armor", "expected": False}]
+                                    },
+                                },
+                            ],
+                        },
+                        "effect": {"type": "minecraft:add", "value": HALF},
+                    }
+                ],
                 "minecraft:post_attack": [
                     {
                         "enchanted": "victim",
@@ -285,6 +385,9 @@ def shared(kit, maps):
         "execute on attacker if entity @s[type=player,tag=mj_pv] run scoreboard players operation #par mj_n = @s mj_pv_id",
         "execute if score #par mj_n matches 0 run return 0",
         "execute if score #par mj_n = @s mj_pv_id run return 0",
+        "scoreboard players set #a mj_n 0",
+        "execute on attacker if entity @s[tag=mj_pv_critique] run scoreboard players set #a mj_n 1",
+        "execute if score #a mj_n matches 1 at @s run particle crit ~ ~1.2 ~ 0.3 0.4 0.3 0.4 12",
         "scoreboard players operation @s mj_pv_par = #par mj_n",
         f"scoreboard players set @s mj_pv_quand {CREDIT}",
         "execute store result score #pv mj_n run data get entity @s Health 1",
@@ -307,6 +410,11 @@ def shared(kit, maps):
         "execute if entity @s[tag=mj_pv] run scoreboard players set @s mj_pose 1",
     )
     F(
+        "pare",
+        f"advancement revoke @s only {NS}:pare",
+        "execute if entity @s[tag=mj_pv] run scoreboard players set @s mj_pare 2",
+    )
+    F(
         "reprend",  # nothing may stand « ou »: what the player just placed there is theirs again
         *[
             line
@@ -326,8 +434,21 @@ def shared(kit, maps):
             f"scoreboard players remove @a[tag=mj_pv,scores={{mj_pv_{k}=1..}}] mj_pv_{k} 1"
             for k in ("quand", "neuf")
         ),
+        "scoreboard players remove @a[scores={mj_pare=1..}] mj_pare 1",
+        f"execute as @a[tag=mj_pv,tag=!mj_pv_critique,predicate={NS}:plonge] run function {NS}:duel/critique",
+        f"execute as @a[tag=mj_pv_critique,predicate=!{NS}:plonge] run function {NS}:duel/critique_fin",
         f"execute as @e[type=tnt,tag=mj_mine] at @s run function {NS}:duel/mine",
         f"execute as @e[type=marker,tag=mj_boule] at @s unless function {NS}:duel/porte run function {NS}:duel/boule",
+    )
+    F(
+        "critique",
+        "tag @s add mj_pv_critique",
+        f"attribute @s attack_damage modifier add {NS}:critique 0.5 add_multiplied_total",
+    )
+    F(
+        "critique_fin",
+        "tag @s remove mj_pv_critique",
+        f"attribute @s attack_damage modifier remove {NS}:critique",
     )
     F(
         "eclate",  # it exploded on the tick before
@@ -541,6 +662,7 @@ def shared(kit, maps):
             "scoreboard objectives add mj_eq dummy",
             "scoreboard objectives add mj_eq_v trigger",
             "scoreboard objectives add mj_pose dummy",
+            "scoreboard objectives add mj_pare dummy",
             *(f"scoreboard objectives add mj_pv_{k} dummy" for k in dummies),
             "scoreboard objectives add mj_pv_oeuf minecraft.used:minecraft.creeper_spawn_egg",
             *(f"scoreboard objectives add mj_lit_{t.n} minecraft.mined:minecraft.{t.dye}_bed" for t in TEAMS),
@@ -563,16 +685,28 @@ def shared(kit, maps):
 class Duel:
     """One duel: writes the functions all of them have. ``g`` is the game, drawn already."""
 
+    builds = True  # players place blocks, and may replace a plant or some water with them
     reach = "cassable"  # what a hand can break: what is placed and the beds, or « posable », without the beds
 
     def __init__(self, g, kit, *, wait, final=False):
         """wait: seconds before coming back, 0 at once; final: no way back once the bed is gone."""
+        self.setting(g, kit, wait, final, TEAMS[: len(g["bases"])])
+        self.waiting_room()
+        self.draw()
+        self.entering()
+        self.watching()
+        self.deaths()
+        self.cleaning()
+        self.ending()
+        self.closing()
+
+    def setting(self, g, kit, wait, final, teams):
         self.g, self.kit, self.wait, self.final = g, kit, wait, final
         self.i = i = g["id"]
         self.base = g.get("of", i)  # the game this room belongs to: its windows are shared
-        self.most = max(g["modes"])  # in a team
+        self.most = max(g.get("modes", (1,)))  # in a team
         self.NS, self.SC, self.SNBT, self.bar = kit.NS, kit.SC, kit.SNBT, kit.bar
-        self.teams = TEAMS[: len(g["bases"])]
+        self.teams = teams
         self.here = f"@a[tag=mj_{i}]"  # those who watch too
         self.inside = f"tag=mj_{i},scores={{mj_lieu={kit.number}}}"  # not from the balcony
         self.playing = f"@a[tag=mj_vivant_{i}]"
@@ -586,11 +720,6 @@ class Duel:
         self.tick, self.second, self.load, self.zero = [], [], [], []
         self.fresh = []  # for a player who enters a game: lines run as them, before their kit
         self.gone = []  # and once they are out of it, whatever the reason
-        self.waiting_room()
-        self.draw()
-        self.deaths()
-        self.cleaning()
-        self.ending()
 
     # ------------------------------------------------------------------ small tools
     def n(self, k):
@@ -859,21 +988,6 @@ class Duel:
             ),
         )
         F(
-            "rejoue",  # into the game, at the start or back from a lost connection
-            *[
-                f"tag @s remove mj_pv_{k}"
-                for k in ("mort", "attend", "tombe", "classe", "regarde", "fini", "salle")
-            ],
-            "tag @s add mj_pv",
-            f"tag @s add mj_vivant_{i}",
-            *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("par", "quand", "neuf")],
-            *self.each(lambda t: f"execute if score @s mj_eq matches {t.n} run team join mj_{t.key} @s"),
-            "attribute @s attack_speed base set 1024",  # every blow at full strength, as before 1.9
-            f"attribute @s attack_knockback base set {PUSH}",
-            "title @s times 5 60 10",
-            call("revient"),
-        )
-        F(
             "arrive",  # somebody enters while the game is on
             f"execute if score {n('t')} matches ..4 run return run tag @s add mj_vivant_{i}",
             f"execute if score @s mj_pv_no = {n('no')} run return run {call('revenu')}",
@@ -958,7 +1072,34 @@ class Duel:
                 )
             ),
         )
+
+    def entering(self):
+        F, call, i = self.F, self.call, self.i
+        F(
+            "rejoue",  # into the game, at the start or back from a lost connection
+            *[
+                f"tag @s remove mj_pv_{k}"
+                for k in ("mort", "attend", "tombe", "classe", "regarde", "fini", "salle")
+            ],
+            "tag @s add mj_pv",
+            f"tag @s add mj_vivant_{i}",
+            *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("par", "quand", "neuf")],
+            *self.each(lambda t: f"execute if score @s mj_eq matches {t.n} run team join mj_{t.key} @s"),
+            "attribute @s attack_damage base set 1",  # the arena gives two to a bare hand
+            "attribute @s attack_speed base set 1024",  # every blow at full strength, as before 1.9
+            f"attribute @s attack_knockback base set {PUSH}",
+            "title @s times 5 60 10",
+            call("revient"),
+        )
+
+    def watching(self):
+        F = self.F
         vx, vy, vz, yaw, pitch = self.g["view"]
+        F(
+            "repose",  # who fell as the game ended: above it, and still reading who won
+            "gamemode spectator @s",
+            f"execute in {DIM} run tp @s {vx} {vy} {vz} {yaw} {pitch}",
+        )
         F(
             "regarde",
             "gamemode spectator @s",
@@ -969,6 +1110,10 @@ class Duel:
         )
 
     # ------------------------------------------------------------------ deaths
+    def dying(self):
+        """More lines as somebody who dies, where it happens."""
+        return []
+
     def deaths(self):
         F, n, call, i = self.F, self.n, self.call, self.i
         vx, vy, vz, yaw, pitch = self.g["view"]
@@ -989,6 +1134,7 @@ class Duel:
         )
         F(
             "tue",  # who gets the credit, and what everybody reads
+            *self.dying(),
             "scoreboard players set #par mj_n 0",
             "execute if score @s mj_pv_quand matches 1.. run scoreboard players operation #par mj_n = @s mj_pv_par",
             # the last blow is only known this way; after a fall, the game still names who caused that one
@@ -1112,7 +1258,7 @@ class Duel:
         F(
             "partie",
             f"scoreboard players add {n('t')} 1",
-            f"execute if score {n('t')} matches ..-1 run {call('attente')}",
+            *([f"execute if score {n('t')} matches ..-1 run {call('attente')}"] if self.teams else []),
             f"execute unless score {n('t')} matches 0..1 as @a[{self.inside},tag=!mj_vivant_{i},tag=!mj_pv_regarde] at @s run {call('arrive')}",
             f"execute if score {n('t')} matches 5 run {call('tirage')}",
             f"execute if score {n('t')} matches ..5 run return 0",
@@ -1125,9 +1271,9 @@ class Duel:
         )
         F(
             "apres",  # the game is over: nobody may be hurt, or lost
-            f"execute as @e[type=player,tag=mj_{i},tag=mj_pv_tombe] at @s run {call('regarde')}",
+            f"execute as @e[type=player,tag=mj_{i},tag=mj_pv_tombe] at @s run {call('repose')}",
             f"tag @e[type=player,tag=mj_{i}] remove mj_pv_tombe",
-            f"execute as {self.up} at @s if entity @s[y=-64,dy={self.g['low'] + 63}] run {call('regarde')}",
+            f"execute as {self.up} at @s if entity @s[y=-64,dy={self.g['low'] + 63}] run {call('repose')}",
         )
         self.tick += [
             f"execute if score {n('p')} matches 2 run {call('partie')}",
@@ -1162,7 +1308,10 @@ class Duel:
             **{
                 k: b
                 for k, b in self.kit.map.items()
-                if b.split("[")[0] in SOFT or b.split("[")[0].endswith(MOVED) or "berries=true" in b
+                if self.builds
+                and b.split("[")[0] in SOFT
+                or b.split("[")[0].endswith(MOVED)
+                or "berries=true" in b
             },
         }
         if self.base == self.i:  # the same for all the rooms
@@ -1201,7 +1350,7 @@ class Duel:
 
     # ------------------------------------------------------------------ the end
     def ending(self):
-        F, n, call, i = self.F, self.n, self.call, self.i
+        F, call = self.F, self.call
         for t in self.teams:
             F(
                 f"gagne_{t.n}",
@@ -1216,6 +1365,10 @@ class Duel:
             *self.title(self.here, "égalité", "personne ne gagne cette partie", YELLOW, 90),
             call("fin"),
         )
+
+    def closing(self):
+        """Whatever the reason: the best players, then everybody back to the lobby."""
+        F, n, call, i = self.F, self.n, self.call, self.i
         F(
             "fin",
             f"function {self.NS}:phase/{i}_3",
@@ -1285,6 +1438,7 @@ class Duel:
                 )
             ],
             "tag @s remove mj_pv",
+            f"function {self.NS}:duel/critique_fin",
             "attribute @s attack_speed base reset",
             "attribute @s attack_knockback base reset",
             "item replace entity @s armor.body with air",

@@ -31,7 +31,12 @@ def files():
         for f in found
     }
     return {f"assets/minijeux/sounds/kami/{f.name}": f.read_bytes() for f in found} | {
-        "assets/minijeux/sounds.json": index
+        "assets/minijeux/sounds.json": index,
+        # Before 1.9 a blow had no sound of its own: only the cry of who is hit
+        "assets/minecraft/sounds.json": {
+            f"entity.player.attack.{name}": {"replace": True, "sounds": []}
+            for name in ("strong", "weak", "nodamage", "knockback", "crit")
+        },
     }
 
 

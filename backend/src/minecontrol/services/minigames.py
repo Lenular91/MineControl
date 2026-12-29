@@ -48,6 +48,8 @@ _STAGING = ".minigames.part"
 PREVIOUS = "minigames-previous"  # what the last update replaced
 _PAPER_WORLDS = "config/paper-world-defaults.yml"
 _CHAT_KEY = "use-vanilla-world-scoreboard-name-coloring"
+_PAPER_GLOBAL = "config/paper-global.yml"
+_CLICKS_KEY = "incoming-packet-threshold"
 _KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe changed since
 
 
@@ -149,7 +151,7 @@ def install_minigames(
         }
         _write_settings(directory, bundle, jars)
         update_properties(directory, bundle.properties)
-        _show_titles_in_chat(directory, directory)
+        _adjust_paper(directory, directory)
         _write_files(directory)
     except BaseException:
         remove_plugins(directory, result)
@@ -205,21 +207,29 @@ def _write_settings(directory: Path, bundle: MinigamesBundle, jars: dict[str, Pa
         target.write_text(text, encoding="utf-8", newline="\n")
 
 
-def _show_titles_in_chat(source: Path, target: Path) -> None:
-    """Paper leaves the teams out of the chat, hence the titles (ADR 0072).
+def _adjust_paper(source: Path, target: Path) -> None:
+    """The lines of Paper's own files that the games need."""
+    # Paper leaves the teams out of the chat, hence the titles (ADR 0072)
+    _paper_line(source, target, _PAPER_WORLDS, "scoreboards", _CHAT_KEY, "true")
+    # Beyond nine clicks in 0.3 s it drops the next ones: blocks placed very fast
+    # would come back to the hand of who bridges (ADR 0094)
+    _paper_line(source, target, _PAPER_GLOBAL, "spam-limiter", _CLICKS_KEY, "disabled")
 
-    One line of Paper's own file changes, the others may be the user's. Without
-    a file, this one line is enough: Paper adds its defaults at the next start.
+
+def _paper_line(source: Path, target: Path, file: str, group: str, key: str, value: str) -> None:
+    """One line changes, the others may be the user's.
+
+    Without a file, this one line is enough: Paper adds its defaults at the next start.
     """
-    path = source / _PAPER_WORLDS
+    path = source / file
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    line = f"  {_CHAT_KEY}: true"
-    text, found = re.subn(rf"(?m)^ +{_CHAT_KEY}:.*$", line, text)
+    line = f"  {key}: {value}"
+    text, found = re.subn(rf"(?m)^ +{key}:.*$", line, text)
     if not found:
-        text, found = re.subn(r"(?m)^scoreboards:[ \t]*$", f"scoreboards:\n{line}", text)
+        text, found = re.subn(rf"(?m)^{group}:[ \t]*$", f"{group}:\n{line}", text)
     if not found:
-        text += f"scoreboards:\n{line}\n"
-    written = target / _PAPER_WORLDS
+        text += f"{group}:\n{line}\n"
+    written = target / file
     written.parent.mkdir(parents=True, exist_ok=True)
     written.write_text(text, encoding="utf-8", newline="\n")
 
@@ -241,7 +251,8 @@ def patch_settings(settings: dict[str, Any], patch: SettingsPatch) -> dict[str, 
 
 
 def _extract(archive: zipfile.ZipFile, name: str, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.parent.is_dir():  # thousands of files, in a few folders
+        target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(archive.read(_FILES + name))
 
 
@@ -308,7 +319,7 @@ def update_minigames(directory: Path, jars: dict[str, str]) -> None:
             for name in _bundle_files(archive):
                 if name not in _KEPT_ON_UPDATE:
                     _extract(archive, name, staging / name.replace(DATAPACK, pack, 1))
-        _show_titles_in_chat(directory, staging)
+        _adjust_paper(directory, staging)
         shutil.copy2(directory / PROPERTIES_FILE, staging / PROPERTIES_FILE)
         display = {k: v for k, v in bundle.properties.items() if "resource-pack" in k}
         update_properties(staging, display)

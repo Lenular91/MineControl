@@ -91,3 +91,12 @@ un nouvel ADR qui remplace l'ancien.
 | [0083](0083-messages-de-kamikakushi.md) | Kamikakushi : messages importants au milieu de l'écran, et un carnet qui les garde | Implémentée sur la branche `feat/hub-quartiers` |
 | [0084](0084-parures-du-fondateur.md) | Un titre, une traînée et un effet de victoire pour le fondateur seul | Implémentée sur les branches `feat/hub-quartiers` et `feat/ailes-et-place` |
 | [0085](0085-grande-place-du-hub.md) | Une grande place pour le hub, tous les jeux autour, un côté par catégorie | Implémentée sur la branche `feat/ailes-et-place` |
+| [0086](0086-block-party.md) | Block Party : une piste de danse, une couleur à rejoindre avant que le sol disparaisse | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0087](0087-course-en-elytres.md) | Course en élytres : deux grandes cartes, des anneaux, un vol vérifié à la construction | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0088](0088-gun-game.md) | Gun Game : dix armes, chacun pour soi, dans un quartier de forgerons | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0089](0089-bataille-de-peinture.md) | Bataille de peinture : deux équipes sur une feuille géante, comptée bloc par bloc | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0090](0090-vol-de-banniere.md) | Vol de bannière : deux forts, deux saisons, quatre chemins et un souterrain | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0091](0091-pictionary.md) | Pictionary : une toile peinte à distance, des mots au choix, des réponses jamais exécutées | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0092](0092-telephone-dessine.md) | Téléphone dessiné : phrases et dessins de main en main, puis un théâtre qui raconte tout | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0093](0093-l-imposteur.md) | L'imposteur : tâches, sabotages, passages et votes dans un palais | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0094](0094-rejouer-et-combat-ancien.md) | Rejouer tout de suite, titres cachés en combat, et le combat d'avant la 1.9 | Implémentée sur la branche `feat/elytres-et-block-party` |

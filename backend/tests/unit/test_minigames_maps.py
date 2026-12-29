@@ -109,7 +109,7 @@ def test_a_race_under_way_is_not_joined(game: str) -> None:
     for arena in ARENAS[game]:
         lines = _function(f"carte/{game}/va_{arena}").splitlines()
         busy = next(
-            k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2..3" in line
+            k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2 run" in line
         )
         joins = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
         assert "run return run" in lines[busy]
@@ -342,19 +342,17 @@ def test_no_sun_at_the_end_of_the_corridors_of_the_school() -> None:
 
 
 @pytest.mark.parametrize("game", MAPS)
-def test_a_map_everybody_just_left_is_not_open_yet(game: str) -> None:
-    """The arena closes for some seconds after a game, while nobody is there any more."""
-    count, arenas = MAPS[game], ARENAS[game]
-    each_second = _function("seconde")
-    for k, arena in enumerate(arenas, 1):
-        assert _draw(game, k, {f"#{game}_derniere": 0, f"#{arena}_fin": 3}) != k
-        (kept,) = re.findall(rf"run scoreboard players set #{arena}_fin mj_n (\d+)", each_second)
-        assert int(kept) >= 6  # five seconds, and the one that may just have passed
+def test_a_map_whose_game_ends_is_not_open_yet(game: str) -> None:
+    """While who won is shown, nobody else enters: they are sent in once it is empty."""
+    for k, arena in enumerate(ARENAS[game], 1):
+        assert _draw(game, k, {f"#{game}_derniere": 0, f"#{arena}_p": 3}) != k
         lines = _function(f"carte/{game}/va_{arena}").splitlines()
-        wait = next(n for n, line in enumerate(lines) if f"if score #{arena}_fin mj_n" in line)
-        assert "run return run" in lines[wait]
+        wait = next(
+            n for n, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 3 " in line
+        )
+        assert "run return run function minijeux:rejouer/file " in lines[wait]
         assert wait < next(n for n, line in enumerate(lines) if "mj_entrer_" in line)
-    assert count == len(arenas)
+        assert lines.index(f'function minijeux:rejouer/ferme {{i:"{arena}"}}') < wait + 2
 
 
 @pytest.mark.parametrize("arena", ["jump", "jump_m2", "jump_m3"])
@@ -405,23 +403,58 @@ def test_the_drawings_are_not_kept_in_memory() -> None:
     assert sum(drawn.values()) < 30_000
 
 
+def _corner(orders: list[str], name: str) -> tuple[int, int, int]:
+    (line,) = [line for line in orders if line.startswith(f"place template minijeux:{name} ")]
+    x, y, z = (int(n.lstrip("~") or 0) for n in line.split()[3:6])
+    return x, y, z
+
+
+def _hold(held: dict[str, Any], corner: tuple[int, int, int], boxes: list[list[int]]) -> None:
+    """A lantern or a lily pad of a structure has something to lean on; those that hang from
+    nothing, on purpose, are laid by a command."""
+    names = [entry["Name"].removeprefix("minecraft:") for entry in held["palette"]]
+    spots = {tuple(block["pos"]) for block in held["blocks"]}
+    for block in held["blocks"]:
+        name = names[block["state"]]
+        if name not in ("lantern", "soul_lantern", "lily_pad"):
+            continue
+        x, y, z = block["pos"]
+        above = held["palette"][block["state"]].get("Properties", {}).get("hanging") == "true"
+        x, y, z = x, y + (1 if above else -1), z
+        a, b, c = (n + low for n, low in zip((x, y, z), corner, strict=True))
+        assert (x, y, z) in spots or any(
+            x1 <= a <= x2 and y1 <= b <= y2 and z1 <= c <= z2 for x1, y1, z1, x2, y2, z2 in boxes
+        ), (name, a, b, c)
+
+
 def test_every_map_is_a_structure_the_game_can_read() -> None:
     drawings = _drawings()
     maps = {arena for game in (*RACES, "hide_seek") for arena in ARENAS[game]}
-    assert {f"decor/{name}" for name in maps | {"hub", "bedwars", "murder"}} <= drawings.keys()
+    assert maps | {"hub", "bedwars", "murder"} <= {name.split("/")[1] for name in drawings}
     for name, path in drawings.items():
         held = structure(name)
         assert held["DataVersion"] == DATA_VERSIONS[minigames_bundle().minecraft_version]
-        assert path == f"function/pose/{name.removeprefix('decor/')}_0.mcfunction"
+        steps = f"function/pose/{name.split('/')[1]}_"  # a large map takes several ticks
+        assert re.fullmatch(rf"{steps}\d+\.mcfunction", path)
         # large boxes first, water included: what floats or hangs would fall before they are there
-        orders = _data_pack()[path].splitlines()
-        rest = orders[next(k for k, line in enumerate(orders) if line.startswith("place ")) + 1 :]
+        orders = [
+            line
+            for k in range(sum(other.startswith(steps) for other in _data_pack()))
+            if f"{steps}{k}.mcfunction" in _data_pack()
+            for line in _data_pack()[f"{steps}{k}.mcfunction"].splitlines()
+        ]
+        first = next(k for k, line in enumerate(orders) if line.startswith("place "))
+        rest = [line for line in orders[first:] if not line.startswith(("place ", CHECK))]
         small = [
             line for line in rest if not line.endswith(" strict") and not line.startswith("clone ")
         ]
         assert all(line.startswith("setblock ") or "{" in line for line in small)
-        kept = {block["Name"].removeprefix("minecraft:") for block in held["palette"]}
-        assert kept & {"lantern", "soul_lantern", "lily_pad"} == set()  # some hang from nothing
+        boxes = [
+            [int(n.lstrip("~") or 0) for n in line.split()[1:7]]
+            for line in orders
+            if line.startswith("fill ")
+        ]
+        _hold(held, _corner(orders, name), boxes)
         spots = {tuple(block["pos"]) for block in held["blocks"]}
         assert len(spots) == len(held["blocks"])  # nothing drawn twice
         for axis, size in enumerate(held["size"]):
@@ -430,3 +463,110 @@ def test_every_map_is_a_structure_the_game_can_read() -> None:
                 size - 1,
             }
         assert {block["state"] for block in held["blocks"]} == set(range(len(held["palette"])))
+
+
+CHECK = "execute unless block "
+
+
+def test_a_large_map_is_read_in_small_pieces() -> None:
+    """The game reads a structure whole: one of 855,000 blocks filled the memory of a server of
+    2 GB, and the map stayed empty."""
+    for name in _drawings():
+        assert len(structure(name)["blocks"]) <= 60_000, name
+
+
+def test_a_piece_that_was_not_laid_is_noticed() -> None:
+    """The server said that the map was built even when a piece of it was missing."""
+    pack = _data_pack()
+    missed = "scoreboard players set #rate mj_n 1"
+    for name, path in _drawings().items():
+        lines = pack[path].splitlines()
+        (k,) = [
+            k for k, line in enumerate(lines) if line.startswith(f"place template minijeux:{name} ")
+        ]
+        found = re.fullmatch(
+            rf"{CHECK}(~?-?\d*) (-?\d+) (-?\d+) minecraft:(\w+) run {missed}", lines[k + 1]
+        )
+        assert found, (name, lines[k + 1])
+        held = structure(name)
+        spot = [
+            int(a.lstrip("~") or 0) - low
+            for a, low in zip(found.groups()[:3], _corner(lines, name), strict=True)
+        ]
+        (block,) = [b for b in held["blocks"] if b["pos"] == spot]
+        assert held["palette"][block["state"]]["Name"] == f"minecraft:{found[4]}"
+    # it is drawn again at the next start
+    assert "scoreboard players set #rate mj_n 0" in pack["function/construire.mcfunction"]
+    again = "execute if score #rate mj_n matches 1 run schedule function minijeux:construire 40t"
+    assert again in pack["function/charge.mcfunction"]
+    # and not at once: the server would never stop drawing
+    done = pack["function/fini.mcfunction"].splitlines()
+    clear = "execute if score #rate mj_n matches 1 run schedule clear minijeux:construire"
+    assert done.index("function minijeux:charge") < done.index(clear)
+
+
+def test_the_game_forgets_each_drawing_once_it_is_laid() -> None:
+    """It keeps every structure it has read until it stops: 360 MB, for nothing."""
+    pack = _data_pack()
+    held: set[str] = set()
+    most = 0
+    for k in range(sum(path.startswith("function/etape/") for path in pack) - 1):
+        for step in re.findall(r"minijeux:(pose/\w+)", pack[f"function/etape/{k}.mcfunction"]):
+            for line in pack[f"function/{step}.mcfunction"].splitlines():
+                if line.startswith("place template minijeux:"):
+                    held.add(line.split()[2].removeprefix("minijeux:"))
+                elif line.startswith("function minijeux:oublie "):
+                    held.remove(line.split('"')[1])
+                most = max(most, len(held))
+    assert not held
+    assert most <= 16  # one map
+    # the corner of a structure drops it when a signal reaches it
+    corner, signal, *clean = pack["function/oublie.mcfunction"].splitlines()
+    spot = corner.split(" structure_block")[0]
+    assert corner == f'{spot} structure_block[mode=corner]{{mode:"CORNER",name:"minijeux:$(n)"}}'
+    x, y, z = spot.split()[-3:]
+    assert signal.endswith(f"setblock {x} {int(y) + 1} {z} redstone_block")
+    assert len(clean) == 2 and all(line.endswith(" air") for line in clean)
+
+
+def test_a_vast_map_is_only_loaded_while_it_is_drawn() -> None:
+    """The chunks of the two elytra maps, loaded together with all the others, take the memory
+    that their drawings need."""
+    pack = _data_pack()
+    start = pack["function/construire.mcfunction"]
+    steps = [
+        pack[f"function/{step}.mcfunction"]
+        for k in range(sum(path.startswith("function/etape/") for path in pack) - 1)
+        for step in re.findall(r"minijeux:(pose/\w+)", pack[f"function/etape/{k}.mcfunction"])
+    ]
+    loaded: set[str] = set()
+    seen = set()
+    for step in steps:
+        for order, area in re.findall(r"^forceload (add|remove) (.+)$", step, re.MULTILINE):
+            assert f"forceload add {area}\n" not in start
+            x, z, x2, z2 = map(int, area.split())
+            assert ((x2 >> 4) - (x >> 4) + 1) * ((z2 >> 4) - (z >> 4) + 1) <= 256
+            (loaded.add if order == "add" else loaded.remove)(area)
+        for name in re.findall(r"place template minijeux:decor/(elytres\w*)", step):
+            seen.add(name)
+            assert len(loaded) == 9, name  # this map, and not the other one
+    assert seen == {"elytres", "elytres_m2"}
+    assert not loaded
+
+
+def test_two_drawings_never_run_at_once() -> None:
+    """A server stopped while it draws starts again from the first slice: the plan it had kept is
+    the same function, so that it is replaced and not doubled."""
+    pack = _data_pack()
+    planned = {
+        name
+        for text in pack.values()
+        for name in re.findall(r"schedule function minijeux:((?:etape/|pose|fini)\S*)", text)
+    }
+    assert planned == {"pose"}
+    first = pack["function/construire.mcfunction"]
+    assert first.index("set #etape mj_n 0") < first.index("schedule function minijeux:pose")
+    slices = [n for n in pack if re.fullmatch(r"function/etape/\d+\.mcfunction", n)]
+    turn = pack["function/pose.mcfunction"]
+    assert f"matches ..{len(slices)} run schedule" in turn
+    assert f"matches {len(slices) + 1}.. run return run function minijeux:fini" in turn

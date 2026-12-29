@@ -20,7 +20,7 @@ from duels import GREY, PINK_LINK, ROSE
 
 SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
 SEND_TO, STOP_AT, GO_TO, KICK = 100, 200, 300, 400
-PLACES = [9 * r + c for r in (1, 2, 3) for c in range(1, 8)]  # of a list, in its window
+PLACES = [9 * r + c for r in (1, 2, 3) for c in range(9)]  # of a list, in its window
 SEATS = 20  # players the server takes
 GOLD = "#ffd166"
 HELD = 'custom_data~{mj:"fondateur"}'
@@ -215,6 +215,7 @@ def write(kit, arenas):
     F("arret_ouvre", "$zmenu open mj_fondateur_arret @s false m:$(m) t:$(t) d:$(d)")
     F(
         "arrete",
+        "execute as @a if score @s mj_encore = #fd_vise mj_n run function " + f"{NS}:rejouer/oublie",
         *[
             f"execute if score #fd_vise mj_n matches {a.number} run return run {call(f'arrete_{a.id}')}"
             for a in arenas

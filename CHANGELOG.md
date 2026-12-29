@@ -9,10 +9,46 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: play the same map again at once, with a click at the end of a game or `/rejouer`. When everybody wants to, the room
+  empties after two seconds instead of eight, and a map that is about to open lets you in by itself instead of asking you to try
+  again. Races now start after ten seconds. For a Dropper alone, the wait goes from 39 to about 15 seconds.
+  See [ADR 0094](docs/adr/0094-rejouer-et-combat-ancien.md).
+- Minigames: more of the fights of before 1.9 in every PvP game. A right click blocks with a sword, a jump while running gives a
+  critical hit, and blows lost the sounds that came with 1.9. Aiming at somebody out of reach no longer
+  blocks your clicks for half a second.
+- Minigames: L'imposteur, for four to twelve players in a Japanese palace. Everybody has tasks to do, from a tea
+  to carry to a melody to play again, but one player only pretends, and puts the others out one by one. The impostor sabotages the
+  palace and uses secret passages; the others report a body or ring the bell, talk, then vote. Whoever is out keeps doing
+  their tasks, unseen. With fewer than four players, the palace is open for a visit.
+  See [ADR 0093](docs/adr/0093-l-imposteur.md).
+- Minigames: Pictionary. One player draws a word on a canvas as wide as a theatre, by holding the button and looking where the line
+  goes, with brushes, a bucket, a rubber and an undo. The others answer with `/d`; accents do not matter, and the game tells
+  you when you are close. See [ADR 0091](docs/adr/0091-pictionary.md).
+- Minigames: Téléphone dessiné, for three to eight players. Write a sentence, draw the one of somebody else, describe a
+  drawing without its sentence, and so on. A theatre then tells every story step by step, and hearts go to the best
+  moments. See [ADR 0092](docs/adr/0092-telephone-dessine.md).
+- Minigames: Gun Game. Everybody for themselves in a quarter of smiths, with ten weapons, from an arquebus to a plain fan. Each
+  player you bring down gives you the next weapon, being beaten hand to hand costs you one, and the first win with the fan ends
+  the game. See [ADR 0088](docs/adr/0088-gun-game.md).
+- Minigames: Bataille de peinture. Two teams paint a giant sheet of paper on the desk of a calligrapher, for three
+  minutes. You run faster and fill your brush on your own colour, and drag your feet on the other. The share of each team is
+  exact at any time. From 1v1 to 4v4. See [ADR 0089](docs/adr/0089-bataille-de-peinture.md).
+- Minigames: Vol de bannière, a capture the flag between a fort in autumn and a fort under the snow. A bridge, a ridge, a
+  forest and a tunnel lead from one to the other; the thief shines through the walls, and you only score while your own banner is
+  at home. First team to three, from 1v1 to 4v4. See [ADR 0090](docs/adr/0090-vol-de-banniere.md).
+- Minigames: an elytra race over two large maps. Fly two laps from ring to ring: golden rings push you
+  where you look, blue ones lift you, and a missed ring only brings you back to the last one. The Valley goes through a
+  gorge, a village on the water and cherry trees at sunset; the Dragon Sea goes under a giant wave, between ghost ships and up
+  through a volcano, in a storm. It is played by one to twenty players and keeps the best times. The update of an existing
+  server takes about a minute and a half more, once. See [ADR 0087](docs/adr/0087-course-en-elytres.md).
+- Minigames: Block Party. Dance on the stage of a summer festival while the music plays; when it stops,
+  run to the colour shown before the rest of the floor disappears. Each round is shorter, on one of 35 floors, and from
+  the fifth one some have a trap. The last one standing wins, and one player alone can train. Existing servers get it with
+  « Mettre à jour » once stopped; players download a new texture pack. See [ADR 0086](docs/adr/0086-block-party.md).
 - Fallen Kingdom: the map is protected before the game. Until the launch, and after a stop, players are in adventure mode
   and can break or place nothing; only the game master keeps their mode. A box of the « Carte » tab turns it
   off. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
-- Minigames: a boat race on ice through a Japanese garden, seventeen games in all. Three laps over a lake, through a
+- Minigames: a boat race on ice through a Japanese garden. Three laps over a lake, through a
   tunnel of torii, a temple hall, a crystal hill and a bamboo grove, each in a boat of their own that nothing breaks.
   A fall brings you back to the last gate, and the server keeps the best times. It is played by one to twenty
   players. Existing servers get it with « Mettre à jour » once stopped; players download a new
@@ -275,6 +311,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the titles under the names disappear while players fight, everywhere on the server, and come back afterwards.
 - Minigames: the lobby is now one great square. You arrive in the middle, and every game stands around you, facing the center, with a side
   for each family: PvP, mystery, races, last one standing and building. Nothing hides a gate, a click on a family in the compass
   takes you to its side, and eleven places are already drawn for the next games. The pagoda, the tea house, a sand garden and
@@ -351,6 +388,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: blocks placed with very fast clicks went missing, because Paper dropped the clicks beyond nine in 0.3 seconds. That
+  limit is now off on minigames servers; existing ones get it with « Mettre à jour » once stopped.
+- Minigames: a server with the default 2 GB of memory could run short of it while it drew the maps, and leave one of them empty
+  without a word. The maps are now laid in small pieces that the game forgets at once. If one is missing, the console says so and
+  the server draws everything again at its next start. See [ADR 0070](docs/adr/0070-cartes-en-structures.md).
+- Minigames: an operator who watched a game fell out of the map. They now stay in the air like everybody else.
+- Minigames: players who only watch a game are no longer counted among its players.
 - Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.
   Existing servers get it with « Mettre à jour » once stopped. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
 - Kamikakushi: in the glade, the one who counts stayed for ever when nobody moved. She now comes closer, then leaves.

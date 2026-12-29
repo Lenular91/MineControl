@@ -260,6 +260,19 @@ CROWN = FOREST | {
     "audio/ambient_sounds": {"loop": OURS("arbre")},
     FALLING: air("pale_oak_leaves", 0.006),
 }
+STORM = DAY | {  # the sea of the dragon: a night of storm, light enough to see where one flies
+    "visual/sky_color": "#141a38",
+    "visual/fog_color": "#33406e",
+    "visual/cloud_color": "#d0384060",
+    "visual/cloud_height": 262.0,
+    "visual/sky_light_color": "#c4d2ff",
+    "visual/star_brightness": 0.35,
+    "visual/sun_angle": 200.0,
+    "visual/moon_angle": 20.0,
+    "visual/star_angle": 200.0,
+    "visual/sunrise_sunset_color": "#00ffffff",
+    FALLING: air("rain", 0.02),
+}
 MAPS = {  # over the maps that are not those of a duel, by arena
     "dropper_m2": "abysses",
     "dropper_m3": "festin",
@@ -273,6 +286,13 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "hanako": "ecole",
     "kamikakushi": "kami_foret",
     "bateaux": "glace",
+    "elytres": "envol",
+    "elytres_m2": "tempete",
+    "block_party": "fete",
+    "gun_game": "forges",
+    "pictionary": "papier",
+    "telephone": "lampions",
+    "imposteur": "palais",
 }
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
@@ -292,6 +312,30 @@ BIOMES = {
     "glace": biome(  # maples under a full moon, and the petals of the cherry trees
         MOON, "#d8432c", "#6f9a86", "#4f7be0", dry="#c8502a", **{FALLING: air("cherry_leaves", 0.004)}
     ),
+    "fete": biome(  # the night of the festival
+        MOON | {"visual/fog_color": "#5a3a78", "visual/cloud_height": 60.0},
+        "#f2a7c8",
+        "#7fa55a",
+        "#4f7be0",
+        **{FALLING: air("cherry_leaves", 0.004)},
+    ),
+    "forges": biome(  # the smiths work late: embers over the roofs
+        EVENING | {"visual/fog_color": "#ff9a6a", "visual/cloud_height": 170.0},
+        "#f2a7c8",
+        "#8fae5a",
+        **{FALLING: air("white_ash", 0.003)},
+    ),
+    "encre": biome(
+        MORNING | {"visual/cloud_height": 60.0}, "#f2a7c8", "#7cc455"
+    ),  # white paper, true colours
+    "envol": biome(  # the valley: cherry petals in the setting sun
+        DUSK, "#6fae4a", "#7fbf55", "#3f8fe0", **{FALLING: air("cherry_leaves", 0.003)}
+    ),
+    "tempete": biome(STORM, "#3f7a6a", "#4f8a5f", "#1c3f7a"),
+    # the hour of the paper theatres, and a clear night over the house
+    "papier": biome(EVENING, "#f2a7c8", "#8fbf5a", "#5fb0d9", **{FALLING: air("cherry_leaves", 0.003)}),
+    "lampions": biome(MOON, "#e79ac0", "#6f9f5a", "#4f7be0", **{FALLING: air("firefly", 0.0015)}),
+    "palais": biome(NIGHT, "#e889b4", "#6f8f5a", "#3f6fd0", **{FALLING: air("cherry_leaves", 0.003)}),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),
@@ -304,6 +348,14 @@ BIOMES = {
     "rivages": biome(MORNING, "#5fae4a", "#7cc455", "#37b4e6"),
     "donjons": biome(AUTUMN, "#e0702c", "#b4b04a", dry="#d9762f"),
     "momiji": biome(AUTUMN, "#d8432c", "#aeae48", dry="#c8502a"),
+    "yuki": biome(  # the other bank of the river, already in winter
+        AUTUMN
+        | {"visual/sky_color": "#9fbfe8", "visual/fog_color": "#e6eef8", "visual/sky_light_color": "#f4f6ff"},
+        "#e9f4ff",
+        "#dfe9ee",
+        "#5f9fd6",
+        **{FALLING: air("snowflake", 0.006)},
+    ),
     "icho": biome(AUTUMN, "#f2b92f", "#b6b24a", dry="#e8b23a"),
     "passerelle": biome(MOON, "#7d8fd0", "#6f9a86", "#5a6be0", **{FALLING: air("cherry_leaves", 0.004)}),
 }

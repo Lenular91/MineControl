@@ -37,9 +37,14 @@ notebook, are in `avis.py` ([ADR 0083](../../docs/adr/0083-messages-de-kamikakus
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
 they are. The pool of Dé à coudre is
-in `bassin.py` and its rules in `plongeon.py`.
+in `bassin.py` and its rules in `plongeon.py`. The stage of Block Party is in `estrade.py`, its floors in `motifs.py` and its
+rules in `bal.py`: the build stops if a round leaves too few floors on which every player can reach the colour
+([ADR 0086](../../docs/adr/0086-block-party.md)).
 The track of the boat race is in `circuit.py` and its rules in `bateaux.py`: the build stops if the ice is
-blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md)).
+blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md)). The two maps of the elytra race are in `vallee.py` and `dragon.py`, with their
+landmarks in `merveilles.py` and `tempete.py`, carved with the tools of `sculpte.py`. `plane.py` computes the flight as the game
+does: the build stops if a glider cannot fly the whole race, or cannot start again from one of the rings. The rules are in `voltige.py`
+([ADR 0087](../../docs/adr/0087-course-en-elytres.md)).
 
 BedWars, Rush, Shiro, Hikabrain and The Towers share `duels.py` (teams, deaths, explosions,
 cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`
@@ -51,13 +56,27 @@ they could break it.
 
 `bassins.py` holds the dives that Shiro and The Towers share.
 
+Three more games fight with the rules of `duels.py`. Gun Game has its rules in `armes.py`, the look of its weapons in
+`armurerie.py` and its map in `forges.py` ([ADR 0088](../../docs/adr/0088-gun-game.md)). Bataille de peinture has its rules in
+`peinture.py` and its map in `encre.py` ([ADR 0089](../../docs/adr/0089-bataille-de-peinture.md)). Vol de bannière has its rules in
+`etendard.py` and its map in `saisons.py`, of which only one half is drawn: the build stops if one of its ways is closed
+([ADR 0090](../../docs/adr/0090-vol-de-banniere.md)).
+
+The two drawing games share the canvas of `toile.py`, painted from afar, the pictures of its tools in `trousse.py` and
+their maps in `peintres.py`. Pictionary has its rules in `pictionary.py` and its words in `mots.py`
+([ADR 0091](../../docs/adr/0091-pictionary.md)), the drawn telephone in `telephone.py`
+([ADR 0092](../../docs/adr/0092-telephone-dessine.md)). What a player types never runs: `toile.py` reads it letter by letter.
+
+The impostor has its rules in `imposteur.py`, the tasks done in a window in `epreuves.py`, its palace in `palais.py` and its two
+items in `ombres.py`, which only their owner sees ([ADR 0093](../../docs/adr/0093-l-imposteur.md)).
+
 Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
 levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the
 build stops if a jump can be skipped), the other places of Hide and Seek in `port.py` and
 `maudit.py`. `cartes.py` writes the choice of the map, `vignettes.py` its pictures.
 
 `atelier.py` makes the drawings on eight processes. `structures.py` turns them into structures, so
-that the server does not keep hundreds of thousands of commands in memory
+that the server does not keep hundreds of thousands of commands in memory, and cuts the large ones in pieces
 ([ADR 0070](../../docs/adr/0070-cartes-en-structures.md)).
 
 These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena

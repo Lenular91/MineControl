@@ -22,14 +22,43 @@ from test_minigames_create import _data_pack, _players_pack, _settings, drawing
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 
-DUELS = {"bedwars": 4, "rush": 2, "tours": 2, "hikabrain": 2, "towers": 2}  # and how many teams
-MODES = {"bedwars": 4, "rush": 4, "tours": 4, "hikabrain": 3, "towers": 4}  # the most in a team
-ROOMS = {"bedwars": 2, "rush": 3, "tours": 3, "hikabrain": 5, "towers": 3}  # games at the same time
+DUELS = {
+    "bedwars": 4,
+    "rush": 2,
+    "tours": 2,
+    "hikabrain": 2,
+    "towers": 2,
+    "peinture": 2,
+    "banniere": 2,
+}  # and how many teams
+MODES = {
+    "bedwars": 4,
+    "rush": 4,
+    "tours": 4,
+    "hikabrain": 3,
+    "towers": 4,
+    "peinture": 4,
+    "banniere": 4,
+}  # the most in a team
+ROOMS = {
+    "bedwars": 2,
+    "rush": 3,
+    "tours": 3,
+    "hikabrain": 5,
+    "towers": 3,
+    "peinture": 3,
+    "banniere": 3,
+}  # games at the same time
 HALLS = [
     *DUELS,
     *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
 ]  # each room is an arena of its own, in this order
-MAPS = {"jump": 3, "hide_seek": 3, "dropper": 6}  # games on several maps, each an arena too
+MAPS = {
+    "jump": 3,
+    "hide_seek": 3,
+    "dropper": 6,
+    "elytres": 2,
+}  # games on several maps, each an arena too
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
     "boutique_bedwars": "bedwars",
@@ -72,8 +101,8 @@ def test_blows_need_no_pause_in_a_duel_and_nowhere_else() -> None:
     """The only thing that changes from the current combat: the sword is always ready."""
     pack = _data_pack()
     ready = {path for path, text in pack.items() if "attack_speed base set" in text}
-    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in HALLS}
-    for duel in HALLS:
+    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in (*HALLS, "gun_game")}
+    for duel in (*HALLS, "gun_game"):
         assert "attribute @s attack_speed base reset" in _function(f"{duel}/oublie")
         assert f"function minijeux:{duel}/oublie" in _function(f"{duel}/sort")
 
@@ -135,6 +164,114 @@ def test_a_blow_that_nearly_misses_still_counts() -> None:
             [path] = [n for n in archive.namelist() if n.endswith(f"/recipe/{metal}_sword.json")]
             made = json.loads(archive.read(path))["result"]["components"]
         assert made["minecraft:attack_range"] == {"max_reach": 3.0, "hitbox_margin": 0.2}
+
+
+def _swords() -> list[tuple[str, str]]:
+    """Every sword a duel gives, with all it carries."""
+    return [
+        (path, sword)
+        for path, text in _data_pack().items()
+        if path.startswith(tuple(f"function/{duel}/" for duel in HALLS))
+        for sword in re.findall(r"(?:with|@s) (?:minecraft:)?(\w+_sword\[.*)", text)
+    ]
+
+
+BLOCK = {
+    "block_delay_seconds": 0.0,
+    "disable_cooldown_scale": 0.0,
+    "damage_reductions": [],  # with one, the game would not push who blocks
+    "item_damage": {"threshold": 0.0, "base": 0.0, "factor": 0.0},
+    "bypassed_by": "#minecraft:bypasses_shield",
+}
+
+
+def _crafted_sword(metal: str) -> Any:
+    return _vanilla(f"recipe/{metal}_sword")["result"]["components"]
+
+
+def test_a_sword_blocks_with_a_right_click() -> None:
+    """As before 1.9: at once, and from every side."""
+    swords = _swords()
+    assert len(swords) > 15
+    for path, sword in swords:
+        found = re.search(r'blocks_attacks=(\{.*?_shield"\})', sword)
+        assert found, (path, sword)
+        text = re.sub(r"([{,])(\w+):", r'\1"\2":', found[1])
+        assert json.loads(re.sub(r"(-?[\d.]+)f", r"\1", text)) == BLOCK
+    for metal in ("iron", "diamond"):
+        assert _crafted_sword(metal)["minecraft:blocks_attacks"] == BLOCK
+
+
+def test_who_blocks_takes_half_of_the_blow_and_all_of_the_push() -> None:
+    pack = _data_pack()
+    worn = json.loads(pack["enchantment/recul.json"])["effects"]
+    (guard,) = worn["minecraft:damage_protection"]
+    assert guard["effect"]["value"] * 4 == 50  # percent
+    asked = {k["condition"]: k for k in guard["requirements"]["terms"]}
+    assert asked["minecraft:entity_scores"]["scores"] == {"mj_pare": {"min": 1}}
+    spared = asked["minecraft:damage_source_properties"]["predicate"]["tags"]
+    assert spared == [{"id": "minecraft:bypasses_armor", "expected": False}]  # a fall still hurts
+    held = json.loads(pack["advancement/pare.json"])
+    assert held["criteria"]["epee"]["trigger"] == "minecraft:using_item"
+    assert held["rewards"]["function"] == "minijeux:duel/pare"
+    # told again at each tick, and forgotten as soon as the sword is down
+    assert "advancement revoke @s only minijeux:pare" in _function("duel/pare")
+    assert "players set @s mj_pare 2" in _function("duel/pare")
+    assert "players remove @a[scores={mj_pare=1..}] mj_pare 1" in _function("duel/tick")
+
+
+def test_clicks_on_somebody_too_far_are_not_a_miss() -> None:
+    """After a click in the air, the game ignores the next half second: seen from further, they
+    are no longer « the air ». The blow itself still stops at three blocks."""
+    for _, sword in _swords():
+        far = re.search(
+            r'type:"minecraft:entity_interaction_range",id:"minijeux:loin",amount:(\d+),'
+            r'operation:"add_value",slot:"mainhand"',
+            sword,
+        )
+        assert far and 3 <= int(far[1]) <= 6
+        metal = sword.split("_")[0]
+        assert f'id:"minecraft:base_attack_damage",amount:{SWORDS[metal]},' in sword
+        assert "attack_range={max_reach:3f" in sword
+    for metal in ("iron", "diamond"):
+        kinds = {
+            m["type"]: m["amount"] for m in _crafted_sword(metal)["minecraft:attribute_modifiers"]
+        }
+        assert kinds["minecraft:attack_damage"] == SWORDS[metal]
+        assert kinds["minecraft:entity_interaction_range"] >= 3
+
+
+def test_a_bare_hand_adds_what_it_should() -> None:
+    """The arena puts it back to two, one too many: every weapon hit harder than written on it."""
+    for duel in (*HALLS, "gun_game"):
+        assert "attribute @s attack_damage base set 1\n" in _function(f"{duel}/rejoue"), duel
+
+
+def test_a_blow_while_falling_and_running_is_critical() -> None:
+    """Today only those who stopped running get one; before, a jump was enough."""
+    falls = json.loads(_data_pack()["predicate/plonge.json"])["predicate"]
+    assert falls["flags"] == {"is_on_ground": False, "is_sprinting": True}
+    assert falls["movement"]["fall_distance"]["min"] > 0
+    tick = _function("duel/tick")
+    assert "as @a[tag=mj_pv,tag=!mj_pv_critique,predicate=minijeux:plonge]" in tick
+    assert "as @a[tag=mj_pv_critique,predicate=!minijeux:plonge]" in tick
+    assert "attack_damage modifier add minijeux:critique 0.5 add_multiplied_total" in _function(
+        "duel/critique"
+    )
+    end = "attack_damage modifier remove minijeux:critique"
+    assert end in _function("duel/critique_fin")
+    for duel in (*HALLS, "gun_game"):
+        assert "function minijeux:duel/critique_fin" in _function(f"{duel}/oublie")
+
+
+def test_blows_sound_as_before() -> None:
+    """Only the cry of who is hit: the other sounds came with the pause between two blows."""
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        sounds = json.loads(archive.read("assets/minecraft/sounds.json"))
+    for name in ("strong", "weak", "nodamage", "knockback", "crit"):
+        assert sounds[f"entity.player.attack.{name}"] == {"replace": True, "sounds": []}
+    for path, text in _data_pack().items():  # nothing of ours may have lost its voice
+        assert not [name for name in sounds if f"playsound {name} " in text], path
 
 
 def test_a_sword_only_hits_the_one_in_front() -> None:
@@ -707,7 +844,9 @@ def test_the_bridge_of_hikabrain_is_a_single_straight_line() -> None:
     assert middle not in _tag("posable")  # a mark that always stays, as the obsidian of old
 
 
-@pytest.mark.parametrize("hall", HALLS)
+@pytest.mark.parametrize(
+    "hall", [hall for hall in HALLS if not hall.startswith(("peinture", "banniere"))]
+)
 def test_a_block_placed_where_nothing_may_stand_goes_at_once(hall: str) -> None:
     """On the next tick, not with the cleaning of each second, and its owner has it back."""
     told = json.loads(_data_pack()["advancement/pose.json"])
@@ -1076,10 +1215,11 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     for game in bundle.by_category():
         (slot,) = {look["slot"] for look in _looks()[game.id]}
         rows.setdefault(slot // 9, []).append(game.category)
-    assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
+    assert all(len(set(names)) == 1 for names in rows.values())  # two rows for many games
+    assert list(dict.fromkeys(names[0] for names in rows.values())) == list(bundle.categories)
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 17
+    assert len(set(every)) == len(bundle.games) == 25
 
 
 def test_the_compass_says_how_many_a_side() -> None:
@@ -1131,7 +1271,7 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
                 assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
                 continue
-            if game in ("hanako", "kamikakushi"):  # first the places left
+            if game in ("hanako", "kamikakushi", "telephone", "imposteur"):  # first the places left
                 number = [game.id for game in minigames_bundle().games].index(game) + 1
                 assert clicks["LEFT"] == f"trigger mj_carte set {number}"
             else:
@@ -1216,8 +1356,8 @@ def _characters() -> list[str]:
         if name.endswith(".mcfunction")
         for line in text.splitlines()
         if "summon mannequin" in line
-        # a victim, a winner: a player's own look; the games that frighten have their own tests
-        and not re.search("mj_mu_ent|mj_podium_|mj_hn_ent|mj_km_ent", line)
+        # a victim, a winner: a player's own look; a dummy; the games that frighten: other tests
+        and not re.search("mj_mu_ent|mj_im_ent|mj_podium_|mj_gg_paille|mj_hn_ent|mj_km_ent", line)
     }
     return sorted(lines)
 

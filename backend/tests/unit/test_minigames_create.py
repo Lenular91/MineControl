@@ -111,6 +111,14 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "hanako": 1,
         "kamikakushi": 1,
         "bateaux": 1,
+        "elytres": 1,
+        "block_party": 2,
+        "gun_game": 2,
+        "peinture": 2,
+        "banniere": 2,
+        "pictionary": 2,
+        "telephone": 3,
+        "imposteur": 4,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -119,11 +127,26 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
     listed = client.get("/api/v1/minigames").json()["games"]
     groups = [(name, [game["name"] for game in games]) for name, games in groupby(listed, _kind)]
     assert groups == [
-        ("PvP", ["BedWars", "Rush", "Shiro", "Hikabrain", "The Towers"]),
-        ("Élimination", ["TNT Run", "Spleef", "Dé à coudre"]),
-        ("Parcours", ["Jump", "Dropper", "Course de bateaux"]),
-        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi"]),
-        ("Création", ["Build Battle"]),
+        (
+            "PvP",
+            [
+                "BedWars",
+                "Rush",
+                "Shiro",
+                "Hikabrain",
+                "The Towers",
+                "Gun Game",
+                "Bataille de peinture",
+                "Vol de bannière",
+            ],
+        ),
+        ("Élimination", ["TNT Run", "Spleef", "Dé à coudre", "Block Party"]),
+        ("Parcours", ["Jump", "Dropper", "Course de bateaux", "Course en élytres"]),
+        (
+            "Mystère",
+            ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi", "L'imposteur"],
+        ),
+        ("Création", ["Build Battle", "Pictionary", "Téléphone dessiné"]),
     ]
 
 
@@ -318,9 +341,10 @@ def drawing(name: str) -> Iterator[tuple[list[int], str]]:
         for line in pack[part].splitlines():
             order, *words = line.split(" ")
             if order == "place":
-                assert words[:2] == ["template", f"minijeux:decor/{name}"]
+                piece = words[1].removeprefix("minijeux:")
+                assert re.fullmatch(rf"decor/{name}(/\d+)?", piece)
                 corner = [int(n.lstrip("~") or 0) for n in words[2:5]]
-                held = structure(f"decor/{name}")
+                held = structure(piece)
                 states = [
                     entry["Name"].removeprefix("minecraft:")
                     + (
@@ -355,6 +379,7 @@ def _players_pack() -> bytes:
         "de_a_coudre",
         "hanako",
         "kamikakushi",
+        "imposteur",
     ],
 )
 def test_nobody_flies_in_our_own_games(game: str) -> None:
@@ -385,6 +410,29 @@ def test_a_spectator_always_knows_the_way_out() -> None:
     assert 'menu:"mj_quitter"' in held
 
 
+def test_an_operator_who_watches_never_falls() -> None:
+    """The lobby gives operators the right to fly, and its plugin takes it back once they left:
+    in spectator mode they then fell out of the map."""
+    pack = _data_pack()
+    flying = json.loads(pack["predicate/vole.json"])
+    assert flying["predicate"] == {"flags": {"is_flying": True}}
+    lines = pack["function/tick.mcfunction"].splitlines()
+    (held,) = [line for line in lines if "unless predicate minijeux:vole " in line]
+    # also who waits to come back in a duel, so without any other condition
+    assert "as @a[distance=0..,gamemode=spectator,scores={mj_lieu=1..}] unless" in held
+    again = pack["function/spectre/vole.mcfunction"].splitlines()
+    assert again == ["gamemode adventure @s", "gamemode spectator @s"]
+
+
+def test_who_watches_is_not_counted_among_the_players() -> None:
+    second = _data_pack()["function/seconde.mcfunction"]
+    counts = re.findall(r"store result score #(\w+) mj_n if entity (@a\[tag=mj_\1.*)", second)
+    rooms = [*(g.id for g in minigames_bundle().games), *(r for r, _ in minigames_bundle().rooms)]
+    assert dict(counts) == {
+        arena: f"@a[tag=mj_{arena},scores={{mj_lieu={k}}}]" for k, arena in enumerate(rooms, 1)
+    }
+
+
 def test_a_spectator_stays_around_their_game() -> None:
     """The game itself takes them to the lobby with the player whose eyes they borrow, or from
     its own menu: they come back to the balcony, only the two keys lead out."""
@@ -398,7 +446,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 38)
+            str(number) for number in range(1, 51)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -406,9 +454,15 @@ def test_a_spectator_stays_around_their_game() -> None:
         "115",  # or the school
         "116",  # or the forest
         "108",  # or the wells
-        *(str(number) for number in range(133, 138)),  # those of the other maps too
+        *(str(number) for number in range(145, 150)),  # those of the other maps too
         "117",  # or the boats
-        *(str(number) for number in range(110, 129) if number not in (115, 116, 117)),  # or a duel
+        *("118", "150"),  # or who flies, on both maps
+        *("123", "124"),  # or who watches the painters
+        "125",  # or the palace
+        *(
+            str(number) for number in (*range(110, 115), *range(121, 123), *range(126, 141))
+        ),  # or a duel
+        "120",  # or the smiths
     ]
 
 
@@ -474,6 +528,10 @@ def test_the_data_pack_only_calls_what_it_holds() -> None:
         for name in re.findall(pattern, text)
     }
     assert len(called) > 100
+    for path, text in files.items():  # nor a macro without a variable: the whole file is refused
+        if path.endswith(".mcfunction"):
+            for line in text.splitlines():
+                assert line.startswith("$") == bool(re.search(r"\$\(\w+\)", line)), (path, line)
     assert called - held == set()
 
 
@@ -668,7 +726,8 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert re.search(r"set #carte mj_n \d+$", done[2])  # only then
+    drawn = next(k for k, line in enumerate(done) if re.search(r"set #carte mj_n \d+$", line))
+    assert drawn > max(k for k, line in enumerate(done) if ":oublie_" in line)  # only then
 
 
 def _pool(name: str) -> str:
@@ -999,16 +1058,15 @@ def test_nothing_of_an_older_lobby_stays() -> None:
 # Where the games of each family stand around the square: each has its side. A game added later must
 # stay with its family.
 QUARTERS = {
-    "PvP": {(-40, z) for z in (0, -11, 11, -22, 22)},
-    "Mystère": {(40, z) for z in (0, -11, 11, -22, 22)},
-    "Élimination": {(x, -45) for x in (-11, 0, -22)},
-    "Création": {(11, -45)},
-    "Parcours": {(x, 45) for x in (-11, 11, 0)},
+    "PvP": {(-40, z) for z in (0, -11, 11, -22, 22, -33, 33)} | {(-33, 45)},  # at the corner
+    "Mystère": {(40, z) for z in (0, -11, 11, -22, 22, -33)},
+    "Élimination": {(x, -45) for x in (-11, 0, -22, -33)},
+    "Création": {(x, -45) for x in (11, 22, 33)},
+    "Parcours": {(x, 45) for x in (-22, -11, 11, 0)},
 }
 # Places without a game yet: a small garden, ready for the next one.
-FREE = {(side, z) for side in (-40, 40) for z in (-33, 33)} | {
-    *((x, -45) for x in (-33, 22, 33)),
-    *((x, 45) for x in (-33, -22, 22, 33)),
+FREE = {(40, 33)} | {
+    *((x, 45) for x in (22, 33)),
 }
 # Those with a building of their own; the others have a gate, whose back is away from the square.
 HOUSES = {(-40, 22), (40, 0), (40, -11), (-11, 45), (11, 45)}
@@ -1065,7 +1123,7 @@ def test_the_compass_leads_to_each_quarter() -> None:
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    assert len(stands) == 17
+    assert len(stands) == 25
     assert set(GATES) <= set(stands)
     for (x, z), turned in GATES.items():
 
@@ -1156,7 +1214,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 17
+    assert len(named) == 25
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 
@@ -1215,6 +1273,7 @@ def test_the_other_arenas_get_their_evening_back() -> None:
 def test_nobody_sees_what_a_hidden_player_holds() -> None:
     """An invisible player still shows the item in their hand to the seekers."""
     models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
+    toile = ("pinceau_fin", "pinceau", "pinceau_large", "seau", "gomme", "annuler", "effacer")
     asleep = "nuit"  # worn by those who sleep in the hamlet: it only darkens their own screen
     # the wings of the founder: only put on in the lobby, and taken off in the tick that leaves it
     lobby = "ailes"
@@ -1226,6 +1285,25 @@ def test_nobody_sees_what_a_hidden_player_holds() -> None:
     puts_on = [path for path, text in _data_pack().items() if 'item_model="minijeux:ailes"' in text]
     assert puts_on == ["function/profil/ailes.mcfunction"]
     models.remove(lobby)
+    # the weapons of the Gun Game, where nobody hides
+    for weapon in ("arquebuse", "kunai", "eventail"):
+        held = [k for k, v in _data_pack().items() if f'item_model="minijeux:{weapon}"' in v]
+        assert held and all(path.startswith("function/gun_game/") for path in held)
+        models.remove(weapon)
+    # the brushes and the other tools of the games where one draws
+    for tool in (*toile, "mot", "fini", "coup_de_coeur"):
+        held = [k for k, v in _data_pack().items() if f'item_model="minijeux:{tool}"' in v]
+        drawn = ("function/toile/", "function/pictionary/", "function/telephone/")
+        assert held and all(path.startswith(drawn) for path in held)
+        models.remove(tool)
+    # the blade and the mask of the impostor: only drawn for the player who holds them
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        for secret in ("lame_ombre", "esprit"):
+            model = json.loads(archive.read(f"assets/minijeux/items/{secret}.json"))["model"]
+            shown = {view for case in model["cases"] for view in case["when"]}
+            assert shown == {"gui", "firstperson_righthand", "firstperson_lefthand"}
+            assert model["fallback"] == {"type": "minecraft:empty"}
+            models.remove(secret)
     assert models == {"lit", "masque", "clochette", asleep}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
         assert json.loads(archive.read(f"assets/minijeux/items/{asleep}.json"))["model"] == {
@@ -1387,6 +1465,29 @@ def test_the_chat_shows_the_titles(client: TestClient, setup: Setup, games: Modr
     path.unlink()
     assert _update(client, server_id).status_code == 200
     assert _chat_setting(folder) is True
+
+
+def test_blocks_placed_very_fast_are_all_accepted(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    """Beyond nine clicks in 0.3 s, Paper drops the next ones: the blocks are not there."""
+    server_id, folder = _older(client, setup)
+    path = folder / "config/paper-global.yml"
+    limit = "spam-limiter"
+    written = yaml.safe_load(path.read_text("utf-8"))
+    assert written[limit]["incoming-packet-threshold"] == "disabled"
+
+    path.write_text(  # as Paper writes it
+        "_version: 31\nspam-limiter:\n  incoming-packet-threshold: 300\n  tab-spam-limit: 500\n"
+        "timings:\n  enabled: true\n",
+        encoding="utf-8",
+    )
+    assert _update(client, server_id).status_code == 200
+    assert path.read_text("utf-8") == (
+        "_version: 31\nspam-limiter:\n  incoming-packet-threshold: disabled\n"
+        "  tab-spam-limit: 500\n"
+        "timings:\n  enabled: true\n"
+    )
 
 
 def test_the_update_follows_the_chosen_world(

@@ -668,6 +668,245 @@ GAMES = [
         ),
         best="mj_record_bateaux",
     ),
+    dict(
+        id="elytres",
+        family="course",
+        arena="Elytres",
+        name="Course en élytres",
+        color="aqua",
+        hexa="#a8d8ff",
+        game="course",  # the race of the Jump, with wings (voltige.py), through vallee.py and dragon.py
+        least=1,
+        minutes=10,
+        x=-5000,
+        half=236,
+        layers=[],
+        icon="elytra",
+        glass="light_blue_stained_glass",
+        floor="light_blue_concrete",
+        map="Vallée",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Deux tours en volant, d'anneau en anneau : le premier à passer la ligne gagne !",
+            "Saute dans le vide, puis appuie encore sur la touche de saut pour ouvrir tes ailes.",
+            "Un anneau doré te propulse là où tu regardes, un anneau bleu te fait remonter.",
+            "Posé, tombé à l'eau ou anneau manqué : tu repars au dernier anneau. S'accroupir aussi.",
+        ],
+        words=dict(
+            go="VOLE !",
+            hurry="vite, jusqu'à la ligne",
+            minute="Plus qu'une minute pour finir la course !",
+            stage="anneau",
+            done="arrivée !",
+            top=" arrivés",
+        ),
+        best="mj_record_elytres",
+        about="Un mont enneigé, une gorge, des cerisiers et un village sur l'eau, au soleil couchant.",
+        maps=[
+            dict(
+                map="Mer du dragon",
+                about="Un orage en mer : rochers volants, flotte fantôme, volcan et dragon géant.",
+                best="mj_record_elytres_2",
+                at=-6000,
+            ),
+        ],
+    ),
+    dict(
+        id="block_party",
+        family="last",
+        arena="BlockParty",
+        name="Block Party",
+        color="light_purple",
+        hexa="#ff8fe0",
+        game="party",  # our own rules (bal.py) on the dance floor of a festival (estrade.py); alone, a training
+        least=1,
+        players=2,
+        minutes=90,  # a safety only: the rounds get shorter and shorter
+        x=-4300,
+        half=48,
+        layers=[],
+        icon="jukebox",
+        glass="magenta_stained_glass",
+        floor="magenta_concrete",
+        map="Festival",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Danse tant que la musique joue. Quand elle s'arrête, cours sur la couleur affichée !",
+            "Le reste du sol disparaît : si tu tombes, tu es éliminé. Le dernier debout gagne.",
+            "Chaque manche va plus vite. À partir de la cinquième, méfie-toi des pièges.",
+            "Seul, tu t'entraînes en attendant un ami.",
+        ],
+    ),
+    dict(
+        id="gun_game",
+        family="duel",
+        arena="GunGame",
+        name="Gun Game",
+        color="gold",
+        hexa="#ffb03b",
+        game="gun",  # our own rules (armes.py, duels.py) in the quarter of the smiths (forges.py); no teams
+        least=1,
+        players=2,  # alone, a training
+        minutes=90,  # a safety only: a training, then a game of ten minutes
+        x=-7000,
+        half=62,
+        layers=[],
+        icon="crossbow",
+        glass="gray_stained_glass",
+        floor="orange_concrete",
+        map="Quartier des forges",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Chacun pour soi, dix armes. Chaque adversaire éliminé te donne l'arme suivante !",
+            "Battu au corps à corps, tu perds une arme.",
+            "La dernière est un simple éventail : la première victoire avec lui gagne la partie.",
+            "Seul, tu t'entraînes sur des mannequins, contre la montre.",
+        ],
+    ),
+    dict(
+        id="peinture",
+        family="duel",
+        arena="Peinture",
+        name="Bataille de peinture",
+        color="light_purple",
+        hexa="#ff9ad5",
+        game="peinture",  # our own rules (peinture.py, duels.py) on the desk of a giant (encre.py)
+        least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
+        minutes=90,  # a safety only: a training, then a game of three minutes
+        x=-7400,
+        half=70,
+        layers=[],
+        icon="pink_dye",
+        glass="white_stained_glass",
+        floor="pink_concrete",
+        map="L'Écritoire",
+        shovel=False,
+        rock=[("calcite", 1.0)],
+        rules=[
+            "Deux équipes et trois minutes : peins la feuille géante à ta couleur, l'autre fait pareil !",
+            "Sur ta couleur, tu cours vite et ton pinceau se remplit. Sur l'autre, tu traînes.",
+            "Tes tirs blessent aussi, et le seau fait une grande tache. Le plus de papier peint gagne.",
+            "Du 1v1 au 4v4.",
+        ],
+    ),
+    dict(
+        id="banniere",
+        family="duel",
+        arena="Banniere",
+        name="Vol de bannière",
+        color="red",
+        hexa="#ff8a5c",
+        game="banniere",  # our own rules (etendard.py, duels.py) in a valley of two seasons (saisons.py)
+        least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
+        minutes=90,  # a safety only: a training, then a game of twelve minutes
+        x=-7800,
+        half=70,
+        layers=[],
+        icon="white_banner",
+        glass="orange_stained_glass",
+        floor="orange_concrete",
+        map="Les deux saisons",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Deux forts, deux bannières : vole celle des autres et rapporte-la sur ta terrasse !",
+            "Pour marquer, la tienne doit être chez toi. Touche-la au sol pour la renvoyer au fort.",
+            "Le voleur brille à travers les murs. Trois bannières rapportées et c'est gagné.",
+            "Du 1v1 au 4v4.",
+        ],
+    ),
+    dict(
+        id="pictionary",
+        family="craft",
+        arena="Pictionary",
+        name="Pictionary",
+        color="yellow",
+        hexa="#8fe3b0",
+        game="pictionary",  # our own rules (pictionary.py) in a paper theatre (peintres.py); alone, a free canvas
+        least=1,
+        players=2,
+        minutes=90,  # a safety only: every player draws once to three times
+        x=-8200,
+        half=62,
+        layers=[],
+        icon="painting",
+        glass="lime_stained_glass",
+        floor="lime_concrete",
+        map="Kamishibai",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Chacun son tour, dessine un mot sur la toile géante : les autres le devinent !",
+            "Pour répondre, tape /d ta réponse. Plus tu trouves vite, plus tu gagnes de points.",
+            "Celui qui dessine choisit son mot : plus il est difficile, plus il rapporte.",
+            "Garde le clic droit pour peindre, vise les pots pour changer de couleur.",
+        ],
+    ),
+    dict(
+        id="telephone",
+        family="craft",
+        arena="Telephone",
+        name="Téléphone dessiné",
+        color="yellow",
+        hexa="#ffb38a",
+        game="telephone",  # our own rules (telephone.py) in the house of the painters (peintres.py)
+        least=1,
+        players=3,  # fewer: free canvases
+        most=8,
+        minutes=90,  # a safety only
+        x=-8600,
+        half=76,
+        layers=[],
+        icon="writable_book",
+        glass="orange_stained_glass",
+        floor="orange_concrete",
+        map="Maison des peintres",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Écris une phrase. Le joueur suivant la dessine, le suivant décrit le dessin, et ainsi de suite !",
+            "Personne ne voit plus loin que l'étape d'avant : les phrases finissent rarement comme prévu.",
+            "À la fin, le théâtre raconte chaque histoire. Donne tes coups de cœur aux meilleures.",
+            "De 3 à 8 joueurs. Moins nombreux, chacun dessine librement.",
+        ],
+    ),
+    dict(
+        id="imposteur",
+        family="secret",
+        arena="Imposteur",
+        name="L'imposteur",
+        color="red",
+        hexa="#ff7a7a",
+        game="imposteur",  # our own rules (imposteur.py) in a palace (palais.py); below four players, a visit
+        least=1,
+        players=4,
+        most=12,  # a seat, a colour
+        minutes=90,  # a safety only
+        x=-9000,
+        half=70,
+        layers=[],
+        icon="ender_eye",
+        glass="red_stained_glass",
+        floor="red_concrete",
+        map="Palais",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Chacun a des tâches dans le palais. L'un de vous fait semblant, et élimine les autres.",
+            "Clique sur un corps pour réunir tout le monde : on discute, puis on vote.",
+            "Les innocents gagnent en finissant leurs tâches ou en chassant l'imposteur.",
+            "L'imposteur sabote et passe derrière les paravents dorés. À moins de 4, visite libre.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies
@@ -683,5 +922,5 @@ ROOMS += [
     for k, more in enumerate(g.get("maps", ()), 2)
 ]
 for k, room in enumerate(ROOMS):
-    room["x"] = 3100 + 400 * k
+    room["x"] = room.get("at", 3100 + 400 * k)
 ALL = GAMES + ROOMS  # in the order of the numbers the console prints

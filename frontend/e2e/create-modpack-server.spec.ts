@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // Modrinth, the packs and the creation are mocked: tests never download anything.
 const GIB = 2 ** 30;
 const SERVER_ID = "c".repeat(32);

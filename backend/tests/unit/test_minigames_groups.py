@@ -14,9 +14,9 @@ from minecontrol.services.minigames import minigames_bundle
 BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]
 ARENAS = [*GAMES, *(room for room, _ in BUNDLE.rooms)]
-DUELS = ("hikabrain", "bedwars", "rush", "tours", "towers")
-LIMITED = ("hanako", "kamikakushi")  # fewer places than the server
-MAPPED = ("jump", "hide_seek", "dropper")
+DUELS = ("hikabrain", "bedwars", "rush", "tours", "towers", "peinture", "banniere")
+LIMITED = ("hanako", "kamikakushi", "telephone", "imposteur")  # fewer places than the server
+MAPPED = ("jump", "hide_seek", "dropper", "elytres")
 GAME_OF = {**{game: game for game in GAMES}, **dict(BUNDLE.rooms)}
 
 

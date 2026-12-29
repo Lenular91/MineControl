@@ -5,6 +5,7 @@ import numpy as np
 from art import NIGHT, RIM, Art, branch, canopy, mix, petals
 from duels import bedwars, castles, hikabrain, rush, towers
 from lettering import Lettering
+from newcomers import banniere, gun_game, imposteur, peinture, pictionary, telephone
 from scene import POSES, H, W, clouds, night, player
 from texts import GAMES
 
@@ -557,6 +558,123 @@ def de_a_coudre() -> Art:
     return art
 
 
+def elytres() -> Art:
+    art = Art(W, H)
+    night(art, ["2a1f5c", "5a3a86", "a8558f", "ee7f7d", "ffb27a", "ffe0a0"], (150, 34, 15), 41)
+    peak = 42 + 0.92 * np.abs(art.x - 46) + (art.noise(5, 3) - 0.5) * 6 - 26  # the great white mountain
+    art.paint((art.y >= peak) & (art.y <= 70), "6a4a86")
+    art.paint((art.y >= peak) & (art.y <= 70) & (art.x > 46 + (art.noise(6, 5) - 0.5) * 10), "523a72")
+    art.paint((art.y >= peak) & (art.y < 34 + (art.noise(4, 9) - 0.5) * 12), "f6f2ff")
+    art.paint((art.y >= peak) & (art.y < 34 + (art.noise(4, 9) - 0.5) * 12) & (art.x > 48), "cfc2e8")
+    for x, half, tall in ((110, 40, 14), (176, 48, 22), (8, 30, 12)):  # nearer hills
+        t = np.clip(1 - ((art.x - x) / half) ** 2, 0, 1)
+        art.paint((art.y >= 66 - tall * np.sqrt(t)) & (t > 0) & (art.y <= 72), "4a3568")
+    lake = art.y >= 68
+    art.ramp((art.y - 68) / 24 + (art.noise(6, 4) - 0.5) * 0.3, ["f09a86", "b9688f", "74488a", "46306e"], lake)
+    art.paint(lake & (np.abs(art.x - 150) < 3 + (art.y - 68) * 0.5) & (art.noise(3, 12) > 0.5), "ffdf9a")
+    x, y = 172, 80  # a torii in the water
+    for side in (-1, 1):
+        art.rect(x + side * 9 - 1, y - 20, x + side * 9 + 1, y, "c83532")
+    art.rect(x - 12, y - 16, x + 12, y - 15, "c83532")
+    art.rect(x - 14, y - 21, x + 14, y - 19, "c83532")
+    art.rect(x - 15, y - 23, x + 15, y - 22, "1d1038")
+    branch(art, [(18, 91), (16, 78), (21, 66)], 2.4, 1.0)
+    canopy(art, 20, 62, 24, 11, 90, 19, toward=(0.5, -0.6), size=(3.4, 6.2))
+    ring = np.hypot((art.x - 137) / 0.62, art.y - 42)  # the golden ring, seen from the side
+    art.light(137, 42, [(38, 0.08), (28, 0.10)], "ffd65c")
+    art.paint(np.abs(ring - 26) <= 2.6, "f0a92e")
+    art.paint(np.abs(ring - 25) <= 1.0, "fff0b0")
+    small = np.hypot((art.x - 188) / 0.62, art.y - 24)  # the next one, blue
+    art.paint(np.abs(small - 9) <= 1.2, "8fd8ff")
+
+    def flyer(x: int, y: int, wing: str, shade: str, coat: str, hair: str) -> None:
+        for k in range(20):  # two open wings, swept back
+            deep = 13 - round(k * 0.55)
+            art.rect(x - 4 - k, y - 4 - k // 2, x - 4 - k, y - 4 - k // 2 + deep, wing if k % 4 else shade)
+            deep = 9 - round(k * 0.4)
+            art.rect(x + 2 - k // 3, y - 6 - k, x + 2 - k // 3 + deep, y - 6 - k, shade if k % 4 else wing)
+        art.rect(x - 15, y + 1, x - 5, y + 4, "2b2347")  # legs, body, arm, head
+        art.rect(x - 6, y - 2, x + 6, y + 4, coat)
+        art.rect(x + 6, y + 1, x + 13, y + 3, coat)
+        art.rect(x + 7, y - 8, x + 15, y, "f2c6a4")
+        art.rect(x + 6, y - 9, x + 14, y - 6, hair)
+        art.rect(x + 6, y - 8, x + 8, y - 2, hair)
+        art.dot(x + 13, y - 4, "2b2347")
+
+    flyer(98, 48, "ffb7d5", "e07fae", "4f8fe0", "3a2114")
+    flyer(56, 24, "a8d8ff", "76aee0", "d8527f", "1d1038")
+    for a, b, long in ((62, 52, 14), (58, 58, 18), (24, 26, 12)):  # the wind
+        art.rect(a - long, b, a, b, "fff0e0")
+    petals(art, 26, 5, 84)
+    return art
+
+
+def block_party() -> Art:
+    art = Art(W, H)
+    night(art, ["120f38", "2a1650", "57236e", "9a3f86", "e0678c", "ffb08e"], (160, 15, 9), 31)
+    middle, back, front = 102, 47, 92
+    colors = ["e8455c", "f7c948", "4aa3f0", "7ed957", "ff8fc8", "f28a30", "8a58d6", "f4f1ec"]
+    deep = np.clip((art.y - back) / (front - back), 0.001, 1)  # a floor that comes towards us
+    across = (art.x - middle) / (58 + 74 * deep)
+    row, column = np.floor(deep**0.62 * 4.999).astype(int), np.floor((across + 1) * 3.5).astype(int)
+    floor = (art.y >= back) & (np.abs(across) < 1)
+    kind = (column * 3 + row * 5 + column * row) % 8
+    art.paint(art.y >= back, "1a1036")
+    for k, color in enumerate(colors):
+        gone = floor & (kind == k)
+        if color == "f7c948":
+            art.paint(gone, color)
+            continue
+        art.paint(gone & (row < 2), color)  # behind, the floor is still there
+        art.tint(gone & (row < 2), "1a1036", 0.25)
+        art.paint(gone & (row >= 2) & (art.noise(5, 40 + k) > 0.66), color)  # in front, it falls apart
+    edge = (np.abs(art.y - back) <= 1) & (np.abs(art.x - middle) <= 60)
+    art.paint(edge, "ffd98a")
+    for side in (-1, 1):  # the drum towers
+        x = middle + side * 84
+        art.rect(x - 12, 26, x - 10, back + 4, "8d2032")
+        art.rect(x + 10, 26, x + 12, back + 4, "8d2032")
+        art.rect(x - 13, 33, x + 13, 41, "f4f1ec")
+        for k in range(-13, 13, 6):
+            art.rect(x + k, 33, x + k + 2, 41, "c83532")
+        for k in range(7):
+            art.rect(x - 18 + 2 * k, 26 - k, x + 18 - 2 * k, 26 - k, "2a2748")
+    for a, b in ((-72, 0), (0, 72)):  # garlands of lanterns up to the great one
+        for k in range(1, 8):
+            t = k / 8
+            x = middle + a + (b - a) * t
+            y = 11 + 13 * abs(x - middle) / 72 + 7 * np.sin(np.pi * t)
+            art.light(x, y, [(6, 0.12), (3, 0.3)], "ffb45a")
+            art.rect(x - 1, y - 1, x + 1, y + 2, "ffd98a" if k % 2 else "ff9ecf")
+    art.light(middle, 13, [(30, 0.10), (20, 0.16)], "ffb45a")
+    lantern = ((art.x - middle) / 12) ** 2 + ((art.y - 13) / 11) ** 2 <= 1
+    art.paint(lantern, "ffb866")
+    art.paint(lantern & (art.y % 4 == 0), "d8703c")
+    art.rect(middle - 6, 1, middle + 6, 3, "1d1038")
+    art.rect(middle - 6, 23, middle + 6, 25, "1d1038")
+
+    def dancer(x: int, y: int, coat: str, hair: str, up: bool) -> None:
+        art.rect(x - 3, y - 6, x - 1, y, "2b2347")
+        art.rect(x + 1, y - 6, x + 3, y, "2b2347")
+        art.rect(x - 4, y - 15, x + 4, y - 7, coat)
+        for side in (-1, 1):
+            low = y - 20 if up else y - 14
+            art.rect(x + side * 6 - 1, low, x + side * 6 + 1, low + 7, coat)
+        art.rect(x - 4, y - 24, x + 4, y - 16, "f2c6a4")
+        art.rect(x - 4, y - 24, x + 4, y - 21, hair)
+        art.dot(x - 2, y - 19, "2b2347")
+        art.dot(x + 2, y - 19, "2b2347")
+
+    dancer(75, 57, "4aa3f0", "3a2418", True)
+    dancer(133, 60, "ff8fc8", "1d1038", False)
+    # one stands on the last yellow square, the other falls
+    art.rect(87, 82, 121, 86, "f7c948")
+    art.rect(87, 87, 121, 90, "b98a22")
+    dancer(104, 82, "e8455c", "6b3a1e", True)
+    dancer(165, 90, "7ed957", "c98a3a", True)
+    return art
+
+
 def hanako() -> Art:
     """The corridor of the old school: a lamp, and what stands at the end of its light."""
     art = Art(W, H)
@@ -674,18 +792,26 @@ ARENAS = {
     "the-towers": towers,
     "shiro": castles,
     "hikabrain": hikabrain,
+    "gun-game": gun_game,
+    "peinture": peinture,
+    "banniere": banniere,
     "tnt-run": tnt_run,
     "spleef": spleef,
     "de-a-coudre": de_a_coudre,
+    "block-party": block_party,
     "jump": jump,
     "bateaux": bateaux,
     "dropper": dropper,
+    "elytres": elytres,
     "hide-and-seek": hide_and_seek,
     "murder": murder,
     "loup-garou": loup_garou,
+    "imposteur": imposteur,
     "hanako": hanako,
     "kamikakushi": kamikakushi,
     "build-battle": build_battle,
+    "pictionary": pictionary,
+    "telephone": telephone,
 }
 
 

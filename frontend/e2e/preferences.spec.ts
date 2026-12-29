@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 const key = "minecontrol.appearance.v2";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" });
 

@@ -9,7 +9,8 @@ from test_minigames_create import _data_pack, _settings
 
 from minecontrol.services import minigames
 
-LIMITED = {"hanako": 8, "kamikakushi": 8}
+LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8, "imposteur": 12}
+FROM = {"telephone": 3, "imposteur": 4}  # below, one only tries the game
 
 
 def _function(name: str) -> str:
@@ -90,7 +91,7 @@ def test_who_only_watched_comes_first_the_next_time(game: str) -> None:
 def test_players_read_how_many_can_play(game: str, most: int) -> None:
     for name in ("mj_jeux", f"mj_{game}"):
         lore = str(_settings(f"zMenu/inventories/{name}.yml"))
-        assert f"<white>1 à {most}" in lore
+        assert f"<white>{FROM.get(game, 1)} à {most}" in lore
 
 
 @pytest.mark.parametrize("game", LIMITED)

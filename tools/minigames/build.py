@@ -13,6 +13,7 @@ import sys
 import tempfile
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,7 +47,10 @@ def base(plugin, member, path=None):
     return text
 
 
+import armes
+import armurerie
 import atelier
+import bal
 import avis
 import banniere
 import bateaux
@@ -67,20 +71,30 @@ import fondateur
 import groupes
 import hikabrain
 import metal
+import imposteur
 import monstres
+import etendard
+import peinture
+import ombres
 import personnages
+import pictionary
 import places
 import profil
 import quartiers
+import rejouer
 import rush
 import salles
 import sculpture
 import sons
 import structures
+import telephone
 import titres
+import toile
 import tours
 import towers
+import trousse
 import visages
+import voltige
 from hide import SOUNDS
 from hide import mark as hide_mark
 from hide import own as hide_own
@@ -112,7 +126,14 @@ BUILD = [g for g in GAMES if g["game"] == "build"]
 DAC = [g for g in GAMES if g["game"] == "dac"]
 HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
+PARTY = [g for g in GAMES if g["game"] == "party"]
+PICTO = [g for g in GAMES if g["game"] == "pictionary"]
+PHONE = [g for g in GAMES if g["game"] == "telephone"]
+PALACE = [g for g in GAMES if g["game"] == "imposteur"]
+PAINT = PICTO + PHONE  # they draw (toile.py)
 BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
+AIR = [g for g in RACES if "rings" in g]  # races with wings, ring after ring (voltige.py)
+LED = {g["id"]: bateaux for g in BOATS} | {g["id"]: voltige for g in AIR}  # the module that leads those races
 WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
 DUEL = {
     "hikabrain": hikabrain,
@@ -120,6 +141,8 @@ DUEL = {
     "rush": rush,
     "tours": tours,
     "towers": towers,
+    "peinture": peinture,
+    "banniere": etendard,
 }  # teams that fight: their rules (duels.py), by game
 SKY = {
     "hikabrain": "passerelle",
@@ -127,19 +150,24 @@ SKY = {
     "rush": "rivages",
     "tours": "donjons",
     "towers": "pagodes",
+    "peinture": "encre",
+    "banniere": "momiji",
 }  # the biome over their map (ciel.py)
 DUELS = [g for g in ALL if g["game"] in DUEL]  # each of their rooms
+GUN = [g for g in GAMES if g["game"] == "gun"]  # everybody for themselves, with the fights of the duels
+FIGHTS = DUELS + GUN
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
 HALLS = lambda g: [o for o in ALL if BASE_OF(o) == g["id"]]
+VAST = [g for g in ALL if g["half"] > 200]  # too large to stay loaded for nobody
 MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
 DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + DUELS
+    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + PALACE + FIGHTS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
-    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + DUELS
+    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + PAINT + PALACE + FIGHTS
 )  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
@@ -148,12 +176,13 @@ DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
+GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 27  # raise it when the drawn map changes
+MAP = 28  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 40  # raise it with every change: MineControl then offers to update older servers
+REVISION = 41  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -201,7 +230,7 @@ def arena(g):
         },
         "modules": ["scoreboards"],
         # in a duel one dies for good and comes back: the game counts, not the arena
-        "lives": {"enabled": True, "amount": 100000} if g in DUELS else {"enabled": False},
+        "lives": {"enabled": True, "amount": 100000} if g in FIGHTS else {"enabled": False},
         "victory-conditions": {
             "teams-alive": {"amount": 0 if own else 1},
             "time-limit": {"time-limit": f"{g.get('minutes', 5)}m"},
@@ -234,7 +263,7 @@ def arena(g):
                 console(f"execute as %player% at @s run function {NS}:{g['id']}/mort"),
                 "respawn",
             ]
-            if g in DUELS
+            if g in FIGHTS
             else [
                 *rank("fin"),
                 "clear-inventory",
@@ -259,13 +288,17 @@ def arena(g):
         ],
         "initial-phase": "waiting",
         "phases": {
-            "waiting": {"allow-join": True, "next-phase": "countdown", "events": {"on-start": [phase(0)]}},
+            "waiting": {
+                "allow-join": True,
+                "next-phase": "countdown",
+                "events": {"on-start": [phase(0)]},
+            },
             "countdown": {
                 "allow-join": True,
                 "allow-spectate": True,
                 "revert-phase": True,
                 "next-phase": "ingame",
-                "countdown-time": "20s",
+                "countdown-time": f"{GATHER(g)}s",
                 "events": {
                     "on-start": [*([] if own else ["paste-layers"]), phase(1)],
                     "on-complete": [
@@ -293,6 +326,13 @@ def arena(g):
                         "damage-players{option=always}",  # the teams of the game itself decide
                     ]
                     if g in DUELS
+                    else [
+                        "damage-players{option=always}",
+                        "damage-entities{option=always}",  # the straw dummies of the training
+                    ]
+                    if g in GUN
+                    else ["damage-entities{option=always}"]  # a left click on what one uses
+                    if g in PALACE
                     else []
                 ),
                 "events": {
@@ -310,7 +350,7 @@ def arena(g):
                 "allow-join": False,
                 "allow-spectate": False,
                 "next-phase": "waiting",
-                "duration": "5s",
+                "duration": "1s" if own else "5s",  # ours show who won before; zero is refused
                 "events": {
                     "on-start": [phase(3)],
                     "on-complete": ["leave"],
@@ -590,6 +630,17 @@ W(
         }
     ),
 )
+W(
+    pack / f"data/{NS}/predicate/vole.json",
+    J(
+        {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {"flags": {"is_flying": True}},
+        }
+    ),
+)
+W(fn / "spectre/vole.mcfunction", "gamemode adventure @s\ngamemode spectator @s\n")
 pressed = [{"keybind": f"key.{k}", "color": "#ff9ecf", "bold": True} for k in KEYS]
 W(
     fn / "spectre/aide.mcfunction",
@@ -656,35 +707,67 @@ def relative(lines, x):
     out = []
     for line in lines:
         words = line.split(" ")
-        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4), "place": (3,)}[words[0]]:
+        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4), "place": (3,), "execute": (3,)}[
+            words[0]
+        ]:
             words[k] = f"~{int(words[k]) - x or ''}"
         out.append(" ".join(words))
     return out
 
 
-def emit(name, L, dim, at=()):
-    """at: the middle of each arena drawn that way, when the commands are relative."""
+def emit(name, L, dim, at=(), size=4000):
+    """at: the middle of each arena drawn that way, when the commands are relative. size: how many commands in one
+    tick; each of them is heavy on a vast map, and players would time out while the game stands still."""
     stats[name] = len(L)
-    if at:
-        names = [f"pose/{name}_{i // 4000}" for i in range(0, len(L), 4000)]
-        for i, n in enumerate(names):
-            W(fn / f"{n}.mcfunction", "\n".join(L[4000 * i : 4000 * (i + 1)]) + "\n")
-        parts.extend((n, f"{dim} positioned {x} 0 0") for x in at for n in names)
-        return
-    for i in range(0, len(L), 4000):
-        n = f"pose/{name}_{i // 4000}"
-        W(fn / f"{n}.mcfunction", "\n".join(L[i : i + 4000]) + "\n")
-        parts.append((n, dim))
+    slices = [[]]
+    for line in L:
+        if len(slices[-1]) >= size or slices[-1] and line.startswith("place "):  # one piece in a tick
+            slices.append([])
+        slices[-1].append(line)
+    names = [f"pose/{name}_{i}" for i in range(len(slices))]
+    for n, part in zip(names, slices):
+        W(fn / f"{n}.mcfunction", "\n".join(part) + "\n")
+    parts.extend((n, f"{dim} positioned {x} 0 0") for x in at for n in names)
+    if not at:
+        parts.extend((n, dim) for n in names)
 
 
-def drawing(name, lines):
-    """The commands of a drawing: nearly all of it goes in a structure, read once (structures.py)."""
-    before, blocks, after = structures.split(lines)
-    (x, y, z), data = structures.structure(blocks)
-    file = pack / f"data/{NS}/structure/decor/{name}.nbt"
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes(data)
-    return [*before, f"place template {NS}:decor/{name} {x} {y} {z}", *after]
+def drawing(name, made):
+    """The commands of a drawing: nearly all of it goes in structures, read once (structures.py)."""
+    before, pieces, after = made
+    laid = []
+    for k, ((x, y, z), data, ((a, b, c), block)) in enumerate(pieces):
+        piece = f"decor/{name}" + (f"/{k}" if len(pieces) > 1 else "")
+        file = pack / f"data/{NS}/structure/{piece}.nbt"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
+        laid += [
+            f"place template {NS}:{piece} {x} {y} {z}",
+            # a server short of memory leaves a piece out, and says so in its log only
+            f"execute unless block {a} {b} {c} minecraft:{block} run scoreboard players set #rate mj_n 1",
+        ]
+        PIECES.setdefault(name, []).append(piece)
+    return [*before, *laid, *after]
+
+
+PIECES = {}  # the structures of each drawing
+
+
+def forget(name):
+    """The game keeps a structure it has read until it stops: 52 bytes for each block, 360 MB for all the maps."""
+    emit(
+        f"oublie_{name}",
+        [f'function {NS}:oublie {{n:"{piece}"}}' for piece in PIECES[name]],
+        "minecraft:overworld",
+    )
+
+
+# A structure block that marks a corner drops the structure of its name when a signal reaches it
+W(
+    fn / "oublie.mcfunction",
+    f'$setblock 0 -63 0 structure_block[mode=corner]{{mode:"CORNER",name:"{NS}:$(n)"}}\n'
+    "setblock 0 -62 0 redstone_block\nsetblock 0 -62 0 air\nsetblock 0 -63 0 air\n",
+)
 
 
 # The lobby is drawn over the old one, which must go: trees, paths and islets may have moved
@@ -711,35 +794,53 @@ emit(
     ],
     "minecraft:overworld",
 )
-emit("hub", drawing("hub", commands(HUB, "stone")), "minecraft:overworld")
+HELD = atelier.spread(
+    structures.drawn, [commands(HUB, "stone")] + [LINES[g["id"]] + g.get("copy", []) for g in DRAWN]
+)
+emit("hub", drawing("hub", HELD[0]), "minecraft:overworld")
+forget("hub")
+SIZE = lambda g: 120 if g in VAST else 4000
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
 for g in DUELS:
     first = next(o for o in GAMES if o["id"] == BASE_OF(g))
     assert moved(ARENAS[g["id"]], g["x"]) == moved(ARENAS[first["id"]], first["x"]), g["id"]
-for g in OWN:  # a drawing that changed: the old one must go, from the top so that no water is left falling
-    if g not in DRAWN:
-        continue
+
+
+def wipe(g):
+    """A drawing that changed: the old one must go, from the top so that no water is left falling."""
     cx, w = g["x"], g["half"]
-    top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
+    top = min(319, max(y for _, y, _ in ARENAS[g["id"]]) + 12)  # not over the top of the world
+    deep = 64  # few commands: the game keeps every line in memory
     erase = [
-        f"fill {x} {y - 3} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
-        for y in range(top, 45, -4)
+        f"fill {x} {y + 1 - deep} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
+        for y in range(top, 45, -deep)
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
     ]
+    if (
+        g in VAST
+    ):  # nothing to take away the first time: a game that looks at 70 million blocks for nothing stands still
+        erase = [f"execute if score #{g['id']}_dessin mj_n matches 1 run {line}" for line in erase]
     at = ROOMS_AT(g)
-    emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at)
-for g in DRAWN:
-    lines = drawing(g["id"], LINES[g["id"]] + g.get("copy", []))
+    emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at, SIZE(g) // 4)
+
+
+def lay(g):
+    lines = drawing(g["id"], HELD[1 + DRAWN.index(g)])
     at = ROOMS_AT(g)
-    emit(g["id"], relative(lines, g["x"]) if at else lines, DIM, at)
-for g in DRAWN:  # the sky of a map, from below the clouds to well above who watches
+    emit(g["id"], relative(lines, g["x"]) if at else lines, DIM, at, SIZE(g))
+    forget(g["id"])
+
+
+def paint_sky(g):
+    """From below the clouds to well above who watches."""
     if not OVER[g["id"]]:
-        continue
+        return
     cx, w = g["x"], AREA(g)
+    high = 319 if g in VAST else 255
     sky = [
-        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} 255 {min(z + 63, w)} {NS}:{OVER[g['id']]}"
+        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} {high} {min(z + 63, w)} {NS}:{OVER[g['id']]}"
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
     ] + [
@@ -750,6 +851,30 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
     ]
     at = ROOMS_AT(g)
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
+
+
+def squares(g):
+    """The areas of a vast map: 256 chunks at most for one command."""
+    w = g["half"] + 8
+    return [
+        f"{x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}"
+        for x in range(g["x"] - w, g["x"] + w + 1, 240)
+        for z in range(-w, w + 1, 240)
+    ]
+
+
+for g in OWN:
+    if g in DRAWN and g not in VAST:
+        wipe(g)
+for work in (lay, paint_sky):
+    for g in DRAWN:
+        if g not in VAST:
+            work(g)
+for g in VAST:  # one after the other, and loaded for that time only: together they would fill the memory
+    emit(f"ouvre_{g['id']}", [f"forceload add {area}" for area in squares(g)], DIM, size=1)
+    for work in (wipe, lay, paint_sky):
+        work(g)
+    emit(f"ferme_{g['id']}", [f"forceload remove {area}" for area in squares(g)], DIM, size=1)
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
     efface.gone("@e[tag=mj_deco]"),
@@ -1043,6 +1168,7 @@ load = (
         f"execute in {DIM} run forceload add {g['x'] - w} {-w} {g['x'] + w} {w}"
         for g in ALL
         for w in (max(40, g["half"]),)
+        if g not in VAST
     ]
 )
 load += [
@@ -1050,18 +1176,25 @@ load += [
     f"execute in {DIM} run time set 13000",  # each dimension has its own clock
     "weather clear",
     "setworldspawn 0 101 9 180 0",
+    "scoreboard players set #etape mj_n 0",
+    "scoreboard players set #rate mj_n 0",
     f"schedule function {NS}:pose 100t",
 ]
 W(fn / "construire.mcfunction", "\n".join(load) + "\n")
 # One slice every few ticks: the game stops a chain at 65536 commands
 for i, (n, d) in enumerate(parts):
-    W(
-        fn / f"etape/{i}.mcfunction",
-        f"execute in {d} run function {NS}:{n}\nschedule function {NS}:"
-        + (f"etape/{i + 1}" if i + 1 < len(parts) else "fini")
-        + " 3t\n",
-    )
-W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
+    W(fn / f"etape/{i}.mcfunction", f"execute in {d} run function {NS}:{n}\n")
+# The next slice is a number, and always the same planned function: a server stopped in the middle of a drawing
+# starts it again, and two drawings at once would let the first one unload what the second still has to lay
+W(
+    fn / "pose.mcfunction",
+    f"execute store result storage {NS}:pose a.n int 1 run scoreboard players get #etape mj_n\n"
+    "scoreboard players add #etape mj_n 1\n"
+    f"execute if score #etape mj_n matches ..{len(parts)} run schedule function {NS}:pose 3t\n"
+    f"execute if score #etape mj_n matches {len(parts) + 1}.. run return run function {NS}:fini\n"
+    f"function {NS}:etape/suite with storage {NS}:pose a\n",
+)
+W(fn / "etape/suite.mcfunction", f"$function {NS}:etape/$(n)\n")
 for name, best in (("records", "mj_record"), ("puits", "mj_record_puits")):
     W(
         fn / f"oublie_{name}.mcfunction",  # another course: the old times mean nothing
@@ -1077,7 +1210,16 @@ W(
     fn / "fini.mcfunction",
     f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
     f"execute unless score #carte mj_n matches {WELLS_MAP}.. run function {NS}:oublie_puits\n"
-    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    + "".join(  # only the terrace of the start stays loaded, with the board of the record
+        f"execute in {DIM} run forceload add {g['x'] - 56} -104 {g['x'] + 40} -32\n"
+        f"scoreboard players set #{g['id']}_dessin mj_n 1\n"
+        for g in VAST
+    )
+    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\n"
+    f"execute if score #rate mj_n matches 1 run schedule clear {NS}:construire\n"  # not now: at the next start
+    "execute if score #rate mj_n matches 1 run return run"
+    " say MINIJEUX: il manque un morceau de carte, tout sera redessiné au prochain démarrage\n"
+    "say MINIJEUX: carte construite\n",
 )
 # Our own model: a red bed nobody else sees in the hand, which would give an invisible player away
 BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
@@ -1201,6 +1343,8 @@ tick += [
 tick += [
     "# Spectators stay around their arena: the game itself can take them to the lobby, through a player's eyes",
     f"execute in minecraft:overworld as @a[distance=0..,{WATCH}] in {DIM} run function {NS}:spectre/rappel",
+    # the plugin of the lobby takes back an operator's right to fly a tick after they left: they would fall
+    f"execute in {DIM} as @a[distance=0..,{WATCH}] unless predicate {NS}:vole run function {NS}:spectre/vole",
     f"execute in {DIM} as @a[distance=0..,{WATCHING}] at @s run function {NS}:spectre/tick",
 ]
 for g in ALL:
@@ -1222,7 +1366,7 @@ for g in ALL:
 W(
     fn / "sort.mcfunction",
     "\n".join(
-        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN]
+        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN + AIR]
         + [f"tag @s remove mj_{g['id']}" for g in ALL]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
@@ -1280,11 +1424,11 @@ def race(g):
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
     zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "taf"]
-    walls, boats = [gate], g in BOATS
-    if boats:  # closed behind as well: nobody goes round the other way during the countdown
+    walls, led = [gate], LED.get(i)
+    if "behind" in g:  # closed behind as well: nobody goes round the other way during the countdown
         walls.append("execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["behind"]))
     closed = [w % "pink_stained_glass" for w in walls]
-    left = [bateaux.cleared(DIM)] if boats else []
+    left = [bateaux.cleared(DIM)] if g in BOATS else []
     F("pret", *zero, *closed, *left, f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
@@ -1293,7 +1437,7 @@ def race(g):
         f"tag @a[tag=mj_vivant_{i}] remove mj_arrive",
         f"scoreboard players set @a[tag=mj_vivant_{i}] mj_etape 0",
         f"team join mj_course @a[tag=mj_vivant_{i}]",
-        *(bateaux.ready(g) if boats else []),
+        *(led.ready(g) if led else []),
     )
     L = [f"scoreboard players add #{i}_t mj_n 1"]
     for n, (t, col, pitch) in {
@@ -1309,7 +1453,7 @@ def race(g):
         "course",
         *L,
         *(f"execute if score #{i}_t mj_n matches 60 run " + w % "air" for w in walls),
-        *(bateaux.tick(g) if boats else [f"execute as {racers} at @s run function {NS}:{i}/joueur"]),
+        *(led.tick(g) if led else [f"execute as {racers} at @s run function {NS}:{i}/joueur"]),
         f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run return run function {NS}:{i}/termine",
         f"execute if score #{i}_f mj_n matches 1.. run return run function {NS}:{i}/compte",
         f"execute if score #{i}_a mj_n matches 1.. run function {NS}:{i}/part",
@@ -1364,8 +1508,8 @@ def race(g):
     last = len(checks) - 1
     at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
     landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
-    if boats:
-        bateaux.rules(g, F, dim=DIM, SC=SC, SNBT=SNBT, bar=bar, clock=clock, miss=MISS)
+    if led:
+        led.rules(g, F, dim=DIM, SC=SC, SNBT=SNBT, bar=bar, clock=clock, miss=MISS)
     elif g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
         touch = "scoreboard players set #eau mj_n"
         player = [
@@ -1391,7 +1535,7 @@ def race(g):
             f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
             for k, (*_, low) in enumerate(checks)
         ]
-    for k, (a, b, c, yaw, _) in enumerate([] if boats else checks):
+    for k, (a, b, c, yaw, _) in enumerate([] if led else checks):
         F(
             f"retour_{k}",
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
@@ -1447,13 +1591,13 @@ def race(g):
                 "playsound block.note_block.bell master @s ~ ~ ~ 1 1.4",
                 "particle cherry_leaves ~ ~2 ~ 1 1 1 0 25",
             )
-    if g not in WELLS and not boats:
+    if g not in WELLS and not led:
         x, y, z, r = g["finish"]
         player.append(  # standing anywhere on the summit
             f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
             f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
         )
-    if not boats:
+    if not led:
         F("joueur", *player)
     F(
         "temps",  # ticks since the gate opened, as 1:03.25
@@ -1506,12 +1650,13 @@ def race(g):
         f"execute unless score @s {best} <= @s mj_temps run function {NS}:{i}/perso",
         f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
         # nothing to do at the bottom of a well: they watch the others
-        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS else []),
+        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS + AIR else []),
     )
-    if g in WELLS + BOATS:
+    if g in WELLS + BOATS + AIR:
         F(
             "regarde",
             "gamemode spectator @s",
+            *([f"function {NS}:{i}/range"] if g in AIR else []),
             "scoreboard players set @s mj_tenu 0",
             f"execute if entity @s[tag=!mj_arrive] run tp @s {checks[0][0] + 0.5} {checks[0][1] + 2} {checks[0][2] + 0.5} 180 40",
             f"function {NS}:spectre/aide",
@@ -1564,12 +1709,13 @@ def race_clock(i):
     return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
 
 
+voltige.shared(SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))))
 for g in RACES:
     tick += ["# Race", *race(g)]
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
     *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
-    *(line for g in BOATS for line in bateaux.load(g)),
+    *(line for g in BOATS + AIR for line in LED[g["id"]].load(g)),
     *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 50, 100, 160, 1000, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
@@ -1577,9 +1723,25 @@ charge += [
 own_sec = {}
 WINDOWS = {}  # those a duel draws itself: a function that takes the way to write a title
 RULES_OF = {"hide": hide_rules, "murder": murder_rules, "loup": loup_rules, "build": build_rules}
-RULES_OF |= {"dac": dac_rules, "hanako": hanako_rules, "kamikakushi": kami_rules} | {
-    k: m.rules for k, m in DUEL.items()
-}
+RULES_OF |= {
+    "dac": dac_rules,
+    "hanako": hanako_rules,
+    "kamikakushi": kami_rules,
+    "party": bal.rules,
+    "gun": armes.rules,
+    "pictionary": pictionary.rules,
+    "telephone": telephone.rules,
+    "imposteur": imposteur.rules,
+} | {k: m.rules for k, m in DUEL.items()}
+
+
+def laid(name):
+    """The file of a structure that the rules lay during a game."""
+    file = pack / f"data/{NS}/structure/{name}.nbt"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    return file
+
+
 for g in LATE_JOIN:
     lines = RULES_OF[g["game"]](
         g,
@@ -1588,6 +1750,7 @@ for g in LATE_JOIN:
             MAP=MAP,
             fn=fn,
             data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)),
+            structure=laid,
             NS=NS,
             SC=SC,
             SNBT=SNBT,
@@ -1605,6 +1768,16 @@ for g in LATE_JOIN:
     own_sec[g["id"]] = lines["second"]
     WINDOWS[g["id"]] = lines.get("windows")
     charge += lines["load"]
+# The canvases of the drawing games, and what their players type. After the rules, which read the button first.
+tools = SimpleNamespace(
+    W=W, fn=fn, data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)), NS=NS, SNBT=SNBT
+)
+lines = toile.write(tools, {pictionary.CANVAS: PICTO[0]["canvas"][0]} | telephone.canvases(PHONE[0]))
+tick += ["# Canvases", *lines["tick"]]
+charge += lines["load"]
+charge += toile.spoken(
+    tools, [("mj_pi_joue", f"{NS}:pictionary/devine"), ("mj_te_joue", f"{NS}:telephone/dicte")]
+)
 # The creatures of the horror games walk by themselves when a game moves them (sculpture.py)
 tick += [f"execute as @e[type=item_display,tag=mj_mo] at @s run function {NS}:modele/tic"]
 charge += sculpture.LOAD
@@ -1614,7 +1787,10 @@ assert not drawn & set(duels.PLACED), sorted(drawn & set(duels.PLACED))
 tools = SimpleNamespace(
     W=W, fn=fn, data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)), NS=NS, SNBT=SNBT
 )
-lines = duels.shared(tools, drawn)
+# the balls of fire of the Gun Game spare its map too; what players place elsewhere must still break
+spared = {b.split("[")[0] for g in GUN for b in ARENAS[g["id"]].values()}
+assert not spared & set(duels.PLACED), sorted(spared & set(duels.PLACED))
+lines = duels.shared(tools, drawn | spared)
 towers.shared(tools)
 metal.shared(tools)
 tick += ["# Duels", *lines["tick"]]
@@ -1641,6 +1817,10 @@ def placed(g):
         return "mj_arrive"
     return {
         "dac": "mj_dc_classe",
+        "party": "mj_bp_classe",
+        "pictionary": "mj_pi_classe",
+        "telephone": "mj_te_classe",
+        "imposteur": "mj_im_classe",
         "hanako": "mj_hn_classe",
         "kamikakushi": "mj_km_classe",
         "hide": f"{hide_mark(g)}_classe",
@@ -1694,7 +1874,8 @@ for g in ALL:
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
-                shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
+                rejouer.forget()
+                + shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
                 + [f"execute as @a[tag=mj_{o['id']}{free}] at @s run {leave}" for o in ALL]
                 + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
             )
@@ -1734,7 +1915,8 @@ for g in ALL:
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
-                [f"scoreboard players set #{o}_x mj_n 1" for o in halls]
+                rejouer.forget()
+                + [f"scoreboard players set #{o}_x mj_n 1" for o in halls]
                 + shout(f"@a[{busy[1:]}]", "prochain jeu", g["name"], g["hexa"])
                 + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
                 + [f"execute as @a[tag=mj_{o}] at @s run {leave}" for o in halls]
@@ -1747,7 +1929,8 @@ for g in ALL:
     W(
         fn / f"soiree/aller_{i}.mcfunction",
         "\n".join(
-            shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
+            rejouer.forget()
+            + shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
             + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
             + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
         )
@@ -1762,7 +1945,8 @@ for g in ALL:
 W(
     fn / "soiree/rappel.mcfunction",  # nobody scores in a game cut short
     "\n".join(
-        [f"scoreboard players set #{g['id']}_x mj_n 1" for g in ALL]
+        rejouer.forget()
+        + [f"scoreboard players set #{g['id']}_x mj_n 1" for g in ALL]
         + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
         + [f"schedule clear {NS}:{g['id']}/sortie" for g in OWN]
         + shout("@a", "retour au hub", NAME, "#ff9ecf")
@@ -1794,6 +1978,14 @@ NEED = {
     "hanako": ("fantome", "#cbbcf2"),
     "kamikakushi": ("sapin", "#b9c8e8"),
     "bateaux": ("bateau", "#8fe0ff"),
+    "block_party": ("musique", "#ff8fe0"),
+    "elytres": ("aile", "#a8d8ff"),
+    "gun_game": ("eventail", "#ffb03b"),
+    "peinture": ("pinceau", "#ff9ad5"),
+    "banniere": ("banniere", "#ff8a5c"),
+    "pictionary": ("palette", "#8fe3b0"),
+    "telephone": ("combine", "#ffb38a"),
+    "imposteur": ("masque", "#ff7a7a"),
 }
 
 
@@ -1812,6 +2004,7 @@ LOOK = [
 ]
 charge += [
     f"execute unless score #carte mj_n matches {MAP} run schedule function {NS}:construire 40t",
+    f"execute if score #rate mj_n matches 1 run schedule function {NS}:construire 40t",
     f"execute if score #carte mj_n matches {MAP} unless score #revision mj_n matches {REVISION} run schedule function {NS}:deco 200t",
     f"scoreboard players set #revision mj_n {REVISION}",
 ]  # first start: draw the map; after an update: its signs and characters
@@ -1912,6 +2105,31 @@ FEW = [g for g in GAMES if "most" in g]
 lines = places.shared(lobby, [(NUMBER[g["id"]], g["id"]) for g in FEW])
 sec += lines["second"]
 charge += lines["load"]
+ENTER = lambda g: (
+    f"carte/{BASE_OF(g)}/va_{g['id']}"
+    if g in CHOICES or BASE_OF(g) in {c["id"] for c in CHOICES}
+    else f"salon/{BASE_OF(g)}/va_{g['id']}"
+    if g in DUELS
+    else f"places/{g['id']}/va"
+    if g in FEW
+    else "rejouer/entre"
+)
+again = rejouer.write(
+    lobby,
+    [
+        SimpleNamespace(
+            number=NUMBER[g["id"]],
+            id=g["id"],
+            late=g in LATE_JOIN,
+            enter=ENTER(g),
+            count=f"salon/{BASE_OF(g)}/compte" if g in DUELS else None,
+            open=f"{g['id']}/ouvert" if g in DUELS else None,
+            timed=g in OWN,
+            race=g in RACES,
+        )
+        for g in ALL
+    ],
+)
 lines = cartes.shared(
     lobby,
     [
@@ -1919,11 +2137,12 @@ lines = cartes.shared(
         for g in CHOICES
         for order in cartes.maps(g, HALLS(g), lobby, number=NUMBER[g["id"]], race=g in RACES)
     ]
-    + [places.limit(g, lobby, MOST(g)) for g in FEW],
+    + [places.limit(g, lobby, MOST(g)) for g in FEW]
+    + again["orders"],
 )
-tick += ["# Maps", *lines["tick"]]
-sec += lines["second"]
-charge += lines["load"]
+tick += ["# Maps", *lines["tick"], "# Play again", *again["tick"]]
+sec += lines["second"] + again["second"]
+charge += lines["load"] + again["load"]
 OPENED = [g for g in GAMES if g in DUELS]
 for g in OPENED:
     salles.rooms(g, HALLS(g), lobby, number=NUMBER[g["id"]], teams=len(g["bases"]))
@@ -1986,7 +2205,17 @@ tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 # Where nobody hides and no colour tells a team
-NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux")
+NO_PUSH = (
+    "jump",
+    "dropper",
+    "de_a_coudre",
+    "bateaux",
+    "block_party",
+    "elytres",
+    "gun_game",
+    "pictionary",
+    "telephone",
+)
 lines = titres.write(
     lobby,
     *(
@@ -2069,7 +2298,7 @@ for g in ALL:
         + "\n",
     )
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
-    for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
+    for k, t in ((0, 0), (1, GATHER(g) + 1), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
             fn / f"phase/{i}_{k}.mcfunction",
             # everybody left in the middle of the day: the other arenas get their evening back
@@ -2078,6 +2307,7 @@ for g in ALL:
                 if g in LOUP + HANAKO + KAMI and k == 0
                 else ""
             )
+            + (rejouer.finished(NS, PLAYED[i]) if k == 3 else rejouer.left(PLAYED[i]) if k == 0 else "")
             + f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
             + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else "")
             + (
@@ -2095,13 +2325,10 @@ for g in ALL:
             )
             + (profil.feast(NS, PLAYED[i]) if k == 3 else ""),
         )
-    if BASE_OF(g) in {o["id"] for o in MAPPED}:
-        sec += cartes.closing(i)
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}"
-        # with few places, who watches is not one of the players
-        + (f",scores={{mj_lieu={NUMBER[i]}}}]" if g in FEW else "]"),
+        f",scores={{mj_lieu={NUMBER[i]}}}]",  # who watches is not one of the players
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
         + (
             f"tag={hide_mark(g)}_cache]"
@@ -2114,12 +2341,20 @@ for g in ALL:
             if g in BUILD
             else "tag=mj_dc_joue]"
             if g in DAC
+            else "tag=mj_bp_joue]"
+            if g in PARTY
+            else "tag=mj_pi_joue]"
+            if g in PICTO
+            else "tag=mj_te_joue]"
+            if g in PHONE
+            else "tag=mj_im_vivant]"
+            if g in PALACE
             else "tag=mj_hn_vivant]"
             if g in HANAKO
             else "tag=mj_km_vivant]"
             if g in KAMI
             else "tag=mj_pv,tag=!mj_pv_fini]"
-            if g in DUELS
+            if g in FIGHTS
             else f"tag=mj_vivant_{i}]"
             if g in RACES
             else "gamemode=survival]"
@@ -2143,6 +2378,11 @@ for g in ALL:
         *put("#s", "s1"),
         *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
         *([*put(f"#{i}_pose", "a"), *put(f"#{i}_but", "b")] if g in HANAKO + KAMI else []),
+        *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
+        *([*put(f"#{i}_tour", "a"), *put(f"#{i}_tours", "b")] if g in PICTO else []),
+        *([*put(f"#{i}_pas", "a"), *put(f"#{i}_n", "b"), *put(f"#{i}_h", "c")] if g in PHONE else []),
+        *([*put(f"#{i}_pct", "a")] if g in PALACE else []),
+        *([*put(f"#{i}_tete", "a")] if g in GUN else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
         *[
@@ -2228,6 +2468,56 @@ for g in ALL:
             (f"execute {alone} run ", row(train)),
             (f"execute {alone} {turn} run ", row(train, jump)),
         ]
+    if g in PARTY:
+        alone, called = bal.when(i)
+        rounds = pill("musique", seg("Manche ", GR), raw("$(a)", "#ff8fe0"))
+        lives = pill("coeur", *left("#ff8a8a", " en piste"))
+        run = pill("sablier", seg("Cours ! ", GR), raw("$(s1)", "#ffd65c"))
+        train = pill("coeur", seg("Entraînement", "#ff8fe0"))
+        playing = [
+            ("", row(rounds, lives)),
+            (f"execute {called} run ", row(rounds, lives, run)),
+            (f"execute {alone} run ", row(rounds, train)),
+            (f"execute {alone} {called} run ", row(rounds, train, run)),
+        ]
+    if g in PICTO:
+        alone, states = pictionary.when(i)
+        turns = pill("palette", seg("Dessin ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+        playing = [
+            ("", row(turns, live)),
+            (
+                f"execute {states[pictionary.CHOOSE]} run ",
+                row(turns, pill("sablier", seg("Choix du mot", GR))),
+            ),
+            (f"execute {states[pictionary.SHOW]} run ", row(turns)),
+            (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+        ]
+    if g in PHONE:
+        alone, reveal = telephone.when(i)
+        steps = pill("combine", seg("Étape ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+        story = pill("combine", seg("Histoire ", GR), raw("$(c)", col), seg("/", GR), raw("$(b)", GR))
+        playing = [
+            ("", row(steps, live)),
+            (f"execute {reveal} run ", row(story)),
+            (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+        ]
+    if g in PALACE:
+        visit, states = imposteur.when(i)
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        work = pill("masque", seg("Tâches ", GR), raw("$(a)", "#9be37a"), seg(" %", GR))
+        meet = lambda name: pill("sablier", seg(name, GR), *time)
+        free = pill(
+            "oeil", seg("Visite libre ", col), raw(f"$({i})", "white"), seg(f"/{imposteur.PLAYERS}", GR)
+        )
+        playing = [
+            ("", row(lives, work, live)),
+            *((f"execute {c} run ", row(lives, meet(name))) for name, c in states),
+            (f"execute {visit} run ", row(free, live)),
+        ]
+    if g in GUN:
+        best = pill("eventail", seg("Meilleure arme ", GR), raw("$(a)", col), seg(f"/{armes.LAST}", GR))
+        train = pill("eventail", seg("Contre la montre", col))
+        playing = [("", row(best, live)), (f"execute {armes.when(i)} run ", row(train, live))]
     if g in HANAKO:
         soon, open_ = (f"execute {c} run " for c in hanako_when(i))
         lives = pill("coeur", *left("#ff8a8a", " en vie"))
@@ -2563,8 +2853,8 @@ given = lambda key, value, how="EQUAL_TO": {
 ROWS = [(*FAMILIES[f], [g for g in GAMES if g["family"] == f]) for f in FAMILIES]
 assert sum(len(r[-1]) for r in ROWS) == len(GAMES)
 it = {}
-for line, (family, (name, _, color, games)) in enumerate(zip(FAMILIES, ROWS)):
-    first = fenetres.beside(len(games))
+COMPASS = fenetres.compass([len(r[-1]) for r in ROWS])
+for (line, first, squares), family, (name, _, color, games) in zip(COMPASS, FAMILIES, ROWS):
     it[f"quartier_{family}"] = {  # its name leads to its quarter of the lobby
         "slots": fenetres.spread((line, 0), first, 1),
         "item": fenetres.unseen(
@@ -2573,7 +2863,7 @@ for line, (family, (name, _, color, games)) in enumerate(zip(FAMILIES, ROWS)):
         "sound": "UI_BUTTON_CLICK",
         "actions": run(quartiers.ORDER(family)),
     }
-    for column, g in enumerate(games, first):
+    for (row_, column), g in zip(squares, games):
         a, k = g["arena"].lower(), NUMBER[g["id"]]
         ask = lambda what: f"trigger mj_mode set {salles.order(k, what)}"
         play, watch = (ask(salles.OPEN), ask(salles.WATCH)) if g in DUELS else (f"{a} join", f"{a} spectate")
@@ -2589,7 +2879,7 @@ for line, (family, (name, _, color, games)) in enumerate(zip(FAMILIES, ROWS)):
             )
         ):
             it[f"{g['id']}_{state}"] = {
-                "slot": 9 * line + column,
+                "slot": 9 * row_ + column,
                 "view-requirement": given(f"e{k}", state),
                 "item": {
                     "material": g["icon"].upper(),
@@ -3036,6 +3326,9 @@ for g in OPENED:
     )
     for name, content in (WINDOWS[g["id"]] or (lambda frame: {}))(frame).items():
         window(name, content)
+for g in PALACE:
+    for name, content in WINDOWS[g["id"]](frame).items():
+        window(name, content)
 for name, content in fondateur.windows(
     NS,
     frame,
@@ -3050,6 +3343,7 @@ W(z / "commands/fondateur.yml", D({"commands": fondateur.commands(NS)}))
 for name, content in profil.windows(frame, SC, PROFILES).items():
     window(f"mj_{name}", content)
 W(z / "commands/profil.yml", D({"commands": profil.commands(NS)}))
+W(z / "commands/devine.yml", D({"commands": {"devine": toile.command(NS)}}))
 W(z / "commands/groupe.yml", D({"commands": {"party": groupes.command(NS)}}))
 # The compass, and the way back to the lobby for who lost the bed that leads there
 W(
@@ -3074,6 +3368,7 @@ W(
                         }
                     ],
                 },
+                "rejouer": rejouer.command(NS),
             }
         }
     ),
@@ -3143,6 +3438,9 @@ raw_pack = S.parent / f"{S.name}.zip"
 h = hud.build(
     raw_pack,
     fenetres.files(SHEETS)
+    | armurerie.files()
+    | trousse.files()
+    | ombres.files()
     | personnages.files()
     | avis.files()
     | banniere.files(NAME)
@@ -3150,7 +3448,8 @@ h = hud.build(
     | fantome.files()
     | monstres.files(fenetres.light)
     | sons.files()
-    | visages.files(),
+    | visages.files()
+    | voltige.files(fenetres.light),
 )
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
@@ -3202,10 +3501,9 @@ with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED, 9
     )
     entry("manifest.json", J(manifest))
-    [
-        entry("files/" + f.relative_to(S).as_posix(), f.read_bytes())
-        for f in sorted(S.rglob("*"))
-        if f.is_file()
-    ]
+    files = [f for f in sorted(S.rglob("*")) if f.is_file()]
+    with ThreadPoolExecutor(16) as pool:  # Windows checks each of the 7,000 files when it is read
+        for f, data in zip(files, pool.map(Path.read_bytes, files)):
+            entry("files/" + f.relative_to(S).as_posix(), data)
 shutil.rmtree(S)
 print("bundle", BUNDLE.stat().st_size, "octets, pack", name)

@@ -27,7 +27,14 @@ OPEN, SUCCESS, REWARDS = (
 TITLE, TRAIL, EFFECT = 100, 200, 300
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "gray"
 FIRST = "En balade"  # the title of who has none yet
-PVP = ("bedwars", "rush", "tours", "hikabrain", "towers")
+PVP = (
+    "bedwars",
+    "rush",
+    "tours",
+    "hikabrain",
+    "towers",
+)  # those of an achievement: later games do not change it
+FIGHTS = (*PVP, "gun_game")  # where the eliminations are counted
 TOGETHER = ("hanako", "kamikakushi")
 FEAST = 80  # ticks of a victory effect
 MANY, MORE = 30, 100  # games
@@ -114,7 +121,7 @@ EFFECTS = (
     ("lanternes", "Envol de lanternes", "lantern", "pilier"),
 )
 SQUARES = [(r, c) for r in (1, 2, 3, 4) for c in range(1, 8)]  # of the achievements
-GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(1, 8)]
+GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(9)]
 TRAILS_AT = [(2, c) for c in range(1, 8)]
 EFFECTS_AT = [(4, c) for c in range(1, 7)]
 assert len(ACHIEVEMENTS) == len(SQUARES)
@@ -157,9 +164,21 @@ def records(games):
             out[g.id] = [("Sortie la plus rapide", own, "secondes")]
         elif g.id == "de_a_coudre":
             out[g.id] = [("Sauts réussis en une partie", own, "nombre")]
+        elif g.id == "block_party":
+            out[g.id] = [("Manches réussies en une partie", own, "nombre")]
         elif g.id == "murder":
             out[g.id] = [("Tueurs démasqués", own, "nombre")]
-        elif g.id in PVP:
+        elif g.id == "pictionary":
+            out[g.id] = [("Points en une partie", own, "nombre")]
+        elif g.id == "telephone":
+            out[g.id] = [("Coups de cœur en une partie", own, "nombre")]
+        elif g.id == "imposteur":
+            out[g.id] = [("Tâches en une partie", own, "nombre")]
+        elif g.id == "peinture":
+            out[g.id] = [("Cases peintes en une partie", own, "nombre")]
+        elif g.id == "banniere":
+            out[g.id] = [("Bannières rapportées en une partie", own, "nombre")]
+        elif g.id in FIGHTS:
             out[g.id] = [("Éliminations en une partie", own, "nombre")]
         else:
             out[g.id] = [("Victoires de suite", own, "nombre")]
@@ -221,11 +240,11 @@ def write(kit, arenas, games):
         if a.race and g == "bateaux":
             L += [f"{won}run {give('capitaine')}"]
         if a.race:  # places go up to 100: 101 did not finish
-            clean = {"jump": "sommet", "dropper": "plume", "bateaux": "pilote"}[g]
+            clean = {"jump": "sommet", "dropper": "plume", "bateaux": "pilote"}.get(g)
             L += [
                 "execute if score @s mj_rang matches ..100 unless score @s mj_pr_faute matches 1.. run "
                 + give(clean)
-            ]
+            ] * bool(clean)
         if g == "hide_seek":
             L += [
                 most("mj_pr_t"),
@@ -233,6 +252,8 @@ def write(kit, arenas, games):
             ]
         if g == "de_a_coudre":
             L += [most("mj_dc_sauts")]
+        if g == "block_party":
+            L += [most("mj_bp_manche")]
         if g == "murder":
             hero = f"{won}if entity @s[tag=mj_mu_heros] "
             L += [
@@ -253,7 +274,17 @@ def write(kit, arenas, games):
             ]
         if g == "build_battle":
             L += [f"{won}run {give('batisseur')}"]
-        if g in PVP:
+        if g == "pictionary":
+            L += [most("mj_pi_pts")]
+        if g == "telephone":
+            L += [most("mj_te_pts")]
+        if g == "imposteur":
+            L += [most("mj_im_fait")]
+        if g == "peinture":
+            L += [most("mj_pe_total")]
+        if g == "banniere":
+            L += [most("mj_pv_pts")]
+        if g in FIGHTS:
             L += [most("mj_pv_tues"), f"execute if score @s mj_pv_tues matches 10.. run {give('dix')}"]
         if g == "bedwars":
             L += [
@@ -654,6 +685,10 @@ def write(kit, arenas, games):
         "seconde",
         "scoreboard players enable @a mj_prof",
         *own_things["second"],
+        # The line under the names lifts them, even when it is empty: none while players fight
+        "execute store result score #combat mj_n if entity @a[tag=mj_pv]",
+        "execute if score #combat mj_n matches 2.. run scoreboard objectives setdisplay below_name",
+        "execute unless score #combat mj_n matches 2.. run scoreboard objectives setdisplay below_name mj_nom",
         f"execute as @a unless score @s mj_nom matches 0 run {call('nom')}",
         *[
             f"execute as @a[scores={{{mark}=1..}}] unless score @s mj_lieu matches 1.. run {call('oublie')}"

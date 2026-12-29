@@ -63,6 +63,7 @@ z ..... ..... ##### ...#. ..#.. .#... #####
 é ...#. ..#.. .###. #...# ##### #.... .####
 è .#... ..#.. .###. #...# ##### #.... .####
 ê ..#.. .#.#. .###. #...# ##### #.... .####
+â ..#.. .#.#. .###. ....# .#### #...# .####
 à .#... ..#.. .###. ....# .#### #...# .####
 î .#. #.# ... .#. .#. .#. .#.
 ç .... .... .### #... #... #... .### .#.. ##..
@@ -77,6 +78,7 @@ z ..... ..... ##### ...#. ..#.. .#... #####
 7 ##### ....# ...#. ...#. ..#.. ..#.. ..#..
 8 .###. #...# #...# .###. #...# #...# .###.
 9 .###. #...# #...# .#### ....# ....# .###.
+% #...# #..#. ..#.. ..#.. ..#.. .#..# #...#
 / ....# ....# ...#. ..#.. .#... #.... #....
 : . . # . . . #
 ' # # . . . . .
@@ -120,6 +122,7 @@ ICONS = {
     "horloge": "..yyyyy.. .ywwwwwy. ywwwkwwwy ywwwkwwwy ywwwkkkwy ywwwwwwwy ywwwwwwwy .ywwwwwy. ..yyyyy..",
     "sablier": "nnnnnnnnn .l.....l. .lyyyyyl. ..lyyyl.. ...lyl... ..l.y.l.. .l..y..l. .lyyyyyl. nnnnnnnnn",
     "torii": "rrrrrrrrr RRRRRRRRR ..r...r.. .rrrrrrr. ..R...R.. ..r...r.. ..r...r.. ..r...r.. .kk...kk.",
+    "banniere": "yy....... .nRRRRRR. .nRRwRRRR .nRwyRRR. .nRRwRR.. .nRRRRRR. .n....... .n....... nnn......",
     "pinceau": ".......nn ......nnn .....nnn. ....nnn.. ...gnn... ..ppg.... .pppp.... .ppp..... pp.......",
     "dague": ".......lw ......lwl .....lwl. ....lwl.. .y.lwl... .yywl.... ..yy..... .nnyy.... nn.......",
     "coupe": ".yyyyyyy. yyywyyoyy y.ywyyo.y .yywyyoy. ...yyo... ....y.... ....y.... ..yyyyo.. ..nnnnn..",
@@ -145,6 +148,12 @@ ICONS = {
     "fantome": "..kkkkk.. .kkkkkkk. kkwwwwwkk kwkkwkkwk kwkrwkrwk kwwwwwwwk kkwkkkwkk kkwwkwwkk kk.www.kk",
     "sapin": "....k.... ...kkk... ..kkgkk.. ...kkk... ..krkrk.. .kkkgkkk. ..kkkkk.. .kkgkkkk. ....n....",
     "bateau": "....n.... ....npp.. ....nppp. ....npppp ....nppp. ....n.... nn..n..nn .nnnnnnn. ccwccwccw",
+    "aile": "pp.....pp ppp...ppp pppp.pppp ppppppppp ppppppppp ppp.p.ppp pp..p..pp p...p...p .........",
+    "eventail": "..ppppp.. .ppwpPpp. pPpppPpwp ppPwpPppp wppPpPppp .ppPnPpp. ..ppnpp.. ...nnn... ....r....",
+    "musique": "..ppppppp ..ppppppp ..p.....p ..p.....p ..p.....p ..p...ppp pppp..ppp pppp..ppp .pp......",
+    "palette": "..nnnnn.. .nnnnnnn. nnrrnbbnn nnrrnbbnn nnnnnnnnn nyynn...n nyynn..nn .nnnnnnn. ..nnnn...",
+    "masque": "y.......y yy.....yy .rrrrrrr. rkrrrrrkr rykrrrkyr rrrrrrrrr .rwkkkwr. .RwkkkwR. ..RRRRR..",
+    "combine": ".rrrrrrr. rrrrrrrrr rrr...rrr rr..k..rr ....k.... ..rrrrr.. .rrwwwrr. .rrwwwrr. rrrrrrrrr",
     "cloche": "....r.... ...yyy... ..ywyyo.. ..ywyyo.. ..ywyyo.. .yywyyyo. ooooooooo ...nnn... ....n....",
     "etoile": "....y.... ....y.... ...ywy... yyyywyyyy .yyyyyyo. ..yyyyo.. ..yyoyo.. .yyo..yo. .y.....o.",
 }

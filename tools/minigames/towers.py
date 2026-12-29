@@ -9,7 +9,7 @@ the rest at home. There is more of everything for larger teams. A death takes ev
 import bassins
 from bassins import dives
 from boutique import bow
-from duels import DIM, MARGIN, MARK, TEAMS, Points, item, score_pills, tunic
+from duels import DIM, GUARD, HARM, MARGIN, MARK, TEAMS, Points, item, score_pills, strikes, tunic
 from metal import rare, signs, spoils
 
 GOAL = 10
@@ -76,7 +76,11 @@ def recipes():
         for kind, shape in SHAPES.items():
             key = {"X": ingot} | ({"#": "stick"} if any("#" in line for line in shape) else {})
             aim = (
-                {"minecraft:attack_range": {"max_reach": 3.0, "hitbox_margin": MARGIN}}
+                {
+                    "minecraft:attack_range": {"max_reach": 3.0, "hitbox_margin": MARGIN},
+                    "minecraft:attribute_modifiers": strikes(HARM[metal]),
+                    "minecraft:blocks_attacks": GUARD,
+                }
                 if kind == "sword"
                 else {}
             )

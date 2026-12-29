@@ -502,4 +502,41 @@
   - [x] Tous les jeux autour d'une place, un côté par catégorie, onze places libres
   - [x] Aucun jeu caché depuis le centre, tous atteints à pied par un robot
   - [ ] Valider le nouveau hub avec de vrais joueurs
+- [ ] **Phase 76 - Block Party** (branche `feat/elytres-et-block-party`) ([ADR 0086](adr/0086-block-party.md))
+  - [x] Une piste de danse de festival, 35 dessins, une musique propre au jeu et trois pièges
+  - [x] Parties jouées par des robots : seul, à deux et à trois, avec une chute commune et un retardataire
+  - [ ] Valider le rythme et la difficulté avec de vrais joueurs
+- [ ] **Phase 77 - Course en élytres** (branche `feat/elytres-et-block-party`) ([ADR 0087](adr/0087-course-en-elytres.md))
+  - [x] Deux cartes, la Vallée et la Mer du dragon, avec des anneaux qui propulsent ou font remonter
+  - [x] Course et retours volés par un simulateur à chaque construction, puis par un robot sur un vrai serveur
+  - [ ] Valider les sensations et la difficulté avec de vrais joueurs
+- [ ] **Phase 78 - Gun Game** (branche `feat/elytres-et-block-party`) ([ADR 0088](adr/0088-gun-game.md))
+  - [x] Dix armes, trois dessins propres au jeu, un quartier de forgerons sur deux niveaux
+  - [x] Parties jouées par des robots, seul et à deux
+  - [ ] Valider l'équilibre des armes avec de vrais joueurs
+- [ ] **Phase 79 - Bataille de peinture** (branche `feat/elytres-et-block-party`) ([ADR 0089](adr/0089-bataille-de-peinture.md))
+  - [x] Une feuille géante de 3259 cases, un score exact à chaque tir
+  - [x] Parties jouées par des robots : seul, à deux, avec un retardataire
+  - [ ] Valider le rythme avec de vrais joueurs
+- [ ] **Phase 80 - Vol de bannière** (branche `feat/elytres-et-block-party`) ([ADR 0090](adr/0090-vol-de-banniere.md))
+  - [x] Deux forts identiques, trois chemins et un souterrain parcourus par des robots
+  - [x] Vol, sauvetage, chute, déconnexion et victoire joués par des robots
+  - [ ] Valider les chemins et l'équipement avec de vrais joueurs
+- [ ] **Phase 81 - Pictionary** (branche `feat/elytres-et-block-party`) ([ADR 0091](adr/0091-pictionary.md))
+  - [x] Une toile peinte du regard, sept outils, 344 mots, des indices et des réponses proches
+  - [x] Parties complètes jouées par des robots, avec départs et arrivées en cours de route
+  - [ ] Valider le confort du pinceau et le choix des mots avec de vrais joueurs
+- [ ] **Phase 82 - Téléphone dessiné** (branche `feat/elytres-et-block-party`) ([ADR 0092](adr/0092-telephone-dessine.md))
+  - [x] Huit ateliers fermés, un théâtre qui raconte chaque histoire, des coups de cœur
+  - [x] Parties complètes jouées par des robots, à trois et à huit
+  - [ ] Valider les durées de chaque étape avec de vrais joueurs
+- [ ] **Phase 83 - L'imposteur** (branche `feat/elytres-et-block-party`) ([ADR 0093](adr/0093-l-imposteur.md))
+  - [x] Palais de dix salles, dix tâches, trois sabotages, passages secrets, réunions et votes
+  - [x] Visite libre à moins de quatre joueurs, les éliminés finissent leurs tâches
+  - [x] Chaque tâche, chaque sabotage et chaque fin joués par des robots, de quatre à neuf
+  - [ ] Valider l'équilibre entre innocents et imposteur avec de vrais joueurs
+- [ ] **Phase 84 - Rejouer tout de suite et combat ancien** (branche `feat/elytres-et-block-party`) ([ADR 0094](adr/0094-rejouer-et-combat-ancien.md))
+  - [x] Un clic ou `/rejouer`, et l'arène rouvre aussitôt vide
+  - [x] Parade à l'épée, critiques en courant, pose de blocs sans limite, titres cachés en combat
+  - [ ] Valider les sensations avec un joueur habitué à la 1.8
 - [ ] Plus tard : Forge avant 1.13

@@ -7,6 +7,7 @@ same limit, for who types its own command.
 Tag ``mj_plein``: found it full; score ``mj_plein``: the seconds left to go and watch, once the countdown has started.
 """
 
+import rejouer
 from duels import GREY, ROSE
 
 WAIT = 10  # seconds
@@ -30,8 +31,7 @@ def limit(g, kit, most):
         "va",  # as a player
         f"execute unless entity @s[{kit.nowhere}] run return run "
         + say(grey("Quitte d'abord ta partie : "), {"text": "/hub", "color": "white"}),
-        f"execute if score #{i}_p mj_n matches 3 run return run "
-        + say(grey("La partie se termine : réessaie dans quelques secondes.")),
+        f"execute if score #{i}_p mj_n matches 3 run return run " + rejouer.waits(NS, where),
         call("compte"),
         f"execute if score #{i}_ici mj_n matches {most}.. run return run {call('complet')}",
         "tag @s remove mj_plein",

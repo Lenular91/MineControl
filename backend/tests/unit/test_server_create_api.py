@@ -110,7 +110,7 @@ def _create(client: TestClient, **overrides: Any) -> httpx2.Response:
 
 
 def _wait(client: TestClient, server_id: str) -> dict[str, Any]:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + 40  # the minigames are thousands of files
     while True:
         job: dict[str, Any] = client.get(f"/api/v1/servers/{server_id}/install").json()
         if job["phase"] in {"done", "failed", "cancelled"}:

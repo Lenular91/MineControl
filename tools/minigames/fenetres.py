@@ -315,31 +315,40 @@ def mouse(s, x, y, right):
 
 
 # ---------------------------------------------------------------------- the windows
-def beside(count):
-    """How many squares the name of a family takes, before its games: up to six of them in a row."""
-    assert count < 7, "a family has too many games for one row of the compass"
-    return 4 if count < 6 else 3
+def compass(counts):
+    """For each family: its row, how many squares its name takes, and the squares of its games. Six of them follow
+    the name; three more stand under them, next to what the two clicks do."""
+    out, row = [], 0
+    for count in counts:
+        assert count < 10, "a family has too many games for two rows of the compass"
+        first = 4 if count < 6 else 3
+        squares = [(row, first + c) for c in range(min(count, 6))]
+        squares += [(row + 1, 6 + c) for c in range(count - 6)]
+        out.append((row, first, squares))
+        row += 1 + (count > 6)
+    assert row <= 6 and sum(count > 6 for count in counts) == 1  # the clicks are told beside the second row
+    return out
 
 
 def games(title, rows):
-    """The compass: one row for each family of games. rows: (name, icon, colour, how many games)."""
+    """The compass: a row for each family of games. rows: (name, icon, colour, how many games)."""
     s = Sheet(6, title, seed=1)
-    for k, (name, icon, col, count) in enumerate(rows):
+    for (k, first, squares), (name, icon, col, count) in zip(compass([r[-1] for r in rows]), rows):
         x, y = s.square(k, 0)
-        first = beside(count)
         s.plate(x, y + 1, SLOT * first - 1, 16, col)
         if first > 3:
             s.picture(x + 7, y + 4, icon)
         s.write(x + (20 if first > 3 else 5), y + 5, name)
-        s.wells(((k, first + c) for c in range(count)), col)
+        s.wells(squares, col)
         if count < 5:
             s.petals(2 * (5 - count), LEFT + SLOT * (4 + count) + 3, y + 3, W - 9, y + 15)
-    x, y = s.square(5, 0)
-    s.skyline(y + 16)
+        if count > 6:
+            under = k + 1
+    x, y = s.square(under, 0)
     a, b = "Jouer", "Regarder"
-    x = (W - (13 + s.wide(a) + 14 + 13 + s.wide(b))) // 2
+    x += (6 * SLOT - (13 + s.wide(a) + 8 + 13 + s.wide(b))) // 2
     mouse(s, x, y + 3, False)
-    x = s.write(x + 13, y + 5, a) + 13
+    x = s.write(x + 13, y + 5, a) + 7
     mouse(s, x, y + 3, True)
     s.write(x + 13, y + 5, b)
     return s.im
@@ -533,7 +542,7 @@ def profile(title, squares):
     for x in (middle - 15, middle + 14):
         s.lantern(x, TOP - 1, rope=3)
     s.wells(squares, PINK)
-    free = [q for q in ((r, c) for r in (1, 2, 3) for c in range(1, 8)) if q not in squares]
+    free = [q for q in ((r, c) for r in (1, 2, 3) for c in range(9)) if q not in squares]
     for x, y in (s.square(*q) for q in free):
         s.petals(4, x + 2, y + 2, x + 15, y + 15)
     s.button((4, 0), 4, 1, (255, 214, 92), "coupe", "Succès")

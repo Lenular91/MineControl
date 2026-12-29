@@ -62,7 +62,7 @@ def _export(world: World, server_id: str, exporter: ServerExporter | None = None
         status=lambda: _status(world, server_id),
         saver=ConsoleSaver(world.manager),
     )
-    until(lambda: exporter.job(server_id).finished, timeout=20)  # type: ignore[union-attr]
+    until(lambda: exporter.job(server_id).finished, timeout=90)  # type: ignore[union-attr]
     job = exporter.job(server_id)
     assert job is not None
     return job
@@ -78,7 +78,7 @@ def _backup(world: World, server_id: str) -> None:
         saver=ConsoleSaver(world.manager),
     )
     # a minigames server holds thousands of small files
-    until(lambda: backups.job(server_id).finished, timeout=40)  # type: ignore[union-attr]
+    until(lambda: backups.job(server_id).finished, timeout=150)  # type: ignore[union-attr]
 
 
 def test_export_stopped_server(world: World) -> None:

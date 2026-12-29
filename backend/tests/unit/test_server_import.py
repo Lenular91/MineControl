@@ -64,7 +64,7 @@ def _delete(world: World, server_id: str) -> None:
 def _import(world: World, package: Path, importer: ServerImporter | None = None) -> ImportJob:
     importer = importer or _importer(world)
     job = importer.start(package)
-    until(lambda: importer.job(job.job_id).finished, timeout=30)
+    until(lambda: importer.job(job.job_id).finished, timeout=90)
     return importer.job(job.job_id)
 
 

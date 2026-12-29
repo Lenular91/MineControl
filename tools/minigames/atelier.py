@@ -11,19 +11,28 @@ from bassin import bassin as build_bassin
 from bourg import bourg as build_bourg
 from circuit import circuit as build_circuit
 from donjons import donjons as build_donjons
+from dragon import dragon as build_dragon
 from ecole import ecole as build_ecole
+from encre import encre as build_encre
+from saisons import saisons as build_saisons
+from estrade import estrade as build_estrade
 from foret import foret as build_foret
+from forges import forges as build_forges
 from hameau import hameau as build_hameau
 from iles import iles as build_iles
 from jardins import jardins as build_jardins
 from jump import jump as build_jump
 from maudit import maudit as build_maudit
 from pagodes import pagodes as build_pagodes
+from palais import palais as build_palais
 from passerelle import passerelle as build_passerelle
+from peintres import kamishibai as build_theatre
+from peintres import maison as build_maison
 from port import port as build_port
 from puits import puits as build_puits
 from rivages import rivages as build_rivages
 from ryokan import ryokan as build_ryokan
+from vallee import vallee as build_vallee
 from village import village as build_village
 
 build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
@@ -32,6 +41,10 @@ DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup"
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
 DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_circuit}
+build_sky = lambda g: (build_dragon if g.get("level") == 2 else build_vallee)(g)
+DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
+DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
+DRAW |= {"imposteur": build_palais}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube
@@ -120,16 +133,21 @@ def one(g):
     return B, [] if copy else commands({**B, **g.get("bridge", {})}, g["rock"][0][0]), g
 
 
-def make(arenas):
-    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
+def spread(work, items):
+    """What « work » returns for each item, over eight processes."""
     main = sys.modules["__main__"]
     path = main.__dict__.pop("__file__", None)  # or each worker would run the whole script again
     try:
         with ProcessPoolExecutor(8) as pool:
-            made = list(pool.map(one, arenas))
+            return list(pool.map(work, items))
     finally:
         if path:
             main.__file__ = path
+
+
+def make(arenas):
+    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
+    made = spread(one, arenas)
     for g, (_, _, told) in zip(arenas, made):
         g.clear()
         g.update(told)
