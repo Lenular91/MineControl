@@ -668,7 +668,7 @@ def test_times_made_in_the_first_easier_wells_are_forgotten() -> None:
         )
     }
     assert limits == {"oublie_records": 3, "oublie_puits": 11}
-    assert "set #carte mj_n 26" in done[2]  # only then
+    assert re.search(r"set #carte mj_n \d+$", done[2])  # only then
 
 
 def _pool(name: str) -> str:

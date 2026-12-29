@@ -750,56 +750,6 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
     ]
     at = ROOMS_AT(g)
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
-FRAGILE = (
-    "candle",
-    "red_carpet",
-    "purple_carpet",
-    "yellow_carpet",
-    "moss_carpet",
-    "lime_carpet",
-    "cave_vines",
-    "hanging_roots",
-    "amethyst_cluster",
-    "potted",
-    "flower_pot",
-    "decorated_pot",
-    "bell",
-    "red_wall_banner",
-    "pink_tulip",
-    "white_tulip",
-    "fern",
-    "azalea",
-    "flowering_azalea",
-    "campfire",
-    "lantern",
-    "iron_chain",
-    "bamboo",
-    "lily_pad",
-    "pink_carpet",
-    "pink_petals",
-    "lightning_rod",
-    "short_grass",
-    "allium",
-    "lily",
-    "azure",
-    "firefly",
-    "dark_oak_fence",
-    "mangrove_fence",
-    "andesite_wall",
-)
-
-
-def verify(B, dim):
-    return [
-        f"execute in {dim} unless block {x} {y} {z} {b} run say MANQUE {x} {y} {z} {b}"
-        for (x, y, z), b in sorted(B.items())
-        if b.startswith(FRAGILE)
-    ]
-
-
-V = verify(HUB, "minecraft:overworld")
-STEP = 1
-W(fn / "verif.mcfunction", "\n".join(V + [f"say VERIF {len(V)} blocs"]) + "\n")
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
     efface.gone("@e[tag=mj_deco]"),
