@@ -22,20 +22,20 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   them helps to win. The rounds already kept by MineControl are counted. See
   [ADR 0079](docs/adr/0079-profil-et-succes.md).
 - Minigames: three rewards for the founder of the server alone, put on or taken off with a click in their profile. A title in
-  shining gold letters, the wings of a phoenix, a 3D model that beats when they run or fly, and a coronation after a win: a giant
-  crown comes down from the sky between two dragons. Other players do not see them in their own profile. See
-  [ADR 0084](docs/adr/0084-parures-du-fondateur.md).
+  shining gold letters, the wings of a phoenix that beat when they run or fly, and a coronation after a win: two dragons coil
+  around the winner while a giant crown comes down from the sky. The wings, the dragons and the crown are 3D models. Other players do
+  not see these rewards in their own profile. See [ADR 0084](docs/adr/0084-parures-du-fondateur.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
   trees and everybody has vanished but you. Search the
   train and hide from its inspector, follow a path that changes behind your back, give the crying dolls back to those they
   belong to while somebody counts, crawl through a burrow without a sound, then run. For one to eight players, no mod needed. It has
   its own sounds, many screams and sudden faces, and chat messages under a friend's name that the forest makes up for
   one player only. Existing servers get it with « Mettre à jour » once stopped; players download a new texture
-  pack of less than 2 MB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
+  pack of less than 2.5 MB. See [ADR 0076](docs/adr/0076-kamikakushi.md).
 - Kamikakushi: four more chapters, up to two endings. A village where every table is laid and nobody is there, the house of
   its doctor, which a group explores in two halves, a giant tree where the dark itself takes you, and the way back to
   the train. Each has its own puzzles, creature and sounds. Existing servers get them with « Mettre à jour » once
-  stopped; players download a new texture pack of less than 2 MB. See
+  stopped; players download a new texture pack of less than 2.5 MB. See
   [ADR 0081](docs/adr/0081-kamikakushi-la-suite.md).
 - Kamikakushi: clues, papers, goals and dangers now show in the middle of the screen, one after the other, instead of only
   going by in the chat. A notebook next to the lamp keeps them all, and whoever joins late gets the pages already found.
@@ -274,11 +274,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
-- Minigames: the lobby is arranged in five quarters, one for each family of games: the plaza for the last one standing,
-  PvP to the west, races to the south around the pond, mystery to the north in a darker garden, and building to the
-  east. A gate names each of them, and a click on a family in the compass takes you there. Ten places are already
-  drawn for the next games. Existing servers get it with « Mettre à jour » once stopped. See
-  [ADR 0082](docs/adr/0082-quartiers-du-hub.md).
+- Minigames: the lobby is now one great square. You arrive in the middle, and every game stands around you, facing the center, with a side
+  for each family: PvP, mystery, races, last one standing and building. Nothing hides a gate, a click on a family in the compass
+  takes you to its side, and eleven places are already drawn for the next games. The pagoda, the tea house, a sand garden and
+  the crystal pool are in the corners, behind a river. Existing servers get it with « Mettre à jour » once stopped. See
+  [ADR 0085](docs/adr/0085-grande-place-du-hub.md).
 - Minigames: the creatures of Hanako and Kamikakushi no longer have the shape of a player. They are sculpted and
   animated for these games, and still need no mod. See [ADR 0077](docs/adr/0077-creatures-et-enigmes.md).
 - Kamikakushi: six puzzles to solve together, with another solution at every game: a lock, an electric panel, stone
@@ -291,7 +291,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   players per team, and three times as much from five.
 - Minigames: Hanako and Kamikakushi take eight players at most, instead of twenty. Whoever comes too many watches, and
   plays first the next time the evening sends everybody there. Existing servers get all this with « Mettre à jour » once
-  stopped; players download a new texture pack of less than 2 MB.
+  stopped; players download a new texture pack of less than 2.5 MB.
 - Minigames: « Mettre à jour » now installs a plugin that the server was created without, checked like the others.
 - Minigames servers use half the memory: about 0.8 GB really in use after a start, instead of 1.5 with the
   new maps drawn the old way. The maps are now read from files when they are laid, instead of staying in

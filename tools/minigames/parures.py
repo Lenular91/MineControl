@@ -4,15 +4,16 @@ Worn with the scores of the profile (profil.py), under a number of their own, fa
 unlock. The score ``mj_titre`` of titres.py says who the founder is: it is checked when one of them is chosen, and
 every second after that. Choosing one again takes it off.
 
-The wings are a model (ailes.py) that stands where its owner does. The coronation: particles and sounds, and a crown
-made of ``block_display``, a root (``mj_pr_racine``) that follows the winner, and its pieces (``mj_pr_or``). It goes
-with the last tick of the effect, or within a second if its owner left.
+The wings are a model (ailes.py) that stands where its owner does. The coronation: particles and sounds, a crown that
+comes down on the winner and two dragons that climb around them, then leave for the sky (sacre.py). All the models
+carry the tag ``mj_pr_sacre``: they go with the last tick of the effect, or within a second if its owner left.
 """
 
 import math
 
 import ailes
 import monstres
+import sacre
 
 OWN = 99  # the number of each, in mj_honneur, mj_trainee and mj_effet
 TITLE, TRAIL, EFFECT = "Shogun de Hanami", "Ailes du phénix", "Le couronnement"
@@ -27,9 +28,14 @@ STEP, STEPS = (
 LENGTH = STEP * STEPS
 LANDS = 40  # the step when the crown stops
 
+LEAVES = 45  # the step when the dragons go back to the sky
+SHOWN = "mj_pr_sacre"
 ROOT = "@e[type=item_display,tag=mj_pr_racine]"
-PIECES = "@e[type=block_display,tag=mj_pr_or]"
-CLEAR = (f"kill {PIECES}", f"kill {ROOT}")
+DRAGONS = (
+    ("or", "mj_pr_dragon_or", 0),
+    ("rose", "mj_pr_dragon_rose", math.pi),
+)  # coat, tag, where they start
+CLEAR = f"kill @e[type=item_display,tag={SHOWN}]"
 WINGS = "@e[type=item_display,tag=mj_pr_aile,tag=mj_mo,limit=1]"
 FOLD = "kill @e[type=item_display,tag=mj_pr_aile]"
 FLIES = monstres.CREATURES["ailes"].asked["court"]
@@ -59,71 +65,38 @@ def shine():
     return out
 
 
-# ---------------------------------------------------------------------- the crown
-def crown():
-    """« summon » of the root and its pieces: (block, size, distance to the middle, height, angle, tilt)."""
-    R, pieces = 1.05, []
-    for k in range(12):
-        a = math.tau * k / 12
-        wide = 2 * R * math.tan(math.pi / 12) + 0.03
-        pieces += [
-            ("gold_block", (wide, 0.42, 0.14), R, 0.21, a, 0),
-            ("raw_gold_block", (wide + 0.05, 0.12, 0.24), R, 0.04, a, 0),
-        ]
-        tall = k % 2 == 0
-        pieces.append(("gold_block", (0.2, 0.78 if tall else 0.42, 0.1), R, 0.75 if tall else 0.58, a, 0))
-        if tall:  # a jewel on the band and one on the point
-            pieces += [
-                ("redstone_block", (0.2, 0.2, 0.08), R + 0.08, 0.24, a, 45),
-                ("pink_concrete" if k % 4 else "diamond_block", (0.24, 0.24, 0.24), R, 1.26, a, 45),
-            ]
-    row = lambda values: "[" + ",".join(f"{v:.3f}f" for v in values) + "]"
-    riders = []
-    for block, size, far, high, a, tilt in pieces:
-        # turned around the crown, then on itself like a diamond
-        ha, ht = a / 2, math.radians(tilt) / 2
-        q = (
-            math.sin(ha) * math.sin(ht),
-            math.sin(ha) * math.cos(ht),
-            math.cos(ha) * math.sin(ht),
-            math.cos(ha) * math.cos(ht),
-        )
-        half = _spin(q, tuple(s / 2 for s in size))
-        middle = (far * math.sin(a), high, far * math.cos(a))
-        riders.append(
-            '{id:"minecraft:block_display",Tags:["mj_pr_or"],teleport_duration:3,brightness:{sky:15,block:15},'
-            f'block_state:{{Name:"minecraft:{block}"}},transformation:{{left_rotation:{row(q)},'
-            f"right_rotation:[0f,0f,0f,1f],translation:{row(m - h for m, h in zip(middle, half))},"
-            f"scale:{row(size)}}}}}"
-        )
-    return (
-        f"summon item_display ~ ~{_height(0):.2f} ~ "
-        f'{{Tags:["mj_pr_racine"],teleport_duration:3,Passengers:[{",".join(riders)}]}}'
-    )
-
-
-def _spin(q, v):
-    """v turned by the quaternion q."""
-    x, y, z, w = q
-    cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-    t = tuple(2 * c for c in cross((x, y, z), v))
-    return tuple(p + w * a + b for p, a, b in zip(v, t, cross((x, y, z), t)))
-
-
+# ---------------------------------------------------------------------- the coronation
 def _height(k):
     """Of the crown above the feet: it comes down fast, then slower, and floats."""
     left = max(0, 1 - k / LANDS)
     return 2.75 + 11 * left**2 + (0.06 * math.sin(0.5 * (k - LANDS)) if k > LANDS else 0)
 
 
-# ---------------------------------------------------------------------- the coronation
-def coronation(k):
+def _flight(k):
+    """How far the dragons have turned around the winner, and how high their heads are."""
+    t, rest, away = k - 2, 26, LEAVES - 2
+    turn = 0.4 * min(t, rest) + 0.27 * max(0, min(t, away) - rest) + 0.42 * max(0, t - away)
+    # out of the ground, along their own path; then around the crown; then straight up
+    high = 0.4 * sacre.SLOPE * min(t, rest) - 1 + 0.12 * math.sin(0.4 * max(0, t - rest))
+    return turn, high + 0.12 * max(0, t - away) ** 2
+
+
+def _degrees(angle):
+    return (math.degrees(angle) + 180) % 360 - 180
+
+
+def coronation(k, call):
     """Its lines at a step: a seal of gold on the ground, two dragons that climb, the crown, then the sky."""
     near = lambda what, volume, pitch: f"playsound {what} master @a[distance=..48] ~ ~ ~ {volume:g} {pitch:g}"
     around = lambda r, a: (r * math.cos(a), r * math.sin(a))
     L = []
     if k == 0:
-        L += [*CLEAR, crown(), near("block.bell.resonate", 1.6, 0.7), near("block.bell.use", 1.6, 0.5)]
+        L += [
+            CLEAR,
+            f"summon item_display ~ ~{_height(0):.2f} ~ " + sacre.crown_nbt(SHOWN, "mj_pr_racine"),
+            near("block.bell.resonate", 1.6, 0.7),
+            near("block.bell.use", 1.6, 0.5),
+        ]
     else:
         turn = f"{(9 * k) % 360} 0"
         L += [
@@ -140,20 +113,28 @@ def coronation(k):
             b = a + math.tau * side / 4
             x, z = around(3.2 * abs(math.cos(2.5 * b)), b)
             L.append(f"particle {dust(CHERRY, 1.3)} ~{x:.2f} ~0.1 ~{z:.2f} 0.03 0 0.03 0 2")
-    # two dragons, one of gold and one of cherry blossom, their bodies behind their heads
-    if 3 <= k < LANDS + 4:
-        for side, col in ((0, GOLD), (math.pi, CHERRY)):
-            for behind in range(7):
-                t = max(0, k - 3 - 0.55 * behind)
-                x, z = around(2.5 - 0.02 * t, 0.42 * t + side)
-                y, size = 0.3 + 0.17 * t + 0.12 * math.sin(1.4 * t), 2.6 - 0.27 * behind
+    # two dragons, one of gold and one of cherry blossom, that come out of the seal
+    if k >= 2:
+        turn, high = _flight(k)
+        for coat, tag, side in DRAGONS:
+            yaw = f"{_degrees(turn + side):.1f}"
+            if k == 2:
+                L.append(f"summon item_display ~ ~{high:.2f} ~ " + sacre.dragon_nbt(coat, SHOWN, tag, yaw))
+            else:
+                L += [
+                    f"execute as @e[type=item_display,tag={SHOWN},tag={tag}] run tp @s ~ ~{high:.2f} ~ {yaw} 0",
+                    f"execute as @e[type=item_display,tag={SHOWN},tag={tag}] on passengers run rotate @s {yaw} 0",
+                ]
+            x, z = around(sacre.FAR, turn + side)  # its breath
+            if high > 0:
+                breath = dust(GOLD, 1.4) if coat == "or" else "cherry_leaves"
                 L.append(
-                    f"particle {dust(mix(col, IVORY, 0.5 if behind == 0 else 0), size)}"
-                    f" ~{x:.2f} ~{y:.2f} ~{z:.2f} 0.07 0.07 0.07 0 {8 - behind}"
+                    f"particle {breath} ~{x:.2f} ~{high:.2f} ~{z:.2f} 0.25 0.25 0.25 0 {3 if coat == 'or' else 1}"
                 )
-                if behind == 0:
-                    L.append(f"particle flame ~{x:.2f} ~{y:.2f} ~{z:.2f} 0.08 0.08 0.08 0.02 2")
-    if k == 4:
+            if k > LEAVES:
+                L.append(f"particle end_rod ~{x:.2f} ~{high - 1:.2f} ~{z:.2f} 0.1 0.6 0.1 0.01 4")
+        L.append(f"execute as @e[type=item_display,tag=mj_pr_dragon] run {call(f'onde_{k % sacre.FRAMES}')}")
+    if k in (3, LEAVES):
         L += [near("entity.ender_dragon.growl", 0.7, 1.4), near("entity.ender_dragon.flap", 1, 0.7)]
     # a koto, on a scale of Japan, that climbs with them
     notes = (0, 1, 5, 7, 8, 12, 13, 17)
@@ -195,7 +176,8 @@ def coronation(k):
         L += [
             f"particle {dust(GOLD, 1.6)} ~ ~3.3 ~ 0.6 0.4 0.6 0 120",
             near("block.amethyst_block.chime", 1.4, 0.8),
-            *CLEAR,
+            f"particle firework ~ ~{_flight(k)[1]:.1f} ~ 0.6 0.6 0.6 0.35 160",
+            CLEAR,
         ]
     return L
 
@@ -285,7 +267,9 @@ def write(F, call, say, SNBT, moving):
         f"execute if score #pr_h mj_n matches 3 if {moving} run particle cherry_leaves ~ ~1 ~ 0.6 0.5 0.6 0 1",
     )
     for k in range(STEPS):
-        F(f"sacre_{k}", *coronation(k))
+        F(f"sacre_{k}", *coronation(k, call))
+    for k in range(sacre.FRAMES):
+        F(f"onde_{k}", *sacre.sways(k))
     F(
         "sacre",
         *[
@@ -299,10 +283,7 @@ def write(F, call, say, SNBT, moving):
                 f"execute as @a[scores={{{score}={OWN}}}] unless score @s mj_titre matches 1 run {call('destitue')}"
                 for score in ("mj_honneur", "mj_trainee", "mj_effet")
             ],
-            *[
-                f"execute unless entity @a[scores={{mj_effet={OWN},mj_pr_fete=1..}}] run {line}"
-                for line in CLEAR
-            ],
+            f"execute unless entity @a[scores={{mj_effet={OWN},mj_pr_fete=1..}}] run {CLEAR}",
             # those that a stop of the server left in the world
             "execute store result score #pr_a mj_n if entity @e[type=item_display,tag=mj_pr_aile,tag=mj_mo]",
             f"execute if score #pr_a mj_n matches 2.. run {FOLD}",

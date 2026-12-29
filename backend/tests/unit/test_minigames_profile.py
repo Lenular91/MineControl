@@ -1,10 +1,12 @@
 """The profile of a player: games, wins, records, achievements and rewards (ADR 0079)."""
 
+import io
 import re
+import zipfile
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _settings
+from test_minigames_create import _data_pack, _players_pack, _settings
 from test_minigames_groups import _changes
 
 from minecontrol.services.minigames import minigames_bundle
@@ -184,8 +186,7 @@ def test_the_founder_takes_each_one_off_by_choosing_it_again() -> None:
 
 
 def test_the_founders_rewards_never_change_a_game() -> None:
-    """Pictures and sounds, and a crown that is only drawn: it goes with the effect."""
-    crown = "type=block_display,tag=mj_pr_or"
+    """Pictures and sounds, two dragons and a crown that are only drawn: they go with the effect."""
     drawn = [name for name in _names() if re.match(r"profil/sacre_\d+$", name)]
     assert len(drawn) > 50
     for name in drawn:
@@ -193,13 +194,41 @@ def test_the_founders_rewards_never_change_a_game() -> None:
             run = line.rsplit(" run ", 1)[-1]
             if run.startswith(("particle ", "playsound ")):
                 continue
-            assert "mj_pr_or" in line or "mj_pr_racine" in line, (name, line)
+            if run.startswith("function "):  # a picture of the wave of the dragons
+                assert re.search(r"tag=mj_pr_dragon\] run function minijeux:profil/onde_\d$", line)
+                continue
+            assert "mj_pr_sacre" in line or "mj_pr_racine" in line, (name, line)
             assert run.startswith(("summon item_display ", "tp @s ", "rotate @s ", "kill @e[")), (
                 line
             )
-    last = max((n for n in drawn if "sacre" in n), key=lambda n: int(n.rsplit("_", 1)[1]))
-    assert f"kill @e[{crown}]" in _function(last)
-    assert f"kill @e[{crown}]" in _profile("seconde")  # who leaves in the middle
+    gone = "kill @e[type=item_display,tag=mj_pr_sacre]"
+    last = max(drawn, key=lambda n: int(n.rsplit("_", 1)[1]))
+    assert gone in _function(last)
+    assert gone in _profile("seconde")  # who leaves in the middle
+
+
+def test_the_crown_is_brought_by_two_dragons() -> None:
+    """Sculpted: every link has its model, moves with the wave, and goes with the rest."""
+    first = _profile("sacre_0") + "".join(
+        _profile(name.removeprefix("profil/")) for name in _names() if "profil/sacre_" in name
+    )
+    made = {line for line in first.splitlines() if "summon item_display" in line}
+    assert len(made) == 3
+    models = {m for line in made for m in re.findall(r"minijeux:monstre/(\w+)", line)}
+    assert {name.rsplit("_", 1)[0] for name in models} == {"dragon_or", "dragon_rose", "couronne"}
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as pack:
+        assert {f"assets/minijeux/items/monstre/{name}.json" for name in models} <= set(
+            pack.namelist()
+        )
+    for line in made:
+        tags = re.findall(r"Tags:\[([^\]]*)\]", line)
+        assert all('"mj_pr_sacre"' in found for found in tags)
+    dragons = [line for line in made if '"mj_pr_dragon"' in line]
+    for line in dragons:
+        links = re.findall(r'"mj_pr_l(\d+)"', line)
+        assert len(links) == len(set(links)) > 15
+        for name in (n for n in _names() if re.match(r"profil/onde_\d$", n)):
+            assert re.findall(r"tag=mj_pr_l(\d+)\]", _function(name)) == links
 
 
 def test_the_founders_wings_follow_them_and_go_with_them() -> None:

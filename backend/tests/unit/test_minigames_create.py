@@ -4,6 +4,7 @@ the data pack that draws the lobby (ADR 0053)."""
 import gzip
 import io
 import json
+import math
 import re
 import shutil
 import struct
@@ -963,46 +964,58 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
     return blocks, stands
 
 
-def test_nothing_of_an_older_lobby_stays_above_the_ground() -> None:
-    """The lobby is drawn over the old one: a tree that moved must not stay where it was."""
+def test_nothing_of_an_older_lobby_stays() -> None:
+    """The lobby is drawn over the old one: a tree that moved must not stay where it was, nor an
+    islet that hung under the new ground."""
+    pack = _data_pack()
     steps = list(drawing("vide_hub"))
     assert steps
     assert all(block == "air" for _, block in steps)
-    # the whole loaded area, layer after layer, from the top: nothing is left hanging
+    land = re.search(
+        r"forceload add (-?\d+) (-?\d+) (-?\d+) (-?\d+)\n", pack["function/construire.mcfunction"]
+    )
+    assert land
+    west, north, east, south = map(int, land.groups())
+    assert ((east >> 4) - (west >> 4) + 1) * ((south >> 4) - (north >> 4) + 1) <= 256  # one order
+    # layer after layer, from the top: nothing is left hanging, no water left falling
     tops = [box[4] for box, _ in steps]
     assert tops == sorted(tops, reverse=True)
     covered = Counter[int]()
     for (x1, y1, z1, x2, y2, z2), _ in steps:
         for y in range(y1, y2 + 1):
             covered[y] += (x2 - x1 + 1) * (z2 - z1 + 1)
-    highest = max(box[4] for box, block in drawing("hub") if block != "air")
-    assert set(range(101, highest + 1)) <= set(covered)
-    assert min(covered) == 101  # neither the ground nor the ponds
-    assert set(covered.values()) == {191 * 171}
-    assert "forceload add -100 -105 90 65" in _data_pack()["function/construire.mcfunction"]
+        # who stands on the plaza meanwhile keeps the ground under their feet
+        if y2 >= 97 and y1 <= 100:
+            assert not (x1 <= 20 and x2 >= -20 and z1 <= 20 and z2 >= -20)
+    blocks = [box for box, block in drawing("hub") if block != "air"]
+    whole = (east - west + 1) * (south - north + 1)
+    for y in range(min(box[1] for box in blocks), max(box[4] for box in blocks) + 1):
+        assert covered[y] == (whole - 41 * 41 if 97 <= y <= 100 else whole), y
+    for x1, _, z1, x2, _, z2 in blocks:
+        assert west <= x1 <= x2 <= east
+        assert north <= z1 <= z2 <= south
 
 
-# Where the games of each family stand in the lobby. A game added later must stay with its family.
+# Where the games of each family stand around the square: each has its side. A game added later must
+# stay with its family.
 QUARTERS = {
-    "Élimination": {(-10, -20), (10, -20), (18, -14)},
-    "PvP": {(-32, 21), (-26, 27), (-26, 15), (-20, 21), (-32, 6)},
-    "Parcours": {(10, 22), (-10, 22), (0, 54)},
-    "Mystère": {(-12, -29), (12, -29), (0, -65), (-10, -63), (10, -63)},
-    "Création": {(43, -12)},
+    "PvP": {(-40, z) for z in (0, -11, 11, -22, 22)},
+    "Mystère": {(40, z) for z in (0, -11, 11, -22, 22)},
+    "Élimination": {(x, -45) for x in (-11, 0, -22)},
+    "Création": {(11, -45)},
+    "Parcours": {(x, 45) for x in (-11, 11, 0)},
 }
 # Places without a game yet: a small garden, ready for the next one.
-FREE = {(-18, -14), (16, 12), (-22, 7), (-41, 26), (-12, 47), (12, 47), (-19, -57), (19, -57)} | {
-    (58, 6),
-    (58, -7),
+FREE = {(side, z) for side in (-40, 40) for z in (-33, 33)} | {
+    *((x, -45) for x in (-33, 22, 33)),
+    *((x, 45) for x in (-33, -22, 22, 33)),
 }
-# Those with a gate, and the way to its back.
+# Those with a building of their own; the others have a gate, whose back is away from the square.
+HOUSES = {(-40, 22), (40, 0), (40, -11), (-11, 45), (11, 45)}
 GATES = {
-    **dict.fromkeys([(-10, -20), (10, -20), (18, -14), (0, -65), (-10, -63), (10, -63)], (0, -1)),
-    (43, -12): (0, -1),
-    (0, 54): (0, 1),
+    (x, z): ((x > 0) - (x < 0), 0) if abs(x) == 40 else (0, (z > 0) - (z < 0))
+    for x, z in set().union(*QUARTERS.values()) - HOUSES
 }
-# The court of the duels: a gate on each side, and the way to its back.
-COURT = {(-32, 21): (-1, 0), (-26, 27): (0, 1), (-26, 15): (0, -1), (-20, 21): (1, 0)}
 
 
 def test_the_games_of_a_family_stand_together() -> None:
@@ -1074,23 +1087,15 @@ def test_the_gates_of_the_lobby_are_whole() -> None:
             assert at(side, up, 3).endswith("_stained_glass"), (x, z, side, up)
 
 
-def test_the_four_gates_of_the_duels_face_the_same_ring() -> None:
-    blocks, stands = _lobby()
-    assert set(COURT) <= set(stands)
-    for (x, z), (a, b) in COURT.items():
-        back = {
-            (side, up): blocks.get((x + a * 2 - b * side, 100 + up, z + b * 2 + a * side), "air")
-            for side, up in product(range(-3, 4), range(1, 7))
-        }
-        for up in range(2, 7):
-            assert back[-3, up].startswith("stripped_mangrove"), (x, z, up)
-            assert back[3, up].startswith("stripped_mangrove"), (x, z, up)
-        for side, up in product(range(-2, 3), range(1, 5)):
-            assert back[side, up].endswith("_stained_glass"), (x, z, side, up)
-        # nothing in the way, from the gate to the ring
-        for step, side, up in product(range(1, 4), range(-1, 2), range(1, 4)):
-            spot = (x - a * (step + 1) - b * side, 100 + up, z - b * (step + 1) + a * side)
-            assert blocks.get(spot, "air") == "air", spot
+def test_every_place_is_seen_from_the_middle_of_the_square() -> None:
+    """One arrives in the middle: turning around must be enough to find a game."""
+    blocks, _ = _lobby()
+    for x, z in set().union(*QUARTERS.values()) | FREE:
+        far = math.hypot(x, z)
+        for step in range(5 * 2, int(far - 5) * 2):  # from the fountain to the foot of the place
+            spot = [int((v * step / 2 / far + 0.5) // 1) for v in (x, z)]
+            for y in (102, 103):
+                assert blocks.get((spot[0], y, spot[1]), "air") == "air", ((x, z), spot, y)
 
 
 def _walls() -> list[tuple[list[int], str]]:
@@ -1519,7 +1524,7 @@ def test_nobody_is_seen_dying_when_a_character_goes_away() -> None:
         kind = re.search(r"type=(!?)(#?[\w:]+)", selector)
         if kind and not kind[1] and kind[2] not in ("mannequin", "item_display"):
             return False
-        if "tag=mj_pr_aile" in selector:  # the founder's wings: a drawing, nothing that falls
+        if re.search("tag=mj_pr_(aile|sacre)", selector):  # the founder's: drawn, nothing falls
             return False
         return bool(kind and kind[2] == "mannequin") or bool(
             tags & set(re.findall(r"tag=(\w+)", selector))

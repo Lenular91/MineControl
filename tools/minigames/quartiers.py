@@ -1,12 +1,13 @@
-"""The quarters of the lobby: their names over their gates, and the way there from the compass (ADR 0082).
+"""The sides of the square of the lobby: the name of each family over its games, and the way there from the
+compass (ADR 0085).
 
 Their places are drawn by ``hub.py``. The names of the families in the compass ask for one with the trigger
-``mj_quartier``, whose value is the number of the quarter. Only from the lobby: elsewhere it would be a way out
+``mj_quartier``, whose value is the number of the family. Only from the lobby: elsewhere it would be a way out
 of a game that the game knows nothing of.
 """
 
 from arenas import FAMILIES, G
-from hub import ARRIVALS, COURT, ENTRANCES, GATES, HOUSES, PLAZA, TOWER
+from hub import ARRIVALS, HOUSES, QUARTERS, TOWER
 
 NUMBER = {family: k for k, family in enumerate(FAMILIES, 1)}
 ORDER = lambda family: f"trigger mj_quartier set {NUMBER[family]}"
@@ -21,22 +22,19 @@ def signs(text, small):
         size,
         [{"text": small(FAMILIES[family][0]), "bold": True, "color": FAMILIES[family][2]}],
     )
-    return [
-        *(name(family, 3.4, x, h + 3.2, z) for family, (x, z, _, _, h, _) in ENTRANCES.items()),
-        *(name("last", 3, (a + b) / 2, 14.2, (p + q) / 2) for a, p, b, q in (_pair(0, 3), _pair(1, 2))),
-    ]
-
-
-def _pair(a, b):  # two gates of the plaza, side by side
-    return (*PLAZA[a][:2], *PLAZA[b][:2])
+    out = []
+    for family, sites in QUARTERS.items():
+        x, z = (
+            (min(at) + max(at)) / 2 for at in list(zip(*sites, strict=True))[:2]
+        )  # the middle of its places
+        out.append(name(family, 7, x, 15.5, z))
+    return out
 
 
 def height(game, x, z):
     """How high the name of a game stands, over the roof of its place."""
     if (x, z) == TOWER:
         return 16.4
-    if any((x, z) == (COURT[0] + a, COURT[1] + b) for a, b, _ in GATES):
-        return 9.9
     return 10.4 if game["id"] in HOUSES else 10.6
 
 

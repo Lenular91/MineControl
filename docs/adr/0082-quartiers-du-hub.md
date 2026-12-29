@@ -1,6 +1,7 @@
 # 0082 - Un quartier du hub par catégorie de jeux
 
 - **Complète** : [ADR 0053](0053-mini-jeux.md) (le hub) et [ADR 0062](0062-jeux-pvp.md) (les catégories de la boussole)
+- **Disposition remplacée par** : [ADR 0085](0085-grande-place-du-hub.md)
 
 ## Contexte
 

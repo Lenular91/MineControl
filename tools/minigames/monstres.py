@@ -5,6 +5,7 @@ once for the left (« _g ») and mirrored for the right (« _d »). The wings of
 """
 
 import ailes
+import sacre
 import sculpture
 from personnages import ARMS, LEGS, Skin, dark
 from sculpture import Bone, Box, Creature, Move, both, cycle, drawn, mix, over, pair, stuff
@@ -1496,7 +1497,7 @@ STILL = [
 
 def files(light_file):
     """path -> picture or JSON, for the pack."""
-    return sculpture.files([*CREATURES.values(), *STILL], light_file) | {
+    return sculpture.files([*CREATURES.values(), *STILL, *sacre.SHAPES], light_file) | {
         "assets/minijeux/textures/entity/npc/statue.png": light_file(statue())
     }
 
