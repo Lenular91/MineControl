@@ -510,4 +510,16 @@
   - [x] Deux cartes, la Vallée et la Mer du dragon, avec des anneaux qui propulsent ou font remonter
   - [x] Course et retours volés par un simulateur à chaque construction, puis par un robot sur un vrai serveur
   - [ ] Valider les sensations et la difficulté avec de vrais joueurs
+- [ ] **Phase 78 - Gun Game** (branche `feat/elytres-et-block-party`) ([ADR 0088](adr/0088-gun-game.md))
+  - [x] Dix armes, trois dessins propres au jeu, un quartier de forgerons sur deux niveaux
+  - [x] Parties jouées par des robots, seul et à deux
+  - [ ] Valider l'équilibre des armes avec de vrais joueurs
+- [ ] **Phase 79 - Bataille de peinture** (branche `feat/elytres-et-block-party`) ([ADR 0089](adr/0089-bataille-de-peinture.md))
+  - [x] Une feuille géante de 3259 cases, un score exact à chaque tir
+  - [x] Parties jouées par des robots : seul, à deux, avec un retardataire
+  - [ ] Valider le rythme avec de vrais joueurs
+- [ ] **Phase 80 - Vol de bannière** (branche `feat/elytres-et-block-party`) ([ADR 0090](adr/0090-vol-de-banniere.md))
+  - [x] Deux forts identiques, trois chemins et un souterrain parcourus par des robots
+  - [x] Vol, sauvetage, chute, déconnexion et victoire joués par des robots
+  - [ ] Valider les chemins et l'équipement avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

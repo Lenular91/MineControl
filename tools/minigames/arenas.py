@@ -739,6 +739,91 @@ GAMES = [
             "Seul, tu t'entraînes en attendant un ami.",
         ],
     ),
+    dict(
+        id="gun_game",
+        family="duel",
+        arena="GunGame",
+        name="Gun Game",
+        color="gold",
+        hexa="#ffb03b",
+        game="gun",  # our own rules (armes.py, duels.py) in the quarter of the smiths (forges.py); no teams
+        least=1,
+        players=2,  # alone, a training
+        minutes=90,  # a safety only: a training, then a game of ten minutes
+        x=-7000,
+        half=62,
+        layers=[],
+        icon="crossbow",
+        glass="gray_stained_glass",
+        floor="orange_concrete",
+        map="Quartier des forges",
+        shovel=False,
+        rock=[("deepslate", 1.0)],
+        rules=[
+            "Chacun pour soi, dix armes. Chaque adversaire éliminé te donne l'arme suivante !",
+            "Battu au corps à corps, tu perds une arme.",
+            "La dernière est un simple éventail : la première victoire avec lui gagne la partie.",
+            "Seul, tu t'entraînes sur des mannequins, contre la montre.",
+        ],
+    ),
+    dict(
+        id="peinture",
+        family="duel",
+        arena="Peinture",
+        name="Bataille de peinture",
+        color="light_purple",
+        hexa="#ff9ad5",
+        game="peinture",  # our own rules (peinture.py, duels.py) on the desk of a giant (encre.py)
+        least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
+        minutes=90,  # a safety only: a training, then a game of three minutes
+        x=-7400,
+        half=70,
+        layers=[],
+        icon="pink_dye",
+        glass="white_stained_glass",
+        floor="pink_concrete",
+        map="L'Écritoire",
+        shovel=False,
+        rock=[("calcite", 1.0)],
+        rules=[
+            "Deux équipes et trois minutes : peins la feuille géante à ta couleur, l'autre fait pareil !",
+            "Sur ta couleur, tu cours vite et ton pinceau se remplit. Sur l'autre, tu traînes.",
+            "Tes tirs blessent aussi, et le seau fait une grande tache. Le plus de papier peint gagne.",
+            "Du 1v1 au 4v4.",
+        ],
+    ),
+    dict(
+        id="banniere",
+        family="duel",
+        arena="Banniere",
+        name="Vol de bannière",
+        color="red",
+        hexa="#ff8a5c",
+        game="banniere",  # our own rules (etendard.py, duels.py) in a valley of two seasons (saisons.py)
+        least=1,
+        players=2,  # alone, a training
+        modes=(1, 2, 3, 4),  # players in a team
+        rooms=3,  # games at the same time
+        minutes=90,  # a safety only: a training, then a game of twelve minutes
+        x=-7800,
+        half=70,
+        layers=[],
+        icon="white_banner",
+        glass="orange_stained_glass",
+        floor="orange_concrete",
+        map="Les deux saisons",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Deux forts, deux bannières : vole celle des autres et rapporte-la sur ta terrasse !",
+            "Pour marquer, la tienne doit être chez toi. Touche-la au sol pour la renvoyer au fort.",
+            "Le voleur brille à travers les murs. Trois bannières rapportées et c'est gagné.",
+            "Du 1v1 au 4v4.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies

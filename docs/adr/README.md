@@ -93,3 +93,6 @@ un nouvel ADR qui remplace l'ancien.
 | [0085](0085-grande-place-du-hub.md) | Une grande place pour le hub, tous les jeux autour, un côté par catégorie | Implémentée sur la branche `feat/ailes-et-place` |
 | [0086](0086-block-party.md) | Block Party : une piste de danse, une couleur à rejoindre avant que le sol disparaisse | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0087](0087-course-en-elytres.md) | Course en élytres : deux grandes cartes, des anneaux, un vol vérifié à la construction | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0088](0088-gun-game.md) | Gun Game : dix armes, chacun pour soi, dans un quartier de forgerons | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0089](0089-bataille-de-peinture.md) | Bataille de peinture : deux équipes sur une feuille géante, comptée bloc par bloc | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0090](0090-vol-de-banniere.md) | Vol de bannière : deux forts, deux saisons, quatre chemins et un souterrain | Implémentée sur la branche `feat/elytres-et-block-party` |

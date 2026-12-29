@@ -35,9 +35,12 @@ BOARD, PODIUM, STEPS = (22, 23), (-22, 23), ((0, 3), (1.5, 2), (-1.5, 1.5))
 # All of them face the middle, 11 blocks apart. Their order is the one in which new games take them.
 STEP = 11
 QUARTERS = {
-    "duel": [(-40, STEP * k, 3) for k in (0, -1, 1, -2, 2, -3, 3)],
+    "duel": [
+        *((-40, STEP * k, 3) for k in (0, -1, 1, -2, 2, -3, 3)),
+        (-3 * STEP, 45, 2),
+    ],  # the last one at the corner
     "last": [(STEP * k, -45, 0) for k in (-1, 0, -2, -3)],
-    "course": [(STEP * k, 45, 2) for k in (-1, 1, 0, -2, 2, -3, 3)],
+    "course": [(STEP * k, 45, 2) for k in (-1, 1, 0, -2, 2, 3)],
     "secret": [(40, STEP * k, 1) for k in (0, -1, 1, -2, 2, -3, 3)],
     "craft": [(STEP * k, -45, 0) for k in (1, 2, 3)],
 }
@@ -1320,6 +1323,9 @@ def hub(games):
         "bateaux": ("sea_lantern", "light_blue_stained_glass"),
         "elytres": ("sea_lantern", "white_stained_glass"),
         "block_party": ("pearlescent_froglight", "magenta_stained_glass"),
+        "gun_game": ("shroomlight", "orange_stained_glass"),
+        "peinture": ("pearlescent_froglight", "pink_stained_glass"),
+        "banniere": ("shroomlight", "red_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))

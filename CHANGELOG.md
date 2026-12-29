@@ -9,7 +9,16 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Minigames: an elytra race over two large maps, nineteen games in all. Fly two laps from ring to ring: golden rings push you
+- Minigames: Gun Game. Everybody for themselves in a quarter of smiths, with ten weapons, from an arquebus to a plain fan. Each
+  player you bring down gives you the next weapon, being beaten hand to hand costs you one, and the first win with the fan ends
+  the game. See [ADR 0088](docs/adr/0088-gun-game.md).
+- Minigames: Bataille de peinture. Two teams paint a giant sheet of paper on the desk of a calligrapher, for three
+  minutes. You run faster and fill your brush on your own colour, and drag your feet on the other. The share of each team is
+  exact at any time. From 1v1 to 4v4. See [ADR 0089](docs/adr/0089-bataille-de-peinture.md).
+- Minigames: Vol de bannière, a capture the flag between a fort in autumn and a fort under the snow. A bridge, a ridge, a
+  forest and a tunnel lead from one to the other; the thief shines through the walls, and you only score while your own banner is
+  at home. First team to three, from 1v1 to 4v4. See [ADR 0090](docs/adr/0090-vol-de-banniere.md).
+- Minigames: an elytra race over two large maps. Fly two laps from ring to ring: golden rings push you
   where you look, blue ones lift you, and a missed ring only brings you back to the last one. The Valley goes through a
   gorge, a village on the water and cherry trees at sunset; the Dragon Sea goes under a giant wave, between ghost ships and up
   through a volcano, in a storm. It is played by one to twenty players and keeps the best times. The update of an existing

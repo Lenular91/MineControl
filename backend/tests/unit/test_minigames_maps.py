@@ -412,9 +412,15 @@ def test_every_map_is_a_structure_the_game_can_read() -> None:
     for name, path in drawings.items():
         held = structure(name)
         assert held["DataVersion"] == DATA_VERSIONS[minigames_bundle().minecraft_version]
-        assert path == f"function/pose/{name.removeprefix('decor/')}_0.mcfunction"
+        steps = f"function/pose/{name.removeprefix('decor/')}_"  # a vast map takes several ticks
+        assert re.fullmatch(rf"{steps}\d+\.mcfunction", path)
         # large boxes first, water included: what floats or hangs would fall before they are there
-        orders = _data_pack()[path].splitlines()
+        orders = [
+            line
+            for k in range(sum(other.startswith(steps) for other in _data_pack()))
+            if f"{steps}{k}.mcfunction" in _data_pack()
+            for line in _data_pack()[f"{steps}{k}.mcfunction"].splitlines()
+        ]
         rest = orders[next(k for k, line in enumerate(orders) if line.startswith("place ")) + 1 :]
         small = [
             line for line in rest if not line.endswith(" strict") and not line.startswith("clone ")

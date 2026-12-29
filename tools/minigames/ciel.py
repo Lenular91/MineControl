@@ -289,6 +289,7 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "elytres": "envol",
     "elytres_m2": "tempete",
     "block_party": "fete",
+    "gun_game": "forges",
 }
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
@@ -315,6 +316,15 @@ BIOMES = {
         "#4f7be0",
         **{FALLING: air("cherry_leaves", 0.004)},
     ),
+    "forges": biome(  # the smiths work late: embers over the roofs
+        EVENING | {"visual/fog_color": "#ff9a6a", "visual/cloud_height": 170.0},
+        "#f2a7c8",
+        "#8fae5a",
+        **{FALLING: air("white_ash", 0.003)},
+    ),
+    "encre": biome(
+        MORNING | {"visual/cloud_height": 60.0}, "#f2a7c8", "#7cc455"
+    ),  # white paper, true colours
     "envol": biome(  # the valley: cherry petals in the setting sun
         DUSK, "#6fae4a", "#7fbf55", "#3f8fe0", **{FALLING: air("cherry_leaves", 0.003)}
     ),
@@ -331,6 +341,14 @@ BIOMES = {
     "rivages": biome(MORNING, "#5fae4a", "#7cc455", "#37b4e6"),
     "donjons": biome(AUTUMN, "#e0702c", "#b4b04a", dry="#d9762f"),
     "momiji": biome(AUTUMN, "#d8432c", "#aeae48", dry="#c8502a"),
+    "yuki": biome(  # the other bank of the river, already in winter
+        AUTUMN
+        | {"visual/sky_color": "#9fbfe8", "visual/fog_color": "#e6eef8", "visual/sky_light_color": "#f4f6ff"},
+        "#e9f4ff",
+        "#dfe9ee",
+        "#5f9fd6",
+        **{FALLING: air("snowflake", 0.006)},
+    ),
     "icho": biome(AUTUMN, "#f2b92f", "#b6b24a", dry="#e8b23a"),
     "passerelle": biome(MOON, "#7d8fd0", "#6f9a86", "#5a6be0", **{FALLING: air("cherry_leaves", 0.004)}),
 }

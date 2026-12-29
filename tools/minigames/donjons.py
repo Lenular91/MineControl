@@ -858,7 +858,7 @@ def middle():
     return B
 
 
-def falls(B, z0):
+def falls(B, z0, WATER=WATER, low=74):
     """Where the river leaves the valley: a curtain of water, down to a bank of mist that holds it."""
     s = 1 if z0 > 0 else -1
     curtain = set()
@@ -876,7 +876,6 @@ def falls(B, z0):
     for x, z in list(ends.items()):  # no slit between two columns that do not end on the same line
         far_ = max(ends.get(x + 1, z), ends.get(x - 1, z))
         curtain |= {(x, s * k) for k in range(z, far_ + 1)}
-    low = 74
     for x, z in curtain:
         first = WATER if (x, z - s) not in curtain else WATER - 1 - int(2 * hsh(x, z, 772))
         for y in range(low, first + 1):

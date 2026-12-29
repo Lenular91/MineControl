@@ -124,7 +124,7 @@ def horn(model, name, col, lore, what, pause=0.5, stack=1, mark=False):
     breaks = 'can_break=[{blocks:"#minijeux:cassable"}],' if mark else ""
     lines = ",".join(f'{{text:"{line}",color:"gray",italic:false}}' for line in lore)
     return (
-        f'goat_horn[item_model="minecraft:{model}",custom_name={{text:"{name}",color:"{col}",italic:false}},'
+        f'goat_horn[item_model="{model if ":" in model else f"minecraft:{model}"}",custom_name={{text:"{name}",color:"{col}",italic:false}},'
         f'lore=[{lines}],custom_data={{mj:"{what}"}},max_stack_size={stack},'
         f'instrument={{sound_event:"minecraft:intentionally_empty",use_duration:{pause}f,range:1f,description:""}},'
         f'use_cooldown={{seconds:{pause}f,cooldown_group:"minijeux:{what}"}},'
@@ -563,16 +563,28 @@ def shared(kit, maps):
 class Duel:
     """One duel: writes the functions all of them have. ``g`` is the game, drawn already."""
 
+    builds = True  # players place blocks, and may replace a plant or some water with them
     reach = "cassable"  # what a hand can break: what is placed and the beds, or « posable », without the beds
 
     def __init__(self, g, kit, *, wait, final=False):
         """wait: seconds before coming back, 0 at once; final: no way back once the bed is gone."""
+        self.setting(g, kit, wait, final, TEAMS[: len(g["bases"])])
+        self.waiting_room()
+        self.draw()
+        self.entering()
+        self.watching()
+        self.deaths()
+        self.cleaning()
+        self.ending()
+        self.closing()
+
+    def setting(self, g, kit, wait, final, teams):
         self.g, self.kit, self.wait, self.final = g, kit, wait, final
         self.i = i = g["id"]
         self.base = g.get("of", i)  # the game this room belongs to: its windows are shared
-        self.most = max(g["modes"])  # in a team
+        self.most = max(g.get("modes", (1,)))  # in a team
         self.NS, self.SC, self.SNBT, self.bar = kit.NS, kit.SC, kit.SNBT, kit.bar
-        self.teams = TEAMS[: len(g["bases"])]
+        self.teams = teams
         self.here = f"@a[tag=mj_{i}]"  # those who watch too
         self.inside = f"tag=mj_{i},scores={{mj_lieu={kit.number}}}"  # not from the balcony
         self.playing = f"@a[tag=mj_vivant_{i}]"
@@ -586,11 +598,6 @@ class Duel:
         self.tick, self.second, self.load, self.zero = [], [], [], []
         self.fresh = []  # for a player who enters a game: lines run as them, before their kit
         self.gone = []  # and once they are out of it, whatever the reason
-        self.waiting_room()
-        self.draw()
-        self.deaths()
-        self.cleaning()
-        self.ending()
 
     # ------------------------------------------------------------------ small tools
     def n(self, k):
@@ -859,21 +866,6 @@ class Duel:
             ),
         )
         F(
-            "rejoue",  # into the game, at the start or back from a lost connection
-            *[
-                f"tag @s remove mj_pv_{k}"
-                for k in ("mort", "attend", "tombe", "classe", "regarde", "fini", "salle")
-            ],
-            "tag @s add mj_pv",
-            f"tag @s add mj_vivant_{i}",
-            *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("par", "quand", "neuf")],
-            *self.each(lambda t: f"execute if score @s mj_eq matches {t.n} run team join mj_{t.key} @s"),
-            "attribute @s attack_speed base set 1024",  # every blow at full strength, as before 1.9
-            f"attribute @s attack_knockback base set {PUSH}",
-            "title @s times 5 60 10",
-            call("revient"),
-        )
-        F(
             "arrive",  # somebody enters while the game is on
             f"execute if score {n('t')} matches ..4 run return run tag @s add mj_vivant_{i}",
             f"execute if score @s mj_pv_no = {n('no')} run return run {call('revenu')}",
@@ -958,7 +950,33 @@ class Duel:
                 )
             ),
         )
+
+    def entering(self):
+        F, call, i = self.F, self.call, self.i
+        F(
+            "rejoue",  # into the game, at the start or back from a lost connection
+            *[
+                f"tag @s remove mj_pv_{k}"
+                for k in ("mort", "attend", "tombe", "classe", "regarde", "fini", "salle")
+            ],
+            "tag @s add mj_pv",
+            f"tag @s add mj_vivant_{i}",
+            *[f"scoreboard players set @s mj_pv_{k} 0" for k in ("par", "quand", "neuf")],
+            *self.each(lambda t: f"execute if score @s mj_eq matches {t.n} run team join mj_{t.key} @s"),
+            "attribute @s attack_speed base set 1024",  # every blow at full strength, as before 1.9
+            f"attribute @s attack_knockback base set {PUSH}",
+            "title @s times 5 60 10",
+            call("revient"),
+        )
+
+    def watching(self):
+        F = self.F
         vx, vy, vz, yaw, pitch = self.g["view"]
+        F(
+            "repose",  # who fell as the game ended: above it, and still reading who won
+            "gamemode spectator @s",
+            f"execute in {DIM} run tp @s {vx} {vy} {vz} {yaw} {pitch}",
+        )
         F(
             "regarde",
             "gamemode spectator @s",
@@ -969,6 +987,10 @@ class Duel:
         )
 
     # ------------------------------------------------------------------ deaths
+    def dying(self):
+        """More lines as somebody who dies, where it happens."""
+        return []
+
     def deaths(self):
         F, n, call, i = self.F, self.n, self.call, self.i
         vx, vy, vz, yaw, pitch = self.g["view"]
@@ -989,6 +1011,7 @@ class Duel:
         )
         F(
             "tue",  # who gets the credit, and what everybody reads
+            *self.dying(),
             "scoreboard players set #par mj_n 0",
             "execute if score @s mj_pv_quand matches 1.. run scoreboard players operation #par mj_n = @s mj_pv_par",
             # the last blow is only known this way; after a fall, the game still names who caused that one
@@ -1112,7 +1135,7 @@ class Duel:
         F(
             "partie",
             f"scoreboard players add {n('t')} 1",
-            f"execute if score {n('t')} matches ..-1 run {call('attente')}",
+            *([f"execute if score {n('t')} matches ..-1 run {call('attente')}"] if self.teams else []),
             f"execute unless score {n('t')} matches 0..1 as @a[{self.inside},tag=!mj_vivant_{i},tag=!mj_pv_regarde] at @s run {call('arrive')}",
             f"execute if score {n('t')} matches 5 run {call('tirage')}",
             f"execute if score {n('t')} matches ..5 run return 0",
@@ -1125,9 +1148,9 @@ class Duel:
         )
         F(
             "apres",  # the game is over: nobody may be hurt, or lost
-            f"execute as @e[type=player,tag=mj_{i},tag=mj_pv_tombe] at @s run {call('regarde')}",
+            f"execute as @e[type=player,tag=mj_{i},tag=mj_pv_tombe] at @s run {call('repose')}",
             f"tag @e[type=player,tag=mj_{i}] remove mj_pv_tombe",
-            f"execute as {self.up} at @s if entity @s[y=-64,dy={self.g['low'] + 63}] run {call('regarde')}",
+            f"execute as {self.up} at @s if entity @s[y=-64,dy={self.g['low'] + 63}] run {call('repose')}",
         )
         self.tick += [
             f"execute if score {n('p')} matches 2 run {call('partie')}",
@@ -1162,7 +1185,10 @@ class Duel:
             **{
                 k: b
                 for k, b in self.kit.map.items()
-                if b.split("[")[0] in SOFT or b.split("[")[0].endswith(MOVED) or "berries=true" in b
+                if self.builds
+                and b.split("[")[0] in SOFT
+                or b.split("[")[0].endswith(MOVED)
+                or "berries=true" in b
             },
         }
         if self.base == self.i:  # the same for all the rooms
@@ -1201,7 +1227,7 @@ class Duel:
 
     # ------------------------------------------------------------------ the end
     def ending(self):
-        F, n, call, i = self.F, self.n, self.call, self.i
+        F, call = self.F, self.call
         for t in self.teams:
             F(
                 f"gagne_{t.n}",
@@ -1216,6 +1242,10 @@ class Duel:
             *self.title(self.here, "égalité", "personne ne gagne cette partie", YELLOW, 90),
             call("fin"),
         )
+
+    def closing(self):
+        """Whatever the reason: the best players, then everybody back to the lobby."""
+        F, n, call, i = self.F, self.n, self.call, self.i
         F(
             "fin",
             f"function {self.NS}:phase/{i}_3",

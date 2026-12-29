@@ -22,9 +22,33 @@ from test_minigames_create import _data_pack, _players_pack, _settings, drawing
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 
-DUELS = {"bedwars": 4, "rush": 2, "tours": 2, "hikabrain": 2, "towers": 2}  # and how many teams
-MODES = {"bedwars": 4, "rush": 4, "tours": 4, "hikabrain": 3, "towers": 4}  # the most in a team
-ROOMS = {"bedwars": 2, "rush": 3, "tours": 3, "hikabrain": 5, "towers": 3}  # games at the same time
+DUELS = {
+    "bedwars": 4,
+    "rush": 2,
+    "tours": 2,
+    "hikabrain": 2,
+    "towers": 2,
+    "peinture": 2,
+    "banniere": 2,
+}  # and how many teams
+MODES = {
+    "bedwars": 4,
+    "rush": 4,
+    "tours": 4,
+    "hikabrain": 3,
+    "towers": 4,
+    "peinture": 4,
+    "banniere": 4,
+}  # the most in a team
+ROOMS = {
+    "bedwars": 2,
+    "rush": 3,
+    "tours": 3,
+    "hikabrain": 5,
+    "towers": 3,
+    "peinture": 3,
+    "banniere": 3,
+}  # games at the same time
 HALLS = [
     *DUELS,
     *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
@@ -77,8 +101,8 @@ def test_blows_need_no_pause_in_a_duel_and_nowhere_else() -> None:
     """The only thing that changes from the current combat: the sword is always ready."""
     pack = _data_pack()
     ready = {path for path, text in pack.items() if "attack_speed base set" in text}
-    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in HALLS}
-    for duel in HALLS:
+    assert ready == {f"function/{duel}/rejoue.mcfunction" for duel in (*HALLS, "gun_game")}
+    for duel in (*HALLS, "gun_game"):
         assert "attribute @s attack_speed base reset" in _function(f"{duel}/oublie")
         assert f"function minijeux:{duel}/oublie" in _function(f"{duel}/sort")
 
@@ -712,7 +736,9 @@ def test_the_bridge_of_hikabrain_is_a_single_straight_line() -> None:
     assert middle not in _tag("posable")  # a mark that always stays, as the obsidian of old
 
 
-@pytest.mark.parametrize("hall", HALLS)
+@pytest.mark.parametrize(
+    "hall", [hall for hall in HALLS if not hall.startswith(("peinture", "banniere"))]
+)
 def test_a_block_placed_where_nothing_may_stand_goes_at_once(hall: str) -> None:
     """On the next tick, not with the cleaning of each second, and its owner has it back."""
     told = json.loads(_data_pack()["advancement/pose.json"])
@@ -1081,10 +1107,11 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     for game in bundle.by_category():
         (slot,) = {look["slot"] for look in _looks()[game.id]}
         rows.setdefault(slot // 9, []).append(game.category)
-    assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
+    assert all(len(set(names)) == 1 for names in rows.values())  # two rows for many games
+    assert list(dict.fromkeys(names[0] for names in rows.values())) == list(bundle.categories)
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 19
+    assert len(set(every)) == len(bundle.games) == 22
 
 
 def test_the_compass_says_how_many_a_side() -> None:
@@ -1221,8 +1248,8 @@ def _characters() -> list[str]:
         if name.endswith(".mcfunction")
         for line in text.splitlines()
         if "summon mannequin" in line
-        # a victim, a winner: a player's own look; the games that frighten have their own tests
-        and not re.search("mj_mu_ent|mj_podium_|mj_hn_ent|mj_km_ent", line)
+        # a victim, a winner: a player's own look; a dummy; the games that frighten: other tests
+        and not re.search("mj_mu_ent|mj_podium_|mj_gg_paille|mj_hn_ent|mj_km_ent", line)
     }
     return sorted(lines)
 

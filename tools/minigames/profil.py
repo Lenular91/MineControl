@@ -27,7 +27,14 @@ OPEN, SUCCESS, REWARDS = (
 TITLE, TRAIL, EFFECT = 100, 200, 300
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "gray"
 FIRST = "En balade"  # the title of who has none yet
-PVP = ("bedwars", "rush", "tours", "hikabrain", "towers")
+PVP = (
+    "bedwars",
+    "rush",
+    "tours",
+    "hikabrain",
+    "towers",
+)  # those of an achievement: later games do not change it
+FIGHTS = (*PVP, "gun_game")  # where the eliminations are counted
 TOGETHER = ("hanako", "kamikakushi")
 FEAST = 80  # ticks of a victory effect
 MANY, MORE = 30, 100  # games
@@ -114,7 +121,7 @@ EFFECTS = (
     ("lanternes", "Envol de lanternes", "lantern", "pilier"),
 )
 SQUARES = [(r, c) for r in (1, 2, 3, 4) for c in range(1, 8)]  # of the achievements
-GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(1, 8)]
+GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(9)]
 TRAILS_AT = [(2, c) for c in range(1, 8)]
 EFFECTS_AT = [(4, c) for c in range(1, 7)]
 assert len(ACHIEVEMENTS) == len(SQUARES)
@@ -161,7 +168,11 @@ def records(games):
             out[g.id] = [("Manches réussies en une partie", own, "nombre")]
         elif g.id == "murder":
             out[g.id] = [("Tueurs démasqués", own, "nombre")]
-        elif g.id in PVP:
+        elif g.id == "peinture":
+            out[g.id] = [("Cases peintes en une partie", own, "nombre")]
+        elif g.id == "banniere":
+            out[g.id] = [("Bannières rapportées en une partie", own, "nombre")]
+        elif g.id in FIGHTS:
             out[g.id] = [("Éliminations en une partie", own, "nombre")]
         else:
             out[g.id] = [("Victoires de suite", own, "nombre")]
@@ -257,7 +268,11 @@ def write(kit, arenas, games):
             ]
         if g == "build_battle":
             L += [f"{won}run {give('batisseur')}"]
-        if g in PVP:
+        if g == "peinture":
+            L += [most("mj_pe_total")]
+        if g == "banniere":
+            L += [most("mj_pv_pts")]
+        if g in FIGHTS:
             L += [most("mj_pv_tues"), f"execute if score @s mj_pv_tues matches 10.. run {give('dix')}"]
         if g == "bedwars":
             L += [
