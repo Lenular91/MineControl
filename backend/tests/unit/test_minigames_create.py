@@ -1216,6 +1216,16 @@ def test_nobody_sees_what_a_hidden_player_holds() -> None:
     """An invisible player still shows the item in their hand to the seekers."""
     models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
     asleep = "nuit"  # worn by those who sleep in the hamlet: it only darkens their own screen
+    # the wings of the founder: only put on in the lobby, and taken off in the tick that leaves it
+    lobby = "ailes"
+    tick = _data_pack()["function/tick.mcfunction"].splitlines()
+    (trail,) = (k for k, line in enumerate(tick) if line.endswith("profil/trainee"))
+    assert "unless score @s mj_lieu matches 1.. " in tick[trail]
+    (off,) = (k for k, line in enumerate(tick) if line.endswith("profil/replie"))
+    assert trail < off
+    puts_on = [path for path, text in _data_pack().items() if 'item_model="minijeux:ailes"' in text]
+    assert puts_on == ["function/profil/ailes.mcfunction"]
+    models.remove(lobby)
     assert models == {"lit", "masque", "clochette", asleep}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
         assert json.loads(archive.read(f"assets/minijeux/items/{asleep}.json"))["model"] == {

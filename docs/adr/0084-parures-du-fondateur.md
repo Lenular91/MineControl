@@ -25,6 +25,13 @@ traînée et un effet de victoire que personne d'autre ne porte, bien plus beaux
 - Elles ne changent rien au jeu : des particules, des sons, et des modèles sans corps. La couronne et les dragons partent à la fin de l'effet, les ailes
   dès que leur propriétaire quitte le hub.
 - Elles portent le numéro 99, loin de ceux des récompenses à venir.
-- Minecraft ne permet pas d'attacher un objet à un joueur : les ailes le rejoignent à chaque instant. En courant, leur propriétaire
-  peut les voir flotter un peu derrière lui.
-- Le pack de textures atteint 2 020 Ko : la limite promise passe de 2 à 2,5 Mo.
+- **Les ailes sont portées, elles ne suivent pas.** Une première version 3D était une entité que le serveur rapprochait du joueur
+  vingt fois par seconde : dans le vrai jeu, elle restait en arrière dès qu'il allait vite, et passait même devant ses yeux. Minecraft
+  refuse qu'une entité monte sur un joueur. Les ailes sont donc un objet à l'emplacement du casque, que le jeu dessine avec
+  le joueur : aucun retard n'est possible.
+- Un objet porté sur la tête s'incline avec elle. Le modèle fait le mouvement inverse, par pas de 6 degrés, et reste droit dans le
+  dos. Trois nombres écrits sur l'objet choisissent l'ouverture, l'inclinaison et le moment du battement.
+- Le jeu ne dessine pas cet objet à la première personne : leur propriétaire voit ses ailes avec F5, les autres toujours.
+- Elles changent au plus vingt fois par seconde, comme le serveur : le battement est un peu moins lisse que celui d'une entité.
+- Un vrai casque n'est jamais remplacé. L'objet ne s'enlève pas à la main, et part au départ du hub.
+- Le pack de textures atteint 2 072 Ko : la limite promise passe de 2 à 2,5 Mo.
