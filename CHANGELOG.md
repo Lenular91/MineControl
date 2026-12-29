@@ -9,6 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: Pictionary. One player draws a word on a canvas as wide as a theatre, by holding the button and looking where the line
+  goes, with brushes, a bucket, a rubber and an undo. The others answer with `/d`; accents do not matter, and the game tells
+  you when you are close. See [ADR 0091](docs/adr/0091-pictionary.md).
+- Minigames: Téléphone dessiné, for three to eight players. Write a sentence, draw the one of somebody else, describe a
+  drawing without its sentence, and so on. A theatre then tells every story step by step, and hearts go to the best
+  moments. See [ADR 0092](docs/adr/0092-telephone-dessine.md).
 - Minigames: Gun Game. Everybody for themselves in a quarter of smiths, with ten weapons, from an arquebus to a plain fan. Each
   player you bring down gives you the next weapon, being beaten hand to hand costs you one, and the first win with the fan ends
   the game. See [ADR 0088](docs/adr/0088-gun-game.md).
@@ -369,6 +375,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: an operator who watched a game fell out of the map. They now stay in the air like everybody else.
+- Minigames: players who only watch a game are no longer counted among its players.
 - Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.
   Existing servers get it with « Mettre à jour » once stopped. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
 - Kamikakushi: in the glade, the one who counts stayed for ever when nobody moved. She now comes closer, then leaves.

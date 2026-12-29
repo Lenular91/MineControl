@@ -25,6 +25,8 @@ from jump import jump as build_jump
 from maudit import maudit as build_maudit
 from pagodes import pagodes as build_pagodes
 from passerelle import passerelle as build_passerelle
+from peintres import kamishibai as build_theatre
+from peintres import maison as build_maison
 from port import port as build_port
 from puits import puits as build_puits
 from rivages import rivages as build_rivages
@@ -40,7 +42,7 @@ DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_riv
 DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_circuit}
 build_sky = lambda g: (build_dragon if g.get("level") == 2 else build_vallee)(g)
 DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
-DRAW |= {"banniere": build_saisons}
+DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

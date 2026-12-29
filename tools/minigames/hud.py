@@ -150,6 +150,8 @@ ICONS = {
     "aile": "pp.....pp ppp...ppp pppp.pppp ppppppppp ppppppppp ppp.p.ppp pp..p..pp p...p...p .........",
     "eventail": "..ppppp.. .ppwpPpp. pPpppPpwp ppPwpPppp wppPpPppp .ppPnPpp. ..ppnpp.. ...nnn... ....r....",
     "musique": "..ppppppp ..ppppppp ..p.....p ..p.....p ..p.....p ..p...ppp pppp..ppp pppp..ppp .pp......",
+    "palette": "..nnnnn.. .nnnnnnn. nnrrnbbnn nnrrnbbnn nnnnnnnnn nyynn...n nyynn..nn .nnnnnnn. ..nnnn...",
+    "combine": ".rrrrrrr. rrrrrrrrr rrr...rrr rr..k..rr ....k.... ..rrrrr.. .rrwwwrr. .rrwwwrr. rrrrrrrrr",
     "cloche": "....r.... ...yyy... ..ywyyo.. ..ywyyo.. ..ywyyo.. .yywyyyo. ooooooooo ...nnn... ....n....",
     "etoile": "....y.... ....y.... ...ywy... yyyywyyyy .yyyyyyo. ..yyyyo.. ..yyoyo.. .yyo..yo. .y.....o.",
 }

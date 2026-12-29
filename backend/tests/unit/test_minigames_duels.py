@@ -1111,7 +1111,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert list(dict.fromkeys(names[0] for names in rows.values())) == list(bundle.categories)
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 22
+    assert len(set(every)) == len(bundle.games) == 24
 
 
 def test_the_compass_says_how_many_a_side() -> None:
@@ -1163,7 +1163,7 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
                 assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
                 continue
-            if game in ("hanako", "kamikakushi"):  # first the places left
+            if game in ("hanako", "kamikakushi", "telephone"):  # first the places left
                 number = [game.id for game in minigames_bundle().games].index(game) + 1
                 assert clicks["LEFT"] == f"trigger mj_carte set {number}"
             else:

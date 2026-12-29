@@ -75,6 +75,7 @@ import monstres
 import etendard
 import peinture
 import personnages
+import pictionary
 import places
 import profil
 import quartiers
@@ -83,9 +84,12 @@ import salles
 import sculpture
 import sons
 import structures
+import telephone
 import titres
+import toile
 import tours
 import towers
+import trousse
 import visages
 import voltige
 from hide import SOUNDS
@@ -120,6 +124,9 @@ DAC = [g for g in GAMES if g["game"] == "dac"]
 HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
 PARTY = [g for g in GAMES if g["game"] == "party"]
+PICTO = [g for g in GAMES if g["game"] == "pictionary"]
+PHONE = [g for g in GAMES if g["game"] == "telephone"]
+PAINT = PICTO + PHONE  # they draw (toile.py)
 BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
 AIR = [g for g in RACES if "rings" in g]  # races with wings, ring after ring (voltige.py)
 LED = {g["id"]: bateaux for g in BOATS} | {g["id"]: voltige for g in AIR}  # the module that leads those races
@@ -153,10 +160,10 @@ DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel 
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + FIGHTS
+    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + FIGHTS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
-    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + FIGHTS
+    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + PAINT + FIGHTS
 )  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
@@ -612,6 +619,17 @@ W(
         }
     ),
 )
+W(
+    pack / f"data/{NS}/predicate/vole.json",
+    J(
+        {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {"flags": {"is_flying": True}},
+        }
+    ),
+)
+W(fn / "spectre/vole.mcfunction", "gamemode adventure @s\ngamemode spectator @s\n")
 pressed = [{"keybind": f"key.{k}", "color": "#ff9ecf", "bold": True} for k in KEYS]
 W(
     fn / "spectre/aide.mcfunction",
@@ -1253,6 +1271,8 @@ tick += [
 tick += [
     "# Spectators stay around their arena: the game itself can take them to the lobby, through a player's eyes",
     f"execute in minecraft:overworld as @a[distance=0..,{WATCH}] in {DIM} run function {NS}:spectre/rappel",
+    # the plugin of the lobby takes back an operator's right to fly a tick after they left: they would fall
+    f"execute in {DIM} as @a[distance=0..,{WATCH}] unless predicate {NS}:vole run function {NS}:spectre/vole",
     f"execute in {DIM} as @a[distance=0..,{WATCHING}] at @s run function {NS}:spectre/tick",
 ]
 for g in ALL:
@@ -1637,6 +1657,8 @@ RULES_OF |= {
     "kamikakushi": kami_rules,
     "party": bal.rules,
     "gun": armes.rules,
+    "pictionary": pictionary.rules,
+    "telephone": telephone.rules,
 } | {k: m.rules for k, m in DUEL.items()}
 
 
@@ -1673,6 +1695,16 @@ for g in LATE_JOIN:
     own_sec[g["id"]] = lines["second"]
     WINDOWS[g["id"]] = lines.get("windows")
     charge += lines["load"]
+# The canvases of the drawing games, and what their players type. After the rules, which read the button first.
+tools = SimpleNamespace(
+    W=W, fn=fn, data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)), NS=NS, SNBT=SNBT
+)
+lines = toile.write(tools, {pictionary.CANVAS: PICTO[0]["canvas"][0]} | telephone.canvases(PHONE[0]))
+tick += ["# Canvases", *lines["tick"]]
+charge += lines["load"]
+charge += toile.spoken(
+    tools, [("mj_pi_joue", f"{NS}:pictionary/devine"), ("mj_te_joue", f"{NS}:telephone/dicte")]
+)
 # The creatures of the horror games walk by themselves when a game moves them (sculpture.py)
 tick += [f"execute as @e[type=item_display,tag=mj_mo] at @s run function {NS}:modele/tic"]
 charge += sculpture.LOAD
@@ -1713,6 +1745,8 @@ def placed(g):
     return {
         "dac": "mj_dc_classe",
         "party": "mj_bp_classe",
+        "pictionary": "mj_pi_classe",
+        "telephone": "mj_te_classe",
         "hanako": "mj_hn_classe",
         "kamikakushi": "mj_km_classe",
         "hide": f"{hide_mark(g)}_classe",
@@ -1871,6 +1905,8 @@ NEED = {
     "gun_game": ("eventail", "#ffb03b"),
     "peinture": ("pinceau", "#ff9ad5"),
     "banniere": ("banniere", "#ff8a5c"),
+    "pictionary": ("palette", "#8fe3b0"),
+    "telephone": ("combine", "#ffb38a"),
 }
 
 
@@ -2063,7 +2099,17 @@ tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 # Where nobody hides and no colour tells a team
-NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux", "block_party", "elytres", "gun_game")
+NO_PUSH = (
+    "jump",
+    "dropper",
+    "de_a_coudre",
+    "bateaux",
+    "block_party",
+    "elytres",
+    "gun_game",
+    "pictionary",
+    "telephone",
+)
 lines = titres.write(
     lobby,
     *(
@@ -2177,8 +2223,7 @@ for g in ALL:
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}"
-        # with few places, who watches is not one of the players
-        + (f",scores={{mj_lieu={NUMBER[i]}}}]" if g in FEW else "]"),
+        f",scores={{mj_lieu={NUMBER[i]}}}]",  # who watches is not one of the players
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
         + (
             f"tag={hide_mark(g)}_cache]"
@@ -2193,6 +2238,10 @@ for g in ALL:
             if g in DAC
             else "tag=mj_bp_joue]"
             if g in PARTY
+            else "tag=mj_pi_joue]"
+            if g in PICTO
+            else "tag=mj_te_joue]"
+            if g in PHONE
             else "tag=mj_hn_vivant]"
             if g in HANAKO
             else "tag=mj_km_vivant]"
@@ -2223,6 +2272,8 @@ for g in ALL:
         *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
         *([*put(f"#{i}_pose", "a"), *put(f"#{i}_but", "b")] if g in HANAKO + KAMI else []),
         *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
+        *([*put(f"#{i}_tour", "a"), *put(f"#{i}_tours", "b")] if g in PICTO else []),
+        *([*put(f"#{i}_pas", "a"), *put(f"#{i}_n", "b"), *put(f"#{i}_h", "c")] if g in PHONE else []),
         *([*put(f"#{i}_tete", "a")] if g in GUN else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
@@ -2320,6 +2371,27 @@ for g in ALL:
             (f"execute {called} run ", row(rounds, lives, run)),
             (f"execute {alone} run ", row(rounds, train)),
             (f"execute {alone} {called} run ", row(rounds, train, run)),
+        ]
+    if g in PICTO:
+        alone, states = pictionary.when(i)
+        turns = pill("palette", seg("Dessin ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+        playing = [
+            ("", row(turns, live)),
+            (
+                f"execute {states[pictionary.CHOOSE]} run ",
+                row(turns, pill("sablier", seg("Choix du mot", GR))),
+            ),
+            (f"execute {states[pictionary.SHOW]} run ", row(turns)),
+            (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+        ]
+    if g in PHONE:
+        alone, reveal = telephone.when(i)
+        steps = pill("combine", seg("Étape ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+        story = pill("combine", seg("Histoire ", GR), raw("$(c)", col), seg("/", GR), raw("$(b)", GR))
+        playing = [
+            ("", row(steps, live)),
+            (f"execute {reveal} run ", row(story)),
+            (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
         ]
     if g in GUN:
         best = pill("eventail", seg("Meilleure arme ", GR), raw("$(a)", col), seg(f"/{armes.LAST}", GR))
@@ -3147,6 +3219,7 @@ W(z / "commands/fondateur.yml", D({"commands": fondateur.commands(NS)}))
 for name, content in profil.windows(frame, SC, PROFILES).items():
     window(f"mj_{name}", content)
 W(z / "commands/profil.yml", D({"commands": profil.commands(NS)}))
+W(z / "commands/devine.yml", D({"commands": {"devine": toile.command(NS)}}))
 W(z / "commands/groupe.yml", D({"commands": {"party": groupes.command(NS)}}))
 # The compass, and the way back to the lobby for who lost the bed that leads there
 W(
@@ -3241,6 +3314,7 @@ h = hud.build(
     raw_pack,
     fenetres.files(SHEETS)
     | armurerie.files()
+    | trousse.files()
     | personnages.files()
     | avis.files()
     | banniere.files(NAME)

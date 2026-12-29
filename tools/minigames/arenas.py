@@ -824,6 +824,61 @@ GAMES = [
             "Du 1v1 au 4v4.",
         ],
     ),
+    dict(
+        id="pictionary",
+        family="craft",
+        arena="Pictionary",
+        name="Pictionary",
+        color="yellow",
+        hexa="#8fe3b0",
+        game="pictionary",  # our own rules (pictionary.py) in a paper theatre (peintres.py); alone, a free canvas
+        least=1,
+        players=2,
+        minutes=90,  # a safety only: every player draws once to three times
+        x=-8200,
+        half=62,
+        layers=[],
+        icon="painting",
+        glass="lime_stained_glass",
+        floor="lime_concrete",
+        map="Kamishibai",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Chacun son tour, dessine un mot sur la toile géante : les autres le devinent !",
+            "Pour répondre, tape /d ta réponse. Plus tu trouves vite, plus tu gagnes de points.",
+            "Celui qui dessine choisit son mot : plus il est difficile, plus il rapporte.",
+            "Garde le clic droit pour peindre, vise les pots pour changer de couleur.",
+        ],
+    ),
+    dict(
+        id="telephone",
+        family="craft",
+        arena="Telephone",
+        name="Téléphone dessiné",
+        color="yellow",
+        hexa="#ffb38a",
+        game="telephone",  # our own rules (telephone.py) in the house of the painters (peintres.py)
+        least=1,
+        players=3,  # fewer: free canvases
+        most=8,
+        minutes=90,  # a safety only
+        x=-8600,
+        half=76,
+        layers=[],
+        icon="writable_book",
+        glass="orange_stained_glass",
+        floor="orange_concrete",
+        map="Maison des peintres",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Écris une phrase. Le joueur suivant la dessine, le suivant décrit le dessin, et ainsi de suite !",
+            "Personne ne voit plus loin que l'étape d'avant : les phrases finissent rarement comme prévu.",
+            "À la fin, le théâtre raconte chaque histoire. Donne tes coups de cœur aux meilleures.",
+            "De 3 à 8 joueurs. Moins nombreux, chacun dessine librement.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies

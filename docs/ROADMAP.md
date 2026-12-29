@@ -522,4 +522,12 @@
   - [x] Deux forts identiques, trois chemins et un souterrain parcourus par des robots
   - [x] Vol, sauvetage, chute, déconnexion et victoire joués par des robots
   - [ ] Valider les chemins et l'équipement avec de vrais joueurs
+- [ ] **Phase 81 - Pictionary** (branche `feat/elytres-et-block-party`) ([ADR 0091](adr/0091-pictionary.md))
+  - [x] Une toile peinte du regard, sept outils, 344 mots, des indices et des réponses proches
+  - [x] Parties complètes jouées par des robots, avec départs et arrivées en cours de route
+  - [ ] Valider le confort du pinceau et le choix des mots avec de vrais joueurs
+- [ ] **Phase 82 - Téléphone dessiné** (branche `feat/elytres-et-block-party`) ([ADR 0092](adr/0092-telephone-dessine.md))
+  - [x] Huit ateliers fermés, un théâtre qui raconte chaque histoire, des coups de cœur
+  - [x] Parties complètes jouées par des robots, à trois et à huit
+  - [ ] Valider les durées de chaque étape avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

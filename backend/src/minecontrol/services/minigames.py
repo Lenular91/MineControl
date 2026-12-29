@@ -241,7 +241,8 @@ def patch_settings(settings: dict[str, Any], patch: SettingsPatch) -> dict[str, 
 
 
 def _extract(archive: zipfile.ZipFile, name: str, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.parent.is_dir():  # thousands of files, in a few folders
+        target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(archive.read(_FILES + name))
 
 

@@ -96,3 +96,5 @@ un nouvel ADR qui remplace l'ancien.
 | [0088](0088-gun-game.md) | Gun Game : dix armes, chacun pour soi, dans un quartier de forgerons | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0089](0089-bataille-de-peinture.md) | Bataille de peinture : deux équipes sur une feuille géante, comptée bloc par bloc | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0090](0090-vol-de-banniere.md) | Vol de bannière : deux forts, deux saisons, quatre chemins et un souterrain | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0091](0091-pictionary.md) | Pictionary : une toile peinte à distance, des mots au choix, des réponses jamais exécutées | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0092](0092-telephone-dessine.md) | Téléphone dessiné : phrases et dessins de main en main, puis un théâtre qui raconte tout | Implémentée sur la branche `feat/elytres-et-block-party` |

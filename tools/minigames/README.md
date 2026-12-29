@@ -62,6 +62,11 @@ Three more games fight with the rules of `duels.py`. Gun Game has its rules in `
 `etendard.py` and its map in `saisons.py`, of which only one half is drawn: the build stops if one of its ways is closed
 ([ADR 0090](../../docs/adr/0090-vol-de-banniere.md)).
 
+The two drawing games share the canvas of `toile.py`, painted from afar, the pictures of its tools in `trousse.py` and
+their maps in `peintres.py`. Pictionary has its rules in `pictionary.py` and its words in `mots.py`
+([ADR 0091](../../docs/adr/0091-pictionary.md)), the drawn telephone in `telephone.py`
+([ADR 0092](../../docs/adr/0092-telephone-dessine.md)). What a player types never runs: `toile.py` reads it letter by letter.
+
 Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
 levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the
 build stops if a jump can be skipped), the other places of Hide and Seek in `port.py` and

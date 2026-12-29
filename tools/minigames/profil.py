@@ -168,6 +168,10 @@ def records(games):
             out[g.id] = [("Manches réussies en une partie", own, "nombre")]
         elif g.id == "murder":
             out[g.id] = [("Tueurs démasqués", own, "nombre")]
+        elif g.id == "pictionary":
+            out[g.id] = [("Points en une partie", own, "nombre")]
+        elif g.id == "telephone":
+            out[g.id] = [("Coups de cœur en une partie", own, "nombre")]
         elif g.id == "peinture":
             out[g.id] = [("Cases peintes en une partie", own, "nombre")]
         elif g.id == "banniere":
@@ -268,6 +272,10 @@ def write(kit, arenas, games):
             ]
         if g == "build_battle":
             L += [f"{won}run {give('batisseur')}"]
+        if g == "pictionary":
+            L += [most("mj_pi_pts")]
+        if g == "telephone":
+            L += [most("mj_te_pts")]
         if g == "peinture":
             L += [most("mj_pe_total")]
         if g == "banniere":

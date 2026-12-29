@@ -116,6 +116,8 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "gun_game": 2,
         "peinture": 2,
         "banniere": 2,
+        "pictionary": 2,
+        "telephone": 3,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -140,7 +142,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre", "Block Party"]),
         ("Parcours", ["Jump", "Dropper", "Course de bateaux", "Course en élytres"]),
         ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi"]),
-        ("Création", ["Build Battle"]),
+        ("Création", ["Build Battle", "Pictionary", "Téléphone dessiné"]),
     ]
 
 
@@ -402,6 +404,29 @@ def test_a_spectator_always_knows_the_way_out() -> None:
     assert 'menu:"mj_quitter"' in held
 
 
+def test_an_operator_who_watches_never_falls() -> None:
+    """The lobby gives operators the right to fly, and its plugin takes it back once they left:
+    in spectator mode they then fell out of the map."""
+    pack = _data_pack()
+    flying = json.loads(pack["predicate/vole.json"])
+    assert flying["predicate"] == {"flags": {"is_flying": True}}
+    lines = pack["function/tick.mcfunction"].splitlines()
+    (held,) = [line for line in lines if "unless predicate minijeux:vole " in line]
+    # also who waits to come back in a duel, so without any other condition
+    assert "as @a[distance=0..,gamemode=spectator,scores={mj_lieu=1..}] unless" in held
+    again = pack["function/spectre/vole.mcfunction"].splitlines()
+    assert again == ["gamemode adventure @s", "gamemode spectator @s"]
+
+
+def test_who_watches_is_not_counted_among_the_players() -> None:
+    second = _data_pack()["function/seconde.mcfunction"]
+    counts = re.findall(r"store result score #(\w+) mj_n if entity (@a\[tag=mj_\1.*)", second)
+    rooms = [*(g.id for g in minigames_bundle().games), *(r for r, _ in minigames_bundle().rooms)]
+    assert dict(counts) == {
+        arena: f"@a[tag=mj_{arena},scores={{mj_lieu={k}}}]" for k, arena in enumerate(rooms, 1)
+    }
+
+
 def test_a_spectator_stays_around_their_game() -> None:
     """The game itself takes them to the lobby with the player whose eyes they borrow, or from
     its own menu: they come back to the balcony, only the two keys lead out."""
@@ -415,7 +440,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 48)
+            str(number) for number in range(1, 50)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -423,10 +448,13 @@ def test_a_spectator_stays_around_their_game() -> None:
         "115",  # or the school
         "116",  # or the forest
         "108",  # or the wells
-        *(str(number) for number in range(142, 147)),  # those of the other maps too
+        *(str(number) for number in range(144, 149)),  # those of the other maps too
         "117",  # or the boats
-        *("118", "147"),  # or who flies, on both maps
-        *(str(number) for number in (*range(110, 115), *range(121, 138))),  # or a duel
+        *("118", "149"),  # or who flies, on both maps
+        *("123", "124"),  # or who watches the painters
+        *(
+            str(number) for number in (*range(110, 115), *range(121, 123), *range(125, 140))
+        ),  # or a duel
         "120",  # or the smiths
     ]
 
@@ -493,6 +521,10 @@ def test_the_data_pack_only_calls_what_it_holds() -> None:
         for name in re.findall(pattern, text)
     }
     assert len(called) > 100
+    for path, text in files.items():  # nor a macro without a variable: the whole file is refused
+        if path.endswith(".mcfunction"):
+            for line in text.splitlines():
+                assert line.startswith("$") == bool(re.search(r"\$\(\w+\)", line)), (path, line)
     assert called - held == set()
 
 
@@ -1022,12 +1054,11 @@ QUARTERS = {
     "PvP": {(-40, z) for z in (0, -11, 11, -22, 22, -33, 33)} | {(-33, 45)},  # at the corner
     "Mystère": {(40, z) for z in (0, -11, 11, -22, 22)},
     "Élimination": {(x, -45) for x in (-11, 0, -22, -33)},
-    "Création": {(11, -45)},
+    "Création": {(x, -45) for x in (11, 22, 33)},
     "Parcours": {(x, 45) for x in (-22, -11, 11, 0)},
 }
 # Places without a game yet: a small garden, ready for the next one.
 FREE = {(40, z) for z in (-33, 33)} | {
-    *((x, -45) for x in (22, 33)),
     *((x, 45) for x in (22, 33)),
 }
 # Those with a building of their own; the others have a gate, whose back is away from the square.
@@ -1085,7 +1116,7 @@ def test_the_compass_leads_to_each_quarter() -> None:
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    assert len(stands) == 22
+    assert len(stands) == 24
     assert set(GATES) <= set(stands)
     for (x, z), turned in GATES.items():
 
@@ -1176,7 +1207,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 22
+    assert len(named) == 24
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 
@@ -1235,6 +1266,7 @@ def test_the_other_arenas_get_their_evening_back() -> None:
 def test_nobody_sees_what_a_hidden_player_holds() -> None:
     """An invisible player still shows the item in their hand to the seekers."""
     models = set(re.findall(r'item_model="minijeux:(\w+)"', "".join(_data_pack().values())))
+    toile = ("pinceau_fin", "pinceau", "pinceau_large", "seau", "gomme", "annuler", "effacer")
     asleep = "nuit"  # worn by those who sleep in the hamlet: it only darkens their own screen
     # the wings of the founder: only put on in the lobby, and taken off in the tick that leaves it
     lobby = "ailes"
@@ -1251,6 +1283,12 @@ def test_nobody_sees_what_a_hidden_player_holds() -> None:
         held = [k for k, v in _data_pack().items() if f'item_model="minijeux:{weapon}"' in v]
         assert held and all(path.startswith("function/gun_game/") for path in held)
         models.remove(weapon)
+    # the brushes and the other tools of the games where one draws
+    for tool in (*toile, "mot", "fini", "coup_de_coeur"):
+        held = [k for k, v in _data_pack().items() if f'item_model="minijeux:{tool}"' in v]
+        drawn = ("function/toile/", "function/pictionary/", "function/telephone/")
+        assert held and all(path.startswith(drawn) for path in held)
+        models.remove(tool)
     assert models == {"lit", "masque", "clochette", asleep}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
         assert json.loads(archive.read(f"assets/minijeux/items/{asleep}.json"))["model"] == {

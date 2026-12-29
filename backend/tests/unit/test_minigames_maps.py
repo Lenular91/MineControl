@@ -405,6 +405,30 @@ def test_the_drawings_are_not_kept_in_memory() -> None:
     assert sum(drawn.values()) < 30_000
 
 
+def _corner(orders: list[str]) -> tuple[int, int, int]:
+    (line,) = [line for line in orders if line.startswith("place ")]
+    x, y, z = (int(n.lstrip("~") or 0) for n in line.split()[3:6])
+    return x, y, z
+
+
+def _hold(held: dict[str, Any], corner: tuple[int, int, int], boxes: list[list[int]]) -> None:
+    """A lantern or a lily pad of a structure has something to lean on; those that hang from
+    nothing, on purpose, are laid by a command."""
+    names = [entry["Name"].removeprefix("minecraft:") for entry in held["palette"]]
+    spots = {tuple(block["pos"]) for block in held["blocks"]}
+    for block in held["blocks"]:
+        name = names[block["state"]]
+        if name not in ("lantern", "soul_lantern", "lily_pad"):
+            continue
+        x, y, z = block["pos"]
+        above = held["palette"][block["state"]].get("Properties", {}).get("hanging") == "true"
+        x, y, z = x, y + (1 if above else -1), z
+        a, b, c = (n + low for n, low in zip((x, y, z), corner, strict=True))
+        assert (x, y, z) in spots or any(
+            x1 <= a <= x2 and y1 <= b <= y2 and z1 <= c <= z2 for x1, y1, z1, x2, y2, z2 in boxes
+        ), (name, a, b, c)
+
+
 def test_every_map_is_a_structure_the_game_can_read() -> None:
     drawings = _drawings()
     maps = {arena for game in (*RACES, "hide_seek") for arena in ARENAS[game]}
@@ -426,8 +450,12 @@ def test_every_map_is_a_structure_the_game_can_read() -> None:
             line for line in rest if not line.endswith(" strict") and not line.startswith("clone ")
         ]
         assert all(line.startswith("setblock ") or "{" in line for line in small)
-        kept = {block["Name"].removeprefix("minecraft:") for block in held["palette"]}
-        assert kept & {"lantern", "soul_lantern", "lily_pad"} == set()  # some hang from nothing
+        boxes = [
+            [int(n.lstrip("~") or 0) for n in line.split()[1:7]]
+            for line in orders
+            if line.startswith("fill ")
+        ]
+        _hold(held, _corner(orders), boxes)
         spots = {tuple(block["pos"]) for block in held["blocks"]}
         assert len(spots) == len(held["blocks"])  # nothing drawn twice
         for axis, size in enumerate(held["size"]):
