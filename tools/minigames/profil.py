@@ -673,6 +673,7 @@ def write(kit, arenas, games):
         second=[call("seconde")],
         load=[
             "scoreboard objectives add mj_prof trigger",
+            *own_things["load"],
             *(
                 f"scoreboard objectives add {k} dummy"
                 for k in (
@@ -985,7 +986,7 @@ def windows(frame, small, games):
                 ("Titre, sous ton nom", "Traînée, dans le hub", "Quand tu gagnes une partie"),
                 (
                     "Des lettres d'or où passe une lumière",
-                    "Des ailes d'or dans le dos, et une fleur sous chaque pas",
+                    "De grandes ailes de feu, qui battent quand tu cours et quand tu voles",
                     "Une couronne d'or descend du ciel entre deux dragons",
                 ),
                 (TITLE, TRAIL, EFFECT),

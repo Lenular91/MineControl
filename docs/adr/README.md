@@ -89,4 +89,5 @@ un nouvel ADR qui remplace l'ancien.
 | [0081](0081-kamikakushi-la-suite.md) | Kamikakushi, chapitres 3 à 6 : le village, la maison du médecin, l'arbre et la fuite | Implémentée sur la branche `feat/profil-et-protection` |
 | [0082](0082-quartiers-du-hub.md) | Un quartier du hub par catégorie de jeux, avec des places libres pour les prochains | Implémentée sur la branche `feat/hub-quartiers` |
 | [0083](0083-messages-de-kamikakushi.md) | Kamikakushi : messages importants au milieu de l'écran, et un carnet qui les garde | Implémentée sur la branche `feat/hub-quartiers` |
-| [0084](0084-parures-du-fondateur.md) | Un titre, une traînée et un effet de victoire pour le fondateur seul | Implémentée sur la branche `feat/hub-quartiers` |
+| [0084](0084-parures-du-fondateur.md) | Un titre, une traînée et un effet de victoire pour le fondateur seul | Implémentée sur les branches `feat/hub-quartiers` et `feat/ailes-et-place` |
+| [0085](0085-grande-place-du-hub.md) | Une grande place pour le hub, tous les jeux autour, un côté par catégorie | Implémentée sur la branche `feat/ailes-et-place` |

@@ -1,14 +1,14 @@
 """The creatures of the two horror games, sculpted for them: nobody there has the shape of a player any more.
 
 Drawn with the tools of sculpture.py: sixteen to a block, x to their own left, z before them. A joint is written
-once for the left (« _g ») and mirrored for the right (« _d »).
+once for the left (« _g ») and mirrored for the right (« _d »). The wings of the founder (ailes.py) move like them.
 """
 
-import math
-
+import ailes
+import sacre
 import sculpture
 from personnages import ARMS, LEGS, Skin, dark
-from sculpture import Bone, Box, Creature, Move, drawn, mirrored, mix, over, stuff
+from sculpture import Bone, Box, Creature, Move, both, cycle, drawn, mix, over, pair, stuff
 
 BLACK, INK, HAIR = (8, 6, 11), (24, 19, 26), (46, 37, 46)
 WAX, BONE, GUM = (218, 214, 204), (216, 206, 170), (92, 22, 30)
@@ -19,36 +19,6 @@ torn_hair = lambda n=7: stuff(HAIR, 0.12, 0.6, 0.15, ragged=n, edge=0, seed=4)
 void = stuff(BLACK, 0.03, seed=5)
 teeth = stuff(BONE, 0.12, 0.25, 0.2, edge=0.25, seed=6)
 gum = stuff(GUM, 0.2, 0.2, 0.2, seed=7)
-
-
-def flip(box):
-    """The same box on the other side."""
-    (x1, y1, z1), (x2, y2, z2) = box.a, box.b
-    turn = box.turn and (
-        box.turn[0],
-        box.turn[1] * (1 if box.turn[0] == "x" else -1),
-        (-box.turn[2][0], *box.turn[2][1:]),
-    )
-    return Box((-x2, y1, z1), (-x1, y2, z2), mirrored(box.paint), turn, box.fine, box.skip)
-
-
-def pair(name, parent, pivot, boxes, glow=0):
-    """A joint on each side. parent: of the left one; its mirror hangs from the mirror of that one."""
-    other = parent[:-2] + "_d" if parent and parent.endswith("_g") else parent
-    return {
-        f"{name}_g": Bone(parent, pivot, boxes, glow),
-        f"{name}_d": Bone(other, (-pivot[0], *pivot[1:]), [flip(b) for b in boxes], glow),
-    }
-
-
-def both(name, rx=0, ry=0, rz=0, rx_d=None):
-    """The same turn on each side; rx_d: another swing on the right."""
-    return {f"{name}_g": (rx, ry, rz), f"{name}_d": (rx if rx_d is None else rx_d, -ry, -rz)}
-
-
-def cycle(n, pose):
-    """n poses of a step; pose(s, c): the sine and the cosine of where it is."""
-    return [pose(math.sin(2 * math.pi * k / n), math.cos(2 * math.pi * k / n)) for k in range(n)]
 
 
 # ---------------------------------------------------------------------- the one who counts
@@ -141,7 +111,7 @@ def counter():
             ],
         ),
         "joue_g": Bone("tete", (3.9, 40, 0.4), cheek),
-        "joue_d": Bone("tete", (-3.9, 40, 0.4), [flip(b) for b in cheek]),
+        "joue_d": Bone("tete", (-3.9, 40, 0.4), [sculpture.flip(b) for b in cheek]),
         "cheveux": Bone("tete", (0, 43, -3.8), [Box((-4.7, 20.5, -6), (4.7, 44.7, -3.8), torn_hair(9))]),
         **pair(
             "bras",
@@ -1515,7 +1485,10 @@ FIGURES = {  # name -> boxes, the middle of the model
     "lampion_eteint": (paper_lantern(False), 6),
     "lampion_allume": (paper_lantern(True), 6),
 }
-CREATURES = {c.name: c for c in (counter(), girl(), inspector(), crawler(), hanako(), villager(), patient())}
+CREATURES = {
+    c.name: c
+    for c in (counter(), girl(), inspector(), crawler(), hanako(), villager(), patient(), ailes.wings())
+}
 STILL = [
     Creature(name, {"tout": Bone(None, (0, middle, 0), boxes)}, {"repos": Move([{}], 20)})
     for name, (boxes, middle) in FIGURES.items()
@@ -1524,7 +1497,7 @@ STILL = [
 
 def files(light_file):
     """path -> picture or JSON, for the pack."""
-    return sculpture.files([*CREATURES.values(), *STILL], light_file) | {
+    return sculpture.files([*CREATURES.values(), *STILL, *sacre.SHAPES], light_file) | {
         "assets/minijeux/textures/entity/npc/statue.png": light_file(statue())
     }
 

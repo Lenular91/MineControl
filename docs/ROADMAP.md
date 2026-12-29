@@ -488,7 +488,7 @@
   - [x] Un quartier par catégorie, son entrée et ses chemins, le nord de l'île agrandi
   - [x] Dix places libres déjà dessinées, attribuées par catégorie
   - [x] Clic sur une catégorie de la boussole pour y aller
-  - [ ] Valider le nouveau hub avec de vrais joueurs
+  - [x] Essayé par le fondateur : trop éparpillé, remplacé par la grande place (phase 75)
 - [ ] **Phase 73 - Messages de Kamikakushi** (branche `feat/hub-quartiers`) ([ADR 0083](adr/0083-messages-de-kamikakushi.md))
   - [x] Panneau au milieu de l'écran pour les indices, les objectifs et les dangers
   - [x] Carnet qui garde tout, transmis à qui arrive en cours de partie
@@ -496,5 +496,10 @@
 - [ ] **Phase 74 - Parures du fondateur** (branche `feat/hub-quartiers`) ([ADR 0084](adr/0084-parures-du-fondateur.md))
   - [x] Un titre, une traînée et un effet de victoire à lui, à mettre ou à enlever
   - [x] Refusés et invisibles pour les autres joueurs, retirés si le fondateur change
+  - [x] Ailes, dragons et couronne en modèles 3D, à la place des particules
   - [ ] Valider leur allure dans le vrai jeu
+- [ ] **Phase 75 - La grande place du hub** (branche `feat/ailes-et-place`) ([ADR 0085](adr/0085-grande-place-du-hub.md))
+  - [x] Tous les jeux autour d'une place, un côté par catégorie, onze places libres
+  - [x] Aucun jeu caché depuis le centre, tous atteints à pied par un robot
+  - [ ] Valider le nouveau hub avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

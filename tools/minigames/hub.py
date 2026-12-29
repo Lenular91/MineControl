@@ -1,4 +1,5 @@
-"""The lobby: an island with a plaza and a quarter for each family of games (QUARTERS), a pagoda, a tea house, islets.
+"""The lobby: an island with one great square, a side for each family of games (QUARTERS), and in its corners a
+pagoda, a tea house, a sand garden and a crystal pool, islets around.
 
 A new game goes to the first free place of its family; until then, a free place is a small garden."""
 
@@ -9,35 +10,38 @@ from arenas import G, crystal, hsh, noise, pick
 from pagoda import RED, Draw, pagoda, place, roof, turn
 
 LOBES = (
-    (0, 0, 56),
-    (-38, -35, 29),
-    (38, 6, 24),
-    (0, -42, 22),
-    (0, 40, 20),
-    (-40, 24, 22),
-    (34, 34, 20),
-    (0, -52, 28),
-    (50, -2, 18),
-    (0, 42, 21),
+    (0, 0, 75),
+    (-62, -64, 29),
+    (62, -62, 23),
+    (60, 60, 23),
+    (-60, 60, 23),
+    (-58, 14, 20),
 )
-PAG = (-37, -34)
-TEA = (42, 8)
-POOL = (0, -44)
-# The duels share a court beside the plaza: a wrestling ring, and a gate on each of its four sides
-COURT = (-26, 21)
-GATES = [(-6, 0, 3), (0, 6, 2), (0, -6, 0), (6, 0, 1)]  # from its middle, and how each one is turned
-PLAZA = [(-10, -20, 0), (10, -20, 0), (18, -14, 0), (-18, -14, 0)]  # around the north of the plaza
-POOLSIDE = [(0, -65, 0), (-10, -63, 0), (10, -63, 0), (-19, -57, 0), (19, -57, 0)]  # behind the crystal pool
+# The corners, each behind a corner of the square
+PAG = (-62, -66)
+TEA = (63, -63)
+POOL = (-60, 60)
+ZEN = (62, 62)
+# The islets, and the grove on the way to the waterfall
+BELL, SHRINE, PAVILION, FALLS = (-90, 38), (91, -34), (90, 40), (-94, 2)
+GROVE = (-66, 18)
+# On the lawns, inside the street: a wrestling ring, a pond, and the best players of the evening. All of them stand
+# towards a corner of the square, where no game is hidden behind them.
+RING = (-20, -21)
+LOTUS = (20, -21)
+# Their ranking, their podium. First, second, third: aside from the middle, and the height of the feet.
+BOARD, PODIUM, STEPS = (22, 23), (-22, 23), ((0, 3), (1.5, 2), (-1.5, 1.5))
 # The places of each family of games (arenas.FAMILIES): x, z, and how it is turned (0: its back to the north).
-# Their order is the one in which new games take them.
+# All of them face the middle, 11 blocks apart. Their order is the one in which new games take them.
+STEP = 11
 QUARTERS = {
-    "duel": [(COURT[0] + a, COURT[1] + b, n) for a, b, n in GATES] + [(-32, 6, 0), (-22, 7, 0), (-41, 26, 1)],
-    "last": [*PLAZA, (16, 12, 0)],
-    "course": [(10, 22, 0), (-10, 22, 0), (0, 54, 2), (-12, 47, 3), (12, 47, 1)],
-    "secret": [(-12, -29, 0), (12, -29, 0), *POOLSIDE],
-    "craft": [(43, -12, 0), (58, 6, 1), (58, -7, 1)],
+    "duel": [(-40, STEP * k, 3) for k in (0, -1, 1, -2, 2, -3, 3)],
+    "last": [(STEP * k, -45, 0) for k in (-1, 0, -2, -3)],
+    "course": [(STEP * k, 45, 2) for k in (-1, 1, 0, -2, 2, -3, 3)],
+    "secret": [(40, STEP * k, 1) for k in (0, -1, 1, -2, 2, -3, 3)],
+    "craft": [(STEP * k, -45, 0) for k in (1, 2, 3)],
 }
-# The games that keep a place of their own in their quarter, whatever comes before them in the list
+# The games that keep a place of their own on their side, whatever comes before them in the list
 HOME = {
     "towers": 4,
     "bateaux": 0,
@@ -50,54 +54,77 @@ HOME = {
     "hide_seek": 4,
 }
 SITES = [site for quarter in QUARTERS.values() for site in quarter]
-# The gate of each quarter: x, z, how it is turned, half its width, its height, the colour of its flags.
-# The plaza is the quarter of the last one standing: one arrives there, it has no gate.
-ENTRANCES = {
-    "duel": (-15, 10, 1, 3, 8, "red"),
-    "course": (0, 18, 0, 4, 10, "light_blue"),
-    "secret": (0, -25, 0, 4, 10, "purple"),
-    "craft": (21, 6, 1, 3, 8, "yellow"),
-}
-# Where the compass sets a player down in each quarter: x, z, and what they look at
+# The colour of each family, on the flags and along the street
+DYES = {"duel": "red", "last": "orange", "course": "light_blue", "secret": "purple", "craft": "yellow"}
+# The flags, where two families meet: x, z, and the family shown to the west, the north, the east and the south
+FLAGS = (
+    (-32, -37, "duel", "last", "last", "duel"),
+    (5, -38, "last", "craft", "craft", "last"),
+    (32, -37, "craft", "craft", "secret", "secret"),
+    (32, 37, "course", "secret", "secret", "course"),
+    (-32, 37, "duel", "duel", "course", "course"),
+)
+# Where the compass sets a player down before each side: x, z, and what they look at
 ARRIVALS = {
-    "duel": (-17, 12, 48),
-    "last": (0, 9, 180),
-    "course": (0, 20, 0),
-    "secret": (0, -28, 180),
-    "craft": (37, -5, -143),
+    "duel": (-31, 0, 90),
+    "last": (-17, -36, 180),
+    "course": (0, 35, 0),
+    "secret": (31, 0, -90),
+    "craft": (22, -36, 180),
 }
+OUTER, INNER = (
+    (46, 51, 8),
+    (30, 35, 6),
+)  # the street around the square: half its sides, and its rounded corners
 FLAT = [
-    (0, 0, 30),
     (*PAG, 25),
     (*TEA, 14),
-    (*POOL, 12),
-    (0, 30, 14),
-    (0, 46, 12),
     (*POOL, 17),
-    (0, -25, 9),
-    (37, 32, 10),
-    (-50, 33, 7),
-    (52, -14, 7),
-    (-59, 8, 6),
-    (*COURT, 13),
-] + [(x, z, 8) for x, z, _ in SITES]
-RIVER = [
-    (7, -42),
-    (20, -41),
-    (33, -33),
-    (37, -20),
-    (34, -8),
-    (28, 3),
-    (27, 13),
-    (20, 22),
-    (9, 29),
-    (-4, 30),
-    (-16, 32),
-    (-27, 38),
-    (-36, 43),
-    (-50, 49),
-    (-60, 53),
+    (*ZEN, 11),
+    (*GROVE, 7),
+    (-68, 43, 7),
+    (68, -46, 7),
+    (68, 46, 7),
+    (-70, 8, 6),
 ]
+# From the crystal pool: all around the square to the north-west, and along its west side. Both fall off the island.
+RIVERS = (
+    [
+        (-53, 60),
+        (-40, 60),
+        (-25, 61),
+        (-11, 60),
+        (5, 59),
+        (20, 61),
+        (34, 59),
+        (45, 56),
+        (53, 48),
+        (56, 36),
+        (55, 22),
+        (57, 8),
+        (55, -8),
+        (57, -22),
+        (55, -36),
+        (52, -47),
+        (45, -55),
+        (33, -60),
+        (18, -59),
+        (4, -61),
+        (-10, -59),
+        (-22, -62),
+        (-31, -68),
+        (-34, -76),
+        (-35, -86),
+    ],
+    [(-60, 53), (-56, 40), (-55, 26), (-57, 12), (-55, -2), (-57, -16), (-61, -27), (-70, -33), (-86, -36)],
+)
+
+
+def outside(x, z, box):
+    """How far a point is outside a rectangle with rounded corners (negative: inside)."""
+    a, b, r = box
+    p, q = abs(x) - a + r, abs(z) - b + r
+    return math.hypot(max(p, 0), max(q, 0)) + min(max(p, q), 0) - r
 
 
 def spline(P, n=14):
@@ -121,8 +148,19 @@ def spline(P, n=14):
     return out + [tuple(P[-1])]
 
 
-RP = spline(RIVER)
+RP = [p for river in RIVERS for p in spline(river)]
 FLOW = ("pink_tulip", "allium", "white_tulip", "azure_bluet", "lily_of_the_valley")
+PLANTS = (
+    *FLOW,
+    "pink_petals",
+    "short_grass",
+    "fern",
+    "azalea",
+    "flowering_azalea",
+    "firefly_bush",
+    "open_eyeblossom",
+)
+SOIL = ("grass_block", "moss_block", "pale_moss_block", "podzol", "dirt", "rooted_dirt")
 
 
 def rock(B, x, y, z, r, s=0):
@@ -232,8 +270,8 @@ LOW = set()
 LEAF = "cherry_leaves[persistent=true]"
 WOOD = "cherry_wood"
 PALE = "pale_oak_leaves[persistent=true]"
-# The quarter of the mystery games, around the crystal pool: pale trees and blue flames instead of the cherries
-DIM = lambda x, z: z < -26 and abs(x) < 34 + min(0, (z + 26) / 6) and not (x < -18 and z > -51)
+# Behind the mystery games: pale trees and blue flames instead of the cherries
+DIM = lambda x, z: x > 33 and abs(z) < 42
 TREES = {
     "petit": dict(h=5, r=3, b=2, th=0, lean=1.2),
     "moyen": dict(h=7, r=4, b=3, th=0, lean=2),
@@ -420,21 +458,15 @@ def gate(B, x, z, w, h, n=0):
         B[x + a, y, z + b] = turn(k, n)
 
 
-def entrance(B, x, z, n, w, h, dye):
-    """The gate of a quarter, and a tall flag of its colour on both sides."""
-    gate(B, x, z, w, h, n)
-    d = Draw()
-    for s in (-1, 1):
-        for k in range(1, 8):
-            d.p(s * (w + 2), G + k, 0, "polished_blackstone" if k == 1 else "dark_oak_fence")
-        d.p(s * (w + 2), G, 0, "polished_blackstone")
-        for k in (3, 5, 7):
-            for b, side in ((1, "south"), (-1, "north")):
-                d.p(s * (w + 2), G + k, b, f"{dye}_wall_banner[facing={side}]")
-    for (a, y, b), k in d.B.items():
-        for _ in range(n):
-            a, b = -b, a
-        B[x + a, y, z + b] = turn(k, n)
+def flag(B, x, z, *families):
+    """A pole where two families meet, with the colour of each on its side."""
+    for k in range(8):
+        B[x, G + k, z] = "polished_blackstone" if k < 2 else "dark_oak_fence"
+    B[x, G + 8, z] = "deepslate_tile_slab"
+    for k in (3, 5, 7):
+        ways = ((-1, 0, "west"), (0, -1, "north"), (1, 0, "east"), (0, 1, "south"))
+        for (a, b, side), family in zip(ways, families, strict=True):
+            B[x + a, G + k, z + b] = f"{DYES[family]}_wall_banner[facing={side}]"
 
 
 def nook(B, x, z, k):
@@ -524,7 +556,7 @@ def stand(B, x, z, n, g):
 
 
 TOWER, LANDING = QUARTERS["duel"][4][:2], QUARTERS["course"][0][:2]
-PIER = [(LANDING[0] + a, LANDING[1] + b) for a in (-1, 0, 1) for b in range(4, 11)]  # over the pond
+PIER = [(LANDING[0] + a, LANDING[1] + b) for a in (-1, 0, 1) for b in range(4, 14)]  # over the river
 SMALL = {TOWER, LANDING, *(QUARTERS[q][k][:2] for q, k in (("course", 1), ("secret", 0), ("secret", 1)))}
 STANDS = set().union(
     *(
@@ -536,17 +568,18 @@ STANDS = set().union(
     {(x, G + k, z) for x, z in PIER for k in range(1, 16)},
 )
 FLOOR = {
-    (COURT[0] + a, COURT[1] + b): math.hypot(a, b)
-    for a in range(-12, 13)
-    for b in range(-12, 13)
-    if math.hypot(a, b) <= 11.4
+    (RING[0] + a, RING[1] + b): math.hypot(a, b)
+    for a in range(-6, 7)
+    for b in range(-6, 7)
+    if math.hypot(a, b) <= 6.4
 }
 STANDS |= {(x, G + k, z) for x, z in FLOOR for k in range(1, 14)}
-# The best players of the evening, on both sides of the way to the red bridge: their ranking, their podium.
-# First, second, third: aside from the middle, and the height of the feet.
-BOARD, PODIUM, STEPS = (8, 15), (-8, 15), ((0, 3), (1.5, 2), (-1.5, 1.5))
 STANDS |= {
-    (s * x, G + k, z) for s in (-1, 1) for x in range(4, 14) for z in range(12, 17) for k in range(1, 10)
+    (x + a, G + k, z + b)
+    for x, z in (BOARD, PODIUM)
+    for a in range(-5, 6)
+    for b in range(-5, 3)
+    for k in range(1, 10)
 }
 
 
@@ -629,7 +662,7 @@ def small_tower(B, x, z, g):
 
 
 def small_school(B, x, z, g):
-    """The way to Hanako: a corner of an old school, open to the east, with the red door of the third stall."""
+    """The way to Hanako: a corner of an old school, open to the west, with the red door of the third stall."""
     d = Draw()
     paved(d, g)
     post = "stripped_dark_oak_log"
@@ -658,7 +691,7 @@ def small_school(B, x, z, g):
     for b in (-3, 3):
         d.p(3, G + 1, b, "polished_blackstone")
         d.p(3, G + 2, b, "soul_lantern")
-    B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
+    B.update({(x - a, y, z - b): turn(k, 2) for (a, y, b), k in d.B.items()})  # drawn open to the east
 
 
 def small_halt(B, x, z, g):
@@ -732,15 +765,15 @@ def small_landing(B, x, z, g):
         (2, 1, 2, "packed_ice"),
     ):
         d.p(a, G + k, b, ice)
-    for b in range(4, 11):
+    for b in range(4, 14):
         for a in (-1, 0, 1):
             d.p(a, G, b, "spruce_planks" if (a + b) % 2 else "stripped_spruce_wood")
             if a and b % 3 == 1:
                 for k in (1, 2):
                     d.p(a, G - k, b, "stripped_dark_oak_wood")
     for a in (-1, 1):
-        d.p(a, G + 1, 10, "dark_oak_fence")
-        d.p(a, G + 2, 10, "lantern")
+        d.p(a, G + 1, 13, "dark_oak_fence")
+        d.p(a, G + 2, 13, "lantern")
     B.update({(x + a, y, z + b): k for (a, y, b), k in d.B.items()})
 
 
@@ -788,74 +821,16 @@ def honours(B):
     B.update(d.B)
 
 
-def court(B, there):
-    cx, cz = COURT
+def ring(B):
+    """Where two characters of the duels face each other."""
     for (x, z), e in FLOOR.items():
-        a, b, r = x - cx, z - cz, hsh(x, z, 45)
-        if e > 10.6:
-            continue
+        a, b = x - RING[0], z - RING[1]
         if e <= 3.6:  # clay under sand, and the two lines where the fighters start
-            line = abs(a) == 1 and abs(b) < 2
-            B[x, G, z] = "white_concrete" if line else "smooth_sandstone"
+            B[x, G, z] = "white_concrete" if abs(a) == 1 and abs(b) < 2 else "smooth_sandstone"
         elif e <= 4.6:  # the rope of straw
             B[x, G, z] = f"stripped_bamboo_block[axis={'z' if abs(a) > abs(b) else 'x'}]"
-        elif e > 9.7:
-            B[x, G, z] = "polished_blackstone"
         else:
-            B[x, G, z] = pick(
-                r,
-                ("polished_andesite", 0.34),
-                ("stone_bricks", 0.36),
-                ("smooth_stone", 0.18),
-                ("andesite", 0.12),
-            )
-    for a in (-4, 4):
-        for b in (-4, 4):
-            lamp(B, cx + a, cz + b * 7 // 4, G)
-            B[cx + a * 7 // 4, G, cz + b * 7 // 4] = "pearlescent_froglight"
-    # a flag on both sides of each corner, where one comes in
-    for a, b, dye in ((1, -1, "red"), (1, 1, "yellow"), (-1, 1, "lime"), (-1, -1, "blue")):
-        for x, z, p, q in ((6 * a, 9 * b, 0, b), (9 * a, 6 * b, a, 0)):
-            side = {(0, -1): "north", (0, 1): "south", (1, 0): "east", (-1, 0): "west"}[p, q]
-            for k in range(1, 7):
-                B[cx + x, G + k, cz + z] = "dark_oak_fence" if k < 6 else "deepslate_tile_slab"
-            for k in (3, 5):
-                B[cx + x + p, G + k, cz + z + q] = f"{dye}_wall_banner[facing={side}]"
-    for a, b, n in GATES:
-        g = there[cx + a, cz + b]
-        d = Draw()
-        torii(d, 3, 7, -2)
-        for s in range(-2, 3):
-            for k in range(1, 5):
-                d.p(s, G + k, -2, g["glass2"])
-                d.p(s, G + k, -3, g["light"])
-                d.p(s, G + k, -4, g["glass2"])  # seen from the plaza, two of them show their back
-            d.p(s, G + 5, -3, "dark_oak_planks")
-            d.p(s, G + 5, -4, "dark_oak_planks")
-            d.p(s, G + 6, -3, "deepslate_tile_slab")
-            d.p(s, G + 6, -4, "deepslate_tile_slab")
-        for s in (-3, 3):
-            for k in range(1, 6):
-                d.p(s, G + k, -3, "stripped_dark_oak_log")
-                d.p(s, G + k, -4, "stripped_dark_oak_log")
-            d.p(s, G + 6, -3, "deepslate_tile_slab")
-            d.p(s, G + 6, -4, "deepslate_tile_slab")
-            d.p(s + (1 if s > 0 else -1), G + 4, -4, "lantern[hanging=true]")
-            d.p(
-                s + (1 if s > 0 else -1),
-                G + 5,
-                -4,
-                f"dark_oak_stairs[facing={'west' if s > 0 else 'east'},half=top]",
-            )
-        d.p(0, G, 0, g["floor"])
-        d.p(0, G + 1, 0, "chiseled_deepslate")
-        for p, q, f in ((1, 0, "west"), (-1, 0, "east"), (0, 1, "north"), (0, -1, "south")):
-            d.p(p, G, q, g["floor"])
-            d.p(p, G + 1, q, f"deepslate_tile_stairs[facing={f}]")
-        for (p, y, q), k in d.B.items():
-            for _ in range(n):
-                p, q = -q, p
-            B[cx + a + p, y, cz + b + q] = turn(k, n)
+            B[x, G, z] = "polished_andesite" if e <= 5.6 else "polished_blackstone"
 
 
 def bed(B, x, z, y, r, s):
@@ -969,8 +944,8 @@ def teahouse(B, cx, cz):
     place(B, d.B, cx, cz, 9)
 
 
-def deckbridge(B, a, b, rail="mangrove_fence", w=1, sag=1.5):
-    """Plank bridge between two points (x, y of the walking surface, z)."""
+def deckbridge(B, a, b, rail="mangrove_fence", w=1, sag=1.5, wood="spruce", beam="stripped_dark_oak_wood"):
+    """Plank bridge between two points (x, y of the walking surface, z). sag: how much it hangs, or rises."""
     n = int(math.hypot(b[0] - a[0], b[2] - a[2]) * 2)
     ux, uz = (b[0] - a[0]), (b[2] - a[2])
     L = math.hypot(ux, uz)
@@ -992,12 +967,12 @@ def deckbridge(B, a, b, rail="mangrove_fence", w=1, sag=1.5):
         if e <= w + 0.25:
             for k in range(1, 4):
                 B.pop((x, (S + 1) // 2 - 1 + k, z), None)
-            B[x, (S - 1) // 2, z] = "spruce_slab" if S % 2 else "spruce_slab[type=top]"
+            B[x, (S - 1) // 2, z] = f"{wood}_slab" if S % 2 else f"{wood}_slab[type=top]"
         elif e > w + 0.4:
             yy = (S - 1) // 2
             if (x, yy, z) in B and B[x, yy, z] in ("grass_block", "moss_block", "stone_bricks"):
                 continue
-            B[x, yy, z] = "stripped_dark_oak_wood"
+            B[x, yy, z] = beam
             B[x, yy + 1, z] = rail
             if i % 16 == 0:
                 B[x, yy + 2, z] = "lantern"
@@ -1032,7 +1007,7 @@ def hub(games):
 
     def hill(x, z, t):
         f = min(
-            [1]
+            [1, max(0, (outside(x, z, OUTER) - 2) / 9)]
             + [max(0, (math.hypot(x - a, z - b) - r) / 9) for a, b, r in FLAT]
             + [max(0, (dr(x, z) - 4.5) / 9)]
             + [max(0, (dp(x, z) - 3.5) / 8)]
@@ -1042,32 +1017,23 @@ def hub(games):
             + 0.3
         )
 
-    ring = [
+    turns = [
         (POOL[0] + 13.2 * math.sin(math.radians(a)), POOL[1] + 13.2 * math.cos(math.radians(a)))
         for a in range(0, 361, 30)
     ]
-    ROADS = [
-        ([(-9, -6), (-24, -2), (-33, -8), (-37, -17)], 2.6),
-        ([(12, 2), (22, 6), (33, 8)], 2.6),
-        ([(0, 12), (0, 30), (0, 44), (0, 50)], 2.9),
-        ([(2, 41), (16, 39), (30, 34)], 1.9),
-        ([(-10, 47), (0, 46), (10, 47)], 1.9),
-        ([(-24, -2), (-36, 6), (-46, 18), (-50, 33)], 1.9),
-        ([(0, -14), (0, -24), (0, -32)], 2.9),
-        (ring, 1.9),
-        ([(-9, -29), (0, -29), (9, -29)], 1.9),
-        ([(0, -56), (0, -61)], 2.2),
-        *(([(s * 6, -56), (s * 9, -60)], 1.9) for s in (-1, 1)),
-        *(([(s * 11, -51), (s * 18, -54)], 1.9) for s in (-1, 1)),
-        ([(-24, -2), (-44, 0), (-59, 8)], 1.7),
-        ([(33, 8), (35, -3), (43, -6), (51, -6), (52, -14)], 1.8),
-        ([(50, -5), (55, 0), (55, 6)], 1.6),
-        ([(-11, 8), (-15, 10), (-20, 15)], 2.4),
-        ([(-32, 15), (-35, 11), (-37, 7)], 1.6),
-        ([(-48, 25), (-44, 26)], 1.6),
-        ([(1, 17), (5, 18), (8, 20)], 1.6),
-        ([(-1, 17), (-5, 18), (-8, 20)], 1.6),
-        ([(12, 7), (14, 10)], 1.6),
+    ROADS = [  # out of the square: to its corners, the grove, and the bridges of the islets
+        ([(-42, -45), (-52, -43), (-60, -45), (-62, -47)], 2.6),
+        ([(42, -46), (44, -48)], 2.4),
+        ([(52, -56), (52, -60), (54, -63)], 2.2),
+        ([(63, -53), (66, -49), (68, -45)], 1.9),
+        ([(42, 46), (44, 49)], 2.4),
+        ([(54, 55), (56, 58)], 2.2),
+        ([(66, 56), (69, 51), (68, 46)], 1.9),
+        ([(-42, 46), (-46, 50), (-49, 53)], 2.4),
+        (turns, 1.9),
+        ([(-69, 50), (-69, 46), (-68, 42)], 1.9),
+        ([(-44, 5.5), (-50, 5.5), (-62, 7), (-70, 8)], 1.6),
+        ([(-63, 7), (-67, 12), (-66, 19)], 1.6),
     ]
     RD = [p for r, _ in ROADS for p in spline(r, 8)]
     dp = lambda x, z: min(math.hypot(x - a, z - b) for a, b in RD)
@@ -1082,7 +1048,7 @@ def hub(games):
     # ---- river, pond and pool
     WAT = set()
     for i, (x, z) in enumerate(RP):
-        w = 2.1 + 0.9 * noise(i, 3, 9, 77) + (3.6 if abs(x) < 12 and z > 20 else 0) * (1 - abs(x) / 12)
+        w = 2.1 + 0.9 * noise(i, 3, 9, 77) + (z > 0) * max(0, 3.4 - abs(x - LANDING[0]) / 4)
         for a in range(-9, 10):
             for b in range(-9, 10):
                 c = (round(x) + a, round(z) + b)
@@ -1102,11 +1068,11 @@ def hub(games):
                     )
     for x in range(-9, 10):
         for z in range(-9, 10):
-            if (
-                math.hypot(x, z) + 1.2 * noise(x + 50, z + 50, 3, 62) < 8.6
-                and (x + POOL[0], z + POOL[1]) in T
-            ):
+            far = math.hypot(x, z) + 1.2 * noise(x + 50, z + 50, 3, 62)
+            if far < 8.6 and (x + POOL[0], z + POOL[1]) in T:
                 WAT.add((x + POOL[0], z + POOL[1]))
+            if far < 6:
+                WAT.add((x + LOTUS[0], z + LOTUS[1]))
     for x, z in WAT:
         flat(x, z)
         B[x, G, z] = "water"
@@ -1169,31 +1135,51 @@ def hub(games):
 
     for p, w in ROADS:
         path(p, w)
-    # ---- plaza
-    for x in range(-34, 35):
-        for z in range(-28, 18):
-            d = math.hypot(x, z)
-            on = min(math.hypot(x - a * t, z - b * t) for a, b, _ in PLAZA for t in (0.55, 0.7, 0.85, 1.0))
-            if (
-                (
-                    d <= 17.2
-                    or on < 3.4
-                    or (
-                        math.hypot(x, z - 4) <= 24 and z < 4 and abs(math.degrees(math.atan2(x, 4 - z))) <= 56
-                    )
+    # ---- the street around the square, its four avenues, and the ways across the lawns
+    for x in range(-OUTER[0], OUTER[0] + 1):
+        for z in range(-OUTER[1], OUTER[1] + 1):
+            out, off = outside(x, z, OUTER), outside(x, z, INNER)
+            road = min(abs(x), abs(z))
+            if out > 0.4 or off <= 0 and road > 4:
+                continue
+            flat(x, z)
+            PATH.add((x, z))
+            B[x, G - 1, z] = "stone"
+            rim = out > -0.6 or (0 < off <= 1 and road > 3) or (off <= 0 and road == 4)
+            B[x, G, z] = (
+                "pearlescent_froglight"  # lights in the ground, along the avenues
+                if off <= 0 and road == 4 and max(abs(x), abs(z)) % 5 == 0
+                else "polished_blackstone"
+                if rim
+                else pick(
+                    hsh(x, z, 73),
+                    ("polished_andesite", 0.36),
+                    ("stone_bricks", 0.34),
+                    ("smooth_stone", 0.2),
+                    ("andesite", 0.1),
                 )
-                and (x, z) in T
-                and (x, z) not in WAT
-            ):
+            )
+    for family, sites in QUARTERS.items():  # a line of its colour, before the places of each family
+        for x, z, n in sites:
+            for k in range(-5, 6):
+                c = (math.copysign(33, x), z + k) if n % 2 else (x + k, math.copysign(38, z))
+                if abs(k) % 3 != 2:
+                    B[int(c[0]), G, c[1]] = f"{DYES[family]}_{'concrete' if k % 3 else 'glazed_terracotta'}"
+    for a in (-1, 1):  # across the lawns, to what stands there
+        for b in (-1, 1):
+            path([(a * 11, b * 11), (a * 16, b * (17 if b > 0 else 16))], 1.8)
+    for x, z in (BOARD, PODIUM):
+        path([(x - 3, z - 4), (x + 3, z - 4)], 2.6)
+        path([(x - 4, z), (x + 4, z)], 1.6)
+    # ---- plaza
+    for x in range(-18, 19):
+        for z in range(-18, 19):
+            d = math.hypot(x, z)
+            if d <= 17.2:
                 flat(x, z)
                 PATH.add((x, z))
                 B[x, G - 1, z] = "stone"
                 r = hsh(x, z, 12)
-                if d > 17.2:
-                    B[x, G, z] = pick(
-                        r, ("polished_andesite", 0.4), ("stone_bricks", 0.45), ("andesite", 0.15)
-                    )
-                    continue
                 th = math.atan2(x, -z)
                 p = (th / (2 * math.pi / 5) + 0.5) % 1 - 0.5
                 q = abs(p) * 2  # q: 0 on the axis of a petal, 1 between two
@@ -1255,63 +1241,61 @@ def hub(games):
     for a in (-1, 1):
         for b in (-1, 1):
             B[a, G + 1, b] = "cherry_slab"
-    for a in map(math.radians, (100, -74, -110)):
-        post(B, round(19 * math.sin(a)), round(19 * math.cos(a)), G, True)
+    for a in (-1, 1):  # between the ways one looks from the middle to the games
+        for b in (-1, 1):
+            post(B, a * 17, b * 7, G, True)
+            post(B, a * 7, b * 17, G)
     # ---- buildings
     place(B, pagoda(), *PAG, 16)
     teahouse(B, *TEA)
-    cz = POOL[1]
-    crystal(B, 0, cz, G + 3, 26, 4)
+    cx, cz = POOL
+    crystal(B, cx, cz, G + 3, 26, 4)
     for i in range(9):
         a = math.radians(40 * i + 30)
-        x, z = round((4.2 + i % 3) * math.cos(a)), cz + round((4.2 + i % 3) * math.sin(a))
+        x, z = cx + round((4.2 + i % 3) * math.cos(a)), cz + round((4.2 + i % 3) * math.sin(a))
         h = 2 + i % 4
         for k in range(-1, h):
             B[x, G + k, z] = "amethyst_block"
         B[x, G + h, z] = "amethyst_cluster[facing=up]"
-    for z in range(22, 39):
-        off = min(5, z - 21, 39 - z)
-        S = 2 * (G + 1) + off
-        for x in range(-3, 4):
-            for k in range(1, 9):
-                B.pop((x, G + k, z), None)
-            if abs(x) < 3:
-                B[x, (S - 1) // 2, z] = "mangrove_slab" if S % 2 else "mangrove_slab[type=top]"
-            else:
-                y = (S - 1) // 2
-                B[x, y, z] = "stripped_mangrove_wood"
-                B[x, y + 1, z] = "mangrove_fence" if z % 4 else RED
-                (B.__setitem__((x, y + 2, z), "lantern") if z % 4 == 0 else None)
-    for z in range(4, 13):  # small bridge to the tea house
-        for x in range(23, 33):
-            if (x, z) in WAT and 5 <= z <= 9:
-                B[x, G + 1, z] = "spruce_slab" if 6 <= z <= 8 else "stripped_dark_oak_log[axis=x]"
-                (B.__setitem__((x, G + 2, z), "mangrove_fence") if z in (5, 9) else None)
-    for x in range(11, 17):  # another one where the river leaves the crystal pool
-        for z in range(-50, -34):
-            if (x, z) in WAT:
-                B[x, G + 1, z] = "dark_oak_slab" if 12 <= x <= 15 else "stripped_dark_oak_log[axis=z]"
-                (B.__setitem__((x, G + 2, z), "dark_oak_fence") if x in (11, 16) else None)
+    B[LOTUS[0], G, LOTUS[1]] = "pearlescent_froglight"
+    B[LOTUS[0], G + 1, LOTUS[1]] = "amethyst_cluster[facing=up]"
+    for a, b in (
+        ((43, G + 1, -47), (53, G + 1, -57)),
+        ((43, G + 1, 48), (54, G + 1, 56)),
+    ):  # red, over the river
+        deckbridge(B, a, b, w=2, sag=-1, wood="mangrove", beam="stripped_mangrove_wood")
+
+    def ford(pts, w):
+        """Planks where a way crosses the water."""
+        for x, z in spline(pts, 24):
+            for a in range(-3, 4):
+                for b in range(-3, 4):
+                    c = (round(x) + a, round(z) + b)
+                    if c in WAT and math.hypot(c[0] - x, c[1] - z) <= w:
+                        B[c[0], G + 1, c[1]] = "dark_oak_slab"
+
+    ford(turns, 1.7)
+    ford(ROADS[10][0], 1.5)
     for a in range(-7, 8):  # zen garden
         for b in range(-5, 6):
-            c = (37 + a, 32 + b)
+            c = (ZEN[0] + a, ZEN[1] + b)
             if (a / 7.3) ** 2 + (b / 5.3) ** 2 > 1 or c not in T:
                 continue
             flat(*c)
             clear(*c, 6)
             e = (a / 6.3) ** 2 + (b / 4.3) ** 2 > 1
-            ring = min(math.hypot(a + 3, b + 1), math.hypot(a - 2, b - 1) * 1.05)
+            wave = min(math.hypot(a + 3, b + 1), math.hypot(a - 2, b - 1) * 1.05)
             PATH.add(c)
             B[c[0], G - 1, c[1]] = "stone"
             B[c[0], G, c[1]] = (
                 "stripped_dark_oak_wood"
                 if e
                 else "smooth_sandstone"
-                if int(ring * 1.0) % 2
+                if int(wave) % 2
                 else "white_concrete_powder"
             )
-    rock(B, 34, G + 1, 31, 1, 3)
-    rock(B, 39, G + 1, 33, 1, 5)
+    rock(B, ZEN[0] - 3, G + 1, ZEN[1] - 1, 1, 3)
+    rock(B, ZEN[0] + 2, G + 1, ZEN[1] + 1, 1, 5)
     seen = lambda x, z, r: any(
         (x + a, z + b) in PATH or (x + a, z + b) in WAT for a in range(-r, r + 1) for b in range(-r, r + 1)
     )
@@ -1319,8 +1303,9 @@ def hub(games):
         assert c not in WAT, c
         flat(*c)
         PATH.add(c)
-    gate(B, 0, 41, 3, 8)
-    gate(B, -26, -3, 3, 8, 1)
+    ring(B)
+    for pole in FLAGS:
+        flag(B, *pole)
     # ---- stands
     GAMES2 = {
         "tnt_run": ("shroomlight", "red_stained_glass"),
@@ -1340,25 +1325,20 @@ def hub(games):
     there = {places[g["id"]][:2]: g for g in games}
     for c in STANDS:  # all of them first: they stand so close that one would cut the next
         B.pop(c, None)
-    court(B, there)
     for k, (x, z, n) in enumerate(SITES):
         g = there.get((x, z))
         if g is None:
             nook(B, x, z, k)
         elif g["id"] in HOUSES:
             HOUSES[g["id"]](B, x, z, g)
-        elif (x - COURT[0], z - COURT[1], n) not in GATES:
+        else:
             stand(B, x, z, n, g)
-    for x, z, n, w, h, dye in ENTRANCES.values():
-        entrance(B, x, z, n, w, h, dye)
     honours(B)
     # ---- trees
     LOW.update(PATH)
     LOW.update(WAT)
     top = lambda x, z: T.get((x, z))
-    KEEP = [(*PAG, 20), (*TEA, 14), (*POOL, 11), (0, 0, 21), (37, 32, 9), (*COURT, 14)] + [
-        (x, z, 8) for x, z, _ in SITES
-    ]
+    KEEP = [(*PAG, 20), (*TEA, 14), (*POOL, 11), (*ZEN, 11), (*GROVE, 9)] + [(x, z, 8) for x, z, _ in SITES]
     placed = []
 
     def tree(x, z, k, l=1):
@@ -1369,41 +1349,43 @@ def hub(games):
         placed.append((x, z, k))
         return True
 
-    for x, z, k in (
-        (17, 21, "grand"),
-        (-52, 24, "pleureur"),
-        (18, -31, "moyen"),
-        (-20, -53, "grand"),
-        (20, 48, "penche"),
-        (-20, 47, "penche"),
-        (50, 24, "pleureur"),
-        (-54, -14, "ancien"),
-    ):
-        tree(x, z, k, 2)
+    for a in (-1, 1):
+        for b in (-1, 1):
+            tree(a * 28, b * 28, "petit", 1)  # where the lawns meet a corner of the square
+    kinds = ("moyen", "grand", "moyen", "ancien")
+    for k in range(-4, 4):  # a row behind the gates, between them
+        at = STEP * k + 5
+        for i, (x, z) in enumerate(((-50, at), (50, at), (at, -55), (at, 55))):
+            if not seen(x, z, 3):
+                tree(x, z, kinds[(k + i) % 4])
     rnd = random.Random(11)
     need = {"petit": 4.6, "moyen": 6, "grand": 7.5, "ancien": 8.5, "penche": 7, "pleureur": 7}
     for _ in range(2600):
-        x, z = rnd.randint(-64, 66), rnd.randint(-80, 60)
+        x, z = rnd.randint(-84, 84), rnd.randint(-88, 82)
         k = rnd.choice(("petit", "petit", "moyen", "moyen", "grand", "penche", "pleureur"))
         if (
             top(x, z) is None
+            or outside(x, z, OUTER) < 2
             or any(math.hypot(x - a, z - b) < r for a, b, r in KEEP)
             or any(math.hypot(x - a, z - b) < need[k] + need[q] * 0.62 for a, b, q in placed)
             or seen(x, z, 3)
         ):
             continue
-        if not all((x + a, z + b) in T for a in (-3, 3) for b in (-3, 3)) or math.hypot(x + 46, z - 10) < 9:
+        if not all((x + a, z + b) in T for a in (-3, 3) for b in (-3, 3)):
             continue
         tree(x, z, k)
-        if len(placed) >= 52:
+        if len(placed) >= 96:
             break
     # ---- bamboo grove, rocks, beds, small plants
     for i in range(190):
-        x, z = round(-46 + 10 * (hsh(i, 1, 51) - 0.5) * 2), round(10 + 11 * (hsh(i, 2, 51) - 0.5) * 2)
+        x = round(GROVE[0] + 9 * (hsh(i, 1, 51) - 0.5) * 2)
+        z = round(GROVE[1] + 11 * (hsh(i, 2, 51) - 0.5) * 2)
         y = top(x, z)
         if (
             y is None
             or (x, z) in PATH
+            or x < GROVE[0] - 2
+            and z < 12  # the first steps to the waterfall
             or (x, z) in WAT
             or B.get((x, y, z)) not in ("grass_block", "moss_block")
             or (x, y + 1, z) in B
@@ -1422,8 +1404,8 @@ def hub(games):
                 else "bamboo[age=1]"
             )
     n = 0
-    for i in range(900):
-        x, z = round(130 * (hsh(i, 1, 81) - 0.5)), round(124 * (hsh(i, 2, 81) - 0.5))
+    for i in range(1800):
+        x, z = round(170 * (hsh(i, 1, 81) - 0.5)), round(170 * (hsh(i, 2, 81) - 0.5))
         y = top(x, z)
         if (
             y is None
@@ -1439,39 +1421,24 @@ def hub(games):
             n += 1
         elif seen(x, z, 6) and not DIM(x, z):
             bed(B, x, z, y, 3 + (i % 2), i)
-    for x, z in (
-        (6, 22),
-        (-6, 22),
-        (6, 38),
-        (-6, 38),
-        (5, 50),
-        (-5, 50),
-        (-20, 4),
-        (-30, 2),
-        (17, 10),
-        (-34, -12),
-        (-40, -12),
-        (-41, 6),
-        (-46, 22),
-        (30, 28),
-        (16, 45),
-        (-4, -20),
-        (4, -20),
-        (-4, -31),
-        (4, -31),
-        (-8, -36),
-        (8, -36),
-        (-15, -44),
-        (-5, -59),
-        (5, -59),
-        (-14, -55),
-        (14, -55),
-        (55, 13),
-        (39, -4),
-        (47, -3),
-        (32, 16),
-        (-52, 4),
-    ):
+    # along the street, never between the middle and a game
+    lit = [(a * 28, b * z) for a in (-1, 1) for b in (-1, 1) for z in (5, 12, 20)]
+    lit += [(a * x, b * 33) for a in (-1, 1) for b in (-1, 1) for x in (6, 12, 20)]
+    lit += [(-48, -47), (-56, -48), (-68, -48), (-38, -62), (50, -61), (57, -51), (70, -50), (66, -42)]
+    lit += [
+        (51, 59),
+        (57, 54),
+        (66, 70),
+        (72, 58),
+        (72, 49),
+        (-46, 56),
+        (-52, 48),
+        (-46, 64),
+        (-64, 45),
+        (-73, 44),
+    ]
+    lit += [(-60, 75), (-75, 60), (-72, 73), (-48, 73), (-60, 10), (-68, 5), (-63, 14), (-69, 21)]
+    for x, z in lit:
         for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0)):
             y = top(x + a, z + b)
             if (
@@ -1543,78 +1510,84 @@ def hub(games):
         return t
 
     Y = G + 4
-    isl(-66, 46, 10, Y, 51)
-    deck(-66, 46, Y, 6)
-    pav(-66, 46, Y, 3, 7)
-    B[-66, Y + 7, 46] = "stripped_dark_oak_log[axis=x]"
-    B[-66, Y + 6, 46] = "iron_chain"
-    B[-66, Y + 5, 46] = "bell[attachment=ceiling]"
-    cherry(B, -72, 40, Y, "penche", 91)  # bell
-    deckbridge(B, (-50, G + 1, 34), (-60, Y + 1, 43))
+    x, z = BELL
+    isl(x, z, 10, Y, 51)
+    deck(x, z, Y, 6)
+    pav(x, z, Y, 3, 7)
+    B[x, Y + 7, z] = "stripped_dark_oak_log[axis=x]"
+    B[x, Y + 6, z] = "iron_chain"
+    B[x, Y + 5, z] = "bell[attachment=ceiling]"
+    cherry(B, x - 6, z - 6, Y, "penche", 91)  # bell
+    deckbridge(B, (-68, G + 1, 41), (x + 6, Y + 1, z + 1))
     Y = G + 6
-    isl(74, -26, 11, Y, 52)
-    deck(76, -27, Y, 7, "polished_blackstone_bricks")
-    pav(78, -28, Y, 3, 6, floor="crimson_planks")  # shrine
-    B[78, Y + 1, -30] = "polished_blackstone_bricks"
-    B[78, Y + 2, -30] = "gold_block"
-    B[78, Y + 3, -30] = "amethyst_cluster[facing=up]"
-    for a in (-1, 1):
-        B[78 + a, Y + 1, -30] = "polished_blackstone_bricks"
-        B[78 + a, Y + 2, -30] = "candle[candles=4,lit=true]"
-    gate(B2 := {}, 70, -26, 2, 6, 1)
+    x, z = SHRINE
+    isl(x, z, 11, Y, 52)
+    deck(x + 2, z - 1, Y, 7, "polished_blackstone_bricks")
+    pav(x + 4, z - 2, Y, 3, 6, floor="crimson_planks")  # shrine
+    B[x + 4, Y + 1, z - 4] = "polished_blackstone_bricks"
+    B[x + 4, Y + 2, z - 4] = "gold_block"
+    B[x + 4, Y + 3, z - 4] = "amethyst_cluster[facing=up]"
+    for a in (3, 5):
+        B[x + a, Y + 1, z - 4] = "polished_blackstone_bricks"
+        B[x + a, Y + 2, z - 4] = "candle[candles=4,lit=true]"
+    gate(B2 := {}, x - 4, z, 2, 6, 1)
     B.update({(x, y + 6, z): b for (x, y, z), b in B2.items()})
-    cherry(B, 75, -18, Y, "moyen", 92)
-    deckbridge(B, (52, G + 1, -14), (67, Y + 1, -25))
+    cherry(B, x + 1, z + 8, Y, "moyen", 92)
+    deckbridge(B, (68, G + 1, -44), (x - 7, Y + 1, z + 1))
     Y = G - 3
-    isl(66, 44, 9, Y, 53)
-    deck(66, 44, Y, 6, "stripped_spruce_wood")
-    pav(66, 44, Y, 3, 6, "stripped_dark_oak_log")  # small tea house
+    x, z = PAVILION
+    isl(x, z, 9, Y, 53)
+    deck(x, z, Y, 6, "stripped_spruce_wood")
+    pav(x, z, Y, 3, 6, "stripped_dark_oak_log")  # small tea house
     for a in (-1, 0, 1):
-        B[66 + a, Y + 1, 44] = "spruce_slab[type=top]"
-        B[66 + a, Y + 1, 42] = "pink_carpet"
-        B[66 + a, Y + 1, 46] = "pink_carpet"
-    B[66, Y + 2, 44] = "candle[candles=3,lit=true]"
-    B[65, Y + 2, 44] = "flower_pot"
-    cherry(B, 72, 39, Y, "petit", 93)
+        B[x + a, Y + 1, z] = "spruce_slab[type=top]"
+        B[x + a, Y + 1, z - 2] = "pink_carpet"
+        B[x + a, Y + 1, z + 2] = "pink_carpet"
+    B[x, Y + 2, z] = "candle[candles=3,lit=true]"
+    B[x - 1, Y + 2, z] = "flower_pot"
+    cherry(B, x + 6, z - 5, Y, "petit", 93)
+    deckbridge(B, (69, G + 1, 45), (x - 6, Y + 1, z + 1), sag=0.5)
     Y = G + 7
-    isl(-82, 2, 12, Y, 54)  # waterfall
+    ox = FALLS[0]
+    isl(ox, 2, 12, Y, 54)  # waterfall
     for a in range(-6, 7):
         for c in range(-6, 7):
             h = int(9 - 1.5 * math.hypot(a, c) + 2 * noise(a + 9, c + 9, 3, 8))
             for k in range(1, h + 1):
-                B[-86 + a, Y + k, 2 + c] = pick(
+                B[ox - 4 + a, Y + k, 2 + c] = pick(
                     hsh(a + k * 3, c - k, 9),
                     ("stone", 0.35),
                     ("andesite", 0.3),
                     ("mossy_cobblestone", 0.2),
                     ("moss_block", 0.15),
                 )
-    for x in range(-83, -73):  # wide fall over a ledge, into a pool
+    for x in range(ox - 1, ox + 9):  # wide fall over a ledge, into a pool
         for c in range(-3, 8):
-            if x > -82:
+            if x > ox:
                 for k in range(1, 14):
-                    B.pop((x, Y + k, c), None) if 0 <= c <= 4 or math.hypot(x + 78, c - 2) < 4 else None
-                if math.hypot(x + 78, (c - 2) * 1.1) < 3.4:
+                    B.pop((x, Y + k, c), None) if 0 <= c <= 4 or math.hypot(x - ox - 4, c - 2) < 4 else None
+                if math.hypot(x - ox - 4, (c - 2) * 1.1) < 3.4:
                     B[x, Y, c] = "water"
                     B[x, Y - 1, c] = "gravel" if hsh(x, c, 7) < 0.8 else "sea_lantern"
                     B[x, Y - 2, c] = "stone"
-                elif math.hypot(x + 78, (c - 2) * 1.1) < 4.6 and hsh(x, c, 8) < 0.6:
+                elif math.hypot(x - ox - 4, (c - 2) * 1.1) < 4.6 and hsh(x, c, 8) < 0.6:
                     B[x, Y, c] = pick(hsh(x, c, 9), ("mossy_cobblestone", 0.5), ("andesite", 0.5))
     for c in range(0, 5):
-        for x in (-83, -82):
+        for x in (ox - 1, ox):
             for k in range(1, 8):
                 B[x, Y + k, c] = pick(
                     hsh(c + k * 3, x + k, 9), ("stone", 0.4), ("andesite", 0.35), ("mossy_cobblestone", 0.25)
                 )
-        B[-83, Y + 8, c] = "mossy_cobblestone"
-        B[-82, Y + 8, c] = "water" if 1 <= c <= 3 else "andesite"
-        B[-82, Y + 9, c] = B.get((-82, Y + 9, c), "moss_block") if c in (0, 4) else None
+        B[ox - 1, Y + 8, c] = "mossy_cobblestone"
+        B[ox, Y + 8, c] = "water" if 1 <= c <= 3 else "andesite"
+        B[ox, Y + 9, c] = B.get((ox, Y + 9, c), "moss_block") if c in (0, 4) else None
         if 1 <= c <= 3:
-            B.pop((-82, Y + 9, c), None)
+            B.pop((ox, Y + 9, c), None)
             for k in range(1, 9):
-                B[-81, Y + k, c] = "water[level=8]"
-    cherry(B, -80, -6, Y, "moyen", 94)
-    J = [(-58, G + 1, 8), (-61, G + 2, 8), (-64, G + 3, 8), (-64, G + 4, 5), (-64, G + 5, 2), (-67, G + 6, 2)]
+                B[ox + 1, Y + k, c] = "water[level=8]"
+    cherry(B, ox + 2, -6, Y, "moyen", 94)
+    J = [(24, 1, 8), (21, 2, 8), (18, 3, 8), (18, 4, 5), (18, 5, 2), (15, 6, 2)]
+    J = [(ox + a, G + b, c) for a, b, c in J]
     for i, (x, y, z) in enumerate(J):
         for a in (0, 1):
             for c in (0, 1):
@@ -1693,4 +1666,10 @@ def hub(games):
                 )
                 if f:
                     B[x, y + 1, z] = f
+    for x, y, z in [k for k, b in B.items() if b.startswith(PLANTS)]:
+        if B.get((x, y - 1, z)) not in SOIL:  # a rock laid over a bed: its flowers would drop
+            del B[x, y, z]
+    for x, y, z in [k for k, b in B.items() if b == "lily_pad"]:
+        if B.get((x, y - 1, z)) != "water":
+            del B[x, y, z]
     return B, [places[g["id"]][:2] for g in games]

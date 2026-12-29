@@ -632,7 +632,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 2 Mo, sons compris) pour l'affichage et les menus.
+petit pack de textures (moins de 2,5 Mo, sons compris) pour l'affichage et les menus.
 Il est nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
@@ -644,18 +644,19 @@ La **boussole** ouvre la liste des jeux, une ligne par catégorie. Un clic gauch
 vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
 déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 
-Le hub est rangé en **cinq quartiers**, un par catégorie. Un clic sur le nom d'une catégorie, à gauche dans la boussole, vous
-y emmène directement.
+Au hub, vous arrivez au milieu d'une **grande place** : tous les jeux sont autour de vous, tournés vers le centre. Chaque catégorie a son
+côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le nom d'une catégorie, à gauche dans la boussole, vous y emmène directement.
 
-| Quartier | Où | Ce que vous y trouvez |
+| Catégorie | Côté | Ce que vous y trouvez |
 |---|---|---|
-| Élimination | autour de la place, face à votre arrivée | TNT Run, Spleef, Dé à coudre |
-| PvP | à l'ouest | la cour des duels et ses quatre portails, The Towers dans sa petite tour |
-| Parcours | au sud, autour de l'étang | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump après le pont rouge |
-| Mystère | au nord, plus sombre | Hanako derrière la porte rouge de la vieille école, Kamikakushi dans la petite gare en face, puis Loup-garou, Murder et Hide and Seek derrière le bassin aux cristaux |
-| Création | à l'est, près de la maison de thé | Build Battle |
+| Élimination | au nord, à gauche, face à votre arrivée | TNT Run, Spleef, Dé à coudre |
+| Création | au nord, à droite | Build Battle |
+| PvP | à l'ouest | BedWars, Rush, Shiro, Hikabrain, et The Towers dans sa petite tour |
+| Mystère | à l'est, devant les arbres pâles | Hanako dans la vieille école, Kamikakushi dans la petite gare, Loup-garou, Murder, Hide and Seek |
+| Parcours | au sud | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump |
 
-Un torii porte le nom et la couleur de chaque quartier. Les petits jardins avec deux bancs sont les places des prochains jeux.
+Les petits jardins avec deux bancs sont les places des prochains jeux. Aux quatre coins, derrière la rivière, vous attendent la pagode, la
+maison de thé, un jardin zen et le bassin aux cristaux.
 
 Vous pouvez aussi vous promener, avec un double saut, et cliquer sur un portail. Les opérateurs
 n'ont pas le double saut : ils y volent, comme en mode créatif. Personne ne peut casser ni poser un
@@ -736,8 +737,8 @@ un objet que les autres n'ont pas : « Menu du fondateur », une étoile à ouvr
 Il a aussi trois récompenses à lui, dans **Ton profil**, puis **Récompenses**, à côté de la couronne :
 
 - **Shogun de Hanami**, un titre en lettres d'or qui brillent ;
-- **Ailes du phénix**, une traînée : des ailes d'or dans le dos et une fleur sous chaque pas ;
-- **Le couronnement**, un effet de victoire : une couronne géante descend du ciel entre deux dragons.
+- **Ailes du phénix**, une traînée : de grandes ailes de feu, qui battent quand vous courez ou volez ;
+- **Le couronnement**, un effet de victoire : deux dragons s'enroulent autour de vous et une couronne géante descend du ciel.
 
 Un clic les met, un autre les enlève. Les autres joueurs ne voient pas ces trois cases.
 

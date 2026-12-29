@@ -12,8 +12,9 @@ Run from the repository root, with a folder holding the four plugin jars
     backend/.venv/Scripts/python tools/minigames/build.py <folder>
 
 The lobby is in `hub.py`. `QUARTERS` lists the places of each family of games: a new game takes the first free one of its
-family, which is a small garden until then. The names of the quarters and the way there from the compass are in
-`quartiers.py` ([ADR 0082](../../docs/adr/0082-quartiers-du-hub.md)).
+family, which is a small garden until then. The places stand around one square, a side for each
+family, and nothing may hide them from its middle. The names of the families and the way there from the compass are in
+`quartiers.py` ([ADR 0085](../../docs/adr/0085-grande-place-du-hub.md)).
 
 The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
 or blocked. The village of Hide and Seek is in `village.py` and its rules in
@@ -76,7 +77,8 @@ windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.m
 
 `profil.py` writes the profile of a player, the achievements and what they unlock. Their numbers are kept by the
 worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)). `parures.py` writes what only the
-founder can wear ([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
+founder can wear, with the wings of `ailes.py` and the dragons and the crown of `sacre.py`
+([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
 
 `classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
 the boards and podiums drawn in `hub.py` and `pagoda.py`.

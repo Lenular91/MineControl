@@ -131,6 +131,37 @@ def drawn(text, colours):
     }
 
 
+# ---------------------------------------------------------------------- what has two sides
+def flip(box):
+    """The same box on the other side."""
+    (x1, y1, z1), (x2, y2, z2) = box.a, box.b
+    turn = box.turn and (
+        box.turn[0],
+        box.turn[1] * (1 if box.turn[0] == "x" else -1),
+        (-box.turn[2][0], *box.turn[2][1:]),
+    )
+    return Box((-x2, y1, z1), (-x1, y2, z2), mirrored(box.paint), turn, box.fine, box.skip)
+
+
+def pair(name, parent, pivot, boxes, glow=0):
+    """A joint on each side. parent: of the left one; its mirror hangs from the mirror of that one."""
+    other = parent[:-2] + "_d" if parent and parent.endswith("_g") else parent
+    return {
+        f"{name}_g": Bone(parent, pivot, boxes, glow),
+        f"{name}_d": Bone(other, (-pivot[0], *pivot[1:]), [flip(b) for b in boxes], glow),
+    }
+
+
+def both(name, rx=0, ry=0, rz=0, rx_d=None):
+    """The same turn on each side; rx_d: another swing on the right."""
+    return {f"{name}_g": (rx, ry, rz), f"{name}_d": (rx if rx_d is None else rx_d, -ry, -rz)}
+
+
+def cycle(n, pose):
+    """n poses of a step; pose(s, c): the sine and the cosine of where it is."""
+    return [pose(math.sin(2 * math.pi * k / n), math.cos(2 * math.pi * k / n)) for k in range(n)]
+
+
 # ---------------------------------------------------------------------- the models
 def size_of(box, face):
     dx, dy, dz = (q - p for p, q in zip(box.a, box.b))

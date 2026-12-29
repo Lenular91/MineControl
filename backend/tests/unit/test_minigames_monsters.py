@@ -138,4 +138,4 @@ def test_nothing_of_a_creature_stays_behind() -> None:
 
 
 def test_the_pack_stays_light() -> None:
-    assert len(_players_pack()) < 2_000_000  # what the window that offers it promises
+    assert len(_players_pack()) < 2_500_000  # what the window that offers it promises

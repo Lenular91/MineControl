@@ -86,7 +86,7 @@ from hide import mark as hide_mark
 from hide import own as hide_own
 from hide import rules as hide_rules
 from hide import when as hide_when
-from hub import COURT, PAG, POOL, RP, TEA, hub
+from hub import BELL, FALLS, GROVE, LANDING, PAG, POOL, RING, RP, TEA, hub
 from hanako import rules as hanako_rules
 from hanako import when as hanako_when
 from kamikakushi import rules as kami_rules
@@ -150,10 +150,10 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 26  # raise it when the drawn map changes
+MAP = 27  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 38  # raise it with every change: MineControl then offers to update older servers
+REVISION = 39  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -687,22 +687,28 @@ def drawing(name, lines):
     return [*before, f"place template {NS}:decor/{name} {x} {y} {z}", *after]
 
 
-# The lobby is drawn over the old one: what stood above the ground must go, trees and paths may have moved
-LAND = (-100, -105, 90, 65)  # what is loaded
+# The lobby is drawn over the old one, which must go: trees, paths and islets may have moved
+LAND = (-108, -105, 104, 88)  # what is loaded: at most 256 chunks
+DEEP = min(y for _, y, _ in HUB)
 top = max(y for _, y, _ in HUB)
+top += (G - top) % 4  # by layers of four, one of which ends with the ground
+
+
+def around(x1, z1, x2, z2, w):
+    """An area without the square of 2w + 1 blocks in its middle."""
+    return ((x1, z1, x2, -w - 1), (x1, w + 1, x2, z2), (x1, -w, -w - 1, w), (w + 1, -w, x2, w))
+
+
 emit(
     "vide_hub",
     [
-        f"fill {x} {max(y - 3, G + 1)} {z} {min(x + 63, LAND[2])} {y} {min(z + 63, LAND[3])} air"
-        for y in range(top, G, -4)
-        for x in range(LAND[0], LAND[2] + 1, 64)
-        for z in range(LAND[1], LAND[3] + 1, 64)
+        f"fill {x} {y - 3} {z} {min(x + 63, x2)} {y} {min(z + 63, z2)} air"
+        for y in range(top, DEEP - 1, -4)
+        # who stands on the plaza meanwhile keeps the ground under their feet: it does not move
+        for x1, z1, x2, z2 in (around(*LAND, 20) if y == G else (LAND,))
+        for x in range(x1, x2 + 1, 64)
+        for z in range(z1, z2 + 1, 64)
     ],
-    "minecraft:overworld",
-)
-emit(  # until map 25, the observatory stood where the island now goes: what hung under it would stay
-    "vide_ilot",
-    ["fill 4 93 -92 19 100 -83 air", "fill -59 100 -56 -59 100 -56 air"],
     "minecraft:overworld",
 )
 emit("hub", drawing("hub", commands(HUB, "stone")), "minecraft:overworld")
@@ -744,56 +750,6 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
     ]
     at = ROOMS_AT(g)
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
-FRAGILE = (
-    "candle",
-    "red_carpet",
-    "purple_carpet",
-    "yellow_carpet",
-    "moss_carpet",
-    "lime_carpet",
-    "cave_vines",
-    "hanging_roots",
-    "amethyst_cluster",
-    "potted",
-    "flower_pot",
-    "decorated_pot",
-    "bell",
-    "red_wall_banner",
-    "pink_tulip",
-    "white_tulip",
-    "fern",
-    "azalea",
-    "flowering_azalea",
-    "campfire",
-    "lantern",
-    "iron_chain",
-    "bamboo",
-    "lily_pad",
-    "pink_carpet",
-    "pink_petals",
-    "lightning_rod",
-    "short_grass",
-    "allium",
-    "lily",
-    "azure",
-    "firefly",
-    "dark_oak_fence",
-    "mangrove_fence",
-    "andesite_wall",
-)
-
-
-def verify(B, dim):
-    return [
-        f"execute in {dim} unless block {x} {y} {z} {b} run say MANQUE {x} {y} {z} {b}"
-        for (x, y, z), b in sorted(B.items())
-        if b.startswith(FRAGILE)
-    ]
-
-
-V = verify(HUB, "minecraft:overworld")
-STEP = 1
-W(fn / "verif.mcfunction", "\n".join(V + [f"say VERIF {len(V)} blocs"]) + "\n")
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
     efface.gone("@e[tag=mj_deco]"),
@@ -845,13 +801,6 @@ deco += [
             {"text": f"✿ {SC(NAME)} {KANJI} ✿\n", "bold": True, "color": "#ff9ecf"},
             {"text": SC("ouvre ta boussole"), "color": "white", "bold": False},
         ],
-    ),
-    TXT(
-        COURT[0] + 0.5,
-        G + 13,
-        COURT[1] + 0.5,
-        3.4,
-        [{"text": SC("cour des duels"), "bold": True, "color": FAMILIES["duel"][2]}],
     ),
 ]
 
@@ -943,9 +892,7 @@ for side, yaw, name, clan, hat in (
     (-2, -90, "Akane", "Clan rouge", "queue"),
     (2, 90, "Aoi", "Clan bleu", "kasa_nuit"),
 ):  # face to face in the ring of the duels
-    deco.append(
-        npc(COURT[0] + side + 0.5, G + 1, COURT[1] + 0.5, yaw, name, clan, name.lower(), hat, "katana")
-    )
+    deco.append(npc(RING[0] + side + 0.5, G + 1, RING[1] + 0.5, yaw, name, clan, name.lower(), hat, "katana"))
 for z, k in ((-1, "iron"), (2, "golden")):
     deco.append(
         f"summon armor_stand {px + 6.5} {F0 + 3 * PITCH + 1} {pz + z + 0.5 - 0.5} "
@@ -963,9 +910,9 @@ for name, lines in (efface.files(NS) | monstres.functions(NS) | quartiers.functi
 # secrets: a place to step in, counted once per player
 SECRETS = {
     "sanctuaire": (px + 2, F0 + 4 * PITCH + 1, pz, "Le petit sanctuaire"),
-    "cascade": (-77, G + 8, 2, "La source cachée"),
-    "bambous": (-47, G + 1, 17, "La clairière aux bambous"),
-    "cloche": (-66, G + 5, 46, "La cloche du soir"),
+    "cascade": (FALLS[0] + 5, G + 8, FALLS[1], "La source cachée"),
+    "bambous": (GROVE[0], G + 1, GROVE[1], "La clairière aux bambous"),
+    "cloche": (BELL[0], G + 5, BELL[1], "La cloche du soir"),
 }
 for k, (x, y, z, t) in SECRETS.items():
     W(
@@ -2425,7 +2372,7 @@ W(
     + "\n",
 )
 sec.append(f"function {NS}:hud/hub with storage {ST} t")
-mist = [RP[i] for i in range(12, len(RP) - 10, 22)] + [(POOL[0] + 4, POOL[1] + 4), (POOL[0] - 4, POOL[1])]
+mist = [RP[i] for i in range(12, len(RP) - 10, 32)] + [(POOL[0] + 4, POOL[1] + 4), (POOL[0] - 4, POOL[1])]
 for x, z in mist:
     sec.append(
         f"execute in minecraft:overworld positioned {x:.1f} {G + 1.3} {z:.1f} if entity @a[distance=..40] run particle white_ash ~ ~ ~ 3 0.4 3 0 10 normal"
@@ -2453,10 +2400,10 @@ W(
             "scoreboard players set #son mj_n 0",
             f"function {NS}:vignes",
             snd(POOL[0], G + 8, POOL[1], "block.amethyst_block.chime", 0.5, 0.7),
-            snd(9, G + 1, 29, "block.water.ambient", 0.25, 1),
-            snd(-80, G + 8, 2, "block.water.ambient", 0.4, 1),
-            snd(-46, G + 6, 12, "block.cherry_leaves.step", 0.5, 0.8),
-            snd(-66, G + 9, 46, "block.bell.use", 0.08, 0.7, 30),
+            snd(LANDING[0], G + 1, 58, "block.water.ambient", 0.25, 1),
+            snd(FALLS[0] + 2, G + 8, FALLS[1], "block.water.ambient", 0.4, 1),
+            snd(GROVE[0], G + 6, GROVE[1], "block.cherry_leaves.step", 0.5, 0.8),
+            snd(BELL[0], G + 9, BELL[1], "block.bell.use", 0.08, 0.7, 30),
         ]
     )
     + "\n",
@@ -3245,7 +3192,7 @@ manifest = {
         "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
         "require-resource-pack": "true",
         "resource-pack-prompt": json.dumps(
-            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 2 Mo."}
+            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 2,5 Mo."}
         ),
     },
 }
