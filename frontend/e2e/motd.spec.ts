@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // The MOTD editor in the wizard (ADR 0040). The backend is mocked.
 const source = { available: true, fetched_at: "2026-12-10T18:00:00Z", stale: false };
 const GIB = 2 ** 30;

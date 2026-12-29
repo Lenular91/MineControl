@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 interface SystemSnapshot {
   cpu: { logical_cores: number };
   os: { name: string; version: string };

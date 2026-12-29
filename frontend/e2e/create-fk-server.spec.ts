@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // Catalogue and creation are mocked: tests never download anything.
 const source = { available: true, fetched_at: "2026-12-14T18:00:00Z", stale: false };
 const GIB = 2 ** 30;

@@ -2,6 +2,11 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { onLinux } from "./linux";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // Adoptium and the machine's Java are mocked: tests never install anything.
 const RUNTIME = {
   id: "temurin-jdk-21.0.13.1_2-x64",

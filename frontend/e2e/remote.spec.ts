@@ -2,6 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { onLinux } from "./linux";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // Tailscale and the remote session are mocked: tests never touch the network.
 function status(overrides: Record<string, unknown> = {}, tailscale: Record<string, unknown> = {}) {
   return {

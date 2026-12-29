@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The page keeps polling: a relayed answer may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 // The backend is mocked, except the machine's description (its memory is fixed here).
 const ID = "9".repeat(32);
 const OTHER_ID = "8".repeat(32);
