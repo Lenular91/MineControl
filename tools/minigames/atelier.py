@@ -24,6 +24,7 @@ from jardins import jardins as build_jardins
 from jump import jump as build_jump
 from maudit import maudit as build_maudit
 from pagodes import pagodes as build_pagodes
+from palais import palais as build_palais
 from passerelle import passerelle as build_passerelle
 from peintres import kamishibai as build_theatre
 from peintres import maison as build_maison
@@ -43,6 +44,7 @@ DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_ka
 build_sky = lambda g: (build_dragon if g.get("level") == 2 else build_vallee)(g)
 DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
 DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
+DRAW |= {"imposteur": build_palais}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

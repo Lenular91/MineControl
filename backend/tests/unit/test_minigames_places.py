@@ -9,8 +9,8 @@ from test_minigames_create import _data_pack, _settings
 
 from minecontrol.services import minigames
 
-LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8}
-FROM = {"telephone": 3}  # below, one only tries the game
+LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8, "imposteur": 12}
+FROM = {"telephone": 3, "imposteur": 4}  # below, one only tries the game
 
 
 def _function(name: str) -> str:

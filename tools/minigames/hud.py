@@ -63,6 +63,7 @@ z ..... ..... ##### ...#. ..#.. .#... #####
 é ...#. ..#.. .###. #...# ##### #.... .####
 è .#... ..#.. .###. #...# ##### #.... .####
 ê ..#.. .#.#. .###. #...# ##### #.... .####
+â ..#.. .#.#. .###. ....# .#### #...# .####
 à .#... ..#.. .###. ....# .#### #...# .####
 î .#. #.# ... .#. .#. .#. .#.
 ç .... .... .### #... #... #... .### .#.. ##..
@@ -151,6 +152,7 @@ ICONS = {
     "eventail": "..ppppp.. .ppwpPpp. pPpppPpwp ppPwpPppp wppPpPppp .ppPnPpp. ..ppnpp.. ...nnn... ....r....",
     "musique": "..ppppppp ..ppppppp ..p.....p ..p.....p ..p.....p ..p...ppp pppp..ppp pppp..ppp .pp......",
     "palette": "..nnnnn.. .nnnnnnn. nnrrnbbnn nnrrnbbnn nnnnnnnnn nyynn...n nyynn..nn .nnnnnnn. ..nnnn...",
+    "masque": "y.......y yy.....yy .rrrrrrr. rkrrrrrkr rykrrrkyr rrrrrrrrr .rwkkkwr. .RwkkkwR. ..RRRRR..",
     "combine": ".rrrrrrr. rrrrrrrrr rrr...rrr rr..k..rr ....k.... ..rrrrr.. .rrwwwrr. .rrwwwrr. rrrrrrrrr",
     "cloche": "....r.... ...yyy... ..ywyyo.. ..ywyyo.. ..ywyyo.. .yywyyyo. ooooooooo ...nnn... ....n....",
     "etoile": "....y.... ....y.... ...ywy... yyyywyyyy .yyyyyyo. ..yyyyo.. ..yyoyo.. .yyo..yo. .y.....o.",

@@ -118,6 +118,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
         "banniere": 2,
         "pictionary": 2,
         "telephone": 3,
+        "imposteur": 4,
     }
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
@@ -141,7 +142,10 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
         ),
         ("Élimination", ["TNT Run", "Spleef", "Dé à coudre", "Block Party"]),
         ("Parcours", ["Jump", "Dropper", "Course de bateaux", "Course en élytres"]),
-        ("Mystère", ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi"]),
+        (
+            "Mystère",
+            ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi", "L'imposteur"],
+        ),
         ("Création", ["Build Battle", "Pictionary", "Téléphone dessiné"]),
     ]
 
@@ -374,6 +378,7 @@ def _players_pack() -> bytes:
         "de_a_coudre",
         "hanako",
         "kamikakushi",
+        "imposteur",
     ],
 )
 def test_nobody_flies_in_our_own_games(game: str) -> None:
@@ -440,7 +445,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 50)
+            str(number) for number in range(1, 51)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -448,12 +453,13 @@ def test_a_spectator_stays_around_their_game() -> None:
         "115",  # or the school
         "116",  # or the forest
         "108",  # or the wells
-        *(str(number) for number in range(144, 149)),  # those of the other maps too
+        *(str(number) for number in range(145, 150)),  # those of the other maps too
         "117",  # or the boats
-        *("118", "149"),  # or who flies, on both maps
+        *("118", "150"),  # or who flies, on both maps
         *("123", "124"),  # or who watches the painters
+        "125",  # or the palace
         *(
-            str(number) for number in (*range(110, 115), *range(121, 123), *range(125, 140))
+            str(number) for number in (*range(110, 115), *range(121, 123), *range(126, 141))
         ),  # or a duel
         "120",  # or the smiths
     ]
@@ -1052,13 +1058,13 @@ def test_nothing_of_an_older_lobby_stays() -> None:
 # stay with its family.
 QUARTERS = {
     "PvP": {(-40, z) for z in (0, -11, 11, -22, 22, -33, 33)} | {(-33, 45)},  # at the corner
-    "Mystère": {(40, z) for z in (0, -11, 11, -22, 22)},
+    "Mystère": {(40, z) for z in (0, -11, 11, -22, 22, -33)},
     "Élimination": {(x, -45) for x in (-11, 0, -22, -33)},
     "Création": {(x, -45) for x in (11, 22, 33)},
     "Parcours": {(x, 45) for x in (-22, -11, 11, 0)},
 }
 # Places without a game yet: a small garden, ready for the next one.
-FREE = {(40, z) for z in (-33, 33)} | {
+FREE = {(40, 33)} | {
     *((x, 45) for x in (22, 33)),
 }
 # Those with a building of their own; the others have a gate, whose back is away from the square.
@@ -1116,7 +1122,7 @@ def test_the_compass_leads_to_each_quarter() -> None:
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    assert len(stands) == 24
+    assert len(stands) == 25
     assert set(GATES) <= set(stands)
     for (x, z), turned in GATES.items():
 
@@ -1207,7 +1213,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/seconde.mcfunction"],
     )
-    assert len(named) == 24
+    assert len(named) == 25
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 
@@ -1289,6 +1295,14 @@ def test_nobody_sees_what_a_hidden_player_holds() -> None:
         drawn = ("function/toile/", "function/pictionary/", "function/telephone/")
         assert held and all(path.startswith(drawn) for path in held)
         models.remove(tool)
+    # the blade and the mask of the impostor: only drawn for the player who holds them
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        for secret in ("lame_ombre", "esprit"):
+            model = json.loads(archive.read(f"assets/minijeux/items/{secret}.json"))["model"]
+            shown = {view for case in model["cases"] for view in case["when"]}
+            assert shown == {"gui", "firstperson_righthand", "firstperson_lefthand"}
+            assert model["fallback"] == {"type": "minecraft:empty"}
+            models.remove(secret)
     assert models == {"lit", "masque", "clochette", asleep}
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
         assert json.loads(archive.read(f"assets/minijeux/items/{asleep}.json"))["model"] == {

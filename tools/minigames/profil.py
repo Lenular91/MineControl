@@ -172,6 +172,8 @@ def records(games):
             out[g.id] = [("Points en une partie", own, "nombre")]
         elif g.id == "telephone":
             out[g.id] = [("Coups de cœur en une partie", own, "nombre")]
+        elif g.id == "imposteur":
+            out[g.id] = [("Tâches en une partie", own, "nombre")]
         elif g.id == "peinture":
             out[g.id] = [("Cases peintes en une partie", own, "nombre")]
         elif g.id == "banniere":
@@ -276,6 +278,8 @@ def write(kit, arenas, games):
             L += [most("mj_pi_pts")]
         if g == "telephone":
             L += [most("mj_te_pts")]
+        if g == "imposteur":
+            L += [most("mj_im_fait")]
         if g == "peinture":
             L += [most("mj_pe_total")]
         if g == "banniere":

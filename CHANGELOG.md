@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: L'imposteur, for four to twelve players in a Japanese palace. Everybody has tasks to do, from a tea
+  to carry to a melody to play again, but one player only pretends, and puts the others out one by one. The impostor sabotages the
+  palace and uses secret passages; the others report a body or ring the bell, talk, then vote. Whoever is out keeps doing
+  their tasks, unseen. With fewer than four players, the palace is open for a visit.
+  See [ADR 0093](docs/adr/0093-l-imposteur.md).
 - Minigames: Pictionary. One player draws a word on a canvas as wide as a theatre, by holding the button and looking where the line
   goes, with brushes, a bucket, a rubber and an undo. The others answer with `/d`; accents do not matter, and the game tells
   you when you are close. See [ADR 0091](docs/adr/0091-pictionary.md).

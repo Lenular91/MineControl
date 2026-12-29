@@ -67,6 +67,9 @@ their maps in `peintres.py`. Pictionary has its rules in `pictionary.py` and its
 ([ADR 0091](../../docs/adr/0091-pictionary.md)), the drawn telephone in `telephone.py`
 ([ADR 0092](../../docs/adr/0092-telephone-dessine.md)). What a player types never runs: `toile.py` reads it letter by letter.
 
+The impostor has its rules in `imposteur.py`, the tasks done in a window in `epreuves.py`, its palace in `palais.py` and its two
+items in `ombres.py`, which only their owner sees ([ADR 0093](../../docs/adr/0093-l-imposteur.md)).
+
 Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
 levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the
 build stops if a jump can be skipped), the other places of Hide and Seek in `port.py` and

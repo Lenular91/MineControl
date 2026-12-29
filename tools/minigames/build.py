@@ -71,9 +71,11 @@ import fondateur
 import groupes
 import hikabrain
 import metal
+import imposteur
 import monstres
 import etendard
 import peinture
+import ombres
 import personnages
 import pictionary
 import places
@@ -126,6 +128,7 @@ KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
 PARTY = [g for g in GAMES if g["game"] == "party"]
 PICTO = [g for g in GAMES if g["game"] == "pictionary"]
 PHONE = [g for g in GAMES if g["game"] == "telephone"]
+PALACE = [g for g in GAMES if g["game"] == "imposteur"]
 PAINT = PICTO + PHONE  # they draw (toile.py)
 BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
 AIR = [g for g in RACES if "rings" in g]  # races with wings, ring after ring (voltige.py)
@@ -160,10 +163,10 @@ DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel 
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + FIGHTS
+    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + PALACE + FIGHTS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
-    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + PAINT + FIGHTS
+    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + PAINT + PALACE + FIGHTS
 )  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
@@ -322,6 +325,8 @@ def arena(g):
                         "damage-entities{option=always}",  # the straw dummies of the training
                     ]
                     if g in GUN
+                    else ["damage-entities{option=always}"]  # a left click on what one uses
+                    if g in PALACE
                     else []
                 ),
                 "events": {
@@ -1108,18 +1113,24 @@ load += [
     f"execute in {DIM} run time set 13000",  # each dimension has its own clock
     "weather clear",
     "setworldspawn 0 101 9 180 0",
+    "scoreboard players set #etape mj_n 0",
     f"schedule function {NS}:pose 100t",
 ]
 W(fn / "construire.mcfunction", "\n".join(load) + "\n")
 # One slice every few ticks: the game stops a chain at 65536 commands
 for i, (n, d) in enumerate(parts):
-    W(
-        fn / f"etape/{i}.mcfunction",
-        f"execute in {d} run function {NS}:{n}\nschedule function {NS}:"
-        + (f"etape/{i + 1}" if i + 1 < len(parts) else "fini")
-        + " 3t\n",
-    )
-W(fn / "pose.mcfunction", f"function {NS}:etape/0\n")
+    W(fn / f"etape/{i}.mcfunction", f"execute in {d} run function {NS}:{n}\n")
+# The next slice is a number, and always the same planned function: a server stopped in the middle of a drawing
+# starts it again, and two drawings at once would let the first one unload what the second still has to lay
+W(
+    fn / "pose.mcfunction",
+    f"execute store result storage {NS}:pose a.n int 1 run scoreboard players get #etape mj_n\n"
+    "scoreboard players add #etape mj_n 1\n"
+    f"execute if score #etape mj_n matches ..{len(parts)} run schedule function {NS}:pose 3t\n"
+    f"execute if score #etape mj_n matches {len(parts) + 1}.. run return run function {NS}:fini\n"
+    f"function {NS}:etape/suite with storage {NS}:pose a\n",
+)
+W(fn / "etape/suite.mcfunction", f"$function {NS}:etape/$(n)\n")
 for name, best in (("records", "mj_record"), ("puits", "mj_record_puits")):
     W(
         fn / f"oublie_{name}.mcfunction",  # another course: the old times mean nothing
@@ -1659,6 +1670,7 @@ RULES_OF |= {
     "gun": armes.rules,
     "pictionary": pictionary.rules,
     "telephone": telephone.rules,
+    "imposteur": imposteur.rules,
 } | {k: m.rules for k, m in DUEL.items()}
 
 
@@ -1747,6 +1759,7 @@ def placed(g):
         "party": "mj_bp_classe",
         "pictionary": "mj_pi_classe",
         "telephone": "mj_te_classe",
+        "imposteur": "mj_im_classe",
         "hanako": "mj_hn_classe",
         "kamikakushi": "mj_km_classe",
         "hide": f"{hide_mark(g)}_classe",
@@ -1907,6 +1920,7 @@ NEED = {
     "banniere": ("banniere", "#ff8a5c"),
     "pictionary": ("palette", "#8fe3b0"),
     "telephone": ("combine", "#ffb38a"),
+    "imposteur": ("masque", "#ff7a7a"),
 }
 
 
@@ -2242,6 +2256,8 @@ for g in ALL:
             if g in PICTO
             else "tag=mj_te_joue]"
             if g in PHONE
+            else "tag=mj_im_vivant]"
+            if g in PALACE
             else "tag=mj_hn_vivant]"
             if g in HANAKO
             else "tag=mj_km_vivant]"
@@ -2274,6 +2290,7 @@ for g in ALL:
         *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
         *([*put(f"#{i}_tour", "a"), *put(f"#{i}_tours", "b")] if g in PICTO else []),
         *([*put(f"#{i}_pas", "a"), *put(f"#{i}_n", "b"), *put(f"#{i}_h", "c")] if g in PHONE else []),
+        *([*put(f"#{i}_pct", "a")] if g in PALACE else []),
         *([*put(f"#{i}_tete", "a")] if g in GUN else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
@@ -2392,6 +2409,19 @@ for g in ALL:
             ("", row(steps, live)),
             (f"execute {reveal} run ", row(story)),
             (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+        ]
+    if g in PALACE:
+        visit, states = imposteur.when(i)
+        lives = pill("coeur", *left("#ff8a8a", " en vie"))
+        work = pill("masque", seg("Tâches ", GR), raw("$(a)", "#9be37a"), seg(" %", GR))
+        meet = lambda name: pill("sablier", seg(name, GR), *time)
+        free = pill(
+            "oeil", seg("Visite libre ", col), raw(f"$({i})", "white"), seg(f"/{imposteur.PLAYERS}", GR)
+        )
+        playing = [
+            ("", row(lives, work, live)),
+            *((f"execute {c} run ", row(lives, meet(name))) for name, c in states),
+            (f"execute {visit} run ", row(free, live)),
         ]
     if g in GUN:
         best = pill("eventail", seg("Meilleure arme ", GR), raw("$(a)", col), seg(f"/{armes.LAST}", GR))
@@ -3205,6 +3235,9 @@ for g in OPENED:
     )
     for name, content in (WINDOWS[g["id"]] or (lambda frame: {}))(frame).items():
         window(name, content)
+for g in PALACE:
+    for name, content in WINDOWS[g["id"]](frame).items():
+        window(name, content)
 for name, content in fondateur.windows(
     NS,
     frame,
@@ -3315,6 +3348,7 @@ h = hud.build(
     fenetres.files(SHEETS)
     | armurerie.files()
     | trousse.files()
+    | ombres.files()
     | personnages.files()
     | avis.files()
     | banniere.files(NAME)

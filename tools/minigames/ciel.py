@@ -292,6 +292,7 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "gun_game": "forges",
     "pictionary": "papier",
     "telephone": "lampions",
+    "imposteur": "palais",
 }
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
@@ -334,6 +335,7 @@ BIOMES = {
     # the hour of the paper theatres, and a clear night over the house
     "papier": biome(EVENING, "#f2a7c8", "#8fbf5a", "#5fb0d9", **{FALLING: air("cherry_leaves", 0.003)}),
     "lampions": biome(MOON, "#e79ac0", "#6f9f5a", "#4f7be0", **{FALLING: air("firefly", 0.0015)}),
+    "palais": biome(NIGHT, "#e889b4", "#6f8f5a", "#3f6fd0", **{FALLING: air("cherry_leaves", 0.003)}),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),

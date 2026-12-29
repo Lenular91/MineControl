@@ -879,6 +879,34 @@ GAMES = [
             "De 3 à 8 joueurs. Moins nombreux, chacun dessine librement.",
         ],
     ),
+    dict(
+        id="imposteur",
+        family="secret",
+        arena="Imposteur",
+        name="L'imposteur",
+        color="red",
+        hexa="#ff7a7a",
+        game="imposteur",  # our own rules (imposteur.py) in a palace (palais.py); below four players, a visit
+        least=1,
+        players=4,
+        most=12,  # a seat, a colour
+        minutes=90,  # a safety only
+        x=-9000,
+        half=70,
+        layers=[],
+        icon="ender_eye",
+        glass="red_stained_glass",
+        floor="red_concrete",
+        map="Palais",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Chacun a des tâches dans le palais. L'un de vous fait semblant, et élimine les autres.",
+            "Clique sur un corps pour réunir tout le monde : on discute, puis on vote.",
+            "Les innocents gagnent en finissant leurs tâches ou en chassant l'imposteur.",
+            "L'imposteur sabote et passe derrière les paravents dorés. À moins de 4, visite libre.",
+        ],
+    ),
 ]
 
 # The duels are played in several rooms at once: the first one is the game itself, the others its copies

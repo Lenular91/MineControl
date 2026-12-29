@@ -530,4 +530,9 @@
   - [x] Huit ateliers fermés, un théâtre qui raconte chaque histoire, des coups de cœur
   - [x] Parties complètes jouées par des robots, à trois et à huit
   - [ ] Valider les durées de chaque étape avec de vrais joueurs
+- [ ] **Phase 83 - L'imposteur** (branche `feat/elytres-et-block-party`) ([ADR 0093](adr/0093-l-imposteur.md))
+  - [x] Palais de dix salles, dix tâches, trois sabotages, passages secrets, réunions et votes
+  - [x] Visite libre à moins de quatre joueurs, les éliminés finissent leurs tâches
+  - [x] Chaque tâche, chaque sabotage et chaque fin joués par des robots, de quatre à neuf
+  - [ ] Valider l'équilibre entre innocents et imposteur avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

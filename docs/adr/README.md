@@ -98,3 +98,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0090](0090-vol-de-banniere.md) | Vol de bannière : deux forts, deux saisons, quatre chemins et un souterrain | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0091](0091-pictionary.md) | Pictionary : une toile peinte à distance, des mots au choix, des réponses jamais exécutées | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0092](0092-telephone-dessine.md) | Téléphone dessiné : phrases et dessins de main en main, puis un théâtre qui raconte tout | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0093](0093-l-imposteur.md) | L'imposteur : tâches, sabotages, passages et votes dans un palais | Implémentée sur la branche `feat/elytres-et-block-party` |

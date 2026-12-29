@@ -464,3 +464,21 @@ def test_every_map_is_a_structure_the_game_can_read() -> None:
                 size - 1,
             }
         assert {block["state"] for block in held["blocks"]} == set(range(len(held["palette"])))
+
+
+def test_two_drawings_never_run_at_once() -> None:
+    """A server stopped while it draws starts again from the first slice: the plan it had kept is
+    the same function, so that it is replaced and not doubled."""
+    pack = _data_pack()
+    planned = {
+        name
+        for text in pack.values()
+        for name in re.findall(r"schedule function minijeux:((?:etape/|pose|fini)\S*)", text)
+    }
+    assert planned == {"pose"}
+    first = pack["function/construire.mcfunction"]
+    assert first.index("set #etape mj_n 0") < first.index("schedule function minijeux:pose")
+    slices = [n for n in pack if re.fullmatch(r"function/etape/\d+\.mcfunction", n)]
+    turn = pack["function/pose.mcfunction"]
+    assert f"matches ..{len(slices)} run schedule" in turn
+    assert f"matches {len(slices) + 1}.. run return run function minijeux:fini" in turn
