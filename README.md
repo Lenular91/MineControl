@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez la partie, gardez son bilan (kills, morts, équipe gagnante) et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, dix-neuf jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, vingt-cinq jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Discord** | Dans le salon de votre choix : un message qui dit si le serveur est ouvert, et les résultats de la soirée. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
@@ -127,6 +127,9 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-shiro.svg" width="144" alt="Shiro : Grimpez au château adverse et plongez dix fois dans son bassin."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hikabrain.svg" width="144" alt="Hikabrain : Traversez un pont étroit et touchez le lit d'en face, cinq fois."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-the-towers.svg" width="144" alt="The Towers : Traversez le vide et sautez dans le bassin d'en face, dix fois."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-gun-game.svg" width="144" alt="Gun Game : Dix armes, l'une après l'autre, jusqu'à un simple éventail."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-peinture.svg" width="144" alt="Bataille de peinture : Couvrez la feuille géante de votre couleur en trois minutes."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-banniere.svg" width="144" alt="Vol de bannière : Volez la bannière de l'autre fort et rapportez-la, trois fois."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="144" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="144" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-de-a-coudre.svg" width="144" alt="Dé à coudre : Sautez dans le bassin à tour de rôle : chaque saut laisse moins d'eau."></a>
@@ -140,7 +143,10 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="144" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hanako.svg" width="144" alt="Hanako : Tous ensemble dans une école hantée : trouvez les talismans, puis fuyez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-kamikakushi.svg" width="144" alt="Kamikakushi : Le dernier train s'arrête en forêt. Quelqu'un compte entre les arbres."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-imposteur.svg" width="144" alt="L'imposteur : Chacun a ses tâches dans le palais, mais l'un de vous fait semblant."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-build-battle.svg" width="144" alt="Build Battle : Tout le monde construit le même thème, puis note les autres."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-pictionary.svg" width="144" alt="Pictionary : Dessinez un mot sur la grande toile, les autres le devinent."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-telephone.svg" width="144" alt="Téléphone dessiné : Une phrase, un dessin, une phrase : rien ne finit comme prévu."></a>
 </p>
 
 <details>
@@ -153,6 +159,9 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Shiro** : grimpez au château adverse et plongez dix fois dans son bassin.
 - **Hikabrain** : traversez un pont étroit et touchez le lit d'en face, cinq fois.
 - **The Towers** : traversez le vide et sautez dans le bassin d'en face, dix fois.
+- **Gun Game** : dix armes, l'une après l'autre, jusqu'à un simple éventail.
+- **Bataille de peinture** : couvrez la feuille géante de votre couleur en trois minutes.
+- **Vol de bannière** : volez la bannière de l'autre fort et rapportez-la, trois fois.
 
 **Élimination**
 
@@ -175,15 +184,18 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Loup-garou** : des loups parmi les villageois, débattez autour du feu, puis votez.
 - **Hanako** : tous ensemble dans une école hantée, trouvez les talismans, puis fuyez.
 - **Kamikakushi** : le dernier train s'arrête en forêt, et quelqu'un compte entre les arbres.
+- **L'imposteur** : chacun a ses tâches dans le palais, mais l'un de vous fait semblant.
 
 **Création**
 
 - **Build Battle** : tout le monde construit le même thème, puis note les autres.
+- **Pictionary** : dessinez un mot sur la grande toile, les autres le devinent.
+- **Téléphone dessiné** : une phrase, un dessin, une phrase, et rien ne finit comme prévu.
 
 </details>
 
 Les jeux de PvP se jouent en 1v1, 2v2, 3v3 ou 4v4, et BedWars jusqu'à quatre
-équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3. Choisissez la taille en entrant :
+équipes (1v1v1v1, 2v2v2v2...) ; Hikabrain s'arrête au 3v3, et le Gun Game est chacun pour soi. Choisissez la taille en entrant :
 plusieurs parties se jouent en même temps, chacune dans sa salle. En attendant un adversaire, vous pouvez vous entraîner contre la montre. Le
 Jump, le Dropper et les courses de bateaux et d'élytres se jouent aussi seul, et le serveur garde vos meilleurs temps. Hanako et Kamikakushi aussi, si vous l'osez.
 

@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, play on the five-camp Hanami map or import your own, place bases on an interactive plan, customize the rules and scoreboard, follow the game, keep its report (kills, deaths, winning team) and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, nineteen games sorted by category and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, twenty-five games sorted by category and scores kept by MineControl. |
 | **Discord** | In the channel you choose: a message that tells whether the server is open, and the results of the evening. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
@@ -126,6 +126,9 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-shiro.svg" width="144" alt="Shiro: Climb the other castle and dive into its pool ten times."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hikabrain.svg" width="144" alt="Hikabrain: Cross a narrow bridge and touch the bed opposite, five times."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-the-towers.svg" width="144" alt="The Towers: Cross the void and jump into the other pool, ten times."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-gun-game.svg" width="144" alt="Gun Game: Ten weapons, one after the other, down to a plain fan."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-peinture.svg" width="144" alt="Paint battle: Cover the giant sheet with your colour in three minutes."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-banniere.svg" width="144" alt="Capture the flag: Steal the banner of the other fort and bring it back, three times."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="144" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="144" alt="Spleef: Break the snow under the others without falling yourself."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="144" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
@@ -139,7 +142,10 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="144" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hanako.svg" width="144" alt="Hanako: All together in a haunted school: find the talismans, then run."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-kamikakushi.svg" width="144" alt="Kamikakushi: The last train stops in the woods. Somebody is counting out there."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-imposteur.svg" width="144" alt="The impostor: Everybody has tasks in the palace, but one of you is pretending."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-build-battle.svg" width="144" alt="Build Battle: Everybody builds the same theme, then gives a mark to the others."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-pictionary.svg" width="144" alt="Pictionary: Draw a word on the great canvas, the others guess it."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-telephone.svg" width="144" alt="Drawn telephone: A sentence, a drawing, a sentence: nothing ends as planned."></a>
 </p>
 
 <details>
@@ -152,6 +158,9 @@ portal, alone or as a group with `/party`:
 - **Shiro**: climb the other castle and dive into its pool ten times.
 - **Hikabrain**: cross a narrow bridge and touch the bed opposite, five times.
 - **The Towers**: cross the void and jump into the other pool, ten times.
+- **Gun Game**: ten weapons, one after the other, down to a plain fan.
+- **Paint battle**: cover the giant sheet with your colour in three minutes.
+- **Capture the flag**: steal the banner of the other fort and bring it back, three times.
 
 **Elimination**
 
@@ -174,15 +183,18 @@ portal, alone or as a group with `/party`:
 - **Loup-garou**: werewolves among the villagers, debate by the fire, then vote.
 - **Hanako**: all together in a haunted school, find the talismans, then run.
 - **Kamikakushi**: the last train stops in the woods, and somebody is counting out there.
+- **The impostor**: everybody has tasks in the palace, but one of you is pretending.
 
 **Creation**
 
 - **Build Battle**: everybody builds the same theme, then gives a mark to the others.
+- **Pictionary**: draw a word on the great canvas, the others guess it.
+- **Drawn telephone**: a sentence, a drawing, a sentence, and nothing ends as planned.
 
 </details>
 
 The PvP games are played 1v1, 2v2, 3v3 or 4v4, and BedWars with up to four teams
-(1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3. Pick the size as you enter: several games
+(1v1v1v1, 2v2v2v2...); Hikabrain stops at 3v3, and Gun Game has no teams. Pick the size as you enter: several games
 run at the same time, each in its own room. While you wait for an
 opponent, you can train against the clock. Jump, Dropper, the boat race and the elytra race can also be played alone,
 and the server keeps your best times. So can Hanako and Kamikakushi, if you dare.

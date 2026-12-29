@@ -133,6 +133,18 @@ GAMES = {
         "en": ("Hikabrain", ["Cross a narrow bridge and touch", "the bed opposite, five times."]),
         "fr": ("Hikabrain", ["Traversez un pont étroit et touchez", "le lit d'en face, cinq fois."]),
     },
+    "gun-game": {
+        "en": ("Gun Game", ["Ten weapons, one after the other,", "down to a plain fan."]),
+        "fr": ("Gun Game", ["Dix armes, l'une après l'autre,", "jusqu'à un simple éventail."]),
+    },
+    "peinture": {
+        "en": ("Paint battle", ["Cover the giant sheet with your", "colour in three minutes."]),
+        "fr": ("Bataille de peinture", ["Couvrez la feuille géante", "de votre couleur en trois minutes."]),
+    },
+    "banniere": {
+        "en": ("Capture the flag", ["Steal the banner of the other fort", "and bring it back, three times."]),
+        "fr": ("Vol de bannière", ["Volez la bannière de l'autre fort", "et rapportez-la, trois fois."]),
+    },
     "tnt-run": {
         "en": ("TNT Run", ["The floor disappears under your feet,", "the last one standing wins."]),
         "fr": ("TNT Run", ["Le sol disparaît sous vos pas,", "le dernier debout gagne."]),
@@ -185,9 +197,21 @@ GAMES = {
         "en": ("Kamikakushi", ["The last train stops in the woods.", "Somebody is counting out there."]),
         "fr": ("Kamikakushi", ["Le dernier train s'arrête en forêt.", "Quelqu'un compte entre les arbres."]),
     },
+    "imposteur": {
+        "en": ("The impostor", ["Everybody has tasks in the palace,", "but one of you is pretending."]),
+        "fr": ("L'imposteur", ["Chacun a ses tâches dans le palais,", "mais l'un de vous fait semblant."]),
+    },
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),
         "fr": ("Build Battle", ["Tout le monde construit le même thème,", "puis note les autres."]),
+    },
+    "pictionary": {
+        "en": ("Pictionary", ["Draw a word on the great canvas,", "the others guess it."]),
+        "fr": ("Pictionary", ["Dessinez un mot sur la grande toile,", "les autres le devinent."]),
+    },
+    "telephone": {
+        "en": ("Drawn telephone", ["A sentence, a drawing, a sentence:", "nothing ends as planned."]),
+        "fr": ("Téléphone dessiné", ["Une phrase, un dessin, une phrase :", "rien ne finit comme prévu."]),
     },
 }
 

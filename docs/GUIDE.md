@@ -615,22 +615,22 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-neuf
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les vingt-cinq
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
-| PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
+| PvP | BedWars, Rush, Shiro, Hikabrain, The Towers, Gun Game, Bataille de peinture, Vol de bannière | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre, Block Party | 2 à 20 |
 | Parcours | Jump, Course de bateaux, Dropper, Course en élytres | 1 à 20 |
-| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20, 8 pour Hanako et Kamikakushi |
-| Création | Build Battle | 3 à 20 |
+| Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1), L'imposteur (dès 4) | jusqu'à 20, 8 pour Hanako et Kamikakushi, 12 pour L'imposteur |
+| Création | Build Battle (dès 3), Pictionary (dès 2), Téléphone dessiné (dès 3) | jusqu'à 20, 8 pour Téléphone dessiné |
 
 MineControl choisit la version de Minecraft et installe Paper et les plugins
 nécessaires. Réglez le nom, la mémoire et le nombre de joueurs, puis lisez et
 acceptez vous-même l'EULA.
 
-Au premier démarrage, le hub et les arènes se dessinent en moins d'une minute.
+Au premier démarrage, le hub et les arènes se dessinent en deux à trois minutes.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
 petit pack de textures (moins de 2,5 Mo, sons compris) pour l'affichage et les menus.
 Il est nécessaire pour jouer.
@@ -650,9 +650,9 @@ côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le nom d'une ca
 | Catégorie | Côté | Ce que vous y trouvez |
 |---|---|---|
 | Élimination | au nord, à gauche, face à votre arrivée | TNT Run, Spleef, Dé à coudre, Block Party |
-| Création | au nord, à droite | Build Battle |
-| PvP | à l'ouest | BedWars, Rush, Shiro, Hikabrain, et The Towers dans sa petite tour |
-| Mystère | à l'est, devant les arbres pâles | Hanako dans la vieille école, Kamikakushi dans la petite gare, Loup-garou, Murder, Hide and Seek |
+| Création | au nord, à droite | Build Battle, Pictionary, Téléphone dessiné |
+| PvP | à l'ouest | BedWars, Rush, Shiro, Hikabrain, Gun Game, Bataille de peinture, Vol de bannière, et The Towers dans sa petite tour |
+| Mystère | à l'est, devant les arbres pâles | Hanako dans la vieille école, Kamikakushi dans la petite gare, Loup-garou, Murder, Hide and Seek, L'imposteur |
 | Parcours | au sud | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump, la course en élytres |
 
 Les petits jardins avec deux bancs sont les places des prochains jeux. Aux quatre coins, derrière la rivière, vous attendent la pagode, la
@@ -725,7 +725,7 @@ pour une personne, « ✿ ADMIN » pour dix au plus. Tapez les pseudos ou choisi
 liste proposée, puis cliquez sur **Enregistrer**. Le titre apparaît aussitôt dans le chat, au-dessus de la tête et en
 haut de la liste des joueurs.
 
-Il reste visible au hub, en regardant une partie, et dans TNT Run, Spleef, Dé à coudre, Block Party, Jump et Dropper. Les
+Il reste visible au hub, en regardant une partie, et dans les jeux d'élimination, les parcours, Gun Game, Pictionary et Téléphone dessiné. Les
 autres jeux le cachent, pour ne trahir personne et laisser la couleur des équipes. Le titre
 d'admin ne donne aucun droit. Celui de fondateur ouvre le menu décrit ci-dessous.
 
@@ -764,9 +764,9 @@ Un clic les met, un autre les enlève. Les autres joueurs ne voient pas ces troi
 Le menu suit le pseudo du fondateur. Gardez la vérification des comptes Minecraft activée (`online-mode`),
 sinon quelqu'un d'autre pourrait prendre ce pseudo.
 
-### PvP : BedWars, Rush, Shiro, Hikabrain et The Towers
+### PvP : BedWars, Rush, Shiro, Hikabrain, The Towers, Gun Game, Bataille de peinture et Vol de bannière
 
-Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
+Un clic sur l'un de ces jeux demande d'abord la taille des équipes, sauf au Gun Game, où chacun joue pour soi :
 
 | Jeu | Tailles | Parties en même temps |
 |---|---|---|
@@ -775,6 +775,8 @@ Un clic sur l'un de ces jeux demande d'abord la taille des équipes :
 | Shiro | 1v1, 2v2, 3v3 ou 4v4 | 3 |
 | Hikabrain | 1v1, 2v2 ou 3v3 | 5 |
 | The Towers | 1v1, 2v2, 3v3 ou 4v4 | 3 |
+| Bataille de peinture | 1v1, 2v2, 3v3 ou 4v4 | 3 |
+| Vol de bannière | 1v1, 2v2, 3v3 ou 4v4 | 3 |
 
 Le serveur vous envoie dans une salle qui attend des joueurs pour cette taille, ou en
 ouvre une nouvelle. Le chat prévient alors les autres, qui cliquent sur « [Rejoindre] ».
@@ -842,6 +844,22 @@ face pour marquer un point. Tout le monde repart alors de son camp et le mur
 est refait. La première équipe à 5 points gagne. Après 12 minutes, l'équipe en tête
 gagne ; à égalité, le prochain point décide. Défi : touchez le lit d'en face.
 
+**Gun Game** se joue chacun pour soi, dans un quartier de forgerons sur deux niveaux. Tout le monde commence avec un fusil à
+mèche. Chaque adversaire éliminé vous donne l'arme suivante, et il y en a dix. Quatre se jouent au corps à corps :
+si l'une d'elles vous bat, vous perdez une arme. La dernière est un simple éventail, et la première victoire
+avec lui gagne la partie. Vous revenez toujours loin des autres. Défi : un mannequin de paille par arme.
+
+**Bataille de peinture** oppose deux équipes sur une feuille géante, posée sur le bureau d'un calligraphe. Un clic droit peint avec le
+pinceau, qui a 40 tirs, et le seau fait une grande tache toutes les 8 secondes. Sur votre couleur, vous courez plus
+vite et le pinceau se remplit ; sur l'autre, vous traînez. Les tirs blessent aussi. Après trois
+minutes, l'équipe qui a peint le plus de papier gagne. Défi : peignez la moitié de la feuille.
+
+**Vol de bannière** se joue entre un fort en automne et un fort sous la neige. Volez la bannière d'en face et rapportez-la sur votre
+terrasse. Pour marquer, la vôtre doit être chez vous. Trois chemins et un souterrain relient les deux
+forts. Le voleur brille à travers les murs et court un peu moins vite. S'il tombe, touchez votre bannière au sol pour la renvoyer au
+fort ; sinon, elle rentre seule après 15 secondes. La première équipe à trois bannières gagne. Après 12 minutes, l'équipe
+en tête gagne ; à égalité, la prochaine bannière décide. Défi : volez la bannière et rapportez-la.
+
 Un joueur en retard rejoint l'équipe la moins nombreuse. À BedWars et à Rush, c'est
 une équipe qui a encore son lit ; pendant les 3 premières minutes de BedWars, il
 reçoit plutôt une île libre. Un joueur éliminé vole autour de la carte pour suivre la
@@ -905,7 +923,7 @@ Dans ces quatre jeux, dès que 30 % des joueurs sont arrivés, les autres ont un
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
 chaque carte et affiche le record au départ.
 
-### Mystère : Hide and Seek, Murder, Loup-garou, Hanako et Kamikakushi
+### Mystère : Hide and Seek, Murder, Loup-garou, Hanako, Kamikakushi et L'imposteur
 
 À **Hide and Seek**, les joueurs se cachent en se changeant en objet du décor : un
 village de nuit, un port au couchant, ou un village maudit, plus sombre. Un chercheur est tiré au sort pour environ cinq joueurs :
@@ -1036,7 +1054,23 @@ bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certain
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
 des cris et des visages en plein écran, et il en contient bien plus : baissez le son avant de lancer la partie.
 
-### Création : Build Battle
+**L'imposteur** se joue dans un palais japonais de dix salles, de 4 à 12 joueurs. Chacun a un kimono de sa couleur :
+
+- **Innocents** : chacun a cinq tâches, comme allumer des bougies, porter un thé sans courir ou rejouer une mélodie.
+  Votre liste est à l'écran. Quand toutes les tâches de tous les innocents sont faites, ils gagnent.
+- **Imposteur** (deux à partir de 8 joueurs) : il a aussi une liste, mais il fait semblant, et rien n'est compté. Sa lame élimine un joueur
+  tout proche d'un clic, toutes les 25 secondes. Les autres ne voient ni sa lame ni son masque.
+- **Sabotages** : avec son masque, l'imposteur éteint les lanternes, réveille un esprit ou ferme les portes. Rallumez le grand brasero
+  pour revoir clair. Pour calmer l'esprit, il faut frapper deux gongs en moins de 45 secondes, sinon l'imposteur gagne.
+- **Passages** : les paravents dorés mènent l'imposteur d'une salle à l'autre. Pour les autres, ce sont de simples paravents.
+- **Réunion** : cliquez sur un corps, ou sonnez la cloche de la salle du trône. Vous parlez 75 secondes, puis vous votez : regardez un joueur
+  et faites un clic droit, ou cliquez dans le vide pour ouvrir la liste et le vote blanc. En cas d'égalité, personne ne sort.
+- **Éliminé**, vous finissez vos tâches sans être vu, et elles comptent toujours. Ensuite, vous volez pour suivre la partie.
+
+L'imposteur gagne quand il ne reste plus assez d'innocents, ou après 12 minutes. Sur Discord, coupez vos micros en dehors des réunions,
+et les éliminés les gardent coupés. À moins de 4 joueurs, le palais se visite librement : essayez toutes les tâches et les passages.
+
+### Création : Build Battle, Pictionary et Téléphone dessiné
 
 À **Build Battle**, tout le monde construit le même thème, tiré au sort, puis note
 les autres. Chacun construit caché dans sa propre salle, et on découvre tout à la fin :
@@ -1056,6 +1090,22 @@ réparent tout seuls. Un joueur arrivé en retard regarde la partie en volant. �
 moins de 3 joueurs, c'est un atelier libre : la partie commence dès que vous êtes 3,
 dans des salles neuves.
 
+Au **Pictionary**, chacun dessine à son tour sur la toile d'un grand théâtre, et les autres devinent :
+
+- **Dessiner** : choisissez un mot parmi trois. Le plus difficile rapporte le plus. Gardez le clic droit enfoncé : le trait suit
+  votre regard. Visez un pot pour changer de couleur. Votre barre contient trois pinceaux, un seau, une gomme, un retour en arrière
+  et une page blanche.
+- **Répondre** : tapez `/d` puis votre réponse, sans guillemets. Les accents et les majuscules ne comptent pas. Si vous êtes proche, le jeu
+  affiche « Tu chauffes ! ».
+- **Indices** : des lettres apparaissent à 60 et à 30 secondes de la fin. Plus vous trouvez tôt, plus vous gagnez de points.
+
+Tout le monde dessine le même nombre de fois. On peut y jouer à deux, mais c'est plus drôle à trois ou plus. Seul, la toile est libre.
+
+Au **Téléphone dessiné**, de 3 à 8 joueurs, chacun écrit une phrase dans un livre ou avec `/d`. Le joueur suivant la dessine, le suivant
+décrit le dessin sans avoir lu la phrase, et ainsi de suite. Chacun est seul dans son atelier et ne voit que l'étape d'avant. Quand tout le
+monde a cliqué sur « J'ai fini », on passe à la suite. À la fin, le théâtre raconte chaque histoire, étape par étape, et vous
+donnez un coup de cœur aux meilleures. L'auteur qui en a le plus gagne. Les phrases et les dessins sont ensuite effacés du serveur.
+
 ### Mener une soirée
 
 Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
@@ -1073,7 +1123,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est
   premier, suivi du dernier éliminé. Au Loup-garou, tout le camp gagnant a 3 points,
-  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle arrive au bout de l'histoire. À Build Battle, les moyennes des notes font le podium. Aux jeux de
+  même ses morts. À Hanako, chaque joueur sorti de l'école a 3 points, et personne n'en a si aucun ne sort. À Kamikakushi, toute l'équipe a 3 points quand elle arrive au bout de l'histoire. À L'imposteur, tout le camp gagnant a 3 points, même ses éliminés. À Build Battle, les moyennes des notes font le podium, au Pictionary les points et au Téléphone dessiné les coups de cœur. Au Gun Game, l'arme atteinte donne la place. Aux autres jeux de
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
