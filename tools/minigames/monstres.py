@@ -1,7 +1,7 @@
 """The creatures of the two horror games, sculpted for them: nobody there has the shape of a player any more.
 
 Drawn with the tools of sculpture.py: sixteen to a block, x to their own left, z before them. A joint is written
-once for the left (« _g ») and mirrored for the right (« _d »). The wings of the founder (ailes.py) move like them.
+once for the left (« _g ») and mirrored for the right (« _d »).
 """
 
 import ailes
@@ -1485,10 +1485,7 @@ FIGURES = {  # name -> boxes, the middle of the model
     "lampion_eteint": (paper_lantern(False), 6),
     "lampion_allume": (paper_lantern(True), 6),
 }
-CREATURES = {
-    c.name: c
-    for c in (counter(), girl(), inspector(), crawler(), hanako(), villager(), patient(), ailes.wings())
-}
+CREATURES = {c.name: c for c in (counter(), girl(), inspector(), crawler(), hanako(), villager(), patient())}
 STILL = [
     Creature(name, {"tout": Bone(None, (0, middle, 0), boxes)}, {"repos": Move([{}], 20)})
     for name, (boxes, middle) in FIGURES.items()
@@ -1497,9 +1494,11 @@ STILL = [
 
 def files(light_file):
     """path -> picture or JSON, for the pack."""
-    return sculpture.files([*CREATURES.values(), *STILL, *sacre.SHAPES], light_file) | {
-        "assets/minijeux/textures/entity/npc/statue.png": light_file(statue())
-    }
+    return (
+        sculpture.files([*CREATURES.values(), *STILL, *sacre.SHAPES], light_file)
+        | ailes.files(light_file)
+        | {"assets/minijeux/textures/entity/npc/statue.png": light_file(statue())}
+    )
 
 
 def functions(NS):

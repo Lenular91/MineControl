@@ -1,12 +1,15 @@
 """The wings of a phoenix that the founder wears, and its tail (ADR 0084): feathers of gold that turn to cherry pink.
 
-A creature like those of monstres.py, without a body: its root stands at the feet of its owner. Each feather is
-drawn on a thin board, seen from both sides; the short ones are on a thicker board, over the roots of the others.
+Each feather is drawn on a thin board, seen from both sides; the short ones are on a thicker board, over the roots of
+the others. The game draws them with the player, as an item worn on the head: nothing else holds to somebody who
+moves, since an entity that follows a player is always late. The head turns up and down and the back does not, so
+the model turns the other way (« upright »). Three numbers of the item choose what is seen: how far the wings are open,
+where the head looks, and the moment of the beat.
 """
 
 import math
 
-from sculpture import Bone, Box, Creature, Move, both, mix, pair
+from sculpture import Bone, Box, Creature, Move, both, mix, pair, sculpt, spin, stand, times
 
 SIZE = 1.2
 RAMP = (  # from the root of a feather to its end
@@ -19,6 +22,11 @@ RAMP = (  # from the root of a feather to its end
     (190, 40, 112),
 )
 EDGE, EYE = (150, 62, 30), ((255, 246, 206), (255, 194, 66), (120, 24, 92))
+# at rest, walking, running or in the air: see « beat »
+STATES = ((46, 0, 5, 14, 3), (32, 4, 11, 30, 5), (12, 8, 24, 48, 7))
+OPENS, BEATS = 7, 18  # levels from folded to wide open, moments of a beat
+LOOK = 6  # degrees between two looks, from the sky to the feet
+LOOKS = 180 // LOOK + 1
 SHOULDER, WRIST = (1.5, 21, -3.2), (13.5, 29, -3.2)
 
 
@@ -102,34 +110,107 @@ def wings():
 
     hip = (0, 13, -2.6)
     bones = (
-        {"queue": Bone(None, hip, [board(tail, hip, 0, 0.5)], 15)}
-        | pair(
-            "aile", None, SHOULDER, [board(near, SHOULDER, 0.5, 0.5), board(near_top, SHOULDER, 0.3, 1.8)], 15
-        )
-        | pair("bout", "aile_g", WRIST, [board(far, WRIST, -0.1, 0.5), board(far_top, WRIST, 0, 1.4)], 15)
+        {"queue": Bone(None, hip, [board(tail, hip, 0, 0.5)])}
+        | pair("aile", None, SHOULDER, [board(near, SHOULDER, 0.5, 0.5), board(near_top, SHOULDER, 0.3, 1.8)])
+        | pair("bout", "aile_g", WRIST, [board(far, WRIST, -0.1, 0.5), board(far_top, WRIST, 0, 1.4)])
     )
-
-    def beats(n, every, fold, lift, beat, tail_out, sway):
-        """n poses. fold: how far they close on the back; lift, and what the beat adds to it."""
-        poses = []
-        for k in range(n):
-            s, late = (math.sin(math.tau * (k / n - d)) for d in (0, 0.16))
-            poses.append(
-                both("aile", 0, fold - 0.35 * beat * s, lift + beat * s)
-                | both("bout", 0, 0.55 * fold - 0.5 * beat * late, -0.5 * fold + 0.9 * beat * late)
-                | {"queue": (tail_out + sway * late, 0, sway * s)}
-            )
-        return Move(poses, every)
 
     return Creature(
-        "ailes",
-        bones,
-        {
-            "repos": beats(6, 8, 46, 0, 5, 14, 3),
-            "marche": beats(6, 5, 32, 4, 11, 30, 5),
-            "court": beats(6, 3, 12, 8, 24, 48, 7),
-        },
-        sizes=(SIZE,),
-        shadow=0,
-        runs=26,
+        "ailes", bones, {"repos": Move([beat(0, k / BEATS) for k in range(BEATS)], 1)}, sizes=(SIZE,)
     )
+
+
+def beat(level, moment):
+    """A pose. level: from folded (0) to wide open (OPENS - 1); moment: of the beat, from 0 to 1."""
+    at = level * (len(STATES) - 1) / (OPENS - 1)
+    k = min(int(at), len(STATES) - 2)
+    # how far they close on the back; lift, and what the beat adds to it; the same for the tail
+    fold, lift, beats, tail_out, sway = (
+        p + (q - p) * (at - k) for p, q in zip(STATES[k], STATES[k + 1], strict=True)
+    )
+    s, late = (math.sin(math.tau * (moment - d)) for d in (0, 0.16))
+    return (
+        both("aile", 0, fold - 0.35 * beats * s, lift + beats * s)
+        | both("bout", 0, 0.55 * fold - 0.5 * beats * late, -0.5 * fold + 0.9 * beats * late)
+        | {"queue": (tail_out + sway * late, 0, sway * s)}
+    )
+
+
+def placed(at, turn, size):
+    return {
+        "translation": [round(v, 4) + 0 for v in at],
+        "left_rotation": [round(v, 4) + 0 for v in turn],
+        "scale": [round(size, 4)] * 3,
+        "right_rotation": [0, 0, 0, 1],
+    }
+
+
+def upright(pitch):
+    """What undoes, on an item worn on the head, all that the game does to it: a point given from the feet of the
+    player (to their left, up, forwards; in blocks) is drawn there, whatever the pitch of the head."""
+    half = math.radians(-pitch) / 2
+    look = (math.sin(half), 0, 0, math.cos(half))
+    _, y, z = spin(look, (0, 1.501, 0))  # from the neck to the feet: the game counts downwards
+    turn = times(times((0, 0, 1, 0), look), (1, 0, 0, 0))
+    return placed((0.5, 0.5 - (y + 0.25) / 0.625, 0.5 + z / 0.625), turn, 1 / (0.625 * 0.9375))
+
+
+def worn():
+    """The item: its model, for each level, each look and each moment."""
+    creature = wings()
+
+    def part(name, at, turn):
+        turn = times(turn, (0, 1, 0, 0))  # its model is drawn turned round
+        middle = spin(turn, (SIZE / 2,) * 3)
+        at = [v * SIZE / 16 - m for v, m in zip(at, middle, strict=True)]
+        return {
+            "type": "minecraft:model",
+            "model": f"minijeux:monstre/ailes_{name}",
+            "transformation": placed(at, turn, SIZE),
+        }
+
+    def among(index, models, **more):
+        return {
+            "type": "minecraft:range_dispatch",
+            "property": "minecraft:custom_model_data",
+            "index": index,
+            "entries": [{"threshold": k, "model": model} for k, model in enumerate(models)],
+            **more,
+        }
+
+    levels = []
+    for level in range(OPENS):
+        poses = [
+            {
+                "type": "minecraft:composite",
+                "models": [
+                    part(name, *joint) for name, joint in stand(creature, beat(level, k / BEATS)).items()
+                ],
+            }
+            for k in range(BEATS)
+        ]
+        levels.append(
+            among(1, [among(2, poses, transformation=upright(LOOK * k - 90)) for k in range(LOOKS)])
+        )
+    return {
+        "model": {
+            "type": "minecraft:select",
+            "property": "minecraft:display_context",
+            "cases": [{"when": "head", "model": among(0, levels)}],
+            "fallback": {"type": "minecraft:model", "model": "minecraft:item/feather"},
+        }
+    }
+
+
+def files(light_file):
+    """path -> picture or JSON, for the pack."""
+    picture, models = sculpt(wings())
+    out = {
+        "assets/minijeux/textures/item/monstre/ailes.png": light_file(picture),
+        "assets/minijeux/items/ailes.json": worn(),
+    }
+    for name, model in models.items():
+        for element in model["elements"]:
+            element["light_emission"] = 15  # a fire is seen in the dark
+        out[f"assets/minijeux/models/monstre/ailes_{name}.json"] = model
+    return out

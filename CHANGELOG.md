@@ -23,7 +23,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   [ADR 0079](docs/adr/0079-profil-et-succes.md).
 - Minigames: three rewards for the founder of the server alone, put on or taken off with a click in their profile. A title in
   shining gold letters, the wings of a phoenix that beat when they run or fly, and a coronation after a win: two dragons coil
-  around the winner while a giant crown comes down from the sky. The wings, the dragons and the crown are 3D models. Other players do
+  around the winner while a giant crown comes down from the sky. The wings, the dragons and the crown are 3D models, and the
+  wings are worn: they stay on the back at any speed. Other players do
   not see these rewards in their own profile. See [ADR 0084](docs/adr/0084-parures-du-fondateur.md).
 - Minigames: Kamikakushi, a horror story played on the same side, sixteen games in all. The last night train stops among the
   trees and everybody has vanished but you. Search the

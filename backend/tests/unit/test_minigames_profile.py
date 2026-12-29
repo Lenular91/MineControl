@@ -1,6 +1,8 @@
 """The profile of a player: games, wins, records, achievements and rewards (ADR 0079)."""
 
 import io
+import json
+import math
 import re
 import zipfile
 from typing import Any
@@ -231,27 +233,137 @@ def test_the_crown_is_brought_by_two_dragons() -> None:
             assert re.findall(r"tag=mj_pr_l(\d+)\]", _function(name)) == links
 
 
-def test_the_founders_wings_follow_them_and_go_with_them() -> None:
-    """A model without a body: two wings of two bones each and a tail, that rest, open and beat."""
-    wings, root = _profile("ailes"), "@e[type=item_display,tag=mj_pr_aile,tag=mj_mo,limit=1]"
-    (made,) = (line for line in wings.splitlines() if "summon item_display" in line)
-    assert made.startswith(f"execute unless entity {root} ")
-    bones = set(re.findall(r'"mj_pr_aile","mj_mo_os","mj_mo_(\w+)"', made))
-    assert bones == {"queue", "aile_g", "aile_d", "bout_g", "bout_d"}
-    label = re.findall(r'"mj_mo","mj_mo_(ailes_\w+)"', made)[0]
-    assert {f"function/modele/{label}/{m}.mcfunction" for m in ("repos", "marche", "court")} <= set(
-        _data_pack()
+Point = tuple[float, float, float]
+
+
+def _turn_x(angle: float, at: Point) -> Point:
+    c, s = math.cos(angle), math.sin(angle)
+    return at[0], c * at[1] - s * at[2], s * at[1] + c * at[2]
+
+
+def _moved(by: dict[str, list[float]], at: Point) -> Point:
+    """What the « transformation » of an item model does to a point."""
+    assert by["right_rotation"] == [0, 0, 0, 1]
+    x, y, z = (q * k for q, k in zip(at, by["scale"], strict=True))
+    a, b, c, w = by["left_rotation"]
+    assert a * a + b * b + c * c + w * w == pytest.approx(1, abs=0.002)
+    tx, ty, tz = 2 * (b * z - c * y), 2 * (c * x - a * z), 2 * (a * y - b * x)
+    turned = (
+        x + w * tx + b * tz - c * ty,
+        y + w * ty + c * tx - a * tz,
+        z + w * tz + a * ty - b * tx,
     )
-    assert any(f"as {root} run tp @s ~ ~ ~ ~ ~" in line for line in wings.splitlines())
-    # nobody wears them any more, or their owner left the lobby: gone in two ticks
-    assert "scoreboard players set #pr_vol mj_n 2" in wings
-    gone = "kill @e[type=item_display,tag=mj_pr_aile]"
-    assert any(
-        "#pr_vol mj_n matches 0 run " + gone in line for line in _function("tick").splitlines()
-    )
-    assert any(
-        "#pr_vol mj_n matches ..0 run " + gone in line for line in _profile("seconde").splitlines()
-    )
+    dx, dy, dz = (p + q for p, q in zip(turned, by["translation"], strict=True))
+    return dx, dy, dz
+
+
+def _worn(pitch: float, at: Point) -> Point:
+    """Where the game (26.1) draws a point of an item worn on the head of a player who looks up or
+    down: from their feet, in blocks, to their left, up and forwards."""
+    x, y, z = (q - 0.5 for q in at)
+    x, y, z = _turn_x(math.radians(pitch), (-0.625 * x, -0.25 - 0.625 * y, 0.625 * z))
+    return 0.9375 * x, 0.9375 * (1.501 - y), -0.9375 * z
+
+
+def _wings() -> dict[str, Any]:
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        model: dict[str, Any] = json.loads(archive.read("assets/minijeux/items/ailes.json"))
+    assert model["model"]["property"] == "minecraft:display_context"
+    (case,) = model["model"]["cases"]
+    assert case["when"] == "head"
+    worn: dict[str, Any] = case["model"]
+    return worn
+
+
+def _entries(model: dict[str, Any], index: int) -> list[dict[str, Any]]:
+    assert model["type"] == "minecraft:range_dispatch"
+    assert (model["property"], model.get("index", 0)) == ("minecraft:custom_model_data", index)
+    entries: list[dict[str, Any]] = model["entries"]
+    assert [entry["threshold"] for entry in entries] == list(range(len(entries)))
+    return [entry["model"] for entry in entries]
+
+
+def test_the_founders_wings_are_worn() -> None:
+    """The game draws them with their owner: whatever the speed, they cannot stay behind."""
+    wings = _profile("ailes")
+    assert not re.search(r"summon|\btp\b|item_display", wings)
+    held = "armor.head *[custom_data~{mj_ailes:1b}]"
+    lines = wings.splitlines()
+    (put,) = (k for k, line in enumerate(lines) if "item replace entity @s armor.head" in line)
+    assert lines[put].startswith(
+        "execute unless items entity @s armor.head * run "
+    )  # never a helmet
+    assert 'item_model="minijeux:ailes"' in lines[put]
+    assert "binding_curse" in lines[put]  # it stays there, whatever they click
+    assert lines[put + 1] == f"execute unless items entity @s {held} run return 0"
+    # they open little by little, beat, and stay upright when the head does not
+    (shown,) = (line for line in lines if "set_custom_model_data" in line)
+    asked = re.findall(r'name:"(#pr_\w+)"', shown)
+    opens, pitches, beats = asked
+    assert f"store result score {pitches} mj_n run data get entity @s Rotation[1]" in wings
+    assert re.search(rf"players add {opens} mj_n 1\n", wings)
+    assert re.search(rf"players remove {opens} mj_n 1\n", wings)
+    assert beats in wings
+    # nobody wears them any more, or their owner left the lobby: gone in a tick
+    tick = _function("tick")
+    trail, off = tick.index("profil/trainee"), tick.index("profil/replie")
+    assert trail < off
+    assert "tag @s add mj_pr_vole" in wings
+    assert "@a[tag=mj_pr_ailes,tag=!mj_pr_vole]" in tick
+    fold = _profile("replie")
+    assert f"if items entity @s {held} run item replace entity @s armor.head with air" in fold
+    # one that was thrown away or put in a pocket
+    second = _profile("seconde")
+    assert "clear @a[tag=!mj_pr_ailes] *[custom_data~{mj_ailes:1b}]" in second
+    assert "kill @e[type=item_display,tag=mj_pr_aile]" in second  # those of the older version
+
+
+def test_the_founders_wings_stay_on_the_back_when_the_head_moves() -> None:
+    """An item worn on the head turns with it: the model turns the other way."""
+    opened = _entries(_wings(), 0)
+    assert len(opened) > 4
+    corners: list[Point] = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    for level in (opened[0], opened[-1]):
+        looks = _entries(level, 1)
+        step = 180 / (len(looks) - 1)
+        assert step <= 6
+        poses = _entries(looks[0], 2)
+        assert len(poses) >= 12
+        parts = {part["model"].split("ailes_")[1]: part for part in poses[0]["models"]}
+        assert set(parts) == {"queue", "aile_g", "aile_d", "bout_g", "bout_d"}
+        for name, part in parts.items():
+            seen = []
+            for k, look in enumerate(looks):
+                assert _entries(look, 2) == poses
+                pitch = -90 + step * k
+                seen.append(
+                    [
+                        _worn(
+                            pitch, _moved(look["transformation"], _moved(part["transformation"], c))
+                        )
+                        for c in corners
+                    ]
+                )
+            for other in seen:
+                for a, b in zip(other, seen[0], strict=True):
+                    assert a == pytest.approx(b, abs=0.02)
+            # the joint: the middle of its model, in the back, on its own side
+            middle = tuple(sum(c[i] for c in seen[0][1:]) / 2 - seen[0][0][i] / 2 for i in range(3))
+            assert middle[2] < -0.1
+            if name.startswith("aile"):
+                side = 1 if name.endswith("_g") else -1
+                assert middle == pytest.approx((side * 0.11, 1.575, -0.24), abs=0.02)
+                up = seen[0][2][1] - seen[0][0][1]
+                assert up > 1.1  # upright, and as large as before
+
+
+def test_the_founders_wings_shine_in_the_dark() -> None:
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        names = [n for n in archive.namelist() if "/models/monstre/ailes_" in n]
+        assert len(names) == 5
+        for name in names:
+            elements = json.loads(archive.read(name))["elements"]
+            assert {element["light_emission"] for element in elements} == {15}
 
 
 def test_the_founders_effect_ends_before_the_players_leave() -> None:
