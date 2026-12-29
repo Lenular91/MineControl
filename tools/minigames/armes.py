@@ -6,7 +6,7 @@ The blows, the credit of a kill and the way back are those of the duels (duels.p
 Alone, it is a race against the clock: a straw dummy for each weapon.
 """
 
-from duels import AIM, DIM, GREEN, RED, TIME, YELLOW, Duel, horn
+from duels import AIM, BLOCKS, DIM, GREEN, RED, STRIKES, TIME, YELLOW, Duel, horn
 from efface import gone
 
 MOST = 10 * 60  # seconds; then who has the best weapon wins
@@ -27,8 +27,8 @@ def blade(base, k, name, hurt, *, look="", more="", aim=AIM):
     parts = [
         f'custom_name={{text:"{name}",color:"{YELLOW}",italic:false}}',
         "unbreakable={}",
-        'attribute_modifiers=[{type:"attack_damage",id:"minecraft:base_attack_damage",'
-        f'amount:{hurt - 1},operation:"add_value",slot:"mainhand"}}]',
+        STRIKES(hurt - 1),
+        BLOCKS if aim else "",  # not the long one: it is a spear
         SHOT.format(k),
         aim,
     ]

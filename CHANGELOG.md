@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: play the same map again at once, with a click at the end of a game or `/rejouer`. When everybody wants to, the room
+  empties after two seconds instead of eight, and a map that is about to open lets you in by itself instead of asking you to try
+  again. Races now start after ten seconds. For a Dropper alone, the wait goes from 39 to about 15 seconds.
+  See [ADR 0094](docs/adr/0094-rejouer-et-combat-ancien.md).
+- Minigames: more of the fights of before 1.9 in every PvP game. A right click blocks with a sword, a jump while running gives a
+  critical hit, and blows lost the sounds that came with 1.9. Aiming at somebody out of reach no longer
+  blocks your clicks for half a second.
 - Minigames: L'imposteur, for four to twelve players in a Japanese palace. Everybody has tasks to do, from a tea
   to carry to a melody to play again, but one player only pretends, and puts the others out one by one. The impostor sabotages the
   palace and uses secret passages; the others report a body or ring the bell, talk, then vote. Whoever is out keeps doing
@@ -304,6 +311,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the titles under the names disappear while players fight, everywhere on the server, and come back afterwards.
 - Minigames: the lobby is now one great square. You arrive in the middle, and every game stands around you, facing the center, with a side
   for each family: PvP, mystery, races, last one standing and building. Nothing hides a gate, a click on a family in the compass
   takes you to its side, and eleven places are already drawn for the next games. The pagoda, the tea house, a sand garden and
@@ -380,6 +388,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: blocks placed with very fast clicks went missing, because Paper dropped the clicks beyond nine in 0.3 seconds. That
+  limit is now off on minigames servers; existing ones get it with « Mettre à jour » once stopped.
 - Minigames: a server with the default 2 GB of memory could run short of it while it drew the maps, and leave one of them empty
   without a word. The maps are now laid in small pieces that the game forgets at once. If one is missing, the console says so and
   the server draws everything again at its next start. See [ADR 0070](docs/adr/0070-cartes-en-structures.md).

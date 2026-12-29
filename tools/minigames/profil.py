@@ -685,6 +685,10 @@ def write(kit, arenas, games):
         "seconde",
         "scoreboard players enable @a mj_prof",
         *own_things["second"],
+        # The line under the names lifts them, even when it is empty: none while players fight
+        "execute store result score #combat mj_n if entity @a[tag=mj_pv]",
+        "execute if score #combat mj_n matches 2.. run scoreboard objectives setdisplay below_name",
+        "execute unless score #combat mj_n matches 2.. run scoreboard objectives setdisplay below_name mj_nom",
         f"execute as @a unless score @s mj_nom matches 0 run {call('nom')}",
         *[
             f"execute as @a[scores={{{mark}=1..}}] unless score @s mj_lieu matches 1.. run {call('oublie')}"

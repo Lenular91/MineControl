@@ -215,6 +215,7 @@ def write(kit, arenas):
     F("arret_ouvre", "$zmenu open mj_fondateur_arret @s false m:$(m) t:$(t) d:$(d)")
     F(
         "arrete",
+        "execute as @a if score @s mj_encore = #fd_vise mj_n run function " + f"{NS}:rejouer/oublie",
         *[
             f"execute if score #fd_vise mj_n matches {a.number} run return run {call(f'arrete_{a.id}')}"
             for a in arenas

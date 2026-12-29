@@ -99,3 +99,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0091](0091-pictionary.md) | Pictionary : une toile peinte à distance, des mots au choix, des réponses jamais exécutées | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0092](0092-telephone-dessine.md) | Téléphone dessiné : phrases et dessins de main en main, puis un théâtre qui raconte tout | Implémentée sur la branche `feat/elytres-et-block-party` |
 | [0093](0093-l-imposteur.md) | L'imposteur : tâches, sabotages, passages et votes dans un palais | Implémentée sur la branche `feat/elytres-et-block-party` |
+| [0094](0094-rejouer-et-combat-ancien.md) | Rejouer tout de suite, titres cachés en combat, et le combat d'avant la 1.9 | Implémentée sur la branche `feat/elytres-et-block-party` |

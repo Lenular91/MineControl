@@ -109,7 +109,7 @@ def test_a_race_under_way_is_not_joined(game: str) -> None:
     for arena in ARENAS[game]:
         lines = _function(f"carte/{game}/va_{arena}").splitlines()
         busy = next(
-            k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2..3" in line
+            k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2 run" in line
         )
         joins = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
         assert "run return run" in lines[busy]
@@ -342,19 +342,17 @@ def test_no_sun_at_the_end_of_the_corridors_of_the_school() -> None:
 
 
 @pytest.mark.parametrize("game", MAPS)
-def test_a_map_everybody_just_left_is_not_open_yet(game: str) -> None:
-    """The arena closes for some seconds after a game, while nobody is there any more."""
-    count, arenas = MAPS[game], ARENAS[game]
-    each_second = _function("seconde")
-    for k, arena in enumerate(arenas, 1):
-        assert _draw(game, k, {f"#{game}_derniere": 0, f"#{arena}_fin": 3}) != k
-        (kept,) = re.findall(rf"run scoreboard players set #{arena}_fin mj_n (\d+)", each_second)
-        assert int(kept) >= 6  # five seconds, and the one that may just have passed
+def test_a_map_whose_game_ends_is_not_open_yet(game: str) -> None:
+    """While who won is shown, nobody else enters: they are sent in once it is empty."""
+    for k, arena in enumerate(ARENAS[game], 1):
+        assert _draw(game, k, {f"#{game}_derniere": 0, f"#{arena}_p": 3}) != k
         lines = _function(f"carte/{game}/va_{arena}").splitlines()
-        wait = next(n for n, line in enumerate(lines) if f"if score #{arena}_fin mj_n" in line)
-        assert "run return run" in lines[wait]
+        wait = next(
+            n for n, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 3 " in line
+        )
+        assert "run return run function minijeux:rejouer/file " in lines[wait]
         assert wait < next(n for n, line in enumerate(lines) if "mj_entrer_" in line)
-    assert count == len(arenas)
+        assert lines.index(f'function minijeux:rejouer/ferme {{i:"{arena}"}}') < wait + 2
 
 
 @pytest.mark.parametrize("arena", ["jump", "jump_m2", "jump_m3"])

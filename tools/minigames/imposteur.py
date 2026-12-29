@@ -625,7 +625,7 @@ def rules(g, kit):
         has("mannequins"),
         f"execute if score @s mj_im_coup matches 1.. unless score @s mj_im_cible = #o mj_n run return run {mine('block.note_block.bass', 0.6, 0.7)}",
         "scoreboard players add @s mj_im_coup 1",
-        mine("entity.player.attack.strong", 0.8, 1.1),
+        mine("entity.armor_stand.hit", 0.9, 1.1),
         f"execute if score @s mj_im_coup matches {HITS}.. run return run {call('dojo_fini')}",
         # another one lights up: one to three further
         "execute store result score #r mj_n run random value 1..3",
@@ -834,7 +834,7 @@ def rules(g, kit):
         "tag @e[tag=mj_im_neuf] remove mj_im_neuf",
         "particle dust{color:[0.7,0.05,0.1],scale:1.2} ~ ~1 ~ 0.3 0.4 0.3 0 25",
         # heard from very near only
-        f"playsound entity.player.attack.crit master @a[tag=mj_{i},distance=..9] ~ ~ ~ 0.5 0.8",
+        f"playsound entity.armor_stand.break master @a[tag=mj_{i},distance=..9] ~ ~ ~ 0.5 0.8",
     )
     cloth = lambda slot, piece: (
         f'{slot}:{{id:"minecraft:leather_{piece}",count:1,components:{{"minecraft:dyed_color":$(c)}}}}'

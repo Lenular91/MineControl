@@ -81,6 +81,7 @@ import pictionary
 import places
 import profil
 import quartiers
+import rejouer
 import rush
 import salles
 import sculpture
@@ -175,6 +176,7 @@ DIM = NS + ":arenes"
 WORLD = "world_" + NS + "_arenes"
 SPAWN = "0.5 101 9.5"
 SLOTS = 20
+GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 28  # raise it when the drawn map changes
@@ -286,13 +288,17 @@ def arena(g):
         ],
         "initial-phase": "waiting",
         "phases": {
-            "waiting": {"allow-join": True, "next-phase": "countdown", "events": {"on-start": [phase(0)]}},
+            "waiting": {
+                "allow-join": True,
+                "next-phase": "countdown",
+                "events": {"on-start": [phase(0)]},
+            },
             "countdown": {
                 "allow-join": True,
                 "allow-spectate": True,
                 "revert-phase": True,
                 "next-phase": "ingame",
-                "countdown-time": "20s",
+                "countdown-time": f"{GATHER(g)}s",
                 "events": {
                     "on-start": [*([] if own else ["paste-layers"]), phase(1)],
                     "on-complete": [
@@ -344,7 +350,7 @@ def arena(g):
                 "allow-join": False,
                 "allow-spectate": False,
                 "next-phase": "waiting",
-                "duration": "5s",
+                "duration": "1s" if own else "5s",  # ours show who won before; zero is refused
                 "events": {
                     "on-start": [phase(3)],
                     "on-complete": ["leave"],
@@ -1868,7 +1874,8 @@ for g in ALL:
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
-                shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
+                rejouer.forget()
+                + shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
                 + [f"execute as @a[tag=mj_{o['id']}{free}] at @s run {leave}" for o in ALL]
                 + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
             )
@@ -1908,7 +1915,8 @@ for g in ALL:
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
-                [f"scoreboard players set #{o}_x mj_n 1" for o in halls]
+                rejouer.forget()
+                + [f"scoreboard players set #{o}_x mj_n 1" for o in halls]
                 + shout(f"@a[{busy[1:]}]", "prochain jeu", g["name"], g["hexa"])
                 + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
                 + [f"execute as @a[tag=mj_{o}] at @s run {leave}" for o in halls]
@@ -1921,7 +1929,8 @@ for g in ALL:
     W(
         fn / f"soiree/aller_{i}.mcfunction",
         "\n".join(
-            shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
+            rejouer.forget()
+            + shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
             + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
             + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
         )
@@ -1936,7 +1945,8 @@ for g in ALL:
 W(
     fn / "soiree/rappel.mcfunction",  # nobody scores in a game cut short
     "\n".join(
-        [f"scoreboard players set #{g['id']}_x mj_n 1" for g in ALL]
+        rejouer.forget()
+        + [f"scoreboard players set #{g['id']}_x mj_n 1" for g in ALL]
         + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
         + [f"schedule clear {NS}:{g['id']}/sortie" for g in OWN]
         + shout("@a", "retour au hub", NAME, "#ff9ecf")
@@ -2095,6 +2105,31 @@ FEW = [g for g in GAMES if "most" in g]
 lines = places.shared(lobby, [(NUMBER[g["id"]], g["id"]) for g in FEW])
 sec += lines["second"]
 charge += lines["load"]
+ENTER = lambda g: (
+    f"carte/{BASE_OF(g)}/va_{g['id']}"
+    if g in CHOICES or BASE_OF(g) in {c["id"] for c in CHOICES}
+    else f"salon/{BASE_OF(g)}/va_{g['id']}"
+    if g in DUELS
+    else f"places/{g['id']}/va"
+    if g in FEW
+    else "rejouer/entre"
+)
+again = rejouer.write(
+    lobby,
+    [
+        SimpleNamespace(
+            number=NUMBER[g["id"]],
+            id=g["id"],
+            late=g in LATE_JOIN,
+            enter=ENTER(g),
+            count=f"salon/{BASE_OF(g)}/compte" if g in DUELS else None,
+            open=f"{g['id']}/ouvert" if g in DUELS else None,
+            timed=g in OWN,
+            race=g in RACES,
+        )
+        for g in ALL
+    ],
+)
 lines = cartes.shared(
     lobby,
     [
@@ -2102,11 +2137,12 @@ lines = cartes.shared(
         for g in CHOICES
         for order in cartes.maps(g, HALLS(g), lobby, number=NUMBER[g["id"]], race=g in RACES)
     ]
-    + [places.limit(g, lobby, MOST(g)) for g in FEW],
+    + [places.limit(g, lobby, MOST(g)) for g in FEW]
+    + again["orders"],
 )
-tick += ["# Maps", *lines["tick"]]
-sec += lines["second"]
-charge += lines["load"]
+tick += ["# Maps", *lines["tick"], "# Play again", *again["tick"]]
+sec += lines["second"] + again["second"]
+charge += lines["load"] + again["load"]
 OPENED = [g for g in GAMES if g in DUELS]
 for g in OPENED:
     salles.rooms(g, HALLS(g), lobby, number=NUMBER[g["id"]], teams=len(g["bases"]))
@@ -2262,7 +2298,7 @@ for g in ALL:
         + "\n",
     )
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
-    for k, t in ((0, 0), (1, 21), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
+    for k, t in ((0, 0), (1, GATHER(g) + 1), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
             fn / f"phase/{i}_{k}.mcfunction",
             # everybody left in the middle of the day: the other arenas get their evening back
@@ -2271,6 +2307,7 @@ for g in ALL:
                 if g in LOUP + HANAKO + KAMI and k == 0
                 else ""
             )
+            + (rejouer.finished(NS, PLAYED[i]) if k == 3 else rejouer.left(PLAYED[i]) if k == 0 else "")
             + f"scoreboard players set #{i}_p mj_n {k}\nscoreboard players set #{i}_s mj_n {t}\n"
             + (f"scoreboard players set #{i}_d mj_n 0\n" if k < 2 else "")
             + (
@@ -2288,8 +2325,6 @@ for g in ALL:
             )
             + (profil.feast(NS, PLAYED[i]) if k == 3 else ""),
         )
-    if BASE_OF(g) in {o["id"] for o in MAPPED}:
-        sec += cartes.closing(i)
     sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
     sec += [
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}"
@@ -3333,6 +3368,7 @@ W(
                         }
                     ],
                 },
+                "rejouer": rejouer.command(NS),
             }
         }
     ),

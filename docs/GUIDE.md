@@ -664,9 +664,13 @@ bloc dans le hub, même un opérateur en mode créatif. En haut de l'écran, le 
 indique seulement les jeux où quelqu'un joue. La liste des joueurs (touche Tab) dit où est
 chacun : au hub, en attente d'un jeu, en jeu ou en train de regarder.
 
-La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueurs et
-renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
-le lit de votre barre ou tapez `/hub`.
+La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueurs, dix
+pour une course, et renvoie tout le monde au hub à la fin. Pour partir avant, faites un
+clic droit avec le lit de votre barre ou tapez `/hub`.
+
+Pour refaire la même carte, cliquez sur **[Rejouer]** dans le chat à la fin de la partie, ou
+tapez `/rejouer`. Si tout le monde le demande, la nouvelle partie se prépare aussitôt. Sinon,
+vous y retournez dès que les autres sont sortis. La commande marche aussi depuis le hub.
 
 Quatre jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
 
@@ -712,7 +716,8 @@ records, jeu par jeu. Deux autres pages s'ouvrent depuis le profil :
   Chacun donne un titre. La touche L de Minecraft les montre aussi.
 - **Récompenses** : choisissez un titre, une traînée et un effet de victoire parmi ceux que vous avez débloqués.
 
-Le titre s'affiche sous le pseudo et la traînée suit vos pas, au hub seulement. L'effet de victoire salue les gagnants à la
+Le titre s'affiche sous le pseudo et la traînée suit vos pas, au hub seulement. Pendant que des joueurs se battent, les
+titres disparaissent partout pour ne pas gêner la vue. L'effet de victoire salue les gagnants à la
 fin d'une partie. Rien de tout cela n'aide à gagner.
 
 Une partie compte dès qu'elle se joue à plusieurs et que vous la finissez, même si MineControl est fermé. En solo, seules
@@ -793,7 +798,13 @@ vous avez 10 secondes pour choisir vos équipes.
 L'épée frappe sans temps de recharge et repousse aussi fort qu'en 1.8 : un joueur touché
 en l'air est soulevé, et un clic qui passe juste à côté du corps compte. Une victime ne
 prend qu'un coup par demi-seconde, comme en 1.8. Le reste du combat est celui de
-Minecraft aujourd'hui. Vous cassez les blocs posés par les
+Minecraft aujourd'hui, avec trois habitudes de la 1.8 en plus :
+
+- **parez** avec un clic droit, épée en main : la moitié du coup est arrêtée ;
+- **sautez** en frappant, même en courant, pour un coup critique ;
+- **posez** vos blocs aussi vite que vous cliquez, le serveur n'en perd plus.
+
+Vous cassez les blocs posés par les
 joueurs et les lits adverses, jamais la carte. Gardez un objet en main pour casser
 un bloc : la main vide ne casse rien. À BedWars, à Rush et à Shiro, un clic droit sur
 un marchand de votre base ouvre sa boutique.

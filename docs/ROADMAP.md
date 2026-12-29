@@ -535,4 +535,8 @@
   - [x] Visite libre à moins de quatre joueurs, les éliminés finissent leurs tâches
   - [x] Chaque tâche, chaque sabotage et chaque fin joués par des robots, de quatre à neuf
   - [ ] Valider l'équilibre entre innocents et imposteur avec de vrais joueurs
+- [ ] **Phase 84 - Rejouer tout de suite et combat ancien** (branche `feat/elytres-et-block-party`) ([ADR 0094](adr/0094-rejouer-et-combat-ancien.md))
+  - [x] Un clic ou `/rejouer`, et l'arène rouvre aussitôt vide
+  - [x] Parade à l'épée, critiques en courant, pose de blocs sans limite, titres cachés en combat
+  - [ ] Valider les sensations avec un joueur habitué à la 1.8
 - [ ] Plus tard : Forge avant 1.13

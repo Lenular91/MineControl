@@ -1467,6 +1467,29 @@ def test_the_chat_shows_the_titles(client: TestClient, setup: Setup, games: Modr
     assert _chat_setting(folder) is True
 
 
+def test_blocks_placed_very_fast_are_all_accepted(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    """Beyond nine clicks in 0.3 s, Paper drops the next ones: the blocks are not there."""
+    server_id, folder = _older(client, setup)
+    path = folder / "config/paper-global.yml"
+    limit = "spam-limiter"
+    written = yaml.safe_load(path.read_text("utf-8"))
+    assert written[limit]["incoming-packet-threshold"] == "disabled"
+
+    path.write_text(  # as Paper writes it
+        "_version: 31\nspam-limiter:\n  incoming-packet-threshold: 300\n  tab-spam-limit: 500\n"
+        "timings:\n  enabled: true\n",
+        encoding="utf-8",
+    )
+    assert _update(client, server_id).status_code == 200
+    assert path.read_text("utf-8") == (
+        "_version: 31\nspam-limiter:\n  incoming-packet-threshold: disabled\n"
+        "  tab-spam-limit: 500\n"
+        "timings:\n  enabled: true\n"
+    )
+
+
 def test_the_update_follows_the_chosen_world(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
