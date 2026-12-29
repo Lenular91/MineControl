@@ -62,7 +62,7 @@ ports.
 | **Plugins, mods, modpacks, datapacks** | Catalogues Modrinth et Hangar, modpacks Modrinth, mises à jour proposées, mods prêts à donner aux joueurs. |
 | **Optimisé d'office** | Mods de performance et options Java réglées dès la création ; le monde est pré-généré quand personne ne joue. |
 | **Fallen Kingdom** | Répartissez les joueurs en équipes, jouez sur la carte Hanami à cinq camps ou importez la vôtre, placez les bases sur un plan interactif, réglez les règles et le tableau des scores, suivez la partie, gardez son bilan (kills, morts, équipe gagnante) et rejouez sur la même carte. |
-| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, dix-sept jeux rangés par catégorie et un classement tenu par MineControl. |
+| **Mini-jeux** | Un serveur prêt à jouer pour vos soirées : un hub de style japonais, dix-huit jeux rangés par catégorie et un classement tenu par MineControl. |
 | **Discord** | Dans le salon de votre choix : un message qui dit si le serveur est ouvert, et les résultats de la soirée. |
 | **Identité du serveur** | Votre icône et un message d'accueil en couleurs sur deux lignes, avec l'aperçu de la liste Multijoueur. |
 | **Thèmes** | Hanami, des cerisiers éclairés par des lanternes la nuit, ou l'un des trois autres paysages, avec huit couleurs d'accent. |
@@ -130,6 +130,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-tnt-run.svg" width="144" alt="TNT Run : Le sol disparaît sous vos pas, le dernier debout gagne."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-spleef.svg" width="144" alt="Spleef : Cassez la neige sous les autres sans tomber vous-même."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-de-a-coudre.svg" width="144" alt="Dé à coudre : Sautez dans le bassin à tour de rôle : chaque saut laisse moins d'eau."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-block-party.svg" width="144" alt="Block Party : Dansez, puis courez sur la bonne couleur : le reste du sol disparaît."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="144" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bateaux.svg" width="144" alt="Course de bateaux : Trois tours sur la glace, dans un jardin japonais."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-dropper.svg" width="144" alt="Dropper : Tombez dans six puits, évitez tout et finissez dans l'eau."></a>
@@ -157,6 +158,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **TNT Run** : le sol disparaît sous vos pas, le dernier debout gagne.
 - **Spleef** : cassez la neige sous les autres sans tomber vous-même.
 - **Dé à coudre** : sautez dans le bassin à tour de rôle, chaque saut laisse moins d'eau.
+- **Block Party** : dansez, puis courez sur la bonne couleur, le reste du sol disparaît.
 
 **Parcours**
 

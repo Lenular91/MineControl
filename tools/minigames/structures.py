@@ -63,6 +63,12 @@ def split(lines):
     return before, blocks, lone + after
 
 
+def drawn(lines):
+    """What stays a command, before and after; the corner of the structure, and its file."""
+    before, blocks, after = split(lines)
+    return before, *structure(blocks), after
+
+
 def text(value):
     data = value.encode()
     return struct.pack(">H", len(data)) + data

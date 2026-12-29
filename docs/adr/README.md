@@ -91,3 +91,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0083](0083-messages-de-kamikakushi.md) | Kamikakushi : messages importants au milieu de l'écran, et un carnet qui les garde | Implémentée sur la branche `feat/hub-quartiers` |
 | [0084](0084-parures-du-fondateur.md) | Un titre, une traînée et un effet de victoire pour le fondateur seul | Implémentée sur les branches `feat/hub-quartiers` et `feat/ailes-et-place` |
 | [0085](0085-grande-place-du-hub.md) | Une grande place pour le hub, tous les jeux autour, un côté par catégorie | Implémentée sur la branche `feat/ailes-et-place` |
+| [0086](0086-block-party.md) | Block Party : une piste de danse, une couleur à rejoindre avant que le sol disparaisse | Implémentée sur la branche `feat/elytres-et-block-party` |

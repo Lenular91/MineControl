@@ -273,6 +273,7 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "hanako": "ecole",
     "kamikakushi": "kami_foret",
     "bateaux": "glace",
+    "block_party": "fete",
 }
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
@@ -291,6 +292,13 @@ BIOMES = {
     "kami_arbre": biome(CROWN, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
     "glace": biome(  # maples under a full moon, and the petals of the cherry trees
         MOON, "#d8432c", "#6f9a86", "#4f7be0", dry="#c8502a", **{FALLING: air("cherry_leaves", 0.004)}
+    ),
+    "fete": biome(  # the night of the festival
+        MOON | {"visual/fog_color": "#5a3a78", "visual/cloud_height": 60.0},
+        "#f2a7c8",
+        "#7fa55a",
+        "#4f7be0",
+        **{FALLING: air("cherry_leaves", 0.004)},
     ),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),

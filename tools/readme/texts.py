@@ -145,6 +145,10 @@ GAMES = {
         "en": ("Dé à coudre", ["Jump into the pool in turn:", "each jump leaves less water."]),
         "fr": ("Dé à coudre", ["Sautez dans le bassin à tour de rôle :", "chaque saut laisse moins d'eau."]),
     },
+    "block-party": {
+        "en": ("Block Party", ["Dance, then run to the right colour:", "the rest of the floor disappears."]),
+        "fr": ("Block Party", ["Dansez, puis courez sur la bonne couleur :", "le reste du sol disparaît."]),
+    },
     "jump": {
         "en": ("Jump", ["A parkour race up to the pagoda,", "alone or with others."]),
         "fr": ("Jump", ["Une course de sauts jusqu'à la pagode,", "seul ou à plusieurs."]),

@@ -157,6 +157,8 @@ def records(games):
             out[g.id] = [("Sortie la plus rapide", own, "secondes")]
         elif g.id == "de_a_coudre":
             out[g.id] = [("Sauts réussis en une partie", own, "nombre")]
+        elif g.id == "block_party":
+            out[g.id] = [("Manches réussies en une partie", own, "nombre")]
         elif g.id == "murder":
             out[g.id] = [("Tueurs démasqués", own, "nombre")]
         elif g.id in PVP:
@@ -233,6 +235,8 @@ def write(kit, arenas, games):
             ]
         if g == "de_a_coudre":
             L += [most("mj_dc_sauts")]
+        if g == "block_party":
+            L += [most("mj_bp_manche")]
         if g == "murder":
             hero = f"{won}if entity @s[tag=mj_mu_heros] "
             L += [

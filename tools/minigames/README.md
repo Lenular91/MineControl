@@ -37,7 +37,9 @@ notebook, are in `avis.py` ([ADR 0083](../../docs/adr/0083-messages-de-kamikakus
 between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
 stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
 they are. The pool of Dé à coudre is
-in `bassin.py` and its rules in `plongeon.py`.
+in `bassin.py` and its rules in `plongeon.py`. The stage of Block Party is in `estrade.py`, its floors in `motifs.py` and its
+rules in `bal.py`: the build stops if a round leaves too few floors on which every player can reach the colour
+([ADR 0086](../../docs/adr/0086-block-party.md)).
 The track of the boat race is in `circuit.py` and its rules in `bateaux.py`: the build stops if the ice is
 blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md)).
 

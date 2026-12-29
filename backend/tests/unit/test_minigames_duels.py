@@ -1079,7 +1079,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 17
+    assert len(set(every)) == len(bundle.games) == 18
 
 
 def test_the_compass_says_how_many_a_side() -> None:

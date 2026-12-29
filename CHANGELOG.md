@@ -9,10 +9,14 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: Block Party, eighteen games in all. Dance on the stage of a summer festival while the music plays; when it stops,
+  run to the colour shown before the rest of the floor disappears. Each round is shorter, on one of 35 floors, and from
+  the fifth one some have a trap. The last one standing wins, and one player alone can train. Existing servers get it with
+  « Mettre à jour » once stopped; players download a new texture pack. See [ADR 0086](docs/adr/0086-block-party.md).
 - Fallen Kingdom: the map is protected before the game. Until the launch, and after a stop, players are in adventure mode
   and can break or place nothing; only the game master keeps their mode. A box of the « Carte » tab turns it
   off. See [ADR 0078](docs/adr/0078-protection-hub-et-carte-fk.md).
-- Minigames: a boat race on ice through a Japanese garden, seventeen games in all. Three laps over a lake, through a
+- Minigames: a boat race on ice through a Japanese garden. Three laps over a lake, through a
   tunnel of torii, a temple hall, a crystal hill and a bamboo grove, each in a boat of their own that nothing breaks.
   A fall brings you back to the last gate, and the server keeps the best times. It is played by one to twenty
   players. Existing servers get it with « Mettre à jour » once stopped; players download a new

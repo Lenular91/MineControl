@@ -615,13 +615,13 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-sept
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-huit
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
-| Élimination | TNT Run, Spleef, Dé à coudre | 2 à 20 |
+| Élimination | TNT Run, Spleef, Dé à coudre, Block Party | 2 à 20 |
 | Parcours | Jump, Course de bateaux, Dropper | 1 à 20 |
 | Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20, 8 pour Hanako et Kamikakushi |
 | Création | Build Battle | 3 à 20 |
@@ -649,7 +649,7 @@ côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le nom d'une ca
 
 | Catégorie | Côté | Ce que vous y trouvez |
 |---|---|---|
-| Élimination | au nord, à gauche, face à votre arrivée | TNT Run, Spleef, Dé à coudre |
+| Élimination | au nord, à gauche, face à votre arrivée | TNT Run, Spleef, Dé à coudre, Block Party |
 | Création | au nord, à droite | Build Battle |
 | PvP | à l'ouest | BedWars, Rush, Shiro, Hikabrain, et The Towers dans sa petite tour |
 | Mystère | à l'est, devant les arbres pâles | Hanako dans la vieille école, Kamikakushi dans la petite gare, Loup-garou, Murder, Hide and Seek |
@@ -724,7 +724,7 @@ pour une personne, « ✿ ADMIN » pour dix au plus. Tapez les pseudos ou choisi
 liste proposée, puis cliquez sur **Enregistrer**. Le titre apparaît aussitôt dans le chat, au-dessus de la tête et en
 haut de la liste des joueurs.
 
-Il reste visible au hub, en regardant une partie, et dans TNT Run, Spleef, Dé à coudre, Jump et Dropper. Les
+Il reste visible au hub, en regardant une partie, et dans TNT Run, Spleef, Dé à coudre, Block Party, Jump et Dropper. Les
 autres jeux le cachent, pour ne trahir personne et laisser la couleur des équipes. Le titre
 d'admin ne donne aucun droit. Celui de fondateur ouvre le menu décrit ci-dessous.
 
@@ -846,7 +846,7 @@ une équipe qui a encore son lit ; pendant les 3 premières minutes de BedWars, 
 reçoit plutôt une île libre. Un joueur éliminé vole autour de la carte pour suivre la
 fin.
 
-### Élimination : TNT Run, Spleef et Dé à coudre
+### Élimination : TNT Run, Spleef, Dé à coudre et Block Party
 
 À **TNT Run**, le sol disparaît sous vos pas : courez sans vous arrêter, le dernier
 debout gagne.
@@ -868,6 +868,12 @@ d'un seul bloc, c'est un « dé à coudre » : il rapporte une vie, qui rattrape
 raté. Quand le bassin est plein, il se remplit de nouveau, en plus petit. Le dernier
 en vie gagne. Si vous êtes seul, c'est un entraînement : la partie commence dès qu'un
 ami arrive.
+
+À la **Block Party**, dansez sur la piste du festival tant que la musique joue. Quand elle s'arrête, une couleur s'affiche : elle remplit
+aussi les écrans et votre barre d'objets. Courez dessus, car le reste du sol disparaît. Chaque manche laisse moins de temps, sur un nouveau
+dessin. À partir de la cinquième, certaines manches ont un piège : le mot n'a pas sa propre couleur, la couleur affichée est
+celle qui disparaît, ou tout va plus vite. Le dernier debout gagne. Si les derniers tombent ensemble, ils rejouent la
+manche, deux fois au plus, puis ils sont ex æquo. Seul, c'est un entraînement qui garde votre meilleur nombre de manches.
 
 ### Parcours : Jump, Course de bateaux et Dropper
 

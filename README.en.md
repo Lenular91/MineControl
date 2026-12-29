@@ -62,7 +62,7 @@ The app itself is in French.
 | **Plugins, mods, modpacks, datapacks** | Modrinth and Hangar catalogues, Modrinth modpacks, updates offered, mod packs ready to give to players. |
 | **Optimised by default** | Performance mods and tuned Java options from the start; the world is pre-generated while nobody plays. |
 | **Fallen Kingdom** | Split players into teams, play on the five-camp Hanami map or import your own, place bases on an interactive plan, customize the rules and scoreboard, follow the game, keep its report (kills, deaths, winning team) and replay on the same map. |
-| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, seventeen games sorted by category and scores kept by MineControl. |
+| **Minigames** | A server ready to play for your evenings with friends: a Japanese-style lobby, eighteen games sorted by category and scores kept by MineControl. |
 | **Discord** | In the channel you choose: a message that tells whether the server is open, and the results of the evening. |
 | **Server identity** | Your own server icon and a two-line coloured message, with a live preview of Minecraft's server list. |
 | **Themes** | Hanami, cherry trees lit by lanterns at night, or one of three other scenes, with eight accent colors. |
@@ -129,6 +129,7 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-tnt-run.svg" width="144" alt="TNT Run: The floor disappears under your feet, the last one standing wins."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-spleef.svg" width="144" alt="Spleef: Break the snow under the others without falling yourself."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-de-a-coudre.svg" width="144" alt="Dé à coudre: Jump into the pool in turn: each jump leaves less water."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-block-party.svg" width="144" alt="Block Party: Dance, then run to the right colour: the rest of the floor disappears."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="144" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-bateaux.svg" width="144" alt="Boat race: Three laps on ice through a Japanese garden."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="144" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
@@ -156,6 +157,7 @@ portal, alone or as a group with `/party`:
 - **TNT Run**: the floor disappears under your feet, the last one standing wins.
 - **Spleef**: break the snow under the others without falling yourself.
 - **Dé à coudre**: jump into the pool in turn, each jump leaves less water.
+- **Block Party**: dance, then run to the right colour, the rest of the floor disappears.
 
 **Races**
 

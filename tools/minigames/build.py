@@ -13,6 +13,7 @@ import sys
 import tempfile
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -47,6 +48,7 @@ def base(plugin, member, path=None):
 
 
 import atelier
+import bal
 import avis
 import banniere
 import bateaux
@@ -112,6 +114,7 @@ BUILD = [g for g in GAMES if g["game"] == "build"]
 DAC = [g for g in GAMES if g["game"] == "dac"]
 HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
+PARTY = [g for g in GAMES if g["game"] == "party"]
 BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
 WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
 DUEL = {
@@ -139,7 +142,7 @@ FLYING = (
     MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + DUELS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
-    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + DUELS
+    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + DUELS
 )  # their rules say what a late player does
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
@@ -150,10 +153,10 @@ SPAWN = "0.5 101 9.5"
 SLOTS = 20
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 27  # raise it when the drawn map changes
+MAP = 28  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 40  # raise it with every change: MineControl then offers to update older servers
+REVISION = 41  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -677,10 +680,9 @@ def emit(name, L, dim, at=()):
         parts.append((n, dim))
 
 
-def drawing(name, lines):
+def drawing(name, made):
     """The commands of a drawing: nearly all of it goes in a structure, read once (structures.py)."""
-    before, blocks, after = structures.split(lines)
-    (x, y, z), data = structures.structure(blocks)
+    before, (x, y, z), data, after = made
     file = pack / f"data/{NS}/structure/decor/{name}.nbt"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(data)
@@ -711,7 +713,10 @@ emit(
     ],
     "minecraft:overworld",
 )
-emit("hub", drawing("hub", commands(HUB, "stone")), "minecraft:overworld")
+HELD = atelier.spread(
+    structures.drawn, [commands(HUB, "stone")] + [LINES[g["id"]] + g.get("copy", []) for g in DRAWN]
+)
+emit("hub", drawing("hub", HELD[0]), "minecraft:overworld")
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
 for g in DUELS:
@@ -730,8 +735,8 @@ for g in OWN:  # a drawing that changed: the old one must go, from the top so th
     ]
     at = ROOMS_AT(g)
     emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at)
-for g in DRAWN:
-    lines = drawing(g["id"], LINES[g["id"]] + g.get("copy", []))
+for g, held in zip(DRAWN, HELD[1:]):
+    lines = drawing(g["id"], held)
     at = ROOMS_AT(g)
     emit(g["id"], relative(lines, g["x"]) if at else lines, DIM, at)
 for g in DRAWN:  # the sky of a map, from below the clouds to well above who watches
@@ -1577,9 +1582,18 @@ charge += [
 own_sec = {}
 WINDOWS = {}  # those a duel draws itself: a function that takes the way to write a title
 RULES_OF = {"hide": hide_rules, "murder": murder_rules, "loup": loup_rules, "build": build_rules}
-RULES_OF |= {"dac": dac_rules, "hanako": hanako_rules, "kamikakushi": kami_rules} | {
+RULES_OF |= {"dac": dac_rules, "hanako": hanako_rules, "kamikakushi": kami_rules, "party": bal.rules} | {
     k: m.rules for k, m in DUEL.items()
 }
+
+
+def laid(name):
+    """The file of a structure that the rules lay during a game."""
+    file = pack / f"data/{NS}/structure/{name}.nbt"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    return file
+
+
 for g in LATE_JOIN:
     lines = RULES_OF[g["game"]](
         g,
@@ -1588,6 +1602,7 @@ for g in LATE_JOIN:
             MAP=MAP,
             fn=fn,
             data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)),
+            structure=laid,
             NS=NS,
             SC=SC,
             SNBT=SNBT,
@@ -1641,6 +1656,7 @@ def placed(g):
         return "mj_arrive"
     return {
         "dac": "mj_dc_classe",
+        "party": "mj_bp_classe",
         "hanako": "mj_hn_classe",
         "kamikakushi": "mj_km_classe",
         "hide": f"{hide_mark(g)}_classe",
@@ -1794,6 +1810,7 @@ NEED = {
     "hanako": ("fantome", "#cbbcf2"),
     "kamikakushi": ("sapin", "#b9c8e8"),
     "bateaux": ("bateau", "#8fe0ff"),
+    "block_party": ("musique", "#ff8fe0"),
 }
 
 
@@ -1986,7 +2003,7 @@ tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 # Where nobody hides and no colour tells a team
-NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux")
+NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux", "block_party")
 lines = titres.write(
     lobby,
     *(
@@ -2114,6 +2131,8 @@ for g in ALL:
             if g in BUILD
             else "tag=mj_dc_joue]"
             if g in DAC
+            else "tag=mj_bp_joue]"
+            if g in PARTY
             else "tag=mj_hn_vivant]"
             if g in HANAKO
             else "tag=mj_km_vivant]"
@@ -2143,6 +2162,7 @@ for g in ALL:
         *put("#s", "s1"),
         *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
         *([*put(f"#{i}_pose", "a"), *put(f"#{i}_but", "b")] if g in HANAKO + KAMI else []),
+        *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
         *[
@@ -2227,6 +2247,18 @@ for g in ALL:
             (f"execute {turn} run ", row(lives, jump)),
             (f"execute {alone} run ", row(train)),
             (f"execute {alone} {turn} run ", row(train, jump)),
+        ]
+    if g in PARTY:
+        alone, called = bal.when(i)
+        rounds = pill("musique", seg("Manche ", GR), raw("$(a)", "#ff8fe0"))
+        lives = pill("coeur", *left("#ff8a8a", " en piste"))
+        run = pill("sablier", seg("Cours ! ", GR), raw("$(s1)", "#ffd65c"))
+        train = pill("coeur", seg("Entraînement", "#ff8fe0"))
+        playing = [
+            ("", row(rounds, lives)),
+            (f"execute {called} run ", row(rounds, lives, run)),
+            (f"execute {alone} run ", row(rounds, train)),
+            (f"execute {alone} {called} run ", row(rounds, train, run)),
         ]
     if g in HANAKO:
         soon, open_ = (f"execute {c} run " for c in hanako_when(i))
@@ -3202,10 +3234,9 @@ with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED, 9
     )
     entry("manifest.json", J(manifest))
-    [
-        entry("files/" + f.relative_to(S).as_posix(), f.read_bytes())
-        for f in sorted(S.rglob("*"))
-        if f.is_file()
-    ]
+    files = [f for f in sorted(S.rglob("*")) if f.is_file()]
+    with ThreadPoolExecutor(16) as pool:  # Windows checks each of the 7,000 files when it is read
+        for f, data in zip(files, pool.map(Path.read_bytes, files)):
+            entry("files/" + f.relative_to(S).as_posix(), data)
 shutil.rmtree(S)
 print("bundle", BUNDLE.stat().st_size, "octets, pack", name)

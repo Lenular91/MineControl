@@ -557,6 +557,72 @@ def de_a_coudre() -> Art:
     return art
 
 
+def block_party() -> Art:
+    art = Art(W, H)
+    night(art, ["120f38", "2a1650", "57236e", "9a3f86", "e0678c", "ffb08e"], (160, 15, 9), 31)
+    middle, back, front = 102, 47, 92
+    colors = ["e8455c", "f7c948", "4aa3f0", "7ed957", "ff8fc8", "f28a30", "8a58d6", "f4f1ec"]
+    deep = np.clip((art.y - back) / (front - back), 0.001, 1)  # a floor that comes towards us
+    across = (art.x - middle) / (58 + 74 * deep)
+    row, column = np.floor(deep**0.62 * 4.999).astype(int), np.floor((across + 1) * 3.5).astype(int)
+    floor = (art.y >= back) & (np.abs(across) < 1)
+    kind = (column * 3 + row * 5 + column * row) % 8
+    art.paint(art.y >= back, "1a1036")
+    for k, color in enumerate(colors):
+        gone = floor & (kind == k)
+        if color == "f7c948":
+            art.paint(gone, color)
+            continue
+        art.paint(gone & (row < 2), color)  # behind, the floor is still there
+        art.tint(gone & (row < 2), "1a1036", 0.25)
+        art.paint(gone & (row >= 2) & (art.noise(5, 40 + k) > 0.66), color)  # in front, it falls apart
+    edge = (np.abs(art.y - back) <= 1) & (np.abs(art.x - middle) <= 60)
+    art.paint(edge, "ffd98a")
+    for side in (-1, 1):  # the drum towers
+        x = middle + side * 84
+        art.rect(x - 12, 26, x - 10, back + 4, "8d2032")
+        art.rect(x + 10, 26, x + 12, back + 4, "8d2032")
+        art.rect(x - 13, 33, x + 13, 41, "f4f1ec")
+        for k in range(-13, 13, 6):
+            art.rect(x + k, 33, x + k + 2, 41, "c83532")
+        for k in range(7):
+            art.rect(x - 18 + 2 * k, 26 - k, x + 18 - 2 * k, 26 - k, "2a2748")
+    for a, b in ((-72, 0), (0, 72)):  # garlands of lanterns up to the great one
+        for k in range(1, 8):
+            t = k / 8
+            x = middle + a + (b - a) * t
+            y = 11 + 13 * abs(x - middle) / 72 + 7 * np.sin(np.pi * t)
+            art.light(x, y, [(6, 0.12), (3, 0.3)], "ffb45a")
+            art.rect(x - 1, y - 1, x + 1, y + 2, "ffd98a" if k % 2 else "ff9ecf")
+    art.light(middle, 13, [(30, 0.10), (20, 0.16)], "ffb45a")
+    lantern = ((art.x - middle) / 12) ** 2 + ((art.y - 13) / 11) ** 2 <= 1
+    art.paint(lantern, "ffb866")
+    art.paint(lantern & (art.y % 4 == 0), "d8703c")
+    art.rect(middle - 6, 1, middle + 6, 3, "1d1038")
+    art.rect(middle - 6, 23, middle + 6, 25, "1d1038")
+
+    def dancer(x: int, y: int, coat: str, hair: str, up: bool) -> None:
+        art.rect(x - 3, y - 6, x - 1, y, "2b2347")
+        art.rect(x + 1, y - 6, x + 3, y, "2b2347")
+        art.rect(x - 4, y - 15, x + 4, y - 7, coat)
+        for side in (-1, 1):
+            low = y - 20 if up else y - 14
+            art.rect(x + side * 6 - 1, low, x + side * 6 + 1, low + 7, coat)
+        art.rect(x - 4, y - 24, x + 4, y - 16, "f2c6a4")
+        art.rect(x - 4, y - 24, x + 4, y - 21, hair)
+        art.dot(x - 2, y - 19, "2b2347")
+        art.dot(x + 2, y - 19, "2b2347")
+
+    dancer(75, 57, "4aa3f0", "3a2418", True)
+    dancer(133, 60, "ff8fc8", "1d1038", False)
+    # one stands on the last yellow square, the other falls
+    art.rect(87, 82, 121, 86, "f7c948")
+    art.rect(87, 87, 121, 90, "b98a22")
+    dancer(104, 82, "e8455c", "6b3a1e", True)
+    dancer(165, 90, "7ed957", "c98a3a", True)
+    return art
+
+
 def hanako() -> Art:
     """The corridor of the old school: a lamp, and what stands at the end of its light."""
     art = Art(W, H)
@@ -677,6 +743,7 @@ ARENAS = {
     "tnt-run": tnt_run,
     "spleef": spleef,
     "de-a-coudre": de_a_coudre,
+    "block-party": block_party,
     "jump": jump,
     "bateaux": bateaux,
     "dropper": dropper,

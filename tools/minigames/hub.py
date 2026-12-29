@@ -1318,6 +1318,7 @@ def hub(games):
         "tours": ("ochre_froglight", "yellow_stained_glass"),
         "towers": ("sea_lantern", "cyan_stained_glass"),
         "bateaux": ("sea_lantern", "light_blue_stained_glass"),
+        "block_party": ("pearlescent_froglight", "magenta_stained_glass"),
     }
     for g in games:
         g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))

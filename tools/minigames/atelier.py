@@ -10,6 +10,7 @@ from arenas import arena as build_arena
 from bassin import bassin as build_bassin
 from bourg import bourg as build_bourg
 from circuit import circuit as build_circuit
+from estrade import estrade as build_estrade
 from donjons import donjons as build_donjons
 from ecole import ecole as build_ecole
 from foret import foret as build_foret
@@ -32,6 +33,7 @@ DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup"
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
 DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_circuit}
+DRAW |= {"party": build_estrade}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube
@@ -120,16 +122,21 @@ def one(g):
     return B, [] if copy else commands({**B, **g.get("bridge", {})}, g["rock"][0][0]), g
 
 
-def make(arenas):
-    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
+def spread(work, items):
+    """What « work » returns for each item, over eight processes."""
     main = sys.modules["__main__"]
     path = main.__dict__.pop("__file__", None)  # or each worker would run the whole script again
     try:
         with ProcessPoolExecutor(8) as pool:
-            made = list(pool.map(one, arenas))
+            return list(pool.map(work, items))
     finally:
         if path:
             main.__file__ = path
+
+
+def make(arenas):
+    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
+    made = spread(one, arenas)
     for g, (_, _, told) in zip(arenas, made):
         g.clear()
         g.update(told)

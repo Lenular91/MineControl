@@ -502,4 +502,8 @@
   - [x] Tous les jeux autour d'une place, un côté par catégorie, onze places libres
   - [x] Aucun jeu caché depuis le centre, tous atteints à pied par un robot
   - [ ] Valider le nouveau hub avec de vrais joueurs
+- [ ] **Phase 76 - Block Party** (branche `feat/elytres-et-block-party`) ([ADR 0086](adr/0086-block-party.md))
+  - [x] Une piste de danse de festival, 35 dessins, une musique propre au jeu et trois pièges
+  - [x] Parties jouées par des robots : seul, à deux et à trois, avec une chute commune et un retardataire
+  - [ ] Valider le rythme et la difficulté avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13
