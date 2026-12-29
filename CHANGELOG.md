@@ -9,7 +9,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Minigames: Block Party, eighteen games in all. Dance on the stage of a summer festival while the music plays; when it stops,
+- Minigames: an elytra race over two large maps, nineteen games in all. Fly two laps from ring to ring: golden rings push you
+  where you look, blue ones lift you, and a missed ring only brings you back to the last one. The Valley goes through a
+  gorge, a village on the water and cherry trees at sunset; the Dragon Sea goes under a giant wave, between ghost ships and up
+  through a volcano, in a storm. It is played by one to twenty players and keeps the best times. The update of an existing
+  server takes about a minute and a half more, once. See [ADR 0087](docs/adr/0087-course-en-elytres.md).
+- Minigames: Block Party. Dance on the stage of a summer festival while the music plays; when it stops,
   run to the colour shown before the rest of the floor disappears. Each round is shorter, on one of 35 floors, and from
   the fifth one some have a trap. The last one standing wins, and one player alone can train. Existing servers get it with
   « Mettre à jour » once stopped; players download a new texture pack. See [ADR 0086](docs/adr/0086-block-party.md).

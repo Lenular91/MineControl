@@ -19,7 +19,7 @@ def load(g):
     return [
         "scoreboard objectives add mj_ba dummy",
         "scoreboard objectives add mj_ba_rang dummy",
-        f"scoreboard players set #portes mj_n {len(g['checks'])}",
+        f"scoreboard players set #portes_ba mj_n {len(g['checks'])}",
         f"scoreboard players set #bois mj_n {len(WOODS)}",
     ]
 
@@ -48,7 +48,7 @@ def tick(g):
 
 
 def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
-    i, checks, boxes, laps = g["id"], g["checks"], g["boxes"], g["laps"]
+    i, checks, boxes = g["id"], g["checks"], g["boxes"]
     n = len(checks)
     call = lambda name: f"function minijeux:{i}/{name}"
     F("numero", "scoreboard players add #ba mj_n 1", "scoreboard players operation @s mj_ba = #ba mj_n")
@@ -92,7 +92,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         f"execute if score #ok mj_n matches 0 run return run {call('retour')}",
         f"execute if entity @s[y=-64,dy={low + 63}] run return run {call('retour')}",
         "scoreboard players operation #g mj_n = @s mj_etape",
-        "scoreboard players operation #g mj_n %= #portes mj_n",
+        "scoreboard players operation #g mj_n %= #portes_ba mj_n",
         *cross,
     )
     F(
@@ -100,7 +100,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         f"execute if score #{i}_t mj_n matches ..59 at @s run return run {call('embarque')}",
         miss,
         "scoreboard players operation #g mj_n = @s mj_etape",
-        "scoreboard players operation #g mj_n %= #portes mj_n",
+        "scoreboard players operation #g mj_n %= #portes_ba mj_n",
         *(f"execute if score #g mj_n matches {k} run return run {call(f'retour_{k}')}" for k in range(n)),
     )
     for k, (x, y, z, yaw, _) in enumerate(checks):
@@ -110,6 +110,15 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
             f"execute at @s run {call('embarque')}",
             "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
         )
+    laps_of(g, F, "ba", n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
+
+
+def laps_of(g, F, key, n, *, SC, SNBT, bar, clock):
+    """The laps of a race, « n » gates each: what a gate brings, and who came by it before.
+
+    ``key`` names its counters: two races may run at the same time (voltige.py)."""
+    i, laps = g["id"], g["laps"]
+    call = lambda name: f"function minijeux:{i}/{name}"
     told = lambda t, sub: [
         "title @s times 3 25 8",
         "title @s subtitle " + SNBT({"text": sub, "color": "white"}),
@@ -123,7 +132,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         f"{call('rang')} with storage {HOLD} a",
         call("temps"),
         "scoreboard players operation #l mj_n = @s mj_etape",
-        "scoreboard players operation #l mj_n /= #portes mj_n",
+        f"scoreboard players operation #l mj_n /= #portes_{key} mj_n",
         "scoreboard players add #l mj_n 1",
         f"execute if score @s mj_ba_rang matches 1 run {call('annonce_1')}",
         f"execute if score @s mj_ba_rang matches 2.. run {call('annonce_2')}",
@@ -135,8 +144,8 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     )
     F(  # how many came by here before, at this point of the race
         "rang",
-        "$scoreboard players add #ba_$(etape) mj_n 1",
-        "$scoreboard players operation @s mj_ba_rang = #ba_$(etape) mj_n",
+        f"$scoreboard players add #{key}_$(etape) mj_n 1",
+        f"$scoreboard players operation @s mj_ba_rang = #{key}_$(etape) mj_n",
     )
     for name, after in (("annonce_1", "er"), ("annonce_2", "e")):
         F(

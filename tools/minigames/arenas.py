@@ -669,6 +669,50 @@ GAMES = [
         best="mj_record_bateaux",
     ),
     dict(
+        id="elytres",
+        family="course",
+        arena="Elytres",
+        name="Course en élytres",
+        color="aqua",
+        hexa="#a8d8ff",
+        game="course",  # the race of the Jump, with wings (voltige.py), through vallee.py and dragon.py
+        least=1,
+        minutes=10,
+        x=-5000,
+        half=236,
+        layers=[],
+        icon="elytra",
+        glass="light_blue_stained_glass",
+        floor="light_blue_concrete",
+        map="Vallée",
+        shovel=False,
+        rock=[("stone", 1.0)],
+        rules=[
+            "Deux tours en volant, d'anneau en anneau : le premier à passer la ligne gagne !",
+            "Saute dans le vide, puis appuie encore sur la touche de saut pour ouvrir tes ailes.",
+            "Un anneau doré te propulse là où tu regardes, un anneau bleu te fait remonter.",
+            "Posé, tombé à l'eau ou anneau manqué : tu repars au dernier anneau. S'accroupir aussi.",
+        ],
+        words=dict(
+            go="VOLE !",
+            hurry="vite, jusqu'à la ligne",
+            minute="Plus qu'une minute pour finir la course !",
+            stage="anneau",
+            done="arrivée !",
+            top=" arrivés",
+        ),
+        best="mj_record_elytres",
+        about="Un mont enneigé, une gorge, des cerisiers et un village sur l'eau, au soleil couchant.",
+        maps=[
+            dict(
+                map="Mer du dragon",
+                about="Un orage en mer : rochers volants, flotte fantôme, volcan et dragon géant.",
+                best="mj_record_elytres_2",
+                at=-6000,
+            ),
+        ],
+    ),
+    dict(
         id="block_party",
         family="last",
         arena="BlockParty",
@@ -710,5 +754,5 @@ ROOMS += [
     for k, more in enumerate(g.get("maps", ()), 2)
 ]
 for k, room in enumerate(ROOMS):
-    room["x"] = 3100 + 400 * k
+    room["x"] = room.get("at", 3100 + 400 * k)
 ALL = GAMES + ROOMS  # in the order of the numbers the console prints

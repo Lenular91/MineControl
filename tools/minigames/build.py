@@ -83,6 +83,7 @@ import titres
 import tours
 import towers
 import visages
+import voltige
 from hide import SOUNDS
 from hide import mark as hide_mark
 from hide import own as hide_own
@@ -116,6 +117,8 @@ HANAKO = [g for g in GAMES if g["game"] == "hanako"]
 KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
 PARTY = [g for g in GAMES if g["game"] == "party"]
 BOATS = [g for g in RACES if "boxes" in g]  # races in a boat, gate after gate (bateaux.py)
+AIR = [g for g in RACES if "rings" in g]  # races with wings, ring after ring (voltige.py)
+LED = {g["id"]: bateaux for g in BOATS} | {g["id"]: voltige for g in AIR}  # the module that leads those races
 WELLS = [g for g in RACES if "water" in g]  # races downwards: into the water, not onto a summit
 DUEL = {
     "hikabrain": hikabrain,
@@ -134,12 +137,13 @@ SKY = {
 DUELS = [g for g in ALL if g["game"] in DUEL]  # each of their rooms
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
 HALLS = lambda g: [o for o in ALL if BASE_OF(o) == g["id"]]
+VAST = [g for g in ALL if g["half"] > 200]  # too large to stay loaded for nobody
 MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
 DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + DUELS
+    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + DUELS
 )  # who watches flies: walls would hide everything from the balcony
 LATE_JOIN = (
     HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + DUELS
@@ -726,13 +730,18 @@ for g in OWN:  # a drawing that changed: the old one must go, from the top so th
     if g not in DRAWN:
         continue
     cx, w = g["x"], g["half"]
-    top = max(y for _, y, _ in ARENAS[g["id"]]) + 12
+    top = min(319, max(y for _, y, _ in ARENAS[g["id"]]) + 12)  # not over the top of the world
+    deep = 16 if g in VAST else 4
     erase = [
-        f"fill {x} {y - 3} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
-        for y in range(top, 45, -4)
+        f"fill {x} {y + 1 - deep} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
+        for y in range(top, 45, -deep)
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
     ]
+    if (
+        g in VAST
+    ):  # nothing to take away the first time: a game that looks at 70 million blocks for nothing stands still
+        erase = [f"execute if score #{g['id']}_dessin mj_n matches 1 run {line}" for line in erase]
     at = ROOMS_AT(g)
     emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at)
 for g, held in zip(DRAWN, HELD[1:]):
@@ -743,8 +752,9 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
     if not OVER[g["id"]]:
         continue
     cx, w = g["x"], AREA(g)
+    high = 319 if g in VAST else 255
     sky = [
-        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} 255 {min(z + 63, w)} {NS}:{OVER[g['id']]}"
+        f"fillbiome {x} 0 {z} {min(x + 63, cx + w)} {high} {min(z + 63, w)} {NS}:{OVER[g['id']]}"
         for x in range(cx - w, cx + w + 1, 64)
         for z in range(-w, w + 1, 64)
     ] + [
@@ -1048,6 +1058,14 @@ load = (
         f"execute in {DIM} run forceload add {g['x'] - w} {-w} {g['x'] + w} {w}"
         for g in ALL
         for w in (max(40, g["half"]),)
+        if g not in VAST
+    ]
+    + [
+        f"execute in {DIM} run forceload add {x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}"
+        for g in VAST
+        for w in (g["half"] + 8,)
+        for x in range(g["x"] - w, g["x"] + w + 1, 240)
+        for z in range(-w, w + 1, 240)
     ]
 )
 load += [
@@ -1082,7 +1100,19 @@ W(
     fn / "fini.mcfunction",
     f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
     f"execute unless score #carte mj_n matches {WELLS_MAP}.. run function {NS}:oublie_puits\n"
-    f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    + "".join(  # only the terrace of the start stays loaded, with the board of the record
+        f"execute in {DIM} run forceload remove {x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}\n"
+        for g in VAST
+        for w in (g["half"] + 8,)
+        for x in range(g["x"] - w, g["x"] + w + 1, 240)
+        for z in range(-w, w + 1, 240)
+    )
+    + "".join(
+        f"execute in {DIM} run forceload add {g['x'] - 56} -104 {g['x'] + 40} -32\n"
+        f"scoreboard players set #{g['id']}_dessin mj_n 1\n"
+        for g in VAST
+    )
+    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
 )
 # Our own model: a red bed nobody else sees in the hand, which would give an invisible player away
 BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
@@ -1227,7 +1257,7 @@ for g in ALL:
 W(
     fn / "sort.mcfunction",
     "\n".join(
-        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN]
+        [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN + AIR]
         + [f"tag @s remove mj_{g['id']}" for g in ALL]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
@@ -1285,11 +1315,11 @@ def race(g):
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
     zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "taf"]
-    walls, boats = [gate], g in BOATS
-    if boats:  # closed behind as well: nobody goes round the other way during the countdown
+    walls, led = [gate], LED.get(i)
+    if "behind" in g:  # closed behind as well: nobody goes round the other way during the countdown
         walls.append("execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["behind"]))
     closed = [w % "pink_stained_glass" for w in walls]
-    left = [bateaux.cleared(DIM)] if boats else []
+    left = [bateaux.cleared(DIM)] if g in BOATS else []
     F("pret", *zero, *closed, *left, f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
@@ -1298,7 +1328,7 @@ def race(g):
         f"tag @a[tag=mj_vivant_{i}] remove mj_arrive",
         f"scoreboard players set @a[tag=mj_vivant_{i}] mj_etape 0",
         f"team join mj_course @a[tag=mj_vivant_{i}]",
-        *(bateaux.ready(g) if boats else []),
+        *(led.ready(g) if led else []),
     )
     L = [f"scoreboard players add #{i}_t mj_n 1"]
     for n, (t, col, pitch) in {
@@ -1314,7 +1344,7 @@ def race(g):
         "course",
         *L,
         *(f"execute if score #{i}_t mj_n matches 60 run " + w % "air" for w in walls),
-        *(bateaux.tick(g) if boats else [f"execute as {racers} at @s run function {NS}:{i}/joueur"]),
+        *(led.tick(g) if led else [f"execute as {racers} at @s run function {NS}:{i}/joueur"]),
         f"execute if score #{i}_t mj_n matches 80.. unless entity {racers} run return run function {NS}:{i}/termine",
         f"execute if score #{i}_f mj_n matches 1.. run return run function {NS}:{i}/compte",
         f"execute if score #{i}_a mj_n matches 1.. run function {NS}:{i}/part",
@@ -1369,8 +1399,8 @@ def race(g):
     last = len(checks) - 1
     at = lambda k: f"execute if score @s mj_etape matches {k} if entity"
     landed = 'predicate {condition:"entity_properties",entity:"this",predicate:{flags:{is_on_ground:true}}}'
-    if boats:
-        bateaux.rules(g, F, dim=DIM, SC=SC, SNBT=SNBT, bar=bar, clock=clock, miss=MISS)
+    if led:
+        led.rules(g, F, dim=DIM, SC=SC, SNBT=SNBT, bar=bar, clock=clock, miss=MISS)
     elif g in WELLS:  # in the water: the next well; on anything else, once below the edge: again
         touch = "scoreboard players set #eau mj_n"
         player = [
@@ -1396,7 +1426,7 @@ def race(g):
             f"{at(k)} @s[y=-64,dy={low + 63}] run return run function {NS}:{i}/retour_{k}"
             for k, (*_, low) in enumerate(checks)
         ]
-    for k, (a, b, c, yaw, _) in enumerate([] if boats else checks):
+    for k, (a, b, c, yaw, _) in enumerate([] if led else checks):
         F(
             f"retour_{k}",
             f"tp @s {a + 0.5} {b} {c + 0.5} {yaw} 0",
@@ -1452,13 +1482,13 @@ def race(g):
                 "playsound block.note_block.bell master @s ~ ~ ~ 1 1.4",
                 "particle cherry_leaves ~ ~2 ~ 1 1 1 0 25",
             )
-    if g not in WELLS and not boats:
+    if g not in WELLS and not led:
         x, y, z, r = g["finish"]
         player.append(  # standing anywhere on the summit
             f"execute if score @s mj_etape matches {last} positioned {x + 0.5} {y} {z + 0.5} if entity @s[distance=..{r}]"
             f" at @s unless entity @s[y=-64,dy={y + 63}] if {landed} run function {NS}:{i}/arrivee"
         )
-    if not boats:
+    if not led:
         F("joueur", *player)
     F(
         "temps",  # ticks since the gate opened, as 1:03.25
@@ -1511,12 +1541,13 @@ def race(g):
         f"execute unless score @s {best} <= @s mj_temps run function {NS}:{i}/perso",
         f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
         # nothing to do at the bottom of a well: they watch the others
-        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS else []),
+        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS + AIR else []),
     )
-    if g in WELLS + BOATS:
+    if g in WELLS + BOATS + AIR:
         F(
             "regarde",
             "gamemode spectator @s",
+            *([f"function {NS}:{i}/range"] if g in AIR else []),
             "scoreboard players set @s mj_tenu 0",
             f"execute if entity @s[tag=!mj_arrive] run tp @s {checks[0][0] + 0.5} {checks[0][1] + 2} {checks[0][2] + 0.5} 180 40",
             f"function {NS}:spectre/aide",
@@ -1569,12 +1600,13 @@ def race_clock(i):
     return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
 
 
+voltige.shared(SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))))
 for g in RACES:
     tick += ["# Race", *race(g)]
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
     *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
-    *(line for g in BOATS for line in bateaux.load(g)),
+    *(line for g in BOATS + AIR for line in LED[g["id"]].load(g)),
     *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 50, 100, 160, 1000, 1200)),
     "team add mj_course",
     "team modify mj_course collisionRule never",  # nobody pushes anybody off
@@ -1811,6 +1843,7 @@ NEED = {
     "kamikakushi": ("sapin", "#b9c8e8"),
     "bateaux": ("bateau", "#8fe0ff"),
     "block_party": ("musique", "#ff8fe0"),
+    "elytres": ("aile", "#a8d8ff"),
 }
 
 
@@ -2003,7 +2036,7 @@ tick += ["# Groups", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
 # Where nobody hides and no colour tells a team
-NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux", "block_party")
+NO_PUSH = ("jump", "dropper", "de_a_coudre", "bateaux", "block_party", "elytres")
 lines = titres.write(
     lobby,
     *(
@@ -3182,7 +3215,8 @@ h = hud.build(
     | fantome.files()
     | monstres.files(fenetres.light)
     | sons.files()
-    | visages.files(),
+    | visages.files()
+    | voltige.files(fenetres.light),
 )
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"

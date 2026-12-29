@@ -557,6 +557,57 @@ def de_a_coudre() -> Art:
     return art
 
 
+def elytres() -> Art:
+    art = Art(W, H)
+    night(art, ["2a1f5c", "5a3a86", "a8558f", "ee7f7d", "ffb27a", "ffe0a0"], (150, 34, 15), 41)
+    peak = 42 + 0.92 * np.abs(art.x - 46) + (art.noise(5, 3) - 0.5) * 6 - 26  # the great white mountain
+    art.paint((art.y >= peak) & (art.y <= 70), "6a4a86")
+    art.paint((art.y >= peak) & (art.y <= 70) & (art.x > 46 + (art.noise(6, 5) - 0.5) * 10), "523a72")
+    art.paint((art.y >= peak) & (art.y < 34 + (art.noise(4, 9) - 0.5) * 12), "f6f2ff")
+    art.paint((art.y >= peak) & (art.y < 34 + (art.noise(4, 9) - 0.5) * 12) & (art.x > 48), "cfc2e8")
+    for x, half, tall in ((110, 40, 14), (176, 48, 22), (8, 30, 12)):  # nearer hills
+        t = np.clip(1 - ((art.x - x) / half) ** 2, 0, 1)
+        art.paint((art.y >= 66 - tall * np.sqrt(t)) & (t > 0) & (art.y <= 72), "4a3568")
+    lake = art.y >= 68
+    art.ramp((art.y - 68) / 24 + (art.noise(6, 4) - 0.5) * 0.3, ["f09a86", "b9688f", "74488a", "46306e"], lake)
+    art.paint(lake & (np.abs(art.x - 150) < 3 + (art.y - 68) * 0.5) & (art.noise(3, 12) > 0.5), "ffdf9a")
+    x, y = 172, 80  # a torii in the water
+    for side in (-1, 1):
+        art.rect(x + side * 9 - 1, y - 20, x + side * 9 + 1, y, "c83532")
+    art.rect(x - 12, y - 16, x + 12, y - 15, "c83532")
+    art.rect(x - 14, y - 21, x + 14, y - 19, "c83532")
+    art.rect(x - 15, y - 23, x + 15, y - 22, "1d1038")
+    branch(art, [(18, 91), (16, 78), (21, 66)], 2.4, 1.0)
+    canopy(art, 20, 62, 24, 11, 90, 19, toward=(0.5, -0.6), size=(3.4, 6.2))
+    ring = np.hypot((art.x - 137) / 0.62, art.y - 42)  # the golden ring, seen from the side
+    art.light(137, 42, [(38, 0.08), (28, 0.10)], "ffd65c")
+    art.paint(np.abs(ring - 26) <= 2.6, "f0a92e")
+    art.paint(np.abs(ring - 25) <= 1.0, "fff0b0")
+    small = np.hypot((art.x - 188) / 0.62, art.y - 24)  # the next one, blue
+    art.paint(np.abs(small - 9) <= 1.2, "8fd8ff")
+
+    def flyer(x: int, y: int, wing: str, shade: str, coat: str, hair: str) -> None:
+        for k in range(20):  # two open wings, swept back
+            deep = 13 - round(k * 0.55)
+            art.rect(x - 4 - k, y - 4 - k // 2, x - 4 - k, y - 4 - k // 2 + deep, wing if k % 4 else shade)
+            deep = 9 - round(k * 0.4)
+            art.rect(x + 2 - k // 3, y - 6 - k, x + 2 - k // 3 + deep, y - 6 - k, shade if k % 4 else wing)
+        art.rect(x - 15, y + 1, x - 5, y + 4, "2b2347")  # legs, body, arm, head
+        art.rect(x - 6, y - 2, x + 6, y + 4, coat)
+        art.rect(x + 6, y + 1, x + 13, y + 3, coat)
+        art.rect(x + 7, y - 8, x + 15, y, "f2c6a4")
+        art.rect(x + 6, y - 9, x + 14, y - 6, hair)
+        art.rect(x + 6, y - 8, x + 8, y - 2, hair)
+        art.dot(x + 13, y - 4, "2b2347")
+
+    flyer(98, 48, "ffb7d5", "e07fae", "4f8fe0", "3a2114")
+    flyer(56, 24, "a8d8ff", "76aee0", "d8527f", "1d1038")
+    for a, b, long in ((62, 52, 14), (58, 58, 18), (24, 26, 12)):  # the wind
+        art.rect(a - long, b, a, b, "fff0e0")
+    petals(art, 26, 5, 84)
+    return art
+
+
 def block_party() -> Art:
     art = Art(W, H)
     night(art, ["120f38", "2a1650", "57236e", "9a3f86", "e0678c", "ffb08e"], (160, 15, 9), 31)
@@ -747,6 +798,7 @@ ARENAS = {
     "jump": jump,
     "bateaux": bateaux,
     "dropper": dropper,
+    "elytres": elytres,
     "hide-and-seek": hide_and_seek,
     "murder": murder,
     "loup-garou": loup_garou,

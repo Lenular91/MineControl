@@ -506,4 +506,8 @@
   - [x] Une piste de danse de festival, 35 dessins, une musique propre au jeu et trois pièges
   - [x] Parties jouées par des robots : seul, à deux et à trois, avec une chute commune et un retardataire
   - [ ] Valider le rythme et la difficulté avec de vrais joueurs
+- [ ] **Phase 77 - Course en élytres** (branche `feat/elytres-et-block-party`) ([ADR 0087](adr/0087-course-en-elytres.md))
+  - [x] Deux cartes, la Vallée et la Mer du dragon, avec des anneaux qui propulsent ou font remonter
+  - [x] Course et retours volés par un simulateur à chaque construction, puis par un robot sur un vrai serveur
+  - [ ] Valider les sensations et la difficulté avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

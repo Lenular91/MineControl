@@ -260,6 +260,19 @@ CROWN = FOREST | {
     "audio/ambient_sounds": {"loop": OURS("arbre")},
     FALLING: air("pale_oak_leaves", 0.006),
 }
+STORM = DAY | {  # the sea of the dragon: a night of storm, light enough to see where one flies
+    "visual/sky_color": "#141a38",
+    "visual/fog_color": "#33406e",
+    "visual/cloud_color": "#d0384060",
+    "visual/cloud_height": 262.0,
+    "visual/sky_light_color": "#c4d2ff",
+    "visual/star_brightness": 0.35,
+    "visual/sun_angle": 200.0,
+    "visual/moon_angle": 20.0,
+    "visual/star_angle": 200.0,
+    "visual/sunrise_sunset_color": "#00ffffff",
+    FALLING: air("rain", 0.02),
+}
 MAPS = {  # over the maps that are not those of a duel, by arena
     "dropper_m2": "abysses",
     "dropper_m3": "festin",
@@ -273,6 +286,8 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "hanako": "ecole",
     "kamikakushi": "kami_foret",
     "bateaux": "glace",
+    "elytres": "envol",
+    "elytres_m2": "tempete",
     "block_party": "fete",
 }
 BIOMES = {
@@ -300,6 +315,10 @@ BIOMES = {
         "#4f7be0",
         **{FALLING: air("cherry_leaves", 0.004)},
     ),
+    "envol": biome(  # the valley: cherry petals in the setting sun
+        DUSK, "#6fae4a", "#7fbf55", "#3f8fe0", **{FALLING: air("cherry_leaves", 0.003)}
+    ),
+    "tempete": biome(STORM, "#3f7a6a", "#4f8a5f", "#1c3f7a"),
     "falaise": biome(SNOW, "#6f9f8f", "#a9c4b0", "#5fb0e0"),
     "port": biome(DUSK, "#5f9f6a", "#7fae5a", "#3f8fc8"),
     "pagodes": biome(EVENING, "#f2a7c8", "#8fbf5a", "#4fc3d9", **{FALLING: air("cherry_leaves", 0.0035)}),

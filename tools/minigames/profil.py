@@ -223,11 +223,11 @@ def write(kit, arenas, games):
         if a.race and g == "bateaux":
             L += [f"{won}run {give('capitaine')}"]
         if a.race:  # places go up to 100: 101 did not finish
-            clean = {"jump": "sommet", "dropper": "plume", "bateaux": "pilote"}[g]
+            clean = {"jump": "sommet", "dropper": "plume", "bateaux": "pilote"}.get(g)
             L += [
                 "execute if score @s mj_rang matches ..100 unless score @s mj_pr_faute matches 1.. run "
                 + give(clean)
-            ]
+            ] * bool(clean)
         if g == "hide_seek":
             L += [
                 most("mj_pr_t"),

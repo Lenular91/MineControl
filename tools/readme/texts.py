@@ -161,6 +161,10 @@ GAMES = {
         "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),
         "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),
     },
+    "elytres": {
+        "en": ("Elytra race", ["Fly from ring to ring,", "over two worlds."]),
+        "fr": ("Course en élytres", ["Volez d'anneau en anneau,", "au-dessus de deux mondes."]),
+    },
     "hide-and-seek": {
         "en": ("Hide and Seek", ["Turn into an object of the village", "and stay still."]),
         "fr": ("Hide and Seek", ["Changez-vous en objet du village", "et ne bougez plus."]),

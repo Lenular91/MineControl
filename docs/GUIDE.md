@@ -615,14 +615,14 @@ kills par équipe à tous les joueurs.
 
 ## Créer un serveur de mini-jeux
 
-Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-huit
+Dans « Nouveau serveur », ouvrez l'onglet « Mini-jeux ». La page montre les dix-neuf
 jeux inclus, rangés par catégorie. Cliquez sur un jeu pour lire ses règles.
 
 | Catégorie | Jeux | Joueurs |
 |---|---|---|
 | PvP | BedWars, Rush, Shiro, Hikabrain, The Towers | 2 à 20 |
 | Élimination | TNT Run, Spleef, Dé à coudre, Block Party | 2 à 20 |
-| Parcours | Jump, Course de bateaux, Dropper | 1 à 20 |
+| Parcours | Jump, Course de bateaux, Dropper, Course en élytres | 1 à 20 |
 | Mystère | Hide and Seek (dès 2), Murder (dès 4), Loup-garou (dès 6), Hanako (dès 1), Kamikakushi (dès 1) | jusqu'à 20, 8 pour Hanako et Kamikakushi |
 | Création | Build Battle | 3 à 20 |
 
@@ -653,7 +653,7 @@ côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le nom d'une ca
 | Création | au nord, à droite | Build Battle |
 | PvP | à l'ouest | BedWars, Rush, Shiro, Hikabrain, et The Towers dans sa petite tour |
 | Mystère | à l'est, devant les arbres pâles | Hanako dans la vieille école, Kamikakushi dans la petite gare, Loup-garou, Murder, Hide and Seek |
-| Parcours | au sud | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump |
+| Parcours | au sud | la course de bateaux et son ponton, le Dropper dans le vieux puits, le Jump, la course en élytres |
 
 Les petits jardins avec deux bancs sont les places des prochains jeux. Aux quatre coins, derrière la rivière, vous attendent la pagode, la
 maison de thé, un jardin zen et le bassin aux cristaux.
@@ -668,12 +668,13 @@ La partie démarre une vingtaine de secondes après l'arrivée d'assez de joueur
 renvoie tout le monde au hub à la fin. Pour partir avant, faites un clic droit avec
 le lit de votre barre ou tapez `/hub`.
 
-Trois jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
+Quatre jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
 
 | Jeu | Cartes |
 |---|---|
 | Dropper | Puits, Abysses, Festin, Forge, Cosmos, Manoir |
 | Jump | Ascension, Falaise, Squelette |
+| Course en élytres | Vallée, Mer du dragon |
 | Hide and Seek | Village, Port, Maudit |
 
 Une lanterne montre les cartes où quelqu'un joue déjà. Un clic gauche y entre, un clic
@@ -875,7 +876,7 @@ dessin. À partir de la cinquième, certaines manches ont un piège : le mot n'a
 celle qui disparaît, ou tout va plus vite. Le dernier debout gagne. Si les derniers tombent ensemble, ils rejouent la
 manche, deux fois au plus, puis ils sont ex æquo. Seul, c'est un entraînement qui garde votre meilleur nombre de manches.
 
-### Parcours : Jump, Course de bateaux et Dropper
+### Parcours : Jump, Course de bateaux, Dropper et Course en élytres
 
 Le **Jump** est une course jusqu'au sommet. Chaque parcours a six étapes, marquées par
 un torii : une chute ramène à la dernière étape atteinte. Ascension fait le tour de la
@@ -894,7 +895,13 @@ un temple, une colline de cristaux et une forêt de bambous. Chacun a son bateau
 bleu foncé va plus vite. Une chute dans l'eau, ou un bateau quitté avec la touche pour s'accroupir, vous ramène à la
 dernière porte. L'écran indique le tour et votre place. Une course dure au plus 10 minutes.
 
-Dans ces trois jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
+La **Course en élytres** se joue en volant, en deux tours. Élancez-vous de la terrasse, puis appuyez encore sur la touche de saut pour ouvrir vos
+ailes. Passez chaque anneau dans l'ordre : des étincelles entourent le prochain. Un anneau doré vous propulse là où vous regardez, un anneau bleu vous
+fait remonter. Si vous manquez un anneau, vous posez ou tombez à l'eau, vous repartez du dernier passé. S'accroupir fait la même chose :
+restez accroupi pour attendre, relâchez pour repartir. La Vallée traverse une gorge, un village sur l'eau et des cerisiers au soleil couchant.
+La Mer du dragon passe sous une vague géante, entre des bateaux fantômes, puis remonte par un volcan. Une course dure au plus 10 minutes.
+
+Dans ces quatre jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
 chaque carte et affiche le record au départ.
 
@@ -1061,7 +1068,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   confirmation. Elle ne compte pas dans les scores.
 - **Classement de la soirée** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
-  chaque joueur encore en jeu gagne 1 point. Au Jump, à la Course de bateaux et au Dropper, ceux qui ne sont pas
+  chaque joueur encore en jeu gagne 1 point. Au Jump, au Dropper et aux courses de bateaux et d'élytres, ceux qui ne sont pas
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
   3 points ; si tous sont trouvés, ce sont les chercheurs du départ. À Murder, chaque
   innocent en vie gagne 3 points si le tueur perd ; si le tueur gagne, il est

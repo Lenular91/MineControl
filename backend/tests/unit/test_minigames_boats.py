@@ -126,7 +126,7 @@ def test_three_laps_and_no_less() -> None:
     for lap in range(1, LAPS):
         assert f"if score @s mj_etape matches {lap * gates} run " in _function("passe")
     load = _data_pack()["function/charge.mcfunction"]
-    assert f"scoreboard players set #portes mj_n {gates}" in load
+    assert f"scoreboard players set #portes_ba mj_n {gates}" in load
 
 
 def test_the_place_is_told_at_each_gate() -> None:

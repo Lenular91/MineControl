@@ -29,7 +29,12 @@ HALLS = [
     *DUELS,
     *(f"{duel}_s{k}" for duel, count in ROOMS.items() for k in range(2, count + 1)),
 ]  # each room is an arena of its own, in this order
-MAPS = {"jump": 3, "hide_seek": 3, "dropper": 6}  # games on several maps, each an arena too
+MAPS = {
+    "jump": 3,
+    "hide_seek": 3,
+    "dropper": 6,
+    "elytres": 2,
+}  # games on several maps, each an arena too
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
     "boutique_bedwars": "bedwars",
@@ -1079,7 +1084,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert [set(names) for names in rows.values()] == [{name} for name in bundle.categories]
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 18
+    assert len(set(every)) == len(bundle.games) == 19
 
 
 def test_the_compass_says_how_many_a_side() -> None:

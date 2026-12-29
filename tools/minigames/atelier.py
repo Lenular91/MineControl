@@ -10,9 +10,10 @@ from arenas import arena as build_arena
 from bassin import bassin as build_bassin
 from bourg import bourg as build_bourg
 from circuit import circuit as build_circuit
-from estrade import estrade as build_estrade
 from donjons import donjons as build_donjons
+from dragon import dragon as build_dragon
 from ecole import ecole as build_ecole
+from estrade import estrade as build_estrade
 from foret import foret as build_foret
 from hameau import hameau as build_hameau
 from iles import iles as build_iles
@@ -25,6 +26,7 @@ from port import port as build_port
 from puits import puits as build_puits
 from rivages import rivages as build_rivages
 from ryokan import ryokan as build_ryokan
+from vallee import vallee as build_vallee
 from village import village as build_village
 
 build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
@@ -33,7 +35,8 @@ DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup"
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
 DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_circuit}
-DRAW |= {"party": build_estrade}
+build_sky = lambda g: (build_dragon if g.get("level") == 2 else build_vallee)(g)
+DRAW |= {"party": build_estrade, "elytres": build_sky}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

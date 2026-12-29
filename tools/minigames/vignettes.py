@@ -300,7 +300,52 @@ def maudit(v):
     v.box(0, 20, W, 2, (18, 12, 22))
 
 
+# ---------------------------------------------------------------------- Course en élytres
+def wing(v, x, y, col, edge):
+    """Somebody who glides, seen from behind."""
+    for k in range(6):
+        for s in (-1, 1):
+            v.box(x + s * k, y - k // 2, 1, 4 - k // 2, edge if k == 5 else col)
+    v.box(x, y - 1, 1, 5, (60, 44, 60))
+
+
+def envol(v):
+    v.sky((112, 98, 190), (255, 168, 134))
+    v.disc(38, 9, 4, (255, 236, 190))
+    v.hill(17, 2, 19, (104, 96, 132), snow=(246, 242, 250), deep=7)
+    for x in range(1, 50, 6):  # the cherry forest
+        v.blossom(x, 20, 3)
+    v.box(26, 17, 24, 5, (70, 130, 214))
+    v.torii(38, 11)
+    for a in range(24):  # a golden ring
+        t = a * math.tau / 24
+        v.dot(round(16 + 7 * math.cos(t)), round(10 + 7 * math.sin(t)), GOLD)
+    wing(v, 16, 10, (255, 183, 213), WHITE)
+
+
+def tempete(v):
+    v.sky((18, 22, 50), (56, 70, 120))
+    v.disc(41, 5, 4, (226, 232, 250), (170, 180, 216))
+    v.box(0, 18, W, 4, (30, 62, 124))
+    for x in range(0, W, 5):
+        v.box(x, 18, 2, 1, (130, 170, 226))
+    for x, y in ((6, 0), (7, 3), (5, 6), (6, 9), (4, 12)):  # lightning
+        v.box(x, y, 1, 3, (214, 240, 255))
+    green, gold = (52, 150, 140), (236, 196, 92)
+    for a in range(60):  # the dragon rises in coils
+        t = a / 59
+        x, y = round(26 + (9 - 3 * t) * math.cos(t * 10)), round(19 - 13 * t)
+        v.box(x - 1, y, 3, 2, green if a % 5 else (220, 84, 60))
+    v.box(18, 3, 7, 4, green)
+    v.box(14, 4, 5, 2, green)
+    v.dot(20, 4, gold)
+    v.box(23, 0, 1, 3, gold)
+    v.box(25, 1, 1, 2, gold)
+    wing(v, 41, 13, (143, 224, 255), WHITE)
+
+
 SCENES = {
+    "elytres": (envol, tempete),
     "dropper": (puits, abysses, festin, forge, cosmos, manoir),
     "jump": (ascension, falaise, squelette),
     "hide_seek": (village, port, maudit),
