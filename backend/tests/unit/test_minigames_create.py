@@ -341,9 +341,10 @@ def drawing(name: str) -> Iterator[tuple[list[int], str]]:
         for line in pack[part].splitlines():
             order, *words = line.split(" ")
             if order == "place":
-                assert words[:2] == ["template", f"minijeux:decor/{name}"]
+                piece = words[1].removeprefix("minijeux:")
+                assert re.fullmatch(rf"decor/{name}(/\d+)?", piece)
                 corner = [int(n.lstrip("~") or 0) for n in words[2:5]]
-                held = structure(f"decor/{name}")
+                held = structure(piece)
                 states = [
                     entry["Name"].removeprefix("minecraft:")
                     + (

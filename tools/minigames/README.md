@@ -76,7 +76,7 @@ build stops if a jump can be skipped), the other places of Hide and Seek in `por
 `maudit.py`. `cartes.py` writes the choice of the map, `vignettes.py` its pictures.
 
 `atelier.py` makes the drawings on eight processes. `structures.py` turns them into structures, so
-that the server does not keep hundreds of thousands of commands in memory
+that the server does not keep hundreds of thousands of commands in memory, and cuts the large ones in pieces
 ([ADR 0070](../../docs/adr/0070-cartes-en-structures.md)).
 
 These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena

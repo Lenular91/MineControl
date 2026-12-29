@@ -380,6 +380,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a server with the default 2 GB of memory could run short of it while it drew the maps, and leave one of them empty
+  without a word. The maps are now laid in small pieces that the game forgets at once. If one is missing, the console says so and
+  the server draws everything again at its next start. See [ADR 0070](docs/adr/0070-cartes-en-structures.md).
 - Minigames: an operator who watched a game fell out of the map. They now stay in the air like everybody else.
 - Minigames: players who only watch a game are no longer counted among its players.
 - Minigames: an operator could hit the players in the lobby, and kill its characters in creative mode. Nobody can any more.

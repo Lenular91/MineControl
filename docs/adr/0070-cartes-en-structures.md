@@ -34,3 +34,21 @@ du datapack arrêtait le serveur, faute de mémoire.
 - Le paquet livré passe d'environ 5 à 8 Mo.
 - Les fichiers portent la version de données de Minecraft 26.1.2 : une version plus récente les
   convertit en les lisant.
+
+## Suite : des morceaux, oubliés aussitôt
+
+Avec 25 jeux, le dessin complet compte 6,8 millions de blocs. Lors d'un essai de mise à jour avec les 2 Go
+donnés par défaut, la mémoire a manqué : une carte de 500 000 blocs est restée vide, et le serveur annonçait
+pourtant « carte construite ».
+
+- **Un fichier contient 60 000 blocs au plus.** Le jeu lit une structure d'un seul coup : une grande carte est
+  coupée en tranches, là où le moins de blocs s'appuient sur leur voisin. Ceux-là sont posés après, un par un.
+- **Chaque dessin est oublié dès qu'il est posé.** Le jeu garde toute structure lue jusqu'à son arrêt, soit
+  360 Mo ici. Un bloc de structure en mode « coin », activé par de la redstone sous le hub, la lui fait lâcher.
+- **Les deux cartes d'élytres se chargent l'une après l'autre**, et seulement pendant leur dessin.
+- **Un morceau qui manque se voit** : un bloc témoin est vérifié après chaque pose. S'il manque, le serveur le dit
+  dans sa console et redessine tout au démarrage suivant.
+
+Mesuré ensuite sur la même mise à jour : plus aucun nettoyage complet de la mémoire Java, contre huit avant. Le
+monde obtenu a été comparé à celui d'avant sur 72 millions de blocs : hors de la carte qui manquait, 52 ont changé,
+de l'eau courante et une fleur.

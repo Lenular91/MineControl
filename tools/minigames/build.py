@@ -701,7 +701,9 @@ def relative(lines, x):
     out = []
     for line in lines:
         words = line.split(" ")
-        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4), "place": (3,)}[words[0]]:
+        for k in {"setblock": (1,), "fill": (1, 4), "fillbiome": (1, 4), "place": (3,), "execute": (3,)}[
+            words[0]
+        ]:
             words[k] = f"~{int(words[k]) - x or ''}"
         out.append(" ".join(words))
     return out
@@ -711,25 +713,55 @@ def emit(name, L, dim, at=(), size=4000):
     """at: the middle of each arena drawn that way, when the commands are relative. size: how many commands in one
     tick; each of them is heavy on a vast map, and players would time out while the game stands still."""
     stats[name] = len(L)
-    if at:
-        names = [f"pose/{name}_{i // size}" for i in range(0, len(L), size)]
-        for i, n in enumerate(names):
-            W(fn / f"{n}.mcfunction", "\n".join(L[size * i : size * (i + 1)]) + "\n")
-        parts.extend((n, f"{dim} positioned {x} 0 0") for x in at for n in names)
-        return
-    for i in range(0, len(L), size):
-        n = f"pose/{name}_{i // size}"
-        W(fn / f"{n}.mcfunction", "\n".join(L[i : i + size]) + "\n")
-        parts.append((n, dim))
+    slices = [[]]
+    for line in L:
+        if len(slices[-1]) >= size or slices[-1] and line.startswith("place "):  # one piece in a tick
+            slices.append([])
+        slices[-1].append(line)
+    names = [f"pose/{name}_{i}" for i in range(len(slices))]
+    for n, part in zip(names, slices):
+        W(fn / f"{n}.mcfunction", "\n".join(part) + "\n")
+    parts.extend((n, f"{dim} positioned {x} 0 0") for x in at for n in names)
+    if not at:
+        parts.extend((n, dim) for n in names)
 
 
 def drawing(name, made):
-    """The commands of a drawing: nearly all of it goes in a structure, read once (structures.py)."""
-    before, (x, y, z), data, after = made
-    file = pack / f"data/{NS}/structure/decor/{name}.nbt"
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes(data)
-    return [*before, f"place template {NS}:decor/{name} {x} {y} {z}", *after]
+    """The commands of a drawing: nearly all of it goes in structures, read once (structures.py)."""
+    before, pieces, after = made
+    laid = []
+    for k, ((x, y, z), data, ((a, b, c), block)) in enumerate(pieces):
+        piece = f"decor/{name}" + (f"/{k}" if len(pieces) > 1 else "")
+        file = pack / f"data/{NS}/structure/{piece}.nbt"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
+        laid += [
+            f"place template {NS}:{piece} {x} {y} {z}",
+            # a server short of memory leaves a piece out, and says so in its log only
+            f"execute unless block {a} {b} {c} minecraft:{block} run scoreboard players set #rate mj_n 1",
+        ]
+        PIECES.setdefault(name, []).append(piece)
+    return [*before, *laid, *after]
+
+
+PIECES = {}  # the structures of each drawing
+
+
+def forget(name):
+    """The game keeps a structure it has read until it stops: 52 bytes for each block, 360 MB for all the maps."""
+    emit(
+        f"oublie_{name}",
+        [f'function {NS}:oublie {{n:"{piece}"}}' for piece in PIECES[name]],
+        "minecraft:overworld",
+    )
+
+
+# A structure block that marks a corner drops the structure of its name when a signal reaches it
+W(
+    fn / "oublie.mcfunction",
+    f'$setblock 0 -63 0 structure_block[mode=corner]{{mode:"CORNER",name:"{NS}:$(n)"}}\n'
+    "setblock 0 -62 0 redstone_block\nsetblock 0 -62 0 air\nsetblock 0 -63 0 air\n",
+)
 
 
 # The lobby is drawn over the old one, which must go: trees, paths and islets may have moved
@@ -760,15 +792,17 @@ HELD = atelier.spread(
     structures.drawn, [commands(HUB, "stone")] + [LINES[g["id"]] + g.get("copy", []) for g in DRAWN]
 )
 emit("hub", drawing("hub", HELD[0]), "minecraft:overworld")
+forget("hub")
 SIZE = lambda g: 120 if g in VAST else 4000
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
 for g in DUELS:
     first = next(o for o in GAMES if o["id"] == BASE_OF(g))
     assert moved(ARENAS[g["id"]], g["x"]) == moved(ARENAS[first["id"]], first["x"]), g["id"]
-for g in OWN:  # a drawing that changed: the old one must go, from the top so that no water is left falling
-    if g not in DRAWN:
-        continue
+
+
+def wipe(g):
+    """A drawing that changed: the old one must go, from the top so that no water is left falling."""
     cx, w = g["x"], g["half"]
     top = min(319, max(y for _, y, _ in ARENAS[g["id"]]) + 12)  # not over the top of the world
     deep = 64  # few commands: the game keeps every line in memory
@@ -784,13 +818,19 @@ for g in OWN:  # a drawing that changed: the old one must go, from the top so th
         erase = [f"execute if score #{g['id']}_dessin mj_n matches 1 run {line}" for line in erase]
     at = ROOMS_AT(g)
     emit(f"vide_{g['id']}", relative(erase, cx) if at else erase, DIM, at, SIZE(g) // 4)
-for g, held in zip(DRAWN, HELD[1:]):
-    lines = drawing(g["id"], held)
+
+
+def lay(g):
+    lines = drawing(g["id"], HELD[1 + DRAWN.index(g)])
     at = ROOMS_AT(g)
     emit(g["id"], relative(lines, g["x"]) if at else lines, DIM, at, SIZE(g))
-for g in DRAWN:  # the sky of a map, from below the clouds to well above who watches
+    forget(g["id"])
+
+
+def paint_sky(g):
+    """From below the clouds to well above who watches."""
     if not OVER[g["id"]]:
-        continue
+        return
     cx, w = g["x"], AREA(g)
     high = 319 if g in VAST else 255
     sky = [
@@ -805,6 +845,30 @@ for g in DRAWN:  # the sky of a map, from below the clouds to well above who wat
     ]
     at = ROOMS_AT(g)
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
+
+
+def squares(g):
+    """The areas of a vast map: 256 chunks at most for one command."""
+    w = g["half"] + 8
+    return [
+        f"{x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}"
+        for x in range(g["x"] - w, g["x"] + w + 1, 240)
+        for z in range(-w, w + 1, 240)
+    ]
+
+
+for g in OWN:
+    if g in DRAWN and g not in VAST:
+        wipe(g)
+for work in (lay, paint_sky):
+    for g in DRAWN:
+        if g not in VAST:
+            work(g)
+for g in VAST:  # one after the other, and loaded for that time only: together they would fill the memory
+    emit(f"ouvre_{g['id']}", [f"forceload add {area}" for area in squares(g)], DIM, size=1)
+    for work in (wipe, lay, paint_sky):
+        work(g)
+    emit(f"ferme_{g['id']}", [f"forceload remove {area}" for area in squares(g)], DIM, size=1)
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
     efface.gone("@e[tag=mj_deco]"),
@@ -1100,13 +1164,6 @@ load = (
         for w in (max(40, g["half"]),)
         if g not in VAST
     ]
-    + [
-        f"execute in {DIM} run forceload add {x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}"
-        for g in VAST
-        for w in (g["half"] + 8,)
-        for x in range(g["x"] - w, g["x"] + w + 1, 240)
-        for z in range(-w, w + 1, 240)
-    ]
 )
 load += [
     "time set 13000",
@@ -1114,6 +1171,7 @@ load += [
     "weather clear",
     "setworldspawn 0 101 9 180 0",
     "scoreboard players set #etape mj_n 0",
+    "scoreboard players set #rate mj_n 0",
     f"schedule function {NS}:pose 100t",
 ]
 W(fn / "construire.mcfunction", "\n".join(load) + "\n")
@@ -1147,18 +1205,15 @@ W(
     f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
     f"execute unless score #carte mj_n matches {WELLS_MAP}.. run function {NS}:oublie_puits\n"
     + "".join(  # only the terrace of the start stays loaded, with the board of the record
-        f"execute in {DIM} run forceload remove {x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}\n"
-        for g in VAST
-        for w in (g["half"] + 8,)
-        for x in range(g["x"] - w, g["x"] + w + 1, 240)
-        for z in range(-w, w + 1, 240)
-    )
-    + "".join(
         f"execute in {DIM} run forceload add {g['x'] - 56} -104 {g['x'] + 40} -32\n"
         f"scoreboard players set #{g['id']}_dessin mj_n 1\n"
         for g in VAST
     )
-    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\nsay MINIJEUX: carte construite\n",
+    + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\n"
+    f"execute if score #rate mj_n matches 1 run schedule clear {NS}:construire\n"  # not now: at the next start
+    "execute if score #rate mj_n matches 1 run return run"
+    " say MINIJEUX: il manque un morceau de carte, tout sera redessiné au prochain démarrage\n"
+    "say MINIJEUX: carte construite\n",
 )
 # Our own model: a red bed nobody else sees in the hand, which would give an invisible player away
 BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
@@ -1939,6 +1994,7 @@ LOOK = [
 ]
 charge += [
     f"execute unless score #carte mj_n matches {MAP} run schedule function {NS}:construire 40t",
+    f"execute if score #rate mj_n matches 1 run schedule function {NS}:construire 40t",
     f"execute if score #carte mj_n matches {MAP} unless score #revision mj_n matches {REVISION} run schedule function {NS}:deco 200t",
     f"scoreboard players set #revision mj_n {REVISION}",
 ]  # first start: draw the map; after an update: its signs and characters

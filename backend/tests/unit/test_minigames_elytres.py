@@ -229,7 +229,7 @@ def test_the_wings_are_ours() -> None:
 
 
 def test_the_large_maps_do_not_stay_loaded() -> None:
-    """Each covers 900 chunks: they are kept while they are drawn, then only their start is."""
+    """Each covers 900 chunks: once drawn (test_minigames_maps.py), only their start is kept."""
     done = _data_pack()["function/fini.mcfunction"]
     for x in (-5000, -6000):
         kept = [
@@ -240,12 +240,3 @@ def test_the_large_maps_do_not_stay_loaded() -> None:
         assert len(kept) == 1
         x1, z1, x2, z2 = kept[0]
         assert (x2 - x1) * (z2 - z1) < 10_000
-        gone = [
-            tuple(map(int, found))
-            for found in re.findall(r"forceload remove (-?\d+) (-?\d+) (-?\d+) (-?\d+)", done)
-            if abs(int(found[0]) - x) < 300
-        ]
-        load = _data_pack()["function/construire.mcfunction"]
-        assert gone
-        for box in gone:
-            assert "forceload add {} {} {} {}".format(*box) in load
