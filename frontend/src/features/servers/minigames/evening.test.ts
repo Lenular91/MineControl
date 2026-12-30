@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Evening, EveningGame } from "@/api/queries";
 
-import { inLobby, points, roundRunning, sendBlocked } from "./evening";
+import { inLobby, points, raceTime, roundRunning, sendBlocked } from "./evening";
 
 function game(change: Partial<EveningGame> = {}): EveningGame {
   return { id: "spleef", name: "Spleef", category: "Élimination", min_players: 2, ready: true, phase: "waiting", players: [], watching: [], ...change };
@@ -15,6 +15,9 @@ function evening(change: Partial<Evening> = {}): Evening {
     standings: [],
     rounds: [],
     round_count: 0,
+    all_time_standings: [],
+    all_time_round_count: 0,
+    records: [],
     started_at: null,
     update_available: false,
     founder: null,
@@ -44,6 +47,10 @@ describe("evening", () => {
     expect(inLobby(view)).toEqual(["Bob"]);
     expect(roundRunning(view)).toBe(true);
     expect(inLobby(evening({ online: null }))).toEqual([]);
+  });
+
+  it("writes the time of a race", () => {
+    expect([92.65, 60.05, 59.95, 60, 7, 605.5].map(raceTime)).toEqual(["1:32.65", "1:00.05", "0:59.95", "1:00.00", "0:07.00", "10:05.50"]);
   });
 
   it("writes points", () => {

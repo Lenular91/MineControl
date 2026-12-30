@@ -27,6 +27,9 @@ const EVENING = {
   standings: [] as unknown[],
   rounds: [] as unknown[],
   round_count: 0,
+  all_time_standings: [] as unknown[],
+  all_time_round_count: 0,
+  records: [] as unknown[] | null,
   started_at: null as string | null,
   update_available: false,
   founder: null as string | null,
@@ -46,6 +49,11 @@ const SCORES = {
     },
   ],
   round_count: 1,
+  all_time_standings: [
+    { place: 1, name: "Bob", points: 41, wins: 12, played: 20 },
+    { place: 2, name: "Ana", points: 30, wins: 8, played: 21 },
+  ],
+  all_time_round_count: 24,
 };
 
 interface Mock {
@@ -123,9 +131,34 @@ test("the ranking is announced, then starts again from zero", async ({ page }) =
   await expect.poll(() => mock.sent).toEqual(["announce"]);
 
   await page.getByRole("button", { name: "Nouvelle soirée" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Le classement général garde tous les points.");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remettre à zéro" }).click();
   await expect(page.getByText("Aucune manche terminée pour l’instant.")).toBeVisible();
   expect(mock.sent).toEqual(["announce", "evenings"]);
+
+  await page.getByRole("tab", { name: "Général" }).click();
+  await expect(page.getByRole("row", { name: "1 Bob 12 / 20 41" })).toBeVisible();
+  await expect(page.getByText("Toutes les manches depuis la première (24).")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nouvelle soirée" })).toBeHidden();
+});
+
+test("each race shows who holds its record", async ({ page }) => {
+  await open(page, {
+    games: [game("spleef", "Spleef"), game("jump", "Jump")],
+    records: [
+      { game: "jump", map: "Ascension", name: "Ana", seconds: 63.25 },
+      { game: "jump", map: "Falaise", name: null, seconds: null },
+    ],
+  });
+  const jump = page.getByRole("region", { name: "Records de Jump" });
+  await expect(jump.getByRole("listitem")).toHaveText(["AscensionAna1:03.25", "FalaiseÀ prendre"]);
+  await expect(page.getByRole("region", { name: "Records de Spleef" })).toHaveCount(0);
+});
+
+test("older files have no records to show", async ({ page }) => {
+  await open(page, { records: null });
+  await expect(page.getByText("Prochain jeu")).toBeVisible();
+  await expect(page.getByText("Records des parcours")).toHaveCount(0);
 });
 
 test("the founder and the admins get their titles", async ({ page }) => {

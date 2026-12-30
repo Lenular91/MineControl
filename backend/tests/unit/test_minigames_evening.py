@@ -352,7 +352,7 @@ class Evening:
         self.status = ServerStatus.RUNNING
         self.online: list[str] | None = ["Ana", "Bob"]
         self.sent: list[str] = []
-        self.tracker = MinigamesTracker(GAMES)
+        self.tracker = MinigamesTracker(GAMES, minigames_bundle().rooms)
         self.now = datetime(2026, 12, 22, 20, 0, tzinfo=UTC)
         self.service = app.state.minigames_evening = MinigamesEvening(
             self.database,
@@ -372,6 +372,7 @@ class Evening:
         boards: bool = False,
         titles: bool = False,
         profiles: bool = False,
+        records: bool = False,
         port: int = 25565,
     ) -> str:
         with self.database.session() as session:
@@ -415,6 +416,10 @@ class Evening:
             folder = pack / "data/minijeux/function/profil"
             folder.mkdir(parents=True)
             (folder / "importe.mcfunction").write_text("say\n", encoding="utf-8")
+        if records:
+            folder = pack / "data/minijeux/function/records"
+            folder.mkdir(parents=True)
+            (folder / "reprend.mcfunction").write_text("say\n", encoding="utf-8")
         return server_id
 
     def shown(self) -> dict[str, list[tuple[int, str, str]]]:
@@ -499,6 +504,103 @@ def test_a_new_evening_starts_from_zero_and_deletes_nothing(evening: Evening) ->
     assert [row["name"] for row in evening.get(server_id)["standings"]] == ["Bob", "Ana"]
     with evening.database.session() as session:
         assert session.query(MinigameRound).count() == 2
+
+
+def test_the_general_ranking_survives_a_new_evening(evening: Evening) -> None:
+    server_id = evening.server()
+    evening.round(server_id, "Ana", "Bob")
+    evening.now = datetime(2026, 12, 29, 20, 0, tzinfo=UTC)
+    body = evening.post(server_id, "/evenings").json()
+    assert (body["standings"], body["round_count"]) == ([], 0)
+    rows = [(r["place"], r["name"], r["points"], r["wins"]) for r in body["all_time_standings"]]
+    assert rows == [(1, "Ana", 3, 1), (2, "Bob", 0, 0)]
+    assert body["all_time_round_count"] == 1
+
+    evening.round(server_id, "Bob", "Ana")
+    body = evening.get(server_id)
+    assert [(r["name"], r["points"]) for r in body["standings"]] == [("Bob", 3), ("Ana", 0)]
+    assert [(r["name"], r["points"]) for r in body["all_time_standings"]] == [
+        ("Ana", 3),
+        ("Bob", 3),
+    ]
+    assert body["all_time_round_count"] == 2
+
+
+# --------------------------------------------------------------------------- records of the races
+
+ASK = ["function minijeux:records/reprend", "data get storage minijeux:records"]
+HELD = "Storage minijeux:records has the following contents: "
+
+
+def _held(evening: Evening, server_id: str) -> dict[tuple[str, str], tuple[str, float]]:
+    """Who holds each record, among those the app shows."""
+    return {
+        (row["game"], row["map"]): (row["name"], row["seconds"])
+        for row in evening.get(server_id)["records"]
+        if row["name"] is not None
+    }
+
+
+def test_the_app_tells_who_holds_each_record(evening: Evening) -> None:
+    server_id = evening.server(records=True)
+    races = minigames_bundle().races
+    empty = evening.get(server_id)["records"]
+    assert [(row["game"], row["map"]) for row in empty] == [(race.game, race.map) for race in races]
+    assert {(row["name"], row["seconds"]) for row in empty} == {(None, None)}
+
+    Console(server_id, evening.tracker).say(
+        HELD + '{elytres: {nom: "Ana", temps: 1853}, jump_m2: {temps: 1201, nom: "Bob"}}'
+    )
+    maps = {race.id: (race.game, race.map) for race in races}
+    held = {maps["elytres"]: ("Ana", 92.65), maps["jump_m2"]: ("Bob", 60.05)}
+    assert _held(evening, server_id) == held
+
+    evening.status = ServerStatus.STOPPED  # still there
+    assert _held(evening, server_id) == held
+    Console(server_id, evening.tracker).say(HELD + "{}")  # a new world
+    assert _held(evening, server_id) == {}
+
+
+def test_the_game_is_asked_for_its_records(evening: Evening) -> None:
+    """At each start, then when a race is over, even for a player alone, who scores nothing."""
+    server_id = evening.server(records=True)
+    evening.service.on_ready(server_id)
+    assert evening.sent == ASK
+    evening.sent.clear()
+
+    console = Console(server_id, evening.tracker)
+    console.play("Ana", game="jump")
+    assert evening.sent == []
+    console.place(0, "Ana")
+    assert evening.sent == ASK
+    evening.sent.clear()
+    console.play("Ana", "Bob")
+    console.place(0, "Ana", "Bob")
+    assert evening.sent == []  # no record at Spleef
+
+
+def test_an_older_lobby_has_no_records_to_tell(evening: Evening) -> None:
+    server_id = evening.server()
+    evening.service.on_ready(server_id)
+    assert evening.sent == []
+    assert evening.get(server_id)["records"] is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "<Bob> " + HELD + '{jump: {nom: "Bob", temps: 1}}',
+        "[Bob] " + HELD + '{jump: {nom: "Bob", temps: 1}}',
+        HELD + '{jump: {nom: "Bob; x", temps: 1}}',
+        HELD + '{jump: {nom: "Bob", temps: -1}}',
+        HELD + '{unknown: {nom: "Bob", temps: 1}}',
+        HELD + '{jump: {nom: "Bob"}}',
+    ],
+)
+def test_only_the_game_tells_a_record(evening: Evening, line: str) -> None:
+    server_id = evening.server(records=True)
+    Console(server_id, evening.tracker).say(line)
+    assert _held(evening, server_id) == {}
 
 
 def test_send_everyone_to_a_game(evening: Evening) -> None:

@@ -132,6 +132,67 @@ def test_each_map_has_its_own_times() -> None:
     assert (kept["jump"], kept["dropper"]) == ("mj_record", "mj_record_puits")  # older times
 
 
+COURSES = [race.id for race in minigames_bundle().races]
+
+
+def test_each_race_is_listed_with_its_map() -> None:
+    races = minigames_bundle().races
+    assert set(EVERY) - set(HIDING) < set(COURSES)
+    assert {"bateaux", "elytres", "elytres_m2"} < set(COURSES)
+    assert len({(race.game, race.map) for race in races}) == len(races)
+    assert {race.game for race in races} == {"jump", "dropper", "bateaux", "elytres"}
+
+
+@pytest.mark.parametrize("arena", COURSES)
+def test_a_record_keeps_the_name_of_its_holder(arena: str) -> None:
+    made = _function(f"{arena}/record").splitlines()
+    kept = f"scoreboard players operation #{arena}_record mj_n = @s mj_temps"
+    noted = f'function minijeux:records/note {{jeu:"{arena}"}}'
+    assert made.index(kept) < made.index(noted)  # the time is copied from there
+    told = [line for line in made if "bat le record du serveur" in line]
+    assert len(told) == 1
+    lobby = f"execute as @a[tag=!mj_{arena}] unless score @s mj_lieu matches 1.. run tellraw @s "
+    assert told[0].startswith(lobby)  # who just came has no place yet
+    assert "@a[tag=mj_champion,limit=1]" in told[0]  # a name read in a storage comes with quotes
+    champion = [k for k, line in enumerate(made) if line.endswith(" mj_champion")]
+    assert champion[0] < made.index(told[0]) < champion[1]
+
+    # Those made before are found on the sign in front of the gate, once
+    again = _function("records/reprend")
+    sign = f"@e[type=text_display,tag=mj_record_{arena},limit=1] text.extra[0].insertion"
+    assert f"matches 0.. unless data storage minijeux:records {arena}.nom run" in again
+    assert sign in again
+
+
+def test_a_forgotten_time_forgets_its_holder() -> None:
+    forget = _function("oublie_puits") + _function("oublie_records")
+    for arena in ("jump", "dropper"):
+        assert f"data remove storage minijeux:records {arena}\n" in forget
+
+
+def test_the_windows_tell_who_holds_each_record() -> None:
+    for game in ("jump", "dropper", "elytres"):
+        arenas = [race.id for race in minigames_bundle().races if race.game == game]
+        given = _function(f"carte/{game}/fenetre")
+        opened = _function(f"carte/{game}/fenetre_ouvre")
+        for k, arena in enumerate(arenas, 1):
+            assert f"a.p{k} set from storage minijeux:records {arena}.nom" in given
+            assert f"p{k}:$(p{k})" in opened
+            for state in range(3):
+                lore = _window(game)[f"carte_{k}_{state}"]["item"]["lore"]
+                assert any("Tenu par" in line and f"argument_p{k}%" in line for line in lore)
+
+
+def test_a_race_with_one_map_tells_its_record_too() -> None:
+    assert "run function minijeux:records/fenetre_bateaux" in _function("tick")
+    assert "a.p1 set from storage minijeux:records bateaux.nom" in _function(
+        "records/fenetre_bateaux"
+    )
+    assert _function("records/ouvre_bateaux").startswith("$zmenu open mj_bateaux @s false r1:$(r1)")
+    lore = _window("bateaux")["infos"]["item"]["lore"]
+    assert any("Tenu par" in line and "argument_p1%" in line for line in lore)
+
+
 def _written(ticks: int) -> str:
     """The commands that write a time for a window, run here."""
     score = {"#u": ticks, "#20": 20, "#60": 60, "#5": 5, "#1200": 1200}

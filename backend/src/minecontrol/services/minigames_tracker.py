@@ -10,6 +10,9 @@ MineControl's data pack and the arenas' settings print three kinds of lines:
   (1: won, 100: still in when the time was up, 0: nothing to count). In a race
   it is the place at the finish, 101 for whoever did not get there.
 
+The answer to « data get storage minijeux:records » tells who holds the record of
+each race (ADR 0095): ``{jump: {nom: "Bob", temps: 1853}}``, in twentieths of a second.
+
 A chat message never starts with those words: a player's name comes first,
 between brackets, and the whole line must match.
 """
@@ -27,6 +30,17 @@ _LINE = re.compile(
     r"|(?P<name>[A-Za-z0-9_]{3,16}) has (?P<value>[0-9]{1,3}) \[mj_(?P<kind>rang|lieu)\])$",
     re.ASCII,
 )
+_HOLDER = (
+    r"""(?:nom: "[A-Za-z0-9_]{1,16}", temps: \d{1,9}|temps: \d{1,9}, nom: "[A-Za-z0-9_]{1,16}")"""
+)
+_RECORD = r"[a-z0-9_]{1,32}: \{" + _HOLDER + r"\}"
+_RECORDS = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): "
+    r"Storage minijeux:records has the following contents: "
+    rf"\{{(?P<all>(?:{_RECORD}(?:, {_RECORD})*)?)\}}$",
+    re.ASCII,
+)
+_ONE_RECORD = re.compile(r"(\w+): \{([^}]*)\}", re.ASCII)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _BALCONY = 100  # added to the game's number
 STILL_IN = 100  # rank of whoever was still in when the time was up
@@ -59,6 +73,24 @@ class GameState:
     phase: GamePhase
     players: list[str]
     watching: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class RaceRecord:
+    name: str
+    ticks: int
+
+
+def read_records(line: str) -> dict[str, RaceRecord] | None:
+    """Those of each arena; None: the line is about something else."""
+    match = _RECORDS.fullmatch(line)
+    if match is None:
+        return None
+    found = {}
+    for arena, values in _ONE_RECORD.findall(match["all"]):
+        held = dict(value.split(": ") for value in values.split(", "))
+        found[arena] = RaceRecord(held["nom"].strip('"'), int(held["temps"]))
+    return found
 
 
 def score(ranks: dict[str, int]) -> list[RoundResult]:
@@ -102,6 +134,10 @@ def _ignore(_server_id: str, _game: str, _results: list[RoundResult]) -> None:
     """Until the service listens."""
 
 
+def _nobody(_server_id: str, _value: object) -> None:
+    """Until the service listens."""
+
+
 class MinigamesTracker:
     """A console listener; ``on_round`` is called once per finished round."""
 
@@ -117,6 +153,8 @@ class MinigamesTracker:
         self.rooms = tuple(self.game_of)  # in the order of their numbers
         self.clock = clock
         self.on_round: Callable[[str, str, list[RoundResult]], None] = _ignore
+        self.on_empty: Callable[[str, str], None] = _nobody  # the last player left a game
+        self.on_records: Callable[[str, dict[str, RaceRecord]], None] = _nobody
         self._lock = threading.Lock()
         self._runs: dict[str, _Run] = {}
 
@@ -125,11 +163,17 @@ class MinigamesTracker:
             self._runs[server_id] = self._new_run()
 
     def line(self, server_id: str, text: str) -> None:
+        if "minijeux:records" in text:
+            records = read_records(_ANSI.sub("", text))
+            if records is not None:
+                self.on_records(server_id, records)
+            return
         if "minijeux:phase/" not in text and "[mj_" not in text:
             return
         match = _LINE.fullmatch(_ANSI.sub("", text))
         if match is None:
             return
+        left: list[_Finished] = []
         with self._lock:
             run = self._runs.setdefault(server_id, self._new_run())
             if match["game"] is not None:
@@ -138,8 +182,10 @@ class MinigamesTracker:
                 finished = []
                 self._rank(run, match["name"], int(match["value"]))
             else:
-                finished = self._place(run, match["name"], int(match["value"]))
+                finished = left = self._place(run, match["name"], int(match["value"]))
         self._tell(server_id, finished)
+        for game, _ in left:
+            self.on_empty(server_id, game)
 
     def end(self, server_id: str) -> None:
         with self._lock:

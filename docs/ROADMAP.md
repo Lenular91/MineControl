@@ -543,4 +543,9 @@
   - [x] Vents qui portent jusqu'à l'anneau suivant, spectateurs libres après la course
   - [x] Toile cinq fois plus grande, boussole alignée, Mer du dragon habitée
   - [ ] Valider les vents et la toile avec de vrais joueurs
+- [ ] **Phase 86 - Auteur des records et classement général** (branche `feat/records-et-classement-general`) ([ADR 0095](adr/0095-records-et-classement-general.md))
+  - [x] Le nom de qui tient chaque record dans le jeu et dans MineControl, anciens records compris
+  - [x] Classement général à côté de celui de la soirée, jamais remis à zéro
+  - [x] Plus de main gauche en PvP : avec l'épée, ses blocs ne se posaient plus
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

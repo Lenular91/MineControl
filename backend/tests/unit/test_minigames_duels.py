@@ -1412,3 +1412,28 @@ def test_a_character_looks_at_who_comes_near_and_turns_back() -> None:
     assert "pnj/repos" in look
     assert "rotate @s" in _function("pnj/suit")
     assert "mj_yaw" in _function("pnj/repos")
+
+
+def test_a_duel_has_no_second_hand() -> None:
+    """A right click blocks with a sword, so blocks held in the other hand could not be placed.
+    There was no such hand before 1.9: whatever comes in it goes back to the inventory."""
+    (rule,) = [line for line in _function("duel/tick").splitlines() if "offhand" in line]
+    assert "@a[tag=mj_pv,tag=!mj_gg_cible]" in rule  # the rockets of Gun Game are held there
+    assert rule.endswith("if items entity @s weapon.offhand * run function minijeux:duel/gauche")
+    *_, taken = _function("duel/gauche_vers").splitlines()
+    assert taken == "item replace entity @s weapon.offhand with air"
+    back = _function("duel/gauche").splitlines()
+    assert all(re.match(r"execute unless items entity @s \S+ \* run return run ", x) for x in back)
+    assert "weapon.mainhand" in back[0]  # just swapped: at once in the hand again
+    slots = [
+        int(k)
+        for line in back
+        for k in re.findall(r"unless items entity @s container\.(\d+)", line)
+    ]
+    assert sorted(slots) == list(range(36))
+    for hall in HALLS:
+        kit = _data_pack().get(f"function/{hall}/dote.mcfunction", "")
+        assert "weapon.offhand" not in kit, hall
+    assert "inventory.0 with minecraft:sandstone" in _function("hikabrain/dote").replace(
+        "with sandstone", "with minecraft:sandstone"
+    )

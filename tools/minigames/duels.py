@@ -435,10 +435,27 @@ def shared(kit, maps):
             for k in ("quand", "neuf")
         ),
         "scoreboard players remove @a[scores={mj_pare=1..}] mj_pare 1",
+        # No second hand before 1.9: with a sword up, what it held could not be used. Gun Game has rockets in it.
+        f"execute as @a[tag=mj_pv,tag=!mj_gg_cible] if items entity @s weapon.offhand * run function {NS}:duel/gauche",
         f"execute as @a[tag=mj_pv,tag=!mj_pv_critique,predicate={NS}:plonge] run function {NS}:duel/critique",
         f"execute as @a[tag=mj_pv_critique,predicate=!{NS}:plonge] run function {NS}:duel/critique_fin",
         f"execute as @e[type=tnt,tag=mj_mine] at @s run function {NS}:duel/mine",
         f"execute as @e[type=marker,tag=mj_boule] at @s unless function {NS}:duel/porte run function {NS}:duel/boule",
+    )
+    F(
+        "gauche",  # back where it came from, or to the first free slot; no room at all: it stays
+        f"execute unless items entity @s weapon.mainhand * run return run function {NS}:duel/gauche_vers"
+        ' {ou:"weapon.mainhand"}',
+        *[
+            f"execute unless items entity @s container.{k} * run return run function {NS}:duel/gauche_vers"
+            f' {{ou:"container.{k}"}}'
+            for k in (*range(9, 36), *range(9))
+        ],
+    )
+    F(
+        "gauche_vers",
+        "$item replace entity @s $(ou) from entity @s weapon.offhand",
+        "item replace entity @s weapon.offhand with air",
     )
     F(
         "critique",

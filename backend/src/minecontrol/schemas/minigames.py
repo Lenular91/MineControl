@@ -76,12 +76,26 @@ class RoundResponse(_FromService):
     results: list[RoundResultResponse]
 
 
+class RaceRecordResponse(BaseModel):
+    game: str
+    map: str = Field(examples=["Ascension"])
+    name: str | None = Field(description="Who holds it; null: nobody yet")
+    seconds: float | None = Field(examples=[92.65])
+
+
 class EveningResponse(BaseModel):
     games: list[EveningGameResponse]
     online: list[str] | None = Field(description="null: not known for now")
-    standings: list[StandingResponse]
+    standings: list[StandingResponse] = Field(description="Those of the evening")
     rounds: list[RoundResponse] = Field(description="The last ones, newest first")
     round_count: int
+    all_time_standings: list[StandingResponse] = Field(
+        description="Since the first round: a new evening never resets them"
+    )
+    all_time_round_count: int
+    records: list[RaceRecordResponse] | None = Field(
+        description="The best time of each race; null: the server's files must be updated first"
+    )
     started_at: datetime | None = Field(description="null: since the first round")
     update_available: bool
     founder: str | None = Field(description="The player shown as « Fondateur » in game")
@@ -109,6 +123,21 @@ class EveningResponse(BaseModel):
             standings=[StandingResponse.model_validate(row) for row in view.standings],
             rounds=[RoundResponse.model_validate(row) for row in view.rounds],
             round_count=view.round_count,
+            all_time_standings=[
+                StandingResponse.model_validate(row) for row in view.all_time_standings
+            ],
+            all_time_round_count=view.all_time_round_count,
+            records=None
+            if view.records is None
+            else [
+                RaceRecordResponse(
+                    game=race.game,
+                    map=race.map,
+                    name=held.name if held else None,
+                    seconds=held.ticks / 20 if held else None,
+                )
+                for race, held in view.records
+            ],
             started_at=view.started_at,
             update_available=view.update_available,
             founder=view.founder,
