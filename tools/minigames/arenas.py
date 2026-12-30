@@ -639,11 +639,12 @@ GAMES = [
         name="Course de bateaux",
         color="aqua",
         hexa="#8fe0ff",
-        game="course",  # the race of the Jump, in a boat (bateaux.py), around a garden (circuit.py)
+        game="course",  # the race of the Jump, in a boat (bateaux.py), on six tracks (pistes.py)
         least=1,
         minutes=10,
         x=-3900,
         half=100,
+        asleep=True,
         layers=[],
         icon="cherry_boat",
         glass="light_blue_stained_glass",
@@ -652,9 +653,9 @@ GAMES = [
         shovel=False,
         rock=[("stone", 0.6), ("tuff", 0.4)],
         rules=[
-            "Trois tours du jardin sur la glace : le premier à passer la ligne gagne !",
-            "Tombé dans le lac ou coincé contre un mur ? Descends avec la touche S'accroupir :"
-            " tu repars à la dernière porte.",
+            "Trois tours sur la glace : le premier à passer la ligne gagne !",
+            "Tombé de la piste ? Tu repars à la dernière porte."
+            " Coincé contre un mur ? Descends avec la touche S'accroupir.",
             "La bande bleu foncé va plus vite. Lâche l'accélérateur avant le virage.",
             "Quand 30 % des joueurs ont fini, il reste une minute aux autres.",
         ],
@@ -667,6 +668,43 @@ GAMES = [
             top=" arrivés",
         ),
         best="mj_record_bateaux",
+        about="Un jardin japonais sous la lune : un lac, un pont sans bordure et un tunnel de torii.",
+        maps=[
+            dict(
+                map="Mont Fuji",
+                about="Une journée de neige : un lac gelé, une grotte sous la montagne et un château de glace.",
+                best="mj_record_bateaux_2",
+                at=-9600,
+            ),
+            dict(
+                map="Nuit des lanternes",
+                about="Une ville en fête : cent échoppes, des guirlandes, des tambours et un feu d'artifice.",
+                best="mj_record_bateaux_3",
+                at=-10100,
+                glass="orange_stained_glass",
+            ),
+            dict(
+                map="Cratère de l'oni",
+                about="Un volcan, de la lave au bord de la glace, et un démon qui avale la piste.",
+                best="mj_record_bateaux_4",
+                at=-10600,
+                glass="red_stained_glass",
+            ),
+            dict(
+                map="Palais sous la mer",
+                about="Des coraux, des méduses, un abîme et le squelette d'une baleine, jusqu'au palais du roi dragon.",
+                best="mj_record_bateaux_5",
+                at=-11100,
+            ),
+            dict(
+                map="Voie lactée",
+                about="Une route arc-en-ciel entre les étoiles. En ligne droite, pas de bordure : rien que le vide.",
+                best="mj_record_bateaux_6",
+                at=-11600,
+                glass="purple_stained_glass",
+                half=104,
+            ),
+        ],
     ),
     dict(
         id="elytres",
@@ -680,6 +718,7 @@ GAMES = [
         minutes=10,
         x=-5000,
         half=236,
+        asleep=True,  # drawn, then loaded only where somebody is
         layers=[],
         icon="elytra",
         glass="light_blue_stained_glass",

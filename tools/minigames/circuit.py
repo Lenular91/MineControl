@@ -1,8 +1,7 @@
 """The boat race: a loop of ice around a garden under the moon, drawn around (0, 0).
 
 The line of the track is a closed curve through ``LINE``; everything is placed from it, by the number
-of blocks from the start of the curve. The ice is flat from end to end, since a boat cannot climb.
-``check`` stops the build when something stands in the way, or when a boat could leave the ice.
+of blocks from the start of the curve (pistes.py).
 """
 
 import math
@@ -15,29 +14,21 @@ from decor import (
     lamp,
     petals,
     pine,
-    post,
     rocks,
     scatter,
     tree,
-    waiting_room,
 )
 from pagoda import G as PAGODA_G
 from pagoda import RED, Draw, pagoda_shell
-from village import holds
+from pistes import HALF, ROOM, Track, Y, soil, within
 
-Y = 84  # the ice; a boat floats one block above
 WATER = Y - 2
-HALF = 5.5  # from the line to the edge of the ice
-LAPS = 3
-START = 18  # x of the line, on the southern straight
-SOUTH = 74  # its z
 LINE = [
     (50, 74), (28, 74), (0, 74), (-28, 74), (-56, 70), (-75, 54), (-75, 32), (-56, 20), (-36, 30),
     (-18, 48), (4, 46), (14, 28), (2, 12), (-20, 6), (-46, 2), (-70, -10), (-80, -32), (-66, -50),
     (-44, -48), (-26, -32), (-8, -24), (6, -36), (6, -56), (20, -74), (44, -78), (68, -72), (80, -54),
     (70, -36), (48, -30), (36, -14), (46, 2), (68, 8), (82, 26), (82, 50), (72, 68),
 ]  # fmt: skip
-STEPS = 11  # gates of a lap, the line included
 BRIDGE = (556, 594)  # blocks from the start of the curve: no curb, and the lake on both sides
 TORIIS = (316, 358)
 HALL = (-67, -45)  # x: the track goes through a temple
@@ -46,77 +37,13 @@ BOOSTS = ((44, 88), (322, 352), (738, 768))  # a strip of blue ice, twice as fas
 BAMBOO = (192, 244)
 MAPLES = (612, 712)
 ISLET = (50, 38)  # the pagoda, in its pond
-ROOM = (2, Y + 8, 90)
 SAND = (-46, -23, 13, 9)  # the dry garden: x, z, half sizes
-LEAVE = ("light[", "pink_petals")
 
 
-def curve():
-    """One point for each block of the way: a closed Catmull-Rom spline."""
-    n, fine = len(LINE), []
-    for i in range(n):
-        a, b, c, d = (LINE[(i + k) % n] for k in (-1, 0, 1, 2))
-        for s in range(200):
-            t = s / 200
-            fine.append(
-                tuple(
-                    0.5
-                    * (
-                        2 * b[k]
-                        + (c[k] - a[k]) * t
-                        + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t
-                        + (3 * b[k] - 3 * c[k] + d[k] - a[k]) * t**3
-                    )
-                    for k in (0, 1)
-                )
-            )
-    out, left = [fine[0]], 1.0
-    for p, q in zip(fine, [*fine[1:], fine[0]]):
-        long = math.dist(p, q)
-        while long >= left:
-            p = tuple(p[k] + (q[k] - p[k]) * left / long for k in (0, 1))
-            out.append(p)
-            long, left = long - left, 1.0
-        left -= long
-    return out
-
-
-WAY = curve()
-LONG = len(WAY)
-
-
-def heading(i):
-    a, b = WAY[(i - 3) % LONG], WAY[(i + 3) % LONG]
-    return (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
-
-
-def nearest():
-    """For each cell of the map: how far the line is, and the number of its nearest point."""
-    out = {}
-    for i, (x, z) in enumerate(WAY):
-        for a in range(math.floor(x) - 24, math.floor(x) + 25):
-            for b in range(math.floor(z) - 24, math.floor(z) + 25):
-                d = math.hypot(a - x, b - z)
-                if d < out.get((a, b), (99, 0))[0]:
-                    out[a, b] = (d, i)
-    return out
-
-
-NEAR = nearest()
-within = lambda i, span: span[0] <= i <= span[1]
-ICE = {c for c, (d, _) in NEAR.items() if d <= HALF}
+TRACK = Track(LINE, bare=(BRIDGE,), boosts=BOOSTS)
+WAY, LONG, NEAR, ICE = TRACK.way, TRACK.long, TRACK.near, TRACK.ice
+heading, along = TRACK.heading, TRACK.along
 bridge = lambda c: c in NEAR and within(NEAR[c][1], BRIDGE)
-
-
-def gates():
-    """(x, z, along) of each gate, where the track is nearly straight on; the first is the line."""
-    first = min(range(LONG), key=lambda i: math.dist(WAY[i], (START, SOUTH)))
-    out = [first]
-    for k in range(1, STEPS):
-        around = [(first + round(k * LONG / STEPS) + e) % LONG for e in range(-22, 23)]
-        plain = [i for i in around if not within(i, (BRIDGE[0] - 6, BRIDGE[1] + 6))]
-        out.append(min(plain, key=lambda i: min(map(abs, heading(i))) + 0.004 * abs(plain.index(i) - 22)))
-    return out
 
 
 def lake(x, z):
@@ -157,42 +84,13 @@ def land():
     return out, wet
 
 
-def far_edge(cells):
-    """How many blocks each cell is from the void, up to 12."""
-    out, rim = (
-        {},
-        {
-            c
-            for c in cells
-            if any((c[0] + a, c[1] + b) not in cells for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        },
-    )
-    k = 0
-    while rim and k < 12:
-        out.update(dict.fromkeys(rim, k))
-        rim = {
-            (x + a, z + b)
-            for x, z in rim
-            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
-            if (x + a, z + b) in cells and (x + a, z + b) not in out
-        }
-        k += 1
-    return {c: out.get(c, 12) for c in cells}
-
-
 def ground(B, cells, wet):
-    deep = far_edge(cells)
-    for (x, z), e in deep.items():
-        # nobody sees its underside: flat, it is a few large boxes
-        low = Y - 5 - (int(e * 0.55 + 3 * noise(x + 50, z + 50, 7, 403)) if e < 6 else 6)
-        for y in range(low, Y + 1):
-            B[x, y, z] = (
-                ("moss_block" if noise(x + 20, z + 20, 6, 404) > 0.48 else "grass_block")
-                if y == Y
-                else "dirt"
-                if y > Y - 3
-                else pick(hsh(x + y * 3, z - y, 405), ("stone", 0.5), ("tuff", 0.3), ("andesite", 0.2))
-            )
+    soil(
+        B,
+        cells,
+        lambda x, z: "moss_block" if noise(x + 20, z + 20, 6, 404) > 0.48 else "grass_block",
+        (("stone", 0.5), ("tuff", 0.3), ("andesite", 0.2)),
+    )
     for x, z in wet:
         for y in range(WATER - 1, Y + 1):
             B.pop((x, y, z), None)
@@ -212,51 +110,26 @@ def ground(B, cells, wet):
                 )
 
 
+def curb(x, z, i):
+    if TRACK.turns(i):
+        return "polished_andesite", "red_concrete" if i // 3 % 2 else "white_concrete"
+    lit = {0: "ochre_froglight", 1: "polished_blackstone", 13: "polished_blackstone"}
+    return "polished_andesite", lit.get(i % 14, "stripped_mangrove_wood")
+
+
 def track(B):
     """The ice, its curbs, and what carries it over the lake."""
+    TRACK.pave(B, lambda x, z, i, kind: "blue_ice" if kind == "fast" else "packed_ice", curb)
     for x, z in ICE:
         d, i = NEAR[x, z]
-        fast = any(within(i, s) for s in BOOSTS) and d <= 2.6
-        # arrows: dark ice that points where to go
-        arrow = fast and (i + round(d)) % 6 < 3
-        B[x, Y, z] = "blue_ice" if fast and not arrow else "packed_ice"
         if within(i, BRIDGE):
             B[x, Y - 1, z] = "dark_oak_planks" if (x + z) % 3 else BEAM_
             if d > HALF - 1 and i % 7 == 0:
                 for y in range(WATER - 1, Y - 1):
                     B[x, y, z] = "stripped_mangrove_log"
-    for (x, z), (d, i) in NEAR.items():
-        if (x, z) in ICE or d > HALF + 1.5 or within(i, BRIDGE):
-            continue
-        h = heading(i)
-        g = heading((i + 12) % LONG)
-        turns = abs(h[0] * g[1] - h[1] * g[0]) > 0.35
-        B[x, Y, z] = "polished_andesite"
-        B[x, Y + 1, z] = (
-            ("red_concrete" if i // 3 % 2 else "white_concrete")
-            if turns
-            else "ochre_froglight"
-            if i % 14 == 0
-            else "polished_blackstone"
-            if i % 14 in (13, 1)
-            else "stripped_mangrove_wood"
-        )
 
 
 BEAM_ = "stripped_dark_oak_wood"
-
-
-def line(B, i):
-    """The start: a chequered line of ice, and the largest torii of the garden."""
-    x = START
-    for z in range(SOUTH - 6, SOUTH + 7):
-        if (x, z) in ICE:
-            for a in (0, 1):
-                B[x - a, Y, z] = "blue_ice" if (z + a) % 2 else "packed_ice"
-    gate(B, x, Y + 1, SOUTH, 8, 12, 1)
-    for s in (-1, 1):
-        for k in range(4):
-            post(B, x + 6 + 5 * k, SOUTH + 8 * s, Y)
 
 
 def temple(B):
@@ -367,14 +240,6 @@ def islet(B):
                 B[x0 + a, Y + 2, z] = "lantern"
 
 
-def along(span, step, off, side):
-    """Places beside the track."""
-    for i in range(span[0], span[1] + 1, step):
-        i %= LONG
-        (x, z), (a, b) = WAY[i], heading(i)
-        yield i, round(x - b * off * side), round(z + a * off * side)
-
-
 def planted(B, cells, wet, over):
     taken = []
 
@@ -453,39 +318,6 @@ def planted(B, cells, wet, over):
             B[x, WATER + 1, z] = "lily_pad"
 
 
-def check(B, spots):
-    for x, z in ICE:
-        assert B[x, Y, z] in ("packed_ice", "blue_ice"), (x, z, B[x, Y, z])
-        for k in range(1, 5):
-            b = B.get((x, Y + k, z), "light[")
-            assert b.startswith(LEAVE), ("in the way", x, Y + k, z, b)
-        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            c = (x + a, z + b)
-            if c not in ICE and (c[0], Y + 1, c[1]) not in B:
-                assert (c[0], Y, c[1]) not in B and B[c[0], WATER, c[1]] == "water", ("a hole in the curb", c)
-    for i in spots:
-        (x, z), (a, b) = WAY[i], heading(i)
-        assert min(abs(a), abs(b)) < 0.4, ("a gate askew", i, a, b)
-    for k, i in enumerate(spots):  # a box only touches its own part of the track
-        x1, z1, x2, z2 = box(i)
-        for c in ICE:
-            if x1 <= c[0] <= x2 and z1 <= c[1] <= z2:
-                assert min((NEAR[c][1] - i) % LONG, (i - NEAR[c][1]) % LONG) < 16, (
-                    "two parts in a gate",
-                    k,
-                    c,
-                )
-    holds({c: b for c, b in B.items() if not b.startswith("bamboo[") and "trapdoor" not in b})
-
-
-def box(i):
-    """The cells to cross at a gate: the whole width of the ice, and seven blocks along."""
-    (x, z), (a, b) = WAY[i], heading(i)
-    x, z = math.floor(x), math.floor(z)
-    p, q = (3, 8) if abs(a) > abs(b) else (8, 3)
-    return x - p, z - q, x + p, z + q
-
-
 def circuit(g):
     """The blocks; fills ``g`` with what the rules need (bateaux.py)."""
     B = {}
@@ -497,8 +329,8 @@ def circuit(g):
     hill(B)
     temple(B)
     toriis(B)
-    spots = gates()
-    line(B, spots[0])
+    spots = TRACK.gates()
+    TRACK.line(B)
     for i in spots[1:]:
         (x, z), (a, b) = WAY[i], heading(i)
         x, z = round(x), round(z)
@@ -510,42 +342,9 @@ def circuit(g):
         )
         if not roofed:
             gate(B, x, Y + 1, z, 8, 9, 1 if abs(a) > abs(b) else 0)
-    over = {(x, Y + k, z) for x, z in ICE for k in range(1, 8)}
-    over |= {  # and the room above the first straight, with what it looks at
-        (ROOM[0] + a, ROOM[1] + k, ROOM[2] + c)
-        for a in range(-12, 13)
-        for c in range(-12, 10)
-        for k in range(-1, 12)
-    }
-    planted(B, cells, wet, over)
-    seats = waiting_room(B, *ROOM, g["glass"])
-    for a in (-8, 8):
-        for c in (-4, 4):
-            for y in range(Y + 1, ROOM[1]):
-                B[ROOM[0] + a, y, ROOM[2] + c] = B.get((ROOM[0] + a, y, ROOM[2] + c), RED)
-    for x, z in ICE:
-        for k in range(1, 5):
-            if B.get((x, Y + k, z), "").startswith("pink_petals"):
-                del B[x, Y + k, z]
-    check(B, spots)
-    cx = g["x"]
-    g["laps"] = LAPS
-    g["wait"] = (cx + seats[3][0], seats[3][1], seats[3][2])
-    g["look"] = (180, 20)
-    lanes = (-4, -1, 1, 4)
-    g["starts"] = [(cx + START + 6 + 4 * r, Y + 1, SOUTH + a) for r in range(5) for a in lanes]
-    wall = lambda x: (cx + x, Y + 1, SOUTH - 5, cx + x, Y + 3, SOUTH + 5)
-    g["shutter"], g["behind"] = wall(START + 3), wall(START + 26)
-    g["sign"] = (cx + START - 1.5, Y + 4.4, SOUTH - 8.5)
-    g["checks"] = []
-    for i in spots:
-        (x, z), (a, b) = WAY[i], heading(i)
-        yaw = round(math.degrees(math.atan2(-a, b)))
-        g["checks"].append((cx + math.floor(x), Y + 1, math.floor(z), yaw, Y - 1))
-    g["boxes"] = [(cx + x1, z1, cx + x2, z2) for x1, z1, x2, z2 in map(box, spots)]
-    print("circuit:", len(B), "blocks,", LONG, "a lap, gates at", [tuple(map(round, WAY[i])) for i in spots])
-    return {(x + cx, y, z): b for (x, y, z), b in B.items()}
+    planted(B, cells, wet, TRACK.over())
+    return TRACK.finish(B, g, spots)
 
 
 if __name__ == "__main__":
-    circuit(dict(x=0, glass="cyan_stained_glass"))
+    circuit(dict(x=0, map="Jardin de glace", glass="cyan_stained_glass"))

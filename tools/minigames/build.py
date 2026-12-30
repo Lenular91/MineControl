@@ -68,6 +68,7 @@ import fenetres
 import efface
 import fantome
 import fondateur
+import glace
 import groupes
 import hikabrain
 import metal
@@ -159,7 +160,7 @@ GUN = [g for g in GAMES if g["game"] == "gun"]  # everybody for themselves, with
 FIGHTS = DUELS + GUN
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
 HALLS = lambda g: [o for o in ALL if BASE_OF(o) == g["id"]]
-VAST = [g for g in ALL if g["half"] > 200]  # too large to stay loaded for nobody
+VAST = [g for g in ALL if g.get("asleep")]  # too large, or too many, to stay loaded for nobody
 MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
 DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
@@ -180,10 +181,10 @@ SLOTS = 20
 GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 29  # raise it when the drawn map changes
+MAP = 30  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 44  # raise it with every change: MineControl then offers to update older servers
+REVISION = 45  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -807,6 +808,9 @@ HELD = atelier.spread(
 emit("hub", drawing("hub", HELD[0]), "minecraft:overworld")
 forget("hub")
 SIZE = lambda g: 120 if g in VAST else 4000
+START_OF = lambda g: (
+    (g["x"] - 20, 56, g["x"] + 60, 104) if g in BOATS else (g["x"] - 56, -104, g["x"] + 40, -32)
+)
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
 for g in DUELS:
@@ -1224,9 +1228,9 @@ W(
     fn / "fini.mcfunction",
     f"execute unless score #carte mj_n matches {COURSE}.. run function {NS}:oublie_records\n"
     f"execute unless score #carte mj_n matches {WELLS_MAP}.. run function {NS}:oublie_puits\n"
-    + "".join(  # only the terrace of the start stays loaded, with the board of the record
-        f"execute in {DIM} run forceload add {g['x'] - 56} -104 {g['x'] + 40} -32\n"
-        f"scoreboard players set #{g['id']}_dessin mj_n 1\n"
+    + "".join(  # only the place of the start stays loaded, with the board of the record
+        "execute in {} run forceload add {} {} {} {}\n".format(DIM, *START_OF(g))
+        + f"scoreboard players set #{g['id']}_dessin mj_n 1\n"
         for g in VAST
     )
     + f"scoreboard players set #carte mj_n {MAP}\nfunction {NS}:deco\nfunction {NS}:charge\n"
@@ -1249,8 +1253,6 @@ for g in GAMES:
         if g in DUELS
         else f"at @s run function {NS}:carte/{g['id']}/fenetre"
         if g in MAPPED
-        else f"run function {NS}:records/fenetre_{g['id']}"
-        if g in RACES
         else f'run function {NS}:menu {{menu:"mj_{g["id"]}"}}'
     )
     tick += [
@@ -1443,7 +1445,7 @@ def race(g):
     if "behind" in g:  # closed behind as well: nobody goes round the other way during the countdown
         walls.append("execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["behind"]))
     closed = [w % "pink_stained_glass" for w in walls]
-    left = [bateaux.cleared(DIM)] if g in BOATS else []
+    left = [bateaux.cleared(g, DIM)] if g in BOATS else []
     F("pret", *zero, *closed, *left, f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
@@ -1738,6 +1740,7 @@ def race_clock(i):
 
 
 voltige.shared(SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))))
+bateaux.shared(lambda name, *lines: W(fn / f"bateau/{name}.mcfunction", "\n".join(lines) + "\n"), DIM)
 for g in RACES:
     tick += ["# Race", *race(g)]
 charge += [
@@ -2210,17 +2213,7 @@ def follow(g):
 
 
 charge += records.write(lobby, [g["id"] for g in RACES])
-for g in RACES:
-    if g not in MAPPED:  # no map to choose: its own window tells the record
-        W(
-            fn / f"records/fenetre_{g['id']}.mcfunction",
-            "\n".join(records.told(NS, f"{NS}:cartes", 1, g["id"], g.get("best", "mj_record")))
-            + f"\nfunction {NS}:records/ouvre_{g['id']} with storage {NS}:cartes a\n",
-        )
-        W(
-            fn / f"records/ouvre_{g['id']}.mcfunction",
-            f"$zmenu open mj_{g['id']} @s false " + " ".join(f"{a}1:$({a}1)" for a in records.TOLD) + "\n",
-        )
+assert all(BASE_OF(g) in {o["id"] for o in MAPPED} for g in RACES)  # the choice of a map tells the records
 lines = groupes.write(lobby, [(NUMBER[g["id"]], g["id"], *follow(g)) for g in ALL])
 W(
     pack / f"data/{NS}/loot_table/tete.json",  # the head of a player holds their name
@@ -3151,7 +3144,7 @@ for g in GAMES:
                     "slots": fenetres.spread((0, 3), 3, 2),
                     "item": fenetres.unseen(
                         f"<{g['hexa']}><b>{SC(g['name'])}</b>",
-                        [*told(g), "", *facts(g), *(["", *records.lines(1)[:-1]] if g in RACES else [])],
+                        [*told(g), "", *facts(g)],
                     ),
                 },
                 "jouer": press(
@@ -3482,6 +3475,7 @@ h = hud.build(
     | monstres.files(fenetres.light)
     | sons.files()
     | visages.files()
+    | glace.files()
     | voltige.files(fenetres.light),
 )
 PACKS.mkdir(exist_ok=True)

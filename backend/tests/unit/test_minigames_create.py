@@ -458,7 +458,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 51)
+            str(number) for number in range(1, 56)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -468,7 +468,8 @@ def test_a_spectator_stays_around_their_game() -> None:
         "108",  # or the wells
         *(str(number) for number in range(145, 150)),  # those of the other maps too
         "117",  # or the boats
-        *("118", "150"),  # or who flies, on both maps
+        *(str(number) for number in range(150, 155)),
+        *("118", "155"),  # or who flies, on both maps
         *("123", "124"),  # or who watches the painters
         "125",  # or the palace
         *(
@@ -1271,6 +1272,34 @@ def test_the_lobby_has_a_place_for_the_rankings_it_is_told() -> None:
             rf"^execute unless data \S+ \S+ {board}\[(\d+)\] run \S+ \S+/blanc$", lines, re.M
         )
         assert shown == blank == [str(n) for n in range(minigames_evening.SHOWN_IN_LOBBY)]
+
+
+def test_both_rankings_stand_together_on_the_great_square() -> None:
+    """The one of all the rounds was only on a floor of the pagoda, where nobody climbs."""
+    pack = _data_pack()
+    signs: dict[str, list[tuple[float, ...]]] = {}
+    for name in ("soiree", "general"):
+        for column in ("noms", "points", "vide"):
+            mark = f"mj_cl_{name}_{column}"
+            put = re.findall(
+                rf"summon text_display (\S+) (\S+) (\S+) \S*{mark}\b",
+                pack["function/deco.mcfunction"],
+            )
+            signs[mark] = [tuple(map(float, spot)) for spot in put]
+            # every place of a ranking is written, not only the first one found
+            written = pack[f"function/classement/{name}.mcfunction"]
+            who = f"@e[type=text_display,tag={mark}]"
+            assert f"as {who} run data modify entity @s text set " in written
+    (evening,) = signs["mj_cl_soiree_noms"]
+    square, pagoda = signs["mj_cl_general_noms"]
+    assert (square[0], square[2]) == (evening[0], evening[2])
+    assert square[1] - evening[1] == 5  # over its title and its ten lines
+    assert max(abs(square[0]), abs(square[2])) < 28  # on the lawn, inside the street
+    assert pagoda[1] > square[1] + 5
+    # a place that is not loaded yet has no sign to write on
+    waits = pack["function/classement/affiche.mcfunction"]
+    for x, y, z in (evening, square, pagoda):
+        assert f"unless loaded {int(x // 1)} {int(y)} {int(z // 1)} run" in waits
 
 
 def test_a_ranking_is_never_given_a_line_of_its_own() -> None:

@@ -57,6 +57,7 @@ MAPS = {
     "jump": 3,
     "hide_seek": 3,
     "dropper": 6,
+    "bateaux": 6,
     "elytres": 2,
 }  # games on several maps, each an arena too
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back

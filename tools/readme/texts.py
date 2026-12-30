@@ -166,8 +166,8 @@ GAMES = {
         "fr": ("Jump", ["Une course de sauts jusqu'à la pagode,", "seul ou à plusieurs."]),
     },
     "bateaux": {
-        "en": ("Boat race", ["Three laps on ice", "through a Japanese garden."]),
-        "fr": ("Course de bateaux", ["Trois tours sur la glace,", "dans un jardin japonais."]),
+        "en": ("Boat race", ["Three laps on ice,", "on six tracks, up to the stars."]),
+        "fr": ("Course de bateaux", ["Trois tours sur la glace,", "sur six pistes, jusqu'aux étoiles."]),
     },
     "dropper": {
         "en": ("Dropper", ["Fall down six wells, dodge everything", "and land in the water."]),

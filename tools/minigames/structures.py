@@ -11,7 +11,8 @@ import struct
 from pathlib import Path
 
 DATA_VERSION = 4790  # that of GAME_VERSION; a later game converts the files when it reads them
-BIG = 160  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
+BIG = 300  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
+LAKE = 160  # the same for water and lava
 PIECE = 60_000  # blocks in one file: the game holds about 400 bytes for each of them while it reads it
 
 
@@ -54,8 +55,9 @@ def split(lines):
         if more or "{" in block:  # placed as it is, once all the rest is there
             after.append(line)
             continue
-        if size >= BIG:
-            (wet if block in ("water", "lava") else before).append(line)
+        flows = block in ("water", "lava")
+        if size >= (LAKE if flows else BIG):
+            (wet if flows else before).append(line)
             continue
         for x in range(x1, x2 + 1):
             for y in range(y1, y2 + 1):
