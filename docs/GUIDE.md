@@ -672,13 +672,14 @@ Pour refaire la même carte, cliquez sur **[Rejouer]** dans le chat à la fin de
 tapez `/rejouer`. Si tout le monde le demande, la nouvelle partie se prépare aussitôt. Sinon,
 vous y retournez dès que les autres sont sortis. La commande marche aussi depuis le hub.
 
-Quatre jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
+Cinq jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
 
 | Jeu | Cartes |
 |---|---|
 | Dropper | Puits, Abysses, Festin, Forge, Cosmos, Manoir |
 | Jump | Ascension, Falaise, Squelette |
-| Course en élytres | Vallée, Mer du dragon |
+| Course de bateaux | Jardin de glace, Mont Fuji, Nuit des lanternes, Cratère de l'oni, Palais sous la mer, Voie lactée |
+| Course en élytres | Vallée, Mer du dragon, Gorge des érables, Néo-Edo, Jardin du géant, Royaume de Yomi |
 | Hide and Seek | Village, Port, Maudit |
 
 Une lanterne montre les cartes où quelqu'un joue déjà. Un clic gauche y entre, un clic
@@ -936,8 +937,14 @@ place. Une course dure au plus 10 minutes. Vous avez le choix entre six pistes :
 La **Course en élytres** se joue en volant, en deux tours. Élancez-vous de la terrasse, puis appuyez encore sur la touche de saut pour ouvrir vos
 ailes. Passez chaque anneau dans l'ordre : des étincelles entourent le prochain. Un anneau doré vous propulse là où vous regardez, un anneau bleu vous
 fait remonter. Si vous manquez un anneau, vous posez ou tombez à l'eau, vous repartez du dernier passé. S'accroupir fait la même chose :
-restez accroupi pour attendre, relâchez pour repartir. La Vallée traverse une gorge, un village sur l'eau et des cerisiers au soleil couchant.
-La Mer du dragon passe sous une vague géante, entre des bateaux fantômes, puis remonte par un volcan. Une course dure au plus 10 minutes.
+restez accroupi pour attendre, relâchez pour repartir. Une course dure au plus 10 minutes. Vous avez le choix entre six cartes :
+
+- **Vallée** : une gorge, un village sur l'eau et des cerisiers au soleil couchant ;
+- **Mer du dragon** : une vague géante, des bateaux fantômes, puis la remontée d'un volcan ;
+- **Gorge des érables** : un canyon d'automne, ses cascades, ses ponts et un renard à neuf queues ;
+- **Néo-Edo** : une ville de néons, la nuit, entre ses tours, ses voitures volantes et ses carpes de lumière ;
+- **Jardin du géant** : un jardin où tout est immense, un bonsaï à remonter en spirale et un chat qui dort ;
+- **Royaume de Yomi** : les enfers japonais, un lac de sang, une lanterne qui rit et les côtes d'un squelette géant.
 
 Dans ces quatre jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur

@@ -1,17 +1,18 @@
-"""The elytra race: two laps through the rings of two giant landscapes (ADR 0087)."""
+"""The elytra race: two laps through the rings of six giant landscapes (ADR 0087, 0097)."""
 
 import io
 import json
 import math
 import re
 import zipfile
+from itertools import pairwise, product
 
 import pytest
 from test_minigames_create import _data_pack, _players_pack, drawing
 
 from minecontrol.services.minigames import minigames_bundle
 
-MAPS = ("elytres", "elytres_m2")
+MAPS = ("elytres", *(f"elytres_m{k}" for k in range(2, 7)))
 LAPS = 2
 AIRY = ("air", "water", "petals", "short_grass", "fern", "lantern", "light[", "vines")
 
@@ -81,20 +82,30 @@ def _speed(ask: int, pitch: float) -> tuple[float, float]:
     return flat, up
 
 
-def test_the_race_is_a_game_one_can_try_alone_on_two_maps() -> None:
+def test_the_race_is_a_game_one_can_try_alone_on_six_maps() -> None:
     (game,) = (game for game in minigames_bundle().games if game.id == "elytres")
     assert (game.name, game.min_players) == ("Course en élytres", 1)
     assert all(len(_rings(arena)) >= 15 for arena in MAPS)
-    first, second = (_rings(arena)[0] for arena in MAPS)
-    assert abs(first[0] - second[0]) > 500  # nobody sees the other landscape
+    places = sorted(_rings(arena)[0][0] for arena in MAPS)
+    assert all(b - a > 500 for a, b in pairwise(places))  # nobody sees the other landscapes
 
 
 @pytest.mark.parametrize("arena", MAPS)
 def test_nothing_stands_in_a_ring_nor_right_after_it(arena: str) -> None:
-    boxes = [box for box, block in drawing(arena) if not any(name in block for name in AIRY)]
+    boxes = []
+    alone = set()  # single blocks, looked up around each ring: there are a million of them
+    for box, block in drawing(arena):
+        if any(name in block for name in AIRY):
+            continue
+        if box[:3] == box[3:]:
+            alone.add(tuple(box[:3]))
+        else:
+            boxes.append(box)
     for k, (x, y, z, _) in enumerate(_rings(arena)):
-        for x1, y1, z1, x2, y2, z2 in boxes:
-            near = math.dist(
+        near = [range(math.floor(c) - 5, math.floor(c) + 6) for c in (x, y, z)]
+        boxes_here = [(*spot, *spot) for spot in product(*near) if spot in alone]
+        for x1, y1, z1, x2, y2, z2 in [*boxes, *boxes_here]:
+            far = math.dist(
                 (x, y, z),
                 (
                     min(max(x, x1), x2 + 1),
@@ -102,7 +113,30 @@ def test_nothing_stands_in_a_ring_nor_right_after_it(arena: str) -> None:
                     min(max(z, z1), z2 + 1),
                 ),
             )
-            assert near > 4, (k, (x1, y1, z1))
+            assert far > 4, (k, (x1, y1, z1))
+
+
+@pytest.mark.parametrize("arena", MAPS[2:])
+def test_no_sand_nor_gravel_hangs_over_nothing(arena: str) -> None:
+    loose = re.compile(r"minecraft:(gravel|(red_)?sand|\w+_concrete_powder|(\w+_)?anvil)\b")
+    boxes, under = [], set()
+    for box, block in drawing(arena):
+        if any(name in block for name in ("air", "water", "lava")):
+            continue
+        boxes.append(box)
+        if loose.search(block if ":" in block else f"minecraft:{block}"):
+            x1, y1, z1, x2, _, z2 = box
+            under |= set(product(range(x1, x2 + 1), (y1 - 1,), range(z1, z2 + 1)))
+    for x1, y1, z1, x2, y2, z2 in boxes:
+        if (x1, y1, z1) == (x2, y2, z2):
+            under.discard((x1, y1, z1))
+        else:
+            under = {
+                (x, y, z)
+                for x, y, z in under
+                if not (x1 <= x <= x2 and y1 <= y <= y2 and z1 <= z <= z2)
+            }
+    assert not under, (len(under), min(under))
 
 
 @pytest.mark.parametrize("arena", MAPS)
@@ -147,6 +181,24 @@ def test_two_laps_through_every_ring(arena: str) -> None:
     assert f"#portes_{arena} mj_n {n}\n" in _data_pack()["function/charge.mcfunction"]
     passed = _function(arena, "passe")
     assert f"if score @s mj_etape matches {LAPS * n}.. run" in passed
+
+
+@pytest.mark.parametrize("arena", MAPS)
+def test_the_next_ring_sparkles_where_it_stands(arena: str) -> None:
+    """The points of a ring are written once by kind: each map only tells where they go."""
+    shown = _function(arena, "guide").splitlines()[2:]
+    rings = _rings(arena)
+    assert len(shown) == len(rings)
+    for k, (line, (x, y, z, _)) in enumerate(zip(shown, rings, strict=True)):
+        found = re.fullmatch(
+            rf"execute if score #g mj_n matches {k} positioned (\S+) (\S+) (\S+) rotated (\S+) 0"
+            r" run return run function minijeux:elytre/guide_(or|vent|cime|puits)",
+            line,
+        )
+        assert found
+        assert math.dist(tuple(map(float, found.groups()[:3])), (x, y, z)) < 0.1
+        points = _data_pack()[f"function/elytre/guide_{found[5]}.mcfunction"].splitlines()
+        assert len(points) == 14 and all(point.endswith(" force @s") for point in points)
 
 
 def test_the_pushes_are_the_same_whatever_one_looks_at() -> None:
@@ -241,6 +293,9 @@ def test_out_of_a_shaft_one_is_turned_to_the_way_out(arena: str) -> None:
         in (text := _data_pack().get(f"function/{arena}/passe_{k}.mcfunction", ""))
     ]
     middle = r"p set value \{x: -?[\d.]+d, z: -?[\d.]+d\}"  # away from the walls before the push
+    if arena == "elytres_m5":  # around the bonsai, the winds blow in the open
+        assert not top
+        return
     assert re.search(middle, top[0])
     assert len(top) == 1  # out of a shaft: turned to the way out before the push
     assert top[0].index("fige") < top[0].index("rotate @s") < top[0].index("mj_el_elan 5")
@@ -300,7 +355,7 @@ def test_the_wings_are_ours() -> None:
 def test_the_large_maps_do_not_stay_loaded() -> None:
     """Each covers 900 chunks: once drawn (test_minigames_maps.py), only their start is kept."""
     done = _data_pack()["function/fini.mcfunction"]
-    for x in (-5000, -6000):
+    for x in (-5000, -6000, -12600, -13600, -14600, -15600):
         kept = [
             tuple(map(int, found))
             for found in re.findall(r"forceload add (-?\d+) (-?\d+) (-?\d+) (-?\d+)", done)

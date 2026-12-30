@@ -59,8 +59,8 @@ def dimension_type():
     }
 
 
-def air(particle, often):
-    return [{"particle": {"type": f"minecraft:{particle}"}, "probability": often}]
+def air(particle, often, **more):
+    return [{"particle": {"type": f"minecraft:{particle}"} | more, "probability": often}]
 
 
 # Bright enough to fight, whatever the hour the sky shows: only the colours change.
@@ -304,6 +304,45 @@ SPACE = MOON | {  # the race among the stars: its own moon is large enough
     "visual/moon_angle": 180.0,
     FALLING: air("end_rod", 0.0008),
 }
+EMBER = AUTUMN | {  # the gorge of the maples: early on a morning of November
+    "visual/sky_color": "#8db4ee",
+    "visual/fog_color": "#ffd9b0",
+    "visual/cloud_height": 150.0,
+    "visual/sun_angle": 300.0,
+    "visual/moon_angle": 120.0,
+}
+NEON = MOON | {  # Neo-Edo: the sky takes the colour of the signs
+    "visual/sky_color": "#160c33",
+    "visual/fog_color": "#4a1f63",
+    "visual/cloud_color": "#904a2a70",
+    "visual/cloud_height": 300.0,
+    "visual/sky_light_color": "#b8a6ff",
+    "visual/sky_light_factor": 0.55,
+    "visual/star_brightness": 0.5,
+}
+SPRING = MORNING | {  # the garden of the giant: high in the sun
+    "visual/sky_color": "#6fb4ff",
+    "visual/fog_color": "#dcf2ff",
+    "visual/cloud_height": 300.0,
+    "visual/sun_angle": 340.0,
+    "visual/moon_angle": 160.0,
+}
+UNDER = EMBERS | {  # the kingdom of Yomi: a red sky without a sun, and light enough to fly
+    "visual/sky_color": "#4a0c12",
+    "visual/fog_color": "#7c1c1c",
+    "visual/fog_start_distance": 40.0,
+    "visual/fog_end_distance": 300.0,
+    "visual/cloud_color": "#00000000",
+    "visual/sky_light_color": "#ffc4b4",
+    "visual/sky_light_factor": 0.75,
+    "visual/moon_angle": 180.0,
+    "visual/sun_angle": 180.0,
+    "audio/ambient_sounds": {
+        "loop": "minecraft:ambient.soul_sand_valley.loop",
+        "additions": {"sound": "minecraft:ambient.soul_sand_valley.additions", "tick_chance": 0.005},
+    },
+    FALLING: air("crimson_spore", 0.012),
+}
 MAPS = {  # over the maps that are not those of a duel, by arena
     "dropper_m2": "abysses",
     "dropper_m3": "festin",
@@ -324,6 +363,10 @@ MAPS = {  # over the maps that are not those of a duel, by arena
     "bateaux_m6": "galaxie",
     "elytres": "envol",
     "elytres_m2": "tempete",
+    "elytres_m3": "gorge",
+    "elytres_m4": "neo",
+    "elytres_m5": "geant",
+    "elytres_m6": "yomi",
     "block_party": "fete",
     "gun_game": "forges",
     "pictionary": "papier",
@@ -372,6 +415,17 @@ BIOMES = {
         DUSK, "#6fae4a", "#7fbf55", "#3f8fe0", **{FALLING: air("cherry_leaves", 0.003)}
     ),
     "tempete": biome(STORM, "#3f7a6a", "#4f8a5f", "#1c3f7a"),
+    "gorge": biome(
+        EMBER,
+        "#e0702c",
+        "#b4a04a",
+        "#4f9fd0",
+        dry="#d9762f",
+        **{FALLING: air("tinted_leaves", 0.004, color=[0.88, 0.36, 0.14, 1.0])},
+    ),
+    "neo": biome(NEON, "#f2a7c8", "#6f9f5a", "#4f6be0", **{FALLING: air("cherry_leaves", 0.0015)}),
+    "geant": biome(SPRING, "#6fbf45", "#7ccc4a", "#37b4e6", **{FALLING: air("cherry_leaves", 0.003)}),
+    "yomi": biome(UNDER, "#7a3a3a", "#6a3a34", "#7a1a20", dry="#6a3a30"),
     # the hour of the paper theatres, and a clear night over the house
     "papier": biome(EVENING, "#f2a7c8", "#8fbf5a", "#5fb0d9", **{FALLING: air("cherry_leaves", 0.003)}),
     "lampions": biome(MOON, "#e79ac0", "#6f9f5a", "#4f7be0", **{FALLING: air("firefly", 0.0015)}),

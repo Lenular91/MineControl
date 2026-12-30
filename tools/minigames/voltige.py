@@ -118,8 +118,24 @@ def carry(ring):
     ]
 
 
-def shared(kit):
-    """The enchantment of the wings, the same on every map."""
+def shared(kit, F):
+    """The enchantment of the wings, and what a kind of ring shows and does: the same on every map."""
+    for kind in (None, "vent", *STILL):
+        spark = AIR if kind else SPARK
+        F(
+            f"guide_{kind or 'or'}",
+            *(
+                "particle {} ^{:.2f} ^{:.2f} ^{:.2f} 0 0 0 0 1 force @s".format(spark, *c)
+                for c in circle(kind)
+            ),
+        )
+    F(
+        "or",
+        f"scoreboard players set @s mj_el_elan {GOLD}",
+        "playsound entity.firework_rocket.launch master @s ~ ~ ~ 1 1.3",
+        "particle firework ~ ~ ~ 0.6 0.6 0.6 0.1 25",
+    )
+    F("vent", f"scoreboard players set @s mj_el_elan {WIND}", *breeze("jump", 1.2))
     cost = {"base": 1, "per_level_above_first": 1}
     kit.data(
         "predicate/el_accroupi.json",
@@ -154,18 +170,16 @@ def wings(colour):
     )
 
 
-def circle(ring):
-    """Points around the inside of a ring, in blocks of the map."""
-    a = math.radians(ring["yaw"])
+def circle(kind):
+    """Points around the inside of a ring, from its middle: to its side, upwards, forwards."""
     for k in range(14):
         t = k * math.tau / 14
         side, up = (HOLE - 0.6) * math.cos(t), (HOLE - 0.6) * math.sin(t)
-        if ring["kind"] == "cime":
-            yield ring["x"] + side, ring["y"] - 5.5, ring["z"] + up
-        elif ring["kind"] == "puits":
-            yield ring["x"] + side, ring["y"] - 6 + k, ring["z"] + up
-        else:
-            yield ring["x"] + side * math.cos(a), ring["y"] + up, ring["z"] + side * math.sin(a)
+        yield {"cime": (side, -5.5, up), "puits": (side, k - 6, up)}.get(kind, (side, up, 0))
+
+
+def breeze(sound, high):
+    return [f"playsound entity.breeze.{sound} master @s ~ ~ ~ 1 {high}", "particle gust ~ ~ ~ 1 1 1 0 4"]
 
 
 def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
@@ -283,15 +297,6 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
                 else []
             ),
         )
-        spark = AIR if kind in ("vent", *STILL) else SPARK
-        F(
-            f"guide_{k}",
-            *("particle {} {:.2f} {:.2f} {:.2f} 0 0 0 0 1 force @s".format(spark, *c) for c in circle(r)),
-        )
-        breeze = lambda sound, high: [
-            f"playsound entity.breeze.{sound} master @s ~ ~ ~ 1 {high}",
-            "particle gust ~ ~ ~ 1 1 1 0 4",
-        ]
         F(
             f"passe_{k}",
             *carry(r),
@@ -308,12 +313,8 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
             *(
                 {
                     None: [],
-                    "or": [
-                        f"scoreboard players set @s mj_el_elan {GOLD}",
-                        "playsound entity.firework_rocket.launch master @s ~ ~ ~ 1 1.3",
-                        "particle firework ~ ~ ~ 0.6 0.6 0.6 0.1 25",
-                    ],
-                    "vent": [f"scoreboard players set @s mj_el_elan {WIND}", *breeze("jump", 1.2)],
+                    "or": ["function minijeux:elytre/or"],
+                    "vent": ["function minijeux:elytre/vent"],
                     "cime": [f"scoreboard players set @s mj_el_elan {OVER}", *breeze("jump", 1.2)],
                     "puits": breeze("wind_burst", 0.8),
                 }[kind]
@@ -330,7 +331,14 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "guide",
         "scoreboard players operation #g mj_n = @s mj_etape",
         f"scoreboard players operation #g mj_n %= #portes_{i} mj_n",
-        *(here(k) + f"run return run {call(f'guide_{k}')}" for k in range(n)),
+        *(
+            here(k)
+            + "positioned {:.2f} {:.2f} {:.2f} rotated {:.1f} 0 run return run ".format(
+                r["x"], r["y"], r["z"], r["yaw"]
+            )
+            + f"function minijeux:elytre/guide_{'or' if r['kind'] in (None, 'or') else r['kind']}"
+            for k, r in enumerate(rings)
+        ),
     )
     F(
         "manque",

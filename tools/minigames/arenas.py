@@ -713,7 +713,7 @@ GAMES = [
         name="Course en élytres",
         color="aqua",
         hexa="#a8d8ff",
-        game="course",  # the race of the Jump, with wings (voltige.py), through vallee.py and dragon.py
+        game="course",  # the race of the Jump, with wings (voltige.py), on six maps (atelier.py)
         least=1,
         minutes=10,
         x=-5000,
@@ -748,6 +748,33 @@ GAMES = [
                 about="Un orage en mer : rochers volants, flotte fantôme, volcan et dragon géant.",
                 best="mj_record_elytres_2",
                 at=-6000,
+            ),
+            dict(
+                map="Gorge des érables",
+                about="Une forêt rouge, un canyon plein de cascades, un renard géant et un gouffre rond.",
+                best="mj_record_elytres_3",
+                at=-12600,
+                glass="orange_stained_glass",
+            ),
+            dict(
+                map="Néo-Edo",
+                about="Une mégapole la nuit : des néons, un robot, un chat géant et un immeuble percé d'un trou.",
+                best="mj_record_elytres_4",
+                at=-13600,
+                glass="magenta_stained_glass",
+            ),
+            dict(
+                map="Jardin du géant",
+                about="Tu es grand comme une abeille : herbes hautes, théière, chat endormi et bonsaï immense.",
+                best="mj_record_elytres_5",
+                at=-14600,
+            ),
+            dict(
+                map="Royaume de Yomi",
+                about="Le pays des morts : une lanterne qui rit, le juge Enma et les côtes d'un squelette géant.",
+                best="mj_record_elytres_6",
+                at=-15600,
+                glass="red_stained_glass",
             ),
         ],
     ),

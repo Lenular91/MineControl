@@ -136,7 +136,7 @@ portal, alone or as a group with `/party`:
 <a href="#minigames-evening"><img src="docs/readme/en/game-jump.svg" width="144" alt="Jump: A parkour race up to the pagoda, alone or with others."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-bateaux.svg" width="144" alt="Boat race: Three laps on ice, on six tracks, up to the stars."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-dropper.svg" width="144" alt="Dropper: Fall down six wells, dodge everything and land in the water."></a>
-<a href="#minigames-evening"><img src="docs/readme/en/game-elytres.svg" width="144" alt="Elytra race: Fly from ring to ring, over two worlds."></a>
+<a href="#minigames-evening"><img src="docs/readme/en/game-elytres.svg" width="144" alt="Elytra race: Fly from ring to ring, over six worlds."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-hide-and-seek.svg" width="144" alt="Hide and Seek: Turn into an object of the village and stay still."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-murder.svg" width="144" alt="Murder: One murderer hides in a Japanese inn, unmask them before it is too late."></a>
 <a href="#minigames-evening"><img src="docs/readme/en/game-loup-garou.svg" width="144" alt="Loup-garou: Werewolves among the villagers: debate by the fire, then vote."></a>
@@ -174,7 +174,7 @@ portal, alone or as a group with `/party`:
 - **Jump**: a parkour race up to the pagoda, alone or with others.
 - **Boat race**: three laps on ice, on six tracks, up to the stars.
 - **Dropper**: fall down six wells, dodge everything and land in the water.
-- **Elytra race**: fly from ring to ring, over two worlds.
+- **Elytra race**: fly from ring to ring, over six worlds.
 
 **Mystery**
 

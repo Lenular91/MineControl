@@ -312,14 +312,25 @@ def structure(name: str) -> dict[str, Any]:
     def text() -> str:
         return data.read(number("H")).decode("utf-8")
 
+    def records(count: int) -> list[dict[str, Any]]:
+        """{pos: [x, y, z], state: n}, « count » times."""
+        read = struct.Struct(">11s3i8sic")
+        packed = data.read(read.size * count)
+        heads = {(one[0], one[4], one[6]) for one in read.iter_unpack(packed)}
+        assert heads == {(b"\x09\x00\x03pos\x03\x00\x00\x00\x03", b"\x03\x00\x05state", b"\x00")}
+        return [{"pos": [*one[1:4]], "state": one[5]} for one in read.iter_unpack(packed)]
+
     def value(kind: int) -> Any:
         if kind == 3:
             return number("i")
         if kind == 8:
             return text()
         if kind == 9:
-            child = number("b")
-            return [value(child) for _ in range(number("i"))]
+            child, count = number("b"), number("i")
+            blocks = bytes(data.getbuffer()[data.tell() : data.tell() + 6]) == b"\x09\x00\x03pos"
+            if child == 10 and blocks:  # all written alike: read at once, for speed
+                return records(count)
+            return [value(child) for _ in range(count)]
         assert kind == 10, kind
         fields = {}
         while child := number("b"):
@@ -458,7 +469,7 @@ def test_a_spectator_stays_around_their_game() -> None:
     back = pack["function/spectre/rappel.mcfunction"]
     assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
         *(
-            str(number) for number in range(1, 56)
+            str(number) for number in range(1, 60)
         ),  # the games, the other rooms of the duels, the other maps
         "105",  # who watches a murder is a spectator from the start: walls hide everything
         "106",  # so is who watches the hamlet
@@ -469,7 +480,7 @@ def test_a_spectator_stays_around_their_game() -> None:
         *(str(number) for number in range(145, 150)),  # those of the other maps too
         "117",  # or the boats
         *(str(number) for number in range(150, 155)),
-        *("118", "155"),  # or who flies, on both maps
+        *("118", *(str(number) for number in range(155, 160))),  # or who flies
         *("123", "124"),  # or who watches the painters
         "125",  # or the palace
         *(

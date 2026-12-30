@@ -181,10 +181,10 @@ SLOTS = 20
 GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 30  # raise it when the drawn map changes
+MAP = 31  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 45  # raise it with every change: MineControl then offers to update older servers
+REVISION = 46  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1739,7 +1739,10 @@ def race_clock(i):
     return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
 
 
-voltige.shared(SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))))
+voltige.shared(
+    SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))),
+    lambda name, *lines: W(fn / f"elytre/{name}.mcfunction", "\n".join(lines) + "\n"),
+)
 bateaux.shared(lambda name, *lines: W(fn / f"bateau/{name}.mcfunction", "\n".join(lines) + "\n"), DIM)
 for g in RACES:
     tick += ["# Race", *race(g)]
@@ -2708,14 +2711,16 @@ snd = lambda x, y, z, n, v, p, d=24: (
     f"execute in minecraft:overworld positioned {x} {y} {z} run playsound {n} ambient @a[distance=..{d}] ~ ~ ~ {v} {p}"
 )
 # A click picks the berries of a vine, and its light goes with them: they grow again
-berries = lambda B: commands({k: b for k, b in B.items() if "berries=true" in b}, "stone")
+berries = lambda B: {k: b for k, b in B.items() if "berries=true" in b}
 assert not any(berries(ARENAS[g["id"]]) for g in ALL if g not in DUELS)  # a duel draws its own again
+corner, vines = structures.structure(berries(HUB))  # 3,500 of them: as commands they would stay in memory
+laid("vignes").write_bytes(vines)
 W(
     fn / "vignes.mcfunction",
     "clear @a glow_berries\n"
-    f"execute in minecraft:overworld if entity @a[distance=0..] run function {NS}:vignes_hub\n",
+    "execute in minecraft:overworld if entity @a[distance=0..] run "
+    "place template {}:vignes {} {} {} none none 1.0 0 strict\n".format(NS, *corner),
 )
-W(fn / "vignes_hub.mcfunction", "\n".join(berries(HUB)) + "\n")
 W(
     fn / "sons.mcfunction",
     "\n".join(

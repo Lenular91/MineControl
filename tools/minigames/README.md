@@ -43,10 +43,11 @@ rules in `bal.py`: the build stops if a round leaves too few floors on which eve
 The six tracks of the boat race are in `circuit.py`, `neige.py`, `matsuri.py`, `cratere.py`, `fonds.py` and `galaxie.py`, laid along a line
 with the tools of `pistes.py`, and its rules in `bateaux.py`: the build stops if the ice is
 blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md), [ADR 0096](../../docs/adr/0096-six-pistes-de-bateau.md)).
-`glace.py` draws the clear ice of the texture pack. The two maps of the elytra race are in `vallee.py` and `dragon.py`, with their
+`glace.py` draws the clear ice of the texture pack. The six maps of the elytra race are in `vallee.py`, `dragon.py`, `gorge.py`, `neo.py`, `geant.py` and `yomi.py`. The last four share
+the tools of `relief.py`; the first two have their
 landmarks in `merveilles.py`, `tempete.py` and `abysses.py`, carved with the tools of `sculpte.py`. `plane.py` computes the flight as the game
 does: the build stops if a glider cannot fly the whole race, cannot start again from one of the rings, or is thrown too high by a wind. The rules are in `voltige.py`
-([ADR 0087](../../docs/adr/0087-course-en-elytres.md)).
+([ADR 0087](../../docs/adr/0087-course-en-elytres.md), [ADR 0097](../../docs/adr/0097-six-cartes-elytres.md)).
 
 BedWars, Rush, Shiro, Hikabrain and The Towers share `duels.py` (teams, deaths, explosions,
 cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`

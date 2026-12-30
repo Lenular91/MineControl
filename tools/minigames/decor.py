@@ -206,7 +206,7 @@ def put_tree(B, W, L, wood, leaves, glow, s, away=frozenset()):
     for c in L:
         if c not in away and c not in W:
             leaf = pick(hsh(c[0] * 3 + c[1] * 7, c[2] - c[1] * 5, s + 70), *leaves)
-            B.setdefault(c, f"{leaf}[persistent=true]" if L[c] == 1 else glow)
+            B.setdefault(c, glow if L[c] != 1 else f"{leaf}[persistent=true]" if "leaves" in leaf else leaf)
     for c in W:
         if c not in away:
             B[c] = wood

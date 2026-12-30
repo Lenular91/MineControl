@@ -10,8 +10,14 @@ from test_minigames_create import _data_pack, _settings, structure
 
 from minecontrol.services.minigames import minigames_bundle
 
-MAPS = {"dropper": 6, "jump": 3, "hide_seek": 3, "bateaux": 6}  # the first one is the game itself
-RACES = ("dropper", "jump", "bateaux")
+MAPS = {
+    "dropper": 6,
+    "jump": 3,
+    "hide_seek": 3,
+    "bateaux": 6,
+    "elytres": 6,
+}  # the first one is the game itself
+RACES = ("dropper", "jump", "bateaux", "elytres")
 ARENAS = {game: [game, *(f"{game}_m{k}" for k in range(2, n + 1))] for game, n in MAPS.items()}
 EVERY = [arena for arenas in ARENAS.values() for arena in arenas]
 WELLS, HIDING = ARENAS["dropper"], ARENAS["hide_seek"]
@@ -64,6 +70,7 @@ def _map_file(arena: str) -> str:
         "jump": "ascension.yml",
         "hide_seek": "village.yml",
         "bateaux": "jardin de glace.yml",
+        "elytres": "vallée.yml",
     }[arena]
 
 
@@ -142,8 +149,7 @@ COURSES = [race.id for race in minigames_bundle().races]
 
 def test_each_race_is_listed_with_its_map() -> None:
     races = minigames_bundle().races
-    assert set(EVERY) - set(HIDING) < set(COURSES)
-    assert {"bateaux", "elytres", "elytres_m2"} < set(COURSES)
+    assert set(EVERY) - set(HIDING) == set(COURSES)
     assert len({(race.game, race.map) for race in races}) == len(races)
     assert {race.game for race in races} == {"jump", "dropper", "bateaux", "elytres"}
 
@@ -442,7 +448,7 @@ def _drawings() -> dict[str, str]:
     return {
         name: path
         for path, text in _data_pack().items()
-        for name in re.findall(r"^place template minijeux:(\S+) ", text, re.MULTILINE)
+        for name in re.findall(r"^place template minijeux:(decor/\S+) ", text, re.MULTILINE)
     }
 
 
@@ -584,7 +590,7 @@ def test_the_game_forgets_each_drawing_once_it_is_laid() -> None:
                 assert len({name.split("/")[1] for name in held}) <= 1, step
                 most = max(most, len(held))
     assert not held
-    assert most <= 20  # the largest one is the Dragon Sea
+    assert most <= 26  # the largest one is Neo-Edo: 80 MB
     # the corner of a structure drops it when a signal reaches it
     corner, signal, *clean = pack["function/oublie.mcfunction"].splitlines()
     spot = corner.split(" structure_block")[0]
@@ -629,7 +635,7 @@ def test_a_vast_map_is_only_loaded_while_it_is_drawn() -> None:
         for name in re.findall(r"place template minijeux:decor/((?:elytres|bateaux)\w*)", step):
             seen.add(name)
             assert len(loaded) == (9 if "elytres" in name else 1), name  # this map, and no other
-    assert seen == {"elytres", "elytres_m2", *ARENAS["bateaux"]}
+    assert seen == {*ARENAS["elytres"], *ARENAS["bateaux"]}
     assert not loaded
 
 

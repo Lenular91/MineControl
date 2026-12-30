@@ -9,6 +9,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: four new maps for the elytra race, chosen at its gate. An autumn canyon with its waterfalls and a nine-tailed
+  fox, a neon city at night, a garden where everything is giant, around a bonsai one climbs in a spiral, and the Japanese underworld with
+  a skeleton whose ribs one flies through. Each keeps its own records and has its own sky. Existing servers get them with
+  « Mettre à jour » once stopped; players download a new texture pack. See [ADR 0097](docs/adr/0097-six-cartes-elytres.md).
 - Minigames: five new tracks for the boat race, chosen at its gate. A snowy day around Mount Fuji with a frozen lake and
   an ice cave, a town lit for its festival, the crater of an oni whose mouth you drive through, a sea bed with the ribs of
   a whale and the palace of the dragon king, and a rainbow road among the stars, with nothing on its sides. Each keeps its own

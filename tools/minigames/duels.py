@@ -11,6 +11,8 @@ the game) and its own rules. A player's scores: ``mj_eq`` the team (in the waiti
 
 from types import SimpleNamespace
 
+import structures
+
 DIM = "minijeux:arenes"
 ROSE, GREY, YELLOW, GREEN, RED, BLUE = "#ff9ecf", "gray", "#ffd65c", "#9be37a", "#ff7a7a", "#7fb2ff"
 PINK_LINK = "#ffb9d1"
@@ -1298,6 +1300,23 @@ class Duel:
         ]
 
     # ------------------------------------------------------------------ the map between two games
+    def mending(self, lines):
+        """Those blocks laid again; in structures when they are many, for each command stays in memory."""
+        if len(lines) < 600:
+            return lines
+        first, blocks, last = structures.split(lines)
+        pieces, alone = structures.cut(blocks)
+        last += [f"setblock {x} {y} {z} {block}" for (x, y, z), block in alone.items()]
+        for k, piece in enumerate(pieces):
+            corner, file = structures.structure(piece)
+            self.kit.structure(f"repare/{self.base}_{k}").write_bytes(file)
+            first.append(
+                "place template {}:repare/{}_{} {} {} {} none none 1.0 0 strict".format(
+                    self.NS, self.base, k, *corner
+                )
+            )
+        return first + last
+
     def cleaning(self):
         F, n, call = self.F, self.n, self.call
         x1, y1, z1, x2, y2, z2 = self.g["area"]
@@ -1332,7 +1351,7 @@ class Duel:
             },
         }
         if self.base == self.i:  # the same for all the rooms
-            F("repare_ici", *self.kit.relative(self.kit.commands(cells, "stone"), self.g["x"]))
+            F("repare_ici", *self.kit.relative(self.mending(self.kit.commands(cells, "stone")), self.g["x"]))
         # nothing may be built on a spawn, a shop or a generator, nor above the limit
         zones, high = self.g["duel"]["clear"], f"~-6 {y2 + 1} ~-6 ~6 {y2 + 7} ~6"
         F(
