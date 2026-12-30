@@ -640,7 +640,7 @@ remplacer par un monde qui ne les contient pas.
 
 ### Choisir un jeu
 
-La **boussole** ouvre la liste des jeux, une ligne par catégorie. Un clic gauche
+La **boussole** ouvre la liste des jeux, rangés par catégorie. Un clic gauche
 vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
 déjà les autres joueurs. La commande `/jeux` l'ouvre également.
 

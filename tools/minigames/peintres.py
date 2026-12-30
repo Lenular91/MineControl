@@ -26,10 +26,13 @@ from decor import (
     tree,
 )
 from pagoda import RED, Draw
+from plane import FULL
 
 Y = 100  # the ground
 W, H = toile.WIDE, toile.HIGH
-SIT = 21.5  # from the canvas to who paints
+SIT = 51.5  # from the canvas to who paints: all of it in sight
+UP = 18  # what they stand on: the height of the lower third of the canvas
+A = W // 2 + toile.AWAY + toile.POT + 1  # from the middle of a canvas to the end of its pots
 EYE = 1.62
 DARK, BEAM = "dark_oak_planks", "stripped_dark_oak_wood"
 SEATS = 20
@@ -83,8 +86,9 @@ def mountain(t, h):
 
 
 def stage(B, z, painted):
-    """A paper theatre as large as a house; z: its canvas, seen from the south."""
-    box(B, -31, Y, z - 9, 30, Y, z + 4, lambda x, _, c: BEAM if x % 8 == 0 or c == z + 4 else DARK)
+    """A paper theatre as large as a castle; z: its canvas, seen from the south."""
+    high = H + 5  # from the floor to the hangings
+    box(B, -A - 5, Y, z - 9, A + 4, Y, z + 6, lambda x, _, c: BEAM if x % 8 == 0 or c == z + 6 else DARK)
     toile.draw(
         B,
         -W // 2,
@@ -95,34 +99,54 @@ def stage(B, z, painted):
         paints=painted,
         deep=painted and toile.DEEP,
     )
-    for x in (-29, -28, 27, 28):  # its posts
-        box(B, x, Y + 1, z - 7, x, Y + 27, z + 1, RED if x in (-28, 27) else "polished_blackstone")
-    for x1, x2 in ((-27, -21 - 6 * painted), (20 + 6 * painted, 26)):  # beside the canvas: a red curtain
-        if x1 <= x2:
-            for x in range(x1, x2 + 1):
-                box(B, x, Y + 1, z, x, Y + 26, z, "red_wool" if x % 3 else "red_nether_bricks")
-                box(B, x, Y + 1, z - 1, x, Y + 26, z - 1, DARK)
-    for x in range(-27, 27):  # above it, the hangings
-        long = 2 + (abs((x % 9) - 4) < 3)
-        B[x, Y + 27, z] = "gold_block" if x % 9 == 4 else "red_wool"
+    for s in (-1, 1):  # its posts, three blocks wide, their feet and their rings of metal
+        for k in range(1, 4):
+            x = s * (A + k) - (s < 0)
+            box(
+                B,
+                x,
+                Y + 1,
+                z - 7,
+                x,
+                Y + high,
+                z + 2,
+                lambda _, y, c: (
+                    "polished_blackstone"
+                    if y < Y + 4
+                    else "gold_block"
+                    if (y - Y) % 14 == 0 and c == z + 2
+                    else RED
+                ),
+            )
+    if not painted:  # beside the canvas: a red curtain
+        for a in range(W // 2 + 1, A + 1):
+            for x in (a, -a - 1):
+                box(B, x, Y + 1, z, x, Y + high - 1, z, "red_wool" if a % 3 else "red_nether_bricks")
+                box(B, x, Y + 1, z - 1, x, Y + high - 1, z - 1, DARK)
+    for x in range(-A - 1, A + 1):  # above it, the hangings
+        long = 2 + (abs((x % 9) - 4) < 3) + (abs((x % 9) - 4) < 2)
+        B[x, Y + high, z] = "gold_block" if x % 9 == 4 else "red_wool"
         for k in range(1, long - 1):
-            B[x, Y + 27 - k, z + 1] = "red_wool"
+            B[x, Y + high - k, z + 1] = "red_wool"
     d = Draw(0, z - 3)
-    hipped(d, 33, 9, Y + 28, (0, 0, 1, 2, 3, 5, 7, 9, 11, 13, 14))
+    hipped(d, A + 9, 12, Y + high + 1, (0, 0, 1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 18))
     for (x, y, c), b in d.B.items():
         B.setdefault((x, y, c), b)
-    box(B, -28, Y + 28, z - 8, 28, Y + 28, z + 1, lambda x, _, c: BEAM if x % 4 == 0 else DARK)
-    for x in range(-24, 25, 8):  # a row of lights at its feet
-        B[x, Y + 1, z + 3] = "lantern"
-        if abs(x) > 20:
-            B[x, Y + 27, z + 3] = "lantern[hanging=true]"
+    box(
+        B, -A - 4, Y + high + 1, z - 8, A + 3, Y + high + 1, z + 2, lambda x, *_: BEAM if x % 4 == 0 else DARK
+    )
+    for x in range(-A + 3, A, 8):  # a row of lights at its feet, and over it
+        B[x, Y + 1, z + 5] = "lantern"
+        if abs(x) > W // 2:
+            B[x, Y + high, z + 4] = "lantern[hanging=true]"
+    wide = 27
     for s, art in ((-1, sunrise), (1, mountain)):  # its shutters, wide open
-        for t in range(13):
-            x = (-30 if s < 0 else 29) + s * round(t * 0.75)
-            c = z + 2 + round(t * 0.75)
-            for h in range(27):
-                rim = t in (0, 12) or h in (0, 26)
-                B[x, Y + 1 + h, c] = BEAM if rim else art(t, h)
+        for t in range(wide):
+            x = s * (A + 5 + round(t * 0.7)) - (s < 0)
+            c = z + 3 + round(t * 0.7)
+            for h in range(high):
+                rim = t in (0, wide - 1) or h in (0, high - 1)
+                B[x, Y + 1 + h, c] = BEAM if rim else art(t * 12 // (wide - 1), h * 26 // (high - 1))
                 B.setdefault((x, Y + 1 + h, c - 1), DARK)
             for y in range(Y - 1, Y + 1):
                 B[x, y, c] = "polished_blackstone"
@@ -133,10 +157,10 @@ def terraces(B, z):
     seats = []
     colours = ("red", "pink", "white", "orange", "magenta", "light_blue")
     for row in range(3):
-        y, first = Y + 11 + 2 * row, z + 25 + 4 * row
+        y, first = Y + UP + 2 * row, z + 58 + 4 * row
         for x in range(-24, 24):
             for c in range(first, first + 4):
-                box(B, x, Y + 5, c, x, y - 1, c, DARK)
+                box(B, x, Y + UP - 6, c, x, y - 1, c, DARK)
                 B[x, y, c] = (
                     BEAM
                     if c == first or x in (-24, 23)
@@ -155,16 +179,16 @@ def terraces(B, z):
             c = first + 2
             B[x, y + 1, c] = f"{colours[(k + row) % 6]}_carpet"
             seats.append((x + 0.5, y + 1, c + 0.5))
-    back = z + 37
+    back = z + 70
     for x in range(-24, 24):  # a rail, and what nobody sees above it
-        for c in (z + 24, back):
+        for c in (z + 57, back):
             for k in range(1, 7):
-                B[x, Y + 15 + k if c == back else Y + 11 + k, c] = "barrier"
-        B[x, Y + 15, back] = BEAM
-        B[x, Y + 16, back] = "mangrove_fence" if x % 6 else "lantern"
-    for c in range(z + 24, back + 1):
+                B[x, Y + UP + 4 + k if c == back else Y + UP + k, c] = "barrier"
+        B[x, Y + UP + 4, back] = BEAM
+        B[x, Y + UP + 5, back] = "mangrove_fence" if x % 6 else "lantern"
+    for c in range(z + 57, back + 1):
         for x in (-25, 24):
-            for k in range(9, 23):
+            for k in range(UP - 2, UP + 12):
                 B.setdefault((x, Y + k, c), "barrier")
     assert len(seats) == len(set(seats)) == SEATS
     return [seats[k * 7 % SEATS] for k in range(SEATS)]
@@ -172,21 +196,36 @@ def terraces(B, z):
 
 def amphitheatre(z):
     """The ground rises from the pond to the seats."""
-    return lambda x, c, t: max(0, min(8, c - z - 16 - max(0, abs(x) - 32) // 2))
+    return lambda x, c, t: max(0, min(UP - 3, c - z - 42 - max(0, abs(x) - 32) // 2))
 
 
-def pond(B, ground, z, wide=19):
+def pond(B, ground, z, wide=44):
+    """The lake between the stage and who watches, with a path of lanterns, a red bridge and its stones."""
     for (x, c), y in ground.items():
-        r = math.hypot(x / wide, (c - z - 10) / 5.2) + 0.25 * (noise(x + 60, c + 60, 5, 12) - 0.5)
+        r = math.hypot(x / wide, (c - z - 25) / 15) + 0.25 * (noise(x + 60, c + 60, 9, 12) - 0.5)
         if r < 1 and y == Y:
             B[x, y, c] = B[x, y - 1, c] = "water"
             B[x, y - 2, c] = (
                 "sea_lantern" if hsh(x, c, 13) < 0.06 else "smooth_quartz" if r > 0.85 else "prismarine"
             )
-            if hsh(x, c, 14) < 0.1:
+            if noise(x + 20, c + 90, 6, 17) > 0.62 and hsh(x, c, 14) < 0.45:
                 B[x, y + 1, c] = "lily_pad"
-        elif r < 1.25 and y == Y and hsh(x, c, 15) < 0.5:
+        elif r < 1.12 and y == Y and hsh(x, c, 15) < 0.5:
             B[x, y, c] = pick(hsh(c, x, 16), ("andesite", 0.5), ("mossy_cobblestone", 0.5))
+    for k, (x, c, r) in enumerate(((-26, 21, 2), (-30, 28, 1), (24, 30, 2), (31, 23, 1), (-9, 34, 1))):
+        rocks(B, x, Y + 1, z + c, r, 80 + k)
+    for x, c in ((-38, 17), (-17, 13), (16, 13), (37, 17), (-20, 36), (19, 36)):
+        B[x, Y, z + c] = "polished_andesite"  # stone lanterns that stand in the water
+        lamp(B, x, z + c, Y)
+    for x in range(-15, 16):  # a bridge one crosses in a boat's length, round as the moon
+        top = Y + 1 + round(3.2 * math.cos(x / 15 * math.pi / 2))
+        for c in range(23, 28):
+            B[x, top, z + c] = "red_terracotta" if c in (23, 27) else "mangrove_planks"
+        for c in (23, 27):
+            B[x, top + 1, z + c] = "gold_block" if x in (-10, 10) else "mangrove_fence"
+            if x in (-10, 10):
+                for y in range(Y - 1, top):
+                    B[x, y, z + c] = "stripped_mangrove_log"
 
 
 def bicycle(B, x, z, y):
@@ -229,13 +268,14 @@ def grove(B, ground, spots, keep):
             tree(B, x, z, ground[x, z], kind, size, i, 2, away=keep)
 
 
-def view(places, x, y, z):
+def view(places, x, y, z, step=1):
     """The cells between each of the places and the canvas: no branch may grow there."""
+    side = toile.AWAY + toile.POT + 2
     out = set()
     for px, py, pz in places:
         eye = (px, py + EYE, pz)
-        for a in range(-7, W + 8):
-            for b in range(-1, H + 2):
+        for a in range(-side, W + side + 1, step):
+            for b in range(-1, H + 2, step):
                 to = (x + a + 0.5, y + b + 0.5, z + 0.5)
                 n = int(math.dist(eye, to) * 1.6)
                 out.update(
@@ -286,14 +326,23 @@ def finish(B, g, seats, painters):
     return {(x + cx, y, z): b for (x, y, z), b in B.items()}
 
 
+def seen_only(name, B):
+    """Without what nobody sees: the inside of the ground and of thick walls."""
+    full = {p for p, b in B.items() if b.split("[")[0] in FULL}
+    sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+    hidden = {p for p in full if all((p[0] + a, p[1] + k, p[2] + b) in full for a, k, b in sides)}
+    print(f"{name}: {len(B) - len(hidden)} blocks, {len(hidden)} that nobody sees are left out")
+    return {p: b for p, b in B.items() if p not in hidden}
+
+
 def kamishibai(g):
     """Pictionary: the blocks; fills ``g`` with what the rules need."""
-    B, z = {}, -26
+    B, z = {}, -42
     ground = isle(
         B,
-        [(0, -8, 46), (-30, -22, 22), (30, -22, 22), (0, 14, 30)],
+        [(0, -18, 62), (-48, -34, 40), (48, -34, 40), (0, 22, 46)],
         Y,
-        22,
+        20,
         21,
         GARDEN,
         hill=amphitheatre(z),
@@ -301,55 +350,66 @@ def kamishibai(g):
     pond(B, ground, z)
     stage(B, z, True)
     seats = terraces(B, z)
-    # where the one who draws stands: a small deck on posts, right in front of the canvas
-    deck = Y + 11
-    cz = z + 21
+    # where the one who draws stands: a drum tower at the edge of the lake, right in front of the canvas
+    deck = Y + UP
+    cz = z + 51
     for x in range(-3, 3):
         for c in range(cz - 1, cz + 2):
             rim = x in (-3, 2) or c != cz
             B[x, deck, c] = BEAM if rim else "bamboo_mosaic"
             if x in (-3, 2) and c != cz:
                 box(B, x, ground[x, c] + 1, c, x, deck - 1, c, RED)
+            elif rim and (deck - 4) - ground[x, c] > 3:
+                B[x, deck - 5, c] = BEAM
             for k in range(1, 4) if rim else ():
                 B[x, deck + k, c] = "barrier"
     for x in (-3, 2):
         B[x, deck - 1, cz] = "lantern[hanging=true]"
     painter = (0.0, deck + 1, cz + 0.5)
+    assert cz + 0.5 == z + SIT
     corner = (-W // 2, Y + 2, z)
-    free = view([painter, *seats], *corner)
+    free = view([painter], *corner) | view(seats, *corner, step=2)
     grove(
         B,
         ground,
         (
-            (-39, -12, "cerisier", "geant"),
-            (38, -14, "cerisier", "geant"),
-            (-34, 12, "cerisier", "ancien"),
-            (33, 14, "saule", "ancien"),
-            (-30, 26, "erable", "grand"),
-            (29, 27, "cerisier", "grand"),
-            (-8, 29, "cerisier", "ancien"),
-            (12, 30, "erable", "grand"),
-            (-44, -26, "erable", "grand"),
-            (44, -28, "cerisier", "grand"),
+            (-62, -8, "cerisier", "geant"),
+            (62, -10, "cerisier", "geant"),
+            (-46, 6, "erable", "ancien"),
+            (45, 8, "saule", "ancien"),
+            (-34, 22, "cerisier", "geant"),
+            (34, 24, "cerisier", "geant"),
+            (-33, 44, "erable", "grand"),
+            (32, 45, "cerisier", "grand"),
+            (-12, 54, "cerisier", "ancien"),
+            (13, 55, "erable", "grand"),
+            (-74, -48, "erable", "grand"),
+            (74, -50, "cerisier", "grand"),
+            (-40, -64, "cerisier", "grand"),
+            (40, -65, "cerisier", "ancien"),
+            (0, -70, "erable", "ancien"),
         ),
         free,
     )
-    for k, (x, c) in enumerate(((-34, 0), (33, 1), (-29, 18), (28, 19))):
+    for k, (x, c) in enumerate(((-54, -14), (52, -16), (-44, -3), (43, -2), (-30, 33), (29, 34))):
         if (x, c) in ground:
             sweets(B, x, c, max(ground[x + a, c + b] for a in range(-3, 4) for b in (-1, 0, 1)), k)
-    bicycle(B, -26, -15, max(ground[x, -15] for x in range(-28, -19)))
-    for x, c in ((-23, -17), (22, -17), (-15, -7), (14, -7), (-40, -2), (39, -3), (-27, 8), (26, 8)):
+    bicycle(B, -52, -26, max(ground[x, -26] for x in range(-54, -45)))
+    for x, c in (
+        *((-50, -20), (49, -20), (-56, -30), (56, -30), (-28, 4), (27, 4), (-12, 6), (11, 6)),
+        *((-40, 16), (39, 17), (-28, 26), (27, 27), (-28, 40), (27, 41), (-66, -20), (66, -22)),
+    ):
         if (x, c) in ground:
             lamp(B, x, c, ground[x, c])
-    gate(B, 0, Y + 9, 18, 5, 9)
-    bamboos(B, [(x, c) for (x, c) in ground if c < -37 and hsh(x, c, 95) < 0.35 and ground[x, c] == Y], Y, 95)
+    gate(B, 0, ground[0, 36] + 1, 36, 6, 11)
+    bamboos(B, [(x, c) for (x, c) in ground if c < -54 and hsh(x, c, 95) < 0.35 and ground[x, c] == Y], Y, 95)
     garden(B, ground, z)
-    for k, (x, y, c) in enumerate(((-50, 84, 6), (48, 86, 10), (0, 80, 44), (-20, 82, -56), (30, 83, -54))):
-        haze(B, x, y, c, 12, 4, 940 + k)
+    for k, (x, y, c) in enumerate(((-68, 84, 6), (68, 86, 10), (0, 80, 62), (-30, 82, -80), (40, 83, -78))):
+        haze(B, x, y, c, 16, 5, 940 + k)
     assert not hides(B, (painter[0], painter[1] + EYE, painter[2]), *corner)
     for x, y, c in seats:
         assert len(hides(B, (x, y + EYE, c), *corner, step=2)) <= W * H // 4 // 10, (x, c)
-    print("kamishibai:", len(B), "blocks")
+    B = seen_only("kamishibai", B)
     cx = g["x"]
     g["canvas"] = [(corner[0] + cx, *corner[1:], -1)]
     g["painters"] = [(painter[0] + cx, *painter[1:], 180)]
@@ -359,12 +419,14 @@ def kamishibai(g):
 # ---------------------------------------------------------------------- the house
 KEPT = 4  # drawings kept behind each canvas, after its states: those of one story
 BACK = toile.DEEP + KEPT
-FLOOR = 30  # from one floor to the next
-DECK = 11  # the veranda, above the floor of the garden
-EDGE = 19  # where the veranda begins, from the canvas: any farther back, it would hide the bottom
-LONG = 25  # from the canvas to the wall behind the painter
-SPAN = 53  # from one workshop to the next
-FACADE = 15
+FLOOR = H + 8  # from one floor to the next
+DECK = UP  # the veranda, above the floor of the garden
+EDGE = 48  # where the veranda begins, from the canvas: any farther back, it would hide the bottom
+LONG = 55  # from the canvas to the wall behind the painter
+SIDE = toile.AWAY + toile.POT + 2  # from a canvas to the walls of its workshop
+SPAN = W + 2 * SIDE - 1  # from one workshop to the next
+FACADE = 22
+STOREY = FLOOR // 4  # what looks like one floor, from outside
 FIRST = FACADE - LONG  # the canvases of the south row
 
 
@@ -382,7 +444,7 @@ def bonsai(B, x, y, z, leaf, wood, s):
 def season(theme, x, z, out):
     """The ground of a small garden, and what lies on it. ``out``: from the canvas."""
     q, r = noise(x + 200, z + 200, 6, theme), hsh(x, z, theme + 50)
-    wet = lambda edge: noise(x + 90, z + 40, 9, theme + 7) > edge and 2 < out < 17
+    wet = lambda edge: noise(x + 90, z + 40, 12, theme + 7) > edge and 2 < out < EDGE - 4
     plant = lambda *more: pick(hsh(z, x, theme + 51), *more)
     if theme == 0:  # spring
         return "grass_block" if q < 0.7 else "moss_block", petals("pink_petals", x, z) if r < 0.45 else None
@@ -412,7 +474,7 @@ def season(theme, x, z, out):
 
 def workshop(B, x0, y0, z0, s, theme):
     """x0: the west side of its canvas; s: 1 when one looks at it from the south. Returns where one paints."""
-    west, east = x0 - 7, x0 + W + 6
+    west, east = x0 - SIDE, x0 + W + SIDE - 1
     at = lambda out: z0 + s * out
     accent = ("pink", "lime", "orange", "light_blue", "white", "green", "blue", "purple")[theme]
     for x in range(west, east + 1):
@@ -435,6 +497,8 @@ def workshop(B, x0, y0, z0, s, theme):
     for x in range(west + 1, east):
         for out in range(1, EDGE):
             ground, plant = season(theme, x, at(out), out)
+            if abs(x - x0 - W // 2 - 9 * math.sin(out / 9 + theme)) < 1.6 and ground != "water" and out > 3:
+                ground, plant = "andesite" if hsh(x, out, 62) < 0.7 else "stone_bricks", None  # a path
             B[x, y0, at(out)] = ground
             if ground == "water":
                 below = "sea_lantern" if hsh(x, out, 60) < 0.08 else "prismarine"
@@ -449,34 +513,44 @@ def workshop(B, x0, y0, z0, s, theme):
             3: ("spruce_leaves", "spruce_wood"),
             7: ("azalea_leaves", "oak_wood"),
         }[theme]
-        for k, (a, out) in enumerate(((-21, 14), (-13, 10), (12, 11), (20, 14), (-4, 7), (5, 12))):
+        for k in range(26):  # small ones near the canvas, where one looks down
+            a, out = round(-50 + 100 * hsh(k, theme, 63)), 5 + round(36 * hsh(theme, k, 64))
             bonsai(trees, middle + a, y0, at(out), leaf, wood, k)
-    if theme in (4, 6):
-        for k, (a, out, r) in enumerate(((-17, 7, 2), (-4, 10, 1), (9, 6, 2), (19, 11, 2), (2, 4, 1))):
-            rocks(trees, middle + a, y0 + 1, at(out), r, 20 + k)
+    kinds = {0: "cerisier", 1: "saule", 2: "erable", 7: "cerisier"}
+    for k, (a, out) in enumerate(((-42, 30), (41, 33), (-30, 40), (29, 41)) if theme in kinds else ()):
+        soil = {(middle + a + p, y0, at(out) + q): "dirt" for p in range(-4, 5) for q in range(-4, 5)}
+        grown = dict(soil)
+        tree(grown, middle + a, at(out), y0, kinds[theme], ("moyen", "grand")[k < 2], k + theme, 1)
+        trees.update((p, b) for p, b in grown.items() if p not in soil)
+    if theme in (1, 4, 6):
+        for k in range(12):
+            a, out = round(-48 + 96 * hsh(k, theme, 65)), 5 + round(36 * hsh(theme, k, 66))
+            rocks(trees, middle + a, y0 + 1, at(out), 1 + k % 3, 20 + k)
     if theme == 6:
-        gate(trees, middle, y0 + 1, at(8), 3, 5)
+        gate(trees, middle, y0 + 1, at(24), 4, 7)
     if theme == 5:
         for x in range(west + 1, east):
-            for out in range(2, 18):
-                if hsh(x, out, 71) < (0.4 if abs(x - middle) > 16 else 0.12):
+            for out in range(3, EDGE - 3):
+                if hsh(x, out, 71) < (0.34 if noise(x + 50, out + 50, 11, 72) > 0.45 else 0.03):
                     B[x, y0, at(out)] = "podzol"
-                    for k in range(1, 9):
+                    tall = 8 + int(9 * hsh(out, x, 73))
+                    for k in range(1, tall + 1):
                         trees[x, y0 + k, at(out)] = "bamboo[age=1,leaves=%s]" % (
-                            "large" if k > 6 else "small" if k > 4 else "none"
+                            "large" if k > tall - 2 else "small" if k > tall - 4 else "none"
                         )
     deck = y0 + DECK
     painter = (middle, deck + 1, at(SIT - 0.5) + 0.5)
     seen = view([painter], x0, y0 + 2, z0)
-    for p, b in trees.items():
-        if p not in seen:
-            B[p] = b
+    for p, b in trees.items():  # inside the walls only, and never before the canvas
+        inside = west < p[0] < east and y0 < p[1] < y0 + FLOOR - 1 and 0 < s * (p[2] - z0) < EDGE
+        if inside and p not in seen:
+            B[p] = b.replace("berries=true", "berries=false")
     grows = lambda p: B.get((p[0], p[1] - 1, p[2]), "").startswith(("bamboo[", "podzol"))
     for p in sorted(p for p, b in B.items() if b.startswith("bamboo[")):  # from the ground up
         if not grows(p):
             del B[p]
-    for k, a in enumerate((-24, -8, 8, 23)):  # lights in the garden
-        for out in (3, 16):
+    for k, a in enumerate(range(-50, 51, 14)):  # lights in the garden
+        for out in (4, 18, 32, 44):
             p = (middle + a + (k % 2), y0 + 1, at(out))
             if p not in seen and "water" not in B.get((p[0], y0, p[2]), ""):
                 B[p] = "ochre_froglight" if theme % 2 else "pearlescent_froglight"
@@ -499,17 +573,22 @@ def workshop(B, x0, y0, z0, s, theme):
                     "ochre_froglight" if (a + y) % 4 == 0 else "white_wool" if a in (1, 2) else "birch_planks"
                 )
         B[x + 1, deck + 9, at(LONG)] = B[x + 2, deck + 9, at(LONG)] = f"{accent}_wool"
-    for a in (-22, -12, 11, 21):
-        x = middle + a
-        B[x, y0 + FLOOR - 2, at(20)] = "iron_chain"
-        B[x, y0 + FLOOR - 3, at(20)] = f"{accent}_stained_glass"
-        B[x, y0 + FLOOR - 4, at(20)] = "ochre_froglight"
-        B[x, y0 + FLOOR - 5, at(20)] = f"{accent}_stained_glass"
+    for a in (*range(-50, -10, 13), *range(11, 51, 13)):  # great paper lanterns
+        for p in (-1, 0, 1):
+            for q in (-1, 0, 1):
+                for k in range(3):
+                    glow = p == q == 0 or (abs(p) + abs(q) == 1 and k == 1)
+                    here = middle + a + p, deck + 13 + k, at(EDGE + 2) + q
+                    if abs(p) + abs(q) < 2 and here not in seen:
+                        B[here] = "ochre_froglight" if glow else f"{accent}_wool"
+        for y in range(deck + 16, y0 + FLOOR - 1):
+            B[middle + a, y, at(EDGE + 2)] = "iron_chain"
     for a, b in ((-14, "bookshelf"), (13, "bookshelf"), (-9, "loom"), (8, "cartography_table")):
-        B[middle + a, deck + 1, at(23)] = b
-    for a in (-19, 18):
-        B[middle + a, deck + 1, at(22)] = f"{accent}_wool"
-        B[middle + a, deck + 2, at(22)] = "lantern"
+        for k in (0, 30, -30):
+            B[middle + a + k, deck + 1, at(LONG - 1)] = b
+    for a in (-34, -19, 18, 33):
+        B[middle + a, deck + 1, at(LONG - 2)] = f"{accent}_wool"
+        B[middle + a, deck + 2, at(LONG - 2)] = "lantern"
     assert not hides(B, (painter[0], painter[1] + EYE, painter[2]), x0, y0 + 2, z0), theme
     return painter
 
@@ -525,27 +604,40 @@ def shell(B):
             h = y - y0
             for x in range(x1, x2 + 1):
                 for z, out in ((z1, -1), (z2, 1)):
-                    a = (x - x1) % 9
+                    a, up = (x - x1) % 9, h % STOREY
+                    lit = hsh((x - x1) // 9, y // STOREY, 74 + out) < 0.78  # nobody in the other rooms
                     if a in (0, 1):
                         B[x, y, z + out] = RED if a == 0 else BEAM
-                    elif 3 <= a <= 7 and (4 <= h <= 9 or 15 <= h <= 23):
+                    elif 3 <= a <= 7 and 4 <= up <= 11:
                         B[x, y, z + out] = (
-                            "stripped_birch_wood" if a == 5 or h in (17, 21) else "ochre_froglight"
+                            "stripped_birch_wood"
+                            if a == 5 or up in (6, 9)
+                            else "ochre_froglight"
+                            if lit
+                            else "brown_stained_glass"
                         )
+                    elif up == 2:  # the rail of a gallery
+                        B[x, y, z + out] = "red_terracotta"
                     else:
-                        B[x, y, z + out] = "white_terracotta" if h % 13 else BEAM
+                        B[x, y, z + out] = "white_terracotta" if up else BEAM
             for z in range(z1 - 1, z2 + 2):
                 for x, out in ((x1, -1), (x2, 1)):
-                    B[x + out, y, z] = RED if (z - z1) % 9 == 0 else "white_terracotta" if h % 13 else BEAM
+                    B[x + out, y, z] = (
+                        RED if (z - z1) % 9 == 0 else "white_terracotta" if h % STOREY else BEAM
+                    )
     cz = (z1 + z2) // 2
     rx, rz = x2 + 1, (z2 - z1) // 2 + 1
     d = Draw(0, cz)
-    hipped(d, rx + 5, rz + 5, Y + FLOOR, (0, 1, 2, 4, 6, 8), inner=(rx + 1, rz + 1))
-    hipped(d, rx + 6, rz + 6, top, tuple(int(k * 0.9) for k in range(60)))
+    for k in range(1, 2 * FLOOR // STOREY, 2):  # a skirt of tiles over every other row of windows
+        wide = 5 if k % 4 == 3 else 3
+        hipped(
+            d, rx + wide, rz + wide, Y + k * STOREY + STOREY - 2, (0, 1, 2, 4, 6, 8), inner=(rx + 1, rz + 1)
+        )
+    hipped(d, rx + 6, rz + 6, top, tuple(int(k * 0.72) for k in range(90)))
     for p, b in d.B.items():
         B.setdefault(p, b)
     for x in range(-rx + rz, rx - rz + 1):  # the ridge
-        y = max(y for y in range(top, top + 50) if (x, y, cz) in B)
+        y = max(y for y in range(top, 319) if (x, y, cz) in B)
         B[x, y + 1, cz] = "polished_blackstone"
     for x in (-rx + rz - 1, rx - rz + 1):
         for k in range(4):
@@ -558,9 +650,9 @@ def maison(g):
     B, z = {}, FACADE + 2
     ground = isle(
         B,
-        [(0, -22, 54), (-30, -36, 39), (30, -36, 39), (-30, 0, 38), (30, 0, 38), (0, 32, 32)],
+        [(-82, -70, 62), (82, -70, 62), (0, -50, 78), (-82, -16, 60), (82, -16, 60), (0, 46, 62)],
         Y - 1,
-        30,
+        18,
         33,
         GARDEN,
         hill=lambda x, c, t: 1 + amphitheatre(z)(x, c, t) if c > FACADE - 4 else 1,
@@ -569,7 +661,7 @@ def maison(g):
     canvas, painters = [], []
     for k in range(8):
         level, row, col = k // 4, k // 2 % 2, k % 2
-        x0 = (-W - 6, 7)[col]
+        x0 = (1 - W - SIDE, SIDE)[col]
         y0, z0, s = Y + FLOOR * level, (FIRST, FIRST - 2 * BACK)[row], (1, -1)[row]
         x, y, c = workshop(B, x0, y0, z0, s, k)
         canvas.append((x0, y0 + 2, z0, -s))
@@ -580,45 +672,64 @@ def maison(g):
             assert (x, c) in ground, ("the house is over the edge", x, c)
     pond(B, ground, z)
     front = {}
+    for p in [
+        p for p in B if FACADE + 1 < p[2] < FACADE + 11 and abs(p[0]) < A + 14 and Y < p[1] < Y + H + 10
+    ]:
+        del B[p]  # the skirts of the house stop on both sides of the theatre
     stage(front, z, False)  # it leans on the house: what goes deeper would come out in the workshops
     B.update({p: b for p, b in front.items() if p[2] > FACADE})
     seats = terraces(B, z)
     corner = (-W // 2, Y + 2, z)
-    free = view(seats, *corner)
+    free = view(seats, *corner, step=2)
     grove(
         B,
         ground,
         (
-            (-44, 34, "cerisier", "geant"),
-            (43, 34, "cerisier", "geant"),
-            (-34, 48, "erable", "grand"),
-            (33, 49, "cerisier", "ancien"),
-            (-61, 10, "cerisier", "grand"),
-            (61, 9, "erable", "grand"),
-            (-62, -32, "cerisier", "grand"),
-            (62, -34, "saule", "grand"),
-            (-8, 60, "cerisier", "ancien"),
-            (10, 60, "erable", "grand"),
+            (-54, 66, "cerisier", "geant"),
+            (54, 66, "cerisier", "geant"),
+            (-34, 84, "erable", "geant"),
+            (33, 86, "cerisier", "geant"),
+            (-94, 34, "cerisier", "geant"),
+            (94, 33, "erable", "geant"),
+            (-112, 30, "cerisier", "grand"),
+            (112, 31, "cerisier", "ancien"),
+            (-128, -40, "cerisier", "grand"),
+            (128, -42, "saule", "grand"),
+            (-128, -80, "erable", "grand"),
+            (128, -78, "cerisier", "grand"),
+            (-10, 101, "cerisier", "ancien"),
+            (12, 101, "erable", "grand"),
         ),
         free,
     )
-    for k, (x, c) in enumerate(((-38, 24), (37, 24))):
+    for k, (x, c) in enumerate(((-50, 54), (49, 54), (-46, 78), (45, 79))):
         sweets(B, x, c, max(ground[x + a, c + b] for a in range(-3, 4) for b in (-1, 0, 1)), k + 2)
-    for x, c in ((-23, 27), (22, 27), (-34, 36), (33, 36)):
+    for x, c in ((-56, 50), (56, 50), (-34, 62), (33, 62), (-28, 74), (27, 74), (-28, 92), (27, 92)):
         if (x, c) in ground:
             lamp(B, x, c, ground[x, c])
-    for x, c in ((-58, -4), (58, -4), (-58, -46), (58, -46)):
+    for x, c in (
+        (-90, 28),
+        (90, 28),
+        (-104, 28),
+        (104, 28),
+        (-126, -20),
+        (126, -20),
+        (-126, -60),
+        (126, -60),
+    ):
         if (x, c) in ground:
             post(B, x, c, ground[x, c], ew=True)
-    for x, c in ((-61, -10), (62, -12)):
+    for x, c in ((-130, 0), (130, -2), (-74, 58), (74, 58)):
         if (x, c) in ground:
             pine(B, x, c, ground[x, c], 9, 3)
     garden(B, ground, z)
-    for k, (x, y, c) in enumerate(((-58, 82, 24), (58, 83, 28), (0, 74, 62), (-38, 78, -68), (42, 79, -67))):
-        haze(B, x, y, c, 14, 5, 960 + k)
+    for k, (x, y, c) in enumerate(
+        ((-110, 82, 50), (108, 83, 54), (0, 76, 112), (-78, 78, -132), (82, 79, -130))
+    ):
+        haze(B, x, y, c, 22, 7, 960 + k)
     for x, y, c in seats:
         assert len(hides(B, (x, y + EYE, c), *corner, step=2)) <= W * H // 4 // 10, (x, c)
-    print("maison:", len(B), "blocks")
+    B = seen_only("maison", B)
     cx = g["x"]
     g["canvas"] = moved(canvas, cx)
     g["painters"] = moved(painters, cx)

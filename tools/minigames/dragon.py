@@ -7,6 +7,7 @@ Drawn around (0, 0), as vallee.py.
 
 import math
 
+import abysses
 import tempete
 from arenas import hsh, noise, pick
 from decor import gate, lamp, paste, pavilion, pine
@@ -403,9 +404,12 @@ def dragon(g):
     kx, _, kz = map(round, polar(201, 154, 0))
     gx, _, gz = polar(148, 190, 0)
     kept = [(lx, lz, 26), (kx, kz, 42), (gx, gz, 44)]
+    arches = [(polar(a, far, y), yaw) for a, far, y, yaw in ((74, 104, 106, 20), (246, 84, 102, 75))]
+    kept += [(x, z, 40) for (x, _, z), _ in arches]
+    kept += [(x, z, 24) for x, _, z, _ in abysses.coils(SEA)[::5]]
     stack(B, lx, lz, 13, SEA + 14, 99, clear)
     tempete.lighthouse(B, lx, lz, SEA + 13)
-    n = 0
+    low = []
     for i in range(700):  # rocks in the sea
         a, far = 360 * hsh(i, 1, 61), 34 + 182 * math.sqrt(hsh(i, 2, 61))
         x, _, z = polar(a, far, 0)
@@ -420,8 +424,8 @@ def dragon(g):
         if any(math.hypot(x - p, z - q) < free for p, q, free in kept):
             continue
         stack(B, round(x), round(z), r, top, 100 + i, clear)
-        n += 1
-        if n > 50:
+        low.append((round(x), round(z), r))
+        if len(low) > 50:
             break
     skies = []
     for i in range(110):  # rocks in the sky, along the first dive and before the dragon
@@ -460,6 +464,10 @@ def dragon(g):
     for a, far, top in ((322, 178, 222), (351, 108, 216), (12, 190, 218)):
         x, _, z = polar(a, far, 0)
         spout(B, round(x), round(z), top, a, wide)
+    k = (at[6] + at[7]) // 2  # a pierced rock over the way, two others on the open sea
+    abysses.arch(B, way[k], angle(way[k - 6], way[k + 6]), SEA, wide, 1)
+    for i, (middle, yaw) in enumerate(arches):
+        abysses.arch(B, middle, yaw, SEA, wide, 2 + i)
     k = at[5]
     x, _, z = way[k]
     great_gate(B, round(x), SEA, round(z), 19, 52, angle(way[k - 8], way[k + 8]))
@@ -470,6 +478,19 @@ def dragon(g):
     tempete.swarm(B, way, wide)
     tempete.moon(B, 74, 214, 232, 25)
     tempete.buoys(B, way, SEA, clear)
+    holy = abysses.shrines(B, low[::2], SEA, wide)
+    abysses.serpent(B, SEA, wide)
+    homes = abysses.town(
+        B, SEA, wide | {(round(x), SEA + k, round(z)) for x, _, z, _ in line for k in (2, 5, 9)}
+    )
+    abysses.falls(B, skies, SEA, wide)
+    broken = abysses.ruins(B, way, wide)
+    lights = abysses.lanterns(B, way, wide)
+    abysses.maelstrom(B, SEA)
+    abysses.swell(B, SEA, EDGE, wide)
+    abysses.reefs(B, SEA, EDGE)
+    abysses.rim(B, SEA, EDGE, wide)
+    print("  sea:", holy, "shrines,", homes, "houses,", broken, "ruins,", lights, "lanterns")
     for c in clear:
         B.pop(c, None)
     x, y, z, _ = body(B, line)
@@ -479,9 +500,10 @@ def dragon(g):
         B.pop(c, None)
     stage(B, GROUND - 30)
     hoops(B, way, at, WAY, "purple_concrete", "pearlescent_froglight")
+    abysses.settle(B)
     cx = g["x"]
     g["storm"] = [
         (cx + round(x), SEA + 1, round(z)) for x, _, z in (polar(a, 214, 0) for a in range(20, 380, 45))
     ]
-    print("dragon:", len(B), "blocks,", n, "rocks,", len(skies), "in the sky,", bridges, "bridges")
+    print("dragon:", len(B), "blocks,", len(low), "rocks,", len(skies), "in the sky,", bridges, "bridges")
     return opened(g, B, way, at, WAY, clear, SEA + 1)

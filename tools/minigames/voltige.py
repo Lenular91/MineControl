@@ -3,25 +3,20 @@ dragon.py.
 
 Everybody wears wings that nothing breaks. The game itself flies the player: the only way to give them speed is an
 enchantment, so the wings have one that pushes when a score asks for it. A ring gives nothing, a golden one speed,
-a wind lifts, a shaft throws up. Who lands, falls in the water, misses a ring or crouches comes back to the last
+a wind carries up to the height of the next ring and no further, wherever one looks. Who lands, falls in the water, misses a ring or crouches comes back to the last
 ring, their wings still open when they were. What a ring does, and the flight, are those that plane.py simulates.
 """
 
 import math
 
 import bateaux
-from plane import BACK, BOUND, DEEP, HOLE, LAUNCH, LIFT, NEAR, PUSH, RISE, STILL, TOP, missed
+from plane import AHEAD, BACK, CALM, DEEP, HOLD, HOLE, LAUNCH, NEAR, PUSH, RISE, STILL, TALL, missed
 
 CROUCH = "predicate minijeux:el_accroupi"  # the key: who glides never has the pose
-GATE = {
-    None: 2,
-    "or": 2,
-    "puits": 4,
-    "vent": 6,
-    "cime": 5,
-}  # the push for who comes back to a ring; 1: the stage
-# What « mj_el_elan » asks for; from 30 on, one value for each slope of the look
-FORWARD, GOLD, AGAIN, WIND, SHAFT, OVER, REBOUND = 1, 2, 3, 30, 40, 50, 60
+# What « mj_el_elan » asks for; from 30 on, a push upwards, from 40 on downwards: one value for each slope of the look
+FORWARD, GOLD, AGAIN, WIND, OVER, NOTHING, UP, DOWN = 1, 2, 3, 4, 5, 6, 30, 40
+# The push for who comes back to a ring
+GATE = {None: AGAIN, "or": AGAIN, "vent": AGAIN, "cime": OVER, "puits": NOTHING}
 SLOPES = ((-90, -64), (-64, -40), (-40, 40), (40, 64), (64, 90))
 COLOURS = (0xFFB7D5, 0x8FE0FF, 0xFFD65C, 0xB9F28A, 0xC9A6FF, 0xFF8A7A, 0xF6F2FF, 0x5FE3C0)
 FLAG = lambda **f: (
@@ -41,10 +36,11 @@ def load(g):
     return [
         *(
             f"scoreboard objectives add {k} dummy"
-            for k in ("mj_ba_rang", "mj_el_elan", "mj_el_pret", "mj_el_num")
+            for k in ("mj_ba_rang", *(f"mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la")))
         ),
         f"scoreboard players set #portes_{g['id']} mj_n {len(g['rings'])}",
         f"scoreboard players set #plumes mj_n {len(COLOURS)}",
+        "scoreboard players set #2 mj_n 2",
     ]
 
 
@@ -64,6 +60,8 @@ def tick(g):
     return [
         f"execute if {t} 60 as {on} at @s run function minijeux:{i}/ailes",
         f"execute if {t} 61.. as {on} at @s run function minijeux:{i}/joueur",
+        f"scoreboard players operation #el_pair mj_n = #{i}_t mj_n",
+        "scoreboard players operation #el_pair mj_n %= #2 mj_n",
         f"scoreboard players operation #el_tour mj_n = #{i}_t mj_n",
         "scoreboard players operation #el_tour mj_n %= #5 mj_n",
         f"execute if score #el_tour mj_n matches 0 as {on} at @s run function minijeux:{i}/guide",
@@ -97,16 +95,27 @@ def effects():
         [0.0, 1.0, 0.0],
     )
     out = [push(FORWARD, ahead, all_, LAUNCH), push(GOLD, ahead, all_, PUSH), push(AGAIN, ahead, all_, BACK)]
-    for first, (along, lift) in ((WIND, LIFT), (SHAFT, (0, RISE)), (OVER, TOP), (REBOUND, BOUND)):
-        for k, (low, top) in enumerate(SLOPES):
-            middle = math.radians((abs(low) + abs(top)) / 2 if low * top > 0 else 25)
+    out += [push(WIND, ahead, flat, AHEAD["vent"]), push(OVER, ahead, flat, AHEAD["cime"])]
+    for k, (low, top) in enumerate(SLOPES):
+        middle = math.radians((abs(low) + abs(top)) / 2 if low * top > 0 else 25)
+        for ask, much in ((UP + k, RISE), (DOWN + k, -HOLD)):
             if abs(low + top) > 130:  # straight up or down: along the look
-                out.append(push(first + k, ahead, high, -math.copysign(lift / math.sin(middle), low + top)))
+                out.append(push(ask, ahead, high, -math.copysign(1, low + top) * much / math.sin(middle)))
             else:
-                out.append(push(first + k, up, high, lift / math.cos(middle)))
-            if along:
-                out.append(push(first + k, ahead, flat, along))
+                out.append(push(ask, up, high, much / math.cos(middle)))
     return out
+
+
+def carry(ring):
+    """The wind of a ring: how high it carries, and how fast (for two ticks); none ends the wind before."""
+    if not ring["lift"]:
+        return ["scoreboard players set @s mj_el_haut 0"]
+    high, fast = ring["lift"]
+    return [
+        f"scoreboard players set @s mj_el_haut {round(high * 100)}",
+        f"scoreboard players set @s mj_el_vite {round(fast * 200)}",
+        "scoreboard players set @s mj_el_la 99999",  # not measured yet: pushed at once
+    ]
 
 
 def shared(kit):
@@ -168,12 +177,17 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "title @s title " + SNBT({"text": SC(big), "color": colour, "bold": True}),
     ]
     here = lambda k: f"execute if score #g mj_n matches {k} "
+    slopes = lambda ask: [
+        f"execute if entity @s[x_rotation={low}..{top}] run scoreboard players set @s mj_el_elan {ask + s}"
+        for s, (low, top) in enumerate(SLOPES)
+    ]
     F(
         "numero",
         f"scoreboard players add #{i}_num mj_n 1",
         f"scoreboard players operation @s mj_el_num = #{i}_num mj_n",
         "scoreboard players operation @s mj_el_num %= #plumes mj_n",
         "scoreboard players set @s mj_el_elan 0",
+        "scoreboard players set @s mj_el_haut 0",
         "scoreboard players set @s mj_el_pret 1",
     )
     F(
@@ -208,6 +222,8 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         f"execute if {CROUCH} run return run {call('retour')}",
         f"execute unless entity @s[x={x - half - 12},y=-64,z={-half - 12},dx={2 * half + 24},dy=500,dz={2 * half + 24}]"
         f" run return run {call('retour')}",
+        "execute if score #el_pair mj_n matches 0 if score @s mj_el_haut matches 1.. if score @s mj_el_elan"
+        f" matches 0 run {call('porte')}",
         "scoreboard players operation #g mj_n = @s mj_etape",
         f"scoreboard players operation #g mj_n %= #portes_{i} mj_n",
         *(here(k) + f"run return run {call(f'vers_{k}')}" for k in range(n)),
@@ -222,22 +238,26 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     F(
         "ouvre",
         "effect clear @s slow_falling",
-        f"execute if score @s mj_el_pret matches 1 run scoreboard players set @s mj_el_elan {FORWARD}",
-        f"execute if score @s mj_el_pret matches 2 run scoreboard players set @s mj_el_elan {AGAIN}",
-        *(f"execute if score @s mj_el_pret matches {k} run {call(f'souffle_{k}')}" for k in (4, 5, 6)),
+        "scoreboard players operation @s mj_el_elan = @s mj_el_pret",
         "scoreboard players set @s mj_el_pret 0",
         "playsound item.elytra.flying master @s ~ ~ ~ 0.3 1.6",
     )
-    for k, first in ((3, WIND), (4, SHAFT), (5, OVER), (6, REBOUND)):
-        F(
-            f"souffle_{k}",
-            *(
-                f"execute if entity @s[x_rotation={low}..{top}] run scoreboard players set @s mj_el_elan {first + s}"
-                for s, (low, top) in enumerate(SLOPES)
-            ),
-            f"playsound entity.breeze.{'wind_burst' if k == 4 else 'jump'} master @s ~ ~ ~ 1 {0.8 if k == 4 else 1.2}",
-            "particle gust ~ ~ ~ 1 1 1 0 4",
-        )
+    F(  # carried by a wind: up to the height of the next ring, never faster than it says, and kept from going higher
+        "porte",
+        "execute store result score #y mj_n run data get entity @s Pos[1] 100",
+        "scoreboard players operation #vy mj_n = #y mj_n",
+        "scoreboard players operation #vy mj_n -= @s mj_el_la",
+        "scoreboard players operation @s mj_el_la = #y mj_n",
+        f"execute if score #y mj_n >= @s mj_el_haut run return run {call('retient')}",
+        "execute if score #vy mj_n >= @s mj_el_vite run return 0",
+        *slopes(UP),
+        "particle gust ~ ~ ~ 0.6 0.4 0.6 0 1",
+    )
+    F(
+        "retient",
+        f"execute unless score #vy mj_n matches {round(CALM * 200)}.. run return 0",
+        *slopes(DOWN),
+    )
     F(  # to the middle of the shaft, away from its walls; a teleport to a place written in full stops them
         "fige",
         f"data modify storage {bateaux.HOLD} p.y set from entity @s Pos[1]",
@@ -246,7 +266,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     F("fixe", "$tp @s $(x) $(y) $(z)")
     # ------------------------------------------------------------------ each ring
     for k, r in enumerate(rings):
-        kind, push = r["kind"], GATE[r["kind"]]
+        kind = r["kind"]
         at = lambda c: "positioned {:.2f} {:.2f} {:.2f}".format(*c)
         near = DEEP if kind == "puits" else NEAR
         off = missed(r)
@@ -255,7 +275,10 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
             f"vers_{k}",
             f"execute {at((r['x'], r['y'], r['z']))} if entity @s[distance=..{near:.1f}] run return run {call(f'passe_{k}')}",
             *(
-                [f"execute {at(off[0])} if entity @s[distance=..{off[1]}] run return run {call('manque')}"]
+                [
+                    f"execute if entity @s[y={off[0][1] - TALL:.0f},dy={2 * TALL}] positioned {off[0][0]:.2f} ~ {off[0][2]:.2f}"
+                    f" if entity @s[distance=..{off[1]}] run return run {call('manque')}"
+                ]
                 if off
                 else []
             ),
@@ -265,8 +288,13 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
             f"guide_{k}",
             *("particle {} {:.2f} {:.2f} {:.2f} 0 0 0 0 1 force @s".format(spark, *c) for c in circle(r)),
         )
+        breeze = lambda sound, high: [
+            f"playsound entity.breeze.{sound} master @s ~ ~ ~ 1 {high}",
+            "particle gust ~ ~ ~ 1 1 1 0 4",
+        ]
         F(
             f"passe_{k}",
+            *carry(r),
             *(
                 [
                     f"data modify storage {bateaux.HOLD} p set value {{x: {r['x']:.2f}d, z: {r['z']:.2f}d}}",
@@ -285,9 +313,9 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
                         "playsound entity.firework_rocket.launch master @s ~ ~ ~ 1 1.3",
                         "particle firework ~ ~ ~ 0.6 0.6 0.6 0.1 25",
                     ],
-                    "vent": [f"execute at @s run {call('souffle_3')}"],
-                    "cime": [f"execute at @s run {call('souffle_5')}"],
-                    "puits": [f"execute at @s run {call('souffle_4')}"],
+                    "vent": [f"scoreboard players set @s mj_el_elan {WIND}", *breeze("jump", 1.2)],
+                    "cime": [f"scoreboard players set @s mj_el_elan {OVER}", *breeze("jump", 1.2)],
+                    "puits": breeze("wind_burst", 0.8),
                 }[kind]
             ),
             call("passe"),
@@ -295,7 +323,8 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         F(
             f"retour_{k}",
             f"tp @s {r['x']:.2f} {r['y'] - 0.5:.2f} {r['z']:.2f} {r['yaw']:.1f} 0",
-            f"scoreboard players set @s mj_el_pret {push}",
+            *(carry(r) if r["lift"] else []),
+            f"scoreboard players set @s mj_el_pret {GATE[kind]}",
         )
     F(
         "guide",
@@ -312,6 +341,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     F(
         "retour",
         miss,
+        "scoreboard players set @s mj_el_haut 0",
         "effect give @s slow_falling 30 0 true",
         "playsound entity.breeze.slide master @s ~ ~ ~ 0.8 1.2",
         f"execute unless {FLAG(is_fall_flying=True)} run "
@@ -339,7 +369,11 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "item replace entity @s armor.chest with air",
         *(f"effect clear @s {e}" for e in ("resistance", "fire_resistance", "slow_falling")),
     )
-    F("sort", call("range"), *(f"scoreboard players reset @s mj_el_{k}" for k in ("elan", "pret", "num")))
+    F(
+        "sort",
+        call("range"),
+        *(f"scoreboard players reset @s mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la")),
+    )
     if g.get("storm"):  # far from everybody, over the water: a flash and a rumble
         F(
             "orage",

@@ -11,7 +11,7 @@ import struct
 from pathlib import Path
 
 DATA_VERSION = 4790  # that of GAME_VERSION; a later game converts the files when it reads them
-BIG = 64  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
+BIG = 160  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them
 PIECE = 60_000  # blocks in one file: the game holds about 400 bytes for each of them while it reads it
 
 
@@ -41,9 +41,10 @@ def words(line):
 def split(lines):
     """What stays a command, before and after the structure; and its blocks, by place.
 
-    The large boxes come first, water included: lanterns and lily pads of the structure lean on them.
+    The large boxes come first: lanterns of the structure lean on them. Those of water come last: it would run
+    out of a lake whose bed is not laid yet, and stay under it for ever.
     """
-    before, blocks, after = [], {}, []
+    before, blocks, wet, after = [], {}, [], []
     for line in lines:
         if not line.startswith(("fill ", "setblock ")):
             after.append(line)
@@ -54,7 +55,7 @@ def split(lines):
             after.append(line)
             continue
         if size >= BIG:
-            before.append(line)
+            (wet if block in ("water", "lava") else before).append(line)
             continue
         for x in range(x1, x2 + 1):
             for y in range(y1, y2 + 1):
@@ -62,7 +63,7 @@ def split(lines):
                     assert (x, y, z) not in blocks, line  # drawn twice: the order would matter
                     blocks[x, y, z] = block
     name = lambda block: block.split("[")[0]
-    boxes = [(box, name(block)) for box, block, _ in map(words, before)]
+    boxes = [(box, name(block)) for box, block, _ in map(words, before + wet)]
 
     def at(x, y, z):
         """The block there: of the structure, or of the large boxes that are laid before it."""
@@ -79,14 +80,14 @@ def split(lines):
         if kind in LAMPS:
             return at(x, y + (1 if "hanging=true" in block else -1), z) not in FULL
         if kind == "lily_pad":
-            return at(x, y - 1, z) != "water"
+            return True  # the water may come after the structure
         return kind == "dead_bush" or kind in GROWS and at(x, y - 1, z) not in SOIL
 
     alone = [(p, block) for p, block in blocks.items() if loose(p, block)]
     for p, _ in alone:
         del blocks[p]
     lone = [f"setblock {x} {y} {z} {block}" for (x, y, z), block in alone]
-    return before, blocks, lone + after
+    return before, blocks, wet + lone + after
 
 
 def cut(blocks):

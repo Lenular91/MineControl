@@ -5,6 +5,7 @@ then comes the text. What stands on it (goods, games) are ordinary items, so not
 plugin. A drawn button is a few squares holding an item nobody sees: it still has its text and its click.
 """
 
+import math
 import textwrap
 from random import Random
 
@@ -316,41 +317,52 @@ def mouse(s, x, y, right):
 
 # ---------------------------------------------------------------------- the windows
 def compass(counts):
-    """For each family: its row, how many squares its name takes, and the squares of its games. Six of them follow
-    the name; three more stand under them, next to what the two clicks do."""
+    """For each family: its first row, how many it takes, and the squares of its games. All of them start in the same
+    column, after the name; more than six share two rows."""
     out, row = [], 0
     for count in counts:
-        assert count < 10, "a family has too many games for two rows of the compass"
-        first = 4 if count < 6 else 3
-        squares = [(row, first + c) for c in range(min(count, 6))]
-        squares += [(row + 1, 6 + c) for c in range(count - 6)]
-        out.append((row, first, squares))
-        row += 1 + (count > 6)
-    assert row <= 6 and sum(count > 6 for count in counts) == 1  # the clicks are told beside the second row
+        high = math.ceil(count / 6)
+        along = math.ceil(count / high)
+        out.append((row, high, [(row + k // along, NAMED + k % along) for k in range(count)]))
+        row += high
+    assert row <= 6, "too many games for the compass"
+    aside = [at for *_, squares in out for at in squares if at[0] < CLICKS and at[1] > 6]
+    assert not aside, "no room left to tell what the clicks do"
     return out
+
+
+NAMED, CLICKS = 3, 4  # squares of the name of a family; rows beside which a board tells the two clicks
 
 
 def games(title, rows):
     """The compass: a row for each family of games. rows: (name, icon, colour, how many games)."""
     s = Sheet(6, title, seed=1)
-    for (k, first, squares), (name, icon, col, count) in zip(compass([r[-1] for r in rows]), rows):
+    for (k, high, squares), (name, icon, col, count) in zip(compass([r[-1] for r in rows]), rows):
         x, y = s.square(k, 0)
-        s.plate(x, y + 1, SLOT * first - 1, 16, col)
-        if first > 3:
-            s.picture(x + 7, y + 4, icon)
-        s.write(x + (20 if first > 3 else 5), y + 5, name)
+        x, w, h = x - 3, SLOT * NAMED + 2, SLOT * high - 2
+        s.plate(x, y + 1, w, h, col)
+        left = x + 3 + (w - 3 - s.wide(name)) // 2
+        if high > 1:
+            s.picture(x + 3 + (w - 3 - 18) // 2, y + 3, icon, 2)
+            s.write(left, y + h - 9, name)
+        else:
+            s.write(left, y + 5, name)
         s.wells(squares, col)
-        if count < 5:
-            s.petals(2 * (5 - count), LEFT + SLOT * (4 + count) + 3, y + 3, W - 9, y + 15)
-        if count > 6:
-            under = k + 1
-    x, y = s.square(under, 0)
-    a, b = "Jouer", "Regarder"
-    x += (6 * SLOT - (13 + s.wide(a) + 8 + 13 + s.wide(b))) // 2
-    mouse(s, x, y + 3, False)
-    x = s.write(x + 13, y + 5, a) + 7
-    mouse(s, x, y + 3, True)
-    s.write(x + 13, y + 5, b)
+        if k >= CLICKS and count < 6:
+            s.petals(2 * (6 - count), LEFT + SLOT * (NAMED + count) + 3, y + 3, W - 9, y + 15)
+    # a wooden board on two ropes: what the two clicks do
+    x, y = s.square(0, 7)
+    w, h = 2 * SLOT - 2, CLICKS * SLOT - 9
+    x += 3
+    for rope in (5, w - 6):
+        s.box(x + rope, y - 1, 1, 8, BARK2)
+    s.box(x, y + 6, w, h, BARK2)
+    s.box(x + 1, y + 7, w - 2, h - 2, BARK)
+    s.box(x + 2, y + 8, w - 4, h - 4, mix(BARK2, INK, 0.45))
+    for k, word in enumerate(("Jouer", "Voir")):
+        top = y + 12 + k * 28
+        mouse(s, x + (w - 9) // 2, top, k == 1)
+        s.write(x + (w - s.wide(word)) // 2, top + 14, word, PALE)
     return s.im
 
 

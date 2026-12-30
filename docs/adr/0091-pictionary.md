@@ -9,7 +9,7 @@
 
 ## Décision
 
-- **Une toile de 40 blocs sur 24, peinte à distance.** On garde le clic droit enfoncé et le trait suit le regard. Le point visé est calculé à
+- **Une toile de 96 blocs sur 56, peinte à distance.** On garde le clic droit enfoncé et le trait suit le regard. Le point visé est calculé à
   chaque instant, puis relié au précédent : un geste rapide ne laisse pas de trous.
 - **De vrais outils** : trois pinceaux, un seau, une gomme, un retour en arrière de six gestes et une page blanche. Les couleurs se prennent en
   regardant les pots autour de la toile.
@@ -24,4 +24,6 @@
 ## Conséquences
 
 - Il faut être deux. À trois ou plus, la partie est bien plus drôle : l'écran du jeu le dit.
+- La première toile, de 40 blocs sur 24, ne permettait que de très petits dessins. Celle-ci a 5 376 cases au lieu de 960, des pinceaux de 1, 3
+  et 7 cases, et des gradins plus éloignés pour la voir en entier.
 - Le moteur de dessin (`toile.py`) sert aussi au Téléphone dessiné ([ADR 0092](0092-telephone-dessine.md)).

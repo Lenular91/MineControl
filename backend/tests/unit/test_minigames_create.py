@@ -466,6 +466,28 @@ def test_a_spectator_stays_around_their_game() -> None:
     ]
 
 
+def test_every_balcony_is_inside_the_place_its_spectators_may_fly_in() -> None:
+    """Brought back to a balcony outside of it, they were held there: nobody could move."""
+    pack = _data_pack()
+    places = re.findall(
+        r"mj_lieu matches (\d+) unless entity"
+        r" @s\[x=([^,]+),y=([^,]+),z=([^,]+),dx=([^,]+),dy=([^,]+),dz=([^\]]+)\]",
+        pack["function/spectre/tick.mcfunction"],
+    )
+    back = dict(
+        re.findall(
+            r"mj_lieu matches (\d+) run tp @s (\S+ \S+ \S+)",
+            pack["function/spectre/rappel.mcfunction"],
+        )
+    )
+    assert len(places) == len(back) > 50
+    for number, *box in places:
+        low, size = [int(v) for v in box[:3]], [int(v) for v in box[3:]]
+        at = [float(v) for v in back[number].split()]
+        for start, wide, place in zip(low, size, at, strict=True):
+            assert start < place < start + wide - 2, number
+
+
 def _last_minute(arrived: int, climbing: int) -> bool:
     """Runs the rule's own commands with these players in the race."""
     score = {"#jump_a": arrived, "#100": 100}

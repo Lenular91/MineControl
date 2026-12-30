@@ -29,3 +29,17 @@
 - La mise à jour d'un serveur dure plus longtemps, une seule fois : environ une minute et demie pour poser les cartes, avec quelques secondes
   de blocage. Personne ne peut jouer pendant ce temps.
 - La course prend une place du Parcours au hub. Neuf places restent libres.
+
+## Suite : des vents qui portent (30 décembre 2026)
+
+Les premières vraies parties ont montré trois défauts : le vent du puits ne montait pas assez, celui des anneaux bleus de la Mer du dragon
+jetait beaucoup trop haut, et l'on restait bloqué dans la salle d'attente après l'arrivée.
+
+- **Un vent porte, il ne jette plus.** Une poussée unique dépendait du regard et de la vitesse de chacun. Le vent pousse maintenant peu à peu,
+  sans dépasser une vitesse fixée, et retient à la hauteur de l'anneau suivant qui monterait plus haut.
+- **Un anneau se manque aussi par le haut.** Passer très au-dessus ou très au-dessous sans le franchir ramène au précédent. Avant, un joueur trop
+  haut n'était prévenu de rien et ne pouvait plus finir.
+- **La construction essaie aussi de mauvais pilotes** : ils regardent le ciel, le sol ou droit devant, et reçoivent les poussées en retard. Elle
+  s'arrête si plus d'un sur vingt n'atteint pas l'anneau suivant, ou si un seul le dépasse de plus de 28 blocs.
+- **La zone des spectateurs contient la salle d'attente.** Trop basse, elle les y ramenait à chaque instant.
+- **La Mer du dragon est habitée** (`abysses.py`) : sanctuaires, maisons, ruines, lanternes, arches, serpent de mer et mur de nuages.

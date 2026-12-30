@@ -36,18 +36,18 @@ def _rings(arena: str) -> list[tuple[float, float, float, float]]:
     return rings
 
 
-def _missed(arena: str, k: int) -> tuple[float, float, float, float] | None:
-    """The ball of air behind a ring: who is in it went past the ring."""
+def _missed(arena: str, k: int) -> tuple[float, float, float, float, float] | None:
+    """The column of air behind a ring, for who went past it: x, z, radius, bottom, height."""
     found = re.search(
-        rf"positioned (\S+) (\S+) (\S+) if entity @s\[distance=\.\.(\S+?)\]"
-        rf" run return run function minijeux:{arena}/manque$",
+        rf"^execute if entity @s\[y=(\S+?),dy=(\S+?)\] positioned (\S+) ~ (\S+)"
+        rf" if entity @s\[distance=\.\.(\S+?)\] run return run function minijeux:{arena}/manque$",
         _function(arena, f"vers_{k}"),
         re.M,
     )
     if not found:
         return None
-    x, y, z, wide = map(float, found.groups())
-    return x, y, z, wide
+    low, tall, x, z, wide = map(float, found.groups())
+    return x, z, wide, low, tall
 
 
 def _pushes() -> list[tuple[int, list[float], list[float], float]]:
@@ -108,16 +108,19 @@ def test_nothing_stands_in_a_ring_nor_right_after_it(arena: str) -> None:
 @pytest.mark.parametrize("arena", MAPS)
 def test_a_missed_ring_is_told_only_to_who_went_past_it(arena: str) -> None:
     rings = _rings(arena)
-    balls = 0
+    told = 0
     for k, (x, y, z, near) in enumerate(rings):
-        ball = _missed(arena, k)
-        if ball is None:
+        column = _missed(arena, k)
+        if column is None:
             continue
-        balls += 1
-        assert math.dist(ball[:3], (x, y, z)) > ball[3] + near  # not while crossing the ring
-        before = rings[k - 1][:3]  # nor when one leaves from the ring before
-        assert math.dist(ball[:3], before) > ball[3]
-    assert balls >= 12
+        told += 1
+        cx, cz, wide, low, tall = column
+        assert math.dist((cx, cz), (x, z)) > wide + near  # not while crossing the ring
+        before = rings[k - 1]  # nor when one leaves from the ring before
+        assert math.dist((cx, cz), (before[0], before[2])) > wide
+        # who passes far over the ring, carried by their speed, must not look for it for ever
+        assert low <= y - 50 and y + 50 <= low + tall
+    assert told >= 12
 
 
 @pytest.mark.parametrize("arena", MAPS)
@@ -147,20 +150,85 @@ def test_two_laps_through_every_ring(arena: str) -> None:
 
 
 def test_the_pushes_are_the_same_whatever_one_looks_at() -> None:
-    """A wind lifts and a shaft throws straight up, even for who looks down or at the sky."""
-    slopes = ((-80, 0), (-50, 1), (-20, 2), (0, 2), (20, 2), (50, 3), (80, 4))
-    for pitch, slope in slopes:
+    """A wind only lifts, even for who looks down or at the sky."""
+    for pitch, slope in ((-80, 0), (-50, 1), (-20, 2), (0, 2), (20, 2), (50, 3), (80, 4)):
         ahead, up = _speed(30 + slope, pitch)
-        assert 0 <= ahead < 2 and 1.3 < up < 2.1, pitch
-        ahead, up = _speed(40 + slope, pitch)
-        assert abs(ahead) < 0.01 and 1.7 < up < 2.6, pitch
-        for wind in (50, 60):  # out of a shaft, and from a wind one comes back to
-            ahead, up = _speed(wind + slope, pitch)
-            assert 0 <= ahead < 3.4 and 1.3 < up < 2.6, (wind, pitch)
-    start, gold, again = (_speed(ask, 0) for ask in (1, 2, 3))
-    assert all(abs(up) < 0.01 for _, up in (start, gold, again))  # where one looks
+        assert abs(ahead) < 0.15 and 0.2 < up < 0.4, pitch
+        ahead, up = _speed(40 + slope, pitch)  # and holds who climbs over the next ring
+        assert abs(ahead) < 0.25 and -0.7 < up < -0.35, pitch
+    start, gold, again, wind, over = (_speed(ask, 0) for ask in (1, 2, 3, 4, 5))
+    assert all(abs(up) < 0.01 for _, up in (start, gold, again, wind, over))  # where one looks
     # a golden ring adds to the speed one has; who comes back to a ring has none
     assert 0.4 < gold[0] < 1 < start[0] < again[0] < 2.5
+    assert 0.2 < wind[0] < 0.7 < over[0]
+
+
+def _winds(arena: str) -> dict[int, tuple[int, int]]:
+    """Ring -> how high its wind carries (hundredths of a block), and how fast (for two ticks)."""
+    out = {}
+    for k in range(len(_rings(arena))):
+        text = _function(arena, f"passe_{k}")
+        high = re.search(r"^scoreboard players set @s mj_el_haut (\d+)$", text, re.M)
+        fast = re.search(r"^scoreboard players set @s mj_el_vite (\d+)$", text, re.M)
+        if high and int(high[1]):
+            assert fast
+            out[k] = int(high[1]), int(fast[1])
+    return out
+
+
+@pytest.mark.parametrize("arena", MAPS)
+def test_a_wind_carries_as_high_as_the_next_ring_and_no_higher(arena: str) -> None:
+    """One single push threw too high in the open, and not high enough in a shaft."""
+    rings, winds = _rings(arena), _winds(arena)
+    assert len(winds) >= 6
+    for k, (high, fast) in winds.items():
+        assert -5 <= high / 100 - rings[k + 1][1] <= 0
+        assert high / 100 > rings[k][1]
+        assert 60 <= fast <= 360
+        assert f"scoreboard players set @s mj_el_haut {high}" in _function(arena, f"retour_{k}")
+    lift = _function(arena, "porte").splitlines()
+    high_enough = next(k for k, line in enumerate(lift) if "mj_n >= @s mj_el_haut" in line)
+    calm = next(k for k, line in enumerate(lift) if "mj_n >= @s mj_el_vite" in line)
+    push = next(k for k, line in enumerate(lift) if "mj_el_elan 3" in line)
+    assert high_enough < calm < push  # high enough, or fast enough: no push
+    assert lift[high_enough].endswith(f"run return run function minijeux:{arena}/retient")
+    held = _function(arena, "retient").splitlines()  # only who still climbs
+    assert re.fullmatch(r"execute unless score #vy mj_n matches \d+\.\. run return 0", held[0])
+    assert all("mj_el_elan 4" in line for line in held[1:]) and len(held) == 6
+    # a ring that has no wind, and the way back, end the one before
+    assert "scoreboard players set @s mj_el_haut 0" in _function(arena, "passe_0").splitlines()
+    assert "scoreboard players set @s mj_el_haut 0" in _function(arena, "retour").splitlines()
+
+
+@pytest.mark.parametrize("arena", MAPS)
+def test_who_watches_can_leave_the_waiting_room(arena: str) -> None:
+    """Out of the box of their arena, spectators come back to the room: it must be inside."""
+    pack = _data_pack()
+    number = re.search(
+        r"mj_lieu=(\d+)\}\]", pack["function/seconde.mcfunction"].split(f"tag=mj_{arena},")[1]
+    )
+    assert number
+    lines = pack["function/spectre/tick.mcfunction"].splitlines()
+    (box,) = [
+        list(map(int, found.groups()))
+        for line in lines
+        if (
+            found := re.search(
+                rf"mj_lieu matches {number[1]} unless entity"
+                r" @s\[x=(\S+?),y=(\S+?),z=(\S+?),dx=(\S+?),dy=(\S+?),dz=(\S+?)\]",
+                line,
+            )
+        )
+    ]
+    back = re.search(
+        rf"mj_lieu matches {number[1]} run tp @s (\S+) (\S+) (\S+)",
+        pack["function/spectre/rappel.mcfunction"],
+    )
+    assert back
+    room = list(map(float, back.groups()))
+    assert all(low < at < low + size for low, at, size in zip(box[:3], room, box[3:], strict=True))
+    for ring in _rings(arena):
+        assert box[1] < ring[1] - 9 and ring[1] + 9 < box[1] + box[4]
 
 
 @pytest.mark.parametrize("arena", MAPS)
@@ -169,12 +237,13 @@ def test_out_of_a_shaft_one_is_turned_to_the_way_out(arena: str) -> None:
     top = [
         text
         for k in range(30)
-        if "souffle_5" in (text := _data_pack().get(f"function/{arena}/passe_{k}.mcfunction", ""))
+        if "mj_el_elan 5"
+        in (text := _data_pack().get(f"function/{arena}/passe_{k}.mcfunction", ""))
     ]
     middle = r"p set value \{x: -?[\d.]+d, z: -?[\d.]+d\}"  # away from the walls before the push
     assert re.search(middle, top[0])
     assert len(top) == 1  # out of a shaft: turned to the way out before the push
-    assert top[0].index("fige") < top[0].index("rotate @s") < top[0].index("souffle_5")
+    assert top[0].index("fige") < top[0].index("rotate @s") < top[0].index("mj_el_elan 5")
 
 
 @pytest.mark.parametrize("arena", MAPS)

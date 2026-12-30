@@ -1222,6 +1222,28 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert len(set(every)) == len(bundle.games) == 25
 
 
+def test_the_compass_is_one_straight_grid() -> None:
+    """The games of a category start under those of the one above, their name beside them."""
+    items = _window("jeux")["items"]
+    names = [item["slots"] for key, item in items.items() if key.startswith("quartier_")]
+    assert len(names) == 5
+    used: set[int] = set()
+    for spans, category in zip(names, minigames_bundle().categories, strict=True):
+        lines = sorted({slot // 9 for slot in spans})
+        assert sorted(spans) == [9 * line + k for line in lines for k in range(3)]
+        slots = sorted(
+            looks[0]["slot"]
+            for game, looks in _looks().items()
+            if next(g for g in minigames_bundle().games if g.id == game).category == category
+        )
+        assert sorted({slot // 9 for slot in slots}) == lines
+        used.update(lines)
+        rows = [[slot % 9 for slot in slots if slot // 9 == line] for line in lines]
+        assert all(row == list(range(3, 3 + len(row))) for row in rows)
+        assert len(rows[0]) - len(rows[-1]) <= 1  # shared between two rows, never a tail
+    assert used == set(range(6))
+
+
 def test_the_compass_says_how_many_a_side() -> None:
     items = _window("jeux")["items"]
     for duel, teams in DUELS.items():

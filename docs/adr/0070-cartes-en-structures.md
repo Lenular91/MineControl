@@ -52,3 +52,10 @@ pourtant « carte construite ».
 Mesuré ensuite sur la même mise à jour : plus aucun nettoyage complet de la mémoire Java, contre huit avant. Le
 monde obtenu a été comparé à celui d'avant sur 72 millions de blocs : hors de la carte qui manquait, 52 ont changé,
 de l'eau courante et une fleur.
+
+## Suite : l'eau en dernier (30 décembre 2026)
+
+- **L'eau et la lave se posent après les structures.** Posées avant, elles coulaient sous la carte par les trous du fond, encore vide : des
+  centaines de milliers de blocs d'eau restaient pour toujours sous la Mer du dragon.
+- **Un volume reste une commande à partir de 160 blocs**, au lieu de 64 : les nouveaux décors dépassaient presque la limite de lignes du jeu.
+- **Une carte trop large se charge en plusieurs fois.** Le jeu refuse de charger plus de 256 tronçons d'un coup, et ne charge alors rien.
