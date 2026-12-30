@@ -9,6 +9,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: the records of the races tell who holds them, in the window of each map and in a new list of the « Soirée » tab. Those
+  made before keep their player, and the lobby hears when one falls. See
+  [ADR 0095](docs/adr/0095-records-et-classement-general.md).
+- Minigames: a general ranking next to the one of the evening, with every round since the first. « Nouvelle soirée » only resets
+  the evening.
 - Minigames: play the same map again at once, with a click at the end of a game or `/rejouer`. When everybody wants to, the room
   empties after two seconds instead of eight, and a map that is about to open lets you in by itself instead of asking you to try
   again. Races now start after ten seconds. For a Dropper alone, the wait goes from 39 to about 15 seconds.
@@ -311,6 +316,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
+  be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
   finer brushes. The theatre and the eight workshops grew with it.
 - Minigames: the Dragon Sea of the elytra race is full of life: villages on stilts, shrines, ruins, hundreds of lanterns, stone arches,

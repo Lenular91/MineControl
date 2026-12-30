@@ -190,6 +190,10 @@ class Server(Base):
     # The players with a title before their name, in those games (ADR 0072).
     founder: Mapped[str | None] = mapped_column(String(16))
     admins: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    # The best time of each race, as the game last told it: {arena: [player, ticks]} (ADR 0095).
+    race_records: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default=text("'{}'")
+    )
     # Set only when the user explicitly accepts the Minecraft EULA.
     eula_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     install_state: Mapped[InstallState] = mapped_column(

@@ -31,6 +31,8 @@
 - **Parer à l'épée** avec le clic droit. Comme en 1.8, la parade est immédiate, vaut de tous les côtés et arrête la moitié du coup, pas le recul. Une
   épée qui réduit elle-même les dégâts perd ce recul : Minecraft ne l'envoie plus au joueur qui pare. C'est donc une protection portée par chacun, active
   seulement épée levée, qui divise les dégâts.
+- **Pas de main gauche.** Elle n'existait pas en 1.8. Avec l'épée levée au clic droit, les blocs qu'elle tenait ne se posaient plus. Ce qui y arrive
+  retourne aussitôt dans l'inventaire, sans rien perdre. Seul le Gun Game la garde, pour les fusées de son arbalète.
 - **Un coup critique en sautant, même en courant.** Aujourd'hui, le jeu le refuse à qui court.
 - **Les dégâts exacts de la 1.8** pour les épées et les haches. Le plugin d'arènes donnait un point de trop à la main nue.
 - **Viser un adversaire trop loin ne bloque plus les clics.** Après un clic dans le vide, Minecraft ignore les clics de la demi-seconde suivante. L'épée voit
@@ -40,7 +42,7 @@
 
 ## Conséquences
 
-- Avec une épée en main, le clic droit pare. Un objet tenu dans l'autre main ne s'utilise donc plus en même temps.
+- Avec une épée en main, le clic droit pare : il faut prendre ses blocs en main pour en poser, comme en 1.8.
 - Un clic dans le vide, sans personne dans la visée, bloque encore les clics pendant une demi-seconde. C'était déjà le cas en 1.8, et cela dépend du
   jeu de chaque joueur.
 - La 1.8 laissait passer un demi-point de plus à chaque coup paré. Cet écart n'est pas repris.

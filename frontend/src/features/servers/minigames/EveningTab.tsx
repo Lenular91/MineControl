@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Megaphone, Play, RotateCcw, Trophy, Undo2, Users } from "lucide-react";
+import { ArrowDownToLine, Flag, Megaphone, Play, RotateCcw, Trophy, Undo2, Users } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -18,11 +18,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatHourMinute } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { byCategory } from "./categories";
-import { PHASE_LABELS, inLobby, points, roundRunning, sendBlocked } from "./evening";
+import { PHASE_LABELS, inLobby, points, raceTime, roundRunning, sendBlocked } from "./evening";
 import { TitlesCard } from "./TitlesCard";
 
 /** The evening on a minigames server: next game, players and scores (ADR 0054). */
@@ -53,6 +54,7 @@ export function EveningTab({ server }: { server: ServerItem }) {
         <RankingCard server={server} view={view} />
         <RoundsCard view={view} />
       </div>
+      {view.records !== null && <RecordsCard view={view} records={view.records} />}
       <TitlesCard server={server} view={view} />
     </div>
   );
@@ -212,48 +214,39 @@ function RankingCard({ server, view }: { server: ServerItem; view: Evening }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Trophy className="size-4 text-primary" aria-hidden />
-          Classement de la soirée
+          Classement
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
           Victoire 3 points, deuxième 2, troisième 1, dernier 0. Égalité : 1 point par survivant.
         </p>
-        {empty ? (
-          <p className="text-sm text-muted-foreground">Le classement apparaît après la première manche.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="w-8 pb-2 font-medium"><span className="sr-only">Place</span>#</th>
-                <th scope="col" className="pb-2 font-medium">Joueur</th>
-                <th scope="col" className="pb-2 text-right font-medium">Victoires</th>
-                <th scope="col" className="pb-2 text-right font-medium">Points</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.standings.map((row) => (
-                <tr key={row.name} className={cn("border-t", row.place === 1 && "font-semibold text-primary")}>
-                  <td className="py-2 tabular-nums">{row.place}</td>
-                  <td className="py-2">{row.name}</td>
-                  <td className="py-2 text-right tabular-nums">{row.wins} / {row.played}</td>
-                  <td className="py-2 text-right tabular-nums">{row.points}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {announce.isError && <ErrorState title="Classement non affiché" error={announce.error} />}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={empty || server.status !== "running" || announce.isPending} onClick={() => { announce.mutate(); }}>
-            <Megaphone aria-hidden />
-            Afficher dans le chat
-          </Button>
-          <Button type="button" variant="ghost" disabled={empty || restart.isPending} onClick={() => { restart.reset(); setAsked(true); }}>
-            <RotateCcw aria-hidden />
-            Nouvelle soirée
-          </Button>
-        </div>
+        <Tabs defaultValue="evening" className="gap-4">
+          <TabsList className="w-full" aria-label="Classement affiché">
+            <TabsTrigger value="evening">Soirée</TabsTrigger>
+            <TabsTrigger value="all">Général</TabsTrigger>
+          </TabsList>
+          <TabsContent value="evening" className="space-y-4">
+            <StandingsTable rows={view.standings} />
+            {announce.isError && <ErrorState title="Classement non affiché" error={announce.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={empty || server.status !== "running" || announce.isPending} onClick={() => { announce.mutate(); }}>
+                <Megaphone aria-hidden />
+                Afficher dans le chat
+              </Button>
+              <Button type="button" variant="ghost" disabled={empty || restart.isPending} onClick={() => { restart.reset(); setAsked(true); }}>
+                <RotateCcw aria-hidden />
+                Nouvelle soirée
+              </Button>
+            </div>
+          </TabsContent>
+          <TabsContent value="all" className="space-y-4">
+            <StandingsTable rows={view.all_time_standings} />
+            <p className="text-xs text-muted-foreground">
+              Toutes les manches depuis la première ({view.all_time_round_count}). Une nouvelle soirée n’y change rien.
+            </p>
+          </TabsContent>
+        </Tabs>
       </CardContent>
       {asked && (
         <ConfirmDialog
@@ -264,9 +257,76 @@ function RankingCard({ server, view }: { server: ServerItem; view: Evening }) {
           onCancel={() => { setAsked(false); }}
           onConfirm={() => { restart.mutate(undefined, { onSuccess: () => { setAsked(false); } }); }}
         >
-          Le classement repart de zéro et ces scores ne seront plus affichés.
+          Le classement de la soirée repart de zéro. Le classement général garde tous les points.
         </ConfirmDialog>
       )}
+    </Card>
+  );
+}
+
+function StandingsTable({ rows }: { rows: Evening["standings"] }) {
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">Le classement apparaît après la première manche.</p>;
+  }
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-xs text-muted-foreground">
+        <tr>
+          <th scope="col" className="w-8 pb-2 font-medium"><span className="sr-only">Place</span>#</th>
+          <th scope="col" className="pb-2 font-medium">Joueur</th>
+          <th scope="col" className="pb-2 text-right font-medium">Victoires</th>
+          <th scope="col" className="pb-2 text-right font-medium">Points</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.name} className={cn("border-t", row.place === 1 && "font-semibold text-primary")}>
+            <td className="py-2 tabular-nums">{row.place}</td>
+            <td className="py-2">{row.name}</td>
+            <td className="py-2 text-right tabular-nums">{row.wins} / {row.played}</td>
+            <td className="py-2 text-right tabular-nums">{row.points}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The best time of each race and who holds it, as the game last told them (ADR 0095). */
+function RecordsCard({ view, records }: { view: Evening; records: NonNullable<Evening["records"]> }) {
+  const races = view.games
+    .map((game) => ({ game, maps: records.filter((record) => record.game === game.id) }))
+    .filter((race) => race.maps.length > 0);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Flag className="size-4 text-primary" aria-hidden />
+          Records des parcours
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-x-8 gap-y-5 @min-[44rem]/evening:grid-cols-2">
+        {races.map(({ game, maps }) => (
+          <section key={game.id} aria-label={`Records de ${game.name}`} className="text-sm">
+            <h3 className="pb-2 font-medium text-muted-foreground">{game.name}</h3>
+            <ul>
+              {maps.map((record) => (
+                <li key={record.map} className="flex flex-wrap items-baseline gap-x-3 border-t py-2">
+                  <span className="min-w-0 flex-1">{record.map}</span>
+                  {record.name === null || record.seconds === null ? (
+                    <span className="text-muted-foreground">À prendre</span>
+                  ) : (
+                    <>
+                      <span className="font-medium">{record.name}</span>
+                      <span className="text-primary tabular-nums">{raceTime(record.seconds)}</span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </CardContent>
     </Card>
   );
 }

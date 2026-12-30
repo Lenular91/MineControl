@@ -81,6 +81,7 @@ import pictionary
 import places
 import profil
 import quartiers
+import records
 import rejouer
 import rush
 import salles
@@ -182,7 +183,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 29  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 43  # raise it with every change: MineControl then offers to update older servers
+REVISION = 44  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1213,7 +1214,8 @@ for name, best in (("records", "mj_record"), ("puits", "mj_record_puits")):
         f"scoreboard players reset * {best}\n"
         + "".join(
             f"scoreboard players reset #{g['id']}_record mj_n\n"
-            f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
+            + records.forget(NS, g["id"])
+            + f"execute in {DIM} run kill @e[type=text_display,tag=mj_record_{g['id']}]\n"
             for g in RACES
             if g.get("best", "mj_record") == best
         ),
@@ -1247,6 +1249,8 @@ for g in GAMES:
         if g in DUELS
         else f"at @s run function {NS}:carte/{g['id']}/fenetre"
         if g in MAPPED
+        else f"run function {NS}:records/fenetre_{g['id']}"
+        if g in RACES
         else f'run function {NS}:menu {{menu:"mj_{g["id"]}"}}'
     )
     tick += [
@@ -1681,8 +1685,21 @@ def race(g):
         "record",
         f"scoreboard players operation #{i}_record mj_n = @s mj_temps",
         f"data modify storage {CLOCK} {i} set from storage {CLOCK} txt",
+        f'function {NS}:records/note {{jeu:"{i}"}}',
         f"tellraw @a[tag=mj_{i}] " + SNBT({"text": "  Nouveau record du serveur !", "color": "#ffd65c"}),
         "tag @s add mj_champion",
+        # and in the lobby; who just came has no place yet
+        f"execute as @a[tag=!mj_{i}] unless score @s mj_lieu matches 1.. run tellraw @s "
+        + SNBT(
+            [
+                "",
+                {"text": "⛩ ", "color": "#ff9ecf"},
+                {"selector": "@a[tag=mj_champion,limit=1]", "color": "white"},
+                {"text": " bat le record du serveur : ", "color": "gray"},
+                {"text": f"{g['name']}, {g['map']} ", "color": g["hexa"]},
+                clock(i),
+            ]
+        ),
         f"data modify entity @e[type=text_display,tag=mj_record_{i},limit=1] text set value "
         + SNBT(
             [RECORD, {"selector": "@a[tag=mj_champion,limit=1]", "color": "white"}, {"text": "  "}, clock(i)]
@@ -2192,6 +2209,18 @@ def follow(g):
     return f"function {NS}:groupe/entre_{i}", None
 
 
+charge += records.write(lobby, [g["id"] for g in RACES])
+for g in RACES:
+    if g not in MAPPED:  # no map to choose: its own window tells the record
+        W(
+            fn / f"records/fenetre_{g['id']}.mcfunction",
+            "\n".join(records.told(NS, f"{NS}:cartes", 1, g["id"], g.get("best", "mj_record")))
+            + f"\nfunction {NS}:records/ouvre_{g['id']} with storage {NS}:cartes a\n",
+        )
+        W(
+            fn / f"records/ouvre_{g['id']}.mcfunction",
+            f"$zmenu open mj_{g['id']} @s false " + " ".join(f"{a}1:$({a}1)" for a in records.TOLD) + "\n",
+        )
 lines = groupes.write(lobby, [(NUMBER[g["id"]], g["id"], *follow(g)) for g in ALL])
 W(
     pack / f"data/{NS}/loot_table/tete.json",  # the head of a player holds their name
@@ -3012,7 +3041,7 @@ for g in OPENED:
     draw = lambda text: fenetres.modes(text, NEED[g["id"]][0], rgb(g["hexa"]), names)
     window(f"mj_{g['id']}", {"size": 45, "name": frame(g["id"], draw, g["name"], g["hexa"]), "items": it})
 # A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a
-# race, the record of the server (r) and the best time of who looks (b).
+# race, the record of the server, who holds it and the best time of who looks (records.py).
 for g in CHOICES:
     halls = HALLS(g)
     draw = lambda text: fenetres.maps(
@@ -3029,15 +3058,7 @@ for g in CHOICES:
     for k, (o, at) in enumerate(zip(halls, places), 1):
         slots = fenetres.spread(at, 3, 2)
         corner = slots[2]  # upper right: a lantern when somebody is there
-        times = (
-            [
-                f"<#ff9ecf>◆ <gray>Record du serveur : <white>%zmenu_argument_r{k}%",
-                f"<#ff9ecf>◆ <gray>Ton meilleur temps : <white>%zmenu_argument_b{k}%",
-                "",
-            ]
-            if g in RACES
-            else []
-        )
+        times = records.lines(k) if g in RACES else []
         ask = lambda order: run(f"trigger mj_carte set {order}")
         act = {
             "sound": "UI_BUTTON_CLICK",
@@ -3129,14 +3150,15 @@ for g in GAMES:
                 "infos": {
                     "slots": fenetres.spread((0, 3), 3, 2),
                     "item": fenetres.unseen(
-                        f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]
+                        f"<{g['hexa']}><b>{SC(g['name'])}</b>",
+                        [*told(g), "", *facts(g), *(["", *records.lines(1)[:-1]] if g in RACES else [])],
                     ),
                 },
                 "jouer": press(
                     "jouer",
                     "<green><b>" + SC("jouer") + "</b>",
                     [
-                        "<gray>Départ 20 secondes après",
+                        f"<gray>Départ {GATHER(g)} secondes après",
                         "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur",
                     ],
                     f"trigger mj_carte set {NUMBER[g['id']]}" if "most" in g else f"{a} join",
@@ -3482,6 +3504,7 @@ manifest = {
     ],
     # the other arenas of a game, in the order of the numbers that follow those of the games
     "rooms": [{"id": g["id"], "game": g["of"]} for g in ALL if "of" in g],
+    "races": [{"id": g["id"], "game": BASE_OF(g), "map": g["map"]} for g in RACES],  # with a record
     "categories": [name for name, *_ in FAMILIES.values()],  # in the order of the compass
     # present and empty: no sample games, no sample menu
     "folders": ["plugins/BattleArena/arenas", "plugins/Akropolis/menus"],

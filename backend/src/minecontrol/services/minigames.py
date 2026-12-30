@@ -64,6 +64,15 @@ class Minigame:
 
 
 @dataclass(frozen=True, slots=True)
+class Race:
+    """A course whose best time is kept."""
+
+    id: str  # its arena
+    game: str
+    map: str
+
+
+@dataclass(frozen=True, slots=True)
 class SettingsPatch:
     """What to change in a settings file a plugin ships in its jar."""
 
@@ -81,6 +90,7 @@ class MinigamesBundle:
     plugins: tuple[PerformanceMod, ...]
     games: tuple[Minigame, ...]  # in the order of their numbers, which the console prints
     rooms: tuple[tuple[str, str], ...]  # the numbers after: other arenas of a game (id, game)
+    races: tuple[Race, ...]
     categories: tuple[str, ...]
     folders: tuple[str, ...]
     patches: tuple[SettingsPatch, ...]
@@ -104,6 +114,7 @@ def minigames_bundle() -> MinigamesBundle:
         ),
         games=tuple(Minigame(**item) for item in raw["games"]),
         rooms=tuple((item["id"], item["game"]) for item in raw["rooms"]),
+        races=tuple(Race(**item) for item in raw["races"]),
         categories=tuple(raw["categories"]),
         folders=tuple(raw["folders"]),
         patches=tuple(

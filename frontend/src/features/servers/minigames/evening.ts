@@ -29,6 +29,13 @@ export function sendBlocked(view: Evening, running: boolean): string | null {
   return null;
 }
 
+/** The time of a race, as the game writes it: 1:03.25. */
+export function raceTime(seconds: number): string {
+  const hundredths = Math.round(seconds * 100);
+  const rest = (hundredths % 6000) / 100;
+  return `${String(Math.floor(hundredths / 6000))}:${rest.toFixed(2).padStart(5, "0")}`;
+}
+
 export function points(count: number): string {
   return `${String(count)} point${count > 1 ? "s" : ""}`;
 }

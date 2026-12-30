@@ -804,6 +804,9 @@ Minecraft aujourd'hui, avec trois habitudes de la 1.8 en plus :
 - **sautez** en frappant, même en courant, pour un coup critique ;
 - **posez** vos blocs aussi vite que vous cliquez, le serveur n'en perd plus.
 
+Comme en 1.8, il n'y a pas de main gauche : prenez vos blocs en main pour les poser. Un objet
+envoyé dans la main gauche revient aussitôt dans l'inventaire.
+
 Vous cassez les blocs posés par les
 joueurs et les lits adverses, jamais la carte. Gardez un objet en main pour casser
 un bloc : la main vide ne casse rien. À BedWars, à Rush et à Shiro, un clic droit sur
@@ -932,7 +935,8 @@ La Mer du dragon passe sous une vague géante, entre des bateaux fantômes, puis
 
 Dans ces quatre jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
-chaque carte et affiche le record au départ.
+chaque carte. Le record et le nom de qui le tient sont affichés au départ et dans la
+fenêtre où l'on choisit sa carte. Quand un record tombe, tout le hub le sait.
 
 ### Mystère : Hide and Seek, Murder, Loup-garou, Hanako, Kamikakushi et L'imposteur
 
@@ -1127,7 +1131,7 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   plusieurs salles : à 20 à Hikabrain, ce sont cinq parties en 2v2.
 - **Rappeler tout le monde au hub** arrête la manche en cours après
   confirmation. Elle ne compte pas dans les scores.
-- **Classement de la soirée** : 3 points pour une victoire, 2 pour le
+- **Classement** : 3 points pour une victoire, 2 pour le
   deuxième, 1 pour le troisième, rien pour le dernier. Si le temps est écoulé,
   chaque joueur encore en jeu gagne 1 point. Au Jump, au Dropper et aux courses de bateaux et d'élytres, ceux qui ne sont pas
   arrivés n'ont pas de point. À Hide and Seek, chaque joueur jamais trouvé gagne
@@ -1138,7 +1142,9 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
   PvP, toute l'équipe gagnante a 3 points ; à BedWars, les équipes suivantes comptent
   aussi, sauf la première éliminée. Les défis contre la montre ne comptent pas.
 - **Afficher dans le chat** montre les cinq premiers aux joueurs.
-- **Nouvelle soirée** remet le classement à zéro.
+- **Nouvelle soirée** remet le classement de la soirée à zéro. L'onglet **Général**, juste à côté, compte toutes les manches depuis la première
+  et garde toujours ses points.
+- **Records des parcours** donne le meilleur temps de chaque carte de Jump, de Dropper, de bateaux et d'élytres, et qui le tient.
 - Les résultats peuvent aussi partir [dans un salon Discord](#écrire-dans-un-salon-discord).
 
 Les joueurs lisent aussi le classement dans le jeu. Sur la place du hub, derrière

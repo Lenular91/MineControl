@@ -6,6 +6,7 @@ is the number of the arena to play there, 100 more to watch it. 200 and the numb
 last one again, nor one where others play.
 """
 
+import records
 import rejouer
 from duels import GREY, PINK_LINK, ROSE
 
@@ -127,7 +128,7 @@ def maps(base, halls, kit, *, number, race):
     )
 
     # ------------------------------------------------------------------ the window
-    told = ["n", "e", *("rb" if race else "")]
+    told = ["n", "e", *(records.TOLD if race else "")]
     L = []
     for k, g in enumerate(halls, 1):
         i = g["id"]
@@ -139,16 +140,8 @@ def maps(base, halls, kit, *, number, race):
             f"execute if score #w mj_n matches 1.. if score #{i}_p mj_n matches 2.."
             f" run data modify storage {ST} a.e{k} set value 2",
         ]
-        if race:  # r: the record of the server; b: the best time of who opens the window
-            for what, score in (
-                ("r", f"#{i}_record mj_n"),
-                ("b", f"@s {g.get('best', 'mj_record')}"),
-            ):
-                L += [
-                    f'data modify storage {ST} a.{what}{k} set value "aucun"',
-                    f"execute if score {score} matches 0.. run scoreboard players operation #u mj_n = {score}",
-                    f'execute if score {score} matches 0.. run function {NS}:carte/duree {{vers:"{what}{k}"}}',
-                ]
+        if race:
+            L += records.told(NS, ST, k, i, g.get("best", "mj_record"))
     F("fenetre", *L, f"{call('fenetre_ouvre')} with storage {ST} a")
     F(
         "fenetre_ouvre",

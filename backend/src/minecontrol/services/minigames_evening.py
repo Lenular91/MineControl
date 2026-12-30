@@ -4,6 +4,9 @@ The orders are functions of MineControl's data pack, run from the console. The
 scores come from the console too (``minigames_tracker``); each finished round is
 kept in the database, and a new evening only moves the date they are added from.
 
+The best times of the races are the game's own: it is asked for them at each start and
+after each race, and they are kept here with the name of who holds them (ADR 0095).
+
 The lobby shows the rankings too: the evening on its square, all the rounds in its
 pagoda. The game knows neither, so it is told both at each start and after each round.
 """
@@ -36,6 +39,7 @@ from minecontrol.services.file_manager import FileManager
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
 from minecontrol.services.minigames import (
     Minigame,
+    Race,
     current_datapack,
     installed_revision,
     minigames_bundle,
@@ -46,6 +50,7 @@ from minecontrol.services.minigames_tracker import (
     GamePhase,
     GameState,
     MinigamesTracker,
+    RaceRecord,
     RoundResult,
 )
 from minecontrol.services.performance_mods import PerformanceMod, PerformanceResult, addon_rows
@@ -91,6 +96,9 @@ class EveningView:
     standings: list[Standing]
     rounds: list[PlayedRound]  # newest first
     round_count: int
+    all_time_standings: list[Standing]  # every evening since the first round
+    all_time_round_count: int
+    records: list[tuple[Race, RaceRecord | None]] | None  # None: older files, which tell nothing
     started_at: datetime | None
     update_available: bool
     founder: str | None  # with a title before their name (ADR 0072), like the admins
@@ -150,6 +158,8 @@ class MinigamesEvening:
         self.run_later = run_later
         self._sending = threading.Lock()
         tracker.on_round = self.record
+        tracker.on_records = self.keep_records
+        tracker.on_empty = self._race_over
 
     # ------------------------------------------------------------------ scores
 
@@ -175,6 +185,24 @@ class MinigamesEvening:
         except Exception:
             logger.exception("A minigame round of server %s was not saved", server_id)
 
+    def keep_records(self, server_id: str, records: dict[str, RaceRecord]) -> None:
+        """Called from the console's thread too. The answer tells all of them each time."""
+        try:
+            races = {race.id for race in minigames_bundle().races}
+            held = {
+                arena: [record.name, record.ticks]
+                for arena, record in records.items()
+                if arena in races
+            }
+            with self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None or not server.minigames or server.race_records == held:
+                    return
+                server.race_records = held
+                session.commit()
+        except Exception:
+            logger.exception("The records of server %s were not saved", server_id)
+
     def new_evening(self, server_id: str) -> None:
         """Back to zero; the older rounds stay in the database."""
         with self.database.session() as session:
@@ -187,7 +215,9 @@ class MinigamesEvening:
             server = self._server(session, server_id)
             started_at = server.evening_started_at
             founder, admins = server.founder, list(server.admins)
-            rounds = self._rounds(session, server)
+            every = self._rounds(session, server, every=True)
+            rounds = [done for done in every if started_at is None or done.ended_at >= started_at]
+            held = dict(server.race_records)
             running = self.lifecycle(session).status(server_id).status is ServerStatus.RUNNING
         pack = self._datapack(server_id)
         online = self.online(server_id) if running else []
@@ -202,6 +232,14 @@ class MinigamesEvening:
             standings=standings(rounds),
             rounds=rounds[:ROUNDS_SHOWN],
             round_count=len(rounds),
+            all_time_standings=standings(every),
+            all_time_round_count=len(every),
+            records=[
+                (race, RaceRecord(*held[race.id]) if race.id in held else None)
+                for race in minigames_bundle().races
+            ]
+            if (pack / _RECORDS).is_file()
+            else None,
             started_at=started_at,
             update_available=installed_revision(pack) < minigames_bundle().revision,
             founder=founder,
@@ -237,6 +275,7 @@ class MinigamesEvening:
         self.run_later(lambda: self._show(server_id))
         self.run_later(lambda: self._tell_titles(server_id))
         self.run_later(lambda: self._tell_profiles(server_id))
+        self.run_later(lambda: self._ask_records(server_id))
 
     def _show(self, server_id: str) -> None:
         """Computed and sent under the same lock: an older ranking never comes last."""
@@ -259,6 +298,27 @@ class MinigamesEvening:
             logger.debug("No ranking for the lobby of server %s: %s", server_id, exc.code)
         except Exception:
             logger.exception("The lobby of server %s was not told its ranking", server_id)
+
+    def _race_over(self, server_id: str, game: str) -> None:
+        if game in {race.game for race in minigames_bundle().races}:
+            self.run_later(lambda: self._ask_records(server_id))
+
+    def _ask_records(self, server_id: str) -> None:
+        """The answer comes by the console (``keep_records``)."""
+        try:
+            with self._sending, self.database.session() as session:
+                server = session.get(Server, server_id)
+                if server is None or not server.minigames:
+                    return
+                if not (self._datapack(server_id) / _RECORDS).is_file():
+                    return  # an older lobby
+                lifecycle = self.lifecycle(session)
+                lifecycle.send_internal(server_id, "function minijeux:records/reprend")
+                lifecycle.send_internal(server_id, "data get storage minijeux:records")
+        except ServiceError as exc:  # not running: it will be asked at its next start
+            logger.debug("No record from server %s: %s", server_id, exc.code)
+        except Exception:
+            logger.exception("Server %s was not asked for its records", server_id)
 
     # ------------------------------------------------------------------ titles
 
@@ -435,6 +495,7 @@ _FUNCTIONS = Path("data/minijeux/function/soiree")
 _BOARDS = Path("data/minijeux/function/classement/maj.mcfunction")
 _TITLES = Path("data/minijeux/function/titres/maj.mcfunction")
 _PROFILES = Path("data/minijeux/function/profil/importe.mcfunction")
+_RECORDS = Path("data/minijeux/function/records/reprend.mcfunction")
 _NAME = re.compile(r"[A-Za-z0-9_]{1,16}")
 
 

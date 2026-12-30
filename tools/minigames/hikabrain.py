@@ -68,7 +68,7 @@ def rules(g, kit):
         ),
         "item replace entity @s hotbar.2 with " + item("golden_apple") + " 64",
         *[f"item replace entity @s hotbar.{k} with " + item("sandstone") + " 64" for k in range(3, 8)],
-        "item replace entity @s weapon.offhand with " + item("sandstone") + " 64",
+        "item replace entity @s inventory.0 with " + item("sandstone") + " 64",
         call("lit_sortie"),
     )
     for hook in ("butin", "perd"):

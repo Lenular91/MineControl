@@ -3503,7 +3503,10 @@ export interface components {
              * @description null: not known for now
              */
             online: string[] | null;
-            /** Standings */
+            /**
+             * Standings
+             * @description Those of the evening
+             */
             standings: components["schemas"]["StandingResponse"][];
             /**
              * Rounds
@@ -3512,6 +3515,18 @@ export interface components {
             rounds: components["schemas"]["RoundResponse"][];
             /** Round Count */
             round_count: number;
+            /**
+             * All Time Standings
+             * @description Since the first round: a new evening never resets them
+             */
+            all_time_standings: components["schemas"]["StandingResponse"][];
+            /** All Time Round Count */
+            all_time_round_count: number;
+            /**
+             * Records
+             * @description The best time of each race; null: the server's files must be updated first
+             */
+            records: components["schemas"]["RaceRecordResponse"][] | null;
             /**
              * Started At
              * @description null: since the first round
@@ -5554,6 +5569,26 @@ export interface components {
             maximum: number | null;
             /** @description managed: set by MineControl from the server's configuration; unsupported_key: a key name MineControl does not write; null: editable */
             lock: components["schemas"]["PropertyLock"] | null;
+        };
+        /** RaceRecordResponse */
+        RaceRecordResponse: {
+            /** Game */
+            game: string;
+            /**
+             * Map
+             * @example Ascension
+             */
+            map: string;
+            /**
+             * Name
+             * @description Who holds it; null: nobody yet
+             */
+            name: string | null;
+            /**
+             * Seconds
+             * @example 92.65
+             */
+            seconds: number | null;
         };
         /**
          * Reason
