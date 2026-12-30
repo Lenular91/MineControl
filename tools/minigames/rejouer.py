@@ -12,6 +12,7 @@ Scores: mj_enc_t ticks since the wish (outside the arena), mj_enc_e ticks before
 Tags: mj_ensemble left together with everybody else, mj_rejoue came back that way to a race.
 """
 
+import veille
 from duels import GREY, PINK_LINK, ROSE
 
 ORDER = 500  # of the trigger mj_carte
@@ -207,7 +208,7 @@ def write(kit, arenas):
         "scoreboard players set @s mj_enc_e 40",  # the time to enter
         f'$function {NS}:$(va) {{i:"$(i)",n:$(n)}}',
     )
-    F("entre", f'$function {NS}:menu {{menu:"mj_entrer_$(i)"}}')
+    F("entre", "$" + veille.enter(NS, "$(i)"))
 
     # ------------------------------------------------------------------ the founder starts a race without the countdown
     F(

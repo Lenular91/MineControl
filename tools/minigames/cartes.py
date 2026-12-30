@@ -8,6 +8,7 @@ last one again, nor one where others play.
 
 import records
 import rejouer
+import veille
 from duels import GREY, PINK_LINK, ROSE
 
 WATCH, WINDOW, BUSIEST, ANY = 100, 200, 300, 400
@@ -56,7 +57,7 @@ def maps(base, halls, kit, *, number, race):
                 {"text": "  "},
                 link("Rejoindre", where, "Clique pour jouer avec eux"),
             ),
-            f'function {NS}:menu {{menu:"mj_entrer_{i}"}}',
+            veille.enter(NS, i),
         )
         F(
             f"pris_{i}",

@@ -1325,11 +1325,9 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
                 assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
                 continue
-            if game in ("hanako", "kamikakushi", "telephone", "imposteur"):  # first the places left
-                number = [game.id for game in minigames_bundle().games].index(game) + 1
-                assert clicks["LEFT"] == f"trigger mj_carte set {number}"
-            else:
-                assert clicks["LEFT"] == f"{arena} join"
+            # the arena wakes up first, some count the places left
+            number = [game.id for game in minigames_bundle().games].index(game) + 1
+            assert clicks["LEFT"] == f"trigger mj_carte set {number}"
             assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
 

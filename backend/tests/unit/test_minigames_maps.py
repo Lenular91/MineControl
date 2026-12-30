@@ -90,7 +90,7 @@ def test_each_card_leads_to_its_map(game: str) -> None:
                 f"if score #q mj_n matches {order} run return run "
                 f"function minijeux:carte/{game}/{what}_{arena}" in orders
             )
-        assert f'menu:"mj_entrer_{arena}"' in _function(f"carte/{game}/va_{arena}")
+        assert f'veille/entre {{i:"{arena}"}}' in _function(f"carte/{game}/va_{arena}")
         assert f'menu:"mj_voir_{arena}"' in _function(f"carte/{game}/voir_{arena}")
         command = _settings(f"zMenu/inventories/mj_entrer_{arena}.yml")["open-requirement"]["deny"]
         assert command[0]["commands"] == [f"{_arena(arena)} join"]
@@ -123,7 +123,7 @@ def test_a_race_under_way_is_not_joined(game: str) -> None:
         busy = next(
             k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2 run" in line
         )
-        joins = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
+        joins = next(k for k, line in enumerate(lines) if "veille/entre " in line)
         assert "run return run" in lines[busy]
         assert busy < joins
 
@@ -319,8 +319,8 @@ def test_an_evening_draws_a_free_map(game: str) -> None:
     assert f"function minijeux:carte/{game}/tire" in sends
     for k, arena in enumerate(arenas, 1):
         assert re.search(
-            rf"if score #tire mj_n matches {k} as @a\[\S+\] at @s run function minijeux:menu "
-            rf'\{{menu:"mj_entrer_{arena}"\}}',
+            rf"if score #tire mj_n matches {k} as @a\[\S+\] at @s run "
+            rf'function minijeux:veille/entre \{{i:"{arena}"\}}',
             sends,
         )
     out = _function(f"soiree/aller_{game}")  # those who wait on another map come too
@@ -413,7 +413,7 @@ def test_a_map_whose_game_ends_is_not_open_yet(game: str) -> None:
             n for n, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 3 " in line
         )
         assert "run return run function minijeux:rejouer/file " in lines[wait]
-        assert wait < next(n for n, line in enumerate(lines) if "mj_entrer_" in line)
+        assert wait < next(n for n, line in enumerate(lines) if "veille/entre " in line)
         assert lines.index(f'function minijeux:rejouer/ferme {{i:"{arena}"}}') < wait + 2
 
 

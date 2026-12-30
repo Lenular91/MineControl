@@ -162,7 +162,7 @@ def test_the_group_follows_its_leader_into_every_arena(arena: str) -> None:
         assert line.endswith(f"function minijeux:places/{game}/va")
     else:
         assert line.endswith(f"function minijeux:groupe/entre_{arena}")
-        assert f"mj_entrer_{arena}" in _function(f"groupe/entre_{arena}")
+        assert f'veille/entre {{i:"{arena}"}}' in _function(f"groupe/entre_{arena}")
 
 
 def test_nobody_is_taken_out_of_a_game() -> None:

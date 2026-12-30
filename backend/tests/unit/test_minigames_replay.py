@@ -74,7 +74,7 @@ def test_the_table_knows_each_arena(arena: str) -> None:
     for key in ("va", "compte", "ouvert", "sort"):
         assert f"function/{row[key]}.mcfunction" in pack, row[key]
     enters = _told("entre", arena) if row["va"] == "rejouer/entre" else _function(row["va"])
-    assert f'"mj_entrer_{arena}"' in enters
+    assert f'veille/entre {{i:"{arena}"}}' in enters
     own = f"function/{arena}/sortie.mcfunction" in pack
     assert row["sort"] == ("rejouer/sort" if own else "rejouer/oui")
 

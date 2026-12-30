@@ -1332,7 +1332,11 @@ def test_characters_lose_their_name_before_they_go() -> None:
     """The console tells the death of whoever has one: 17 lines for nothing at each update."""
     pack = _data_pack()
     away = "function minijeux:efface"
-    assert f"execute as @e[tag=mj_deco] at @s run {away}" in pack["function/deco.mcfunction"]
+    for name in ("deco", "deco/retire"):  # those of the lobby, and those of an arena
+        gone = re.search(
+            r"as @e\[tag=mj_deco,\S+ at @s run (.+)$", pack[f"function/{name}.mcfunction"], re.M
+        )
+        assert gone and gone[1] == away
     assert away in pack["function/classement/part.mcfunction"].splitlines()
     lines = pack["function/efface.mcfunction"].splitlines()
     unnamed = lines.index("data remove entity @s CustomName")

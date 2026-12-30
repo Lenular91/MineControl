@@ -353,14 +353,9 @@ def test_the_wings_are_ours() -> None:
 
 
 def test_the_large_maps_do_not_stay_loaded() -> None:
-    """Each covers 900 chunks: once drawn (test_minigames_maps.py), only their start is kept."""
-    done = _data_pack()["function/fini.mcfunction"]
+    """Each covers 900 chunks: only their start is loaded by itself, and when somebody comes."""
+    awake = _data_pack()["function/veille/remise.mcfunction"]
     for x in (-5000, -6000, -12600, -13600, -14600, -15600):
-        kept = [
-            tuple(map(int, found))
-            for found in re.findall(r"forceload add (-?\d+) (-?\d+) (-?\d+) (-?\d+)", done)
-            if abs(int(found[0]) - x) < 300
-        ]
-        assert len(kept) == 1
-        x1, z1, x2, z2 = kept[0]
-        assert (x2 - x1) * (z2 - z1) < 10_000
+        strips = re.findall(r'\{"x":(-?\d+),"z":(-?\d+),"u":(-?\d+),"v":(-?\d+)\}', awake)
+        near = [tuple(map(int, s)) for s in strips if abs(int(s[0]) - x) < 300]
+        assert 0 < sum((z2 - z1) // 16 + 1 for _, z1, _, z2 in near) < 50

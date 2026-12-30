@@ -8,6 +8,7 @@ Tag ``mj_plein``: found it full; score ``mj_plein``: the seconds left to go and 
 """
 
 import rejouer
+import veille
 from duels import GREY, ROSE
 
 WAIT = 10  # seconds
@@ -38,7 +39,7 @@ def limit(g, kit, most):
         "scoreboard players reset @s mj_plein",
         f"scoreboard players set @s mj_va {where}",
         "scoreboard players set @s mj_va_t 40",
-        f'function {NS}:menu {{menu:"mj_entrer_{i}"}}',
+        veille.enter(NS, i),
     )
     F(
         "complet",
