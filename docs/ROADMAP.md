@@ -560,4 +560,9 @@
   - [x] Quinze salles meublées en 3D, seize tâches, quatre sabotages et des portes à fermer
   - [x] Passages sous le pont, miroirs, carte, votes secrets et exil sur la planche
   - [ ] Valider l'ambiance et l'équilibre avec de vrais joueurs
+- [ ] **Phase 90 - Cartes endormies** (branche `feat/cartes-endormies`) ([ADR 0099](adr/0099-cartes-endormies.md))
+  - [x] Au repos, seul le hub est chargé ; une carte s'éveille quand un joueur la demande, puis se rendort
+  - [x] Points d'une partie attribués au bon jeu, même sur un serveur pas encore mis à jour
+  - [x] Mesures avant et après : mémoire, processeur, durée des ticks, morceaux chargés, temps de réveil
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

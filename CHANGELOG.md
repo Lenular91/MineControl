@@ -335,6 +335,11 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: at rest, the server only keeps the lobby loaded. A map wakes up when somebody asks for it, in less than a second
+  most of the time, and goes back to sleep after a minute without a game, a player, nor a spectator. Without players, what
+  the server holds in memory goes from 1.2 GB to 0.5 GB, its processor time is halved, and new maps cost nothing until they
+  are played. Nothing to download, and « Mettre à jour » cleans existing servers at their next start. See
+  [ADR 0099](docs/adr/0099-cartes-endormies.md).
 - Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
   be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
