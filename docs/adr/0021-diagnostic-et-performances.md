@@ -98,6 +98,21 @@ par l'utilisateur.
   - la taille des régions et la jeune génération suivent la mémoire
     maximale (moins de 4 Go : G1 choisit ; 12 Go et plus : réglages des
     gros tas) ; `AlwaysPreTouch` est écarté.
+- **Mémoire rendue** (2026-12-30) : `MinHeapFreeRatio=10` et
+  `MaxHeapFreeRatio=30`. Un serveur demande bien plus de mémoire pour
+  démarrer que pour tourner, et G1 garde par défaut jusqu'à 70 % de son tas
+  vide : un serveur de mini-jeux réglé de 2 à 4 Go restait à 4,3 Go sans
+  aucun joueur, pour 1,3 Go utiles. Avec ces options, il redescend à 2,5 Go.
+  Il ne descend jamais sous la mémoire minimale. Avant Java 12, G1 ne rend
+  la mémoire qu'après une collecte complète : l'option est alors sans effet
+  ou presque.
+  - En jeu (deux courses d'élytres à la fois) : 2,5 Go au lieu de 4,4 Go.
+    Les pauses sont plus nombreuses (26 au lieu de 6 en 114 s) mais plus
+    courtes (20 ms au plus au lieu de 36 ms), sous les 50 ms d'un tick.
+  - `G1PeriodicGCInterval` est écarté : seul, il ne rend rien (4,0 Go), et
+    il n'existe pas avant Java 12.
+  - `UseCompactObjectHeaders` (Java 25) est écarté pour l'instant : environ
+    150 Mo de moins, mais une option à part selon la version de Java.
 - Choix validé : « Optimisé » par défaut pour les nouveaux serveurs ; les
   serveurs existants gardent « Standard », leur démarrage ne change pas.
 - La migration ajoute la colonne par un simple `ALTER TABLE` : reconstruire

@@ -39,6 +39,15 @@ def test_optimized_follows_the_memory(
     assert "-XX:+AlwaysPreTouch" not in options
 
 
+@pytest.mark.parametrize("memory_mb", [2048, 4096, 16384])
+def test_optimized_gives_unused_memory_back(memory_mb: int) -> None:
+    """Without these, a server keeps all the memory its start needed, even empty."""
+    options = jvm_options(JvmProfile.OPTIMIZED, memory_mb)
+
+    assert _value(options, "MinHeapFreeRatio") == "10"
+    assert _value(options, "MaxHeapFreeRatio") == "30"
+
+
 # --------------------------------------------------------------------------- API and launch
 
 

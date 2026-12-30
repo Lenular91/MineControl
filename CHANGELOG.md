@@ -394,6 +394,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- An empty server kept all the memory its start had needed, up to its maximum. With the « Optimisées » Java options, it now gives back
+  what it does not use, without going below its minimum memory. A minigames server set from 2 to 4 GB goes from 4.3 to 2.5 GB with
+  nobody online. Needs Java 12 or later. See [ADR 0021](docs/adr/0021-diagnostic-et-performances.md).
 - Minigames: the winds of the elytra race now carry you up to the next ring, wherever you look. The one in the shaft was too weak, and the
   blue rings of the Dragon Sea threw you far too high.
 - Minigames: after an elytra race, spectators were stuck in the waiting room.
