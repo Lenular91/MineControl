@@ -14,6 +14,11 @@
     instead of being fixed, and ``AlwaysPreTouch`` is left out: it would
     reserve the whole minimum memory at start for little gain.
 
+A server needs far more memory to start than to run. By default, G1 keeps up to
+70 % of its heap empty: an idle server held its whole maximum for ever. The two
+``HeapFreeRatio`` options make it give the rest back, never below the minimum
+memory. Before Java 12, G1 only does so after a full collection.
+
 G1 is the default collector since Java 9 but must be asked for on Java 8.
 """
 
@@ -34,6 +39,8 @@ _COMMON = (
     "-XX:SurvivorRatio=32",
     "-XX:+PerfDisableSharedMem",
     "-XX:MaxTenuringThreshold=1",
+    "-XX:MinHeapFreeRatio=10",
+    "-XX:MaxHeapFreeRatio=30",
 )
 
 
