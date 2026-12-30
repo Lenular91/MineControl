@@ -23,3 +23,13 @@
 - La carte utilise le blanc, le rose et le bleu clair pour la peinture seulement : le décor n'a aucun bloc de ces couleurs-là.
 - Trois parties peuvent se jouer en même temps, chacune sur sa feuille.
 - Le profil garde le plus grand nombre de cases peintes en une partie.
+
+## Suite : la sortie et les sons (2026-12-30)
+
+- **Un joueur était renvoyé au hub en pleine partie.** On garde le clic droit enfoncé pour peindre, et la molette passe de la première case
+  à la dernière, celle de « Quitter la partie » : un cran de trop lançait le compte à rebours, qui continuait une fois le pinceau repris.
+  Le succès affiché au même moment n'y était pour rien : les succès sont donnés à la sortie d'une partie.
+- Le retour au hub s'annule donc dès que l'objet n'est plus en main. Cela vaut pour tous les jeux.
+- **Moins de bruit.** Chaque tir jouait trois sons, plus celui d'un objet ramassé à chaque recharge, jusqu'à cinq fois par seconde. Le
+  pinceau fait un frottement doux, deux fois par seconde au plus par joueur ; le bruit de la boule de neige, que Minecraft joue lui-même, est retiré du pack de textures, la recharge est
+  muette et les taches sont discrètes. Seul le seau s'entend à chaque fois.

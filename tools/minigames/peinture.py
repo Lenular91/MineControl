@@ -16,6 +16,7 @@ FILL, SLOW = 4, 12  # ticks for one more: on one's own colour, elsewhere
 BRUSH, BUCKET = 1, 2
 COOL = 8  # seconds between two buckets
 HARM = {BRUSH: (4, 1.4), BUCKET: (9, 3.4)}  # and how near
+HUSH = 10, 8  # ticks between two sounds: of a player who paints, of the stains in a room
 FAST, HEAVY = 0.35, -0.45  # on one's own colour, on the other's
 SHARE = 50  # of the sheet, in hundredths, for who is alone
 # What a shot covers around the block it meets: boxes, from their middle. Round enough, and only three commands.
@@ -46,7 +47,7 @@ class Paint(Points):
 def rules(g, kit):
     d = Paint(g, kit, goal=10**8, wait=WAIT)
     F, n, call, i, text, NS = d.F, d.n, d.call, d.i, d.text, d.NS
-    d.zero += ["sec", "part_1", "part_2", "part", "encre"]
+    d.zero += ["sec", "part_1", "part_2", "part", "encre", "bruit"]
     whole = sum(b == PAPER for b in kit.map.values())
     x1, y1, z1, x2, y2, z2 = g["sheet"]
     slices = range(y1, y2 + 1, 8)
@@ -56,7 +57,11 @@ def rules(g, kit):
         for ink in INK.values()
     ]
     assert (x2 - x1 + 1) * (z2 - z1 + 1) * 8 <= 32768
-    d.fresh += ["scoreboard players set @s mj_pe_sol 0", "scoreboard players set @s mj_pe_total 0"]
+    d.fresh += [
+        "scoreboard players set @s mj_pe_sol 0",
+        "scoreboard players set @s mj_pe_total 0",
+        "scoreboard players set @s mj_pe_bruit 0",
+    ]
     d.gone += [
         f"attribute @s movement_speed modifier remove {NS}:encre",
         "scoreboard players set @s mj_pe_sol 0",
@@ -96,7 +101,10 @@ def rules(g, kit):
     )
     d.load += [
         f"scoreboard players set #{i}_feuille mj_n {whole}",
-        *(f"scoreboard objectives add mj_pe_{k} dummy" for k in ("sol", "x", "y", "z", "quoi", "total")),
+        *(
+            f"scoreboard objectives add mj_pe_{k} dummy"
+            for k in ("sol", "x", "y", "z", "quoi", "total", "bruit")
+        ),
     ]
 
     # ------------------------------------------------------------------ what they hold
@@ -134,6 +142,12 @@ def rules(g, kit):
         "remplit",  # as a player: one more shot
         f"execute store result score #a mj_n run clear @s {held(BRUSH)} 0",
         f"execute if score #a mj_n matches {TANK}.. run return 0",
+        # « give » would play the sound of an item picked up, each time
+        *[
+            f"execute if items entity @s {slot} {held(BRUSH)} run return run item modify entity @s {slot}"
+            ' {function:"minecraft:set_count",count:1,add:true}'
+            for slot in (*(f"hotbar.{k}" for k in range(9)), "weapon.offhand")
+        ],
         f"execute if score #a mj_n matches 1.. run return run give @s {brush(1)}",
         f"item replace entity @s hotbar.0 with {brush(1)}",
     )
@@ -165,8 +179,18 @@ def rules(g, kit):
         "tag @s add mj_pe_ici",
         f"execute summon marker run {call('monte')}",
         "tag @s remove mj_pe_ici",
-        "playsound entity.squid.squirt master @a[distance=..20] ~ ~ ~ 0.4 1.6",
-        f"execute if score #quoi mj_n matches {BUCKET} run playsound item.bucket.empty master @a[distance=..24] ~ ~ ~ 1 0.8",
+        f"execute if score #quoi mj_n matches {BRUSH} on origin at @s run {call('bruit')}",
+        f"execute if score #quoi mj_n matches {BUCKET} run playsound item.bucket.empty master @a[distance=..20] ~ ~ ~ 0.5 0.8",
+    )
+    F(
+        "bruit",  # as who paints: a stroke of the brush now and then, however fast they shoot
+        "execute if score @s mj_pe_bruit matches 1.. run return 0",
+        f"scoreboard players set @s mj_pe_bruit {HUSH[0]}",
+        "execute store result score #a mj_n run random value 1..3",
+        *[
+            f"execute if score #a mj_n matches {k} run playsound item.brush.brushing.generic master @a[distance=..12] ~ ~ ~ 0.25 {pitch}"
+            for k, pitch in ((1, 1.1), (2, 1.25), (3, 1.4))
+        ],
     )
     F(
         "monte",  # as the marker that rides it
@@ -257,7 +281,14 @@ def rules(g, kit):
                     )
                 ],
                 f"particle block{{block_state:{mine}}} ~ ~.6 ~ {0.5 * k} 0.4 {0.5 * k} 0 {12 * k * k}",
-                f"playsound block.slime_block.{'place' if k == BRUSH else 'break'} master @a[distance=..20] ~ ~ ~ {0.35 * k} {1.6 - 0.3 * k}",
+                *(
+                    [
+                        f"execute unless score {n('bruit')} matches 1.. run playsound block.slime_block.place master @a[distance=..12] ~ ~ ~ 0.15 1.3",
+                        f"execute unless score {n('bruit')} matches 1.. run scoreboard players set {n('bruit')} {HUSH[1]}",
+                    ]
+                    if k == BRUSH
+                    else ["playsound block.slime_block.break master @a[distance=..20] ~ ~ ~ 0.4 1"]
+                ),
             )
     kit.data("damage_type/peinture.json", {"message_id": "thrown", "scaling": "never", "exhaustion": 0.0})
 
@@ -292,6 +323,8 @@ def rules(g, kit):
         f"execute as @e[type=marker,tag=mj_pe_{i}] at @s run {call('suit')}",
         f"execute as {d.up} at @s run {call('sol')}",
         f"scoreboard players add {n('encre')} 1",
+        f"execute if score {n('bruit')} matches 1.. run scoreboard players remove {n('bruit')} 1",
+        f"scoreboard players remove @a[tag=mj_{i},scores={{mj_pe_bruit=1..}}] mj_pe_bruit 1",
         *[
             line
             for every, who in ((FILL, ",scores={mj_pe_sol=1}]"), (SLOW, ",scores={mj_pe_sol=..0}]"))
