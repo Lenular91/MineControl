@@ -50,6 +50,12 @@ _PAPER_WORLDS = "config/paper-world-defaults.yml"
 _CHAT_KEY = "use-vanilla-world-scoreboard-name-coloring"
 _PAPER_GLOBAL = "config/paper-global.yml"
 _CLICKS_KEY = "incoming-packet-threshold"
+_ARENAS = "plugins/ArenaSpleef/arenas"
+_ARENA_ID = re.compile(r"[a-z0-9_]{1,32}")
+_ARENA_NUMBER = re.compile(r"scoreboard players set %player% mj_lieu ([1-9]\d?)\b")  # who joins
+_ROOM = re.compile(
+    r"_[sm]\d+$"
+)  # « rush_s2 », the second room of a game; « jump_m2 », its second map
 _KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe changed since
 
 
@@ -310,6 +316,44 @@ def installed_revision(datapack: Path) -> int:
         return int(json.loads((datapack / "minecontrol.json").read_text("utf-8"))["revision"])
     except (OSError, ValueError, KeyError, TypeError):
         return 1
+
+
+def installed_rooms(directory: Path) -> tuple[tuple[str, str], ...] | None:
+    """The arenas of a server as (id, game), in the order of the numbers its console prints.
+
+    A server that was not updated keeps its own numbers: a game added since then moves
+    those of the bundle (ADR 0099). Its first files only say them in the settings of each
+    arena. None: they cannot be read.
+    """
+    pack = current_datapack(directory)
+    try:
+        told = json.loads((pack / "minecontrol.json").read_text("utf-8"))
+        if "arenas" in told:
+            return _checked([(arena, game) for arena, game in told["arenas"]])
+    except (OSError, ValueError, TypeError):
+        pass
+    found: dict[int, str] = {}
+    count = 0
+    try:
+        for path in (directory / _ARENAS).glob("*.yml"):
+            if not (pack / f"data/minijeux/function/soiree/fin_{path.stem}.mcfunction").is_file():
+                continue  # a game that an update took away
+            number = _ARENA_NUMBER.search(path.read_text("utf-8"))
+            if number is not None:
+                found[int(number[1])] = path.stem
+                count += 1
+    except (OSError, ValueError):
+        return None
+    if count != len(found) or set(found) != set(range(1, count + 1)):
+        return None
+    return _checked([(found[n], _ROOM.sub("", found[n])) for n in sorted(found)])
+
+
+def _checked(rooms: list[tuple[str, str]]) -> tuple[tuple[str, str], ...] | None:
+    names = [name for room in rooms for name in room]
+    if not all(isinstance(name, str) and _ARENA_ID.fullmatch(name) for name in names):
+        return None
+    return tuple(rooms) or None
 
 
 def update_minigames(directory: Path, jars: dict[str, str]) -> None:

@@ -44,7 +44,7 @@ from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
-from minecontrol.services.minigames import minigames_bundle
+from minecontrol.services.minigames import installed_rooms, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import MinigamesTracker
 from minecontrol.services.mod_share import ModSharer
@@ -196,7 +196,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.fk_items = Catalog()
     # An evening on a minigames server: next game, players, scores (ADR 0054).
     minigames = minigames_bundle()
-    minigames_tracker = MinigamesTracker([game.id for game in minigames.games], minigames.rooms)
+    minigames_tracker = MinigamesTracker(
+        [game.id for game in minigames.games],
+        minigames.rooms,
+        # a server that was not updated has its own numbers
+        installed=lambda server_id: installed_rooms(layout.server_dir(server_id)),
+    )
     app.state.minigames_evening = MinigamesEvening(
         database,
         layout,

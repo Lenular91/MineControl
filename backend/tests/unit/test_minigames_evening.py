@@ -2,7 +2,9 @@
 orders sent to the game (ADR 0054)."""
 
 import json
+import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -20,7 +22,7 @@ from minecontrol.db.models import (
 )
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
-from minecontrol.services.minigames import DATAPACK, minigames_bundle
+from minecontrol.services.minigames import BUNDLE, DATAPACK, installed_rooms, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import (
     GamePhase,
@@ -96,6 +98,118 @@ class Console:
 
 def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
     return [RoundResult(*row) for row in rows]
+
+
+# --------------------------------------------------------------------- numbers of the rooms
+
+
+def test_the_numbers_are_those_of_the_server_not_of_the_app() -> None:
+    """MineControl knows a new game, the server was not updated: its room 3 is another one."""
+    old = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
+    tracker = MinigamesTracker(GAMES, ROOMS, installed=lambda _sid: old)
+    rounds: list[tuple[str, list[RoundResult]]] = []
+    tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
+    console = Console(tracker=tracker)
+    console.place(3, "Ana", "Bob")
+    console.phase("rush_s2", 1)
+    console.phase("rush_s2", 2)
+    assert tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    assert tracker.state(SID)["jump"].players == []
+    console.rank("Bob", 2)
+    console.rank("Ana", 1)
+    console.phase("rush_s2", 3)
+    console.phase("rush_s2", 0)
+    assert rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+def test_the_numbers_are_read_again_at_each_start_and_only_when_needed() -> None:
+    asked: list[str] = []
+    installed: list[tuple[tuple[str, str], ...] | None] = [(("rush", "rush"),), None]
+
+    def look(server_id: str) -> tuple[tuple[str, str], ...] | None:
+        asked.append(server_id)
+        return installed[len(asked) - 1]
+
+    tracker = MinigamesTracker(GAMES, ROOMS, installed=look)
+    console = Console(tracker=tracker)
+    console.say("Done (3.2s)! For help, type help", "<Ana> hello")
+    assert asked == []  # a server without minigames costs nothing
+    console.place(1, "Ana")
+    console.place(1, "Bob")
+    assert asked == [SID]
+    assert tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    tracker.begin(SID)  # updated, then started again; unreadable files: the numbers of the app
+    assert tracker.state(SID)["rush"].players == []
+    console.place(1, "Ana")
+    assert asked == [SID, SID]
+    assert tracker.state(SID)["tnt_run"].players == ["Ana"]
+
+
+def _arena(directory: Path, name: str, number: int, *, known: bool = True) -> None:
+    file = directory / f"plugins/ArenaSpleef/arenas/{name}.yml"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    order = "run-command{command=scoreboard players set %player% mj_lieu "
+    file.write_text(
+        f"events:\n  on-join:\n  - {order}{number};source=console}}\n"
+        f"  on-spectate:\n  - {order}{100 + number};source=console}}\n"
+        f"  on-leave:\n  - {order}0;source=console}}\n",
+        encoding="utf-8",
+    )
+    if known:
+        end = directory / DATAPACK / f"data/minijeux/function/soiree/fin_{name}.mcfunction"
+        end.parent.mkdir(parents=True, exist_ok=True)
+        end.touch()
+
+
+def test_an_older_server_tells_its_numbers_by_its_arenas(tmp_path: Path) -> None:
+    for number, name in enumerate(("spleef", "rush", "jump", "rush_s2", "jump_m2"), 1):
+        _arena(tmp_path, name, number)
+    _arena(tmp_path, "gone", 2, known=False)  # left behind by an update
+    assert installed_rooms(tmp_path) == (
+        ("spleef", "spleef"),
+        ("rush", "rush"),
+        ("jump", "jump"),
+        ("rush_s2", "rush"),
+        ("jump_m2", "jump"),
+    )
+
+
+def test_a_recent_server_tells_them_in_one_file(tmp_path: Path) -> None:
+    pack = tmp_path / DATAPACK
+    pack.mkdir(parents=True)
+    rows = [["spleef", "spleef"], ["rush_s2", "rush"]]
+    (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": rows}))
+    assert installed_rooms(tmp_path) == (("spleef", "spleef"), ("rush_s2", "rush"))
+
+
+@pytest.mark.parametrize("arenas", [None, [], "x", [["a"]], [[1, 2]], [["../x", "a"]]])
+def test_unreadable_numbers_are_not_guessed(tmp_path: Path, arenas: object) -> None:
+    pack = tmp_path / DATAPACK
+    pack.mkdir(parents=True)
+    (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": arenas}))
+    assert installed_rooms(tmp_path) is None
+
+
+def test_a_number_missing_or_twice_is_not_guessed(tmp_path: Path) -> None:
+    _arena(tmp_path, "spleef", 1)
+    _arena(tmp_path, "rush", 3)
+    assert installed_rooms(tmp_path) is None
+    _arena(tmp_path, "rush", 1)
+    assert installed_rooms(tmp_path) is None
+
+
+def test_the_bundle_tells_the_numbers_both_ways(tmp_path: Path) -> None:
+    bundle = minigames_bundle()
+    expected = (*((game.id, game.id) for game in bundle.games), *bundle.rooms)
+    with zipfile.ZipFile(BUNDLE) as archive:
+        for name in archive.namelist():
+            if "/arenas/" in name or "/soiree/fin_" in name or name.endswith("minecontrol.json"):
+                target = tmp_path / name.removeprefix("files/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(name))
+    assert installed_rooms(tmp_path) == expected
+    (tmp_path / DATAPACK / "minecontrol.json").write_text('{"revision": 47}')
+    assert installed_rooms(tmp_path) == expected
 
 
 # --------------------------------------------------------------------------- points

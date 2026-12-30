@@ -2744,7 +2744,11 @@ W(fn / "charge.mcfunction", "\n".join(charge) + "\n")
 W(fn / "seconde.mcfunction", "\n".join(sec) + "\n")
 W(pack / "data/minecraft/tags/function/load.json", J({"values": [f"{NS}:charge"]}))
 W(fn / "tick.mcfunction", "\n".join(tick) + "\n")
-W(pack / "minecontrol.json", J({"revision": REVISION}))
+# MineControl reads the numbers of the arenas here: those of its own files may be other ones
+W(
+    pack / "minecontrol.json",
+    J({"revision": REVISION, "arenas": [[g["id"], BASE_OF(g)] for g in ALL]}),
+)
 W(pack / "data/minecraft/tags/function/tick.json", J({"values": [f"{NS}:tick"]}))
 
 # ---------------------------------------------------------------- hub plugin: compass, menu, board
