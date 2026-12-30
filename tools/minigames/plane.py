@@ -13,12 +13,14 @@ from decor import BEAM, RED, gate, ring, waiting_room
 FULL = set(json.loads(Path(__file__).with_name("solid.json").read_text()))  # what one cannot see through
 G = 0.08  # gravity, by tick
 PUSH = 0.55  # speed that a golden ring adds, where one looks (blocks by tick)
-LIFT = (0.8, 1.6)  # what a rising wind adds: forwards, upwards
-RISE = 2.0  # the same in a shaft: straight up
-TOP = (1.4, 1.6)  # over a shaft, to who is stopped
+AHEAD = {"vent": 0.4, "cime": 1.6}  # what a wind adds forwards, once: in the open, over a shaft
+RISE = 0.28  # what it adds upwards, every other tick, until it has carried high enough
+HOLD = (
+    0.5  # what it takes from who climbs higher: with speed, looking up is enough to pass over the next ring
+)
+CALM = 0.1  # what is no climb
 LAUNCH = 1.2  # as the wings open, from the stage
-BACK = 2.0  # the same from a ring one comes back to
-BOUND = (2.6, 1.9)  # and from a rising wind one comes back to
+BACK = 1.6  # the same from a ring one comes back to: who comes back has no speed
 
 
 def curve(points, step=1.0):
@@ -84,22 +86,48 @@ def angle(a, b):
     return math.degrees(math.atan2(-(b[0] - a[0]), b[2] - a[2]))
 
 
-# Who comes back to a ring has no speed: a stronger push than for who crosses it
-AGAIN = {None: "relance", "or": "relance", "vent": "bond"}
-
-
-def pushed(kind, yaw, pitch):
-    """The speed that a ring gives."""
+def pushed(kind, yaw, pitch, back=False):
+    """The speed that a ring gives at once. « back »: to who comes back to it."""
     l = look(yaw, pitch)
-    return {
-        "or": tuple(c * PUSH for c in l),
-        "vent": (l[0] * LIFT[0], LIFT[1], l[2] * LIFT[0]),
-        "cime": (l[0] * TOP[0], TOP[1], l[2] * TOP[0]),
-        "bond": (l[0] * BOUND[0], BOUND[1], l[2] * BOUND[0]),
-        "puits": (0, RISE, 0),
-        None: tuple(c * LAUNCH for c in l),
-        "relance": tuple(c * BACK for c in l),
-    }[kind]
+    if kind == "puits":
+        return 0, 0, 0
+    if kind in AHEAD:
+        much = BACK if back and kind == "vent" else AHEAD[kind]
+        return l[0] * much, 0, l[2] * much
+    much = BACK if back else {"or": PUSH, None: LAUNCH}[kind]
+    return tuple(c * much for c in l)
+
+
+def carried(kind, here, there):
+    """How high the wind of a ring carries, and how fast (blocks by tick): to the height of the next ring. One single
+    push depended on the look and on the speed of each: too weak in the shaft, far too strong in the open."""
+    if kind not in ("vent", *STILL):
+        return None
+    if kind == "puits":
+        return there[1], 1.7
+    far = math.hypot(there[0] - here[0], there[2] - here[2])
+    fast = 2.4 * (there[1] - here[1]) / far
+    if kind == "cime":  # who leaves a shaft has no speed to climb with
+        return there[1], max(0.7, fast)
+    return there[1] - 2, max(0.35, min(1.4, fast))
+
+
+class Wind:
+    """What the rules do in the wake of a wind, every other tick, until the next ring."""
+
+    def __init__(self, kind, here, there):
+        self.lift, self.last, self.tick = carried(kind, here, there), -math.inf, 0
+
+    def __call__(self, y):
+        """The upward speed to add to who is at « y »."""
+        self.tick += 1
+        if not self.lift or self.tick % 2:
+            return 0
+        climb = (y - self.last) / 2 if self.last > -math.inf else 0  # not measured yet
+        self.last = y
+        if y >= self.lift[0]:
+            return -HOLD if climb > CALM else 0
+        return RISE if climb < self.lift[1] else 0
 
 
 def way_out(way, k):
@@ -114,8 +142,10 @@ def fly(way, gates, solid=lambda x, y, z: False, most=4000, kind=None, yaw=None,
     track."""
     pos = way[0]
     yaw = angle(way[0], way[8]) if yaw is None else yaw
-    v = pushed(AGAIN.get(kind, kind) if back else kind, yaw, 0)
+    v = pushed(kind, yaw, 0, back)
     near, track, passed = 0, [], []
+    ends = [way[i] for i, _ in gates]
+    wind = Wind(kind, way[0], ends[0])
     for tick in range(most):
         near = min(range(near, min(near + 12, len(way))), key=lambda i: math.dist(way[i], pos))
         aim = way[min(near + 16, len(way) - 1)]
@@ -138,6 +168,7 @@ def fly(way, gates, solid=lambda x, y, z: False, most=4000, kind=None, yaw=None,
             if best is None or miss < best[0]:
                 best = miss, pitch
         v = glide(v, yaw, best[1])
+        v = v[0], v[1] + wind(pos[1]), v[2]
         pos = tuple(a + b for a, b in zip(pos, v))
         track.append((*pos, math.dist(v, (0, 0, 0))))
         assert not solid(*map(math.floor, pos)), ("a wall in the way", tick, pos, near)
@@ -153,6 +184,8 @@ def fly(way, gates, solid=lambda x, y, z: False, most=4000, kind=None, yaw=None,
             if what:  # added to the speed one has, but in a shaft: there one is stopped first
                 push = pushed(what, yaw, best[1])
                 v = push if what in STILL else tuple(a + b for a, b in zip(v, push))
+            if len(passed) < len(gates):
+                wind = Wind(what, way[i], ends[len(passed)])
         if len(passed) == len(gates):
             return passed, track
     raise AssertionError(("the glider never arrives", passed, pos))
@@ -168,7 +201,7 @@ KINDS = {
 }  # « cime »: a wind over a shaft, its ring lies down
 BLUE = ("light_blue_concrete", "sea_lantern")
 LIGHTS = {"or": ("gold_block", "ochre_froglight"), "vent": BLUE, "cime": BLUE}
-STILL = ("puits", "cime")  # there, one is stopped before the push: it always throws as high
+STILL = ("puits", "cime")  # there, one is stopped before the push: away from the walls
 HOLE = 7  # inner radius of a ring
 
 
@@ -353,7 +386,9 @@ def opened(g, B, way, at, points, clear, low):
     g["look"] = (180, 20)
     g["sign"] = (cx + X1 + 1.5, STAGE + 4.6, middle + 0.5)
     g["checks"] = [(cx + X2 - 2, STAGE + 1, middle, -90, low)]
-    flown(B, points, turns)
+    for one, after in zip(g["rings"], g["rings"][1:] + g["rings"][:1]):
+        one["lift"] = carried(one["kind"], *((r["x"], r["y"], r["z"]) for r in (one, after)))
+    flown(B, points, turns, g["rings"])
     full = {c for c, b in B.items() if b.split("[")[0] in FULL}
     sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
     unseen = {c for c in full if all((c[0] + a, c[1] + k, c[2] + b) in full for a, k, b in sides)}
@@ -364,7 +399,7 @@ def opened(g, B, way, at, points, clear, low):
 SOFT = ("water", "petals", "short_grass", "fern", "lantern", "vine", "light[", "bush")
 
 
-def flown(B, points, turns):
+def flown(B, points, turns, rings):
     """Flies the whole race, then from each ring as who comes back to it: the build stops when it cannot be done."""
     near = [(a, b, c) for a in (-1, 0, 1) for b in (0, 1) for c in (-1, 0, 1) if abs(a) + abs(c) < 2]
 
@@ -379,6 +414,7 @@ def flown(B, points, turns):
     edge = (X2 + 1.5, STAGE + 1.5, (Z1 + Z2) / 2)
     line, at = curve([edge, *lap, *lap, *lap[:4]])
     marks = [(at[1 + i], kinds[i % len(lap)]) for i in range(LAPS * len(lap)) if points[1 + i % len(lap)][3]]
+    winds(rings)
     passed, track = fly(line, marks, solid)
     bounds(line, turns, marks, passed, track)
     n = len(marks) // LAPS
@@ -390,8 +426,68 @@ def flown(B, points, turns):
     print("  two laps in", round(passed[-1][0] / 20, 1), "s, top speed", round(max(t[3] for t in track), 2))
 
 
+MOODS = (
+    "aim",
+    "up",
+    "level",
+    "down",
+)  # where a player looks in a wind: the next ring, the sky, ahead, the ground
+
+
+def tossed(here, after, mood, lag, speed, climb, back=False):
+    """What a wind does to a player, who is no perfect pilot and hears of each push « lag » ticks late.
+
+    Returns (did they cross the next ring, how far over it they were at the highest)."""
+    kind, goal = here["kind"], (after["x"], after["y"], after["z"])
+    yaw, pos = here["yaw"], (here["x"], here["y"], here["z"])
+    l = look(yaw, 0)
+    v = (0, 0, 0) if kind in STILL or back else (l[0] * speed, climb, l[2] * speed)
+    pitch = -10 if kind == "cime" else -math.degrees(math.atan2(v[1], max(speed, 0.1)))
+    late, wind, top = [(lag, pushed(kind, yaw, 0, back))], Wind(kind, pos, goal), -math.inf
+    for t in range(1, 400):
+        far = math.hypot(goal[0] - pos[0], goal[2] - pos[2])
+        going = -math.degrees(math.atan2(v[1], max(math.hypot(v[0], v[2]), 0.05)))
+        to = -math.degrees(math.atan2(goal[1] - pos[1], max(far, 0.1)))
+        aim = to + (to - going) * 0.6
+        if mood != "aim" and (kind == "puits" or t < 14):
+            aim = {"up": -80 if kind == "puits" else -45, "level": 0, "down": 35}[mood]
+        if far > 3:
+            yaw += max(-10, min(10, (angle(pos, goal) - yaw + 180) % 360 - 180))
+        pitch += max(-12, min(12, max(-90, min(90, aim)) - pitch))
+        v = glide(v, yaw, pitch)
+        while late and late[0][0] <= t:
+            v = tuple(a + b for a, b in zip(v, late.pop(0)[1]))
+        pos = tuple(a + b for a, b in zip(pos, v))
+        top = max(top, pos[1] - goal[1])
+        if math.dist(pos, goal) < (DEEP if after["kind"] == "puits" else NEAR):
+            return True, top
+        if pos[1] < here["y"] - 25 or far > 150:
+            break
+        late.append((t + lag, (0, wind(pos[1]), 0)))
+    return False, top
+
+
+def winds(rings):
+    """The winds of a map carry whoever crosses them, wherever they look, and throw nobody far over the next ring."""
+    for k, here in enumerate(rings):
+        if not here["lift"]:
+            continue
+        after = rings[(k + 1) % len(rings)]
+        far = [
+            tossed(here, after, mood, lag, speed, climb, back)
+            for mood in MOODS
+            for lag in (1, 3, 6)
+            for speed, climb, back in (
+                *((s, c, False) for s in (0.9, 1.5, 2.1, 3.2) for c in (-0.8, -0.2, 0.4)),
+                (0, 0, True),
+            )
+        ]
+        fine, top = sum(ok for ok, _ in far) / len(far), max(y for _, y in far)
+        assert fine > 0.95 and top < 28, ("a wind that does not carry well", k, here["kind"], fine, top)
+
+
 def bounds(line, turns, marks, passed, track):
-    """Goes through each ring as the rules measure it, and never through the ball that says « missed »."""
+    """Goes through each ring as the rules measure it, and never through the air that says « missed »."""
     before = 0
     for j, (tick, *_) in enumerate(passed):
         (k, kind), yaw = marks[j], turns[j % len(turns)][2]
@@ -402,13 +498,14 @@ def bounds(line, turns, marks, passed, track):
         off = missed(dict(x=x, y=y, z=z, yaw=yaw, kind=kind))
         if off:
             first = min(m for m, t in enumerate(here) if math.dist((x, y, z), t[:3]) < NEAR)
-            assert all(math.dist(off[0], t[:3]) > off[1] for t in here[:first]), ("in the ball of ring", j)
+            assert not any(past(off, t) for t in here[:first]), ("told that they missed ring", j)
         before = tick
 
 
 # ---------------------------------------------------------------------- what tells that a ring was crossed, or not
 NEAR = HOLE + 1.4  # from the middle of a ring, what is through it
-BEHIND = 22  # radius of the ball of air behind a ring where nobody can be before crossing it
+BEHIND = 22  # radius of the column of air behind a ring where nobody can be before crossing it
+TALL = 60  # above and below the ring
 DEEP = 11  # the same as NEAR in a shaft, that has no ring
 
 
@@ -419,5 +516,11 @@ def beyond(ring, far):
 
 
 def missed(ring):
-    """The ball of air that tells who went past a ring: (middle, radius); None in a shaft."""
+    """The column of air that tells who went past a ring: (middle, radius); None in a shaft."""
     return None if ring["kind"] == "puits" else (beyond(ring, NEAR + BEHIND + 1), BEHIND)
+
+
+def past(off, at):
+    """Is this place in that column?"""
+    (x, y, z), wide = off
+    return math.hypot(at[0] - x, at[2] - z) <= wide and abs(at[1] - y) <= TALL

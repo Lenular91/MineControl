@@ -436,15 +436,22 @@ def test_every_map_is_a_structure_the_game_can_read() -> None:
         assert held["DataVersion"] == DATA_VERSIONS[minigames_bundle().minecraft_version]
         steps = f"function/pose/{name.split('/')[1]}_"  # a large map takes several ticks
         assert re.fullmatch(rf"{steps}\d+\.mcfunction", path)
-        # large boxes first, water included: what floats or hangs would fall before they are there
+        # large boxes first: what hangs would fall before they are there
         orders = [
             line
             for k in range(sum(other.startswith(steps) for other in _data_pack()))
             if f"{steps}{k}.mcfunction" in _data_pack()
             for line in _data_pack()[f"{steps}{k}.mcfunction"].splitlines()
         ]
-        first = next(k for k, line in enumerate(orders) if line.startswith("place "))
-        rest = [line for line in orders[first:] if not line.startswith(("place ", CHECK))]
+        laid = [k for k, line in enumerate(orders) if line.startswith("place ")]
+        # but the water of a lake comes last, or it runs out before its bed is there
+        wet = [k for k, line in enumerate(orders) if re.fullmatch(r"fill .+ (water|lava)", line)]
+        assert not wet or min(wet) > max(laid), name
+        rest = [
+            line
+            for k, line in enumerate(orders)
+            if k > laid[0] and k not in wet and not line.startswith(("place ", CHECK))
+        ]
         small = [
             line for line in rest if not line.endswith(" strict") and not line.startswith("clone ")
         ]
@@ -517,9 +524,11 @@ def test_the_game_forgets_each_drawing_once_it_is_laid() -> None:
                     held.add(line.split()[2].removeprefix("minijeux:"))
                 elif line.startswith("function minijeux:oublie "):
                     held.remove(line.split('"')[1])
+                # one map at a time: decor/<map>, or decor/<map>/<piece>
+                assert len({name.split("/")[1] for name in held}) <= 1, step
                 most = max(most, len(held))
     assert not held
-    assert most <= 16  # one map
+    assert most <= 20  # the largest one is the Dragon Sea
     # the corner of a structure drops it when a signal reaches it
     corner, signal, *clean = pack["function/oublie.mcfunction"].splitlines()
     spot = corner.split(" structure_block")[0]
@@ -527,6 +536,20 @@ def test_the_game_forgets_each_drawing_once_it_is_laid() -> None:
     x, y, z = spot.split()[-3:]
     assert signal.endswith(f"setblock {x} {int(y) + 1} {z} redstone_block")
     assert len(clean) == 2 and all(line.endswith(" air") for line in clean)
+
+
+def test_no_order_loads_more_than_the_game_accepts() -> None:
+    """Over 256 chunks it loads nothing, says nothing, and the map that grew is laid with holes."""
+    areas = {
+        (path, area)
+        for path, text in _data_pack().items()
+        for area in re.findall(r"forceload add (-?\d+ -?\d+ -?\d+ -?\d+)$", text, re.MULTILINE)
+    }
+    assert len(areas) > 40
+    for path, area in areas:
+        x, z, x2, z2 = map(int, area.split())
+        many = ((x2 >> 4) - (x >> 4) + 1) * ((z2 >> 4) - (z >> 4) + 1)
+        assert many <= 256, (path, area)
 
 
 def test_a_vast_map_is_only_loaded_while_it_is_drawn() -> None:

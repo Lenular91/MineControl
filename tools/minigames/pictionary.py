@@ -92,7 +92,7 @@ def rules(g, kit):
     F("depart", call("pret"), *[f"tag @a remove mj_pi_{k}" for k in marks])
     F(
         "tirage",
-        toile.stage_sign(DIM, ["mj_pi_mot"], g["canvas"][0], 5, 900),
+        toile.stage_sign(DIM, ["mj_pi_mot"], g["canvas"][0], 12, 900),
         f"execute as @a[tag=mj_vivant_{i},sort=random] run {call('entre')}",
         f"execute store result score #n mj_n if entity {P}",
         f"execute if score #n mj_n matches ..1 run return run {call('libre')}",

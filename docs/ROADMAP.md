@@ -539,4 +539,8 @@
   - [x] Un clic ou `/rejouer`, et l'arène rouvre aussitôt vide
   - [x] Parade à l'épée, critiques en courant, pose de blocs sans limite, titres cachés en combat
   - [ ] Valider les sensations avec un joueur habitué à la 1.8
+- [ ] **Phase 85 - Retours sur les nouveaux jeux** (branche `fix/retours-nouveaux-jeux`) ([ADR 0087](adr/0087-course-en-elytres.md), [ADR 0091](adr/0091-pictionary.md))
+  - [x] Vents qui portent jusqu'à l'anneau suivant, spectateurs libres après la course
+  - [x] Toile cinq fois plus grande, boussole alignée, Mer du dragon habitée
+  - [ ] Valider les vents et la toile avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

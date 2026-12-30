@@ -11,7 +11,7 @@
 
 - **Une phrase, un dessin, une phrase…** Chaque histoire passe d'un joueur à l'autre, jamais deux fois par le même. Il y a autant d'étapes que de
   joueurs, de trois à huit.
-- **Un atelier par joueur**, fermé, avec sa toile. Un spectateur attend dans la salle et ne voit rien avant la fin.
+- **Un atelier par joueur**, fermé, avec la même grande toile que le Pictionary. Un spectateur attend dans la salle et ne voit rien avant la fin.
 - **On écrit dans un livre ou avec `/d`.** Une phrase est coupée à 90 caractères et affichée telle quelle, jamais exécutée.
 - **« J'ai fini » passe à la suite** dès que tout le monde est prêt. On peut reprendre son dessin tant qu'il manque quelqu'un.
 - **Le théâtre raconte chaque histoire à la fin**, étape par étape, sur un grand écran. Le chat garde le récit et le nom des auteurs.
@@ -23,3 +23,5 @@
 
 - Le jeu demande trois joueurs, et s'arrête s'il en reste moins de deux.
 - Des robots ont joué des parties complètes, à trois et à huit.
+- La maison mesure environ 290 blocs de côté. Le jeu refuse, sans le dire, de charger plus de 256 zones de 16 blocs en une commande : les grandes
+  cartes sont chargées en plusieurs fois, et un test le vérifie.

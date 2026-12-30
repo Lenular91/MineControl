@@ -107,7 +107,7 @@ def rules(g, kit):
         middle, front = x + toile.WIDE / 2, z + 0.5 - 1.7 * side
         turn = 0 if side < 0 else 180
         return toile.sign(
-            DIM, ["mj_te_mot", f"mj_te_mot_{k}"], middle, y + toile.HIGH + 0.3, front, turn, 2.6, 330
+            DIM, ["mj_te_mot", f"mj_te_mot_{k}"], middle, y + toile.HIGH + 0.3, front, turn, 6, 330
         )
 
     keep = ("t", "seul", "e", "c", "n", "pas", "id", "prets", "h", "k", "vite")
@@ -126,7 +126,7 @@ def rules(g, kit):
     F("depart", call("pret"), *[f"tag @a remove mj_te_{k}" for k in marks])
     F(
         "tirage",
-        toile.stage_sign(DIM, ["mj_te_mot", "mj_te_mot_0"], g["screen"], 4, 330),
+        toile.stage_sign(DIM, ["mj_te_mot", "mj_te_mot_0"], g["screen"], 9.6, 330),
         *[sign(k, *canvas) for k, canvas in enumerate(g["canvas"], 1)],
         f"execute as @a[tag=mj_vivant_{i},sort=random,limit={MOST}] run {call('entre')}",
         f"execute store result score {n('n')} if entity {P}",

@@ -311,6 +311,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
+  finer brushes. The theatre and the eight workshops grew with it.
+- Minigames: the Dragon Sea of the elytra race is full of life: villages on stilts, shrines, ruins, hundreds of lanterns, stone arches,
+  waterfalls, a sea serpent and a wall of storm around it.
+- Minigames: the compass is easier to read. The games of every family start in the same column, and a small board tells what each
+  click does.
 - Minigames: the titles under the names disappear while players fight, everywhere on the server, and come back afterwards.
 - Minigames: the lobby is now one great square. You arrive in the middle, and every game stands around you, facing the center, with a side
   for each family: PvP, mystery, races, last one standing and building. Nothing hides a gate, a click on a family in the compass
@@ -388,6 +394,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: the winds of the elytra race now carry you up to the next ring, wherever you look. The one in the shaft was too weak, and the
+  blue rings of the Dragon Sea threw you far too high.
+- Minigames: after an elytra race, spectators were stuck in the waiting room.
 - Minigames: blocks placed with very fast clicks went missing, because Paper dropped the clicks beyond nine in 0.3 seconds. That
   limit is now off on minigames servers; existing ones get it with « Mettre à jour » once stopped.
 - Minigames: a server with the default 2 GB of memory could run short of it while it drew the maps, and leave one of them empty

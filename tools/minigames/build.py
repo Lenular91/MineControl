@@ -179,10 +179,10 @@ SLOTS = 20
 GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 28  # raise it when the drawn map changes
+MAP = 29  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 41  # raise it with every change: MineControl then offers to update older servers
+REVISION = 42  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -674,7 +674,7 @@ W(
 L = [
     *[
         f"execute if score @s mj_lieu matches {n} unless entity"
-        f" @s[x={g['x'] - w},y=30,z={-w},dx={2 * w},dy=250,dz={2 * w}] run function {NS}:spectre/rappel"
+        f" @s[x={g['x'] - w},y=30,z={-w},dx={2 * w},dy={320 if g in VAST else 250},dz={2 * w}] run function {NS}:spectre/rappel"
         for n, g in SEEN_FROM
         for w in (AREA(g),)
     ],
@@ -853,12 +853,11 @@ def paint_sky(g):
     emit(f"ciel_{g['id']}", relative(sky, cx) if at else sky, DIM, at)
 
 
-def squares(g):
-    """The areas of a vast map: 256 chunks at most for one command."""
-    w = g["half"] + 8
+def squares(cx, w):
+    """The parts of an area that can be loaded: 256 chunks at most for one command, or it loads nothing."""
     return [
-        f"{x} {z} {min(x + 239, g['x'] + w)} {min(z + 239, w)}"
-        for x in range(g["x"] - w, g["x"] + w + 1, 240)
+        f"{x} {z} {min(x + 239, cx + w)} {min(z + 239, w)}"
+        for x in range(cx - w, cx + w + 1, 240)
         for z in range(-w, w + 1, 240)
     ]
 
@@ -871,10 +870,17 @@ for work in (lay, paint_sky):
         if g not in VAST:
             work(g)
 for g in VAST:  # one after the other, and loaded for that time only: together they would fill the memory
-    emit(f"ouvre_{g['id']}", [f"forceload add {area}" for area in squares(g)], DIM, size=1)
+    emit(
+        f"ouvre_{g['id']}", [f"forceload add {area}" for area in squares(g["x"], g["half"] + 8)], DIM, size=1
+    )
     for work in (wipe, lay, paint_sky):
         work(g)
-    emit(f"ferme_{g['id']}", [f"forceload remove {area}" for area in squares(g)], DIM, size=1)
+    emit(
+        f"ferme_{g['id']}",
+        [f"forceload remove {area}" for area in squares(g["x"], g["half"] + 8)],
+        DIM,
+        size=1,
+    )
 T = "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%sf,%sf,%sf]}"
 deco = [
     efface.gone("@e[tag=mj_deco]"),
@@ -1165,10 +1171,10 @@ load = (
     + [f"execute in {DIM} run gamerule {k} {v}" for k, v in ARENA_RULES.items()]
     + [f"forceload add {' '.join(map(str, LAND))}"]
     + [
-        f"execute in {DIM} run forceload add {g['x'] - w} {-w} {g['x'] + w} {w}"
+        f"execute in {DIM} run forceload add {area}"
         for g in ALL
-        for w in (max(40, g["half"]),)
         if g not in VAST
+        for area in squares(g["x"], max(40, g["half"]))
     ]
 )
 load += [
@@ -2854,9 +2860,9 @@ ROWS = [(*FAMILIES[f], [g for g in GAMES if g["family"] == f]) for f in FAMILIES
 assert sum(len(r[-1]) for r in ROWS) == len(GAMES)
 it = {}
 COMPASS = fenetres.compass([len(r[-1]) for r in ROWS])
-for (line, first, squares), family, (name, _, color, games) in zip(COMPASS, FAMILIES, ROWS):
+for (line, high, squares), family, (name, _, color, games) in zip(COMPASS, FAMILIES, ROWS):
     it[f"quartier_{family}"] = {  # its name leads to its quarter of the lobby
-        "slots": fenetres.spread((line, 0), first, 1),
+        "slots": fenetres.spread((line, 0), fenetres.NAMED, high),
         "item": fenetres.unseen(
             f"<{color}><b>{SC(name)}</b>", ["<gray>Un quartier du hub", "", "<green>Clique pour y aller"]
         ),

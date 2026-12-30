@@ -10,7 +10,7 @@ from minecontrol.services import minigames
 from minecontrol.services.minigames import minigames_bundle
 
 I = "#pictionary_"  # noqa: E741
-WIDE, HIGH, STATES = 40, 24, 6
+WIDE, HIGH, STATES = 96, 56, 6
 Words = list[dict[str, object]]
 
 
@@ -176,6 +176,39 @@ def test_the_canvas_keeps_its_last_states_behind_it() -> None:
     assert len(set(kept)) == STATES and z not in map(int, kept)
     for plane in map(int, kept):  # nothing of the map is lost there
         assert all((a, b, plane) not in blocks for a, b in cells)
+
+
+def _reach() -> dict[int, list[tuple[int, int, int, int]]]:
+    """What each tool paints around the point one looks at."""
+    dab: dict[int, list[tuple[int, int, int, int]]] = {}
+    for tool, *box in re.findall(
+        r"#outil mj_n matches (\d) run fill ~(-?\d+) ~(-?\d+) ~ ~(-?\d+) ~(-?\d+) ~ \$\(c\)",
+        _function("touche", "toile"),
+    ):
+        x1, y1, x2, y2 = map(int, box)
+        dab.setdefault(int(tool), []).append((x1, y1, x2, y2))
+    return dab
+
+
+def test_the_brushes_go_from_a_fine_line_to_a_large_one() -> None:
+    wide = {tool: max(x2 - x1 + 1 for x1, _, x2, _ in boxes) for tool, boxes in _reach().items()}
+    assert wide == {1: 1, 2: 3, 3: 7, 5: 11}  # and the rubber
+
+
+def test_no_brush_reaches_another_canvas() -> None:
+    """A stroke may go on a little beyond the edge: other canvases of the house are near."""
+    corners = [
+        tuple(map(int, re.findall(r"#t[xyz] mj_n (-?\d+)", text)))
+        for name, text in _data_pack().items()
+        if name.startswith("function/toile/lieu_")
+    ]
+    assert len(corners) == 9
+    held = re.findall(r"matches \.\.(-\d+) run scoreboard", _function("trait", "toile"))
+    beyond = -int(held[0]) // 1000 + max(x2 for boxes in _reach().values() for *_, x2, _ in boxes)
+    for a in corners:
+        for b in corners:
+            if a != b and a[2] == b[2]:
+                assert abs(a[0] - b[0]) - WIDE > beyond or abs(a[1] - b[1]) - HIGH >= beyond
 
 
 def test_the_words_go_when_a_turn_begins() -> None:

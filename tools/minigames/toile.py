@@ -11,11 +11,11 @@ Scores of a painter: ``mj_to_t`` the number of their canvas, ``mj_to_c`` their c
 button is doing, ``mj_to_h`` how many strokes can be undone, ``mj_to_p`` where the next state goes.
 """
 
-WIDE, HIGH = 40, 24
+WIDE, HIGH = 96, 56
 STATES = 6  # kept behind the canvas
 DEEP = STATES + 1  # blocks behind the canvas that belong to it, with the one that hides the states
-POT, ROW = 3, 3  # a pot of paint: its width, and the height of its row; the top one of each row stays empty
-AWAY = 2  # blocks between the canvas and the pots
+POT, ROW = 7, 7  # a pot of paint: its width, and the height of its row; the top one of each row stays empty
+AWAY = 3  # blocks between the canvas and the pots
 FREE, STROKE, DONE = 0, 1, 2
 FINE, MEDIUM, WIDE_BRUSH, BUCKET, RUBBER, UNDO, CLEAR = range(1, 8)
 FAR = 60000  # what one looks at from farther than that is not the canvas (thousandths of a block)
@@ -57,10 +57,10 @@ COLOURED = (FINE, MEDIUM, WIDE_BRUSH, BUCKET)
 # what each brush paints around the point, as boxes on the canvas
 TIPS = {
     FINE: ((0, 0, 0, 0),),
-    MEDIUM: ((-1, 0, 1, 0), (0, -1, 0, 1)),
-    WIDE_BRUSH: ((-2, -1, 2, 1), (-1, -2, 1, 2)),
+    MEDIUM: ((-1, -1, 1, 1),),
+    WIDE_BRUSH: ((-3, -1, 3, 1), (-1, -3, 1, 3), (-2, -2, 2, 2)),
+    RUBBER: ((-5, -2, 5, 2), (-2, -5, 2, 5), (-4, -3, 4, 3), (-3, -4, 3, 4)),
 }
-TIPS[RUBBER] = TIPS[WIDE_BRUSH]
 
 
 def pots():
@@ -106,7 +106,7 @@ def tool(NS, k, colour=BLACK):
     )
 
 
-STAGE_UP, STAGE_OUT = 26.6, 7.3  # from the canvas of a theatre to its words: in front of its roof
+STAGE_UP, STAGE_OUT = HIGH + 4.6, 10.3  # from the canvas of a theatre to its words: in front of its roof
 
 
 def sign(DIM, tags, x, y, z, turn, scale, width, back=0):
@@ -448,7 +448,9 @@ def write(kit, canvases):
             )
         ],
         "execute if score #pas mj_n matches ..150 run return 0",  # the hand rests
-        "scoreboard players operation #pas mj_n /= #600 mj_n",
+        # a dab for each block of a fine line, fewer for a brush as wide as three
+        f"execute {on(FINE)} run scoreboard players operation #pas mj_n /= #600 mj_n",
+        f"execute unless {on(FINE)[3:]} run scoreboard players operation #pas mj_n /= #1500 mj_n",
         "scoreboard players add #pas mj_n 1",
         "scoreboard players set #k mj_n 0",
         call("suit"),
@@ -508,5 +510,5 @@ def write(kit, canvases):
     return dict(
         tick=[f"execute as @a[tag=mj_to] at @s run {call('tic')}"],
         load=[f"scoreboard objectives add mj_to_{k} dummy" for k in names]
-        + [f"scoreboard players set #{k} mj_n {k}" for k in (-1, 600, 1000)],
+        + [f"scoreboard players set #{k} mj_n {k}" for k in (-1, 600, 1000, 1500)],
     )
