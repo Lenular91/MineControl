@@ -1,4 +1,4 @@
-"""The rankings in the lobby: the evening on its square, all the rounds in the pagoda (ADR 0054).
+"""The rankings in the lobby: one over the other on the great square, all the rounds in the pagoda too (ADR 0054, 0096).
 
 The game does not know them: MineControl tells both with one command, ``classement/maj``, at each
 start and after each round. They are kept in a storage, so that the signs find them again after an
@@ -8,7 +8,7 @@ spaces, gives both columns the same width.
 
 import json
 
-from hub import BOARD, G, PAG, PODIUM, STEPS
+from hub import BOARD, G, PAG, PANEL, PODIUM, STEPS
 from pagoda import F0, PITCH
 
 SHOWN = 10
@@ -20,14 +20,14 @@ MEDALS = (GOLD, "#dfe6ee", "#e8a06a")  # of the places: two players with the sam
 # A creative player hurts what is « invulnerable »: only this effect stops their hits
 UNHARMED = 'active_effects:[{id:"minecraft:resistance",amplifier:4b,duration:-1,show_particles:0b}]'
 _F = F0 + 2 * PITCH  # the floor of the trophies
+_ON = lambda up: (BOARD[0] + 0.5, G + up + 2.36, BOARD[1] - 0.07, 1.05, 1.15)  # one panel of the board
+# « at »: each place of its lines: the bottom of them, in front of the board, their size and the one of the title
 BOARDS = (
     {
         "id": "soiree",
         "title": "classement de la soirée",
         "empty": "La première place de la soirée est à prendre !",
-        "at": (BOARD[0] + 0.5, G + 2.36, BOARD[1] - 0.07),  # bottom of the lines, in front of the board
-        "size": 1.05,
-        "title_size": 1.15,
+        "at": [_ON(0)],
         "steps": [(PODIUM[0] + 0.5 + a, G + y, PODIUM[1] - 2.0) for a, y in STEPS],  # 13 would mean 13.5
         "scale": 1,
         "tags": "mj_deco,mj_pnj",  # they look at who comes near, like the other characters
@@ -36,9 +36,7 @@ BOARDS = (
         "id": "general",
         "title": "classement général",
         "empty": "Aucune partie comptée pour l'instant.",
-        "at": (PAG[0] - 3.5, _F + 2.48, PAG[1] + 6.93),
-        "size": 0.64,
-        "title_size": 0.85,
+        "at": [_ON(PANEL), (PAG[0] - 3.5, _F + 2.48, PAG[1] + 6.93, 0.64, 0.85)],
         "steps": [(PAG[0] + x + 0.5, _F + y, PAG[1] + 6.5) for x, y in ((4, 4), (3, 3), (5, 3))],
         "scale": 0.6,  # statues, on their three blocks
         "tags": "mj_deco",
@@ -60,13 +58,11 @@ def _flat(line):
 def signs(text, small):
     """Commands that put the boards; ``affiche`` then writes on them."""
     out = []
-    for b in BOARDS:
-        x, y, z = b["at"]
+    for b, (x, y, z, size, big) in ((b, place) for b in BOARDS for place in b["at"]):
         tag = f"mj_deco,mj_cl_{b['id']}"
-        size = b["size"]
         top = y + size * LINE * SHOWN
         title = [{"text": small(b["title"]), "color": PINK, "bold": True}]
-        out.append(_flat(text(x, round(top + 0.32 * size, 3), z, b["title_size"], title)))
+        out.append(_flat(text(x, round(top + 0.32 * size, 3), z, big, title)))
         for column, side in (("noms", "left"), ("points", "right")):
             line = _flat(text(x, y, z, size, "", f"{tag}_{column}"))
             out.append(line.replace("shadow:1b", f'shadow:1b,alignment:"{side}"'))
@@ -94,7 +90,7 @@ def functions(ns):
         "affiche": [
             f"execute unless loaded {int(x // 1)} {int(y)} {int(z // 1)} run return run schedule function {here}/affiche 1s"
             for b in BOARDS
-            for x, y, z in (b["at"], b["steps"][0])
+            for x, y, z, *_ in (*b["at"], b["steps"][0])
         ]
         + [f"function {here}/{b['id']}" for b in BOARDS],
         "ligne": [
@@ -107,7 +103,8 @@ def functions(ns):
     }
     for b in BOARDS:
         name = b["id"]
-        sign = lambda what: f"@e[type=text_display,tag=mj_cl_{name}_{what},limit=1]"
+        sign = lambda what: f"@e[type=text_display,tag=mj_cl_{name}_{what}]"
+        write = lambda what: f"execute as {sign(what)} run data modify entity @s text set "
         lines = [
             f"execute unless entity {sign('noms')} run return fail",
             f"data modify {st} t set value " + _snbt({c: [{"text": RULER}] for c in "np"}),
@@ -124,10 +121,10 @@ def functions(ns):
                 f"execute unless {row} run function {here}/blanc",
             ]
         lines += [
-            f"data modify entity {sign('noms')} text set from {st} t.n",
-            f"data modify entity {sign('points')} text set from {st} t.p",
-            f'data modify entity {sign("vide")} text set value ""',
-            f"execute unless data {st} {name}[0] run data modify entity {sign('vide')} text set value "
+            f"{write('noms')}from {st} t.n",
+            f"{write('points')}from {st} t.p",
+            f'{write("vide")}value ""',
+            f"execute unless data {st} {name}[0] {write('vide').removeprefix('execute ')}value "
             + _snbt({"text": b["empty"], "color": GREY}),
         ]
         for i, (x, y, z) in enumerate(b["steps"]):

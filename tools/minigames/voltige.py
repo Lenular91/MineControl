@@ -36,9 +36,9 @@ def load(g):
     return [
         *(
             f"scoreboard objectives add {k} dummy"
-            for k in ("mj_ba_rang", *(f"mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la")))
+            for k in (f"mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la"))
         ),
-        f"scoreboard players set #portes_{g['id']} mj_n {len(g['rings'])}",
+        *bateaux.counters(g["id"], len(g["rings"])),
         f"scoreboard players set #plumes mj_n {len(COLOURS)}",
         "scoreboard players set #2 mj_n 2",
     ]
@@ -50,7 +50,7 @@ def ready(g):
     return [
         f"scoreboard players set #{i}_num mj_n 0",
         f"execute as {players(g)} run function minijeux:{i}/numero",
-        *(f"scoreboard players set #{i}_{k} mj_n 0" for k in range(1, g["laps"] * len(g["rings"]))),
+        f"scoreboard players reset * mj_passe_{i}",
     ]
 
 
@@ -383,7 +383,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
                 for k, (a, b, c) in enumerate(g["storm"], 1)
             ),
         )
-    bateaux.laps_of(g, F, i, n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
+    bateaux.laps_of(g, F, n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
 
 
 # ---------------------------------------------------------------------- the wings, for the pack

@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: five new tracks for the boat race, chosen at its gate. A snowy day around Mount Fuji with a frozen lake and
+  an ice cave, a town lit for its festival, the crater of an oni whose mouth you drive through, a sea bed with the ribs of
+  a whale and the palace of the dragon king, and a rainbow road among the stars, with nothing on its sides. Each keeps its own
+  records, and races on different tracks can run at the same time. Existing servers get them with « Mettre à jour » once stopped;
+  players download a new texture pack. See [ADR 0096](docs/adr/0096-six-pistes-de-bateau.md).
+- Minigames: the general ranking now stands over the one of the evening on the great square of the lobby. It was only on
+  a floor of the pagoda.
 - Minigames: the records of the races tell who holds them, in the window of each map and in a new list of the « Soirée » tab. Those
   made before keep their player, and the lobby hears when one falls. See
   [ADR 0095](docs/adr/0095-records-et-classement-general.md).

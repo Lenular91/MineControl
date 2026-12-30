@@ -1,8 +1,9 @@
-"""The boat race: what it adds to the rules of a race (« race » in build.py), on the ice of circuit.py.
+"""The boat race: what it adds to the rules of a race (« race » in build.py), on the ice of its six tracks.
 
 Everybody drives a boat of their own, which nothing breaks. Who gets out of it, takes the one of somebody
 else or falls in the lake comes back to the last gate, in a new one: it is also the way out of a corner.
 A stage of the race is a gate; the first gate is the line, crossed at the end of each lap.
+What does not depend on the track is written once, in the folder « bateau »: races on two tracks share it.
 """
 
 MOUNT = 10  # tick of the countdown when the boats come: after the teleport of the arena
@@ -18,22 +19,33 @@ def players(g):
 def load(g):
     return [
         "scoreboard objectives add mj_ba dummy",
-        "scoreboard objectives add mj_ba_rang dummy",
-        f"scoreboard players set #portes_ba mj_n {len(g['checks'])}",
+        *counters(g["id"], len(g["checks"])),
         f"scoreboard players set #bois mj_n {len(WOODS)}",
     ]
 
 
-def cleared(dim):
-    return f"execute in {dim} run kill @e[{TYPE},tag=mj_ba,distance=0..]"
+def counters(i, gates):
+    """For laps_of: the gates of a lap, and how many players came by each of them, « #5 » for the fifth."""
+    return [
+        "scoreboard objectives add mj_ba_rang dummy",
+        f"scoreboard objectives add mj_passe_{i} dummy",
+        f"scoreboard players set #portes_{i} mj_n {gates}",
+    ]
+
+
+def cleared(g, dim):
+    """The boats of this track only: others may be racing on another one."""
+    w = g["half"]
+    box = f"x={g['x'] - w},y=0,z={-w},dx={2 * w},dy=300,dz={2 * w}"
+    return f"execute in {dim} run kill @e[{TYPE},tag=mj_ba,{box}]"
 
 
 def ready(g):
     """At the start of a race: a number for each boat, and nobody at any gate yet."""
     return [
         "scoreboard players set #ba mj_n 0",
-        f"execute as {players(g)} run function minijeux:{g['id']}/numero",
-        *(f"scoreboard players set #ba_{k} mj_n 0" for k in range(1, g["laps"] * len(g["checks"]))),
+        f"execute as {players(g)} run function minijeux:bateau/numero",
+        f"scoreboard players reset * mj_passe_{g['id']}",
     ]
 
 
@@ -41,16 +53,14 @@ def tick(g):
     """Each tick, for those who race: called instead of the « joueur » of the other races."""
     i, on = g["id"], players(g)
     return [
-        f"execute if score #{i}_t mj_n matches {MOUNT} as {on} at @s run function minijeux:{i}/embarque",
+        f"execute if score #{i}_t mj_n matches {MOUNT} as {on} at @s run function minijeux:bateau/embarque",
         f"execute if score #{i}_t mj_n matches {MOUNT + 1}.. as {on} at @s run function minijeux:{i}/joueur",
-        f"function minijeux:{i}/vides",
+        "function minijeux:bateau/vides",
     ]
 
 
-def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
-    i, checks, boxes = g["id"], g["checks"], g["boxes"]
-    n = len(checks)
-    call = lambda name: f"function minijeux:{i}/{name}"
+def shared(F, dim):
+    """The boats themselves, whatever the track."""
     F("numero", "scoreboard players add #ba mj_n 1", "scoreboard players operation @s mj_ba = #ba mj_n")
     F(
         "embarque",
@@ -70,9 +80,16 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     F(
         "vides",
         f"execute in {dim} run tag @e[{TYPE},tag=mj_ba,distance=0..] add mj_ba_vide",
-        f"execute as {players(g)} on vehicle run tag @s remove mj_ba_vide",
+        "execute as @a[tag=!mj_arrive] on vehicle run tag @s remove mj_ba_vide",
         f"execute in {dim} run kill @e[{TYPE},tag=mj_ba_vide,distance=0..]",
     )
+
+
+def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
+    i, checks, boxes = g["id"], g["checks"], g["boxes"]
+    n = len(checks)
+    call = lambda name: f"function minijeux:{i}/{name}"
+    ride = "function minijeux:bateau/embarque"
     low = checks[0][4]
     cross = []
     # the next gate, or the one after it: a hiccup of the connection may jump over a gate
@@ -92,31 +109,27 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         f"execute if score #ok mj_n matches 0 run return run {call('retour')}",
         f"execute if entity @s[y=-64,dy={low + 63}] run return run {call('retour')}",
         "scoreboard players operation #g mj_n = @s mj_etape",
-        "scoreboard players operation #g mj_n %= #portes_ba mj_n",
+        f"scoreboard players operation #g mj_n %= #portes_{i} mj_n",
         *cross,
     )
     F(
         "retour",
-        f"execute if score #{i}_t mj_n matches ..59 at @s run return run {call('embarque')}",
+        f"execute if score #{i}_t mj_n matches ..59 at @s run return run {ride}",
         miss,
         "scoreboard players operation #g mj_n = @s mj_etape",
-        "scoreboard players operation #g mj_n %= #portes_ba mj_n",
-        *(f"execute if score #g mj_n matches {k} run return run {call(f'retour_{k}')}" for k in range(n)),
+        f"scoreboard players operation #g mj_n %= #portes_{i} mj_n",
+        *(
+            f"execute if score #g mj_n matches {k} run tp @s {x + 0.5} {y} {z + 0.5} {yaw} 0"
+            for k, (x, y, z, yaw, _) in enumerate(checks)
+        ),
+        f"execute at @s run {ride}",
+        "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
     )
-    for k, (x, y, z, yaw, _) in enumerate(checks):
-        F(
-            f"retour_{k}",
-            f"tp @s {x + 0.5} {y} {z + 0.5} {yaw} 0",
-            f"execute at @s run {call('embarque')}",
-            "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
-        )
-    laps_of(g, F, "ba", n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
+    laps_of(g, F, n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
 
 
-def laps_of(g, F, key, n, *, SC, SNBT, bar, clock):
-    """The laps of a race, « n » gates each: what a gate brings, and who came by it before.
-
-    ``key`` names its counters: two races may run at the same time (voltige.py)."""
+def laps_of(g, F, n, *, SC, SNBT, bar, clock):
+    """The laps of a race, « n » gates each: what a gate brings, and who came by it before (« counters »)."""
     i, laps = g["id"], g["laps"]
     call = lambda name: f"function minijeux:{i}/{name}"
     told = lambda t, sub: [
@@ -132,7 +145,7 @@ def laps_of(g, F, key, n, *, SC, SNBT, bar, clock):
         f"{call('rang')} with storage {HOLD} a",
         call("temps"),
         "scoreboard players operation #l mj_n = @s mj_etape",
-        f"scoreboard players operation #l mj_n /= #portes_{key} mj_n",
+        f"scoreboard players operation #l mj_n /= #portes_{i} mj_n",
         "scoreboard players add #l mj_n 1",
         f"execute if score @s mj_ba_rang matches 1 run {call('annonce_1')}",
         f"execute if score @s mj_ba_rang matches 2.. run {call('annonce_2')}",
@@ -144,8 +157,8 @@ def laps_of(g, F, key, n, *, SC, SNBT, bar, clock):
     )
     F(  # how many came by here before, at this point of the race
         "rang",
-        f"$scoreboard players add #{key}_$(etape) mj_n 1",
-        f"$scoreboard players operation @s mj_ba_rang = #{key}_$(etape) mj_n",
+        f"$scoreboard players add #$(etape) mj_passe_{i} 1",
+        f"$scoreboard players operation @s mj_ba_rang = #$(etape) mj_passe_{i}",
     )
     for name, after in (("annonce_1", "er"), ("annonce_2", "e")):
         F(

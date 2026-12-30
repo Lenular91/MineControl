@@ -10,8 +10,8 @@ from test_minigames_create import _data_pack, _settings, structure
 
 from minecontrol.services.minigames import minigames_bundle
 
-MAPS = {"dropper": 6, "jump": 3, "hide_seek": 3}  # the first one is the game itself
-RACES = ("dropper", "jump")
+MAPS = {"dropper": 6, "jump": 3, "hide_seek": 3, "bateaux": 6}  # the first one is the game itself
+RACES = ("dropper", "jump", "bateaux")
 ARENAS = {game: [game, *(f"{game}_m{k}" for k in range(2, n + 1))] for game, n in MAPS.items()}
 EVERY = [arena for arenas in ARENAS.values() for arena in arenas]
 WELLS, HIDING = ARENAS["dropper"], ARENAS["hide_seek"]
@@ -44,7 +44,7 @@ def _orders(button: dict[str, Any]) -> dict[str, int]:
     }
 
 
-def test_three_games_have_other_maps() -> None:
+def test_four_games_have_other_maps() -> None:
     more = [(room, game) for room, game in minigames_bundle().rooms if game in MAPS]
     assert sorted(more) == sorted((arena, g) for g, all_ in ARENAS.items() for arena in all_[1:])
     names = [_settings(f"BattleArena/maps/{_arena(a)}/{_map_file(a)}")["name"] for a in EVERY]
@@ -59,7 +59,12 @@ def _arena(arena: str) -> str:
 def _map_file(arena: str) -> str:
     if "_m" in arena:
         return f"{arena}.yml"
-    return {"dropper": "puits.yml", "jump": "ascension.yml", "hide_seek": "village.yml"}[arena]
+    return {
+        "dropper": "puits.yml",
+        "jump": "ascension.yml",
+        "hide_seek": "village.yml",
+        "bateaux": "jardin de glace.yml",
+    }[arena]
 
 
 @pytest.mark.parametrize("game", MAPS)
@@ -171,7 +176,7 @@ def test_a_forgotten_time_forgets_its_holder() -> None:
 
 
 def test_the_windows_tell_who_holds_each_record() -> None:
-    for game in ("jump", "dropper", "elytres"):
+    for game in ("jump", "dropper", "bateaux", "elytres"):
         arenas = [race.id for race in minigames_bundle().races if race.game == game]
         given = _function(f"carte/{game}/fenetre")
         opened = _function(f"carte/{game}/fenetre_ouvre")
@@ -181,16 +186,6 @@ def test_the_windows_tell_who_holds_each_record() -> None:
             for state in range(3):
                 lore = _window(game)[f"carte_{k}_{state}"]["item"]["lore"]
                 assert any("Tenu par" in line and f"argument_p{k}%" in line for line in lore)
-
-
-def test_a_race_with_one_map_tells_its_record_too() -> None:
-    assert "run function minijeux:records/fenetre_bateaux" in _function("tick")
-    assert "a.p1 set from storage minijeux:records bateaux.nom" in _function(
-        "records/fenetre_bateaux"
-    )
-    assert _function("records/ouvre_bateaux").startswith("$zmenu open mj_bateaux @s false r1:$(r1)")
-    lore = _window("bateaux")["infos"]["item"]["lore"]
-    assert any("Tenu par" in line and "argument_p1%" in line for line in lore)
 
 
 def _written(ticks: int) -> str:
@@ -614,8 +609,8 @@ def test_no_order_loads_more_than_the_game_accepts() -> None:
 
 
 def test_a_vast_map_is_only_loaded_while_it_is_drawn() -> None:
-    """The chunks of the two elytra maps, loaded together with all the others, take the memory
-    that their drawings need."""
+    """The chunks of the elytra maps and of the boat tracks, loaded together with all the others,
+    take the memory that their drawings need, then stay for nobody."""
     pack = _data_pack()
     start = pack["function/construire.mcfunction"]
     steps = [
@@ -631,10 +626,10 @@ def test_a_vast_map_is_only_loaded_while_it_is_drawn() -> None:
             x, z, x2, z2 = map(int, area.split())
             assert ((x2 >> 4) - (x >> 4) + 1) * ((z2 >> 4) - (z >> 4) + 1) <= 256
             (loaded.add if order == "add" else loaded.remove)(area)
-        for name in re.findall(r"place template minijeux:decor/(elytres\w*)", step):
+        for name in re.findall(r"place template minijeux:decor/((?:elytres|bateaux)\w*)", step):
             seen.add(name)
-            assert len(loaded) == 9, name  # this map, and not the other one
-    assert seen == {"elytres", "elytres_m2"}
+            assert len(loaded) == (9 if "elytres" in name else 1), name  # this map, and no other
+    assert seen == {"elytres", "elytres_m2", *ARENAS["bateaux"]}
     assert not loaded
 
 

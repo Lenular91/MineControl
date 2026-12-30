@@ -922,10 +922,16 @@ les obstacles et finissez dans l'eau : elle mène au puits suivant. Si vous touc
 autre chose, l'écran affiche « Raté ! » et vous recommencez le même puits. Une course
 dure au plus 15 minutes.
 
-La **Course de bateaux** se joue sur la glace, en trois tours d'un jardin japonais : un pont sans bordure sur un lac, un tunnel de torii,
-un temple, une colline de cristaux et une forêt de bambous. Chacun a son bateau, que rien ne casse. La glace
-bleu foncé va plus vite. Une chute dans l'eau, ou un bateau quitté avec la touche pour s'accroupir, vous ramène à la
-dernière porte. L'écran indique le tour et votre place. Une course dure au plus 10 minutes.
+La **Course de bateaux** se joue sur la glace, en trois tours. Chacun a son bateau, que rien ne casse. La glace bleu foncé va plus vite.
+Une chute, ou un bateau quitté avec la touche pour s'accroupir, vous ramène à la dernière porte. L'écran indique le tour et votre
+place. Une course dure au plus 10 minutes. Vous avez le choix entre six pistes :
+
+- **Jardin de glace** : un pont sans bordure sur un lac, un tunnel de torii, un temple et une forêt de bambous, la nuit ;
+- **Mont Fuji** : une journée de neige, un lac gelé, une grotte sous la montagne et un château de glace ;
+- **Nuit des lanternes** : une ville en fête, ses échoppes, ses ponts et son feu d'artifice ;
+- **Cratère de l'oni** : la lave au bord de la glace, et un démon dont vous traversez la bouche ;
+- **Palais sous la mer** : des coraux, un abîme et les côtes d'une baleine, jusqu'au palais du roi dragon ;
+- **Voie lactée** : une route arc-en-ciel entre les étoiles, sans bordure en ligne droite.
 
 La **Course en élytres** se joue en volant, en deux tours. Élancez-vous de la terrasse, puis appuyez encore sur la touche de saut pour ouvrir vos
 ailes. Passez chaque anneau dans l'ordre : des étincelles entourent le prochain. Un anneau doré vous propulse là où vous regardez, un anneau bleu vous
@@ -1148,11 +1154,11 @@ Démarrez le serveur depuis MineControl et ouvrez l'onglet **Soirée** :
 - Les résultats peuvent aussi partir [dans un salon Discord](#écrire-dans-un-salon-discord).
 
 Les joueurs lisent aussi le classement dans le jeu. Sur la place du hub, derrière
-l'arrivée, un panneau donne les dix premiers de la soirée, et les trois meilleurs
-sont sur un podium avec leur propre apparence. Au deuxième étage de la pagode, un
-autre panneau compte toutes les manches depuis la création du serveur. Les deux
-changent à la fin de chaque manche. « Nouvelle soirée » vide la place, jamais la
-pagode.
+l'arrivée, un double panneau donne les dix premiers de la soirée et ceux du classement
+général, qui compte toutes les manches depuis la création du serveur. Les trois meilleurs
+de la soirée sont sur un podium avec leur propre apparence ; ceux du général ont leurs statues au
+deuxième étage de la pagode. Tout change à la fin de chaque manche. « Nouvelle soirée »
+vide la soirée, jamais le général.
 
 Gardez MineControl ouvert pendant la soirée : il lit les résultats dans la
 console et ne compte pas les manches jouées sans lui.

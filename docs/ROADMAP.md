@@ -548,4 +548,8 @@
   - [x] Classement général à côté de celui de la soirée, jamais remis à zéro
   - [x] Plus de main gauche en PvP : avec l'épée, ses blocs ne se posaient plus
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 87 - Six pistes de bateau** (branche `feat/pistes-de-bateau-et-classement-hub`) ([ADR 0096](adr/0096-six-pistes-de-bateau.md))
+  - [x] Cinq nouvelles pistes, avec leur record et leur ciel, jouables en même temps
+  - [x] Classement général avec celui de la soirée sur la grande place du hub
+  - [ ] Valider les pistes avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

@@ -135,7 +135,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-de-a-coudre.svg" width="144" alt="Dé à coudre : Sautez dans le bassin à tour de rôle : chaque saut laisse moins d'eau."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-block-party.svg" width="144" alt="Block Party : Dansez, puis courez sur la bonne couleur : le reste du sol disparaît."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="144" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bateaux.svg" width="144" alt="Course de bateaux : Trois tours sur la glace, dans un jardin japonais."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bateaux.svg" width="144" alt="Course de bateaux : Trois tours sur la glace, sur six pistes, jusqu'aux étoiles."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-dropper.svg" width="144" alt="Dropper : Tombez dans six puits, évitez tout et finissez dans l'eau."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-elytres.svg" width="144" alt="Course en élytres : Volez d'anneau en anneau, au-dessus de deux mondes."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="144" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
@@ -173,7 +173,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 **Parcours**
 
 - **Jump** : une course de sauts jusqu'à la pagode, seul ou à plusieurs.
-- **Course de bateaux** : trois tours sur la glace, dans un jardin japonais.
+- **Course de bateaux** : trois tours sur la glace, sur six pistes, jusqu'aux étoiles.
 - **Dropper** : tombez dans six puits, évitez tout et finissez dans l'eau.
 - **Course en élytres** : volez d'anneau en anneau, au-dessus de deux mondes.
 
