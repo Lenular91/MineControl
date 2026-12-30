@@ -198,8 +198,8 @@ GAMES = {
         "fr": ("Kamikakushi", ["Le dernier train s'arrête en forêt.", "Quelqu'un compte entre les arbres."]),
     },
     "imposteur": {
-        "en": ("The impostor", ["Everybody has tasks in the palace,", "but one of you is pretending."]),
-        "fr": ("L'imposteur", ["Chacun a ses tâches dans le palais,", "mais l'un de vous fait semblant."]),
+        "en": ("The impostor", ["Everybody has tasks on the ship,", "but one of you is pretending."]),
+        "fr": ("L'imposteur", ["Chacun a ses tâches sur le navire,", "mais l'un de vous fait semblant."]),
     },
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),

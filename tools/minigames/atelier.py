@@ -32,7 +32,7 @@ from matsuri import matsuri as build_matsuri
 from maudit import maudit as build_maudit
 from neige import neige as build_neige
 from pagodes import pagodes as build_pagodes
-from palais import palais as build_palais
+from navire import navire as build_navire
 from passerelle import passerelle as build_passerelle
 from peintres import kamishibai as build_theatre
 from peintres import maison as build_maison
@@ -56,7 +56,7 @@ SKIES = (build_vallee, build_dragon, build_gorge, build_neo, build_geant, build_
 build_sky = lambda g: SKIES[g.get("level", 1) - 1](g)
 DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
 DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
-DRAW |= {"imposteur": build_palais}
+DRAW |= {"imposteur": build_navire}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

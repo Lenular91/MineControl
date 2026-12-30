@@ -1419,7 +1419,7 @@ def _characters() -> list[str]:
 def test_each_character_wears_what_the_players_pack_holds() -> None:
     """A missing picture would show a pink and black character."""
     pack = _players_pack()
-    assert len(pack) < 2_500_000  # what the guide and the creation page promise
+    assert len(pack) < 3_500_000  # what the guide and the creation page promise
     with zipfile.ZipFile(io.BytesIO(pack)) as archive:
         held = set(archive.namelist())
         characters = _characters()

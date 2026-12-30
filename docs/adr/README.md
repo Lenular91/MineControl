@@ -103,3 +103,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0095](0095-records-et-classement-general.md) | Auteur des records des parcours, classement général à côté de celui de la soirée | Implémentée sur la branche `feat/records-et-classement-general` |
 | [0096](0096-six-pistes-de-bateau.md) | Six pistes de bateau jouables en même temps, classement général sur la grande place | Implémentée sur la branche `feat/pistes-de-bateau-et-classement-hub` |
 | [0097](0097-six-cartes-elytres.md) | Six cartes d'élytres, réparations des arènes par structures | Implémentée sur la branche `feat/quatre-cartes-elytres` |
+| [0098](0098-l-imposteur-sur-un-navire.md) | L'imposteur sur un navire volant : seize tâches, alertes, miroirs et exil | Implémentée sur la branche `feat/imposteur-navire` |

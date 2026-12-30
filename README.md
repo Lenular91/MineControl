@@ -143,7 +143,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="144" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hanako.svg" width="144" alt="Hanako : Tous ensemble dans une école hantée : trouvez les talismans, puis fuyez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-kamikakushi.svg" width="144" alt="Kamikakushi : Le dernier train s'arrête en forêt. Quelqu'un compte entre les arbres."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-imposteur.svg" width="144" alt="L'imposteur : Chacun a ses tâches dans le palais, mais l'un de vous fait semblant."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-imposteur.svg" width="144" alt="L'imposteur : Chacun a ses tâches sur le navire, mais l'un de vous fait semblant."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-build-battle.svg" width="144" alt="Build Battle : Tout le monde construit le même thème, puis note les autres."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-pictionary.svg" width="144" alt="Pictionary : Dessinez un mot sur la grande toile, les autres le devinent."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-telephone.svg" width="144" alt="Téléphone dessiné : Une phrase, un dessin, une phrase : rien ne finit comme prévu."></a>
@@ -184,7 +184,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Loup-garou** : des loups parmi les villageois, débattez autour du feu, puis votez.
 - **Hanako** : tous ensemble dans une école hantée, trouvez les talismans, puis fuyez.
 - **Kamikakushi** : le dernier train s'arrête en forêt, et quelqu'un compte entre les arbres.
-- **L'imposteur** : chacun a ses tâches dans le palais, mais l'un de vous fait semblant.
+- **L'imposteur** : chacun a ses tâches sur un navire volant, mais l'un de vous fait semblant.
 
 **Création**
 

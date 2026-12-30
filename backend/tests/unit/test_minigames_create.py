@@ -1370,9 +1370,9 @@ def test_nobody_sees_what_a_hidden_player_holds() -> None:
         drawn = ("function/toile/", "function/pictionary/", "function/telephone/")
         assert held and all(path.startswith(drawn) for path in held)
         models.remove(tool)
-    # the blade and the mask of the impostor: only drawn for the player who holds them
+    # the blade, the mask and the map of the impostor game: only drawn for the player who holds them
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
-        for secret in ("lame_ombre", "esprit"):
+        for secret in ("lame_ombre", "esprit", "carte"):
             model = json.loads(archive.read(f"assets/minijeux/items/{secret}.json"))["model"]
             shown = {view for case in model["cases"] for view in case["when"]}
             assert shown == {"gui", "firstperson_righthand", "firstperson_lefthand"}

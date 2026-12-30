@@ -70,8 +70,12 @@ their maps in `peintres.py`. Pictionary has its rules in `pictionary.py` and its
 ([ADR 0091](../../docs/adr/0091-pictionary.md)), the drawn telephone in `telephone.py`
 ([ADR 0092](../../docs/adr/0092-telephone-dessine.md)). What a player types never runs: `toile.py` reads it letter by letter.
 
-The impostor has its rules in `imposteur.py`, the tasks done in a window in `epreuves.py`, its palace in `palais.py` and its two
-items in `ombres.py`, which only their owner sees ([ADR 0093](../../docs/adr/0093-l-imposteur.md)).
+The impostor has its rules in `imposteur.py`: who is who, the blade, the meetings, the exile. The sixteen tasks are in
+`besognes.py` and their drawn windows in `epreuves.py`, the sabotages in `sabotages.py`, the map, the mirrors and the secret
+passages in `guet.py`. The flying ship is drawn by `navire.py`, which stops the build if a player could not walk everywhere, and its
+furniture is made of the 3D models of `mobilier.py`. `ombres.py` holds the clothes and the items that only their
+owner sees, `annonces.py` the great titles, the gauges and the needles
+([ADR 0093](../../docs/adr/0093-l-imposteur.md), [ADR 0098](../../docs/adr/0098-l-imposteur-sur-un-navire.md)).
 
 Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
 levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the

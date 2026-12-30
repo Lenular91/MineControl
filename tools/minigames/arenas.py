@@ -952,25 +952,25 @@ GAMES = [
         name="L'imposteur",
         color="red",
         hexa="#ff7a7a",
-        game="imposteur",  # our own rules (imposteur.py) in a palace (palais.py); below four players, a visit
+        game="imposteur",  # our own rules (imposteur.py) on a flying ship (navire.py); below four players, a visit
         least=1,
         players=4,
         most=12,  # a seat, a colour
         minutes=90,  # a safety only
         x=-9000,
-        half=70,
+        half=95,
         layers=[],
         icon="ender_eye",
         glass="red_stained_glass",
         floor="red_concrete",
-        map="Palais",
+        map="Le Dragon volant",
         shovel=False,
         rock=[("stone", 1.0)],
         rules=[
-            "Chacun a des tâches dans le palais. L'un de vous fait semblant, et élimine les autres.",
-            "Clique sur un corps pour réunir tout le monde : on discute, puis on vote.",
+            "Sur un navire volant, chacun a ses tâches. L'un de vous fait semblant, et élimine les autres.",
+            "Clique sur un corps pour réunir tout le monde : on discute, on vote, et l'exilé part vers la lune.",
             "Les innocents gagnent en finissant leurs tâches ou en chassant l'imposteur.",
-            "L'imposteur sabote et passe derrière les paravents dorés. À moins de 4, visite libre.",
+            "L'imposteur sabote le navire et passe derrière les paravents dorés. À moins de 4, visite libre.",
         ],
     ),
 ]
