@@ -17,7 +17,7 @@ from operator import eq, ge, gt, le, lt
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings, drawing
+from test_minigames_create import _data_pack, _players_pack, _settings, drawing, structure
 
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
@@ -58,7 +58,7 @@ MAPS = {
     "hide_seek": 3,
     "dropper": 6,
     "bateaux": 6,
-    "elytres": 2,
+    "elytres": 6,
 }  # games on several maps, each an arena too
 BEDS = ("bedwars", "rush")  # whoever loses their bed does not come back
 SHOPS = {
@@ -347,10 +347,41 @@ def test_a_sword_can_still_be_enchanted() -> None:
 def test_the_light_of_a_vine_comes_back() -> None:
     """A right click picks its berries, even where nothing can be broken."""
     pack = _data_pack()
-    for duel in ("bedwars", "rush", "hikabrain"):
-        assert "berries=true" in pack[f"function/{duel}/repare_ici.mcfunction"]
-    assert "berries=true" in _function("vignes_hub")
-    assert "function minijeux:vignes_hub" in _function("vignes")
+    assert "berries=true" in pack["function/hikabrain/repare_ici.mcfunction"]
+    # where they are many they are structures, laid from the middle of each room
+    for duel in ("bedwars", "rush", "towers", "banniere"):
+        mended = pack[f"function/{duel}/repare_ici.mcfunction"]
+        assert len(mended.splitlines()) < 600
+        lit = 0
+        drawn = {tuple(box[:3]) for box, block in _drawn(duel) if "berries=true" in block}
+        for name, x, y, z in re.findall(
+            r"^place template minijeux:(repare/\w+) ~(\S*) (\S+) (\S+) none none 1.0 0 strict$",
+            mended,
+            re.M,
+        ):
+            piece = structure(name)
+            berries = [
+                k
+                for k, state in enumerate(piece["palette"])
+                if state.get("Properties", {}).get("berries") == "true"
+            ]
+            corner = int(x or 0), int(y), int(z)
+            for block in piece["blocks"]:
+                if block["state"] in berries:
+                    lit += 1
+                    at = tuple(p + q for p, q in zip(corner, block["pos"], strict=True))
+                    assert at in drawn, (duel, at)
+        assert lit > 40, duel
+    # those of the lobby are a structure: 3,500 commands would stay in memory for them
+    laid = re.search(
+        r"place template minijeux:(vignes) (\S+) (\S+) (\S+) none none 1.0 0 strict$",
+        _function("vignes"),
+        re.M,
+    )
+    assert laid
+    held = structure(laid[1])
+    assert len(held["blocks"]) > 3000
+    assert all(entry["Properties"]["berries"] == "true" for entry in held["palette"])
     assert "function minijeux:vignes" in _function("sons")
 
 
@@ -1388,7 +1419,7 @@ def _characters() -> list[str]:
 def test_each_character_wears_what_the_players_pack_holds() -> None:
     """A missing picture would show a pink and black character."""
     pack = _players_pack()
-    assert len(pack) < 2_500_000  # what the guide and the creation page promise
+    assert len(pack) < 3_500_000  # what the guide and the creation page promise
     with zipfile.ZipFile(io.BytesIO(pack)) as archive:
         held = set(archive.namelist())
         characters = _characters()

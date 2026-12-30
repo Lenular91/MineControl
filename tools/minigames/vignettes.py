@@ -344,6 +344,94 @@ def tempete(v):
     wing(v, 41, 13, (143, 224, 255), WHITE)
 
 
+def hoop(v, x, y, r=6, col=GOLD):
+    for a in range(24):
+        t = a * math.tau / 24
+        v.dot(round(x + r * math.cos(t)), round(y + r * math.sin(t)), col)
+
+
+def canyon(v):
+    v.sky((110, 160, 226), (255, 214, 160))
+    bands = ((214, 116, 66), (236, 196, 160), (190, 84, 52), (226, 164, 70), (150, 70, 52))
+    for y in range(3, H):  # two walls, in beds of rock, and the river between them
+        gap = max(3, 15 - (y - 3) // 2)
+        for x in range(W):
+            if abs(x - 25) > gap + (y // 3 % 2):
+                v.dot(x, y, bands[(y + x // 17) // 2 % 5])
+    v.box(21, 18, 9, 4, (70, 140, 224))
+    for x in (8, 41):  # falls
+        v.box(x, 5, 2, 15, (190, 226, 255))
+        v.box(x, 19, 3, 2, WHITE)
+    for x, col in ((2, (214, 62, 40)), (12, (240, 150, 44)), (37, (240, 180, 50)), (47, (214, 62, 40))):
+        v.disc(x, 3, 3, col, mix(col, BLACK, 0.25))
+    hoop(v, 25, 9)
+    wing(v, 25, 9, (255, 150, 90), WHITE)
+
+
+def neons(v):
+    v.sky((22, 12, 52), (110, 40, 130))
+    lit = ((255, 226, 150), (143, 224, 255), (255, 143, 224), (40, 30, 66))
+    for x, y, wide in ((0, 5, 9), (10, 9, 6), (17, 12, 6), (28, 11, 6), (35, 7, 6), (42, 2, 8)):
+        v.box(x, y, wide, H - y, (18, 14, 32))
+        for a in range(x + 1, x + wide - 1, 2):
+            for b in range(y + 2, H, 2):
+                v.dot(a, b, v.random.choice(lit))
+    for x, y, col in ((8, 6, (255, 90, 190)), (40, 5, (90, 220, 255)), (33, 12, (150, 240, 90))):  # signs
+        v.box(x, y, 3, 10, col)
+        for b in range(y + 1, y + 9, 2):
+            v.dot(x + 1, b, BLACK)
+    for x, y, col in ((14, 3, (255, 90, 80)), (31, 5, (255, 206, 104))):  # flying cars
+        v.box(x, y, 4, 1, col)
+        v.dot(x + 4, y, WHITE)
+    hoop(v, 24, 8, 6, (255, 143, 224))
+    wing(v, 24, 8, (143, 224, 255), WHITE)
+
+
+def bonsai(v):
+    v.sky((96, 176, 250), (220, 242, 255))
+    v.box(17, 18, 17, 4, (52, 84, 190))
+    v.box(16, 17, 19, 1, GOLD)
+    for x, y in ((25, 16), (25, 14), (24, 12), (25, 10), (27, 9), (22, 11), (20, 10)):
+        v.box(x, y, 2, 2, (104, 70, 54))
+    v.blossom(18, 8, 4)
+    v.blossom(25, 5, 5)
+    v.blossom(33, 8, 4)
+    for x in (*range(0, 14, 2), *range(37, 50, 2)):  # grass, higher than the riders
+        high = v.random.randrange(6, 16)
+        v.box(x, H - high, 1, high, (70, 160, 60) if x % 4 else (120, 200, 76))
+        v.dot(x + 1, H - high - 1, (150, 220, 96))
+    for s in (-1, 1):  # a butterfly
+        v.box(43 + 2 * s, 3, 2, 3, (255, 150, 50))
+        v.box(43 + 2 * s, 6, 1, 2, (255, 206, 104))
+    v.box(43, 3, 1, 5, BLACK)
+    wing(v, 8, 6, (255, 183, 213), WHITE)
+
+
+def enfers(v):
+    v.sky((52, 8, 14), (164, 36, 28))
+    v.disc(41, 5, 4, (232, 66, 46), (150, 26, 26))
+    v.hill(4, 6, 10, (34, 24, 34))
+    v.hill(47, 11, 8, (34, 24, 34))
+    bone, dark = (236, 226, 204), (120, 104, 96)
+    v.disc(25, 6, 6, bone, (206, 192, 168))
+    v.box(21, 10, 9, 4, bone)
+    for x in (21, 26):
+        v.box(x, 5, 3, 3, BLACK)
+        v.dot(x + 1, 6, (120, 236, 246))
+    v.box(24, 9, 2, 2, dark)
+    for x in range(21, 30, 2):
+        v.box(x, 12, 1, 2, dark)
+    for y in (15, 18, 21):  # ribs
+        v.box(14, y, 22, 1, bone)
+        v.dot(13, y - 1, bone)
+        v.dot(36, y - 1, bone)
+    v.box(24, 14, 2, 8, bone)
+    for x, y in ((9, 9), (16, 4), (35, 12), (44, 14)):  # souls
+        v.box(x, y, 1, 2, (120, 220, 250))
+        v.dot(x, y - 1, WHITE)
+    wing(v, 9, 16, (143, 224, 255), WHITE)
+
+
 # ---------------------------------------------------------------------- Course de bateaux
 def way(v, col, edge, middle=25, bend=9):
     """The ice, from below the eye to the horizon."""
@@ -472,7 +560,7 @@ def arc(v):
 
 SCENES = {
     "bateaux": (jardin, fuji, fete, cratere, recif, arc),
-    "elytres": (envol, tempete),
+    "elytres": (envol, tempete, canyon, neons, bonsai, enfers),
     "dropper": (puits, abysses, festin, forge, cosmos, manoir),
     "jump": (ascension, falaise, squelette),
     "hide_seek": (village, port, maudit),

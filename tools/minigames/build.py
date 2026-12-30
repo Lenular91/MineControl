@@ -72,7 +72,11 @@ import glace
 import groupes
 import hikabrain
 import metal
+import annonces
+import epreuves
 import imposteur
+import mobilier
+import navire
 import monstres
 import etendard
 import peinture
@@ -181,10 +185,10 @@ SLOTS = 20
 GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team
 MOST = lambda g: g.get("most", SLOTS)  # how many can play (places.py)
 NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
-MAP = 30  # raise it when the drawn map changes
+MAP = 32  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 45  # raise it with every change: MineControl then offers to update older servers
+REVISION = 47  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1739,7 +1743,10 @@ def race_clock(i):
     return [f"execute if score #{i}_p mj_n matches 2 run function {NS}:{i}/horloge"]
 
 
-voltige.shared(SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))))
+voltige.shared(
+    SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))),
+    lambda name, *lines: W(fn / f"elytre/{name}.mcfunction", "\n".join(lines) + "\n"),
+)
 bateaux.shared(lambda name, *lines: W(fn / f"bateau/{name}.mcfunction", "\n".join(lines) + "\n"), DIM)
 for g in RACES:
     tick += ["# Race", *race(g)]
@@ -2414,7 +2421,6 @@ for g in ALL:
         *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
         *([*put(f"#{i}_tour", "a"), *put(f"#{i}_tours", "b")] if g in PICTO else []),
         *([*put(f"#{i}_pas", "a"), *put(f"#{i}_n", "b"), *put(f"#{i}_h", "c")] if g in PHONE else []),
-        *([*put(f"#{i}_pct", "a")] if g in PALACE else []),
         *([*put(f"#{i}_tete", "a")] if g in GUN else []),
         *(DUEL_BAR[i][0] if g in DUELS else []),
         *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
@@ -2537,7 +2543,8 @@ for g in ALL:
     if g in PALACE:
         visit, states = imposteur.when(i)
         lives = pill("coeur", *left("#ff8a8a", " en vie"))
-        work = pill("masque", seg("Tâches ", GR), raw("$(a)", "#9be37a"), seg(" %", GR))
+        # the tasks of everybody: a drawn gauge, chosen by the rules
+        work = pill("masque", raw("$(g)", "white") | {"font": annonces.FONT})
         meet = lambda name: pill("sablier", seg(name, GR), *time)
         free = pill(
             "oeil", seg("Visite libre ", col), raw(f"$({i})", "white"), seg(f"/{imposteur.PLAYERS}", GR)
@@ -2708,14 +2715,16 @@ snd = lambda x, y, z, n, v, p, d=24: (
     f"execute in minecraft:overworld positioned {x} {y} {z} run playsound {n} ambient @a[distance=..{d}] ~ ~ ~ {v} {p}"
 )
 # A click picks the berries of a vine, and its light goes with them: they grow again
-berries = lambda B: commands({k: b for k, b in B.items() if "berries=true" in b}, "stone")
+berries = lambda B: {k: b for k, b in B.items() if "berries=true" in b}
 assert not any(berries(ARENAS[g["id"]]) for g in ALL if g not in DUELS)  # a duel draws its own again
+corner, vines = structures.structure(berries(HUB))  # 3,500 of them: as commands they would stay in memory
+laid("vignes").write_bytes(vines)
 W(
     fn / "vignes.mcfunction",
     "clear @a glow_berries\n"
-    f"execute in minecraft:overworld if entity @a[distance=0..] run function {NS}:vignes_hub\n",
+    "execute in minecraft:overworld if entity @a[distance=0..] run "
+    "place template {}:vignes {} {} {} none none 1.0 0 strict\n".format(NS, *corner),
 )
-W(fn / "vignes_hub.mcfunction", "\n".join(berries(HUB)) + "\n")
 W(
     fn / "sons.mcfunction",
     "\n".join(
@@ -3466,7 +3475,7 @@ h = hud.build(
     fenetres.files(SHEETS)
     | armurerie.files()
     | trousse.files()
-    | ombres.files()
+    | ombres.files(fenetres.light)
     | personnages.files()
     | avis.files()
     | banniere.files(NAME)
@@ -3476,7 +3485,10 @@ h = hud.build(
     | sons.files()
     | visages.files()
     | glace.files()
-    | voltige.files(fenetres.light),
+    | voltige.files(fenetres.light)
+    | mobilier.files(fenetres.light, [colour for *_, colour in navire.COLOURS])
+    | epreuves.files(fenetres.light)
+    | annonces.files(fenetres.light),
 )
 PACKS.mkdir(exist_ok=True)
 name = f"minijeux-{h[:8]}.zip"
@@ -3519,7 +3531,7 @@ manifest = {
         "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
         "require-resource-pack": "true",
         "resource-pack-prompt": json.dumps(
-            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 2,5 Mo."}
+            {"text": "Affichage des mini-jeux : petit pack de textures, moins de 3,5 Mo."}
         ),
     },
 }

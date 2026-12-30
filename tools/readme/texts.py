@@ -174,8 +174,8 @@ GAMES = {
         "fr": ("Dropper", ["Tombez dans six puits, évitez tout", "et finissez dans l'eau."]),
     },
     "elytres": {
-        "en": ("Elytra race", ["Fly from ring to ring,", "over two worlds."]),
-        "fr": ("Course en élytres", ["Volez d'anneau en anneau,", "au-dessus de deux mondes."]),
+        "en": ("Elytra race", ["Fly from ring to ring,", "over six worlds."]),
+        "fr": ("Course en élytres", ["Volez d'anneau en anneau,", "au-dessus de six mondes."]),
     },
     "hide-and-seek": {
         "en": ("Hide and Seek", ["Turn into an object of the village", "and stay still."]),
@@ -198,8 +198,8 @@ GAMES = {
         "fr": ("Kamikakushi", ["Le dernier train s'arrête en forêt.", "Quelqu'un compte entre les arbres."]),
     },
     "imposteur": {
-        "en": ("The impostor", ["Everybody has tasks in the palace,", "but one of you is pretending."]),
-        "fr": ("L'imposteur", ["Chacun a ses tâches dans le palais,", "mais l'un de vous fait semblant."]),
+        "en": ("The impostor", ["Everybody has tasks on the ship,", "but one of you is pretending."]),
+        "fr": ("L'imposteur", ["Chacun a ses tâches sur le navire,", "mais l'un de vous fait semblant."]),
     },
     "build-battle": {
         "en": ("Build Battle", ["Everybody builds the same theme,", "then gives a mark to the others."]),

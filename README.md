@@ -137,13 +137,13 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-jump.svg" width="144" alt="Jump : Une course de sauts jusqu'à la pagode, seul ou à plusieurs."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-bateaux.svg" width="144" alt="Course de bateaux : Trois tours sur la glace, sur six pistes, jusqu'aux étoiles."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-dropper.svg" width="144" alt="Dropper : Tombez dans six puits, évitez tout et finissez dans l'eau."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-elytres.svg" width="144" alt="Course en élytres : Volez d'anneau en anneau, au-dessus de deux mondes."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-elytres.svg" width="144" alt="Course en élytres : Volez d'anneau en anneau, au-dessus de six mondes."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hide-and-seek.svg" width="144" alt="Hide and Seek : Changez-vous en objet du village et ne bougez plus."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-murder.svg" width="144" alt="Murder : Un tueur se cache dans une auberge, démasquez-le avant qu'il soit trop tard."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-loup-garou.svg" width="144" alt="Loup-garou : Des loups parmi les villageois : débattez autour du feu, puis votez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-hanako.svg" width="144" alt="Hanako : Tous ensemble dans une école hantée : trouvez les talismans, puis fuyez."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-kamikakushi.svg" width="144" alt="Kamikakushi : Le dernier train s'arrête en forêt. Quelqu'un compte entre les arbres."></a>
-<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-imposteur.svg" width="144" alt="L'imposteur : Chacun a ses tâches dans le palais, mais l'un de vous fait semblant."></a>
+<a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-imposteur.svg" width="144" alt="L'imposteur : Chacun a ses tâches sur le navire, mais l'un de vous fait semblant."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-build-battle.svg" width="144" alt="Build Battle : Tout le monde construit le même thème, puis note les autres."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-pictionary.svg" width="144" alt="Pictionary : Dessinez un mot sur la grande toile, les autres le devinent."></a>
 <a href="docs/GUIDE.md#créer-un-serveur-de-mini-jeux"><img src="docs/readme/fr/game-telephone.svg" width="144" alt="Téléphone dessiné : Une phrase, un dessin, une phrase : rien ne finit comme prévu."></a>
@@ -175,7 +175,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Jump** : une course de sauts jusqu'à la pagode, seul ou à plusieurs.
 - **Course de bateaux** : trois tours sur la glace, sur six pistes, jusqu'aux étoiles.
 - **Dropper** : tombez dans six puits, évitez tout et finissez dans l'eau.
-- **Course en élytres** : volez d'anneau en anneau, au-dessus de deux mondes.
+- **Course en élytres** : volez d'anneau en anneau, au-dessus de six mondes.
 
 **Mystère**
 
@@ -184,7 +184,7 @@ ou devant son portail, seuls ou en groupe avec `/party` :
 - **Loup-garou** : des loups parmi les villageois, débattez autour du feu, puis votez.
 - **Hanako** : tous ensemble dans une école hantée, trouvez les talismans, puis fuyez.
 - **Kamikakushi** : le dernier train s'arrête en forêt, et quelqu'un compte entre les arbres.
-- **L'imposteur** : chacun a ses tâches dans le palais, mais l'un de vous fait semblant.
+- **L'imposteur** : chacun a ses tâches sur un navire volant, mais l'un de vous fait semblant.
 
 **Création**
 

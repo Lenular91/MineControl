@@ -632,7 +632,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en deux à trois minutes.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 2,5 Mo, sons compris) pour l'affichage et les menus.
+petit pack de textures (moins de 3,5 Mo, sons compris) pour l'affichage et les menus.
 Il est nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le
@@ -672,13 +672,14 @@ Pour refaire la même carte, cliquez sur **[Rejouer]** dans le chat à la fin de
 tapez `/rejouer`. Si tout le monde le demande, la nouvelle partie se prépare aussitôt. Sinon,
 vous y retournez dès que les autres sont sortis. La commande marche aussi depuis le hub.
 
-Quatre jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
+Cinq jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
 
 | Jeu | Cartes |
 |---|---|
 | Dropper | Puits, Abysses, Festin, Forge, Cosmos, Manoir |
 | Jump | Ascension, Falaise, Squelette |
-| Course en élytres | Vallée, Mer du dragon |
+| Course de bateaux | Jardin de glace, Mont Fuji, Nuit des lanternes, Cratère de l'oni, Palais sous la mer, Voie lactée |
+| Course en élytres | Vallée, Mer du dragon, Gorge des érables, Néo-Edo, Jardin du géant, Royaume de Yomi |
 | Hide and Seek | Village, Port, Maudit |
 
 Une lanterne montre les cartes où quelqu'un joue déjà. Un clic gauche y entre, un clic
@@ -936,8 +937,14 @@ place. Une course dure au plus 10 minutes. Vous avez le choix entre six pistes :
 La **Course en élytres** se joue en volant, en deux tours. Élancez-vous de la terrasse, puis appuyez encore sur la touche de saut pour ouvrir vos
 ailes. Passez chaque anneau dans l'ordre : des étincelles entourent le prochain. Un anneau doré vous propulse là où vous regardez, un anneau bleu vous
 fait remonter. Si vous manquez un anneau, vous posez ou tombez à l'eau, vous repartez du dernier passé. S'accroupir fait la même chose :
-restez accroupi pour attendre, relâchez pour repartir. La Vallée traverse une gorge, un village sur l'eau et des cerisiers au soleil couchant.
-La Mer du dragon passe sous une vague géante, entre des bateaux fantômes, puis remonte par un volcan. Une course dure au plus 10 minutes.
+restez accroupi pour attendre, relâchez pour repartir. Une course dure au plus 10 minutes. Vous avez le choix entre six cartes :
+
+- **Vallée** : une gorge, un village sur l'eau et des cerisiers au soleil couchant ;
+- **Mer du dragon** : une vague géante, des bateaux fantômes, puis la remontée d'un volcan ;
+- **Gorge des érables** : un canyon d'automne, ses cascades, ses ponts et un renard à neuf queues ;
+- **Néo-Edo** : une ville de néons, la nuit, entre ses tours, ses voitures volantes et ses carpes de lumière ;
+- **Jardin du géant** : un jardin où tout est immense, un bonsaï à remonter en spirale et un chat qui dort ;
+- **Royaume de Yomi** : les enfers japonais, un lac de sang, une lanterne qui rit et les côtes d'un squelette géant.
 
 Dans ces quatre jeux, dès que 30 % des joueurs sont arrivés, les autres ont une minute
 pour finir, sinon c'est perdu. Le serveur garde le meilleur temps de chacun sur
@@ -1075,21 +1082,31 @@ bas. Un joueur en retard rejoint un ami en cours de route. Le jeu ment : certain
 **certains messages du chat signés d'un ami** sont inventés par la forêt et ne s'affichent que chez vous. Comme Hanako, il contient
 des cris et des visages en plein écran, et il en contient bien plus : baissez le son avant de lancer la partie.
 
-**L'imposteur** se joue dans un palais japonais de dix salles, de 4 à 12 joueurs. Chacun a un kimono de sa couleur :
+**L'imposteur** se joue de 4 à 12 joueurs sur le Dragon volant, un navire japonais de quinze salles qui vole au-dessus des nuages.
+Avant la partie, le porte-kimonos de la salle d'attente vous laisse choisir votre couleur.
 
-- **Innocents** : chacun a cinq tâches, comme allumer des bougies, porter un thé sans courir ou rejouer une mélodie.
-  Votre liste est à l'écran. Quand toutes les tâches de tous les innocents sont faites, ils gagnent.
-- **Imposteur** (deux à partir de 8 joueurs) : il a aussi une liste, mais il fait semblant, et rien n'est compté. Sa lame élimine un joueur
-  tout proche d'un clic, toutes les 25 secondes. Les autres ne voient ni sa lame ni son masque.
-- **Sabotages** : avec son masque, l'imposteur éteint les lanternes, réveille un esprit ou ferme les portes. Rallumez le grand brasero
-  pour revoir clair. Pour calmer l'esprit, il faut frapper deux gongs en moins de 45 secondes, sinon l'imposteur gagne.
-- **Passages** : les paravents dorés mènent l'imposteur d'une salle à l'autre. Pour les autres, ce sont de simples paravents.
-- **Réunion** : cliquez sur un corps, ou sonnez la cloche de la salle du trône. Vous parlez 75 secondes, puis vous votez : regardez un joueur
-  et faites un clic droit, ou cliquez dans le vide pour ouvrir la liste et le vote blanc. En cas d'égalité, personne ne sort.
+- **Innocents** : chacun a cinq tâches, écrites à droite de l'écran avec leur salle. Il y en a seize en tout : brancher des cordons,
+  tenir la barre, abattre des lanternes, suivre une recette... Certaines se font en plusieurs endroits. Votre carte, dans la main,
+  montre où aller. Quand toutes les tâches de tous les innocents sont faites, ils gagnent.
+- **Imposteur** (deux à partir de 8 joueurs) : il a aussi une liste, mais il fait semblant, et rien n'est compté. Un clic gauche
+  avec sa lame élimine un joueur tout proche, toutes les 25 secondes. Les autres ne voient ni sa lame ni son masque.
+- **Sabotages** : avec son masque, l'imposteur éteint les lanternes, brouille les messages, ferme les portes d'une salle, ou lance une
+  alerte de 45 secondes : deux mains de pierre à toucher ensemble au Cœur du dragon, ou un code à taper à deux endroits. Si
+  personne ne sauve le navire à temps, l'imposteur gagne.
+- **Passages** : les paravents dorés mènent l'imposteur sous le pont, d'où il ressort dans une autre salle. Pour les autres, ce sont
+  de simples paravents.
+- **Pour enquêter** : les miroirs montrent quatre endroits du navire, mais votre corps reste devant et peut être frappé. La Salle
+  du plan compte qui se trouve dans chaque salle, et une étagère de la Source chaude dit qui est encore en vie. L'examen des
+  talismans prouve devant tout le monde qu'un joueur est innocent.
+- **Réunion** : cliquez sur un corps, ou sonnez la cloche du Grand banquet, une seule fois par partie. Vous parlez 75 secondes, puis vous
+  votez : regardez un joueur et faites un clic droit, ou cliquez dans le vide pour ouvrir la liste et le vote blanc. Les votes sont
+  montrés à la fin. En cas d'égalité, personne ne sort ; sinon, le joueur exilé quitte le navire par la planche, et on apprend s'il
+  était l'imposteur.
 - **Éliminé**, vous finissez vos tâches sans être vu, et elles comptent toujours. Ensuite, vous volez pour suivre la partie.
 
-L'imposteur gagne quand il ne reste plus assez d'innocents, ou après 12 minutes. Sur Discord, coupez vos micros en dehors des réunions,
-et les éliminés les gardent coupés. À moins de 4 joueurs, le palais se visite librement : essayez toutes les tâches et les passages.
+L'imposteur gagne quand il ne reste plus assez d'innocents, ou après 15 minutes sans compter les réunions. Sur Discord, coupez vos
+micros en dehors des réunions, et les éliminés les gardent coupés. À moins de 4 joueurs, le navire se visite librement : essayez
+toutes les tâches et les passages.
 
 ### Création : Build Battle, Pictionary et Téléphone dessiné
 

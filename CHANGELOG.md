@@ -9,6 +9,18 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: L'imposteur moves to a flying ship of fifteen rooms, furnished with 3D models. Sixteen tasks take the place of
+  the ten of the palace, some of them in several rooms, with drawn windows, a wheel to hold, needles to stop and lanterns to
+  shoot. Everybody chooses the colour of their kimono, reads their tasks at the right of the screen and holds a map. The
+  impostor cuts the lights, jumbles the messages, closes the doors of a room or starts an alert that ends the game, and
+  goes under the deck through golden screens. Mirrors watch the ship, a table counts who is where, votes stay secret until
+  they are counted, and whoever is exiled walks the plank in front of all. Existing servers get it with « Mettre à jour » once
+  stopped; players download a new texture pack of less than 3.5 MB. See
+  [ADR 0098](docs/adr/0098-l-imposteur-sur-un-navire.md).
+- Minigames: four new maps for the elytra race, chosen at its gate. An autumn canyon with its waterfalls and a nine-tailed
+  fox, a neon city at night, a garden where everything is giant, around a bonsai one climbs in a spiral, and the Japanese underworld with
+  a skeleton whose ribs one flies through. Each keeps its own records and has its own sky. Existing servers get them with
+  « Mettre à jour » once stopped; players download a new texture pack. See [ADR 0097](docs/adr/0097-six-cartes-elytres.md).
 - Minigames: five new tracks for the boat race, chosen at its gate. A snowy day around Mount Fuji with a frozen lake and
   an ice cave, a town lit for its festival, the crater of an oni whose mouth you drive through, a sea bed with the ribs of
   a whale and the palace of the dragon king, and a rainbow road among the stars, with nothing on its sides. Each keeps its own

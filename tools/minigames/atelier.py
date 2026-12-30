@@ -17,6 +17,9 @@ from ecole import ecole as build_ecole
 from encre import encre as build_encre
 from fonds import fonds as build_fonds
 from galaxie import galaxie as build_galaxie
+from geant import geant as build_geant
+from gorge import gorge as build_gorge
+from neo import neo as build_neo
 from saisons import saisons as build_saisons
 from estrade import estrade as build_estrade
 from foret import foret as build_foret
@@ -29,7 +32,7 @@ from matsuri import matsuri as build_matsuri
 from maudit import maudit as build_maudit
 from neige import neige as build_neige
 from pagodes import pagodes as build_pagodes
-from palais import palais as build_palais
+from navire import navire as build_navire
 from passerelle import passerelle as build_passerelle
 from peintres import kamishibai as build_theatre
 from peintres import maison as build_maison
@@ -39,6 +42,7 @@ from rivages import rivages as build_rivages
 from ryokan import ryokan as build_ryokan
 from vallee import vallee as build_vallee
 from village import village as build_village
+from yomi import yomi as build_yomi
 
 build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
 TRACKS = (build_circuit, build_neige, build_matsuri, build_cratere, build_fonds, build_galaxie)
@@ -48,10 +52,11 @@ DRAW = {"course": build_jump, "hide": build_hide, "murder": build_ryokan, "loup"
 DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
 DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
 DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_track}
-build_sky = lambda g: (build_dragon if g.get("level") == 2 else build_vallee)(g)
+SKIES = (build_vallee, build_dragon, build_gorge, build_neo, build_geant, build_yomi)
+build_sky = lambda g: SKIES[g.get("level", 1) - 1](g)
 DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
 DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
-DRAW |= {"imposteur": build_palais}
+DRAW |= {"imposteur": build_navire}
 
 
 FULL = set(json.load((Path(__file__).with_name("solid.json")).open()))  # blocks that fill their whole cube

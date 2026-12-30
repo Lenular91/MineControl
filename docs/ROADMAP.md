@@ -552,4 +552,12 @@
   - [x] Cinq nouvelles pistes, avec leur record et leur ciel, jouables en même temps
   - [x] Classement général avec celui de la soirée sur la grande place du hub
   - [ ] Valider les pistes avec de vrais joueurs
+- [ ] **Phase 88 - Six cartes d'élytres** (branche `feat/quatre-cartes-elytres`) ([ADR 0097](adr/0097-six-cartes-elytres.md))
+  - [x] Quatre nouvelles cartes, avec leur record et leur ciel
+  - [x] Course entière volée par un robot sur chacune, en même temps
+  - [ ] Valider les cartes avec de vrais joueurs
+- [ ] **Phase 89 - L'imposteur sur un navire volant** (branche `feat/imposteur-navire`) ([ADR 0098](adr/0098-l-imposteur-sur-un-navire.md))
+  - [x] Quinze salles meublées en 3D, seize tâches, quatre sabotages et des portes à fermer
+  - [x] Passages sous le pont, miroirs, carte, votes secrets et exil sur la planche
+  - [ ] Valider l'ambiance et l'équilibre avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

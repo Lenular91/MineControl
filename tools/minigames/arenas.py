@@ -713,7 +713,7 @@ GAMES = [
         name="Course en élytres",
         color="aqua",
         hexa="#a8d8ff",
-        game="course",  # the race of the Jump, with wings (voltige.py), through vallee.py and dragon.py
+        game="course",  # the race of the Jump, with wings (voltige.py), on six maps (atelier.py)
         least=1,
         minutes=10,
         x=-5000,
@@ -748,6 +748,33 @@ GAMES = [
                 about="Un orage en mer : rochers volants, flotte fantôme, volcan et dragon géant.",
                 best="mj_record_elytres_2",
                 at=-6000,
+            ),
+            dict(
+                map="Gorge des érables",
+                about="Une forêt rouge, un canyon plein de cascades, un renard géant et un gouffre rond.",
+                best="mj_record_elytres_3",
+                at=-12600,
+                glass="orange_stained_glass",
+            ),
+            dict(
+                map="Néo-Edo",
+                about="Une mégapole la nuit : des néons, un robot, un chat géant et un immeuble percé d'un trou.",
+                best="mj_record_elytres_4",
+                at=-13600,
+                glass="magenta_stained_glass",
+            ),
+            dict(
+                map="Jardin du géant",
+                about="Tu es grand comme une abeille : herbes hautes, théière, chat endormi et bonsaï immense.",
+                best="mj_record_elytres_5",
+                at=-14600,
+            ),
+            dict(
+                map="Royaume de Yomi",
+                about="Le pays des morts : une lanterne qui rit, le juge Enma et les côtes d'un squelette géant.",
+                best="mj_record_elytres_6",
+                at=-15600,
+                glass="red_stained_glass",
             ),
         ],
     ),
@@ -925,25 +952,25 @@ GAMES = [
         name="L'imposteur",
         color="red",
         hexa="#ff7a7a",
-        game="imposteur",  # our own rules (imposteur.py) in a palace (palais.py); below four players, a visit
+        game="imposteur",  # our own rules (imposteur.py) on a flying ship (navire.py); below four players, a visit
         least=1,
         players=4,
         most=12,  # a seat, a colour
         minutes=90,  # a safety only
         x=-9000,
-        half=70,
+        half=95,
         layers=[],
         icon="ender_eye",
         glass="red_stained_glass",
         floor="red_concrete",
-        map="Palais",
+        map="Le Dragon volant",
         shovel=False,
         rock=[("stone", 1.0)],
         rules=[
-            "Chacun a des tâches dans le palais. L'un de vous fait semblant, et élimine les autres.",
-            "Clique sur un corps pour réunir tout le monde : on discute, puis on vote.",
+            "Sur un navire volant, chacun a ses tâches. L'un de vous fait semblant, et élimine les autres.",
+            "Clique sur un corps pour réunir tout le monde : on discute, on vote, et l'exilé part vers la lune.",
             "Les innocents gagnent en finissant leurs tâches ou en chassant l'imposteur.",
-            "L'imposteur sabote et passe derrière les paravents dorés. À moins de 4, visite libre.",
+            "L'imposteur sabote le navire et passe derrière les paravents dorés. À moins de 4, visite libre.",
         ],
     ),
 ]

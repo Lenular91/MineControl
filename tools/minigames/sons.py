@@ -434,6 +434,35 @@ def make():
         k = int(a * RATE)
         crownwind[k : k + len(n)] += n[: len(crownwind) - k]
     out["arbre"] = ring(crownwind, s, 1.5)
+    # ------------------------------------------------------------------ the impostor (imposteur.py)
+    tone = lambda f, s, fade=5.0: np.sin(phase(np.full(int(s * RATE), float(f)))) * np.exp(-fade * T(s) / s)
+    pluck = lambda f, s=1.1: (tone(f, s, 6) + 0.5 * tone(2.01 * f, s, 9) + 0.22 * tone(3.02 * f, s, 13)) * np.minimum(1, T(s) * 400)  # fmt: skip
+    swell = lambda f, s: hard(saw(np.full(int(s * RATE), float(f))) + saw(np.full(int(s * RATE), f * 1.007)), 1.5) * curve(s, (0, 0), (0.7, 1), (1, 0))  # fmt: skip
+    # who one is: a koto that opens, or a low drum under a blade
+    out["im_innocent"] = room(lay(2.4, *[(0.11 * k, pluck(f, 1.6), 0.6) for k, f in enumerate((293.7, 349.2, 440, 587.3, 698.5, 880))], (0, drum(90, 46, 0.8, 0.4, 0.004), 0.8)), 1.8, 0.35)  # fmt: skip
+    edge = band(white(0.9), 3000, 9000) * curve(0.9, (0, 0), (0.06, 1), (1, 0)) + 0.5 * tone(3140, 0.9, 5) + 0.4 * tone(4410, 0.9, 6)  # fmt: skip
+    out["im_imposteur"] = room(lay(2.8, (0, drum(80, 34, 1.4, 0.5, 0.004), 1), (0.45, drum(80, 34, 1.4, 0.5, 0.004), 1), (0.5, under(swell(55, 1.9), 700), 0.55), (0.9, unit(edge), 0.4)), 2, 0.35, 2600)  # fmt: skip
+    # a blow: the blade, then the mask that breaks
+    snap = band(white(0.35), 900, 5200) * np.exp(-T(0.35) * 26)
+    out["im_coup"] = room(lay(1.4, (0, unit(edge), 0.8), (0.13, unit(snap), 1), (0.14, drum(120, 38, 0.8, 0.6, 0.003), 1), (0.24, unit(snap[: int(0.2 * RATE)]), 0.5)), 1.2, 0.25)  # fmt: skip
+    # a body: three blows of a wooden clapper, faster and faster, over a chord that grates
+    clap = unit(band(white(0.12), 700, 2600) * np.exp(-T(0.12) * 60) + 0.8 * np.sin(2 * np.pi * 1180 * T(0.12)) * np.exp(-T(0.12) * 45))  # fmt: skip
+    grate = under(sum(saw(np.full(int(1.7 * RATE), f)) for f in (98, 103.8, 146.8, 155.6)), 1500) * curve(1.7, (0, 1), (0.3, 0.8), (1, 0))  # fmt: skip
+    out["im_corps"] = room(lay(2.6, *[(a, clap, 1) for a in (0, 0.3, 0.5, 0.63, 0.72)], (0.78, unit(grate), 0.7), (0.78, drum(85, 36, 1.4, 0.5, 0.004), 1)), 1.8, 0.3)  # fmt: skip
+    # the great bell of a temple calls the council
+    out["im_gong"] = room(sum(tone(f, 3.6, k) * w for f, k, w in ((110, 4, 1), (219, 5, 0.7), (331, 6, 0.5), (468, 8, 0.35), (623, 10, 0.25), (884, 14, 0.18))) + 0.5 * np.pad(drum(140, 70, 0.4, 0.5, 0.003), (0, int(3.6 * RATE) - int(0.4 * RATE)))[: int(3.6 * RATE)], 2, 0.3)  # fmt: skip
+    # the alarm: two notes, one second and a half, played again and again
+    horn = lambda f, s: under(hard(saw(np.full(int(s * RATE), float(f))) + 0.6 * saw(np.full(int(s * RATE), f * 1.5)), 2), 1900) * curve(s, (0, 0), (0.05, 1), (0.85, 0.9), (1, 0))  # fmt: skip
+    out["im_alarme"] = room(lay(1.5, (0, unit(horn(311, 0.55)), 0.9), (0.6, unit(horn(233, 0.7)), 0.9)), 0.7, 0.18)  # fmt: skip
+    out["im_tache"] = room(lay(0.9, *[(0.075 * k, pluck(f, 0.8), 0.7) for k, f in enumerate((587.3, 880, 1174.7))]), 0.9, 0.25)  # fmt: skip
+    slide = band(white(0.42), 300, 1900) * curve(0.42, (0, 0), (0.2, 1), (0.85, 0.7), (1, 0)) * (1 + 0.6 * np.sin(2 * np.pi * 34 * T(0.42)))  # fmt: skip
+    out["im_passage"] = room(lay(0.75, (0, unit(slide), 0.8), (0.4, clap, 0.7)), 0.7, 0.2)
+    out["im_vote"] = room(lay(0.4, (0, clap, 0.9), (0.05, pluck(880, 0.35), 0.35)), 0.5, 0.2)
+    # somebody leaves for the moon: a wind that rises, a flute that goes with it
+    s = 4.2
+    rise = band(white(s), 400, 2600) * curve(s, (0, 0), (0.6, 0.8), (1, 0)) * (1 + 0.4 * slow(s, 2))
+    pipe = np.sin(phase(curve(s, (0, 440), (0.35, 440), (0.5, 587), (0.75, 698), (1, 1174)) * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * T(s))))) * curve(s, (0, 0), (0.1, 0.7), (0.8, 0.8), (1, 0))  # fmt: skip
+    out["im_exil"] = room(lay(s, (0, unit(rise), 0.6), (0, pipe, 0.5)), 2, 0.4)
     low, high = (
         signal.butter(2, f, kind, fs=RATE, output="sos") for f, kind in ((22, "high"), (14000, "low"))
     )
