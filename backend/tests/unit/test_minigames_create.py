@@ -410,6 +410,18 @@ def test_a_spectator_always_knows_the_way_out() -> None:
     assert 'menu:"mj_quitter"' in held
 
 
+def test_the_way_out_stops_when_it_is_put_away() -> None:
+    """One notch of the wheel too far while the button is held, and a player left their game three
+    seconds later, long after they had their weapon back in hand."""
+    pack = _data_pack()
+    first = pack["function/retour/tick.mcfunction"].splitlines()[0]
+    assert first == (
+        'execute unless items entity @s weapon.* paper[custom_data~{mj:"quitter"}]'
+        " run return run function minijeux:retour/annule"
+    )
+    assert "scoreboard players reset @s mj_retour" in pack["function/retour/annule.mcfunction"]
+
+
 def test_an_operator_who_watches_never_falls() -> None:
     """The lobby gives operators the right to fly, and its plugin takes it back once they left:
     in spectator mode they then fell out of the map."""

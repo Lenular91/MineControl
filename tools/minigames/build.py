@@ -182,7 +182,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 29  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 42  # raise it with every change: MineControl then offers to update older servers
+REVISION = 43  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -559,8 +559,11 @@ W(
     ),
 )
 fn = pack / f"data/{NS}/function"
+OUT = 'paper[custom_data~{mj:"quitter"}]'
 # The way out: no window. A right click starts a 3 second countdown, another one cancels it.
 # The trigger fires on every tick while the button is held, so only a click after a pause counts.
+# Putting it away cancels it too: the wheel goes from the first slot to this one, and who holds the button to
+# paint or to shoot would leave without knowing why.
 bar = lambda *t: "title @s actionbar " + SNBT(list(t))
 leave = f'function {NS}:menu {{menu:"mj_quitter"}}'
 W(
@@ -592,7 +595,10 @@ W(
     )
     + "\n",
 )
-L = ["scoreboard players remove @s mj_retour 1"]
+L = [
+    f"execute unless items entity @s weapon.* {OUT} run return run function {NS}:retour/annule",
+    "scoreboard players remove @s mj_retour 1",
+]
 for t, n in ((60, 3), (40, 2), (20, 1)):
     L += [
         f"execute if score @s mj_retour matches {t} run "
@@ -1228,8 +1234,7 @@ W(
     "say MINIJEUX: carte construite\n",
 )
 # Our own model: a red bed nobody else sees in the hand, which would give an invisible player away
-BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit : retour au hub en 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
-OUT = 'paper[custom_data~{mj:"quitter"}]'
+BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",color:"red",italic:false},lore=[{text:"Clic droit, puis garde-le en main 3 secondes",color:"gray",italic:false}],custom_data={mj:"quitter"},max_stack_size=1,consumable={consume_seconds:100000f,animation:"none",has_consume_particles:false}]'
 tick = [
     "# Hub: bring back who falls, turn the icons, open the game window",
     f"execute in minecraft:overworld as @a[x=-150,y=-64,z=-150,dx=300,dy=140,dz=300] run tp @s {SPAWN} 180 0",
@@ -1286,7 +1291,7 @@ W(
     "data modify entity @e[type=egg,tag=mj_neige,limit=1] Owner set from entity @s UUID\n"
     f"execute anchored eyes positioned ^ ^ ^1.5 summon marker run function {NS}:spleef/vise\n"
     "tag @e[type=egg,tag=mj_neige] remove mj_neige\n"
-    "playsound entity.snowball.throw master @a[tag=mj_spleef] ~ ~ ~ 0.6 1\n",
+    "playsound entity.egg.throw master @a[tag=mj_spleef] ~ ~ ~ 0.6 1\n",
 )
 BALL = "entity @e[type=egg,tag=mj_neige,limit=1]"
 W(

@@ -1,9 +1,12 @@
 """Bataille de peinture: two teams paint the same sheet of paper (ADR 0089)."""
 
+import io
+import json
 import re
+import zipfile
 from functools import cache
 
-from test_minigames_create import _data_pack, _settings, drawing
+from test_minigames_create import _data_pack, _players_pack, _settings, drawing
 
 from minecontrol.services.minigames import minigames_bundle
 
@@ -157,3 +160,44 @@ def test_a_player_can_break_nothing() -> None:
     assert arena["team-options"]["team-amount"] == "1+"
     held = _function("peinture/dote") + _function("peinture/remplit")
     assert "can_break" not in held
+
+
+def test_a_long_shot_does_not_fill_the_ears() -> None:
+    """The button is held for minutes: five shots a second must not be five times four sounds."""
+    for room in ROOMS:
+        new = _function(f"{room}/nouvelle").splitlines()
+        for line in new:  # of a shot, only the bucket is heard each time: it takes seconds to fill
+            assert "playsound" not in line or f"if score #quoi mj_n matches {BUCKET}" in line
+        noise = _function(f"{room}/bruit").splitlines()
+        assert noise[0] == "execute if score @s mj_pe_bruit matches 1.. run return 0"
+        pause = re.search(r"players set @s mj_pe_bruit (\d+)", "\n".join(noise))
+        assert pause is not None and int(pause[1]) >= 10  # ticks: twice a second at most
+        volumes = [float(line.split()[-2]) for line in noise if "playsound" in line]
+        assert volumes and max(volumes) <= 0.3
+        for team in (1, 2):
+            (stain,) = (
+                line
+                for line in _function(f"{room}/tache_{team}_{BRUSH}").splitlines()
+                if "playsound" in line
+            )
+            assert stain.startswith(f"execute unless score #{room}_bruit mj_n matches 1.. ")
+            assert float(stain.split()[-2]) <= 0.2
+
+
+def test_the_sound_of_a_snowball_is_gone_from_the_textures() -> None:
+    """The game plays it by itself for every shot, and a command can only cut it too late."""
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
+        sounds = json.loads(archive.read("assets/minecraft/sounds.json"))
+    assert sounds["entity.snowball.throw"] == {"replace": True, "sounds": []}
+
+
+def test_a_brush_fills_without_a_sound() -> None:
+    """« give » plays the sound of an item picked up: up to five times a second on one's colour."""
+    fill = _function("peinture/remplit").splitlines()
+    given = next(k for k, line in enumerate(fill) if "run give @s" in line)
+    silent = [line for line in fill[:given] if "item modify entity @s" in line]
+    for slot in (*(f"hotbar.{k}" for k in range(9)), "weapon.offhand"):
+        assert any(
+            f"if items entity @s {slot} " in line and f"modify entity @s {slot} " in line
+            for line in silent
+        ), slot

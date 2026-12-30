@@ -394,6 +394,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a player could be sent back to the hub in the middle of a game. One notch of the wheel too far while holding the right
+  button started the way out, which went on once the weapon was back in hand. Putting the item away now cancels it, in every game.
+- Minigames: Bataille de peinture is much quieter. A brush is heard twice a second at most, softly, and filling it makes no sound.
+  See [ADR 0089](docs/adr/0089-bataille-de-peinture.md).
 - An empty server kept all the memory its start had needed, up to its maximum. With the « Optimisées » Java options, it now gives back
   what it does not use, without going below its minimum memory. A minigames server set from 2 to 4 GB goes from 4.3 to 2.5 GB with
   nobody online. Needs Java 12 or later. See [ADR 0021](docs/adr/0021-diagnostic-et-performances.md).

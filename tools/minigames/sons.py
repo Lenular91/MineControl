@@ -36,7 +36,9 @@ def files():
         "assets/minecraft/sounds.json": {
             f"entity.player.attack.{name}": {"replace": True, "sounds": []}
             for name in ("strong", "weak", "nodamage", "knockback", "crit")
-        },
+        }
+        # The shots of the Bataille de peinture: the game plays it by itself, five times a second for each player
+        | {"entity.snowball.throw": {"replace": True, "sounds": []}},
     }
 
 
