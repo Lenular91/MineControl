@@ -49,7 +49,7 @@ Serveur Hanami d'essai sous Windows, Paper 26.1.2, deux robots connectés, nivea
   ouverte. L'écart entre deux séries identiques est plus grand que l'écart entre les niveaux : le coût n'est pas visible.
 - Toutes les mesures avancées ensemble arrivent en 17 ms.
 - Réveil d'une carte par un vrai robot : une seule arène s'éveille sur 59, en 699 ms.
-- Un blocage provoqué de plus d'une seconde est mesuré, puis noté dans les ralentissements. Ce contrôle a trouvé un défaut que les tests n'avaient pas : changer un réglage
+- Un blocage provoqué de 1,4 seconde est mesuré, puis noté dans les ralentissements. Ce contrôle a trouvé un défaut que les tests n'avaient pas : changer un réglage
   faisait oublier les ralentissements de la minute suivante.
 
 ## Conséquences

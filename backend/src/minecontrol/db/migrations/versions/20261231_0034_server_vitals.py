@@ -15,7 +15,7 @@ def upgrade() -> None:
         """
         CREATE TABLE vitals_settings (
             server_id VARCHAR(32) NOT NULL,
-            level VARCHAR(16) NOT NULL,
+            level VARCHAR(9) NOT NULL,
             interval_seconds INTEGER NOT NULL,
             slow_tps FLOAT NOT NULL,
             slow_tick_ms INTEGER NOT NULL,
