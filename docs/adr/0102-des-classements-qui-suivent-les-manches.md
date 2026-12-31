@@ -16,8 +16,8 @@
   personne ne le voie.
 - **MineControl garde les totaux en mémoire** (`minigames_scores.py`), une seule fois par serveur pour tous ceux qui regardent, et ne lit que les manches arrivées
   depuis le dernier passage.
-- **Il vérifie qu'il ne s'est pas trompé.** À chaque nouvelle manche, et sinon au plus une fois par minute, le nombre de manches et la dernière d'entre elles
-  doivent être ceux attendus. Au moindre écart, ou après une erreur, tout est relu depuis la première manche.
+- **Il vérifie qu'il ne s'est pas trompé.** À chaque nouvelle manche, et sinon au plus une fois par minute, le nombre de manches, la dernière d'entre elles et sa
+  date doivent être ceux attendus. Au moindre écart, ou après une erreur, tout est relu depuis la première manche.
 - **« Nouvelle soirée »** ne relit que les manches de la soirée.
 - **Un seul fil parle au jeu.** Il prend les demandes à la suite, sans doublon, et s'arrête quand il n'y en a plus.
 - **Discord ne relit que la soirée à publier**, de la manche la plus récente jusqu'à la pause qui la précède.
@@ -48,5 +48,6 @@ Vraie application sous Windows, manches simulées de deux à huit joueurs, même
 
 - **Le premier regard après le lancement de MineControl lit encore tout** : environ 0,5 seconde pour 10 000 manches et 1,4 pour 50 000. C'est voulu : après un
   redémarrage, une mise à jour ou une base restaurée, les totaux repartent toujours des manches.
-- Des manches retirées de la base par un autre programme sont remarquées en une minute au plus. MineControl ne le fait jamais lui-même.
+- Des manches retirées de la base par un autre programme, ou une dernière manche dont la date a changé, sont remarquées en une minute au plus. Des points
+  retouchés sans changer ni le nombre de manches ni la dernière date ne le sont qu'au prochain lancement. MineControl ne fait jamais rien de tout cela lui-même.
 - Les classements sont dans la base de MineControl, pas dans le monde Minecraft. Restaurer la sauvegarde d'un serveur ne les change donc pas, comme avant.

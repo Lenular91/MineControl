@@ -165,6 +165,29 @@ def test_rounds_taken_away_are_noticed_at_the_next_full_check(evening: Evening) 
     assert book.scores(server_id) == _everything(database, server_id)
 
 
+@pytest.mark.parametrize(("which", "later"), [(0, True), (-1, True), (-1, False)])
+def test_a_round_changed_by_another_program(evening: Evening, which: int, later: bool) -> None:
+    """The same rounds, as many of them: only the date of the last one tells."""
+    database, server_id = evening.database, evening.server()
+    ids = [_add(database, server_id, NIGHT + timedelta(minutes=k), "Ana", "Bob") for k in range(3)]
+    _start(database, server_id, NIGHT)
+    book = ScoreBook(database)
+    book.scores(server_id)
+    at = NIGHT + timedelta(minutes=30) if later else NIGHT - timedelta(minutes=30)
+    with database.session() as session:
+        changed = [{"name": "Cyd", "place": 1, "points": 9}]
+        session.execute(
+            update(MinigameRound)
+            .where(MinigameRound.id == ids[which])
+            .values(ended_at=at, results=changed)
+        )
+        session.commit()
+    book.checked_every = 0.0  # a minute later
+    assert book.scores(server_id) == _everything(database, server_id)
+    _add(database, server_id, NIGHT + timedelta(hours=1), "Bob", "Ana")
+    assert book.scores(server_id) == _everything(database, server_id)
+
+
 def test_a_deleted_server_leaves_nothing(evening: Evening) -> None:
     server_id = evening.server()
     _add(evening.database, server_id, NIGHT, "Ana", "Bob")

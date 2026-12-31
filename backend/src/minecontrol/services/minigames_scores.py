@@ -6,8 +6,8 @@ in memory, and only reads the rounds that came since. Nothing is written: after 
 an update or a restored database, the totals come from the rounds again.
 
 When a round has come, and once a minute at most, the number of rounds of the server and
-the last of them must be those expected. If not (rounds taken away, a clock set back),
-everything is read again.
+the last of them (its key and its date) must be those expected. If not (rounds taken away
+or changed by another program, a clock set back), everything is read again.
 """
 
 import threading
@@ -206,9 +206,11 @@ def _catch_up(session: Session, book: _Book, server_id: str) -> bool:
             MinigameRound.server_id == server_id
         )
     ).one()  # the index is enough: no round is read
-    if (count, last or 0, latest or _NEVER) != (book.all_time.count, book.last, book.latest):
+    expected = (count, last or 0, latest or _NEVER)
+    if expected != (book.all_time.count, book.last, book.latest):
         book.scores = None
-        if not _add_new(session, book, server_id) or book.all_time.count != count:
+        _add_new(session, book, server_id)
+        if expected != (book.all_time.count, book.last, book.latest):
             book.clear()
             _add(book, session.execute(_rounds(server_id)))
             return True
@@ -226,18 +228,16 @@ def _rounds(server_id: str, since: datetime | None = None) -> Select[int, str, d
     return query.execution_options(yield_per=_READ_AT_ONCE)
 
 
-def _add_new(session: Session, book: _Book, server_id: str) -> bool:
-    """False: they do not simply come after those known."""
+def _add_new(session: Session, book: _Book, server_id: str) -> None:
+    """Nothing when they do not simply come after those known."""
     if book.last == 0:
-        return False
+        return
     new = select(
         MinigameRound.id, MinigameRound.game, MinigameRound.ended_at, MinigameRound.results
     ).where(*after_round(server_id, book.last))
     rows = sorted(session.execute(new), key=lambda row: (row.ended_at, row.id))
-    if rows and rows[0].ended_at < book.latest:
-        return False
-    _add(book, rows)
-    return True
+    if rows and rows[0].ended_at >= book.latest:
+        _add(book, rows)
 
 
 def _add(book: _Book, rows: Iterable[Row[int, str, datetime, _Raw]]) -> None:
