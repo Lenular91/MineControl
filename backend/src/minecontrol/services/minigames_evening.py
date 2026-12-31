@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, MinigameRound, Server
+from minecontrol.db.models import MinigameRound, Server
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import (
     ConflictError,
@@ -33,8 +33,6 @@ from minecontrol.services.errors import (
     RuleViolationError,
     ServiceError,
 )
-from minecontrol.services.events import EventService
-from minecontrol.services.file_manager import FileManager
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
 from minecontrol.services.minigames import (
     Minigame,
@@ -42,8 +40,6 @@ from minecontrol.services.minigames import (
     current_datapack,
     installed_revision,
     minigames_bundle,
-    remove_plugins,
-    update_minigames,
 )
 from minecontrol.services.minigames_scores import PlayedRound, ScoreBook, Standing
 from minecontrol.services.minigames_tracker import (
@@ -53,7 +49,6 @@ from minecontrol.services.minigames_tracker import (
     RaceRecord,
     RoundResult,
 )
-from minecontrol.services.performance_mods import PerformanceMod, PerformanceResult, addon_rows
 from minecontrol.services.player_lists import read_player_lists
 from minecontrol.services.servers import ServerService
 
@@ -411,42 +406,12 @@ class MinigamesEvening:
             for command in announcement(ranking):
                 lifecycle.send_internal(server_id, command)
 
-    # ------------------------------------------------------------------ update
-
-    def update(
-        self,
-        server_id: str,
-        files: FileManager,
-        install: Callable[[Path, Sequence[PerformanceMod]], PerformanceResult],
-    ) -> None:
-        """The minigames' files of this MineControl version, on a stopped server.
-
-        A plugin the server was never given is installed first; it goes away again
-        if the rest cannot be put in place."""
-        with self.database.session() as session:
-            jars = {
-                plugin.project_id: plugin.file_name
-                for plugin in self._server(session, server_id).installed_plugins
-            }
-        with files.guard(server_id, "plugins") as (server, directory):
-            if files.lifecycle.status(server_id).status is not ServerStatus.STOPPED:
-                raise ConflictError("server_running", "Stop the server first.")
-            new = [p for p in minigames_bundle().plugins if p.project_id not in jars]
-            added = install(directory, new) if new else PerformanceResult()
-            jars |= {item.project_id: item.file_name for item in added.installed}
-            try:
-                update_minigames(directory, jars)
-            except BaseException:
-                remove_plugins(directory, added)
-                raise
-            session = files.servers.session
-            session.add_all(addon_rows(server_id, added))
-            EventService(session).record(
-                EventLevel.INFO, "minigames.updated", "Mini-jeux mis à jour", server
-            )
-            session.commit()
-
     # ------------------------------------------------------------------ helpers
+
+    def require(self, server_id: str) -> None:
+        """Refuses a server that has no minigames."""
+        with self.database.session() as session:
+            self._server(session, server_id)
 
     def _server(self, session: Session, server_id: str) -> Server:
         server = ServerService(session, system_memory_mb=0).get(server_id)

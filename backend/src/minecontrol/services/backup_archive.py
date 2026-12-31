@@ -42,6 +42,9 @@ EXCLUDED_TOP = frozenset(
         "libraries",
         "versions",
         MANIFEST,
+        # What an update of the minigames replaced, or prepares (ADR 0103)
+        ".minecontrol-update",
+        "minigames-previous",
     }
 )
 EXCLUDED_ANYWHERE = frozenset({"session.lock"})

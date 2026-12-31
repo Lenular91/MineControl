@@ -47,6 +47,7 @@ from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.minigames import installed_arenas, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import MinigamesTracker
+from minecontrol.services.minigames_update import MinigamesUpdates
 from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
@@ -128,6 +129,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.backups = BackupManager(database, layout)
     app.state.server_installer.backups = app.state.backups  # modpack updates
     await run_in_threadpool(app.state.backups.cleanup)  # recover interrupted restores first
+    # An update of the minigames that a cut stopped half-way is ended now (ADR 0103).
+    app.state.minigames_updates = MinigamesUpdates(database, layout, app.state.backups)
+    await run_in_threadpool(app.state.minigames_updates.recover_all)
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     app.state.exporter = ServerExporter(database, layout, app.state.backups)
     await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
@@ -238,6 +242,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.processes.start_listeners.append(app.state.friends.on_start)
     app.state.processes.ready_listeners.append(app.state.minigames_evening.on_ready)
+    app.state.processes.launch_listeners.append(app.state.minigames_updates.recover)
     app.state.processes.launch_listeners.append(app.state.fallen_kingdom.before_start)
     # Datapack changes waiting for a reload (ADR 0034).
     app.state.datapack_changes = DatapackChanges()

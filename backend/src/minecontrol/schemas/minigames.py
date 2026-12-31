@@ -5,8 +5,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from minecontrol.db.models import UpdateOutcome
 from minecontrol.services.minigames_evening import EveningView
 from minecontrol.services.minigames_tracker import GamePhase
+from minecontrol.services.minigames_update import UpdateStep
 
 
 class MinigameResponse(BaseModel):
@@ -147,3 +149,39 @@ class EveningResponse(BaseModel):
             titles_ready=view.titles_ready,
             known_players=view.known_players,
         )
+
+
+class UpdateRequest(BaseModel):
+    backup: bool = Field(default=False, description="Back up the server first; restorable")
+
+
+class GoBackRequest(BaseModel):
+    revision: int = Field(
+        description="The previous_revision that was shown: it confirms the choice"
+    )
+
+
+class UpdateResponse(_FromService):
+    id: str
+    started_at: datetime
+    ended_at: datetime
+    from_revision: int
+    to_revision: int
+    outcome: UpdateOutcome
+    files: int = Field(description="Read back one by one; 0: it did not come to that")
+    error_code: str | None
+
+
+class UpdatesResponse(BaseModel):
+    installed_revision: int
+    available_revision: int = Field(description="That of this MineControl")
+    previous_revision: int | None = Field(description="null: there is no way back")
+    step: UpdateStep | None = Field(description="Of the update in progress")
+    history: list[UpdateResponse] = Field(description="Newest first")
+
+
+class FilesCheckResponse(_FromService):
+    checked: int
+    damaged: list[str]
+    missing: list[str]
+    added: list[str] = Field(description="Files that this version does not have")

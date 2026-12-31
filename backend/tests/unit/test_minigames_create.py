@@ -35,9 +35,8 @@ from test_worlds import LEVEL
 
 from minecontrol.api.deps import get_lifecycle
 from minecontrol.db.models import InstalledPlugin
-from minecontrol.services import minigames, minigames_evening
+from minecontrol.services import file_swap, minigames, minigames_evening, minigames_update
 from minecontrol.services.downloads import rename_with_retry
-from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
@@ -1623,11 +1622,11 @@ def test_a_failed_update_changes_nothing(
     rename = rename_with_retry
 
     def fail(source: Path, target: Path, **options: Any) -> None:
-        if target == folder / DATAPACK and ".minigames.part" in source.parts:
+        if target == folder / DATAPACK and "new" in source.parts:
             raise PermissionError("in use")
         rename(source, target, **options)
 
-    monkeypatch.setattr(minigames, "rename_with_retry", fail)
+    monkeypatch.setattr(file_swap, "rename_with_retry", fail)
     response = _update(client, server_id)
     assert (response.status_code, response.json()["error"]["code"]) == (409, "server_files_in_use")
     assert state() == before
@@ -1696,9 +1695,9 @@ def test_a_failed_update_does_not_keep_the_new_plugin(
     server_id, folder = _before_the_player_list(client, setup)
 
     def fail(*_: Any) -> None:
-        raise ConflictError("server_files_in_use", "In use.")
+        raise PermissionError("in use")
 
-    monkeypatch.setattr(minigames_evening, "update_minigames", fail)
+    monkeypatch.setattr(minigames_update, "prepare_update", fail)
     assert _update(client, server_id).status_code == 409
     assert len(list((folder / "plugins").glob("*.jar"))) == len(minigames_bundle().plugins) - 1
     plugins = client.get(f"/api/v1/servers/{server_id}/plugins").json()["items"]

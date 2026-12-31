@@ -46,6 +46,7 @@ from minecontrol.db.types import utc_now
 from minecontrol.services.catalog import VersionSummary
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
+from minecontrol.services.file_swap import is_pending
 from minecontrol.services.forge_install import launch_file as forge_launch_file
 from minecontrol.services.forge_install import uses_args_file
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
@@ -394,6 +395,11 @@ class ProcessManager:
         if service.open_run(server.id) is not None:
             raise ConflictError("server_running", "This server is already running.")
         directory = self.layout.server_dir(server.id)
+        if is_pending(directory):
+            raise ConflictError(
+                "update_unfinished",
+                "The last update was cut and could not be ended yet: a file is in use.",
+            )
         file = launch_file(server)
         if (
             server.install_state is not InstallState.INSTALLED

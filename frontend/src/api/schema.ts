@@ -2410,6 +2410,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/minigames/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The installed version, the one before, and the journal of the updates */
+        get: operations["list_minigames_updates_api_v1_servers__server_id__minigames_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/minigames/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put back the files that the last update replaced, on a stopped server */
+        post: operations["go_back_to_previous_minigames_api_v1_servers__server_id__minigames_go_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/minigames/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read every file of the data pack and compare it with this version's */
+        post: operations["check_minigames_files_api_v1_servers__server_id__minigames_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/icon": {
         parameters: {
             query?: never;
@@ -3715,6 +3766,20 @@ export interface components {
              */
             base_version: string | null;
         };
+        /** FilesCheckResponse */
+        FilesCheckResponse: {
+            /** Checked */
+            checked: number;
+            /** Damaged */
+            damaged: string[];
+            /** Missing */
+            missing: string[];
+            /**
+             * Added
+             * @description Files that this version does not have
+             */
+            added: string[];
+        };
         /**
          * FindingCode
          * @enum {string}
@@ -4310,6 +4375,14 @@ export interface components {
          * @enum {string}
          */
         GamePhase: "waiting" | "countdown" | "playing" | "ended";
+        /** GoBackRequest */
+        GoBackRequest: {
+            /**
+             * Revision
+             * @description The previous_revision that was shown: it confirms the choice
+             */
+            revision: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -6575,6 +6648,74 @@ export interface components {
          * @enum {string}
          */
         Unit: "count" | "ticks" | "cm";
+        /**
+         * UpdateOutcome
+         * @enum {string}
+         */
+        UpdateOutcome: "done" | "undone" | "recovered_done" | "recovered_undone";
+        /** UpdateRequest */
+        UpdateRequest: {
+            /**
+             * Backup
+             * @description Back up the server first; restorable
+             * @default false
+             */
+            backup: boolean;
+        };
+        /** UpdateResponse */
+        UpdateResponse: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** From Revision */
+            from_revision: number;
+            /** To Revision */
+            to_revision: number;
+            outcome: components["schemas"]["UpdateOutcome"];
+            /**
+             * Files
+             * @description Read back one by one; 0: it did not come to that
+             */
+            files: number;
+            /** Error Code */
+            error_code: string | null;
+        };
+        /**
+         * UpdateStep
+         * @enum {string}
+         */
+        UpdateStep: "backup" | "prepare" | "check" | "replace";
+        /** UpdatesResponse */
+        UpdatesResponse: {
+            /** Installed Revision */
+            installed_revision: number;
+            /**
+             * Available Revision
+             * @description That of this MineControl
+             */
+            available_revision: number;
+            /**
+             * Previous Revision
+             * @description null: there is no way back
+             */
+            previous_revision: number | null;
+            /** @description Of the update in progress */
+            step: components["schemas"]["UpdateStep"] | null;
+            /**
+             * History
+             * @description Newest first
+             */
+            history: components["schemas"]["UpdateResponse"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -18344,7 +18485,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -18382,8 +18527,85 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description server_running, install_running, backup_running, server_files_in_use, minigames_plugin_missing */
+            /** @description server_running, update_running, install_running, backup_running, world_busy, server_files_in_use, update_damaged, minigames_plugin_missing */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description minigames_plugin_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_minigames_updates_api_v1_servers__server_id__minigames_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_minigames */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18409,8 +18631,157 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description minigames_plugin_unavailable */
-            503: {
+        };
+    };
+    go_back_to_previous_minigames_api_v1_servers__server_id__minigames_go_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoBackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EveningResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_minigames */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_running, update_running, install_running, backup_running, world_busy, server_files_in_use, update_damaged, no_previous_version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description insufficient_disk_space */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_minigames_files_api_v1_servers__server_id__minigames_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesCheckResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found, not_minigames */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description update_running, other_revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -553,6 +553,31 @@ class MinigameRound(Base):
     server: Mapped[Server] = relationship(back_populates="minigame_rounds")
 
 
+class UpdateOutcome(StrEnum):
+    DONE = "done"
+    UNDONE = "undone"  # something failed: every file is back
+    RECOVERED_DONE = "recovered_done"  # cut, then finished at the next start
+    RECOVERED_UNDONE = "recovered_undone"  # cut, then undone at the next start
+
+
+class MinigamesUpdate(Base):
+    """The journal of the updates of a minigames server (ADR 0103). ``id`` is that of the
+    journal on the disk: an update that was cut is never written twice."""
+
+    __tablename__ = "minigames_updates"
+    __table_args__ = (Index("ix_minigames_updates_server_id", "server_id", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    from_revision: Mapped[int] = mapped_column(Integer)
+    to_revision: Mapped[int] = mapped_column(Integer)
+    outcome: Mapped[UpdateOutcome] = mapped_column(_enum(UpdateOutcome, "update_outcome"))
+    files: Mapped[int] = mapped_column(Integer)  # read back, one by one
+    error_code: Mapped[str | None] = mapped_column(String(64))
+
+
 class DiscordWebhook(Base):
     """The Discord channel a server writes in (ADR 0075); no row: none.
 
