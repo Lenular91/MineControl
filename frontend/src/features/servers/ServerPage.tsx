@@ -15,9 +15,9 @@ import { ServerHeader } from "@/features/servers/ServerHeader";
 import { DiscordCard } from "@/features/servers/discord/DiscordCard";
 import { FriendsCard } from "@/features/servers/friends/FriendsCard";
 import { PregenCard } from "@/features/servers/PregenCard";
-import { ServerMetricCharts, ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
+import { ServerMetricTiles } from "@/features/servers/monitoring/ServerMonitoring";
 import { DiagnosticsPanel } from "@/features/servers/diagnostics/DiagnosticsPanel";
-import { TAB_PARAM, isTab, tabsFor, type TabId } from "@/features/servers/serverTabs";
+import { TAB_PARAM, tabFrom, tabsFor } from "@/features/servers/serverTabs";
 import { cn } from "@/lib/utils";
 
 const FallenKingdomTab = lazy(async () => ({
@@ -50,14 +50,16 @@ const ServerWorlds = lazy(async () => ({
 const ServerBackups = lazy(async () => ({
   default: (await import("@/features/servers/backups/ServerBackups")).ServerBackups,
 }));
+const DiagnosticTab = lazy(async () => ({
+  default: (await import("@/features/servers/vitals/DiagnosticTab")).DiagnosticTab,
+}));
 
 /** The server's sections, one at a time; only the open one loads its data. */
 function ServerTabs({ server }: { server: ServerItem }) {
   const [params, setParams] = useSearchParams();
-  const requested = params.get(TAB_PARAM);
   const fallenKingdom = Boolean(server.fallen_kingdom);
   const purpose = { fallenKingdom, minigames: server.minigames };
-  const tab: TabId = isTab(requested, server.software, purpose) ? requested : "console";
+  const tab = tabFrom(params, server.software, purpose);
   return (
     <Tabs
       value={tab}
@@ -134,8 +136,8 @@ function ServerTabs({ server }: { server: ServerItem }) {
             <TabsContent value="fichiers" className="min-w-0">
               <ServerFiles server={server} />
             </TabsContent>
-            <TabsContent value="graphiques" className="min-w-0">
-              <ServerMetricCharts serverId={server.id} />
+            <TabsContent value="diagnostic" className="min-w-0">
+              <DiagnosticTab key={server.id} server={server} />
             </TabsContent>
           </Suspense>
         </div>

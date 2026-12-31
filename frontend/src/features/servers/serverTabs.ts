@@ -1,9 +1,9 @@
 import {
+  Activity,
   Archive,
   Blocks,
   Castle,
   FolderOpen,
-  LineChart,
   Map,
   Package,
   PartyPopper,
@@ -31,7 +31,7 @@ export const TABS = [
   { id: "mods", label: "Mods", icon: Blocks },
   { id: "datapacks", label: "Datapacks", icon: Package },
   { id: "fichiers", label: "Fichiers", icon: FolderOpen },
-  { id: "graphiques", label: "Graphiques", icon: LineChart },
+  { id: "diagnostic", label: "Diagnostic", icon: Activity },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 
 export type TabId = (typeof TABS)[number]["id"];
@@ -56,6 +56,16 @@ export function tabsFor(software: string, { fallenKingdom = false, minigames = f
 export function isTab(value: string | null, software?: string, purpose: Purpose = {}): value is TabId {
   const tabs = software === undefined ? TABS : tabsFor(software, purpose);
   return tabs.some((tab) => tab.id === value);
+}
+
+/** Sections that were renamed: the addresses that people kept still open them. */
+const RENAMED: Readonly<Record<string, TabId>> = { graphiques: "diagnostic" };
+
+/** The section an address asks for, when this server has it. */
+export function tabFrom(params: URLSearchParams, software: string, purpose: Purpose): TabId {
+  const asked = params.get(TAB_PARAM);
+  const tab = asked === null ? null : (RENAMED[asked] ?? asked);
+  return isTab(tab, software, purpose) ? tab : "console";
 }
 
 /** The address of a section of the current server page. */

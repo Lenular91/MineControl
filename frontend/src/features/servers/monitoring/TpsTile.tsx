@@ -1,9 +1,10 @@
 import { Gauge } from "lucide-react";
 
 import { errorMessage } from "@/api/client";
-import { useMeasureTps, type ServerMetrics, type TpsMeasure } from "@/api/queries";
+import { useMeasureTps, useVitals, type ServerMetrics, type TpsMeasure } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { ResourceCard } from "@/features/dashboard/ResourceCard";
+import { currentSample } from "@/features/servers/vitals/vitals";
 import { formatTime } from "@/lib/format";
 
 const DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -25,8 +26,31 @@ function Measured({ tps }: { tps: TpsMeasure }) {
   );
 }
 
-/** Ticks per second: measured only when the user asks, with a console command (ADR 0021). */
+/** Ticks per second, live when the diagnosis knows them (ADR 0104). */
 export function TpsTile({ metrics }: { metrics: ServerMetrics }) {
+  const vitals = useVitals(metrics.server_id).data;
+  const live = metrics.live && vitals ? (currentSample(vitals)?.tps ?? null) : null;
+  if (live === null || !vitals) return <AskedTps metrics={metrics} />;
+  const target = vitals.target_tps ?? 20;
+  return (
+    <ResourceCard
+      grouped
+      title="TPS"
+      icon={Gauge}
+      value={
+        <span>
+          {DECIMAL.format(live)}
+          <span className="text-base font-normal text-muted-foreground"> / {DECIMAL.format(target)}</span>
+        </span>
+      }
+      percent={Math.min((live / target) * 100, 100)}
+      detail={`En direct, toutes les ${String(vitals.settings.interval_seconds)} secondes.`}
+    />
+  );
+}
+
+/** Measured only when the user asks, with a console command (ADR 0021). */
+function AskedTps({ metrics }: { metrics: ServerMetrics }) {
   const measure = useMeasureTps(metrics.server_id);
   const tps = metrics.tps ?? null;
   const running = metrics.status === "running";

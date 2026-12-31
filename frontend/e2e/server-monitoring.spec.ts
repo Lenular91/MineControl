@@ -125,7 +125,7 @@ function tiles(page: Page) {
 
 test("shows what a running server uses, with the last hour", async ({ page }) => {
   await mockBackend(page, RUNNING);
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await expect(tiles(page)).toContainText("8 %"); // last CPU sample
   await expect(tiles(page)).toContainText("1,2 Go");
@@ -145,7 +145,7 @@ test("shows what a running server uses, with the last hour", async ({ page }) =>
 
 test("players counted from the console are marked as estimated", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, players: { source: "console", online: 0, names: [] } });
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await expect(tiles(page)).toContainText("0 / 20");
   await expect(tiles(page).getByText("estimé", { exact: true })).toBeVisible();
@@ -161,7 +161,7 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
     { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await expect(tiles(page).getByText("Serveur arrêté.").first()).toBeVisible();
   await expect(tiles(page)).not.toContainText("1,2 Go");
@@ -170,14 +170,14 @@ test("a stopped server shows no current figure, only its last run", async ({ pag
 
 test("a server never measured invites to start it", async ({ page }) => {
   await mockBackend(page, { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null, samples: [] });
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await expect(page.getByRole("heading", { name: "Aucune mesure" })).toBeVisible();
 });
 
 test("an error while loading the measures can be retried", async ({ page }) => {
   await mockBackend(page, "error");
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   const alert = page.getByRole("alert").filter({ hasText: "Impossible de charger les mesures" });
   await expect(alert).toBeVisible();
@@ -200,7 +200,7 @@ test("the tick rate is measured on demand, then shown", async ({ page }) => {
     route.fulfill({ json: { ...RUNNING, tps: measured ? VANILLA_TPS : null } }),
   );
   const calls = await mockTps(page, VANILLA_TPS);
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   const tile = tiles(page).getByText("TPS", { exact: true }).locator("xpath=ancestor::*[@data-slot='card'][1]");
   await expect(tile).toContainText("Non mesuré");
@@ -218,7 +218,7 @@ test("the tick rate is measured on demand, then shown", async ({ page }) => {
 test("a version without the command is explained", async ({ page }) => {
   await mockBackend(page, RUNNING);
   await mockTps(page, "tps_unsupported");
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await tiles(page).getByRole("button", { name: "Mesurer" }).click();
 
@@ -231,7 +231,7 @@ test("a stopped server cannot be measured", async ({ page }) => {
     { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
 
   await expect(tiles(page).getByText("Non mesuré")).toBeVisible();
   await expect(tiles(page).getByRole("button", { name: "Mesurer" })).toHaveCount(0);
@@ -243,7 +243,7 @@ test("the stopped console keeps the controls and configuration without empty liv
     { ...RUNNING, status: "stopped", live: false, uptime_seconds: null, players: null },
     { ...SERVER, status: "stopped", running: false, process: null },
   );
-  await page.goto(`/servers/${ID}?onglet=graphiques`);
+  await page.goto(`/servers/${ID}?onglet=diagnostic`);
   await expect(page.getByText("Dernière exécution du serveur")).toBeVisible();
   await page.getByRole("tab", { name: "Console" }).click();
   const header = page.getByRole("article", { name: "Serveur Survie" });

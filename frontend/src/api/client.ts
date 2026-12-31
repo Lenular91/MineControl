@@ -143,6 +143,12 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_ip_address: "Saisissez une adresse IPv4, par exemple 203.0.113.7.",
   invalid_reason: "La raison tient sur une ligne et fait au plus 200 caractères.",
   invalid_player_action: "Cette action ne prend pas ce paramètre.",
+  update_running: "Une mise à jour des mini-jeux est en cours sur ce serveur : attendez qu’elle finisse.",
+  update_unfinished:
+    "La dernière mise à jour des mini-jeux n’est pas terminée : un fichier du serveur est encore utilisé. Fermez les programmes qui l’utilisent, puis redémarrez MineControl.",
+  update_damaged: "Un fichier n’a pas été écrit correctement : rien n’a changé. Vérifiez le disque, puis réessayez.",
+  no_previous_version: "Il n’y a pas de version précédente à remettre.",
+  other_revision: "Ce serveur a une autre version des mini-jeux que MineControl : mettez-les à jour pour pouvoir comparer.",
   backup_running: "Une sauvegarde ou une restauration de ce serveur est déjà en cours.",
   backup_not_found: "Cette sauvegarde n'existe plus.",
   backup_file_missing: "L'archive de cette sauvegarde est introuvable.",
