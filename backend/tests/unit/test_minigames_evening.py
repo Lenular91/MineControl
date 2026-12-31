@@ -267,23 +267,6 @@ def test_an_older_server_tells_its_numbers_by_its_arenas(tmp_path: Path) -> None
     )
 
 
-def test_a_recent_server_tells_them_in_one_file(tmp_path: Path) -> None:
-    for number, name in enumerate(("spleef", "rush_s2"), 1):
-        _arena(tmp_path, name, number)
-    pack = tmp_path / DATAPACK
-    rows = [["spleef", "spleef"], ["rush_s2", "rush"]]
-    (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": rows}))
-    assert installed_arenas(tmp_path) == Arenas((("spleef", "spleef"), ("rush_s2", "rush")), 100)
-
-
-@pytest.mark.parametrize("arenas", [None, [], "x", [["a"]], [[1, 2]], [["../x", "a"]]])
-def test_unreadable_numbers_are_not_guessed(tmp_path: Path, arenas: object) -> None:
-    pack = tmp_path / DATAPACK
-    pack.mkdir(parents=True)
-    (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": arenas}))
-    assert installed_arenas(tmp_path) is None
-
-
 def test_a_number_missing_or_twice_is_not_guessed(tmp_path: Path) -> None:
     _arena(tmp_path, "spleef", 1)
     _arena(tmp_path, "rush", 3)

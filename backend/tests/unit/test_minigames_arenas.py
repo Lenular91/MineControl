@@ -101,6 +101,30 @@ def test_a_list_with_a_missing_arena_gives_no_points(tmp_path: Path, lost: int, 
         assert _play(tmp_path, rooms, number, 1000) == [[], []]
 
 
+@pytest.mark.parametrize("count", [2, 59, 99, 100, 101, 400, 999])
+def test_a_shuffled_list_never_wins_over_the_arenas(tmp_path: Path, count: int) -> None:
+    """The console prints the numbers of the arenas' own settings, whatever the list says."""
+    rooms = _rooms(count)
+    _server(tmp_path, rooms, told="file")
+    swapped = [rooms[-1], *rooms[1:-1], rooms[0]]
+    _tell(tmp_path, swapped)
+    assert installed_arenas(tmp_path) == Arenas(tuple(rooms), 1000)
+    for number in (1, count):
+        game = f"jeu{number}"
+        assert _play(tmp_path, rooms, number, 1000) == [[game], [(game, WON)]]
+    # The arenas exist, each under the name of another game
+    _tell(tmp_path, [(arena, swapped[k][1]) for k, (arena, _) in enumerate(rooms)])
+    assert installed_arenas(tmp_path) == Arenas(tuple(rooms), 1000)
+
+
+@pytest.mark.parametrize("told", ["file", "arenas"])
+def test_two_arenas_with_the_same_number_give_no_points(tmp_path: Path, told: str) -> None:
+    rooms = _rooms(101)
+    _server(tmp_path, rooms, told=told)
+    _arena(tmp_path, "jeu101", 1)
+    assert installed_arenas(tmp_path) is None
+
+
 @pytest.mark.parametrize("change", ["short", "twice", "swapped name"])
 def test_a_wrong_file_is_replaced_by_what_the_arenas_say(tmp_path: Path, change: str) -> None:
     rooms = _rooms(101)

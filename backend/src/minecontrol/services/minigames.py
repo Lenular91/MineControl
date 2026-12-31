@@ -55,7 +55,6 @@ _ARENAS = "plugins/ArenaSpleef/arenas"
 _ARENA_ID = re.compile(r"[a-z0-9_]{1,32}")
 _ENDS = "data/minijeux/function/soiree"
 _ARENA_NUMBER = re.compile(r"scoreboard players set %player% mj_lieu (\d{1,6})\b", re.ASCII)
-_WIDE_NUMBERS = 50  # the first revision whose balconies are after 1,000 (ADR 0101)
 _ROOM = re.compile(
     r"_[sm]\d+$"
 )  # « rush_s2 », the second room of a game; « jump_m2 », its second map
@@ -324,58 +323,40 @@ def installed_revision(datapack: Path) -> int:
 def installed_arenas(directory: Path) -> Arenas | None:
     """The arenas of a server, by the numbers its console prints.
 
-    A server that was not updated keeps its own numbers: a game added since then moves
-    those of the bundle (ADR 0099). Its first files only say them in the settings of each
-    arena. None: they cannot be read, or one of them is missing. A list that is not whole
+    They are read from the settings of each arena, whose orders print them: a list written
+    beside them could tell something else. A server that was not updated keeps its own
+    numbers, since a game added since then moves those of the bundle (ADR 0099). None: they
+    cannot be read, one is missing, or two have the same number. A list that is not whole
     is worse than none: it would give the points of a game to another one.
     """
     pack = current_datapack(directory)
     try:
         ends = (pack / _ENDS).glob("fin_*.mcfunction")  # one for each arena, in every version
         whole = {path.stem.removeprefix("fin_") for path in ends}
-        return _told_at_once(pack, whole) or _told_one_by_one(directory / _ARENAS, whole)
+        return _numbered(directory / _ARENAS, whole)
     except (OSError, ValueError):
         return None
 
 
-def _told_at_once(pack: Path, whole: set[str]) -> Arenas | None:
-    try:
-        told = json.loads((pack / "minecontrol.json").read_text("utf-8"))
-        rooms = [(arena, game) for arena, game in told["arenas"]]
-        balcony = BALCONY if told["revision"] >= _WIDE_NUMBERS else OLD_BALCONY
-    except (OSError, ValueError, TypeError, KeyError):
-        return None
-    return _checked(rooms, balcony, whole)
-
-
-def _told_one_by_one(arenas: Path, whole: set[str]) -> Arenas | None:
+def _numbered(arenas: Path, whole: set[str]) -> Arenas | None:
     found: dict[int, str] = {}
     balconies = set()
-    for path in arenas.glob("*.yml"):
-        if path.stem not in whole:
-            continue  # a game that an update took away
-        numbers = {int(n) for n in _ARENA_NUMBER.findall(path.read_text("utf-8"))} - {0}
-        if len(numbers) != 2:  # who plays there, who watches
+    for arena in whole:  # a game that an update took away may have left its settings
+        numbers = {
+            int(n) for n in _ARENA_NUMBER.findall((arenas / f"{arena}.yml").read_text("utf-8"))
+        }
+        numbers.discard(0)
+        if len(numbers) != 2 or not _ARENA_ID.fullmatch(arena):  # who plays there, who watches
             return None
         number, watching = sorted(numbers)
         balconies.add(watching - number)
-        found[number] = path.stem
-    if len(balconies) != 1 or sorted(found) != [*range(1, len(found) + 1)]:
+        found[number] = arena
+    if len(balconies) != 1 or sorted(found) != [*range(1, len(whole) + 1)]:
         return None
-    rooms = [(found[n], _ROOM.sub("", found[n])) for n in sorted(found)]
-    return _checked(rooms, balconies.pop(), whole)
-
-
-def _checked(rooms: list[tuple[str, str]], balcony: int, whole: set[str]) -> Arenas | None:
-    """None: a name that is not one, or not exactly the arenas of the server."""
-    names = [name for room in rooms for name in room]
-    if not all(isinstance(name, str) and _ARENA_ID.fullmatch(name) for name in names):
+    balcony = balconies.pop()
+    if balcony not in (BALCONY, OLD_BALCONY) or len(found) >= balcony:
         return None
-    if balcony not in (BALCONY, OLD_BALCONY) or not 0 < len(rooms) < balcony:
-        return None
-    if len(rooms) != len(whole) or {arena for arena, _ in rooms} != whole:
-        return None
-    return Arenas(tuple(rooms), balcony)
+    return Arenas(tuple((found[n], _ROOM.sub("", found[n])) for n in sorted(found)), balcony)
 
 
 def update_minigames(directory: Path, jars: dict[str, str]) -> None:
