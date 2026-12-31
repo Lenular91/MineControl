@@ -7,6 +7,7 @@ The password is random, made again at each start, never shown, and left out of b
 RCON that the user opened themselves is never touched: it is used as it is.
 """
 
+import hashlib
 import re
 import secrets
 import zipfile
@@ -17,6 +18,7 @@ from pathlib import Path
 import psutil
 
 from minecontrol.db.models import ServerSoftware
+from minecontrol.services.server_files import SERVER_JAR
 from minecontrol.services.server_properties import PROPERTIES_FILE, read_properties
 
 OURS = "minecontrol-"  # how a password of MineControl's begins
@@ -30,6 +32,8 @@ CLOSED = {
     "broadcast-rcon-to-ops": "true",
 }  # as Minecraft writes them first
 _SETTINGS = re.compile(r"net/minecraft/server/(?:[\w]+/)*DedicatedServerProperties\.class")
+_VERSION = re.compile(r"\w[\w-]*(?:\.[\w-]+)*")
+_INNER_JAR = re.compile(rf"{_VERSION.pattern}/{_VERSION.pattern}\.jar")
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1"})
 
 
@@ -70,19 +74,55 @@ def is_listening(process: psutil.Process, found: RconEndpoint) -> bool:
     return bool(addresses) and (not found.ours or addresses <= _LOOPBACK)
 
 
+def _announced(archive: zipfile.ZipFile, directory: Path) -> tuple[Path, str] | None:
+    """The one server that this launcher runs, and its SHA-256."""
+    names = set(archive.namelist())
+    if "META-INF/versions.list" in names:  # since 1.18
+        lines = archive.read("META-INF/versions.list").decode().splitlines()
+        if len(lines) != 1 or len(fields := lines[0].split("\t")) != 3:
+            return None
+        digest, _version, name = fields
+        found = _INNER_JAR.fullmatch(name)
+        return (directory / "versions" / name, digest.lower()) if found else None
+    if "patch.properties" in names and not (directory / "paperclip.properties").exists():
+        text = archive.read("patch.properties").decode()
+        values = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+        version, digest = values.get("version", ""), values.get("patchedHash", "")
+        if _VERSION.fullmatch(version):
+            return directory / "cache" / f"patched_{version}.jar", digest.lower()
+    return None
+
+
+def _running_jar(directory: Path) -> Path | None:
+    """The server that Paper will really run. An older version leaves its own beside it, so a
+    name is not enough: the fingerprint that ``server.jar`` announces must match."""
+    try:
+        with zipfile.ZipFile(directory / SERVER_JAR) as archive:
+            announced = _announced(archive, directory)
+        if announced is None:
+            return None
+        jar, digest = announced
+        with jar.open("rb") as file:
+            return jar if hashlib.file_digest(file, "sha256").hexdigest() == digest else None
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return None
+
+
 def stays_local(directory: Path) -> bool:
-    """This Paper knows ``rcon.ip``. Read in the server itself, which Paper only writes at
-    its first start: before that, nobody can tell."""
-    for folder in ("versions", "cache"):
-        for jar in (directory / folder).glob("**/*.jar"):
-            try:
-                with zipfile.ZipFile(jar) as archive:
-                    for name in archive.namelist():
-                        if _SETTINGS.fullmatch(name) and b"rcon.ip" in archive.read(name):
-                            return True
-            except (OSError, zipfile.BadZipFile):
-                continue
-    return False
+    """The Paper that will run knows ``rcon.ip``. Read in the server itself, which Paper only
+    writes at the first start of a version: before that, nobody can tell, so the answer is no."""
+    jar = _running_jar(directory)
+    if jar is None:
+        return False
+    try:
+        with zipfile.ZipFile(jar) as archive:
+            return any(
+                b"rcon.ip" in archive.read(name)
+                for name in archive.namelist()
+                if _SETTINGS.fullmatch(name)
+            )
+    except (OSError, zipfile.BadZipFile):
+        return False
 
 
 def rcon_changes(

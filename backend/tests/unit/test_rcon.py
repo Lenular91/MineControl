@@ -1,5 +1,6 @@
 """Questions to a server that leave no line in its console (ADR 0104)."""
 
+import hashlib
 import os
 import zipfile
 from collections.abc import Iterator
@@ -72,12 +73,27 @@ def test_a_wrong_password_and_a_closed_port(server: FakeRcon) -> None:
 # ------------------------------------------------------------------ opening it
 
 
-def _paper(folder: Path, *, knows: bool = True) -> Path:
-    jar = folder / "versions/26.1.2/paper-26.1.2.jar"
-    jar.parent.mkdir(parents=True)
-    with zipfile.ZipFile(jar, "w") as archive:
+def _inner(path: Path, *, knows: bool, mark: str = "") -> str:
+    """The server that Paper writes at its first start. Returns its fingerprint."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
         name = "net/minecraft/server/dedicated/DedicatedServerProperties.class"
         archive.writestr(name, b"\xca\xfe rcon.ip" if knows else b"\xca\xfe rcon.port")
+        archive.writestr("mark", mark)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _launcher(folder: Path, version: str, digest: str) -> None:
+    """``server.jar``, which tells the one server it runs."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(folder / "server.jar", "w") as archive:
+        line = f"{digest}\t{version}\t{version}/paper-{version}.jar\n"
+        archive.writestr("META-INF/versions.list", line)
+
+
+def _paper(folder: Path, *, knows: bool = True, version: str = "26.1.2") -> Path:
+    digest = _inner(folder / f"versions/{version}/paper-{version}.jar", knows=knows)
+    _launcher(folder, version, digest)
     return folder
 
 
@@ -105,6 +121,84 @@ def test_it_is_only_opened_where_it_stays_on_this_machine(tmp_path: Path) -> Non
     _apply(known)
     second = endpoint(known)
     assert second is not None and second.password != first.password  # another at each start
+
+
+def test_only_the_version_that_runs_counts(tmp_path: Path) -> None:
+    """A change of version leaves the older servers in ``versions`` and ``cache``."""
+    folder = _paper(tmp_path, version="1.20.4")
+    _inner(folder / "cache/patched_1.16.5.jar", knows=True)
+    assert stays_local(folder)
+    # Back to a version that does not know it: the newer one, still there, says nothing
+    _paper(folder, knows=False, version="1.12.2")
+    assert not stays_local(folder)
+    assert rcon_changes(folder, PAPER, 41234, wanted=True) == ({}, set())
+    # Changed, and not started yet: its server is not written, so nobody can tell
+    _launcher(folder, "26.1.2", "0" * 64)
+    assert not stays_local(folder)
+    # And back to the first one, whose server is still there
+    digest = hashlib.sha256((folder / "versions/1.20.4/paper-1.20.4.jar").read_bytes())
+    _launcher(folder, "1.20.4", digest.hexdigest())
+    assert stays_local(folder)
+
+
+def test_a_change_of_version_closes_the_one_left_open(tmp_path: Path) -> None:
+    folder = _paper(tmp_path)
+    _apply(folder)
+    assert endpoint(folder) is not None
+    _paper(folder, knows=False, version="1.12.2")
+    _apply(folder)
+    assert endpoint(folder) is None
+    assert "rcon.ip" not in read_properties(folder / "server.properties")
+
+
+def test_another_build_of_the_same_version_is_not_the_one_that_runs(tmp_path: Path) -> None:
+    folder = _paper(tmp_path)
+    _inner(folder / "versions/26.1.2/paper-26.1.2.jar", knows=True, mark="older build")
+    assert not stays_local(folder)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        "not a list",
+        "{digest}\t1\t../outside.jar",
+        "{digest}\t1\t/outside.jar",
+        "{digest}\t1\tC:/outside.jar",
+        "{digest}\t1\ta.jar\n{digest}\t2\tb.jar",
+    ],
+)
+def test_a_launcher_that_is_not_understood_opens_nothing(tmp_path: Path, line: str) -> None:
+    folder = tmp_path / "server"
+    digest = _inner(tmp_path / "server/outside.jar", knows=True)
+    for name in ("a.jar", "b.jar"):
+        _inner(folder / "versions" / name, knows=True)
+    with zipfile.ZipFile(folder / "server.jar", "w") as archive:
+        archive.writestr("META-INF/versions.list", line.format(digest=digest))
+    assert not stays_local(folder)
+    (folder / "server.jar").write_bytes(b"not a jar")
+    assert not stays_local(folder)
+
+
+def test_an_older_paper_names_its_server_another_way(tmp_path: Path) -> None:
+    """Up to 1.17.1: ``patch.properties``, and ``cache/patched_<version>.jar``."""
+    digest = _inner(tmp_path / "cache/patched_1.16.5.jar", knows=True)
+    _inner(tmp_path / "cache/patched_1.12.2.jar", knows=False)
+
+    def launcher(version: str, fingerprint: str) -> None:
+        with zipfile.ZipFile(tmp_path / "server.jar", "w") as archive:
+            text = f"#x\npatch=paperMC.patch\npatchedHash={fingerprint}\nversion={version}\n"
+            archive.writestr("patch.properties", text)
+
+    launcher("1.16.5", digest.upper())
+    assert stays_local(tmp_path)
+    launcher("1.12.2", digest.upper())  # not the server it announces
+    assert not stays_local(tmp_path)
+    launcher("../cache/patched_1.16.5", digest.upper())
+    assert not stays_local(tmp_path)
+    launcher("1.16.5", digest.upper())
+    (tmp_path / "paperclip.properties").write_text("version=1.12.2")  # may run another one
+    assert not stays_local(tmp_path)
 
 
 def test_it_is_closed_again(tmp_path: Path) -> None:
