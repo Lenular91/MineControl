@@ -29,7 +29,14 @@ if [ -e "$ROOT/refused" ] && [ "$*" = "$(cat "$ROOT/refused")" ]; then
 fi
 case $* in
     "is-active --quiet minecontrol") [ -e "$ROOT/active" ] ;;
-    "stop minecontrol") rm -f "$ROOT/active" ;;
+    "show -p ActiveState -p MainPID minecontrol")
+        if [ -e "$ROOT/state" ]; then cat "$ROOT/state"
+        elif [ -e "$ROOT/active" ]; then printf 'MainPID=42\\nActiveState=active\\n'
+        else printf 'MainPID=0\\nActiveState=inactive\\n'; fi ;;
+    "stop minecontrol")
+        [ ! -e "$ROOT/opt/minecontrol/refuses-to-stop" ] || exit 1
+        [ ! -e "$ROOT/opt/minecontrol/never-stops" ] || exit 0
+        rm -f "$ROOT/active" "$ROOT/state" ;;
     "restart minecontrol")
         rm -f "$ROOT/active"
         [ -d "$ROOT/opt/minecontrol" ] && [ ! -e "$ROOT/opt/minecontrol/no-start" ] || exit 1
@@ -261,6 +268,59 @@ exec /usr/bin/cp "$@"
     assert older.version() == "1"
     # The older program must not write in the newer one's database
     assert not (older.root / "active").exists()
+
+
+@pytest.mark.parametrize("mark", ["refuses-to-stop", "never-stops"])
+def test_the_database_of_a_running_service_is_never_touched(older: Machine, mark: str) -> None:
+    """The newer version does not answer, and does not stop either: it may still be writing."""
+    code, said = older.install("2", "migrates", "broken", mark)
+    assert code == 1
+    assert "ne s'arrête pas" in said
+    assert "de nouveau en marche" not in said
+    assert older.database.read_text() == "newer\n"
+    assert (older.database.parent / "minecontrol.db-wal").read_text() == "last round"
+    assert not list(older.database.parent.glob("refused-*"))
+    # Nothing else moved: everything needed to go back is still there
+    assert (older.version(), older.unit.read_text()) == ("2", "unit 2")
+    saved = older.opt / "minecontrol.saved"
+    assert (saved / "minecontrol.db").read_text() == "played with 1"
+    assert (older.opt / "minecontrol.old" / "version").read_text() == "1"
+
+    # Once it is stopped, the installer goes on from there
+    (older.opt / "minecontrol" / mark).unlink()
+    code, said = older.install("3", "broken")
+    assert (code, "de nouveau en marche" in said) == (1, True), said
+    _is_back(older)
+
+
+@pytest.mark.parametrize("mark", ["refuses-to-stop", "never-stops"])
+def test_an_update_does_not_begin_before_the_service_is_stopped(
+    machine: Machine, mark: str
+) -> None:
+    machine.installed("1", mark)
+    assert machine.install("2", "migrates")[0] == 1
+    assert (machine.version(), machine.left()) == ("1", ["minecontrol"])
+    assert (machine.unit.read_text(), machine.database.read_text()) == ("unit 1", "played with 1")
+    assert (machine.root / "active").exists()
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "MainPID=42\nActiveState=deactivating\n",
+        "MainPID=0\nActiveState=activating\n",
+        "MainPID=42\nActiveState=failed\n",
+        "",  # systemd does not answer
+    ],
+)
+def test_a_service_between_two_states_is_not_stopped(machine: Machine, state: str) -> None:
+    machine.installed("1")
+    (machine.root / "active").unlink()
+    (machine.root / "state").write_bytes(state.encode())
+    code, said = machine.install("2")
+    assert code == 0, said
+    calls = (machine.root / "calls").read_text().splitlines()
+    assert calls.index("stop minecontrol") < calls.index("daemon-reload")
 
 
 def test_a_first_install_that_systemd_cannot_start_stays(machine: Machine) -> None:

@@ -20,9 +20,17 @@ HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 say() { printf '[MineControl] %s\n' "$*" || true; }
 fail() { say "Échec : $*" >&2; exit 1; }
 
+# Nothing of MineControl runs any more. "Not active" is not enough: a service that is
+# stopping, or about to start again, still writes in its database. No answer is not a yes.
+is_stopped() {
+    found=$(systemctl show -p ActiveState -p MainPID minecontrol 2>/dev/null) || return 1
+    case $found in *ActiveState=inactive* | *ActiveState=failed*) ;; *) return 1 ;; esac
+    case $found in *MainPID=0*) ;; *) return 1 ;; esac
+}
+
 # Stopping MineControl stops its Minecraft servers: ask first.
 stop_service() {
-    systemctl is-active --quiet minecontrol 2>/dev/null || return 0
+    ! is_stopped || return 0
     say "MineControl est en marche. Ses serveurs Minecraft vont être arrêtés proprement."
     printf 'Continuer ? [o/N] '
     read -r answer || answer=
@@ -33,6 +41,7 @@ stop_service() {
     say "Arrêt en cours (jusqu'à quelques minutes si un monde est gros)..."
     STOPPED=yes
     systemctl stop minecontrol
+    is_stopped || fail "MineControl ne s'arrête pas. Rien n'a été changé."
 }
 
 # Whatever stops this script (systemd refuses, a full disk, Ctrl+C, a lost connection...),
@@ -106,14 +115,21 @@ put_database_back() {
 }
 
 # Back to the program that worked, with its service and its database. Also from "leave", at
-# any point of the change: the newer program may not be in place yet.
+# any point of the change: the newer program may not be in place yet. Nothing moves while the
+# service runs: the next run of this script finds everything and goes on from there.
 go_back() {
     CHANGED=
     STOPPED=
     trap '' HUP INT TERM
     say "La nouvelle version n'a pas pu être mise en marche. Retour à celle d'avant..."
     journalctl -u minecontrol -n 30 --no-pager 2>/dev/null || true
-    systemctl stop minecontrol || true
+    tries=0
+    until systemctl stop minecontrol && is_stopped; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 3 ] ||
+            fail "MineControl ne s'arrête pas : ni le programme ni la base n'ont été touchés. La version d'avant est gardée dans /opt/minecontrol.old, sa base dans $SAVED. Arrêtez-le (sudo systemctl stop minecontrol), puis relancez ce script."
+        sleep 5
+    done
     if [ -d /opt/minecontrol.old ]; then
         rm -rf /opt/minecontrol.refused
         [ ! -d "$PROGRAM" ] || mv "$PROGRAM" /opt/minecontrol.refused

@@ -34,10 +34,13 @@
 - **Installateur Linux.** Le programme et la base sont gardés jusqu'à ce que le nouveau réponde. S'il ne répond pas en une minute et demie, l'ancien programme, sa
   base et son service reviennent. La base refusée est mise de côté, jamais effacée. Si le courant part entre deux déplacements, le service remet lui-même l'ancien
   programme au démarrage de la machine.
+  Le retour se fait aussi quand systemd refuse de démarrer la nouvelle version, quand une étape du remplacement échoue, et quand l'installation est interrompue (Ctrl+C, connexion SSH perdue). La base est d'abord copiée, puis mise en place : si le disque est plein, rien n'est perdu et l'ancien programme n'écrit pas dans la base du nouveau.
+  La base n'est jamais touchée tant que le service tourne. L'installateur demande à systemd l'état du service **et** s'il reste un processus : « en train de s'arrêter »,
+  ou pas de réponse, compte comme « en marche ». Avant la mise à jour, il s'arrête là sans rien changer. Pendant un retour en arrière, il essaie trois fois, puis laisse tout
+  en place et dit où sont l'ancien programme et sa base.
 
 ## Ce qu'une mise à jour ne touche jamais
 
-  Le retour se fait aussi quand systemd refuse de démarrer la nouvelle version, quand une étape du remplacement échoue, et quand l'installation est interrompue (Ctrl+C, connexion SSH perdue). La base est d'abord copiée, puis mise en place : si le disque est plein, rien n'est perdu et l'ancien programme n'écrit pas dans la base du nouveau.
 - Les mondes en dehors du datapack, les données des joueurs, la liste blanche, les opérateurs.
 - Les manches, donc les classements et les records, les profils, les titres et les succès. Le retour en arrière n'y touche pas non plus : ce qui a été joué depuis
   reste acquis.
