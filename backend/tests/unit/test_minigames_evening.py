@@ -124,7 +124,7 @@ def test_the_numbers_are_those_of_the_server_not_of_the_app() -> None:
 
 def test_the_numbers_are_read_again_at_each_start_and_only_when_needed() -> None:
     asked: list[str] = []
-    installed: list[tuple[tuple[str, str], ...] | None] = [(("rush", "rush"),), None]
+    installed = [(("rush", "rush"),), (("jump", "jump"),)]
 
     def look(server_id: str) -> tuple[tuple[str, str], ...] | None:
         asked.append(server_id)
@@ -138,11 +138,99 @@ def test_the_numbers_are_read_again_at_each_start_and_only_when_needed() -> None
     console.place(1, "Bob")
     assert asked == [SID]
     assert tracker.state(SID)["rush"].players == ["Ana", "Bob"]
-    tracker.begin(SID)  # updated, then started again; unreadable files: the numbers of the app
+    tracker.begin(SID)  # updated, then started again
     assert tracker.state(SID)["rush"].players == []
     console.place(1, "Ana")
     assert asked == [SID, SID]
-    assert tracker.state(SID)["tnt_run"].players == ["Ana"]
+    assert tracker.state(SID)["jump"].players == ["Ana"]
+
+
+class Unreadable:
+    """A server whose arenas cannot be read, until ``rooms`` is given."""
+
+    def __init__(self) -> None:
+        self.rooms: tuple[tuple[str, str], ...] | None = None
+        self.asked = 0
+        self.now = 0.0
+        self.rounds: list[tuple[str, list[RoundResult]]] = []
+        self.tracker = MinigamesTracker(GAMES, ROOMS, lambda: self.now, self._look)
+        self.tracker.on_round = lambda _sid, game, results: self.rounds.append((game, results))
+        self.console = Console(tracker=self.tracker)
+
+    def _look(self, _server_id: str) -> tuple[tuple[str, str], ...] | None:
+        self.asked += 1
+        return self.rooms
+
+    def readable(self) -> None:
+        self.rooms = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
+        self.now += 60
+
+    def play(self) -> None:
+        self.console.place(3, "Ana", "Bob")
+        self.console.phase("rush_s2", 1)
+        self.console.phase("rush_s2", 2)
+
+    def finish(self) -> None:
+        self.console.rank("Bob", 2)
+        self.console.rank("Ana", 1)
+        self.console.phase("rush_s2", 3)
+        self.console.place(0, "Ana", "Bob")
+        self.console.phase("rush_s2", 0)
+
+
+def test_unreadable_numbers_give_no_points(caplog: pytest.LogCaptureFixture) -> None:
+    """Room 3 is not that of the app: its points went to another game."""
+    server = Unreadable()
+    assert not server.tracker.uncounted(SID)  # nobody has played: nothing is known yet
+    server.play()
+    assert server.tracker.uncounted(SID)
+    assert all(not s.players and not s.watching for s in server.tracker.state(SID).values())
+    server.finish()
+    server.tracker.end(SID)
+    assert server.rounds == []
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    assert not server.tracker.uncounted(SID)
+
+
+def test_unreadable_numbers_are_tried_again_but_not_at_each_line() -> None:
+    server = Unreadable()
+    server.play()
+    server.finish()
+    assert server.asked == 1
+    server.readable()
+    server.play()
+    assert server.asked == 2
+    assert not server.tracker.uncounted(SID)
+    assert server.tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+@pytest.mark.parametrize("ranks_missed", [0, 1])
+def test_a_round_begun_before_the_numbers_were_read_is_not_counted(ranks_missed: int) -> None:
+    """Some of its ranks may be missing: the others would win points for nothing."""
+    server = Unreadable()
+    server.console.place(3, "Cyd")
+    server.play()
+    if ranks_missed:
+        server.console.rank("Cyd", 3)
+    server.readable()
+    server.finish()
+    assert server.rounds == []
+    server.play()  # the next one is whole
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+def test_who_waits_when_the_numbers_are_read_plays_a_round_that_counts() -> None:
+    server = Unreadable()
+    server.console.place(3, "Ana", "Bob")
+    server.readable()
+    server.console.phase("rush_s2", 1)
+    assert server.tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    server.console.phase("rush_s2", 2)
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
 
 
 def _arena(directory: Path, name: str, number: int, *, known: bool = True) -> None:
@@ -195,6 +283,14 @@ def test_a_number_missing_or_twice_is_not_guessed(tmp_path: Path) -> None:
     _arena(tmp_path, "rush", 3)
     assert installed_rooms(tmp_path) is None
     _arena(tmp_path, "rush", 1)
+    assert installed_rooms(tmp_path) is None
+
+
+def test_one_arena_that_cannot_be_opened_is_not_guessed(tmp_path: Path) -> None:
+    for number, name in enumerate(("spleef", "rush", "jump"), 1):
+        _arena(tmp_path, name, number)
+    (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").unlink()
+    (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").mkdir()  # the system refuses to read it
     assert installed_rooms(tmp_path) is None
 
 
@@ -638,6 +734,15 @@ def test_the_general_ranking_survives_a_new_evening(evening: Evening) -> None:
         ("Bob", 3),
     ]
     assert body["all_time_round_count"] == 2
+
+
+def test_the_view_tells_when_the_rounds_give_no_points(evening: Evening) -> None:
+    server_id = evening.server()
+    assert evening.get(server_id)["points_paused"] is False
+    evening.service.tracker.installed = lambda _server_id: None
+    evening.round(server_id, "Ana", "Bob")
+    body = evening.get(server_id)
+    assert (body["points_paused"], body["standings"]) == (True, [])
 
 
 # --------------------------------------------------------------------------- records of the races

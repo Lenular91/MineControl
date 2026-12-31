@@ -101,6 +101,7 @@ class EveningView:
     records: list[tuple[Race, RaceRecord | None]] | None  # None: older files, which tell nothing
     started_at: datetime | None
     update_available: bool
+    points_paused: bool  # the arenas of the server cannot be read: no round counts
     founder: str | None  # with a title before their name (ADR 0072), like the admins
     admins: list[str]
     titles_ready: bool  # the installed files know them
@@ -242,6 +243,7 @@ class MinigamesEvening:
             else None,
             started_at=started_at,
             update_available=installed_revision(pack) < minigames_bundle().revision,
+            points_paused=self.tracker.uncounted(server_id),
             founder=founder,
             admins=admins,
             titles_ready=(pack / _TITLES).is_file(),

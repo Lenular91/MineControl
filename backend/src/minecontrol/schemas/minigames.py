@@ -98,6 +98,7 @@ class EveningResponse(BaseModel):
     )
     started_at: datetime | None = Field(description="null: since the first round")
     update_available: bool
+    points_paused: bool
     founder: str | None = Field(description="The player shown as « Fondateur » in game")
     admins: list[str] = Field(description="The players shown as « Admin »")
     titles_ready: bool = Field(description="False: update the server's files to see them")
@@ -140,6 +141,7 @@ class EveningResponse(BaseModel):
             ],
             started_at=view.started_at,
             update_available=view.update_available,
+            points_paused=view.points_paused,
             founder=view.founder,
             admins=view.admins,
             titles_ready=view.titles_ready,

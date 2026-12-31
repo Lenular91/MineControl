@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Flag, Megaphone, Play, RotateCcw, Trophy, Undo2, Users } from "lucide-react";
+import { ArrowDownToLine, Flag, Megaphone, Play, RotateCcw, TriangleAlert, Trophy, Undo2, Users } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -49,6 +49,7 @@ export function EveningTab({ server }: { server: ServerItem }) {
         <ErrorState title="Actualisation impossible" error={evening.error} onRetry={() => void evening.refetch()} />
       )}
       {view.update_available && <UpdateCard server={server} />}
+      {view.points_paused && <PointsPausedNotice />}
       <GamesCard server={server} view={view} />
       <div className="grid items-start gap-4 @min-[44rem]/evening:grid-cols-2">
         <RankingCard server={server} view={view} />
@@ -57,6 +58,21 @@ export function EveningTab({ server }: { server: ServerItem }) {
       {view.records !== null && <RecordsCard view={view} records={view.records} />}
       <TitlesCard server={server} view={view} />
     </div>
+  );
+}
+
+function PointsPausedNotice() {
+  return (
+    <section role="status" aria-label="Points suspendus" className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">Les parties ne donnent pas de points pour l’instant</p>
+        <p className="text-muted-foreground">
+          MineControl n’arrive pas à lire les arènes de ce serveur, et ne veut pas donner les points au mauvais jeu. Il
+          réessaie tout seul. Si le message reste, redémarrez le serveur ou mettez les mini-jeux à jour.
+        </p>
+      </div>
+    </section>
   );
 }
 

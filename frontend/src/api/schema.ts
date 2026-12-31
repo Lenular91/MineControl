@@ -3534,6 +3534,8 @@ export interface components {
             started_at: string | null;
             /** Update Available */
             update_available: boolean;
+            /** Points Paused */
+            points_paused: boolean;
             /**
              * Founder
              * @description The player shown as « Fondateur » in game

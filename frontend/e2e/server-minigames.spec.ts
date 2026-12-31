@@ -32,6 +32,7 @@ const EVENING = {
   records: [] as unknown[] | null,
   started_at: null as string | null,
   update_available: false,
+  points_paused: false,
   founder: null as string | null,
   admins: [] as string[],
   titles_ready: true,
@@ -192,6 +193,11 @@ test("an older server is updated once stopped", async ({ page }) => {
   await page.getByRole("alertdialog").getByRole("button", { name: "Mettre à jour" }).click();
   await expect(card).toBeHidden();
   expect(mock.sent).toEqual(["update"]);
+});
+
+test("the evening tells when the rounds give no points", async ({ page }) => {
+  await open(page, { points_paused: true });
+  await expect(page.getByRole("status", { name: "Points suspendus" })).toContainText("ne donnent pas de points");
 });
 
 test("a running older server must be stopped first", async ({ page }) => {

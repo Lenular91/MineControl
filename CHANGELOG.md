@@ -426,7 +426,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 ### Fixed
 
 - Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads
-  the numbers of the arenas from the files of the server, whatever their version. See
+  the numbers of the arenas from the files of the server, whatever their version. If they cannot be read, the rounds give no
+  points until they can, and the « Soirée » tab says so. See
   [ADR 0099](docs/adr/0099-cartes-endormies.md).
 - Minigames: a player could be sent back to the hub in the middle of a game. One notch of the wheel too far while holding the right
   button started the way out, which went on once the weapon was back in hand. Putting the item away now cancels it, in every game.

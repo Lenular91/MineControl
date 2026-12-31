@@ -32,6 +32,9 @@
 MineControl retrouvait le jeu d'une partie avec les numéros de sa propre version. Sur un serveur pas encore mis à jour, ces numéros peuvent désigner un autre
 jeu. Le serveur garde maintenant la liste de ses arènes dans `minecontrol.json`. Pour les serveurs plus anciens, MineControl la relit dans les arènes installées.
 
+Si cette liste est illisible, MineControl ne devine pas : les parties ne donnent pas de points, l'onglet Soirée le dit, et une nouvelle lecture est tentée toutes
+les dix secondes. Une partie commencée avant la lecture n'est pas comptée, car il lui manquerait des résultats.
+
 ## Mesures
 
 Même serveur d'essai sous Windows, de 1 à 2 Go de mémoire, avant (révision 47) et après (révision 48). La mémoire vivante est celle qui reste après un
