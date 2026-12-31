@@ -19,7 +19,13 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
-from minecontrol.db.models import EventLevel, RemoteAccess
+from minecontrol.db.models import (
+    EventLevel,
+    PregenState,
+    RemoteAccess,
+    VitalsLevel,
+    WorldPregen,
+)
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.autostart import AutoStart
 from minecontrol.services.backup_schedule import BackupScheduler
@@ -44,9 +50,10 @@ from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
 from minecontrol.services.java_selection import JavaSelector
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.metrics import MetricsSampler, Target
-from minecontrol.services.minigames import minigames_bundle
+from minecontrol.services.minigames import installed_arenas, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import MinigamesTracker
+from minecontrol.services.minigames_update import MinigamesUpdates
 from minecontrol.services.mod_share import ModSharer
 from minecontrol.services.neoforge import NeoForgeCatalog
 from minecontrol.services.orphans import OrphanManager
@@ -68,6 +75,8 @@ from minecontrol.services.stat_history import StatHistory
 from minecontrol.services.stat_names import StatNames
 from minecontrol.services.system_info import SystemInfoService
 from minecontrol.services.tps import TpsReadings
+from minecontrol.services.vitals import Around, VitalsSampler
+from minecontrol.services.vitals_details import VitalsDetails
 
 
 @asynccontextmanager
@@ -128,6 +137,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.backups = BackupManager(database, layout)
     app.state.server_installer.backups = app.state.backups  # modpack updates
     await run_in_threadpool(app.state.backups.cleanup)  # recover interrupted restores first
+    # An update of the minigames that a cut stopped half-way is ended now (ADR 0103).
+    app.state.minigames_updates = MinigamesUpdates(database, layout, app.state.backups)
+    await run_in_threadpool(app.state.minigames_updates.recover_all)
     await run_in_threadpool(ServerManagement.cleanup, layout.servers_dir)  # cut deletions
     app.state.exporter = ServerExporter(database, layout, app.state.backups)
     await run_in_threadpool(app.state.exporter.cleanup)  # exported files of last time
@@ -196,7 +208,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.fk_items = Catalog()
     # An evening on a minigames server: next game, players, scores (ADR 0054).
     minigames = minigames_bundle()
-    minigames_tracker = MinigamesTracker([game.id for game in minigames.games], minigames.rooms)
+    minigames_tracker = MinigamesTracker(
+        [game.id for game in minigames.games],
+        minigames.rooms,
+        # a server that was not updated has its own numbers
+        installed=lambda server_id: installed_arenas(layout.server_dir(server_id)),
+    )
     app.state.minigames_evening = MinigamesEvening(
         database,
         layout,
@@ -221,6 +238,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         lambda version_id: MojangCatalog(app.state.remote).version(version_id).version,
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         console=app.state.console,
+        # what its diagnosis takes is prepared at each start (ADR 0104)
+        diagnosed=lambda sid: app.state.vitals.config(sid).level is not VitalsLevel.OFF,
     )
     # Ports opened on the box for friends while servers run (ADR 0032).
     app.state.friends = FriendsAccess(
@@ -233,6 +252,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.processes.start_listeners.append(app.state.friends.on_start)
     app.state.processes.ready_listeners.append(app.state.minigames_evening.on_ready)
+    app.state.processes.launch_listeners.append(app.state.minigames_updates.recover)
     app.state.processes.launch_listeners.append(app.state.fallen_kingdom.before_start)
     # Datapack changes waiting for a reload (ADR 0034).
     app.state.datapack_changes = DatapackChanges()
@@ -257,6 +277,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
+    # How the running servers feel, and their slowdowns (ADR 0104).
+    app.state.vitals = VitalsSampler(
+        database,
+        layout,
+        lambda: processes_to_ask(app),
+        is_ready=lambda server_id: is_ready(app, server_id),
+        around=lambda server_id: around(app, server_id),
+    )
+    app.state.vitals_details = VitalsDetails(app.state.vitals, layout)
+    app.state.vitals.start()
     app.state.backup_scheduler = BackupScheduler(
         database,
         app.state.backups,
@@ -333,6 +363,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.sharer.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
+        await run_in_threadpool(app.state.vitals.shutdown)
         player_probe.close()
         await run_in_threadpool(app.state.friends.shutdown)  # closes the box's ports
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
@@ -362,6 +393,36 @@ def running_processes(app: FastAPI) -> list[Target]:
         Target(server_id, info.pid, info.started_at)
         for server_id, info in [*processes.items(), *orphans.items()]
     ]
+
+
+def processes_to_ask(app: FastAPI) -> list[Target]:
+    """Those that still answer: once told to stop, a server only logs errors when asked."""
+    processes, orphans = app.state.processes, app.state.orphans
+    return [
+        target
+        for target in running_processes(app)
+        if (info := processes.info(target.server_id) or orphans.info(target.server_id)) is not None
+        and info.stop_requested_at is None
+    ]
+
+
+def is_ready(app: FastAPI, server_id: str) -> bool:
+    """It takes commands. An orphan did long ago."""
+    process = app.state.processes.info(server_id)
+    return process is None or process.ready_at is not None
+
+
+def around(app: FastAPI, server_id: str) -> Around:
+    """What was going on when a server slowed down."""
+    players = app.state.metrics.players(server_id)
+    during = [f"game:{name}" for name in app.state.minigames_evening.playing(server_id)]
+    if app.state.backups.busy(server_id):
+        during.append("backup")
+    with app.state.database.session() as session:
+        pregen = session.get(WorldPregen, server_id)
+        if pregen is not None and pregen.state is PregenState.RUNNING:
+            during.append("pregen")
+    return Around(None if players is None else len(players.names), tuple(during))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

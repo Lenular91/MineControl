@@ -249,5 +249,5 @@ test("the sections are reached with the keyboard: Tab to the tabs, arrows betwee
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/onglet=joueurs/);
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Graphiques" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Diagnostic" })).toBeFocused();
 });

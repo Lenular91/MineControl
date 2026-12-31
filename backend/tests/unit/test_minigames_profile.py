@@ -140,7 +140,8 @@ def test_a_reward_never_changes_a_game() -> None:
         if re.match(r"profil/(trainee|effet)_", name):
             for line in _function(name).splitlines():
                 run = line.rsplit(" run ", 1)[-1]
-                assert run.startswith(("particle ", "playsound ")), (name, line)
+                own = f"function minijeux:{name}_"  # a moment of the same effect, read here too
+                assert run.startswith(("particle ", "playsound ", own)), (name, line)
 
 
 def test_what_the_founder_wears_is_refused_to_everybody_else() -> None:

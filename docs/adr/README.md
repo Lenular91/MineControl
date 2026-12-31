@@ -104,3 +104,10 @@ un nouvel ADR qui remplace l'ancien.
 | [0096](0096-six-pistes-de-bateau.md) | Six pistes de bateau jouables en même temps, classement général sur la grande place | Implémentée sur la branche `feat/pistes-de-bateau-et-classement-hub` |
 | [0097](0097-six-cartes-elytres.md) | Six cartes d'élytres, réparations des arènes par structures | Implémentée sur la branche `feat/quatre-cartes-elytres` |
 | [0098](0098-l-imposteur-sur-un-navire.md) | L'imposteur sur un navire volant : seize tâches, alertes, miroirs et exil | Implémentée sur la branche `feat/imposteur-navire` |
+| [0099](0099-cartes-endormies.md) | Les cartes des mini-jeux dorment quand personne n'y joue, et s'éveillent en moins d'une seconde | Implémentée sur la branche `feat/cartes-endormies` |
+| [0100](0100-travail-des-arenes.md) | Le travail du serveur ne dépend plus du nombre d'arènes, code commun écrit une seule fois | Implémentée sur la branche `feat/cartes-endormies` |
+| [0101](0101-des-arenes-par-centaines.md) | Jusqu'à 999 arènes, place de chacune figée, code partagé entre les cartes d'un jeu | Implémentée sur la branche `feat/cartes-endormies` |
+| [0102](0102-des-classements-qui-suivent-les-manches.md) | Les classements suivent les manches au lieu de les relire toutes, sans rien écrire de plus | Implémentée sur la branche `feat/cartes-endormies` |
+| [0103](0103-mises-a-jour-sures.md) | Mises à jour tout ou rien, même après une coupure, avec journal et retour à la version précédente | Implémentée sur la branche `feat/cartes-endormies` |
+| [0104](0104-diagnostic-d-un-serveur.md) | Un diagnostic permanent par RCON local : rythme, mémoire, mondes, arènes, ralentissements et anomalies | Implémentée sur la branche `feat/cartes-endormies` |
+| [0105](0105-des-robots-pour-les-mini-jeux.md) | Des robots jouent aux 25 mini-jeux sur un serveur d'essai : fins, abandons, triches, pannes, mémoire et performances | Implémentée sur la branche `feat/cartes-endormies` |

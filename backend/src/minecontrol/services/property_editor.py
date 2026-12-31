@@ -31,6 +31,7 @@ from minecontrol.services.server_properties import (
     update_properties,
 )
 from minecontrol.services.servers import ServerService
+from minecontrol.services.vitals_setup import CLOSED, RCON_KEYS, is_ours
 from minecontrol.services.worlds import prepare_world_switch
 
 KEY_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
@@ -226,7 +227,15 @@ def validate_changes(changes: Mapping[str, str], remove: Sequence[str]) -> None:
             raise RuleViolationError("invalid_property_key", f"{key} is both changed and removed.")
 
 
+def _as_the_user_left_it(entries: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
+    """MineControl's own RCON (ADR 0104) is not the user's: theirs is closed."""
+    if not is_ours(dict(entries)):
+        return list(entries)
+    return [(key, CLOSED.get(key, value)) for key, value in entries if key != "rcon.ip"]
+
+
 def read_view(entries: Sequence[tuple[str, str]], *, exists: bool) -> PropertiesView:
+    entries = _as_the_user_left_it(entries)
     return PropertiesView(
         exists=exists,
         generated=any(not is_managed(key) for key, _ in entries),
@@ -273,6 +282,7 @@ class PropertyEditor:
             raise RuleViolationError("server_not_installed", "Install the server first.")
         if not changes and not remove:
             return self.read(server_id)
+        count = len(changes) + len(remove)
         with self._no_backup(server_id):
             status = self.lifecycle.status(server_id).status
             if status is ServerStatus.STARTING:
@@ -292,13 +302,17 @@ class PropertyEditor:
                         prepare_world_switch(
                             self.servers.session, server, directory, name, allow_new=True
                         )
+                if RCON_KEYS & {*changes, *remove}:  # theirs from now on, no longer ours
+                    current_values = read_properties(directory / PROPERTIES_FILE)
+                    if is_ours(current_values):
+                        changes = {**CLOSED, **changes}
+                        remove = [*remove, "rcon.ip"]
                 update_properties(directory, changes, remove=remove)
             except PermissionError as exc:
                 raise ConflictError(
                     "server_files_in_use",
                     "server.properties is in use by another program: close it and retry.",
                 ) from exc
-        count = len(changes) + len(remove)
         keys = f"{count} clé{'s' if count > 1 else ''}"
         self.servers.events.record(
             EventLevel.INFO,

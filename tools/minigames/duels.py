@@ -1238,7 +1238,7 @@ class Duel:
                 "gamemode spectator @s",
                 f"execute in {DIM} run tp @s {vx} {vy} {vz} {yaw} {pitch}",
                 f"function {self.NS}:spectre/debut",
-                call("equipes_restent"),
+                f"scoreboard players set {n('juge')} 1",
             )
         F(
             "rebours",  # each tick while they wait
@@ -1287,6 +1287,8 @@ class Duel:
             f"execute as {self.up} at @s unless entity @s[x={x1},y=-64,z={z1},dx={x2 - x1},dy=400,dz={z2 - z1}] run {call('vide')}",
             f"execute as @a[tag=mj_{i},tag=mj_pv_mort,scores={{mj_pv_re=1..}}] at @s run {call('rebours')}",
             call("jeu"),
+            # once everybody played this tick: the order of the players never decides who wins
+            *([f"execute if score {n('juge')} matches 1.. run {call('juge')}"] if self.teams else []),
         )
         F(
             "apres",  # the game is over: nobody may be hurt, or lost
@@ -1581,7 +1583,7 @@ class Points(Duel):
         super().__init__(g, kit, wait=wait)
         F, n, call = self.F, self.n, self.call
         self.goal = goal
-        self.zero += [f"pts_{t.n}" for t in self.teams]
+        self.zero += ["juge", *(f"pts_{t.n}" for t in self.teams)]
         for t in self.teams:
             F(
                 f"point_{t.n}",  # as who scores
@@ -1601,9 +1603,17 @@ class Points(Duel):
                 ),
                 self.sound(self.here, "entity.player.levelup", 0.8, 1.2),
                 "particle firework ~ ~1 ~ 0.4 0.8 0.4 0.12 50",
-                f"execute if score {n(f'pts_{t.n}')} matches {goal}.. run return run {call(f'gagne_{t.n}')}",
+                f"execute if score {n(f'pts_{t.n}')} matches {goal}.. run return run scoreboard players set {n('juge')} 1",
                 call("marque"),
             )
+        F(
+            "juge",  # the last point, and maybe the others at the same time
+            f"scoreboard players set {n('juge')} 0",
+            f"execute if score {n('pts_1')} > {n('pts_2')} run return run {call('gagne_1')}",
+            f"execute if score {n('pts_2')} > {n('pts_1')} run return run {call('gagne_2')}",
+            self.tell(self.here, self.text("Égalité : le prochain point gagne !", YELLOW)),
+            call("marque"),
+        )
         F(
             "tard",  # there is always room in the smallest team
             *self.each(lambda t: f"scoreboard players set #o{t.n} mj_n 1"),
@@ -1685,7 +1695,7 @@ class Beds(Duel):
         super().__init__(g, kit, wait=wait, final=True)
         F, n, call, i = self.F, self.n, self.call, self.i
         self.shell = shell
-        self.zero += ["sec", "total"]
+        self.zero += ["sec", "total", "juge"]
         self.zero += [f"{k}_{t.n}" for t in self.teams for k in ("lit", "mort")]
         self.challenge(short)
         for t, b in zip(self.teams, g["bases"]):
@@ -1810,12 +1820,18 @@ class Beds(Duel):
                 )
             ],
             f"execute {self.alone} run return 0",
+            *self.each(lambda t: f"scoreboard players set #w{t.n} mj_n 0"),
             *[
                 f"execute if score {n(f'en_{t.n}')} matches 1 if score {n(f'nb_{t.n}')} matches 0 run {call(f'vide_{t.n}')}"
                 for t in self.teams
             ],
             f"scoreboard players set {n('reste')} 0",
             *self.each(lambda t: f"scoreboard players operation {n('reste')} += {n(f'en_{t.n}')}"),
+            f"scoreboard players operation #a mj_n = {n('reste')}",
+            "scoreboard players add #a mj_n 1",
+            # the last ones out together: nobody is the first
+            f"execute if score {n('reste')} matches 0 run scoreboard players set #a mj_n 2",
+            *self.each(lambda t: f"execute if score #w{t.n} mj_n matches 1 run {call(f'sort_{t.n}')}"),
             f"execute if score {n('p')} matches 2 if score {n('reste')} matches 0 run return run {call('egalite')}",
             *self.each(
                 lambda t: (
@@ -1830,11 +1846,7 @@ class Beds(Duel):
                 f"execute if score {n(f'lit_{t.n}')} matches 1 run {call(f'perdu_{t.n}')}",
                 f"scoreboard players set {n(f'en_{t.n}')} 0",
                 f"scoreboard players set {n(f'mort_{t.n}')} 1",
-                "scoreboard players set #a mj_n 1",
-                *self.each(lambda o: f"scoreboard players operation #a mj_n += {n(f'en_{o.n}')}"),
-                f"scoreboard players operation {self.of(t)} mj_place = #a mj_n",
-                # the first ones out have no place
-                f"execute if score #a mj_n < {n('total')} run tag {self.of(t)} add mj_pv_classe",
+                f"scoreboard players set #w{t.n} mj_n 1",
                 self.tell(
                     self.here,
                     self.text("L'équipe "),
@@ -1843,6 +1855,14 @@ class Beds(Duel):
                 ),
                 self.sound(self.here, "entity.lightning_bolt.thunder", 0.4, 1.4),
             )
+        for t in self.teams:
+            F(
+                f"sort_{t.n}",  # the same place for all those out together
+                f"scoreboard players operation {self.of(t)} mj_place = #a mj_n",
+                # the first ones out have no place
+                f"execute if score #a mj_n < {n('total')} run tag {self.of(t)} add mj_pv_classe",
+            )
+        F("juge", f"scoreboard players set {n('juge')} 0", call("equipes_restent"))
         F(
             "presence",  # each second
             *self.each(lambda t: f"scoreboard players add {n(f'seuls_{t.n}')} 1"),

@@ -1,9 +1,10 @@
-import { ArrowDownToLine, Flag, Megaphone, Play, RotateCcw, Trophy, Undo2, Users } from "lucide-react";
+import { ArrowDownToLine, Flag, Megaphone, Play, RotateCcw, TriangleAlert, Trophy, Undo2, Users } from "lucide-react";
 import { useState } from "react";
 
 import {
   useAnnounceRanking,
   useEvening,
+  useMinigamesUpdates,
   useNewEvening,
   useRecallPlayers,
   useSendToGame,
@@ -11,6 +12,7 @@ import {
   type Evening,
   type EveningGame,
   type ServerItem,
+  type UpdateStep,
 } from "@/api/queries";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -49,6 +51,7 @@ export function EveningTab({ server }: { server: ServerItem }) {
         <ErrorState title="Actualisation impossible" error={evening.error} onRetry={() => void evening.refetch()} />
       )}
       {view.update_available && <UpdateCard server={server} />}
+      {view.points_paused && <PointsPausedNotice />}
       <GamesCard server={server} view={view} />
       <div className="grid items-start gap-4 @min-[44rem]/evening:grid-cols-2">
         <RankingCard server={server} view={view} />
@@ -60,16 +63,41 @@ export function EveningTab({ server }: { server: ServerItem }) {
   );
 }
 
+function PointsPausedNotice() {
+  return (
+    <section role="status" aria-label="Points suspendus" className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">Les parties ne donnent pas de points pour l’instant</p>
+        <p className="text-muted-foreground">
+          MineControl n’arrive pas à lire les arènes de ce serveur, et ne veut pas donner les points au mauvais jeu. Il
+          réessaie tout seul. Si le message reste, redémarrez le serveur ou mettez les mini-jeux à jour.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const UPDATE_STEPS: Record<UpdateStep, string> = {
+  backup: "Sauvegarde du serveur…",
+  prepare: "Préparation des nouveaux fichiers…",
+  check: "Vérification des fichiers…",
+  replace: "Remplacement des fichiers…",
+};
+
 function UpdateCard({ server }: { server: ServerItem }) {
   const update = useUpdateMinigames(server.id);
+  const updates = useMinigamesUpdates(server.id, { following: update.isPending });
   const [asked, setAsked] = useState(false);
+  const [backup, setBackup] = useState(false);
+  const step = update.isPending ? updates.data?.step : null;
   const stopped = server.status === "stopped";
   return (
     <section aria-label="Mise à jour des mini-jeux" className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
       <div className="min-w-0 flex-1 basis-60 space-y-1 text-sm">
         <p className="font-semibold">Mise à jour des mini-jeux disponible</p>
         <p className="text-muted-foreground">
-          {stopped ? "Elle prend quelques secondes. Le monde et les scores sont gardés." : "Arrêtez d’abord le serveur pour l’installer."}
+          {stopped ? "Le monde, les scores, les profils et les records sont gardés." : "Arrêtez d’abord le serveur pour l’installer."}
         </p>
       </div>
       <Button type="button" disabled={!stopped || update.isPending} onClick={() => { update.reset(); setAsked(true); }}>
@@ -79,15 +107,29 @@ function UpdateCard({ server }: { server: ServerItem }) {
       {asked && (
         <ConfirmDialog
           title="Mettre à jour les mini-jeux ?"
-          confirmLabel="Mettre à jour"
+          confirmLabel={update.isPending ? "Mise à jour…" : "Mettre à jour"}
           pending={update.isPending}
+          fields={
+            update.isPending ? (
+              <p role="status" className="text-sm font-medium">{step ? UPDATE_STEPS[step] : "Mise à jour…"}</p>
+            ) : (
+              <label className="flex cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={backup} onChange={(event) => { setBackup(event.target.checked); }} />
+                <span>
+                  Faire une sauvegarde du serveur avant
+                  <span className="block text-xs text-muted-foreground">Plus long si le monde est grand. Elle apparaît dans l’onglet Sauvegardes.</span>
+                </span>
+              </label>
+            )
+          }
           failure={update.isError ? { title: "Mini-jeux non mis à jour", error: update.error } : null}
           onCancel={() => { setAsked(false); }}
-          onConfirm={() => { update.mutate(undefined, { onSuccess: () => { setAsked(false); } }); }}
+          onConfirm={() => { update.mutate({ backup }, { onSuccess: () => { setAsked(false); } }); }}
         >
           Les réglages des plugins de mini-jeux reviennent à ceux de MineControl. Si vous les avez modifiés à la main,
           les anciens fichiers restent dans le dossier « minigames-previous » du serveur, jusqu’à la mise à jour suivante.
-          Un nouveau plugin peut être téléchargé : il faut une connexion Internet.
+          Vous pourrez revenir à la version précédente depuis l’onglet Diagnostic. Un nouveau plugin peut être
+          téléchargé : il faut une connexion Internet.
         </ConfirmDialog>
       )}
     </section>

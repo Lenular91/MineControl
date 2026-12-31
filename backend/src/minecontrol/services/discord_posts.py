@@ -38,7 +38,7 @@ from minecontrol.services.discord import (
 from minecontrol.services.discord_texts import results_message, state_message
 from minecontrol.services.errors import ConflictError, NotFoundError, ServiceError
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
-from minecontrol.services.minigames_evening import PlayedRound, played_round
+from minecontrol.services.minigames_scores import PlayedRound, after_round, played_round
 from minecontrol.services.servers import ServerService
 
 logger = logging.getLogger(__name__)
@@ -119,17 +119,10 @@ class DiscordPosts:
             row = self._row(session, server_id)
             if row is None:
                 return DiscordView()
-            waiting = session.scalar(
-                select(func.count())
-                .select_from(MinigameRound)
-                .where(
-                    MinigameRound.server_id == server_id,
-                    MinigameRound.id > row.results_last_round,
-                )
-            )
+            waiting = _waiting(session, server_id, row.results_last_round)
             memory = self._memory.get(server_id, _Memory())
             return DiscordView(
-                True, row.name, row.post_state, row.post_results, waiting or 0, memory.problem
+                True, row.name, row.post_state, row.post_results, waiting, memory.problem
             )
 
     def connect(self, server_id: str, link: str) -> None:
@@ -304,7 +297,7 @@ class DiscordPosts:
             return False
         published = False
         message_id, first_round = facts.results_message_id, facts.results_first_round
-        rounds_read = self._rounds(server_id, facts.seen_start) if facts.new_rounds else []
+        rounds_read = self._rounds(server_id, facts) if facts.new_rounds else []
         for rounds in _evenings(rounds_read, facts.evening_start):
             if rounds[-1].id <= facts.results_last_round:
                 continue
@@ -407,17 +400,25 @@ class DiscordPosts:
                 row.results_last_round,
                 row.evening_started_at,
                 server.evening_started_at,
-                _last_round(session, server_id) > row.results_last_round,
+                _waiting(session, server_id, row.results_last_round) > 0,
             )
 
-    def _rounds(self, server_id: str, start: datetime | None) -> list[PlayedRound]:
-        """Oldest first."""
+    def _rounds(self, server_id: str, facts: _Facts) -> list[PlayedRound]:
+        """Oldest first, from the evening of the first one that is not published. Read from
+        the newest back to the pause before it: the older evenings are over and told."""
         query = select(MinigameRound).where(MinigameRound.server_id == server_id)
-        if start is not None:
-            query = query.where(MinigameRound.ended_at >= start)
+        if facts.seen_start is not None:
+            query = query.where(MinigameRound.ended_at >= facts.seen_start)
+        query = query.order_by(MinigameRound.ended_at.desc(), MinigameRound.id.desc())
+        rounds: list[PlayedRound] = []
         with self.database.session() as session:
-            rows = session.scalars(query.order_by(MinigameRound.ended_at, MinigameRound.id))
-            return [played_round(row) for row in rows]
+            waiting = _waiting(session, server_id, facts.results_last_round)
+            for row in session.scalars(query.execution_options(yield_per=50)):
+                if not waiting and rounds and rounds[-1].ended_at - row.ended_at > PAUSE:
+                    break
+                rounds.append(played_round(row))
+                waiting -= row.id > facts.results_last_round
+        return rounds[::-1]
 
     def _keep(self, server_id: str, facts: _Facts, **values: Any) -> None:
         with self.database.session() as session:
@@ -445,6 +446,12 @@ class DiscordPosts:
 def _last_round(session: Session, server_id: str) -> int:
     query = select(func.max(MinigameRound.id)).where(MinigameRound.server_id == server_id)
     return session.scalar(query) or 0
+
+
+def _waiting(session: Session, server_id: str, published: int) -> int:
+    """How many rounds came after that one."""
+    query = select(func.count()).select_from(MinigameRound)
+    return session.scalar(query.where(*after_round(server_id, published))) or 0
 
 
 def _before(rounds: list[PlayedRound], start: datetime | None) -> bool:

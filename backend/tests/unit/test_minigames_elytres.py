@@ -8,7 +8,7 @@ import zipfile
 from itertools import pairwise, product
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, drawing
+from test_minigames_create import _data_pack, _players_pack, balconies, drawing
 
 from minecontrol.services.minigames import minigames_bundle
 
@@ -255,29 +255,9 @@ def test_a_wind_carries_as_high_as_the_next_ring_and_no_higher(arena: str) -> No
 @pytest.mark.parametrize("arena", MAPS)
 def test_who_watches_can_leave_the_waiting_room(arena: str) -> None:
     """Out of the box of their arena, spectators come back to the room: it must be inside."""
-    pack = _data_pack()
-    number = re.search(
-        r"mj_lieu=(\d+)\}\]", pack["function/seconde.mcfunction"].split(f"tag=mj_{arena},")[1]
-    )
-    assert number
-    lines = pack["function/spectre/tick.mcfunction"].splitlines()
-    (box,) = [
-        list(map(int, found.groups()))
-        for line in lines
-        if (
-            found := re.search(
-                rf"mj_lieu matches {number[1]} unless entity"
-                r" @s\[x=(\S+?),y=(\S+?),z=(\S+?),dx=(\S+?),dy=(\S+?),dz=(\S+?)\]",
-                line,
-            )
-        )
-    ]
-    back = re.search(
-        rf"mj_lieu matches {number[1]} run tp @s (\S+) (\S+) (\S+)",
-        pack["function/spectre/rappel.mcfunction"],
-    )
-    assert back
-    room = list(map(float, back.groups()))
+    (known,) = [one for one in balconies() if one["i"] == arena]
+    box = [known[k] for k in "xyzlhl"]
+    room = list(map(float, known["b"].split()[:3]))
     assert all(low < at < low + size for low, at, size in zip(box[:3], room, box[3:], strict=True))
     for ring in _rings(arena):
         assert box[1] < ring[1] - 9 and ring[1] + 9 < box[1] + box[4]
@@ -328,6 +308,33 @@ def test_who_lands_or_falls_in_the_water_comes_back(arena: str) -> None:
 
 
 @pytest.mark.parametrize("arena", MAPS)
+def test_a_slow_connection_is_given_time_after_coming_back(arena: str) -> None:
+    """A teleport leaves the player "on the ground" for the server until their game has answered it.
+
+    Taken for a landing, it brought them back at each tick: with 60 ms of delay, the wings could
+    never open again.
+    """
+    shut = _function(arena, "ferme").splitlines()
+    landed = next(k for k, line in enumerate(shut) if line.endswith(f"minijeux:{arena}/retour"))
+    ground = [k for k, line in enumerate(shut) if "is_on_ground:true" in line]
+    waits = next(k for k in ground if shut[k].endswith("run return 0"))
+    assert "if score @s mj_el_pret matches 1.." in shut[waits]
+    assert "if score @s mj_el_sol matches ..19" in shut[waits]
+    assert waits < next(k for k in ground if shut[k].endswith("/retour"))
+    # the water is looked at before: it is where one is, whatever the connection
+    assert "water" in shut[landed] and landed < waits
+    # counted again from each return, and as soon as one is in the air
+    assert "scoreboard players set @s mj_el_sol 0" in _function(arena, "retour").splitlines()
+    assert any(
+        line.startswith("execute unless predicate")
+        and "is_on_ground:true" in line
+        and line.endswith("run scoreboard players set @s mj_el_sol 0")
+        for line in shut
+    )
+    assert "scoreboard players reset @s mj_el_sol" in _function(arena, "sort")
+
+
+@pytest.mark.parametrize("arena", MAPS)
 def test_the_wings_go_with_the_race(arena: str) -> None:
     worn = _function(arena, "ailes")
     assert worn.count("item replace entity @s armor.chest with elytra[") == 8
@@ -353,14 +360,9 @@ def test_the_wings_are_ours() -> None:
 
 
 def test_the_large_maps_do_not_stay_loaded() -> None:
-    """Each covers 900 chunks: once drawn (test_minigames_maps.py), only their start is kept."""
-    done = _data_pack()["function/fini.mcfunction"]
+    """Each covers 900 chunks: only their start is loaded by itself, and when somebody comes."""
+    awake = _data_pack()["function/veille/remise.mcfunction"]
     for x in (-5000, -6000, -12600, -13600, -14600, -15600):
-        kept = [
-            tuple(map(int, found))
-            for found in re.findall(r"forceload add (-?\d+) (-?\d+) (-?\d+) (-?\d+)", done)
-            if abs(int(found[0]) - x) < 300
-        ]
-        assert len(kept) == 1
-        x1, z1, x2, z2 = kept[0]
-        assert (x2 - x1) * (z2 - z1) < 10_000
+        strips = re.findall(r'\{"x":(-?\d+),"z":(-?\d+),"u":(-?\d+),"v":(-?\d+)\}', awake)
+        near = [tuple(map(int, s)) for s in strips if abs(int(s[0]) - x) < 300]
+        assert 0 < sum((z2 - z1) // 16 + 1 for _, z1, _, z2 in near) < 50

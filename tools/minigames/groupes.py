@@ -12,6 +12,7 @@ is about; ``mj_gr_lit`` who reads the panel.
 What a player types is kept in a storage and only compared, never put in a command.
 """
 
+import numeros
 from duels import GREY, PINK_LINK, ROSE
 
 PANEL, ACCEPT, REFUSE, LEAVE, DISBAND, REJOIN = range(1, 7)
@@ -257,7 +258,7 @@ def write(kit, arenas):
         tell(US, me, grey(" rejoint le groupe.")),
         sound(US, "block.note_block.chime", 1.2),
         # the leader waits for a game already: come along
-        "scoreboard players set @a[tag=mj_gr_moi,tag=mj_gr_chef,scores={mj_lieu=1..100}] mj_gr_suit 10",
+        f"scoreboard players set @a[tag=mj_gr_moi,tag=mj_gr_chef,scores={{mj_lieu={numeros.PLAYING}}}] mj_gr_suit 10",
     )
     F(
         "refuse",
@@ -427,7 +428,7 @@ def write(kit, arenas):
     F(
         "bouge",  # as a leader who is somewhere else than before
         "scoreboard players operation @s mj_gr_l = @s mj_lieu",
-        "execute if score @s mj_lieu matches 1..100 run scoreboard players set @s mj_gr_suit 10",
+        f"execute if score @s mj_lieu matches {numeros.PLAYING} run scoreboard players set @s mj_gr_suit 10",
     )
     F(
         "attend",  # the time for an evening to send everybody by itself
@@ -436,7 +437,7 @@ def write(kit, arenas):
     )
     F(
         "emmene",
-        "execute unless score @s mj_lieu matches 1..100 run return 0",
+        f"execute unless score @s mj_lieu matches {numeros.PLAYING} run return 0",
         "execute if entity @s[gamemode=spectator] run return 0",  # who watches takes nobody along
         "execute if entity @s[tag=mj_pv_regarde] run return 0",
         *mine,
@@ -484,7 +485,10 @@ def write(kit, arenas):
         *mine,
         refused(f"unless entity {BOSS}", grey("Le chef du groupe n'est pas en ligne.")),
         f"scoreboard players operation #lieu mj_n = {BOSS} mj_lieu",
-        refused("unless score #lieu mj_n matches 1..100", grey("Le chef du groupe n'est dans aucun jeu.")),
+        refused(
+            f"unless score #lieu mj_n matches {numeros.PLAYING}",
+            grey("Le chef du groupe n'est dans aucun jeu."),
+        ),
         "execute if score @s mj_lieu = #lieu mj_n run return 0",
         f"execute if entity @s[{free}] run return run {call('entre')}",
         "scoreboard players set @s mj_gr_rej 40",

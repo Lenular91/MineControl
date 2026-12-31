@@ -132,8 +132,8 @@ du monde. Sur grand écran, ces outils se trouvent à droite de l’onglet actif
 - **Statistiques** : records, classement et fiche de chaque joueur.
 - **Mondes** indique le monde du prochain démarrage et permet de dupliquer
   un monde local ou d’importer une carte Java.
-- **Graphiques** montre la dernière heure de processeur, de mémoire et de
-  fréquentation. À l’arrêt, vous y retrouvez les dernières mesures disponibles.
+- **Diagnostic** dit si le jeu suit le rythme, garde les ralentissements et
+  signale les anomalies. Il est décrit [plus bas](#diagnostic-dun-serveur).
 - **Sauvegardes** : manuelles ou programmées, téléchargement et
   restauration vérifiée.
 - **Plugins** (Paper) ou **Mods** (Fabric, NeoForge, Forge), **Datapacks** :
@@ -147,6 +147,32 @@ du monde. Sur grand écran, ces outils se trouvent à droite de l’onglet actif
 La mémoire affichée correspond à tout le processus Java. Le plafond configuré
 avec `Xmx` concerne son tas. Le processus peut donc dépasser le chiffre
 configuré, même quand le tas respecte sa limite.
+
+## Diagnostic d'un serveur
+
+L'onglet **Diagnostic** commence par une phrase : le serveur suit le rythme, il est
+à la limite, ou il ralentit. La barre en dessous montre combien de temps prend un pas
+du jeu, en moyenne et dans les moins bons moments (P95, P99), face aux 50 ms prévues.
+
+- **Anomalies** : ce que MineControl a trouvé d'anormal, avec quoi faire.
+- **Mémoire de Java** : utilisée, réservée et maximale.
+- **Ralentissements** : les 30 derniers jours, avec les joueurs et les jeux du moment.
+- **Historique** : processeur, mémoire, joueurs, TPS et durée des pas.
+- **Mesures avancées**, à afficher si besoin : les morceaux de monde chargés et leurs
+  entités, les arènes des mini-jeux, le temps de réveil des cartes, et les nettoyages
+  de la mémoire.
+- **Versions installées**, et sur un serveur de mini-jeux, le journal de ses mises à jour.
+  **Vérifier les fichiers** les compare à ceux de MineControl. **Revenir à la version
+  précédente** la remet, serveur arrêté, sans toucher au monde ni aux scores.
+
+**Régler** permet de couper le diagnostic, de choisir la fréquence des mesures et ce qui
+compte comme un ralentissement. Une mesure que MineControl ne connaît pas est
+« non disponible », avec la raison : ce n'est jamais un zéro inventé.
+
+Les mesures en direct demandent un serveur Paper récent. Elles passent par RCON, que
+MineControl ouvre pour cette machine seulement, avec un mot de passe refait à chaque
+démarrage. Si vous avez réglé votre propre RCON, MineControl n'y touche pas. Un
+serveur déjà en marche est mesuré à partir de son prochain démarrage.
 
 ## Accès à distance
 
@@ -1186,6 +1212,11 @@ changé, le hub et les arènes sont redessinés au démarrage suivant. Les régl
 des plugins de mini-jeux reviennent à ceux de MineControl ; les anciens fichiers
 restent dans le dossier `minigames-previous` du serveur. Si la mise à jour demande un
 nouveau plugin, MineControl le télécharge : il faut alors une connexion Internet.
+
+Vous pouvez cocher une sauvegarde du serveur juste avant. Si l'ordinateur s'éteint au
+milieu, MineControl termine ou annule la mise à jour à son prochain lancement : le
+serveur ne démarre jamais sur un mélange de deux versions. L'onglet Diagnostic garde
+le journal, et permet de revenir à la version précédente.
 
 ## Icône et message d'accueil
 

@@ -43,9 +43,11 @@ from minecontrol.core.system import ISOLATED
 from minecontrol.db.database import Database
 from minecontrol.db.models import EventLevel, InstallState, Server, ServerSoftware, StopReason
 from minecontrol.db.types import utc_now
+from minecontrol.services import gc_log
 from minecontrol.services.catalog import VersionSummary
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.errors import ConflictError, RuleViolationError, ServiceError
+from minecontrol.services.file_swap import is_pending
 from minecontrol.services.forge_install import launch_file as forge_launch_file
 from minecontrol.services.forge_install import uses_args_file
 from minecontrol.services.java_runtimes import ManagedRuntime, RuntimeStore
@@ -59,6 +61,7 @@ from minecontrol.services.server_properties import (
     write_eula,
 )
 from minecontrol.services.servers import ServerService
+from minecontrol.services.vitals_setup import rcon_changes
 
 logger = logging.getLogger(__name__)
 
@@ -200,7 +203,9 @@ class ProcessManager:
         available_memory_mb: Callable[[], int] = lambda: psutil.virtual_memory().available // 2**20,
         port_check: Callable[[int], bool] = port_available,
         console: ConsoleHub | None = None,
+        diagnosed: Callable[[str], bool] = lambda _server_id: False,
     ) -> None:
+        self.diagnosed = diagnosed  # whether to prepare what its diagnosis takes (ADR 0104)
         self.database = database
         self.layout = layout
         self.runtimes = runtimes
@@ -394,6 +399,11 @@ class ProcessManager:
         if service.open_run(server.id) is not None:
             raise ConflictError("server_running", "This server is already running.")
         directory = self.layout.server_dir(server.id)
+        if is_pending(directory):
+            raise ConflictError(
+                "update_unfinished",
+                "The last update was cut and could not be ended yet: a file is in use.",
+            )
         file = launch_file(server)
         if (
             server.install_state is not InstallState.INSTALLED
@@ -433,6 +443,12 @@ class ProcessManager:
         if mitigation is not None:
             ensure_config(self.client, mitigation, directory)
             jvm_args = (*jvm_args, *mitigation.jvm_args)
+        diagnosed = self.diagnosed(server.id)
+        if diagnosed:
+            jvm_args = (*jvm_args, *gc_log.prepare(directory, runtime.major))
+        rcon, gone = rcon_changes(
+            directory, server.software, free_loopback_port(), wanted=diagnosed
+        )
         update_properties(
             directory,
             {
@@ -444,7 +460,9 @@ class ProcessManager:
                 "management-server-port": str(free_loopback_port()),
                 "management-server-secret": secret,
                 "management-server-tls-enabled": "false",
+                **rcon,
             },
+            remove=gone,
         )
         write_eula(directory)  # accepted: checked above
         return LaunchSpec(

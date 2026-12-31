@@ -31,6 +31,7 @@ from minecontrol.api.v1 import (
     stats,
     system,
     transfer,
+    vitals,
     worlds,
 )
 from minecontrol.schemas.errors import ErrorResponse
@@ -53,6 +54,7 @@ router.include_router(share.router)
 router.include_router(console.router)
 router.include_router(metrics.router)
 router.include_router(diagnostics.router)
+router.include_router(vitals.router)
 router.include_router(recommendations.router)
 router.include_router(players.router)
 router.include_router(properties.router)

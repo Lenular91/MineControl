@@ -32,6 +32,7 @@ const EVENING = {
   records: [] as unknown[] | null,
   started_at: null as string | null,
   update_available: false,
+  points_paused: false,
   founder: null as string | null,
   admins: [] as string[],
   titles_ready: true,
@@ -69,6 +70,9 @@ async function open(page: Page, change: Partial<typeof EVENING> = {}, running = 
     const request = route.request();
     const path = new URL(request.url()).pathname.split(`/servers/${ID}/`)[1] ?? "";
     if (path === "minigames") return route.fulfill({ json: mock.view });
+    if (path === "minigames/updates") {
+      return route.fulfill({ json: { installed_revision: 50, available_revision: 51, previous_revision: null, step: null, history: [] } });
+    }
     if (path.startsWith("minigames/")) {
       mock.sent.push(`${path.slice(10)} ${request.postData() ?? ""}`.trim());
       if (mock.refuse) return route.fulfill({ status: 409, json: { error: { code: mock.refuse, message: "x", details: [] } } });
@@ -189,9 +193,17 @@ test("an older server is updated once stopped", async ({ page }) => {
   await expect(page.getByText("Mettez les mini-jeux à jour pour voir les titres en jeu.")).toBeVisible();
   const card = page.getByRole("region", { name: "Mise à jour des mini-jeux" });
   await card.getByRole("button", { name: "Mettre à jour" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Mettre à jour" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused(); // never the box to tick
+  await dialog.getByLabel("Faire une sauvegarde du serveur avant").click();
+  await dialog.getByRole("button", { name: "Mettre à jour" }).click();
   await expect(card).toBeHidden();
-  expect(mock.sent).toEqual(["update"]);
+  expect(mock.sent).toEqual(['update {"backup":true}']);
+});
+
+test("the evening tells when the rounds give no points", async ({ page }) => {
+  await open(page, { points_paused: true });
+  await expect(page.getByRole("status", { name: "Points suspendus" })).toContainText("ne donnent pas de points");
 });
 
 test("a running older server must be stopped first", async ({ page }) => {

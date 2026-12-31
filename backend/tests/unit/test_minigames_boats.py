@@ -1,5 +1,6 @@
 """The boat race: three laps on ice, on six tracks (ADR 0080, ADR 0096)."""
 
+import json
 import re
 from collections import deque
 from functools import cache
@@ -229,9 +230,10 @@ def test_the_grid_is_closed_until_the_start(track: str) -> None:
         r"matches 60 run execute in \S+ run fill (.*) air", _function(f"{track}/course")
     )
     assert len(walls) == 2 and walls == opened
-    # these orders do nothing where the world is not loaded: the start always is
-    kept = re.findall(r"run forceload add (.+)$", _function("fini"), re.M)
-    boxes = [tuple(map(int, area.split())) for area in kept]
+    # these orders do nothing where the world is not loaded: the start is, before a race
+    (row,) = re.findall(rf" a\.{track} set value (.+)$", _function("veille/remise"), re.M)
+    strips = [tuple(map(int, strip.values())) for strip in json.loads(row)["r"]]
+    boxes = [(x1, z1, x2 + 15, z2 + 15) for x1, z1, x2, z2 in strips]
     sign = re.search(
         rf"summon text_display (\S+) \S+ (\S+) \{{Tags:\[[^\]]*mj_record_{track}[,\]]",
         "".join(_data_pack().values()),
@@ -241,7 +243,9 @@ def test_the_grid_is_closed_until_the_start(track: str) -> None:
     for wall in walls:
         x, _, z, x2, _, z2 = map(int, wall.split())
         spots += [(x, z), (x2, z2)]
-    assert any(all(b[0] <= x <= b[2] and b[1] <= z <= b[3] for x, z in spots) for b in boxes)
+    assert all(
+        any(b[0] <= x <= b[2] + 1 and b[1] <= z <= b[3] + 1 for b in boxes) for x, z in spots
+    )
 
 
 @every

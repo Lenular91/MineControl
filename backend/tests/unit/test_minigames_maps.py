@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _settings, structure
+from test_minigames_create import _data_pack, _packed, _settings, structure
 
 from minecontrol.services.minigames import minigames_bundle
 
@@ -84,13 +84,13 @@ def test_each_card_leads_to_its_map(game: str) -> None:
         number = _number(arena)
         for card in cards:
             assert _orders(card)["LEFT"] == number
-            assert _orders(card)["RIGHT"] == 100 + number
-        for order, what in ((number, "va"), (100 + number, "voir")):
+            assert _orders(card)["RIGHT"] == 1000 + number
+        for order, what in ((number, "va"), (1000 + number, "voir")):
             assert (
                 f"if score #q mj_n matches {order} run return run "
                 f"function minijeux:carte/{game}/{what}_{arena}" in orders
             )
-        assert f'menu:"mj_entrer_{arena}"' in _function(f"carte/{game}/va_{arena}")
+        assert f'veille/entre {{i:"{arena}"}}' in _function(f"carte/{game}/va_{arena}")
         assert f'menu:"mj_voir_{arena}"' in _function(f"carte/{game}/voir_{arena}")
         command = _settings(f"zMenu/inventories/mj_entrer_{arena}.yml")["open-requirement"]["deny"]
         assert command[0]["commands"] == [f"{_arena(arena)} join"]
@@ -108,11 +108,11 @@ def test_the_window_gets_all_it_shows(game: str) -> None:
 
 
 def test_the_gate_and_the_compass_open_the_choice() -> None:
-    tick, orders = _function("tick"), _function("carte/demande")
+    gate, orders = _function("accueil/clic_interaction"), _function("carte/demande")
     for game in MAPS:
         opens = f"function minijeux:carte/{game}/fenetre"
-        assert f"on target at @s run {opens}" in tick
-        order = 200 + _number(game)
+        assert f"on target at @s run {opens}" in gate
+        order = 2000 + _number(game)
         assert f"if score #q mj_n matches {order} run return run {opens}" in orders
 
 
@@ -123,7 +123,7 @@ def test_a_race_under_way_is_not_joined(game: str) -> None:
         busy = next(
             k for k, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 2 run" in line
         )
-        joins = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
+        joins = next(k for k, line in enumerate(lines) if "veille/entre " in line)
         assert "run return run" in lines[busy]
         assert busy < joins
 
@@ -319,12 +319,14 @@ def test_an_evening_draws_a_free_map(game: str) -> None:
     assert f"function minijeux:carte/{game}/tire" in sends
     for k, arena in enumerate(arenas, 1):
         assert re.search(
-            rf"if score #tire mj_n matches {k} as @a\[\S+\] at @s run function minijeux:menu "
-            rf'\{{menu:"mj_entrer_{arena}"\}}',
+            rf"if score #tire mj_n matches {k} as @a\[\S+\] at @s run "
+            rf'function minijeux:veille/entre \{{i:"{arena}"\}}',
             sends,
         )
     out = _function(f"soiree/aller_{game}")  # those who wait on another map come too
-    assert all(f"as @a[tag=mj_{arena}," in out for arena in arenas)
+    assert "execute as @a[tag=mj_libre,tag=!mj_hub] at @s run function minijeux:menu" in out
+    free = _function("soiree/libres")
+    assert all(f"tag @a[tag=mj_vivant_{arena}] remove mj_libre" in free for arena in arenas)
 
 
 def _draw(game: str, picked: int, score: dict[str, int]) -> int:
@@ -413,7 +415,7 @@ def test_a_map_whose_game_ends_is_not_open_yet(game: str) -> None:
             n for n, line in enumerate(lines) if f"if score #{arena}_p mj_n matches 3 " in line
         )
         assert "run return run function minijeux:rejouer/file " in lines[wait]
-        assert wait < next(n for n, line in enumerate(lines) if "mj_entrer_" in line)
+        assert wait < next(n for n, line in enumerate(lines) if "veille/entre " in line)
         assert lines.index(f'function minijeux:rejouer/ferme {{i:"{arena}"}}') < wait + 2
 
 
@@ -456,9 +458,7 @@ def test_the_drawings_are_not_kept_in_memory() -> None:
     """The game keeps every line of a function for as long as it runs: 770,000 of them, for maps
     drawn once, took more than a gigabyte."""
     sizes = {
-        path: text.count("\n")
-        for path, text in _data_pack().items()
-        if path.endswith(".mcfunction")
+        path: text.count("\n") for path, text in _packed().items() if path.endswith(".mcfunction")
     }
     assert sum(sizes.values()) < 100_000
     drawn = {path: size for path, size in sizes.items() if path.startswith("function/pose/")}
@@ -566,11 +566,14 @@ def test_a_piece_that_was_not_laid_is_noticed() -> None:
         assert held["palette"][block["state"]]["Name"] == f"minecraft:{found[4]}"
     # it is drawn again at the next start
     assert "scoreboard players set #rate mj_n 0" in pack["function/construire.mcfunction"]
-    again = "execute if score #rate mj_n matches 1 run schedule function minijeux:construire 40t"
+    again = (
+        "execute if score #rate mj_n matches 1 run execute"
+        " in minecraft:overworld run schedule function minijeux:construire 40t"
+    )
     assert again in pack["function/charge.mcfunction"]
     # and not at once: the server would never stop drawing
     done = pack["function/fini.mcfunction"].splitlines()
-    clear = "execute if score #rate mj_n matches 1 run schedule clear minijeux:construire"
+    clear = again.replace("schedule function", "schedule clear").removesuffix(" 40t")
     assert done.index("function minijeux:charge") < done.index(clear)
 
 

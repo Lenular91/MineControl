@@ -475,9 +475,11 @@ def rules(g, kit):
         "juge",
         f"execute store result score #tueurs mj_n if entity {killer}",
         f"execute store result score #bons mj_n if entity {good}",
-        "execute if score #tueurs mj_n matches 0 if score #bons mj_n matches 0 run return 0",  # nobody is left
         f"execute {visit} if score {n('t')} matches {END}.. run return run {call('fin')}",
         f"execute {visit} run return 0",
+        f"execute unless entity {playing} run return 0",  # they all left
+        # the last two died at the same time
+        f"execute if score #tueurs mj_n matches 0 if score #bons mj_n matches 0 run return run {call('personne')}",
         f"execute if score #bons mj_n matches 0 run return run {call('gagne_tueur')}",
         f"execute if score #tueurs mj_n matches 0 run return run {call('gagne_demasque')}",
         f"execute if score {n('t')} matches {END}.. run return run {call('gagne_temps')}",
@@ -508,6 +510,13 @@ def rules(g, kit):
         call("gagne_bons"),
     )
     F("gagne_temps", *title(here, "temps écoulé !", "les innocents ont survécu", GREEN), call("gagne_bons"))
+    F(
+        "personne",
+        "scoreboard players add @a[tag=mj_mu_classe] mj_place 1",
+        "execute as @a[tag=mj_mu_tueur] if score @s mj_place matches ..1 run scoreboard players set @s mj_place 2",
+        *title(here, "plus personne !", "le tueur et le dernier innocent sont morts ensemble", YELLOW),
+        call("fin"),
+    )
     F(
         "gagne_tueur",
         "scoreboard players add @a[tag=mj_mu_classe] mj_place 1",

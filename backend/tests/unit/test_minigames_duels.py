@@ -17,7 +17,14 @@ from operator import eq, ge, gt, le, lt
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings, drawing, structure
+from test_minigames_create import (
+    _data_pack,
+    _players_pack,
+    _settings,
+    balconies,
+    drawing,
+    structure,
+)
 
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
@@ -559,15 +566,14 @@ def test_a_room_has_the_number_the_app_knows() -> None:
         *(game for game in MAPS for _ in range(MAPS[game] - 1)),
     ]
     assert [arena for arena in arenas if arena in HALLS] == HALLS
-    places = set()
+    assert [known["i"] for known in balconies()] == arenas
     for number, arena in enumerate(arenas, 1):
         events = _settings(f"ArenaSpleef/arenas/{arena}.yml")["events"]
         assert f"scoreboard players set %player% mj_lieu {number};" in str(events["on-join"])
-        assert f"scoreboard players set %player% mj_lieu {100 + number};" in str(
+        assert f"scoreboard players set %player% mj_lieu {1000 + number};" in str(
             events["on-spectate"]
         )
-        places.add(re.findall(r"tp @s (\S+)", _function("spectre/rappel"))[number - 1])
-    assert len(places) == len(arenas)
+    assert len({known["b"].split()[0] for known in balconies()}) == len(arenas)
 
 
 def test_the_rooms_of_a_game_only_differ_by_their_place() -> None:
@@ -890,7 +896,7 @@ def test_a_block_placed_where_nothing_may_stand_goes_at_once(hall: str) -> None:
     assert "scoreboard players set @s mj_pose 1" in noted
     calls = [
         line
-        for line in _function("tick").splitlines()
+        for line in _function(f"arene/{hall}_tic").splitlines()
         if line.endswith(f"run function minijeux:{hall}/pose")
     ]
     assert len(calls) == 1
@@ -1322,14 +1328,12 @@ def test_a_left_click_plays_and_a_right_click_watches() -> None:
                 continue
             if game in MAPS:  # first the map
                 number = [game.id for game in minigames_bundle().games].index(game) + 1
-                assert clicks["LEFT"] == f"trigger mj_carte set {200 + number}"
-                assert clicks["RIGHT"] == f"trigger mj_carte set {300 + number}"
+                assert clicks["LEFT"] == f"trigger mj_carte set {2000 + number}"
+                assert clicks["RIGHT"] == f"trigger mj_carte set {3000 + number}"
                 continue
-            if game in ("hanako", "kamikakushi", "telephone", "imposteur"):  # first the places left
-                number = [game.id for game in minigames_bundle().games].index(game) + 1
-                assert clicks["LEFT"] == f"trigger mj_carte set {number}"
-            else:
-                assert clicks["LEFT"] == f"{arena} join"
+            # the arena wakes up first, some count the places left
+            number = [game.id for game in minigames_bundle().games].index(game) + 1
+            assert clicks["LEFT"] == f"trigger mj_carte set {number}"
             assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
 

@@ -511,6 +511,26 @@ def test_the_next_day_is_another_evening(board: Board) -> None:
     assert "🥇 **Bob** 3 points" in second["description"]
 
 
+def test_the_older_evenings_are_not_read_again(board: Board) -> None:
+    """Without « Nouvelle soirée », everything since the first day was read after each round."""
+    board.connect(state=False)
+    board.now += timedelta(days=1)
+    for _ in range(300):
+        board.round("Ana", "Bob")
+        board.now += timedelta(minutes=1)
+    board.service.publish(board.id)
+    board.now += timedelta(days=1)
+    board.round("Bob", "Ana")
+    board.now += timedelta(hours=5)
+    board.round("Bob", "Ana")
+    facts = board.service._facts(board.id)
+    assert facts is not None
+    read = board.service._rounds(board.id, facts)
+    assert [[r.name for r in done.results] for done in read] == [["Bob", "Ana"]] * 2
+    board.service.publish(board.id)
+    assert "2 manches" in str(board.ranking()[-1])
+
+
 def test_a_new_evening_publishes_the_one_before(board: Board) -> None:
     board.connect(state=False)
     board.open("Ana", "Bob")

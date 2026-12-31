@@ -161,6 +161,20 @@ def world(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         managed.exited.wait(5)
 
 
+def test_a_server_that_is_stopping_is_asked_nothing(world: World) -> None:
+    """It would answer every question with a page of errors, while it saves its worlds."""
+    app: Any = world.client.app
+    server_id = world.server()
+    world.manager.start(server_id)
+    until(lambda: world.manager.info(server_id) is not None)
+    assert [target.server_id for target in app.state.vitals.targets()] == [server_id]
+
+    world.manager._servers[server_id].stop_requested_at = utc_now()
+
+    assert app.state.vitals.targets() == []
+    assert len(running_processes(app)) == 1  # its memory and processor are still measured
+
+
 def test_running_servers_are_measured_and_deleted_ones_forgotten(world: World) -> None:
     app: Any = world.client.app
     server_id = world.server()

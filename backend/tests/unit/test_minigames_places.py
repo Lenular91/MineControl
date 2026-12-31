@@ -49,7 +49,8 @@ def test_every_way_in_counts_the_places(game: str) -> None:
     assert f"matches {_number(game)} run return run {enter}\n" in _function("carte/demande")
     assert enter in _function("groupe/entre")
     assert f"function minijeux:places/{game}/partage" in _function(f"soiree/entrer_{game}")
-    opened = {path for path, text in _data_pack().items() if f'"mj_entrer_{game}"' in text}
+    sent = f'veille/entre {{i:"{game}"}}'
+    opened = {path for path, text in _data_pack().items() if sent in text}
     assert opened == {f"function/places/{game}/va.mcfunction"}
 
 
@@ -63,7 +64,7 @@ def test_who_finds_it_full_watches(game: str, most: int) -> None:
         f" function minijeux:places/{game}/complet"
     )
     taken = lines.index(f"scoreboard players set @s mj_va {number}")
-    opened = next(k for k, line in enumerate(lines) if "mj_entrer_" in line)
+    opened = next(k for k, line in enumerate(lines) if "veille/entre " in line)
     assert count < full < taken < opened
     assert "tag @s remove mj_plein" in lines[full:]
     counted = _function(f"places/{game}/compte")
@@ -98,5 +99,5 @@ def test_players_read_how_many_can_play(game: str, most: int) -> None:
 def test_who_watches_is_not_counted_among_the_players(game: str) -> None:
     """The bar said « 11/8 joueurs » while three of them only watched."""
     line = rf"execute store result score #{game} mj_n if entity (\S+)"
-    [count] = re.findall(line, _function("seconde"))
+    [count] = re.findall(line, _function(f"arene/{game}_sec"))
     assert count == f"@a[tag=mj_{game},scores={{mj_lieu={_number(game)}}}]"

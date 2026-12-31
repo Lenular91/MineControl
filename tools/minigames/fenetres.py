@@ -417,6 +417,7 @@ def modes(title, icon, col, names):
 
 def cards(count):
     """Where the cards of the maps stand, three columns by two rows each: under a gate, or under the moon only."""
+    assert count <= 6, "too many maps for the window of a game"
     top = 2 if count < 4 else 1
     return [(top + 2 * (k // 3), 3 * (k % 3)) for k in range(count)]
 

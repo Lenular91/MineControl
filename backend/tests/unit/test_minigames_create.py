@@ -35,9 +35,8 @@ from test_worlds import LEVEL
 
 from minecontrol.api.deps import get_lifecycle
 from minecontrol.db.models import InstalledPlugin
-from minecontrol.services import minigames, minigames_evening
+from minecontrol.services import file_swap, minigames, minigames_evening, minigames_update
 from minecontrol.services.downloads import rename_with_retry
-from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
@@ -287,8 +286,36 @@ def _settings(end: str) -> Any:
         return yaml.safe_load(archive.read(name))
 
 
+SHARED = re.compile(
+    r'function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{i:"([a-z0-9_]+)"([^}]*)\}$', re.M
+)
+
+
 @cache
 def _data_pack() -> dict[str, str]:
+    """The data pack as the game plays it: what the arenas of a game share is written once, as
+    macros that take its name and its own numbers (ADR 0100). Here each arena has its own again."""
+    pack = {k: v for k, v in _packed().items() if not k.startswith("function/partage/")}
+    todo = [call for text in pack.values() for call in SHARED.findall(text)]
+    for game, path, arena, more in todo:  # grows meanwhile: a shared function calls others
+        given = {"i": arena, **dict(re.findall(r'([a-z]+):"([^"]*)"', more))}
+        name = f"function/{path.replace('-', arena)}.mcfunction"
+        if name not in pack:
+            pack[name] = "".join(
+                re.sub(r"\$\((\w+)\)", lambda m: given[m[1]], line[1:])  # noqa: B023
+                if line.startswith("$")
+                else line
+                for line in _packed()[f"function/partage/{game}/{path}.mcfunction"].splitlines(True)
+            )
+            todo += SHARED.findall(pack[name])
+    return {
+        name: SHARED.sub(lambda call: f"function minijeux:{call[2].replace('-', call[3])}", text)
+        for name, text in pack.items()
+    }
+
+
+@cache
+def _packed() -> dict[str, str]:
     """The text files of the data pack, by their path in our namespace."""
     root = f"files/{DATAPACK}/data/minijeux/"
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
@@ -448,12 +475,27 @@ def test_an_operator_who_watches_never_falls() -> None:
 
 
 def test_who_watches_is_not_counted_among_the_players() -> None:
-    second = _data_pack()["function/seconde.mcfunction"]
+    each = [v for k, v in _data_pack().items() if re.fullmatch(r"function/arene/\w+_sec\..*", k)]
+    second = "\n".join(each)
     counts = re.findall(r"store result score #(\w+) mj_n if entity (@a\[tag=mj_\1.*)", second)
     rooms = [*(g.id for g in minigames_bundle().games), *(r for r, _ in minigames_bundle().rooms)]
     assert dict(counts) == {
         arena: f"@a[tag=mj_{arena},scores={{mj_lieu={k}}}]" for k, arena in enumerate(rooms, 1)
     }
+
+
+def balconies() -> list[dict[str, Any]]:
+    """What the server knows of each arena, in the order of their numbers: its id (i), the balcony
+    (b), and the box its spectators stay in (x, y, z, l wide and h high)."""
+    (names,) = re.findall(
+        r"^data modify storage minijeux:veille noms set value (.*)$",
+        _data_pack()["function/veille/remise.mcfunction"],
+        re.M,
+    )
+    known: list[dict[str, Any]]
+    nobody, *known = json.loads(names)
+    assert nobody == {}  # 0 is the lobby
+    return known
 
 
 def test_a_spectator_stays_around_their_game() -> None:
@@ -466,50 +508,33 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lobby[0].endswith(" in minijeux:arenes run function minijeux:spectre/rappel")
     leaves = next(k for k, line in enumerate(lines) if "minijeux:sort" in line)
     assert lines.index(lobby[0]) < leaves
-    back = pack["function/spectre/rappel.mcfunction"]
-    assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(
-            str(number) for number in range(1, 60)
-        ),  # the games, the other rooms of the duels, the other maps
-        "105",  # who watches a murder is a spectator from the start: walls hide everything
-        "106",  # so is who watches the hamlet
-        "107",  # or the garden
-        "115",  # or the school
-        "116",  # or the forest
-        "108",  # or the wells
-        *(str(number) for number in range(145, 150)),  # those of the other maps too
-        "117",  # or the boats
-        *(str(number) for number in range(150, 155)),
-        *("118", *(str(number) for number in range(155, 160))),  # or who flies
-        *("123", "124"),  # or who watches the painters
-        "125",  # or the palace
-        *(
-            str(number) for number in (*range(110, 115), *range(121, 123), *range(126, 141))
-        ),  # or a duel
-        "120",  # or the smiths
-    ]
+    # whatever the number of arenas, a spectator only costs what their own arena does
+    each = pack["function/spectre/tick.mcfunction"].splitlines()
+    assert len(each) < 25
+    assert 'data modify storage minijeux:veille q.f set value "minijeux:spectre/tient"' in each
+    assert "scoreboard players operation #a mj_n = @s mj_lieu" in each
+    assert "scoreboard players operation #a mj_n %= #balcon mj_n" in each  # from a balcony too
+    again = pack["function/spectre/rappel.mcfunction"]
+    assert '"minijeux:spectre/place"' in again
+    assert pack["function/spectre/place.mcfunction"] == "$tp @s $(b)\n"
+    assert pack["function/spectre/tient.mcfunction"] == (
+        "$execute unless entity @s[x=$(x),y=$(y),z=$(z),dx=$(l),dy=$(h),dz=$(l)] run tp @s $(b)\n"
+    )
+    assert (
+        "$function $(f) with storage minijeux:veille noms[$(n)]"
+        in (pack["function/veille/de.mcfunction"])
+    )
 
 
 def test_every_balcony_is_inside_the_place_its_spectators_may_fly_in() -> None:
     """Brought back to a balcony outside of it, they were held there: nobody could move."""
-    pack = _data_pack()
-    places = re.findall(
-        r"mj_lieu matches (\d+) unless entity"
-        r" @s\[x=([^,]+),y=([^,]+),z=([^,]+),dx=([^,]+),dy=([^,]+),dz=([^\]]+)\]",
-        pack["function/spectre/tick.mcfunction"],
-    )
-    back = dict(
-        re.findall(
-            r"mj_lieu matches (\d+) run tp @s (\S+ \S+ \S+)",
-            pack["function/spectre/rappel.mcfunction"],
-        )
-    )
-    assert len(places) == len(back) > 50
-    for number, *box in places:
-        low, size = [int(v) for v in box[:3]], [int(v) for v in box[3:]]
-        at = [float(v) for v in back[number].split()]
-        for start, wide, place in zip(low, size, at, strict=True):
-            assert start < place < start + wide - 2, number
+    known = balconies()
+    assert len(known) > 50
+    for arena in known:
+        at = [float(v) for v in arena["b"].split()[:3]]
+        corner = [arena[k] for k in "xyz"]
+        for start, wide, place in zip(corner, [arena[k] for k in "lhl"], at, strict=True):
+            assert start < place < start + wide - 2, arena["i"]
 
 
 def _last_minute(arrived: int, climbing: int) -> bool:
@@ -632,7 +657,7 @@ def test_a_right_click_with_the_spleef_shovel_throws_a_snowball() -> None:
     assert "use_duration:0.05f" in shovel
     assert (
         "scores={mj_tir=1..}] at @s run function minijeux:spleef/lance"
-        in pack["function/tick.mcfunction"]
+        in pack["function/arene/spleef_tic.mcfunction"]
     )
     assert "Owner set from entity @s UUID" in pack["function/spleef/lance.mcfunction"]
     changed = [change for patch in minigames_bundle().patches for change in patch.set]
@@ -655,15 +680,17 @@ def test_the_player_list_says_where_everybody_is() -> None:
     pack = _data_pack()
     assert "scoreboard objectives setdisplay list mj_tab" in pack["function/charge.mcfunction"]
     assert "execute as @a run function minijeux:statut" in pack["function/seconde.mcfunction"]
-    status = pack["function/statut.mcfunction"]
+    status = pack["function/arene/tnt_run_statut.mcfunction"]
     for phase, words in (("0..1", "en attente"), ("2..3", "en jeu")):
         assert re.search(
-            r"if score @s mj_lieu matches \d+ if score #tnt_run_p mj_n matches "
+            r"if score #tnt_run_p mj_n matches "
             + re.escape(phase)
             + rf" run return run .* fixed .*TNT Run.*{words}",
             status,
         )
-    assert "au hub" in status.splitlines()[-1]
+    first = status.splitlines()[0]  # from the balcony
+    assert "if score @s mj_lieu matches 1001.. run return run" in first and "regarde" in first
+    assert "au hub" in pack["function/statut.mcfunction"].splitlines()[1]
 
 
 @pytest.mark.parametrize("every", [25, 10])
@@ -1258,7 +1285,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     pack = _data_pack()
     named = re.findall(
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
-        pack["function/seconde.mcfunction"],
+        pack["function/accueil/seconde.mcfunction"],
     )
     assert len(named) == 25
     assert all(score == game for score, game in named)
@@ -1271,9 +1298,8 @@ def test_the_lobby_has_a_place_for_the_rankings_it_is_told() -> None:
     told = pack[minigames_evening._BOARDS.relative_to("data/minijeux").as_posix()]
     assert set(re.findall(r"\$\((\w+)\)", told)) == {"soiree", "general"}
     # The signs are put again after an update: they find what was told in the storage
-    assert pack["function/deco.mcfunction"].splitlines()[-1] == (
-        "function minijeux:classement/affiche"
-    )
+    signs = [k for k in pack["function/deco.mcfunction"].splitlines() if "_tout_vu" not in k]
+    assert signs[-1] == "function minijeux:classement/affiche"
     for board in ("soiree", "general"):
         lines = pack[f"function/classement/{board}.mcfunction"]
         shown = re.findall(
@@ -1332,7 +1358,11 @@ def test_characters_lose_their_name_before_they_go() -> None:
     """The console tells the death of whoever has one: 17 lines for nothing at each update."""
     pack = _data_pack()
     away = "function minijeux:efface"
-    assert f"execute as @e[tag=mj_deco] at @s run {away}" in pack["function/deco.mcfunction"]
+    for name in ("deco", "deco/retire"):  # those of the lobby, and those of an arena
+        gone = re.search(
+            r"as @e\[tag=mj_deco,\S+ at @s run (.+)$", pack[f"function/{name}.mcfunction"], re.M
+        )
+        assert gone and gone[1] == away
     assert away in pack["function/classement/part.mcfunction"].splitlines()
     lines = pack["function/efface.mcfunction"].splitlines()
     unnamed = lines.index("data remove entity @s CustomName")
@@ -1592,11 +1622,11 @@ def test_a_failed_update_changes_nothing(
     rename = rename_with_retry
 
     def fail(source: Path, target: Path, **options: Any) -> None:
-        if target == folder / DATAPACK and ".minigames.part" in source.parts:
+        if target == folder / DATAPACK and "new" in source.parts:
             raise PermissionError("in use")
         rename(source, target, **options)
 
-    monkeypatch.setattr(minigames, "rename_with_retry", fail)
+    monkeypatch.setattr(file_swap, "rename_with_retry", fail)
     response = _update(client, server_id)
     assert (response.status_code, response.json()["error"]["code"]) == (409, "server_files_in_use")
     assert state() == before
@@ -1665,9 +1695,9 @@ def test_a_failed_update_does_not_keep_the_new_plugin(
     server_id, folder = _before_the_player_list(client, setup)
 
     def fail(*_: Any) -> None:
-        raise ConflictError("server_files_in_use", "In use.")
+        raise PermissionError("in use")
 
-    monkeypatch.setattr(minigames_evening, "update_minigames", fail)
+    monkeypatch.setattr(minigames_update, "prepare_update", fail)
     assert _update(client, server_id).status_code == 409
     assert len(list((folder / "plugins").glob("*.jar"))) == len(minigames_bundle().plugins) - 1
     plugins = client.get(f"/api/v1/servers/{server_id}/plugins").json()["items"]

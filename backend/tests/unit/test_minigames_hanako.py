@@ -177,6 +177,26 @@ def test_caught_once_one_comes_back_the_second_time_it_is_over() -> None:
     assert "gamemode spectator @s" in _function("sorti")
 
 
+def test_leaving_the_school_wipes_nothing_out() -> None:
+    """Found by a robot: a caught player who left and came back in the first minute was free."""
+    lines = _function("arrive").splitlines()
+    back = next(line for line in lines if line.endswith("function minijeux:hanako/rejoint"))
+    assert "unless score @s mj_hn_capture matches 3" in back  # the lost ones only watch
+    again = _function("rejoint")
+    counted = next(line for line in again.splitlines() if "#hanako_joue" in line)
+    assert counted.startswith("execute unless score @s mj_hn_capture matches 0.. run")
+    assert again.index(counted) < again.index("hanako/entre")
+    assert (
+        "if score @s mj_hn_capture matches 1 run return run function minijeux:hanako/cachot"
+        in again
+    )
+    assert "if score @s mj_hn_capture matches 2 run tag @s add mj_hn_deja" in again
+    # Kept whatever the way out, and forgotten at the next game, even for who is away
+    assert "mj_hn_capture" not in _function("vide") + _function("sort") + _function("oublie")
+    draw = _function("tirage")
+    assert draw.index("scoreboard players reset * mj_hn_capture") < draw.index("hanako/entre")
+
+
 def test_a_doll_does_not_send_the_ghost_away() -> None:
     assert "hanako/disparait" in _function("par_elle")
     assert "hanako/disparait" not in _function("attrape") + _function("poupee_attrape")

@@ -15,6 +15,7 @@ for the founder alone (parures.py), who has a window of rewards of their own.
 """
 
 import math
+import re
 
 import fenetres
 import parures
@@ -183,6 +184,11 @@ def records(games):
         else:
             out[g.id] = [("Victoires de suite", own, "nombre")]
     return out
+
+
+def second(NS, a):
+    """Each second, for an arena that is awake: who plays, and for how long."""
+    return f"execute if score #{a.id}_p mj_n matches 2 run function {NS}:profil/joue_{a.id}"
 
 
 def write(kit, arenas, games):
@@ -478,7 +484,17 @@ def write(kit, arenas, games):
         ],
     )
     for k, (name, *_) in enumerate(EFFECTS, 1):
-        F(f"effet_{k}", *show(name))
+        shared, lines = {}, []  # moment by moment: the wave had 1,600 commands to read at each tick
+        for when, orders in _moments(show(name)):
+            at = f"execute if score @s mj_pr_fete matches {when} run " if when else ""
+            if when is None or len(orders) == 1:
+                lines += [at + order for order in orders]
+                continue
+            if tuple(orders) not in shared:
+                shared[tuple(orders)] = f"effet_{k}_{len(shared)}"
+                F(shared[tuple(orders)], *orders)
+            lines.append(at + call(shared[tuple(orders)]))
+        F(f"effet_{k}", *lines)
     F(
         "fete",
         "execute if score @s mj_effet matches 1.. run scoreboard players set @s mj_pr_fete " + str(FEAST + 1),
@@ -694,7 +710,6 @@ def write(kit, arenas, games):
             f"execute as @a[scores={{{mark}=1..}}] unless score @s mj_lieu matches 1.. run {call('oublie')}"
             for mark in ("mj_pr_t", "mj_pr_faute")
         ],
-        *[f"execute if score #{a.id}_p mj_n matches 2 run {call(f'joue_{a.id}')}" for a in arenas],
     )
     own = sorted({score for _, _, score, _ in lines_of if score.startswith("mj_me_")})
     return dict(
@@ -755,6 +770,15 @@ def _clock(ST, call, hundredths):
         ],
         f"{call('ecrit_t' if hundredths else 'ecrit_s')} with storage {ST} b",
     ]
+
+
+def _moments(lines):
+    """The orders of an effect by the moment when they are given; None: at each tick."""
+    found = {}
+    for line in lines:
+        at = re.fullmatch(r"execute if score @s mj_pr_fete matches (\d+) run (.*)", line)
+        found.setdefault(at and at[1], []).append(at[2] if at else line)
+    return found.items()
 
 
 def show(name):

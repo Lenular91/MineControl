@@ -162,6 +162,13 @@ def rules(g, kit):
         tell(here, me, say(" entre dans la partie.")),
     )
     F(
+        "regarde",  # who comes to watch, called by the arena: walls hide the canvas from the entrance
+        "gamemode spectator @s",
+        "scoreboard players set @s mj_tenu 0",
+        *title("@s", "tu regardes", "vole où tu veux, et ne souffle rien aux joueurs"),
+        f"function {NS}:spectre/aide",
+    )
+    F(
         "rejoint",
         tell(here, me, say(" arrive : la partie commence !")),
         f"execute as {P} run function {NS}:toile/pose",
@@ -414,6 +421,9 @@ def rules(g, kit):
     F(
         "podium",
         f"scoreboard players set {n('e')} 0",
+        "scoreboard players set #a mj_n 0",
+        f"scoreboard players operation #a mj_n > {P} mj_pi_pts",
+        f"execute if score #a mj_n matches ..0 run return run {call('sans')}",
         f"execute as {P} run {call('rang')}",
         f"tag {P} add mj_pi_classe",
         f'execute in {DIM} as {BOARD} run data modify entity @s text set value ""',
@@ -440,6 +450,12 @@ def rules(g, kit):
             )
             for k in range(1, 11)
         ],
+        call("fin"),
+    )
+    F(
+        "sans",
+        f'execute in {DIM} as {BOARD} run data modify entity @s text set value ""',
+        *title(here, "fin du pictionary", "personne n'a trouvé de mot, personne ne gagne", stay=90),
         call("fin"),
     )
     F(

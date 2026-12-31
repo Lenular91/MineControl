@@ -20,6 +20,7 @@ function evening(change: Partial<Evening> = {}): Evening {
     records: [],
     started_at: null,
     update_available: false,
+    points_paused: false,
     founder: null,
     admins: [],
     titles_ready: true,

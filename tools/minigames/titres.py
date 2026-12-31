@@ -11,6 +11,7 @@ anybody: each title has a second one like it.
 """
 
 import couronne
+import numeros
 
 FOUNDER, ADMIN, PLAIN = "mj_a_fondateur", "mj_b_admin", "mj_c_joueur"  # the player list follows this order
 RACE = "_course"
@@ -65,7 +66,7 @@ def write(kit, arenas, races):
         "scoreboard players set #titre mj_n 0",
         "execute if score @s mj_titre matches 1.. run scoreboard players operation #titre mj_n = @s mj_titre",
         "scoreboard players set #ici mj_n 0",
-        "execute unless score @s mj_lieu matches 1..100 run scoreboard players set #ici mj_n 1",
+        f"execute unless score @s mj_lieu matches {numeros.PLAYING} run scoreboard players set #ici mj_n 1",
         *[f"execute if score @s mj_lieu matches {n} run scoreboard players set #ici mj_n 1" for n in arenas],
         "execute if score #ici mj_n matches 0 run scoreboard players set #titre mj_n 0",
         # a team is only joined once: each time tells every player

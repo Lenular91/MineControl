@@ -36,7 +36,7 @@ def load(g):
     return [
         *(
             f"scoreboard objectives add {k} dummy"
-            for k in (f"mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la"))
+            for k in (f"mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la", "sol"))
         ),
         *bateaux.counters(g["id"], len(g["rings"])),
         f"scoreboard players set #plumes mj_n {len(COLOURS)}",
@@ -246,8 +246,14 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "ferme",
         f"execute if score @s mj_etape matches 0 if score @s mj_el_pret matches 1.. unless entity"
         f" @s[y=-64,dy={g['terrace'] - 6 + 64}] run return 0",
-        f"execute if {FLAG(is_on_ground=True)} run return run {call('retour')}",
         *(f"execute if block ~ ~ ~ {wet} run return run {call('retour')}" for wet in ("water", "lava")),
+        # a teleport leaves them "on the ground" until their game has answered it: one second for that, or a slow
+        # connection would be brought back at each tick and never open its wings again
+        f"execute unless {FLAG(is_on_ground=True)} run scoreboard players set @s mj_el_sol 0",
+        f"execute if {FLAG(is_on_ground=True)} run scoreboard players add @s mj_el_sol 1",
+        f"execute if {FLAG(is_on_ground=True)} if score @s mj_el_pret matches 1.. if score @s mj_el_sol matches ..19"
+        " run return 0",
+        f"execute if {FLAG(is_on_ground=True)} run return run {call('retour')}",
     )
     F(
         "ouvre",
@@ -350,6 +356,7 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "retour",
         miss,
         "scoreboard players set @s mj_el_haut 0",
+        "scoreboard players set @s mj_el_sol 0",
         "effect give @s slow_falling 30 0 true",
         "playsound entity.breeze.slide master @s ~ ~ ~ 0.8 1.2",
         f"execute unless {FLAG(is_fall_flying=True)} run "
@@ -380,7 +387,10 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
     F(
         "sort",
         call("range"),
-        *(f"scoreboard players reset @s mj_el_{k}" for k in ("elan", "pret", "num", "haut", "vite", "la")),
+        *(
+            f"scoreboard players reset @s mj_el_{k}"
+            for k in ("elan", "pret", "num", "haut", "vite", "la", "sol")
+        ),
     )
     if g.get("storm"):  # far from everybody, over the water: a flash and a rumble
         F(

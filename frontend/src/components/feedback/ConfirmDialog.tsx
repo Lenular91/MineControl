@@ -57,7 +57,7 @@ export function ConfirmDialog({
           // Without a text, the title says it all: no empty description.
           {...(children === undefined && { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
-            const field = (event.currentTarget as HTMLElement).querySelector("input");
+            const field = (event.currentTarget as HTMLElement).querySelector<HTMLElement>("input:not([type=checkbox])");
             if (field) {
               event.preventDefault();
               field.focus();

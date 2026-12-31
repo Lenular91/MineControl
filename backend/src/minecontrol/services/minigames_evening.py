@@ -2,7 +2,8 @@
 
 The orders are functions of MineControl's data pack, run from the console. The
 scores come from the console too (``minigames_tracker``); each finished round is
-kept in the database, and a new evening only moves the date they are added from.
+kept in the database, and a new evening only moves the date they are added from. The
+rankings are kept up to date by ``minigames_scores``.
 
 The best times of the races are the game's own: it is asked for them at each start and
 after each race, and they are kept here with the name of who holds them (ADR 0095).
@@ -15,18 +16,16 @@ import json
 import logging
 import re
 import threading
-from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
-from minecontrol.db.models import EventLevel, MinigameRound, Server
+from minecontrol.db.models import MinigameRound, Server
 from minecontrol.db.types import utc_now
 from minecontrol.services.errors import (
     ConflictError,
@@ -34,8 +33,6 @@ from minecontrol.services.errors import (
     RuleViolationError,
     ServiceError,
 )
-from minecontrol.services.events import EventService
-from minecontrol.services.file_manager import FileManager
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus
 from minecontrol.services.minigames import (
     Minigame,
@@ -43,9 +40,8 @@ from minecontrol.services.minigames import (
     current_datapack,
     installed_revision,
     minigames_bundle,
-    remove_plugins,
-    update_minigames,
 )
+from minecontrol.services.minigames_scores import PlayedRound, ScoreBook, Standing
 from minecontrol.services.minigames_tracker import (
     GamePhase,
     GameState,
@@ -53,13 +49,11 @@ from minecontrol.services.minigames_tracker import (
     RaceRecord,
     RoundResult,
 )
-from minecontrol.services.performance_mods import PerformanceMod, PerformanceResult, addon_rows
 from minecontrol.services.player_lists import read_player_lists
 from minecontrol.services.servers import ServerService
 
 logger = logging.getLogger(__name__)
 
-ROUNDS_SHOWN = 20
 ANNOUNCED = 5
 SHOWN_IN_LOBBY = 10  # the lines of its boards
 _MEDALS = {1: "gold", 2: "gray", 3: "#cd7f32"}
@@ -70,23 +64,6 @@ class EveningGame:
     game: Minigame
     ready: bool  # the installed files know how to send everyone there
     state: GameState
-
-
-@dataclass(frozen=True, slots=True)
-class Standing:
-    place: int
-    name: str
-    points: int
-    wins: int
-    played: int
-
-
-@dataclass(frozen=True, slots=True)
-class PlayedRound:
-    id: int
-    game: str
-    ended_at: datetime
-    results: list[RoundResult]
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,37 +78,11 @@ class EveningView:
     records: list[tuple[Race, RaceRecord | None]] | None  # None: older files, which tell nothing
     started_at: datetime | None
     update_available: bool
+    points_paused: bool  # the arenas of the server cannot be read: no round counts
     founder: str | None  # with a title before their name (ADR 0072), like the admins
     admins: list[str]
     titles_ready: bool  # the installed files know them
     known_players: list[str]
-
-
-def played_round(row: MinigameRound) -> PlayedRound:
-    results = [RoundResult(str(r["name"]), int(r["place"]), int(r["points"])) for r in row.results]
-    return PlayedRound(row.id, row.game, row.ended_at, results)
-
-
-def standings(rounds: list[PlayedRound]) -> list[Standing]:
-    """Best first; the same points share a place."""
-    points: dict[str, int] = {}
-    wins: dict[str, int] = {}
-    played: dict[str, int] = {}
-    for done in rounds:
-        for result in done.results:
-            points[result.name] = points.get(result.name, 0) + result.points
-            wins[result.name] = wins.get(result.name, 0) + (result.place == 1)
-            played[result.name] = played.get(result.name, 0) + 1
-    return [
-        Standing(
-            1 + sum(other > total for other in points.values()),
-            name,
-            total,
-            wins[name],
-            played[name],
-        )
-        for name, total in sorted(points.items(), key=lambda item: (-item[1], item[0].casefold()))
-    ]
 
 
 def _in_thread(task: Callable[[], None]) -> None:
@@ -156,7 +107,11 @@ class MinigamesEvening:
         self.online = online
         self.now = now
         self.run_later = run_later
+        self.book = ScoreBook(database)
         self._sending = threading.Lock()
+        self._waiting: list[tuple[Callable[[str], None], str]] = []  # what the game is to be told
+        self._telling = False
+        self._queue = threading.Lock()
         tracker.on_round = self.record
         tracker.on_records = self.keep_records
         tracker.on_empty = self._race_over
@@ -181,7 +136,7 @@ class MinigamesEvening:
                     )
                 )
                 session.commit()
-            self.run_later(lambda: self._show(server_id))
+            self._soon(self._show, server_id)
         except Exception:
             logger.exception("A minigame round of server %s was not saved", server_id)
 
@@ -208,55 +163,46 @@ class MinigamesEvening:
         with self.database.session() as session:
             self._server(session, server_id).evening_started_at = self.now()
             session.commit()
-        self.run_later(lambda: self._show(server_id))
+        self._soon(self._show, server_id)
 
     def view(self, server_id: str) -> EveningView:
         with self.database.session() as session:
             server = self._server(session, server_id)
-            started_at = server.evening_started_at
             founder, admins = server.founder, list(server.admins)
-            every = self._rounds(session, server, every=True)
-            rounds = [done for done in every if started_at is None or done.ended_at >= started_at]
             held = dict(server.race_records)
             running = self.lifecycle(session).status(server_id).status is ServerStatus.RUNNING
+        scores = self.book.scores(server_id)
         pack = self._datapack(server_id)
+        ready = _ready(pack)
         online = self.online(server_id) if running else []
-        known = self._known(server_id, online, rounds)
+        tonight = dict.fromkeys(row.name.casefold() for row in scores.evening)
+        known = self._known(server_id, online, [scores.names[key] for key in tonight])
         live = self.tracker.state(server_id)
         return EveningView(
             games=[
-                EveningGame(game, _knows(pack, game.id), _present(live.get(game.id), online))
+                EveningGame(game, game.id in ready, _present(live.get(game.id), online))
                 for game in minigames_bundle().by_category()
             ],
             online=online,
-            standings=standings(rounds),
-            rounds=rounds[:ROUNDS_SHOWN],
-            round_count=len(rounds),
-            all_time_standings=standings(every),
-            all_time_round_count=len(every),
+            standings=scores.evening,
+            rounds=scores.last_rounds,
+            round_count=scores.evening_count,
+            all_time_standings=scores.all_time,
+            all_time_round_count=scores.all_time_count,
             records=[
                 (race, RaceRecord(*held[race.id]) if race.id in held else None)
                 for race in minigames_bundle().races
             ]
             if (pack / _RECORDS).is_file()
             else None,
-            started_at=started_at,
+            started_at=scores.started_at,
             update_available=installed_revision(pack) < minigames_bundle().revision,
+            points_paused=self.tracker.uncounted(server_id),
             founder=founder,
             admins=admins,
             titles_ready=(pack / _TITLES).is_file(),
             known_players=known,
         )
-
-    def _rounds(
-        self, session: Session, server: Server, *, every: bool = False
-    ) -> list[PlayedRound]:
-        """Those of the evening, or every one since the beginning."""
-        query = select(MinigameRound).where(MinigameRound.server_id == server.id)
-        if server.evening_started_at is not None and not every:
-            query = query.where(MinigameRound.ended_at >= server.evening_started_at)
-        query = query.order_by(MinigameRound.ended_at.desc(), MinigameRound.id.desc())
-        return [played_round(row) for row in session.scalars(query)]
 
     def playing(self, server_id: str) -> list[str]:
         """The names of the games being played, or about to be."""
@@ -272,10 +218,38 @@ class MinigamesEvening:
 
     def on_ready(self, server_id: str) -> None:
         """A server takes commands (its console's thread): the lobby gets what it shows."""
-        self.run_later(lambda: self._show(server_id))
-        self.run_later(lambda: self._tell_titles(server_id))
-        self.run_later(lambda: self._tell_profiles(server_id))
-        self.run_later(lambda: self._ask_records(server_id))
+        self._soon(self._show, server_id)
+        self._soon(self._tell_titles, server_id)
+        self._soon(self._tell_profiles, server_id)
+        self._soon(self._ask_records, server_id)
+
+    def _soon(self, task: Callable[[str], None], server_id: str) -> None:
+        """In one thread, that ends when nothing is left to tell. What already waits is
+        not asked twice: it reads the rankings when its turn comes."""
+        with self._queue:
+            if (task, server_id) not in self._waiting:
+                self._waiting.append((task, server_id))
+            if self._telling:
+                return
+            self._telling = True
+        try:
+            self.run_later(self._tell)
+        except BaseException:
+            with self._queue:
+                self._telling = False
+            raise
+
+    def _tell(self) -> None:
+        while True:
+            with self._queue:
+                if not self._waiting:
+                    self._telling = False
+                    return
+                task, server_id = self._waiting.pop(0)
+            try:
+                task(server_id)
+            except Exception:  # the next ones must still be told
+                logger.exception("Server %s was not told something", server_id)
 
     def _show(self, server_id: str) -> None:
         """Computed and sent under the same lock: an older ranking never comes last."""
@@ -286,10 +260,8 @@ class MinigamesEvening:
                     return
                 if not (self._datapack(server_id) / _BOARDS).is_file():
                     return  # an older lobby
-                boards = {
-                    "soiree": _board(standings(self._rounds(session, server))),
-                    "general": _board(standings(self._rounds(session, server, every=True))),
-                }
+                scores = self.book.scores(server_id)
+                boards = {"soiree": _board(scores.evening), "general": _board(scores.all_time)}
                 self.lifecycle(session).send_internal(
                     server_id,
                     "function minijeux:classement/maj " + json.dumps(boards, ensure_ascii=False),
@@ -301,7 +273,7 @@ class MinigamesEvening:
 
     def _race_over(self, server_id: str, game: str) -> None:
         if game in {race.game for race in minigames_bundle().races}:
-            self.run_later(lambda: self._ask_records(server_id))
+            self._soon(self._ask_records, server_id)
 
     def _ask_records(self, server_id: str) -> None:
         """The answer comes by the console (``keep_records``)."""
@@ -327,15 +299,17 @@ class MinigamesEvening:
         online = self.online(server_id)
         with self.database.session() as session:
             server = self._server(session, server_id)
-            rounds = self._rounds(session, server, every=True)
-            known = {name.casefold(): name for name in self._known(server_id, online, rounds)}
+            names = self.book.scores(server_id).names
+            known = {
+                name.casefold(): name for name in self._known(server_id, online, names.values())
+            }
             named = {name.casefold(): known.get(name.casefold(), name) for name in admins}
             if founder is not None:
                 named.pop(founder.casefold(), None)
                 founder = known.get(founder.casefold(), founder)
             server.founder, server.admins = founder, list(named.values())
             session.commit()
-        self.run_later(lambda: self._tell_titles(server_id))
+        self._soon(self._tell_titles, server_id)
 
     def _tell_titles(self, server_id: str) -> None:
         try:
@@ -371,9 +345,9 @@ class MinigamesEvening:
                     return
                 if not (self._datapack(server_id) / _PROFILES).is_file():
                     return  # an older lobby
-                rounds = self._rounds(session, server, every=True)
+                played = self.book.games_played(server_id)
                 lifecycle = self.lifecycle(session)
-                for values in _older_rounds(rounds, [game.id for game in minigames_bundle().games]):
+                for values in _older_rounds(played, [game.id for game in minigames_bundle().games]):
                     lifecycle.send_internal(
                         server_id, "function minijeux:profil/importe " + json.dumps(values)
                     )
@@ -382,14 +356,12 @@ class MinigamesEvening:
         except Exception:
             logger.exception("The game of server %s was not told its older rounds", server_id)
 
-    def _known(
-        self, server_id: str, online: list[str] | None, rounds: list[PlayedRound]
-    ) -> list[str]:
+    def _known(self, server_id: str, online: list[str] | None, played: Iterable[str]) -> list[str]:
         """Names as the game writes them: who is there, who played, who is on a list."""
         lists = read_player_lists(self.layout.server_dir(server_id))
         names = [
             *(online or []),
-            *(result.name for done in rounds for result in done.results),
+            *played,
             *(entry.name for entry in lists.whitelist),
             *(entry.name for entry in lists.operators),
         ]
@@ -428,48 +400,18 @@ class MinigamesEvening:
         """The ranking of the evening in the chat."""
         with self._sending, self.database.session() as session:
             lifecycle = self._running(session, server_id)
-            ranking = standings(self._rounds(session, self._server(session, server_id)))
+            ranking = self.book.scores(server_id).evening
             if not ranking:
                 raise ConflictError("no_scores", "No round has been played yet.")
             for command in announcement(ranking):
                 lifecycle.send_internal(server_id, command)
 
-    # ------------------------------------------------------------------ update
-
-    def update(
-        self,
-        server_id: str,
-        files: FileManager,
-        install: Callable[[Path, Sequence[PerformanceMod]], PerformanceResult],
-    ) -> None:
-        """The minigames' files of this MineControl version, on a stopped server.
-
-        A plugin the server was never given is installed first; it goes away again
-        if the rest cannot be put in place."""
-        with self.database.session() as session:
-            jars = {
-                plugin.project_id: plugin.file_name
-                for plugin in self._server(session, server_id).installed_plugins
-            }
-        with files.guard(server_id, "plugins") as (server, directory):
-            if files.lifecycle.status(server_id).status is not ServerStatus.STOPPED:
-                raise ConflictError("server_running", "Stop the server first.")
-            new = [p for p in minigames_bundle().plugins if p.project_id not in jars]
-            added = install(directory, new) if new else PerformanceResult()
-            jars |= {item.project_id: item.file_name for item in added.installed}
-            try:
-                update_minigames(directory, jars)
-            except BaseException:
-                remove_plugins(directory, added)
-                raise
-            session = files.servers.session
-            session.add_all(addon_rows(server_id, added))
-            EventService(session).record(
-                EventLevel.INFO, "minigames.updated", "Mini-jeux mis à jour", server
-            )
-            session.commit()
-
     # ------------------------------------------------------------------ helpers
+
+    def require(self, server_id: str) -> None:
+        """Refuses a server that has no minigames."""
+        with self.database.session() as session:
+            self._server(session, server_id)
 
     def _server(self, session: Session, server_id: str) -> Server:
         server = ServerService(session, system_memory_mb=0).get(server_id)
@@ -503,19 +445,35 @@ def _knows(pack: Path, game_id: str) -> bool:
     return (pack / _FUNCTIONS / f"aller_{game_id}.mcfunction").is_file()
 
 
-def _older_rounds(rounds: list[PlayedRound], games: list[str]) -> list[dict[str, str | int]]:
+def _ready(pack: Path) -> set[str]:
+    """The games the installed files know how to send everyone to, in one look."""
+    try:
+        names = [path.name for path in (pack / _FUNCTIONS).iterdir()]
+    except OSError:
+        return set()
+    return {
+        name.removeprefix("aller_").removesuffix(".mcfunction")
+        for name in names
+        if name.startswith("aller_") and name.endswith(".mcfunction")
+    }
+
+
+def _older_rounds(
+    played: Mapping[tuple[str, str], tuple[int, int]], games: list[str]
+) -> list[dict[str, str | int]]:
     """For each player: how many rounds (p) and wins (v) of each game."""
-    known: set[str] = set()
-    counts: Counter[tuple[str, str]] = Counter()
-    for done in rounds:
-        for result in done.results:
-            if _NAME.fullmatch(result.name) is None:
-                continue
-            known.add(result.name)
-            counts[result.name, f"{done.game}_p"] += 1
-            counts[result.name, f"{done.game}_v"] += result.place == 1
-    keys = [f"{game}_{key}" for game in games for key in "pv"]
-    return [{"nom": name, **{key: counts[name, key] for key in keys}} for name in sorted(known)]
+    known = sorted({name for name, _ in played if _NAME.fullmatch(name)})
+    return [
+        {
+            "nom": name,
+            **{
+                f"{game}_{key}": number
+                for game in games
+                for key, number in zip("pv", played.get((name, game), (0, 0)), strict=True)
+            },
+        }
+        for name in known
+    ]
 
 
 def _update_needed() -> ConflictError:

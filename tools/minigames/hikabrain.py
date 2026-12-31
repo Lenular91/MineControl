@@ -99,13 +99,22 @@ def rules(g, kit):
         f"execute if score {n('e')} matches 1 run return run {call('ferme')}",
         f"execute {d.alone} run scoreboard players add {n('chrono')} 1",
         *[
-            f"execute if score {n('e')} matches 2 {d.game} in {DIM} as @a[tag=mj_{i},tag=mj_pv,scores={{mj_eq={t.n}}},{beds[2 - t.n]},limit=1] at @s run return run {call(f'point_{t.n}')}"
+            f"execute if score {n('e')} matches 2 {d.game} in {DIM} as @a[tag=mj_{i},tag=mj_pv,scores={{mj_eq={t.n}}},{beds[2 - t.n]},limit=1] run tag @s add mj_but"
             for t in d.teams
         ],
+        f"execute if entity @a[tag=mj_{i},tag=mj_but] run {call('buts')}",
         *[
             f"execute if score {n('e')} matches 2 {d.alone} in {DIM} as @a[tag=mj_{i},tag=mj_pv,scores={{mj_eq={t.n}}},{beds[2 - t.n]},limit=1] at @s run return run {call('touche')}"
             for t in d.teams
         ],
+    )
+    F(
+        "buts",  # both beds may be touched in the same tick: a point goes to each team
+        *[
+            f"execute as @a[tag=mj_{i},tag=mj_but,scores={{mj_eq={t.n}}}] at @s run {call(f'point_{t.n}')}"
+            for t in d.teams
+        ],
+        f"tag @a[tag=mj_{i}] remove mj_but",
     )
     F(
         "ferme",  # behind the glass

@@ -560,4 +560,45 @@
   - [x] Quinze salles meublées en 3D, seize tâches, quatre sabotages et des portes à fermer
   - [x] Passages sous le pont, miroirs, carte, votes secrets et exil sur la planche
   - [ ] Valider l'ambiance et l'équilibre avec de vrais joueurs
+- [ ] **Phase 90 - Cartes endormies** (branche `feat/cartes-endormies`) ([ADR 0099](adr/0099-cartes-endormies.md))
+  - [x] Au repos, seul le hub est chargé ; une carte s'éveille quand un joueur la demande, puis se rendort
+  - [x] Points d'une partie attribués au bon jeu, même sur un serveur pas encore mis à jour
+  - [x] Mesures avant et après : mémoire, processeur, durée des ticks, morceaux chargés, temps de réveil
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 91 - Un travail qui ne grandit plus avec les arènes** (branche `feat/cartes-endormies`) ([ADR 0100](adr/0100-travail-des-arenes.md))
+  - [x] Seules les arènes éveillées travaillent, chacune dans son tick ; le hub se repose sans joueur
+  - [x] Code commun des salles et des cartes écrit une seule fois, vérifié à la construction
+  - [x] Mesures avant et après, chaque arène jouée deux fois par des robots
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 92 - Des arènes par centaines** (branche `feat/cartes-endormies`) ([ADR 0101](adr/0101-des-arenes-par-centaines.md))
+  - [x] Jusqu'à 999 arènes au lieu de 99, y compris pour un serveur pas encore mis à jour
+  - [x] Place de chaque arène figée, code partagé entre les cartes d'un jeu
+  - [x] Serveur d'essai de 400 arènes mesuré, les 59 vraies rejouées par des robots
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 93 - Une page Soirée rapide** (branche `feat/cartes-endormies`) ([ADR 0102](adr/0102-des-classements-qui-suivent-les-manches.md))
+  - [x] Totaux gardés en mémoire, seules les nouvelles manches sont lues, un seul fil pour parler au jeu
+  - [x] Mêmes réponses qu'avant sur 1 000, 10 000 et 50 000 manches simulées, huit personnes à la fois
+  - [x] Classements justes après un redémarrage, une base restaurée ou une mise à jour
+  - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 94 - Des mises à jour sûres** (branche `feat/cartes-endormies`) ([ADR 0103](adr/0103-mises-a-jour-sures.md))
+  - [x] Mise à jour des mini-jeux tout ou rien, fichiers vérifiés, récupération automatique après une coupure
+  - [x] Journal des mises à jour, retour à la version précédente, sauvegarde juste avant au choix
+  - [x] Coupures à chaque étape dans les tests, et application tuée six fois en pleine mise à jour réelle
+  - [x] Installateur Linux : l'ancien programme et sa base reviennent si le nouveau ne répond pas
+  - [ ] Essayer l'installateur sur la vraie machine Linux
+- [ ] **Phase 95 - Un diagnostic permanent** (branche `feat/cartes-endormies`) ([ADR 0104](adr/0104-diagnostic-d-un-serveur.md))
+  - [x] TPS en direct, durée des ticks (moyenne, P95, P99), mémoire de Java et ses nettoyages, sans rien écrire dans la console
+  - [x] Ralentissements gardés 30 jours, anomalies avec quoi faire, versions installées
+  - [x] Niveau avancé : chunks et entités par monde, arènes actives, endormies ou en chargement, temps de réveil des cartes
+  - [x] Onglet « Diagnostic », réglable par serveur, avec le journal des mises à jour et le retour en arrière
+  - [ ] Contrôler les mesures sur la vraie machine Linux
+- [ ] **Phase 96 - Des robots pour les mini-jeux** (branche `feat/cartes-endormies`) ([ADR 0105](adr/0105-des-robots-pour-les-mini-jeux.md))
+  - [x] De vrais clients sans écran, une fiche par jeu, des situations communes à tous, sur un serveur d'essai
+  - [x] Les 59 arènes jouées : fins, égalités, abandons, coupures, revanches, groupes, cartes remises en état, sommeil, triche
+  - [x] Onze défauts reproduits puis corrigés (révision 52)
+  - [x] Panne en pleine partie, parties enchaînées sans pause, performances de 0 à 50 joueurs
+  - [ ] Valider avec de vrais joueurs
+- [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
+  50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
+  boussole, six cartes par jeu
 - [ ] Plus tard : Forge avant 1.13

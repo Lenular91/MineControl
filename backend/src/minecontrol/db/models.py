@@ -553,6 +553,79 @@ class MinigameRound(Base):
     server: Mapped[Server] = relationship(back_populates="minigame_rounds")
 
 
+class UpdateOutcome(StrEnum):
+    DONE = "done"
+    UNDONE = "undone"  # something failed: every file is back
+    RECOVERED_DONE = "recovered_done"  # cut, then finished at the next start
+    RECOVERED_UNDONE = "recovered_undone"  # cut, then undone at the next start
+
+
+class MinigamesUpdate(Base):
+    """The journal of the updates of a minigames server (ADR 0103). ``id`` is that of the
+    journal on the disk: an update that was cut is never written twice."""
+
+    __tablename__ = "minigames_updates"
+    __table_args__ = (Index("ix_minigames_updates_server_id", "server_id", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    from_revision: Mapped[int] = mapped_column(Integer)
+    to_revision: Mapped[int] = mapped_column(Integer)
+    outcome: Mapped[UpdateOutcome] = mapped_column(_enum(UpdateOutcome, "update_outcome"))
+    files: Mapped[int] = mapped_column(Integer)  # read back, one by one
+    error_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class VitalsLevel(StrEnum):
+    OFF = "off"
+    ESSENTIAL = "essential"  # measured in the background
+    ADVANCED = "advanced"  # and more, only while somebody looks at it
+
+
+VITALS_INTERVALS = (5, 10, 30, 60)  # seconds
+
+
+class VitalsSettings(Base):
+    """What the diagnosis of a server measures (ADR 0104); no row: the defaults."""
+
+    __tablename__ = "vitals_settings"
+    __table_args__ = (
+        CheckConstraint(
+            f"interval_seconds IN ({', '.join(map(str, VITALS_INTERVALS))})",
+            name="interval_allowed",
+        ),
+        CheckConstraint("slow_tps BETWEEN 1 AND 19.5", name="slow_tps_range"),
+        CheckConstraint("slow_tick_ms BETWEEN 100 AND 10000", name="slow_tick_range"),
+    )
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    level: Mapped[VitalsLevel] = mapped_column(_enum(VitalsLevel, "vitals_level"))
+    interval_seconds: Mapped[int] = mapped_column(Integer)
+    slow_tps: Mapped[float] = mapped_column(Float)
+    slow_tick_ms: Mapped[int] = mapped_column(Integer)
+
+
+class ServerSlowdown(Base):
+    """A moment when a server could not keep up (ADR 0104). What was not known stays empty."""
+
+    __tablename__ = "server_slowdowns"
+    __table_args__ = (Index("ix_server_slowdowns_server_id", "server_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[str] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime())  # the last slow measure
+    lowest_tps: Mapped[float | None] = mapped_column(Float)
+    longest_tick_ms: Mapped[float | None] = mapped_column(Float)
+    gc_ms: Mapped[float | None] = mapped_column(Float)  # the longest pause of Java meanwhile
+    players: Mapped[int | None] = mapped_column(Integer)
+    during: Mapped[list[str]] = mapped_column(JSON)  # what was going on: games, a backup
+
+
 class DiscordWebhook(Base):
     """The Discord channel a server writes in (ADR 0075); no row: none.
 

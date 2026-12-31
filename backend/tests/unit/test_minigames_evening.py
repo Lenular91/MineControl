@@ -2,7 +2,9 @@
 orders sent to the game (ADR 0054)."""
 
 import json
+import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -20,9 +22,10 @@ from minecontrol.db.models import (
 )
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
-from minecontrol.services.minigames import DATAPACK, minigames_bundle
+from minecontrol.services.minigames import BUNDLE, DATAPACK, installed_arenas, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import (
+    Arenas,
     GamePhase,
     MinigamesTracker,
     RoundResult,
@@ -98,6 +101,202 @@ def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
     return [RoundResult(*row) for row in rows]
 
 
+# --------------------------------------------------------------------- numbers of the rooms
+
+
+def test_the_numbers_are_those_of_the_server_not_of_the_app() -> None:
+    """MineControl knows a new game, the server was not updated: its room 3 is another one."""
+    old = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
+    tracker = MinigamesTracker(GAMES, ROOMS, installed=lambda _sid: Arenas(old))
+    rounds: list[tuple[str, list[RoundResult]]] = []
+    tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
+    console = Console(tracker=tracker)
+    console.place(3, "Ana", "Bob")
+    console.phase("rush_s2", 1)
+    console.phase("rush_s2", 2)
+    assert tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    assert tracker.state(SID)["jump"].players == []
+    console.rank("Bob", 2)
+    console.rank("Ana", 1)
+    console.phase("rush_s2", 3)
+    console.phase("rush_s2", 0)
+    assert rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+def test_the_numbers_are_read_again_at_each_start_and_only_when_needed() -> None:
+    asked: list[str] = []
+    installed = [(("rush", "rush"),), (("jump", "jump"),)]
+
+    def look(server_id: str) -> Arenas | None:
+        asked.append(server_id)
+        return Arenas(installed[len(asked) - 1])
+
+    tracker = MinigamesTracker(GAMES, ROOMS, installed=look)
+    console = Console(tracker=tracker)
+    console.say("Done (3.2s)! For help, type help", "<Ana> hello")
+    assert asked == []  # a server without minigames costs nothing
+    console.place(1, "Ana")
+    console.place(1, "Bob")
+    assert asked == [SID]
+    assert tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    tracker.begin(SID)  # updated, then started again
+    assert tracker.state(SID)["rush"].players == []
+    console.place(1, "Ana")
+    assert asked == [SID, SID]
+    assert tracker.state(SID)["jump"].players == ["Ana"]
+
+
+class Unreadable:
+    """A server whose arenas cannot be read, until ``rooms`` is given."""
+
+    def __init__(self) -> None:
+        self.rooms: tuple[tuple[str, str], ...] | None = None
+        self.asked = 0
+        self.now = 0.0
+        self.rounds: list[tuple[str, list[RoundResult]]] = []
+        self.tracker = MinigamesTracker(GAMES, ROOMS, lambda: self.now, self._look)
+        self.tracker.on_round = lambda _sid, game, results: self.rounds.append((game, results))
+        self.console = Console(tracker=self.tracker)
+
+    def _look(self, _server_id: str) -> Arenas | None:
+        self.asked += 1
+        return Arenas(self.rooms) if self.rooms else None
+
+    def readable(self) -> None:
+        self.rooms = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
+        self.now += 60
+
+    def play(self) -> None:
+        self.console.place(3, "Ana", "Bob")
+        self.console.phase("rush_s2", 1)
+        self.console.phase("rush_s2", 2)
+
+    def finish(self) -> None:
+        self.console.rank("Bob", 2)
+        self.console.rank("Ana", 1)
+        self.console.phase("rush_s2", 3)
+        self.console.place(0, "Ana", "Bob")
+        self.console.phase("rush_s2", 0)
+
+
+def test_unreadable_numbers_give_no_points(caplog: pytest.LogCaptureFixture) -> None:
+    """Room 3 is not that of the app: its points went to another game."""
+    server = Unreadable()
+    assert not server.tracker.uncounted(SID)  # nobody has played: nothing is known yet
+    server.play()
+    assert server.tracker.uncounted(SID)
+    assert all(not s.players and not s.watching for s in server.tracker.state(SID).values())
+    server.finish()
+    server.tracker.end(SID)
+    assert server.rounds == []
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    assert not server.tracker.uncounted(SID)
+
+
+def test_unreadable_numbers_are_tried_again_but_not_at_each_line() -> None:
+    server = Unreadable()
+    server.play()
+    server.finish()
+    assert server.asked == 1
+    server.readable()
+    server.play()
+    assert server.asked == 2
+    assert not server.tracker.uncounted(SID)
+    assert server.tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+@pytest.mark.parametrize("ranks_missed", [0, 1])
+def test_a_round_begun_before_the_numbers_were_read_is_not_counted(ranks_missed: int) -> None:
+    """Some of its ranks may be missing: the others would win points for nothing."""
+    server = Unreadable()
+    server.console.place(3, "Cyd")
+    server.play()
+    if ranks_missed:
+        server.console.rank("Cyd", 3)
+    server.readable()
+    server.finish()
+    assert server.rounds == []
+    server.play()  # the next one is whole
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+def test_who_waits_when_the_numbers_are_read_plays_a_round_that_counts() -> None:
+    server = Unreadable()
+    server.console.place(3, "Ana", "Bob")
+    server.readable()
+    server.console.phase("rush_s2", 1)
+    assert server.tracker.state(SID)["rush"].players == ["Ana", "Bob"]
+    server.console.phase("rush_s2", 2)
+    server.finish()
+    assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
+def _arena(
+    directory: Path, name: str, number: int, *, known: bool = True, balcony: int = 1000
+) -> None:
+    file = directory / f"plugins/ArenaSpleef/arenas/{name}.yml"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    order = "run-command{command=scoreboard players set %player% mj_lieu "
+    file.write_text(
+        f"events:\n  on-join:\n  - {order}{number};source=console}}\n"
+        f"  on-spectate:\n  - {order}{balcony + number};source=console}}\n"
+        f"  on-leave:\n  - {order}0;source=console}}\n",
+        encoding="utf-8",
+    )
+    if known:
+        end = directory / DATAPACK / f"data/minijeux/function/soiree/fin_{name}.mcfunction"
+        end.parent.mkdir(parents=True, exist_ok=True)
+        end.touch()
+
+
+def test_an_older_server_tells_its_numbers_by_its_arenas(tmp_path: Path) -> None:
+    for number, name in enumerate(("spleef", "rush", "jump", "rush_s2", "jump_m2"), 1):
+        _arena(tmp_path, name, number)
+    _arena(tmp_path, "gone", 2, known=False)  # left behind by an update
+    found = installed_arenas(tmp_path)
+    assert found is not None
+    assert found.rooms == (
+        ("spleef", "spleef"),
+        ("rush", "rush"),
+        ("jump", "jump"),
+        ("rush_s2", "rush"),
+        ("jump_m2", "jump"),
+    )
+
+
+def test_a_number_missing_or_twice_is_not_guessed(tmp_path: Path) -> None:
+    _arena(tmp_path, "spleef", 1)
+    _arena(tmp_path, "rush", 3)
+    assert installed_arenas(tmp_path) is None
+    _arena(tmp_path, "rush", 1)
+    assert installed_arenas(tmp_path) is None
+
+
+def test_one_arena_that_cannot_be_opened_is_not_guessed(tmp_path: Path) -> None:
+    for number, name in enumerate(("spleef", "rush", "jump"), 1):
+        _arena(tmp_path, name, number)
+    (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").unlink()
+    (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").mkdir()  # the system refuses to read it
+    assert installed_arenas(tmp_path) is None
+
+
+def test_the_bundle_tells_the_numbers_both_ways(tmp_path: Path) -> None:
+    bundle = minigames_bundle()
+    expected = (*((game.id, game.id) for game in bundle.games), *bundle.rooms)
+    with zipfile.ZipFile(BUNDLE) as archive:
+        for name in archive.namelist():
+            if "/arenas/" in name or "/soiree/fin_" in name or name.endswith("minecontrol.json"):
+                target = tmp_path / name.removeprefix("files/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(name))
+    assert installed_arenas(tmp_path) == Arenas(expected)
+    (tmp_path / DATAPACK / "minecontrol.json").write_text('{"revision": 47}')
+    assert installed_arenas(tmp_path) == Arenas(expected)
+
+
 # --------------------------------------------------------------------------- points
 
 
@@ -145,14 +344,14 @@ def test_a_round_as_the_server_prints_it() -> None:
     console = Console()
     console.play("Ana", "Bob", "Cyd")
     console.rank("Cyd", 3)
-    console.place(102, "Cyd")
+    console.place(1002, "Cyd")
     assert console.tracker.state(SID)["spleef"].phase is GamePhase.PLAYING
     assert console.tracker.state(SID)["spleef"].players == ["Ana", "Bob"]
     assert console.tracker.state(SID)["spleef"].watching == ["Cyd"]
     console.phase("spleef", 3)
     console.rank("Ana", 1)
     console.rank("Bob", 2)  # the loser's line comes after the winner's
-    console.place(102, "Bob")
+    console.place(1002, "Bob")
     assert console.rounds == []
     for name in ("Ana", "Bob", "Cyd"):
         console.rank(name, 0)  # printed again when leaving
@@ -250,7 +449,7 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     console = Console()
     console.play("Ana", "Bob", game="hikabrain")
     console.play("Cyd", "Dan", game="hikabrain_s3")
-    console.place(100 + 27, "Eve")  # watches the third room
+    console.place(1000 + 27, "Eve")  # watches the third room
     both = console.tracker.state(SID)
     assert set(both) == set(GAMES)
     assert both["hikabrain"].phase is GamePhase.PLAYING
@@ -266,6 +465,29 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     left = console.tracker.state(SID)["hikabrain"]
     assert left.phase is GamePhase.PLAYING  # the first room goes on
     assert left.players == ["Ana", "Bob"]
+
+
+@pytest.mark.parametrize("number", [1, 99, 100, 101, 102, 199, 201, 400])
+def test_a_server_can_have_hundreds_of_arenas(number: int) -> None:
+    """101 was the balcony of the first arena: it is an arena like the others."""
+    games = [f"jeu{k}" for k in range(10)]
+    arenas = [(game if k == 1 else f"{game}_m{k}", game) for k in range(1, 41) for game in games]
+    tracker = MinigamesTracker(games, installed=lambda _sid: Arenas(tuple(arenas)))
+    rounds: list[tuple[str, list[RoundResult]]] = []
+    tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
+    console = Console(tracker=tracker)
+    arena, game = arenas[number - 1]
+    console.place(number, "Ana", "Bob")
+    console.place(1000 + number, "Eve")
+    console.phase(arena, 2)
+    state = tracker.state(SID)
+    assert (state[game].players, state[game].watching) == (["Ana", "Bob"], ["Eve"])
+    assert not [other for other in games if other != game and state[other].players]
+    console.rank("Bob", 2)
+    console.phase(arena, 3)
+    console.rank("Ana", 1)
+    console.place(0, "Ana", "Bob", "Eve")
+    assert rounds == [(game, _results(("Ana", 1, 3), ("Bob", 2, 0)))]
 
 
 def test_a_recalled_round_is_not_counted() -> None:
@@ -524,6 +746,15 @@ def test_the_general_ranking_survives_a_new_evening(evening: Evening) -> None:
         ("Bob", 3),
     ]
     assert body["all_time_round_count"] == 2
+
+
+def test_the_view_tells_when_the_rounds_give_no_points(evening: Evening) -> None:
+    server_id = evening.server()
+    assert evening.get(server_id)["points_paused"] is False
+    evening.service.tracker.installed = lambda _server_id: None
+    evening.round(server_id, "Ana", "Bob")
+    body = evening.get(server_id)
+    assert (body["points_paused"], body["standings"]) == (True, [])
 
 
 # --------------------------------------------------------------------------- records of the races

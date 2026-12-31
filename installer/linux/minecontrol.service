@@ -16,6 +16,9 @@ Environment=MINECONTROL_DATA_DIR=/var/lib/minecontrol
 Environment=MINECONTROL_FRONTEND_DIR=/opt/minecontrol/frontend
 Environment=MINECONTROL_PORT=8795
 Environment=LANG=C.UTF-8
+# The power went while install.sh was replacing the program: the older one comes back.
+# "+": as root, only this line. It cannot be changed by the service.
+ExecStartPre=+/bin/sh -c 'if [ ! -d /opt/minecontrol ] && [ -d /opt/minecontrol.old ]; then mv /opt/minecontrol.old /opt/minecontrol; fi'
 # Only ever listens on 127.0.0.1. -I: nothing is imported from the data folder.
 ExecStart=/opt/minecontrol/python/bin/python3 -I -X utf8 -m minecontrol
 Restart=on-failure

@@ -1,16 +1,16 @@
 """The maps of a game: Dropper, Jump and Hide and Seek are played on several, chosen at the gate.
 
 A map is an arena of its own, with its own times. A player asks for one with the trigger ``mj_carte``: its value
-is the number of the arena to play there, 100 more to watch it. 200 and the number of a game open its window,
-300 watch its busiest map, 400 draw one. An evening led from MineControl draws a map for everybody: never the
+is the number of the arena to play there; with one of the ranges of numeros.py, it watches the arena, opens the
+window of a game, watches its busiest map or draws one. An evening led from MineControl draws a map for everybody: never the
 last one again, nor one where others play.
 """
 
 import records
 import rejouer
+import veille
 from duels import GREY, PINK_LINK, ROSE
-
-WATCH, WINDOW, BUSIEST, ANY = 100, 200, 300, 400
+from numeros import ANY, BUSIEST, WATCH, WINDOW
 
 
 def maps(base, halls, kit, *, number, race):
@@ -56,7 +56,7 @@ def maps(base, halls, kit, *, number, race):
                 {"text": "  "},
                 link("Rejoindre", where, "Clique pour jouer avec eux"),
             ),
-            f'function {NS}:menu {{menu:"mj_entrer_{i}"}}',
+            veille.enter(NS, i),
         )
         F(
             f"pris_{i}",

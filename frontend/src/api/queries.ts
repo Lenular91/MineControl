@@ -18,3 +18,4 @@ export * from "./queries/servers";
 export * from "./queries/settings";
 export * from "./queries/sharing";
 export * from "./queries/transfer";
+export * from "./queries/vitals";

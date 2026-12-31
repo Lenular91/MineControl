@@ -15,7 +15,9 @@ import re
 import shutil
 import threading
 import zipfile
+import zlib
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -26,8 +28,15 @@ import yaml
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.downloads import rename_with_retry
-from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
+from minecontrol.services.errors import (
+    ConflictError,
+    RuleViolationError,
+    ServiceError,
+    UnavailableError,
+)
 from minecontrol.services.file_browser import locate
+from minecontrol.services.file_swap import Journal, read_note, write_files
+from minecontrol.services.minigames_tracker import BALCONY, OLD_BALCONY, Arenas
 from minecontrol.services.performance_mods import (
     PerformanceMod,
     PerformanceResult,
@@ -50,6 +59,13 @@ _PAPER_WORLDS = "config/paper-world-defaults.yml"
 _CHAT_KEY = "use-vanilla-world-scoreboard-name-coloring"
 _PAPER_GLOBAL = "config/paper-global.yml"
 _CLICKS_KEY = "incoming-packet-threshold"
+_ARENAS = "plugins/ArenaSpleef/arenas"
+_ARENA_ID = re.compile(r"[a-z0-9_]{1,32}")
+_ENDS = "data/minijeux/function/soiree"
+_ARENA_NUMBER = re.compile(r"scoreboard players set %player% mj_lieu (\d{1,6})\b", re.ASCII)
+_ROOM = re.compile(
+    r"_[sm]\d+$"
+)  # « rush_s2 », the second room of a game; « jump_m2 », its second map
 _KEPT_ON_UPDATE = frozenset({"spigot.yml"})  # the server's own settings, maybe changed since
 
 
@@ -312,74 +328,172 @@ def installed_revision(datapack: Path) -> int:
         return 1
 
 
-def update_minigames(directory: Path, jars: dict[str, str]) -> None:
-    """This version's data pack and settings, on a stopped server.
+def installed_arenas(directory: Path) -> Arenas | None:
+    """The arenas of a server, by the numbers its console prints.
 
-    ``jars`` gives the file name of each plugin MineControl installed. Everything
-    is prepared aside, then put in place, the data pack last. What is replaced
-    goes to ``minigames-previous``, and comes back if a file cannot be changed.
+    They are read from the settings of each arena, whose orders print them: a list written
+    beside them could tell something else. A server that was not updated keeps its own
+    numbers, since a game added since then moves those of the bundle (ADR 0099). None: they
+    cannot be read, one is missing, or two have the same number. A list that is not whole
+    is worse than none: it would give the points of a game to another one.
+    """
+    pack = current_datapack(directory)
+    try:
+        ends = (pack / _ENDS).glob("fin_*.mcfunction")  # one for each arena, in every version
+        whole = {path.stem.removeprefix("fin_") for path in ends}
+        return _numbered(directory / _ARENAS, whole)
+    except (OSError, ValueError):
+        return None
+
+
+def _numbered(arenas: Path, whole: set[str]) -> Arenas | None:
+    found: dict[int, str] = {}
+    balconies = set()
+    for arena in whole:  # a game that an update took away may have left its settings
+        numbers = {
+            int(n) for n in _ARENA_NUMBER.findall((arenas / f"{arena}.yml").read_text("utf-8"))
+        }
+        numbers.discard(0)
+        if len(numbers) != 2 or not _ARENA_ID.fullmatch(arena):  # who plays there, who watches
+            return None
+        number, watching = sorted(numbers)
+        balconies.add(watching - number)
+        found[number] = arena
+    if len(balconies) != 1 or sorted(found) != [*range(1, len(whole) + 1)]:
+        return None
+    balcony = balconies.pop()
+    if balcony not in (BALCONY, OLD_BALCONY) or len(found) >= balcony:
+        return None
+    return Arenas(tuple((found[n], _ROOM.sub("", found[n])) for n in sorted(found)), balcony)
+
+
+def prepare_update(
+    directory: Path, target: Path, jars: dict[str, Path]
+) -> tuple[list[str], dict[str, str]]:
+    """This version's data pack and settings, written in ``target`` (ADR 0103).
+
+    ``jars``: the file of each plugin, by its project. Answers the names to put in place,
+    the data pack last, and what the files of the bundle must be when they are read back.
     """
     bundle = minigames_bundle()
     pack = _datapack_path(directory)
-    staging = directory / _STAGING
-    shutil.rmtree(staging, ignore_errors=True)
+    _write_settings(target, bundle, jars)
+    with zipfile.ZipFile(BUNDLE) as archive:
+        written = write_files(
+            target,
+            (
+                (name.replace(DATAPACK, pack, 1), archive.read(_FILES + name))
+                for name in _bundle_files(archive)
+                if name not in _KEPT_ON_UPDATE
+            ),
+        )
+    _adjust_paper(directory, target)
+    shutil.copy2(directory / PROPERTIES_FILE, target / PROPERTIES_FILE)
+    display = {k: v for k, v in bundle.properties.items() if "resource-pack" in k}
+    update_properties(target, display)
+    files = (path.relative_to(target).as_posix() for path in target.rglob("*") if path.is_file())
+    return [*sorted(name for name in files if not name.startswith(f"{pack}/")), pack], written
+
+
+def prepare_return(
+    directory: Path, previous: Path, note: Journal, target: Path
+) -> tuple[list[str], list[str]]:
+    """What the last update replaced, copied to ``target``: the names to put back, and those
+    to take away. The settings of the server that are the user's stay as they are now."""
+    pack = _datapack_path(directory)
+    names, removed = [], []
+    for entry in note.entries:
+        if entry.name.startswith("config/"):
+            continue  # one line of Paper's own files
+        if not entry.existed:
+            removed.append(entry.name)
+            continue
+        names.append(entry.name)
+        copy = target / entry.name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        if entry.name == PROPERTIES_FILE:
+            shutil.copy2(directory / PROPERTIES_FILE, copy)
+            old = read_properties(previous / PROPERTIES_FILE)
+            update_properties(target, {k: v for k, v in old.items() if "resource-pack" in k})
+        elif (previous / entry.name).is_dir():
+            files = [path for path in (previous / entry.name).rglob("*") if path.is_file()]
+            write_files(
+                target,
+                ((path.relative_to(previous).as_posix(), path.read_bytes()) for path in files),
+            )
+        else:
+            shutil.copy2(previous / entry.name, copy)
+    names.sort(key=lambda name: (name == pack, name))
+    return names, removed
+
+
+def previous_version(directory: Path) -> tuple[Path, Journal, int] | None:
+    """What the last update replaced, and its revision. None: there is no way back."""
     try:
-        staging.mkdir()
-        _write_settings(staging, bundle, _installed_jars(directory, bundle, jars))
-        with zipfile.ZipFile(BUNDLE) as archive:
-            for name in _bundle_files(archive):
-                if name not in _KEPT_ON_UPDATE:
-                    _extract(archive, name, staging / name.replace(DATAPACK, pack, 1))
-        _adjust_paper(directory, staging)
-        shutil.copy2(directory / PROPERTIES_FILE, staging / PROPERTIES_FILE)
-        display = {k: v for k, v in bundle.properties.items() if "resource-pack" in k}
-        update_properties(staging, display)
-        files = [
-            path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file()
-        ]
-        names = [name for name in files if not name.startswith(f"{pack}/")]
-        _swap(directory, staging, [*sorted(names), pack])
-    except OSError as exc:
-        raise ConflictError(
-            "server_files_in_use", "A file of this server is used by another program."
-        ) from exc
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        previous = locate(directory, PREVIOUS)
+    except ServiceError:
+        return None
+    note = read_note(previous)
+    if note is None or not isinstance(note.info.get("from"), int):
+        return None
+    pack = _datapack_path(directory)  # another world may have been chosen since
+    if installed_revision(directory / pack) != note.info.get("to"):
+        return None
+    if not (previous / pack).is_dir() or pack not in {entry.name for entry in note.entries}:
+        return None
+    return previous, note, note.info["from"]
 
 
-def _installed_jars(
-    directory: Path, bundle: MinigamesBundle, jars: dict[str, str]
-) -> dict[str, Path]:
+@dataclass(frozen=True, slots=True)
+class FilesCheck:
+    """The data pack of a server against the one of this version."""
+
+    checked: int
+    damaged: list[str]
+    missing: list[str]
+    added: list[str]
+
+
+def check_files(directory: Path) -> FilesCheck | None:
+    """Every file is read. None: it is another version, nothing to compare with."""
+    pack = current_datapack(directory)
+    if installed_revision(pack) != minigames_bundle().revision:
+        return None
+    with zipfile.ZipFile(BUNDLE) as archive:
+        expected = {
+            entry.filename.removeprefix(f"{_FILES}{DATAPACK}/"): entry.CRC
+            for entry in archive.infolist()
+            if not entry.is_dir() and entry.filename.startswith(f"{_FILES}{DATAPACK}/")
+        }
+
+    def read(name: str) -> int | None:
+        try:
+            return zlib.crc32((pack / name).read_bytes())
+        except OSError:
+            return None
+
+    names = sorted(expected)
+    with ThreadPoolExecutor(16) as pool:
+        found = dict(zip(names, pool.map(read, names), strict=True))
+    there = {path.relative_to(pack).as_posix() for path in pack.rglob("*") if path.is_file()}
+    return FilesCheck(
+        checked=len(names),
+        damaged=[n for n in names if found[n] is not None and found[n] != expected[n]],
+        missing=[n for n in names if found[n] is None],
+        added=sorted(there - expected.keys()),
+    )
+
+
+def plugin_files(directory: Path, jars: dict[str, str], added: dict[str, Path]) -> dict[str, Path]:
+    """The jar of each plugin of the games: on the server, or about to come."""
     found: dict[str, Path] = {}
-    for plugin in bundle.plugins:
-        name = jars.get(plugin.project_id)
-        path = None if name is None else locate(directory, f"plugins/{name}")
+    for plugin in minigames_bundle().plugins:
+        path = added.get(plugin.project_id)
+        if path is None and (name := jars.get(plugin.project_id)) is not None:
+            path = locate(directory, f"plugins/{name}")
         if path is None or not path.is_file():
             raise ConflictError(
                 "minigames_plugin_missing", f"{plugin.name} is missing or disabled on this server."
             )
         found[plugin.project_id] = path
     return found
-
-
-def _swap(directory: Path, staging: Path, names: list[str]) -> None:
-    """Each name (a file, or the data pack's folder) from ``staging`` to the server."""
-    targets = {name: locate(directory, name) for name in names}  # refuses links
-    previous = locate(directory, PREVIOUS)
-    if previous.exists():
-        shutil.rmtree(previous)
-    moved: list[tuple[Path, Path]] = []  # source, target: undone in reverse
-    try:
-        for name, target in targets.items():
-            if target.exists():
-                kept = previous / name
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                rename_with_retry(target, kept)
-                moved.append((target, kept))
-            target.parent.mkdir(parents=True, exist_ok=True)
-            rename_with_retry(staging / name, target)
-            moved.append((staging / name, target))
-    except BaseException:
-        for source, target in reversed(moved):
-            rename_with_retry(target, source)
-        raise

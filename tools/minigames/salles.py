@@ -9,6 +9,7 @@ A player on the way to a room holds its number in ``mj_va`` until they are there
 never take the same last place.
 """
 
+import veille
 from duels import GREY, PINK_LINK, ROSE
 
 WATCH, OPEN = 9, 8  # what a player asks for, besides the size of a team
@@ -78,7 +79,7 @@ def rooms(base, halls, kit, *, number, teams):
             f"va_{i}",  # as a player
             f"scoreboard players set @s mj_va {where}",
             "scoreboard players set @s mj_va_t 40",
-            f'function {NS}:menu {{menu:"mj_entrer_{i}"}}',
+            veille.enter(NS, i),
         )
 
     # ------------------------------------------------------------------ a player asks for a size
@@ -208,8 +209,17 @@ def rooms(base, halls, kit, *, number, teams):
 
     # ------------------------------------------------------------------ the window of the sizes
     F(
+        "prepare",  # the first free room wakes up while the player chooses
+        *[
+            f"execute if score #{g['id']}_p mj_n matches 0 if score #{g['id']}_ici mj_n matches 0"
+            f" run return run {veille.wake(NS, g['id'])}"
+            for g in halls
+        ],
+    )
+    F(
         "fenetre",  # for each size, how many wait (w) and how many games are under way (g)
         call("compte"),
+        call("prepare"),
         *[
             line
             for size in sizes

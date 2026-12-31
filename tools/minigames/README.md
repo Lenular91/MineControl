@@ -16,6 +16,15 @@ family, which is a small garden until then. The places stand around one square, 
 family, and nothing may hide them from its middle. The names of the families and the way there from the compass are in
 `quartiers.py` ([ADR 0085](../../docs/adr/0085-grande-place-du-hub.md)).
 
+An arena sleeps until somebody asks for it: `veille.py` wakes it up and lets it go ([ADR 0099](../../docs/adr/0099-cartes-endormies.md)).
+What an arena does at each tick goes to its own `arene/<id>_tic`, and once a second to `arene/<id>_sec`. Nothing that always runs
+may name an arena. `partage.py` keeps once what the arenas of a game have in common, and the build stops if one of their
+functions is no longer the same afterwards ([ADR 0100](../../docs/adr/0100-travail-des-arenes.md)).
+
+A new room or map goes at the end of `ROW` in `arenas.py`, unless it says its own place (`at`): the arenas that exist never move. Maps
+that only differ by their numbers share their code by themselves. The numbers of the arenas, of their balconies and of
+what a window asks for are in `numeros.py` ([ADR 0101](../../docs/adr/0101-des-arenes-par-centaines.md)).
+
 The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
 or blocked. The village of Hide and Seek is in `village.py` and its rules in
 `hide.py`: the build stops if a place is too dark or out of bounds, a house is

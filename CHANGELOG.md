@@ -9,6 +9,22 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
+  then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
+  with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds
+  the chunks and the entities of each world, the pauses of the garbage collector, the arenas that are awake, asleep or waking,
+  and how long the maps took to wake up. A measure that is not known says why, and is never shown as a zero. It can be set, or
+  turned off, for each server. The live measures need a recent Paper and write nothing in the console. See
+  [ADR 0104](docs/adr/0104-diagnostic-d-un-serveur.md).
+- Minigames: the same tab holds the journal of the updates, checks the files, and puts the version before back.
+- Minigames: « Mettre à jour » is all or nothing, even if the power goes in the middle. The new files are read back before and after
+  they take the place of the older ones, and MineControl ends or undoes at its next start an update that was cut. A server
+  never starts on half an update. Every update is kept in a journal, the version before can be put back, and the server can be backed
+  up just before. The worlds, the rounds, the records, the profiles and the achievements are never touched. See
+  [ADR 0103](docs/adr/0103-mises-a-jour-sures.md).
+- Linux: when a new version does not answer, the installer puts the older one back with its database, and a power cut during the
+  installation no longer leaves the machine without a program.
+  It never touches the database while MineControl is still running: if it cannot be stopped, nothing is changed.
 - Minigames: L'imposteur moves to a flying ship of fifteen rooms, furnished with 3D models. Sixteen tasks take the place of
   the ten of the palace, some of them in several rooms, with drawn windows, a wheel to hold, needles to stop and lanterns to
   shoot. Everybody chooses the colour of their kimono, reads their tasks at the right of the screen and holds a map. The
@@ -335,6 +351,22 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Minigames: at rest, the server only keeps the lobby loaded. A map wakes up when somebody asks for it, in less than a second
+  most of the time, and goes back to sleep after a minute without a game, a player, nor a spectator. Without players, what
+  the server holds in memory goes from 1.2 GB to 0.5 GB, its processor time is about halved, and new maps cost nothing until they
+  are played. Nothing to download, and « Mettre à jour » cleans existing servers at their next start. See
+  [ADR 0099](docs/adr/0099-cartes-endormies.md).
+- Minigames: the work of the server no longer grows with the games and the maps. Only the arenas somebody plays in are looked after,
+  each at its own moment of the second instead of all at once, and the lobby rests when nobody is there. What the rooms and the
+  maps of a game have in common is written once, which takes 15,000 commands out of the memory of the server. No rule, map nor
+  effect changes, and there is nothing to download. See [ADR 0100](docs/adr/0100-travail-des-arenes.md).
+- Minigames: a server can now have 999 arenas instead of 99, to go towards fifty games and hundreds of maps. The maps of a game share
+  what they have in common, which takes 8,000 more commands out of the memory of the server. Nothing changes for the players. See
+  [ADR 0101](docs/adr/0101-des-arenes-par-centaines.md).
+- Minigames: the « Soirée » tab stays fast whatever the number of rounds played. It read all of them again every two seconds: with ten
+  thousand rounds, a refresh goes from 253 to 5 ms, and from 3.6 seconds to 46 ms when eight people look at once. The rankings of
+  the lobby follow the end of a round as quickly. No result, record, profile nor achievement changes. See
+  [ADR 0102](docs/adr/0102-des-classements-qui-suivent-les-manches.md).
 - Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
   be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
@@ -420,6 +452,29 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a series of rare endings, found by robots that now play all 25 games on a test server
+  ([ADR 0105](docs/adr/0105-des-robots-pour-les-mini-jeux.md)):
+  - Hanako and Kamikakushi: once everybody had given up, the next players were sent back to the hub a few seconds after they
+    came in.
+  - The Towers, Shiro and Hikabrain: when both teams scored their last point at the same instant, the first team always won. The
+    next point now decides.
+  - BedWars and Rush: nobody wins when the last two players go out together, instead of one of them.
+  - Races: two players with the same time now share the same place.
+  - Murder: the game never ended when the killer and the last innocent died together.
+  - Pictionary: nobody wins when not a single word was found, instead of everybody.
+  - Spleef and TNT Run no longer look open while their floors are still being restored.
+  - `/hub` after `/rejouer` no longer brings a player back into the arena.
+  - After a crash of the server in the middle of a game, a player back in the lobby no longer counts as being in the arena.
+  - Hanako: leaving and coming back no longer wipes out a capture. A player held in the cell went free that way, and one who
+    was out of the game played again.
+  - Elytra race: with a slow connection (from about 60 ms), a player brought back to a ring was brought back again at each
+    instant, and could not open their wings any more.
+- Minigames: whoever came to watch Pictionary or Téléphone dessiné stayed at the entrance, behind a wall. They now fly, as in the
+  other games.
+- Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads
+  the numbers of the arenas from the files of the server, whatever their version. If they cannot be read, or if one is missing, the
+  rounds give no points until they can, and the « Soirée » tab says so. See
+  [ADR 0099](docs/adr/0099-cartes-endormies.md).
 - Minigames: a player could be sent back to the hub in the middle of a game. One notch of the wheel too far while holding the right
   button started the way out, which went on once the weapon was back in hand. Putting the item away now cancels it, in every game.
 - Minigames: Bataille de peinture is much quieter. A brush is heard twice a second at most, softly, and filling it makes no sound.
