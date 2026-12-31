@@ -131,7 +131,9 @@ def test_when_all_want_to_play_again_nobody_waits() -> None:
     assert "$execute unless score #$(i)_p mj_n matches 3 run return 0" in inside[:out]
     leaves = _function("rejouer/sort").splitlines()
     # the exit planned eight seconds after the end would throw them out of the next game
-    cleared = leaves.index("$schedule clear minijeux:$(i)/sortie")
+    cleared = leaves.index(
+        "$execute in minecraft:overworld run schedule clear minijeux:$(i)/sortie"
+    )
     assert cleared < leaves.index("$function minijeux:$(i)/sortie")
 
 
@@ -204,3 +206,19 @@ def test_every_wish_starts_from_a_known_score() -> None:
     loaded = _function("charge")
     for name in ("mj_encore", "mj_derniere", "mj_enc_t", "mj_enc_e"):
         assert f"scoreboard objectives add {name} dummy" in loaded
+
+
+def test_leaving_before_the_end_cancels_the_wish() -> None:
+    """/rejouer during a game, then /hub: the player was sent back into the game they had left."""
+    hub = _settings("zMenu/commands/hub.yml")["commands"]["hub"]["actions"]
+    assert hub[0]["commands"] == [
+        "execute as %player% run function minijeux:rejouer/quitte"
+    ]  # before the way out: they are still in the arena
+    assert hub[1]["type"] == "player_command"
+    leaving = _function("rejouer/quitte").splitlines()
+    assert "run return run function minijeux:rejouer/part" in leaving[0]
+    assert leaving[-1] == "function minijeux:rejouer/oublie"  # in the lobby as well
+    # once the game is over, they only go out a little faster
+    assert "_p mj_n matches 0..2 run function minijeux:rejouer/oublie" in _function(
+        "rejouer/change"
+    )

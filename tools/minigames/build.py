@@ -8,6 +8,7 @@ holds the values that differ from the settings inside their jars.
 """
 
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -192,7 +193,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 32  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 51  # raise it with every change: MineControl then offers to update older servers
+REVISION = 52  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -1726,8 +1727,12 @@ def race(g):
         "arrivee",
         "tag @s add mj_arrive",
         f"scoreboard players add #{i}_a mj_n 1",
-        f"scoreboard players operation @s mj_place = #{i}_a mj_n",
         f"function {NS}:{i}/temps",
+        # the same time as the one before: the same place
+        f"execute if score #{i}_a mj_n matches 1 run scoreboard players set #{i}_du mj_n -1",
+        f"execute unless score #{i}_du mj_n = #u mj_n run scoreboard players operation #{i}_ex mj_n = #{i}_a mj_n",
+        f"scoreboard players operation #{i}_du mj_n = #u mj_n",
+        f"scoreboard players operation @s mj_place = #{i}_ex mj_n",
         "scoreboard players operation @s mj_temps = #u mj_n",
         f'data modify storage {CLOCK} rang set value "e"',
         f'execute if score @s mj_place matches 1 run data modify storage {CLOCK} rang set value "er"',
@@ -2514,7 +2519,8 @@ for g in ALL:
             else "gamemode=survival]"
         ),
         f"execute if score #{i}_s mj_n matches 1.. run scoreboard players remove #{i}_s mj_n 1",
-        f"execute unless score #{i} mj_n matches 1.. run function {NS}:phase/{i}_0",
+        # not before the end is over: its plugin still refuses the next players
+        f"execute unless score #{i} mj_n matches 1.. unless score #{i}_p mj_n matches 3 run function {NS}:phase/{i}_0",
         f"execute unless score #{i}_p mj_n matches 0..3 run function {NS}:phase/{i}_0",
         f"execute if score #{i}_p mj_n matches 3 if score #{i}_s mj_n matches 0 run function {NS}:phase/{i}_0",
         f"execute if score #{i}_p mj_n matches 2 run scoreboard players operation #{i}_d mj_n > #{i}_vie mj_n",
@@ -3562,7 +3568,11 @@ W(
                     "command": "hub",
                     "aliases": ["lobby"],
                     "actions": [
-                        {"type": "player_command", "commands": [f"{GAMES[0]['arena'].lower()} leave"]}
+                        {
+                            "type": "console_command",
+                            "commands": [f"execute as %player% run function {NS}:rejouer/quitte"],
+                        },
+                        {"type": "player_command", "commands": [f"{GAMES[0]['arena'].lower()} leave"]},
                     ],
                 },
                 "jeux": {
@@ -3707,6 +3717,13 @@ manifest = {
         ),
     },
 }
+# A plan belongs to the world where it is made: cancelled from another one, « back to the lobby in 8 seconds » still
+# came true, for the players of the next game. What is ever cancelled is always planned, and cancelled, in the same one.
+CANCELLED = re.compile(
+    rf"(?<!overworld run )schedule (?=(?:function|clear) {NS}:(?:[\w$()]+/(?:sortie|fete)|construire|soiree/entrer_\w+)\b)"
+)
+planned = lambda t: CANCELLED.sub("execute in minecraft:overworld run schedule ", t)
+
 BUNDLE.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
     entry = lambda n, data: out.writestr(
@@ -3725,7 +3742,7 @@ with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         if name.startswith(ours) and name.endswith(".mcfunction")
     }
     shared = partage.share(
-        {short: text(name) for name, short in written.items()},
+        {short: planned(text(name)) for name, short in written.items()},
         {some[0]: some for g in GAMES for some in partage.groups([o["id"] for o in HALLS(g)])},
         [J(manifest), *(text(name) for name in content if name.endswith((".json", ".yml")))],
     )

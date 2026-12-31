@@ -421,6 +421,9 @@ def rules(g, kit):
     F(
         "podium",
         f"scoreboard players set {n('e')} 0",
+        "scoreboard players set #a mj_n 0",
+        f"scoreboard players operation #a mj_n > {P} mj_pi_pts",
+        f"execute if score #a mj_n matches ..0 run return run {call('sans')}",
         f"execute as {P} run {call('rang')}",
         f"tag {P} add mj_pi_classe",
         f'execute in {DIM} as {BOARD} run data modify entity @s text set value ""',
@@ -447,6 +450,12 @@ def rules(g, kit):
             )
             for k in range(1, 11)
         ],
+        call("fin"),
+    )
+    F(
+        "sans",
+        f'execute in {DIM} as {BOARD} run data modify entity @s text set value ""',
+        *title(here, "fin du pictionary", "personne n'a trouvé de mot, personne ne gagne", stay=90),
         call("fin"),
     )
     F(

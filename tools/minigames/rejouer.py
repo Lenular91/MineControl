@@ -155,6 +155,13 @@ def write(kit, arenas):
         "scoreboard players set @s mj_enc_t 0",
         *[f"tag @s remove {tag}" for tag in ("mj_encore", "mj_ensemble", "mj_rejoue")],
     )
+    F(
+        "quitte",  # /hub: whoever leaves before the end no longer wants to come back there
+        f"execute if score @s mj_lieu matches {numeros.PLAYING} run return run {call('part')}",
+        call("oublie"),
+    )
+    F("part", *look("mj_lieu", "change"))
+    F("change", f"$execute if score #$(i)_p mj_n matches 0..2 run {call('oublie')}")
     F("laisse", call("oublie"), say("@s", grey("La carte n'est pas libre : choisis un autre jeu.")), no)
     F("prise", call("oublie"), say("@s", grey("Une autre partie s'y joue déjà : choisis un autre jeu.")), no)
 

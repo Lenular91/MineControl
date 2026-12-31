@@ -566,11 +566,14 @@ def test_a_piece_that_was_not_laid_is_noticed() -> None:
         assert held["palette"][block["state"]]["Name"] == f"minecraft:{found[4]}"
     # it is drawn again at the next start
     assert "scoreboard players set #rate mj_n 0" in pack["function/construire.mcfunction"]
-    again = "execute if score #rate mj_n matches 1 run schedule function minijeux:construire 40t"
+    again = (
+        "execute if score #rate mj_n matches 1 run execute"
+        " in minecraft:overworld run schedule function minijeux:construire 40t"
+    )
     assert again in pack["function/charge.mcfunction"]
     # and not at once: the server would never stop drawing
     done = pack["function/fini.mcfunction"].splitlines()
-    clear = "execute if score #rate mj_n matches 1 run schedule clear minijeux:construire"
+    clear = again.replace("schedule function", "schedule clear").removesuffix(" 40t")
     assert done.index("function minijeux:charge") < done.index(clear)
 
 
