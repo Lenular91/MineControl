@@ -168,6 +168,23 @@ def test_an_arena_is_open_only_once_its_end_is_over(game: str) -> None:
     assert all(f"unless score #{game}_p mj_n matches 3" in line for line in opens)
 
 
+def test_after_a_crash_nobody_is_in_an_arena_any_more() -> None:
+    """Only the arena takes a player's place back, when they leave: a server that dies does not."""
+    pack = _data_pack()
+    start = pack["function/charge.mcfunction"].splitlines()
+    # never while somebody plays: « /reload » loads the pack too
+    forget = "execute unless entity @a run scoreboard players reset * mj_lieu"
+    assert start.index("scoreboard objectives add mj_lieu dummy") < start.index(forget)
+    back = pack["function/sort.mcfunction"].splitlines()
+    assert "execute unless score @s mj_lieu matches 0.. run function minijeux:arene/panne" in back
+    tidy = pack["function/arene/panne.mcfunction"].splitlines()
+    assert "scoreboard players set @s mj_lieu 0" in tidy
+    assert "attribute @s attack_damage base set 1" in tidy  # the plugin of the arenas gives two
+    halls = {name.split("/")[-1][4:-11] for name in pack if name.startswith("function/soiree/fin_")}
+    assert halls
+    assert {f"tag @s remove mj_vivant_{hall}" for hall in halls} <= set(tidy)
+
+
 def test_what_is_planned_is_cancelled_in_the_same_world() -> None:
     """A plan made from the world of the arenas is not found by who cancels it from the lobby:
     « back to the lobby in 8 seconds » then sent away the players of the next game."""

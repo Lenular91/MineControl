@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 from pathlib import Path
@@ -37,6 +38,7 @@ IN = "execute in minijeux:arenes run "
 TROUBLE = re.compile(r"ERROR|Exception|Failed to|Couldn't|Unknown (?:function|command)|Incorrect argument|Can't keep up")
 QUIET = re.compile(r"WorldEdit|look up profile|MinecraftClientHttp|moved too quickly|moved wrongly|Failed to (?:send|encode|deliver) packet|lost connection|ClosedChannel|Connection reset|ChunkEntitySlices|Mannequin\[")
 PLACES = 60  # robots at once
+PACK = "world/datapacks/minecontrol-minijeux"
 PASSWORD = "robots-of-the-test-server"
 
 
@@ -121,9 +123,23 @@ class Lab:
         path.write_text("".join(f"{k}={v}\n" for k, v in values.items()), "utf-8", newline="\n")
         self.port, self.rcon_port = int(values["server-port"]), port
 
+    def same_pack(self) -> None:
+        """The games of this repository, even when they changed since the last test without a new revision."""
+        with zipfile.ZipFile(ROOT / "backend/src/minecontrol/assets/minigames.zip") as bundle:
+            head = f"files/{PACK}/data/"
+            names = [n for n in bundle.namelist() if n.startswith(head) and not n.endswith("/")]
+            files = [(self.home / n.removeprefix("files/"), n) for n in names]
+            if all(path.is_file() and path.read_bytes() == bundle.read(n) for path, n in files):
+                return
+        mark = self.home / PACK / "minecontrol.json"
+        if mark.is_file():
+            said = json.loads(mark.read_text("utf-8"))
+            mark.write_text(json.dumps(said | {"revision": said["revision"] - 1}), "utf-8")
+
     def start(self, update: bool = True) -> None:
-        self.until(lambda: self.status() == "stopped", 60, "the server is not stopped")
+        self.until(lambda: self.status() in ("stopped", "crashed"), 60, "the server is not stopped")
         if update:
+            self.same_pack()
             state = self.call("GET", f"{self.path}/minigames")[1]
             if state.get("update_available"):
                 code, said = self.call("POST", f"{self.path}/minigames/update")
@@ -172,6 +188,17 @@ class Lab:
             self.app.terminate()
             self.app.wait(30)
             self.app = None
+
+    def die(self) -> None:
+        """Java is killed at once, as when the power goes. Only the test server: the folder was checked."""
+        off = {"restart_on_crash": False, "daily_restart_time": None, "start_with_app": False}
+        self.call("PUT", f"{self.path}/reliability", off)
+        java = self.java()
+        java.kill()
+        java.wait(20)
+        for robot in self.robots:
+            robot.leave()
+        self.robots, self._rcon = [], threading.local()
 
     def java(self) -> psutil.Process:
         for process in psutil.process_iter(["name"]):

@@ -1457,10 +1457,17 @@ for g in ALL:
         + "\n",
     )
 W(
+    fn
+    / "arene/panne.mcfunction",  # back after a crash: what the plugin of the arenas does when somebody leaves
+    "scoreboard players set @s mj_lieu 0\nattribute @s attack_damage base set 1\n"
+    + "".join(f"tag @s remove mj_vivant_{g['id']}\n" for g in ALL),
+)
+W(
     fn / "sort.mcfunction",
     "\n".join(
         [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN + AIR]
         + [f"function {NS}:arene/aucune", "tag @s add mj_hub"]
+        + [f"execute unless score @s mj_lieu matches 0.. run function {NS}:arene/panne"]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
     )
@@ -1493,6 +1500,7 @@ charge = [
     "scoreboard objectives add mj_rang dummy",
     "scoreboard objectives add mj_yaw dummy",
     "scoreboard objectives add mj_lieu dummy",
+    "execute unless entity @a run scoreboard players reset * mj_lieu",  # who was in an arena when the server died
     "scoreboard objectives add mj_tab dummy",
     "scoreboard objectives setdisplay list mj_tab",
     # Operators would read every order MineControl gives; the console still shows them

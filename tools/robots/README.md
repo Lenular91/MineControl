@@ -27,6 +27,7 @@ Sous Linux : `backend/.venv/bin/python`.
 | `campaign.py --plan` | Dit ce qui serait joué, sans serveur | quelques secondes |
 | `soak.py --minutes 180` | Des parties au hasard pendant des heures, et la mémoire à chaque repos | au choix |
 | `perf.py --players 0,10,25,50` | La durée d'un tick et le processeur, diagnostic coupé, essentiel, avancé | environ 20 minutes |
+| `crash.py` | Tue le serveur d'essai en pleine partie, dans un jeu de chaque, puis vérifie le redémarrage | environ 10 minutes |
 
 Avec `--attach`, les robots prennent un serveur qu'une autre commande garde ouvert.
 
