@@ -14,7 +14,7 @@
 
 - **RCON, sur cette machine seulement.** Une question posée par RCON reçoit sa réponse en 0,2 à 1,5 ms et n'écrit rien dans la console. Une seule connexion reste
   ouverte par serveur : elle y laisse une ligne quand elle s'ouvre et une quand elle se ferme.
-  - Il n'est ouvert que sur un Paper qui connaît `rcon.ip`, ce que MineControl vérifie dans le serveur lui-même. Il écoute alors sur 127.0.0.1. Ailleurs, RCON
+  - Il n'est ouvert que sur un Paper qui connaît `rcon.ip`, ce que MineControl vérifie dans le serveur lui-même. Seul compte le serveur que `server.jar` annonce, avec la bonne empreinte SHA-256 : les versions précédentes restent dans le dossier et ne prouvent rien. Au moindre doute, RCON reste fermé. Il écoute alors sur 127.0.0.1. Ailleurs, RCON
     écouterait sur toutes les adresses de la machine : MineControl ne l'ouvre pas, et dit que la mesure n'est pas disponible.
   - Le mot de passe est aléatoire, refait à chaque démarrage, jamais affiché, et retiré des sauvegardes. Avant de l'envoyer, MineControl vérifie que c'est bien le
     serveur qui écoute, et seulement sur 127.0.0.1.

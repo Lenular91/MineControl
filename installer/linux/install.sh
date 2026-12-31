@@ -16,7 +16,8 @@ UNIT=/etc/systemd/system/minecontrol.service
 PORT=8795
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
-say() { printf '[MineControl] %s\n' "$*"; }
+# Nobody may be reading any more (a lost connection): that must not stop a repair.
+say() { printf '[MineControl] %s\n' "$*" || true; }
 fail() { say "Échec : $*" >&2; exit 1; }
 
 # Stopping MineControl stops its Minecraft servers: ask first.
@@ -34,11 +35,18 @@ stop_service() {
     systemctl stop minecontrol
 }
 
-# Whatever stops this script (a full disk...), MineControl does not stay stopped.
-STOPPED=
+# Whatever stops this script (systemd refuses, a full disk, Ctrl+C, a lost connection...),
+# MineControl does not stay stopped, nor halfway between two versions.
+STOPPED= # the service was running
+CHANGED= # an older version was there, and is being replaced
 leave() {
+    code=$?
+    trap - EXIT
+    trap '' HUP INT TERM
     rm -rf /opt/minecontrol.new
+    [ -z "$CHANGED" ] || go_back
     [ -z "$STOPPED" ] || systemctl restart minecontrol || true
+    exit "$code"
 }
 
 answers() {
@@ -67,31 +75,55 @@ save() {
     done
 }
 
-# Back to the program that worked, with its database. What the newer one wrote is kept aside.
-go_back() {
-    say "La nouvelle version ne répond pas. Retour à celle d'avant..."
-    journalctl -u minecontrol -n 30 --no-pager 2>/dev/null || true
-    STOPPED=yes
-    systemctl stop minecontrol || true
-    rm -rf /opt/minecontrol.refused
-    mv "$PROGRAM" /opt/minecontrol.refused
-    mv /opt/minecontrol.old "$PROGRAM"
-    if [ -f "$SAVED/minecontrol.db" ]; then
-        aside="$(dirname "$DATABASE")/refused-$(date +%Y%m%d-%H%M%S)"
-        (umask 077 && mkdir "$aside")
-        chown minecontrol:minecontrol "$aside"
-        for file in "$DATABASE" "$DATABASE-wal" "$DATABASE-shm"; do
-            [ ! -f "$file" ] || mv "$file" "$aside/"
-        done
-        for file in "$SAVED"/minecontrol.db*; do
-            cp -p "$file" "$(dirname "$DATABASE")/"
-        done
+database_changed() {
+    for file in minecontrol.db minecontrol.db-wal; do
+        [ -f "$SAVED/$file" ] || [ -f "$(dirname "$DATABASE")/$file" ] || continue
+        cmp -s "$SAVED/$file" "$(dirname "$DATABASE")/$file" || return 0
+    done
+    return 1
+}
+
+# What the newer version wrote is kept aside. Copied first, then moved: a full disk changes
+# nothing.
+put_database_back() {
+    folder=$(dirname "$DATABASE")
+    now=$(date +%Y%m%d-%H%M%S)
+    rm -rf "$folder/restoring"
+    if ! { (umask 077 && mkdir "$folder/restoring") &&
+        cp -p "$SAVED"/minecontrol.db* "$folder/restoring/"; }; then
+        rm -rf "$folder/restoring"
+        mv "$SAVED" "/opt/minecontrol.saved-$now"
+        # Not started: this version must not write in the database of the newer one
+        fail "la version d'avant est remise, mais pas sa base (disque plein ?). MineControl est arrêté. La base est dans /opt/minecontrol.saved-$now."
     fi
-    [ ! -f "$SAVED/minecontrol.service" ] || cp -p "$SAVED/minecontrol.service" "$UNIT"
-    sync
-    systemctl daemon-reload
+    (umask 077 && mkdir "$folder/refused-$now")
+    chown minecontrol:minecontrol "$folder/refused-$now"
+    for file in "$DATABASE" "$DATABASE-wal" "$DATABASE-shm"; do
+        [ ! -f "$file" ] || mv "$file" "$folder/refused-$now/"
+    done
+    mv "$folder/restoring"/* "$folder/"
+    rmdir "$folder/restoring"
+}
+
+# Back to the program that worked, with its service and its database. Also from "leave", at
+# any point of the change: the newer program may not be in place yet.
+go_back() {
+    CHANGED=
     STOPPED=
-    systemctl restart minecontrol
+    trap '' HUP INT TERM
+    say "La nouvelle version n'a pas pu être mise en marche. Retour à celle d'avant..."
+    journalctl -u minecontrol -n 30 --no-pager 2>/dev/null || true
+    systemctl stop minecontrol || true
+    if [ -d /opt/minecontrol.old ]; then
+        rm -rf /opt/minecontrol.refused
+        [ ! -d "$PROGRAM" ] || mv "$PROGRAM" /opt/minecontrol.refused
+        mv /opt/minecontrol.old "$PROGRAM"
+    fi
+    [ ! -f "$SAVED/minecontrol.service" ] || cp -p "$SAVED/minecontrol.service" "$UNIT" || true
+    systemctl daemon-reload || true
+    if [ -f "$SAVED/minecontrol.db" ] && database_changed; then put_database_back; fi
+    sync
+    systemctl restart minecontrol || true
     wait_for_answer ||
         fail "la version d'avant ne répond pas non plus. Détails : journalctl -u minecontrol -n 50"
     rm -rf /opt/minecontrol.refused "$SAVED"
@@ -121,6 +153,7 @@ esac
 
 say "Copie du programme..."
 trap leave EXIT
+trap 'exit 1' HUP INT TERM # without this, dash would not call "leave"
 rm -rf /opt/minecontrol.new
 mkdir -p /opt/minecontrol.new
 cp -R "$HERE/python" "$HERE/frontend" /opt/minecontrol.new/
@@ -146,6 +179,7 @@ if [ -d /opt/minecontrol.old ]; then
 elif [ -d "$PROGRAM" ]; then
     save
 fi
+if [ -d /opt/minecontrol.old ] || [ -d "$PROGRAM" ]; then CHANGED=yes; fi
 # First the unit: it repairs a cut between the two moves below
 install -m 0644 "$HERE/minecontrol.service" "$UNIT"
 systemctl daemon-reload
@@ -153,15 +187,15 @@ sync
 if [ -d "$PROGRAM" ]; then mv "$PROGRAM" /opt/minecontrol.old; fi
 mv /opt/minecontrol.new "$PROGRAM"
 systemctl enable --quiet minecontrol
-STOPPED=
-systemctl restart minecontrol
 
 say "Démarrage..."
-if ! wait_for_answer; then
-    [ -d /opt/minecontrol.old ] ||
-        fail "MineControl ne répond pas. Détails : journalctl -u minecontrol -n 50"
-    go_back
+# "restart" may fail at once (a service that systemd refuses): nothing would ever answer
+if ! systemctl restart minecontrol || ! wait_for_answer; then
+    [ -z "$CHANGED" ] || go_back
+    fail "MineControl ne répond pas. Détails : journalctl -u minecontrol -n 50"
 fi
+CHANGED=
+STOPPED=
 rm -rf /opt/minecontrol.old "$SAVED"
 
 address=$(hostname -I 2>/dev/null | cut -d' ' -f1)

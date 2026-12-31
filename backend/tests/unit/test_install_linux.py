@@ -11,16 +11,28 @@ from pathlib import Path
 import pytest
 
 LINUX = Path(__file__).resolve().parents[3] / "installer" / "linux"
-SHELL = shutil.which("sh")
+DASH = shutil.which("dash")  # the ``sh`` of Debian
+SHELL = DASH or shutil.which("sh")
+SH = "dash" if DASH else "sh"
 pytestmark = pytest.mark.skipif(SHELL is None, reason="needs a Unix shell")
 
 # ``systemctl``: the service answers if the program put in place says so.
 _SYSTEMCTL = """#!/bin/sh
 echo "$*" >> "$ROOT/calls"
+if [ -e "$ROOT/cut" ] && [ "$*" = "$(cat "$ROOT/cut")" ]; then
+    rm "$ROOT/cut"
+    kill -s HUP "$PPID"  # the SSH connection is lost
+fi
+if [ -e "$ROOT/refused" ] && [ "$*" = "$(cat "$ROOT/refused")" ]; then
+    rm "$ROOT/refused"
+    exit 1
+fi
 case $* in
     "is-active --quiet minecontrol") [ -e "$ROOT/active" ] ;;
     "stop minecontrol") rm -f "$ROOT/active" ;;
     "restart minecontrol")
+        rm -f "$ROOT/active"
+        [ -d "$ROOT/opt/minecontrol" ] && [ ! -e "$ROOT/opt/minecontrol/no-start" ] || exit 1
         : > "$ROOT/active"
         if [ -e "$ROOT/opt/minecontrol/migrates" ]; then
             echo newer > "$ROOT/data/database/minecontrol.db"
@@ -112,7 +124,7 @@ class Machine:
 
     def install(self, version: str, *marks: str) -> tuple[int, str]:
         folder = self.package(version, *marks)
-        return self.run(f'sh "{folder.as_posix()}/install.sh"')
+        return self.run(f'{SH} "{folder.as_posix()}/install.sh"')
 
     def version(self) -> str:
         return (self.opt / "minecontrol" / "version").read_text()
@@ -155,6 +167,107 @@ def test_a_version_that_does_not_answer_is_taken_back(machine: Machine) -> None:
     # What the newer one wrote is never thrown away
     (aside,) = machine.database.parent.glob("refused-*")
     assert (aside / "minecontrol.db").read_text() == "newer\n"
+
+
+def _is_back(machine: Machine) -> None:
+    """The older version runs again, with its database and its service."""
+    assert (machine.version(), machine.unit.read_text()) == ("1", "unit 1")
+    assert machine.database.read_text() == "played with 1"
+    assert (machine.database.parent / "minecontrol.db-wal").read_text() == "last round"
+    assert (machine.root / "active").exists()
+    assert machine.left() == ["minecontrol"]
+
+
+@pytest.fixture
+def older(machine: Machine) -> Machine:
+    machine.installed("1")
+    (machine.database.parent / "minecontrol.db-wal").write_text("last round")
+    return machine
+
+
+def test_a_version_that_systemd_cannot_start_is_taken_back(older: Machine) -> None:
+    """``systemctl restart`` fails at once: nothing ever answers."""
+    code, said = older.install("2", "no-start")
+    assert code == 1
+    assert "La version d'avant est de nouveau en marche" in said
+    _is_back(older)
+
+
+@pytest.mark.parametrize(
+    "call", ["daemon-reload", "enable --quiet minecontrol", "restart minecontrol"]
+)
+def test_any_refusal_of_systemd_takes_the_version_back(older: Machine, call: str) -> None:
+    (older.root / "refused").write_text(call)
+    code, said = older.install("2")
+    assert code == 1
+    assert "La version d'avant est de nouveau en marche" in said
+    _is_back(older)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "stop minecontrol",
+        "daemon-reload",
+        "enable --quiet minecontrol",
+        "restart minecontrol",
+    ],
+)
+def test_a_lost_connection_takes_the_version_back(older: Machine, call: str) -> None:
+    (older.root / "cut").write_text(call)
+    assert older.install("2", "migrates")[0] == 1
+    assert not (older.root / "cut").exists()
+    _is_back(older)
+
+
+def test_a_move_that_fails_takes_the_version_back(older: Machine) -> None:
+    folder = older.package("2")
+    mark, new = older.root / "moved", f"{older.opt.as_posix()}/minecontrol.new"
+    older._script(
+        older.bin / "mv",
+        f'''#!/bin/sh
+if [ "$1" = "{new}" ] && [ ! -e "{mark.as_posix()}" ]; then : > "{mark.as_posix()}"; exit 1; fi
+exec /usr/bin/mv "$@"
+''',
+    )
+    assert older.run(f'{SH} "{folder.as_posix()}/install.sh"')[0] == 1
+    _is_back(older)
+
+
+def test_when_the_older_one_does_not_start_either_it_is_said(older: Machine) -> None:
+    (older.opt / "minecontrol" / "no-start").touch()
+    code, said = older.install("2", "no-start")
+    assert code == 1
+    assert "la version d'avant ne répond pas non plus" in said
+    assert (older.version(), older.database.read_text()) == ("1", "played with 1")
+    assert older.unit.read_text() == "unit 1"
+
+
+def test_no_room_to_put_the_database_back_loses_nothing(older: Machine) -> None:
+    folder = older.package("2", "migrates", "broken")
+    older._script(
+        older.bin / "cp",
+        """#!/bin/sh
+case $* in *minecontrol.saved/minecontrol.db*) exit 1 ;; esac
+exec /usr/bin/cp "$@"
+""",
+    )
+    code, said = older.run(f'{SH} "{folder.as_posix()}/install.sh"')
+    assert code == 1
+    (saved,) = older.opt.glob("minecontrol.saved-*")
+    assert saved.name in said
+    assert (saved / "minecontrol.db").read_text() == "played with 1"
+    assert older.database.read_text() == "newer\n"
+    assert older.version() == "1"
+    # The older program must not write in the newer one's database
+    assert not (older.root / "active").exists()
+
+
+def test_a_first_install_that_systemd_cannot_start_stays(machine: Machine) -> None:
+    code, said = machine.install("1", "no-start")
+    assert code == 1
+    assert "ne répond pas" in said
+    assert machine.version() == "1"
 
 
 def test_a_first_install_that_does_not_answer_stays(machine: Machine) -> None:
@@ -209,7 +322,7 @@ def test_the_service_repairs_a_cut_between_two_moves(machine: Machine) -> None:
 def test_nothing_changes_without_a_yes(machine: Machine) -> None:
     machine.installed("1")
     folder = machine.package("2")
-    code, _ = machine.run(f'echo n | sh "{folder.as_posix()}/install.sh"')
+    code, _ = machine.run(f'echo n | {SH} "{folder.as_posix()}/install.sh"')
     assert code == 0
     assert (machine.version(), machine.left()) == ("1", ["minecontrol"])
     assert (machine.root / "active").exists()
@@ -219,6 +332,6 @@ def test_a_full_disk_leaves_minecontrol_running(machine: Machine) -> None:
     machine.installed("1")
     folder = machine.package("2")
     machine._script(machine.bin / "install", "#!/bin/sh\nexit 1\n")
-    assert machine.run(f'sh "{folder.as_posix()}/install.sh"')[0] == 1
+    assert machine.run(f'{SH} "{folder.as_posix()}/install.sh"')[0] == 1
     assert (machine.version(), machine.unit.read_text()) == ("1", "unit 1")
     assert (machine.root / "active").exists()

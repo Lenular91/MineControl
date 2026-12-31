@@ -37,6 +37,7 @@
 
 ## Ce qu'une mise à jour ne touche jamais
 
+  Le retour se fait aussi quand systemd refuse de démarrer la nouvelle version, quand une étape du remplacement échoue, et quand l'installation est interrompue (Ctrl+C, connexion SSH perdue). La base est d'abord copiée, puis mise en place : si le disque est plein, rien n'est perdu et l'ancien programme n'écrit pas dans la base du nouveau.
 - Les mondes en dehors du datapack, les données des joueurs, la liste blanche, les opérateurs.
 - Les manches, donc les classements et les records, les profils, les titres et les succès. Le retour en arrière n'y touche pas non plus : ce qui a été joué depuis
   reste acquis.
