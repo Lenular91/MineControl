@@ -20,18 +20,19 @@ from minecontrol.services.vitals import Missing, VitalsSampler
 from minecontrol.services.vitals_answers import (
     CHUNKS,
     Wake,
-    read_arenas,
+    read_arena,
     read_chunks,
     read_count,
     read_score,
-    read_wakes,
+    read_wake,
 )
 
 SHARED_SECONDS = 4.0
 _MOST_WORLDS = 30
 _MOST_ARENAS = 60  # awake at the same time: each is one question
 _WORLD = re.compile(r"[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,64}")
-_STORE = "data get storage minijeux:veille"
+_STORE = "storage minijeux:veille"
+_MOST_WAKES = 20
 _PLACE = re.compile(r"_([sm])(\d+)$")
 
 
@@ -128,18 +129,18 @@ class VitalsDetails:
         worlds = self._worlds(client, directory)
         arenas, wakes = None, None
         if minigames:
-            up = read_arenas(client.ask(f"{_STORE} debout"))
+            up = self._list(client, "debout", _MOST_ARENAS, read_arena)
             if up is not None:
                 states = {
                     arena: read_score(client.ask(f"scoreboard players get #{arena}_veille mj_n"))
-                    for arena in up[:_MOST_ARENAS]
+                    for arena in up
                 }
                 arenas = ArenasVitals(
                     total=self._total(server_id, pid, directory),
                     awake=[arena for arena, state in states.items() if state == 2],
                     waking=[arena for arena, state in states.items() if state == 1],
                 )
-            wakes = read_wakes(client.ask(f"{_STORE} reveils"))
+            wakes = self._list(client, "reveils", _MOST_WAKES, read_wake)
         return Details(
             worlds=worlds or [],
             worlds_missing=Missing.VERSION if worlds is None else None,
@@ -147,6 +148,17 @@ class VitalsDetails:
             arenas_missing=Missing.VERSION if arenas is None else None,
             wakes=wakes,
         )
+
+    @staticmethod
+    def _list[T](
+        client: RconClient, name: str, most: int, read: Callable[[str], T | None]
+    ) -> list[T] | None:
+        """One question for each element, since a long answer is cut. None: an older server."""
+        if not read_count(client.ask(f"execute if data {_STORE} {name}")):
+            return None
+        many = read_count(client.ask(f"execute if data {_STORE} {name}[]")) or 0
+        asked = (client.ask(f"data get {_STORE} {name}[{k}]") for k in range(min(many, most)))
+        return [found for text in asked if (found := read(text)) is not None]
 
     @staticmethod
     def _worlds(client: RconClient, directory: Path) -> list[WorldVitals] | None:

@@ -7,7 +7,7 @@ from minecontrol.services.vitals_answers import (
     TickState,
     Wake,
     WorldChunks,
-    read_arenas,
+    read_arena,
     read_chunks,
     read_count,
     read_game_time,
@@ -15,7 +15,7 @@ from minecontrol.services.vitals_answers import (
     read_longest,
     read_score,
     read_ticks,
-    read_wakes,
+    read_wake,
 )
 
 TICK_QUERY = (
@@ -65,12 +65,9 @@ def test_the_rest() -> None:
 
 
 def test_arenas_and_wakes() -> None:
-    assert read_arenas(STORAGE + '[{i: "jump"}, {i: "dropper_m2"}]') == ["jump", "dropper_m2"]
-    assert read_arenas(STORAGE + "[]") == []
-    assert read_wakes(STORAGE + '[{ms: 812, i: "jump"}, {i: "rush", ms: 95}]') == [
-        Wake("jump", 812),
-        Wake("rush", 95),
-    ]
+    assert read_arena(STORAGE + '{i: "dropper_m2"}') == "dropper_m2"
+    assert read_wake(STORAGE + '{ms: 812, i: "jump"}') == Wake("jump", 812)
+    assert read_wake(STORAGE + '{i: "rush", ms: 95}') == Wake("rush", 95)
 
 
 @pytest.mark.parametrize(
@@ -80,6 +77,7 @@ def test_arenas_and_wakes() -> None:
         "Unknown or incomplete command. See below for error\ntick query<--[HERE]",
         'Unknown command. Type "/help" for help.',
         "Found no elements matching eveillees",
+        STORAGE + '[{i: "jump", ms: 640}, {i: "rush", ms: ...',
         "Can't get value of mj_n for #x; none is set",
         "Incorrect argument for command",
     ],
@@ -87,6 +85,6 @@ def test_arenas_and_wakes() -> None:
 def test_no_answer_is_never_a_zero(answer: str) -> None:
     readers = (
         read_ticks, read_longest, read_heap, read_game_time, read_chunks, read_count,
-        read_score, read_arenas, read_wakes,
+        read_score, read_arena, read_wake,
     )  # fmt: skip
     assert [reader(answer) for reader in readers] == [None] * len(readers)

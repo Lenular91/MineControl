@@ -29,7 +29,7 @@ _TICKING = re.compile(r"Entity ?Ticking: (\d+)", re.IGNORECASE)
 _PASSED = re.compile(r"Test passed[.,] count: (\d+)", re.IGNORECASE)
 _ARENA = re.compile(r'\bi: ?"([a-z0-9_]{1,40})"')
 _MS = re.compile(r"\bms: ?(\d{1,9})\b")
-_CONTENTS = re.compile(r"following contents: (\[.*\])\s*$", re.DOTALL)
+_THING = re.compile(r"following contents: (\{[^{}]*\})\s*$")
 
 
 class TickState(StrEnum):
@@ -148,28 +148,19 @@ def read_score(text: str) -> int | None:
     return None if found is None else int(found[1])
 
 
-def _items(text: str) -> list[str] | None:
-    found = _CONTENTS.search(_plain(text))
-    if found is None:
-        return None
-    return re.findall(r"\{[^{}]*\}", found[1])
+def _thing(text: str) -> str:
+    """One element of a list: the game cuts a longer answer, « [{i: "a"}, {i: "b"},... »."""
+    found = _THING.search(_plain(text))
+    return "" if found is None else found[1]
 
 
-def read_arenas(text: str) -> list[str] | None:
-    """``data get storage`` of a list of arenas; None: this server has no such list."""
-    items = _items(text)
-    if items is None:
-        return None
-    return [found[1] for item in items if (found := _ARENA.search(item))]
+def read_arena(text: str) -> str | None:
+    """``data get storage`` of one arena of a list."""
+    found = _ARENA.search(_thing(text))
+    return None if found is None else found[1]
 
 
-def read_wakes(text: str) -> list[Wake] | None:
-    """Oldest first."""
-    items = _items(text)
-    if items is None:
-        return None
-    return [
-        Wake(arena[1], int(ms[1]))
-        for item in items
-        if (arena := _ARENA.search(item)) and (ms := _MS.search(item))
-    ]
+def read_wake(text: str) -> Wake | None:
+    thing = _thing(text)
+    arena, ms = _ARENA.search(thing), _MS.search(thing)
+    return Wake(arena[1], int(ms[1])) if arena and ms else None

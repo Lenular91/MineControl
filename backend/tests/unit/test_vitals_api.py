@@ -41,6 +41,7 @@ from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
 
 STORAGE = "Storage minijeux:veille has the following contents: "
+AWAKE = {"jump": 2, "rush_s2": 1, "spleef": 2, "murder": 2, "towers": 2}  # 1: waking up
 ANSWERS = {
     "tick query": TICK_QUERY,
     "mspt": MSPT,
@@ -48,11 +49,24 @@ ANSWERS = {
     "paper chunkinfo": CHUNKS,
     "execute in minecraft:overworld if entity @e[distance=0..]": "Test passed. Count: 106",
     "execute in minijeux:arenes if entity @e[distance=0..]": "Test failed",
-    "data get storage minijeux:veille debout": STORAGE + '[{i: "jump"}, {i: "rush_s2"}]',
-    "data get storage minijeux:veille reveils": STORAGE
-    + '[{i: "jump", ms: 640}, {i: "rush_s2", ms: 95}]',
-    "scoreboard players get #jump_veille mj_n": "#jump_veille has 2 [mj_n]",
-    "scoreboard players get #rush_s2_veille mj_n": "#rush_s2_veille has 1 [mj_n]",
+    # a long list is cut by the game: « [{i: "a"}, {i: "b"},... », and says nothing
+    "data get storage minijeux:veille debout": STORAGE + '[{i: "jump"}, {i: "rush_s2"},...',
+    "data get storage minijeux:veille reveils": STORAGE + '[{i: "jump", ms: 640}, ...',
+    "execute if data storage minijeux:veille debout": "Test passed. Count: 1",
+    "execute if data storage minijeux:veille debout[]": "Test passed. Count: 5",
+    "execute if data storage minijeux:veille reveils": "Test passed. Count: 1",
+    "execute if data storage minijeux:veille reveils[]": "Test passed. Count: 3",
+    **{
+        f"data get storage minijeux:veille debout[{k}]": STORAGE + f'{{i: "{arena}"}}'
+        for k, arena in enumerate(AWAKE)
+    },
+    **{
+        f"scoreboard players get #{arena}_veille mj_n": f"#{arena}_veille has {state} [mj_n]"
+        for arena, state in AWAKE.items()
+    },
+    "data get storage minijeux:veille reveils[0]": STORAGE + '{i: "spleef", ms: 812}',
+    "data get storage minijeux:veille reveils[1]": STORAGE + '{i: "jump", ms: 640}',
+    "data get storage minijeux:veille reveils[2]": STORAGE + '{ms: 95, i: "rush_s2"}',
 }
 
 
@@ -224,19 +238,29 @@ def test_a_running_server_of_minigames(
         {"world": "minijeux:arenes", "loaded_chunks": 0, "ticking_chunks": 0, "entities": 0},
     ]
     arenas = details["arenas"]
-    assert arenas["asleep"] == arenas["total"] - 2
-    assert arenas["awake"] == [arena_name("jump")]
+    assert arenas["asleep"] == arenas["total"] - 5
+    assert arenas["awake"] == [arena_name(a) for a, state in AWAKE.items() if state == 2]
     assert arenas["waking"] == ["Rush · salle 2"]
     assert details["wakes"] == [
         {"arena": "Rush · salle 2", "ms": 95},
         {"arena": arena_name("jump"), "ms": 640},
+        {"arena": arena_name("spleef"), "ms": 812},
     ]
     asked = len(rcon.asked)
     _get(client, server_id, "/details")
     assert not [c for c in rcon.asked[asked:] if "chunkinfo" in c]  # shared for a moment
 
+    nobody = ANSWERS | {
+        f"execute if data storage minijeux:veille {name}[]": "Test failed"
+        for name in ("debout", "reveils")
+    }
+    rcon.answer = lambda command: nobody.get(command, "Found no elements matching debout[0]")
+    app.state.vitals_details.monotonic = lambda: 5e11
+    quiet = _get(client, server_id, "/details")
+    assert (quiet["arenas"]["awake"], quiet["arenas"]["waking"], quiet["wakes"]) == ([], [], [])
+
     older = {k: v for k, v in ANSWERS.items() if "storage" not in k}
-    rcon.answer = lambda command: older.get(command, "Found no elements matching debout")
+    rcon.answer = lambda command: older.get(command, "Test failed")
     app.state.vitals_details.monotonic = lambda: 1e12
     old = _get(client, server_id, "/details")
     assert (old["arenas"], old["arenas_missing"], old["wakes"]) == (None, "version", None)

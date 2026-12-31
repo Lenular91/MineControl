@@ -37,6 +37,8 @@
   mise à jour interrompue ou annulée, points suspendus. Chacune dit quoi faire.
 - **Les mini-jeux tiennent la liste** des arènes éveillées et des vingt derniers réveils (révision 51), dans un stockage que MineControl lit. Un serveur plus ancien
   n'a pas ces deux mesures avant sa mise à jour.
+- **Une liste est demandée élément par élément.** Par RCON, Minecraft coupe une longue réponse par « ... » après une centaine de caractères, sans le dire. Les
+  robots l'ont montré avec quatre arènes éveillées (ADR 0105). La console, elle, donne toute la réponse.
 - **L'onglet « Graphiques » devient « Diagnostic »** et garde ses courbes. L'ancienne adresse l'ouvre toujours. Le même onglet montre les versions, le journal des mises à
   jour, la vérification des fichiers et le retour à la version précédente (ADR 0103).
 
