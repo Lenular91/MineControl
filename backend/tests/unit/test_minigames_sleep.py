@@ -220,3 +220,19 @@ def test_the_scores_of_the_sleep_belong_to_it() -> None:
         f"function/veille/{name}.mcfunction"
         for name in ("reveille", "eveillee", "compte", "seule", "remise")
     }
+
+
+def test_minecontrol_can_tell_who_is_awake_and_how_long_it_took() -> None:
+    """Two lists, whatever the number of arenas: one question each (ADR 0104)."""
+    wakes, awake = _function("veille/reveille"), _function("veille/eveillee").splitlines()
+    assert f'$data modify storage {STORE} debout append value {{i:"$(i)"}}' in wakes
+    assert wakes.index("matches 1..2 run return 0") < wakes.index("debout append")  # only once
+    assert f'$data remove storage {STORE} debout[{{i:"$(i)"}}]' in _function("veille/seule")
+    assert "$stopwatch restart minijeux:$(i)" in wakes
+    measured = awake.index(
+        "$execute store result score #veille_ms mj_n run stopwatch query minijeux:$(i) 1000"
+    )
+    assert f'{STORE} reveils append value {{i:"$(i)",ms:0}}' in awake[measured + 2]
+    assert awake[-1].endswith(f"run data remove storage {STORE} reveils[0]")  # it never grows
+    for name in ("debout", "reveils"):
+        assert f"data modify storage {STORE} {name} set value []" in _function("veille/remise")

@@ -10,7 +10,8 @@ few in each tick, then all the others, which are already there and cost nearly n
 
 Storage ``minijeux:veille``: ``a.<id>`` what to know of an arena (i its id, n its number, s that of its balcony, g the
 grid, r the strips), ``noms`` the ids by number, with what a spectator needs, ``file`` the arenas that wake up, the first
-one is at work.
+one is at work, ``debout`` those that are not asleep and ``reveils`` how long the last ones took to wake up: MineControl
+reads both, with one question whatever the number of arenas (ADR 0104).
 Scores (mj_n): #<id>_veille 0 asleep, 1 waking up, 2 awake; #<id>_veille_t the seconds before it sleeps; #<id>_veille_d
 which signs it has. Not « _ev »: BedWars counts its events there. #eveillees: how many arenas are not asleep, counted
 again each second; at 0, nothing runs for them (« arene/tic », « arene/seconde »). #reprise 1: those that sleep run once,
@@ -28,6 +29,7 @@ READ = 5  # ticks left to the game to read the neighbours of the grid
 PATIENCE = 120  # ticks before a player is sent in anyway: the rest is then loaded at once (« vite »)
 REACH = 2  # chunks around a loaded one that the game reads by itself
 STORE = "minijeux:veille"
+WAKES = 20  # the last ones that are kept
 
 
 def chunks(area):
@@ -103,6 +105,9 @@ def write(kit, dim, arenas, drawn):
         "$scoreboard players set #$(i)_veille mj_n 1",
         "scoreboard players set #eveillees mj_n 1",  # at once; « arene/seconde » counts them
         f"$data modify storage {STORE} file append from storage {STORE} a.$(i)",
+        f'$data modify storage {STORE} debout append value {{i:"$(i)"}}',
+        f"$stopwatch create {NS}:$(i)",  # the real time: that of the game stands still while it loads
+        f"$stopwatch restart {NS}:$(i)",
     )
     F(
         "pas",  # each tick, while an arena wakes up
@@ -139,6 +144,11 @@ def write(kit, dim, arenas, drawn):
         # its signs and characters, once after an update or a new drawing
         f"$execute unless score #$(i)_veille_d mj_n = #deco mj_n run function {NS}:deco/$(i)",
         "$scoreboard players operation #$(i)_veille_d mj_n = #deco mj_n",
+        f"$execute store result score #veille_ms mj_n run stopwatch query {NS}:$(i) 1000",
+        f"$stopwatch remove {NS}:$(i)",
+        f'$data modify storage {STORE} reveils append value {{i:"$(i)",ms:0}}',
+        f"execute store result storage {STORE} reveils[-1].ms int 1 run scoreboard players get #veille_ms mj_n",
+        f"execute if data storage {STORE} reveils[{WAKES}] run data remove storage {STORE} reveils[0]",
     )
     F(
         "vite",  # all at once: the game would start on half a map
@@ -178,6 +188,7 @@ def write(kit, dim, arenas, drawn):
         "$scoreboard players remove #$(i)_veille_t mj_n 1",
         "$execute if score #$(i)_veille_t mj_n matches 1.. run return 0",
         "$scoreboard players set #$(i)_veille mj_n 0",
+        f'$data remove storage {STORE} debout[{{i:"$(i)"}}]',
         f"$data modify storage {STORE} t set from storage {STORE} a.$(i)",
         call("endort"),
     )
@@ -230,7 +241,7 @@ def write(kit, dim, arenas, drawn):
     F(
         "remise",
         f"execute in {dim} run forceload remove all",
-        f"data modify storage {STORE} file set value []",
+        *(f"data modify storage {STORE} {name} set value []" for name in ("file", "debout", "reveils")),
         "scoreboard players set #veille mj_n 0",
         "scoreboard players set #eveillees mj_n 0",
         "scoreboard players set #reprise mj_n 1",
