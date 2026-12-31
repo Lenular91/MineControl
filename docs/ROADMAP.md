@@ -580,6 +580,12 @@
   - [x] Mêmes réponses qu'avant sur 1 000, 10 000 et 50 000 manches simulées, huit personnes à la fois
   - [x] Classements justes après un redémarrage, une base restaurée ou une mise à jour
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 94 - Des mises à jour sûres** (branche `feat/cartes-endormies`) ([ADR 0103](adr/0103-mises-a-jour-sures.md))
+  - [x] Mise à jour des mini-jeux tout ou rien, fichiers vérifiés, récupération automatique après une coupure
+  - [x] Journal des mises à jour, retour à la version précédente, sauvegarde juste avant au choix
+  - [x] Coupures à chaque étape dans les tests, et application tuée six fois en pleine mise à jour réelle
+  - [x] Installateur Linux : l'ancien programme et sa base reviennent si le nouveau ne répond pas
+  - [ ] Essayer l'installateur sur la vraie machine Linux
 - [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
   50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
   boussole, six cartes par jeu

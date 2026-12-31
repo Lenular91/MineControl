@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: « Mettre à jour » is all or nothing, even if the power goes in the middle. The new files are read back before and after
+  they take the place of the older ones, and MineControl ends or undoes at its next start an update that was cut. A server
+  never starts on half an update. Every update is kept in a journal, the version before can be put back, and the server can be backed
+  up just before. The worlds, the rounds, the records, the profiles and the achievements are never touched. See
+  [ADR 0103](docs/adr/0103-mises-a-jour-sures.md).
+- Linux: when a new version does not answer, the installer puts the older one back with its database, and a power cut during the
+  installation no longer leaves the machine without a program.
 - Minigames: L'imposteur moves to a flying ship of fifteen rooms, furnished with 3D models. Sixteen tasks take the place of
   the ten of the palace, some of them in several rooms, with drawn windows, a wheel to hold, needles to stop and lanterns to
   shoot. Everybody chooses the colour of their kimono, reads their tasks at the right of the screen and holds a map. The
