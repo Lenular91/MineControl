@@ -4,11 +4,11 @@ MineControl's data pack and the arenas' settings print three kinds of lines:
 
 - « Running function minijeux:phase/spleef_2 »: a game changes phase;
 - « Bob has 2 [mj_lieu] »: where Bob is (0 the lobby, 1 the first game, 2 the
-  second, 1001 the balcony of the first, 101 on the servers that had less than a
-  hundred arenas, ADR 0101). A game can have several rooms, each
-  with a number of its own after those of the games, and its own phases. The
-  numbers are those of the server's files, which may be older than this version
-  of MineControl. As long as they cannot be read, no round counts (ADR 0099);
+  second, 1001 the balcony of the first, 101 before ADR 0101). A game can have
+  several rooms, each with a number of its own after those of the games, and its
+  own phases. The numbers are those of the server's files, which may be older than
+  this version of MineControl. As long as they cannot be read, no round counts
+  (ADR 0099), and a number that none of them has is nowhere: it is never guessed;
 - « Bob has 3 [mj_rang] »: Bob left the round, three players were still in
   (1: won, 100: still in when the time was up, 0: nothing to count). In a race
   it is the place at the finish, 101 for whoever did not get there.
@@ -48,8 +48,8 @@ _RECORDS = re.compile(
 )
 _ONE_RECORD = re.compile(r"(\w+): \{([^}]*)\}", re.ASCII)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-_BALCONY = 1000  # added to the number of an arena for who watches
-_OLD_BALCONY = 100  # before ADR 0101: a server then had 99 arenas at most
+BALCONY = 1000  # added to the number of an arena for who watches (ADR 0101)
+OLD_BALCONY = 100  # before that: a server then had 99 arenas at most
 STILL_IN = 100  # rank of whoever was still in when the time was up
 NOT_ARRIVED = 101  # rank of whoever did not finish a race
 END_SECONDS = 8.0  # the winner's screen lasts five seconds
@@ -67,6 +67,14 @@ class GamePhase(StrEnum):
 _PHASES = (GamePhase.WAITING, GamePhase.COUNTDOWN, GamePhase.PLAYING, GamePhase.ENDED)
 # What a game with several rooms says of itself: what its busiest room does
 _BUSIEST = (GamePhase.PLAYING, GamePhase.COUNTDOWN, GamePhase.ENDED, GamePhase.WAITING)
+
+
+@dataclass(frozen=True, slots=True)
+class Arenas:
+    """All those of a server, and what the numbers of its console mean."""
+
+    rooms: tuple[tuple[str, str], ...]  # (id, game), in the order of their numbers
+    balcony: int = BALCONY
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +146,7 @@ class _Run:
     known: bool = False  # what the numbers of its files mean
     tried: float = 0.0
     rooms: tuple[str, ...] = ()  # in the order of their numbers
+    balcony: int = BALCONY
     game_of: dict[str, str] = field(default_factory=dict)
     games: dict[str, _Game] = field(default_factory=dict)  # one for each room
     phases: dict[str, tuple[GamePhase, float]] = field(default_factory=dict)  # not known yet
@@ -145,10 +154,9 @@ class _Run:
 
 
 def _arena(run: _Run, place: int) -> int:
-    """The number of the arena somebody is in, or watches from its balcony."""
-    if place > _BALCONY:
-        return place - _BALCONY
-    return place - _OLD_BALCONY if place > max(len(run.rooms), _OLD_BALCONY) else place
+    """The number of the arena somebody is in, or watches from its balcony. 0: none has it."""
+    number = place - run.balcony if place > run.balcony else place
+    return number if number <= len(run.rooms) else 0
 
 
 def _ignore(_server_id: str, _game: str, _results: list[RoundResult]) -> None:
@@ -167,14 +175,14 @@ class MinigamesTracker:
         games: Sequence[str],
         rooms: Sequence[tuple[str, str]] = (),
         clock: Callable[[], float] = time.monotonic,
-        installed: Callable[[str], Sequence[tuple[str, str]] | None] | None = None,
+        installed: Callable[[str], Arenas | None] | None = None,
     ) -> None:
         """rooms: the other arenas of some games, as (id, game). installed: all the arenas
-        of a server's own files, in the order of their numbers; it answers None when they
+        of a server's own files; it answers None when they
         cannot be read. Without it, every server has the numbers of this version."""
         self.games = tuple(games)
-        self.rooms = (*((game, game) for game in games), *rooms)
-        self.installed = installed or (lambda _server_id: self.rooms)
+        self.arenas = Arenas((*((game, game) for game in games), *rooms))
+        self.installed = installed or (lambda _server_id: self.arenas)
         self.clock = clock
         self.on_round: Callable[[str, str, list[RoundResult]], None] = _ignore
         self.on_empty: Callable[[str, str], None] = _nobody  # the last player left a game
@@ -240,16 +248,16 @@ class MinigamesTracker:
 
     def _read_numbers(self, run: _Run, server_id: str, *, first: bool = False) -> None:
         run.tried = self.clock()
-        rooms = self.installed(server_id)
-        if rooms is None:
+        arenas = self.installed(server_id)
+        if arenas is None:
             if first:
                 logger.warning(
                     "The arenas of server %s cannot be read: its rounds are not counted", server_id
                 )
             return
         run.known = True
-        run.game_of = dict(rooms)
-        run.rooms = tuple(run.game_of)
+        run.game_of = dict(arenas.rooms)
+        run.rooms, run.balcony = tuple(run.game_of), arenas.balcony
         for room in run.rooms:
             phase, since = run.phases.get(room, (GamePhase.WAITING, 0.0))
             run.games[room] = _Game(phase, since, whole=first)
@@ -302,7 +310,7 @@ class MinigamesTracker:
 
     def _rank(self, run: _Run, name: str, rank: int) -> None:
         place = _arena(run, run.places.get(name, 0))
-        if rank and 1 <= place <= len(run.rooms):
+        if rank and place:
             ranks = run.games[run.rooms[place - 1]].ranks
             ranks[name] = min(rank, ranks.get(name, rank))  # who left and came back: the best
 
@@ -310,7 +318,7 @@ class MinigamesTracker:
         before = _arena(run, run.places.pop(name, 0))
         if place:
             run.places[name] = place
-        if not 1 <= before <= len(run.rooms):
+        if not before:
             return []
         game = run.rooms[before - 1]
         ranks = run.games[game].ranks

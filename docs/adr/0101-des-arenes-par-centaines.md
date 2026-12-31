@@ -15,8 +15,10 @@
 
 - **Le balcon d'une arène a son numéro plus 1 000**, au lieu de 100. Tous les écarts de ce genre sont dans `tools/minigames/numeros.py`, et la construction refuse
   plus de 999 arènes.
-- **MineControl comprend les deux numérotations.** Un serveur pas encore mis à jour annonce ses balcons à partir de 101 : l'application les reconnaît au nombre
-  d'arènes du serveur, pour ne donner aucun point au mauvais jeu.
+- **MineControl comprend les deux numérotations.** Un serveur pas encore mis à jour annonce ses balcons à partir de 101. L'application ne le devine pas : elle le lit
+  dans les fichiers du serveur, par leur révision ou par les réglages de chaque arène.
+- **Une liste d'arènes incomplète est refusée.** Elle doit contenir exactement les arènes que le paquet installé connaît, sinon aucune manche ne compte. Un numéro
+  que personne n'a n'est attribué à aucun jeu. Perdre des points est réparable, les donner au mauvais jeu ne l'est pas.
 - **La place d'une arène est figée** (`ROW` dans `arenas.py`). Une nouvelle salle s'ajoute à la fin. La construction s'arrête si deux arènes sont trop proches, ou si
   une salle n'a pas de place.
 - **Les cartes d'un jeu partagent aussi leur code quand seuls des nombres changent** (`partage.py`). La fonction commune reçoit ces nombres avec le nom de

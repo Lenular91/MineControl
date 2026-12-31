@@ -22,9 +22,10 @@ from minecontrol.db.models import (
 )
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import ServerStatus, StatusView
-from minecontrol.services.minigames import BUNDLE, DATAPACK, installed_rooms, minigames_bundle
+from minecontrol.services.minigames import BUNDLE, DATAPACK, installed_arenas, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import (
+    Arenas,
     GamePhase,
     MinigamesTracker,
     RoundResult,
@@ -106,7 +107,7 @@ def _results(*rows: tuple[str, int, int]) -> list[RoundResult]:
 def test_the_numbers_are_those_of_the_server_not_of_the_app() -> None:
     """MineControl knows a new game, the server was not updated: its room 3 is another one."""
     old = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
-    tracker = MinigamesTracker(GAMES, ROOMS, installed=lambda _sid: old)
+    tracker = MinigamesTracker(GAMES, ROOMS, installed=lambda _sid: Arenas(old))
     rounds: list[tuple[str, list[RoundResult]]] = []
     tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
     console = Console(tracker=tracker)
@@ -126,9 +127,9 @@ def test_the_numbers_are_read_again_at_each_start_and_only_when_needed() -> None
     asked: list[str] = []
     installed = [(("rush", "rush"),), (("jump", "jump"),)]
 
-    def look(server_id: str) -> tuple[tuple[str, str], ...] | None:
+    def look(server_id: str) -> Arenas | None:
         asked.append(server_id)
-        return installed[len(asked) - 1]
+        return Arenas(installed[len(asked) - 1])
 
     tracker = MinigamesTracker(GAMES, ROOMS, installed=look)
     console = Console(tracker=tracker)
@@ -157,9 +158,9 @@ class Unreadable:
         self.tracker.on_round = lambda _sid, game, results: self.rounds.append((game, results))
         self.console = Console(tracker=self.tracker)
 
-    def _look(self, _server_id: str) -> tuple[tuple[str, str], ...] | None:
+    def _look(self, _server_id: str) -> Arenas | None:
         self.asked += 1
-        return self.rooms
+        return Arenas(self.rooms) if self.rooms else None
 
     def readable(self) -> None:
         self.rooms = (("spleef", "spleef"), ("rush", "rush"), ("rush_s2", "rush"))
@@ -233,13 +234,15 @@ def test_who_waits_when_the_numbers_are_read_plays_a_round_that_counts() -> None
     assert server.rounds == [("rush", _results(("Ana", 1, 3), ("Bob", 2, 0)))]
 
 
-def _arena(directory: Path, name: str, number: int, *, known: bool = True) -> None:
+def _arena(
+    directory: Path, name: str, number: int, *, known: bool = True, balcony: int = 1000
+) -> None:
     file = directory / f"plugins/ArenaSpleef/arenas/{name}.yml"
     file.parent.mkdir(parents=True, exist_ok=True)
     order = "run-command{command=scoreboard players set %player% mj_lieu "
     file.write_text(
         f"events:\n  on-join:\n  - {order}{number};source=console}}\n"
-        f"  on-spectate:\n  - {order}{100 + number};source=console}}\n"
+        f"  on-spectate:\n  - {order}{balcony + number};source=console}}\n"
         f"  on-leave:\n  - {order}0;source=console}}\n",
         encoding="utf-8",
     )
@@ -253,7 +256,9 @@ def test_an_older_server_tells_its_numbers_by_its_arenas(tmp_path: Path) -> None
     for number, name in enumerate(("spleef", "rush", "jump", "rush_s2", "jump_m2"), 1):
         _arena(tmp_path, name, number)
     _arena(tmp_path, "gone", 2, known=False)  # left behind by an update
-    assert installed_rooms(tmp_path) == (
+    found = installed_arenas(tmp_path)
+    assert found is not None
+    assert found.rooms == (
         ("spleef", "spleef"),
         ("rush", "rush"),
         ("jump", "jump"),
@@ -263,11 +268,12 @@ def test_an_older_server_tells_its_numbers_by_its_arenas(tmp_path: Path) -> None
 
 
 def test_a_recent_server_tells_them_in_one_file(tmp_path: Path) -> None:
+    for number, name in enumerate(("spleef", "rush_s2"), 1):
+        _arena(tmp_path, name, number)
     pack = tmp_path / DATAPACK
-    pack.mkdir(parents=True)
     rows = [["spleef", "spleef"], ["rush_s2", "rush"]]
     (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": rows}))
-    assert installed_rooms(tmp_path) == (("spleef", "spleef"), ("rush_s2", "rush"))
+    assert installed_arenas(tmp_path) == Arenas((("spleef", "spleef"), ("rush_s2", "rush")), 100)
 
 
 @pytest.mark.parametrize("arenas", [None, [], "x", [["a"]], [[1, 2]], [["../x", "a"]]])
@@ -275,15 +281,15 @@ def test_unreadable_numbers_are_not_guessed(tmp_path: Path, arenas: object) -> N
     pack = tmp_path / DATAPACK
     pack.mkdir(parents=True)
     (pack / "minecontrol.json").write_text(json.dumps({"revision": 48, "arenas": arenas}))
-    assert installed_rooms(tmp_path) is None
+    assert installed_arenas(tmp_path) is None
 
 
 def test_a_number_missing_or_twice_is_not_guessed(tmp_path: Path) -> None:
     _arena(tmp_path, "spleef", 1)
     _arena(tmp_path, "rush", 3)
-    assert installed_rooms(tmp_path) is None
+    assert installed_arenas(tmp_path) is None
     _arena(tmp_path, "rush", 1)
-    assert installed_rooms(tmp_path) is None
+    assert installed_arenas(tmp_path) is None
 
 
 def test_one_arena_that_cannot_be_opened_is_not_guessed(tmp_path: Path) -> None:
@@ -291,7 +297,7 @@ def test_one_arena_that_cannot_be_opened_is_not_guessed(tmp_path: Path) -> None:
         _arena(tmp_path, name, number)
     (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").unlink()
     (tmp_path / "plugins/ArenaSpleef/arenas/spleef.yml").mkdir()  # the system refuses to read it
-    assert installed_rooms(tmp_path) is None
+    assert installed_arenas(tmp_path) is None
 
 
 def test_the_bundle_tells_the_numbers_both_ways(tmp_path: Path) -> None:
@@ -303,9 +309,9 @@ def test_the_bundle_tells_the_numbers_both_ways(tmp_path: Path) -> None:
                 target = tmp_path / name.removeprefix("files/")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(name))
-    assert installed_rooms(tmp_path) == expected
+    assert installed_arenas(tmp_path) == Arenas(expected)
     (tmp_path / DATAPACK / "minecontrol.json").write_text('{"revision": 47}')
-    assert installed_rooms(tmp_path) == expected
+    assert installed_arenas(tmp_path) == Arenas(expected)
 
 
 # --------------------------------------------------------------------------- points
@@ -355,14 +361,14 @@ def test_a_round_as_the_server_prints_it() -> None:
     console = Console()
     console.play("Ana", "Bob", "Cyd")
     console.rank("Cyd", 3)
-    console.place(102, "Cyd")
+    console.place(1002, "Cyd")
     assert console.tracker.state(SID)["spleef"].phase is GamePhase.PLAYING
     assert console.tracker.state(SID)["spleef"].players == ["Ana", "Bob"]
     assert console.tracker.state(SID)["spleef"].watching == ["Cyd"]
     console.phase("spleef", 3)
     console.rank("Ana", 1)
     console.rank("Bob", 2)  # the loser's line comes after the winner's
-    console.place(102, "Bob")
+    console.place(1002, "Bob")
     assert console.rounds == []
     for name in ("Ana", "Bob", "Cyd"):
         console.rank(name, 0)  # printed again when leaving
@@ -460,7 +466,7 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     console = Console()
     console.play("Ana", "Bob", game="hikabrain")
     console.play("Cyd", "Dan", game="hikabrain_s3")
-    console.place(100 + 27, "Eve")  # watches the third room
+    console.place(1000 + 27, "Eve")  # watches the third room
     both = console.tracker.state(SID)
     assert set(both) == set(GAMES)
     assert both["hikabrain"].phase is GamePhase.PLAYING
@@ -483,7 +489,7 @@ def test_a_server_can_have_hundreds_of_arenas(number: int) -> None:
     """101 was the balcony of the first arena: it is an arena like the others."""
     games = [f"jeu{k}" for k in range(10)]
     arenas = [(game if k == 1 else f"{game}_m{k}", game) for k in range(1, 41) for game in games]
-    tracker = MinigamesTracker(games, installed=lambda _sid: arenas)
+    tracker = MinigamesTracker(games, installed=lambda _sid: Arenas(tuple(arenas)))
     rounds: list[tuple[str, list[RoundResult]]] = []
     tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
     console = Console(tracker=tracker)
