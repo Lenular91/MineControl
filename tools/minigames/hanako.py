@@ -189,6 +189,7 @@ def rules(g, kit):
     F(
         "tirage",
         f"execute store result score {n('joue')} if entity {playing}",
+        "scoreboard players reset * mj_hn_capture",  # those who are away too
         f"execute as {playing} at @s run {call('entre')}",
         *[
             line
@@ -294,6 +295,7 @@ def rules(g, kit):
         call("vide"),
         f"scoreboard players operation @s mj_hn_id = {n('id')}",
         "tag @s add mj_hn_vivant",
+        "scoreboard players add @s mj_hn_capture 0",  # 1 in the cell, 2 freed, 3 lost; kept by those who leave
         "team join mj_hanako @s",
         "effect give @s resistance infinite 4 true",
         f"scoreboard players set @s mj_hn_pile {BATTERY}",
@@ -307,7 +309,8 @@ def rules(g, kit):
     F(
         "arrive",
         f"execute if score {n('t')} matches ..4 run return run tag @s add mj_vivant_{i}",
-        f"execute if score {n('t')} matches ..{20 * LATE} if score {n('e')} matches 1 run return run {call('rejoint')}",
+        f"execute if score {n('t')} matches ..{20 * LATE} if score {n('e')} matches 1"
+        f" unless score @s mj_hn_capture matches 3 run return run {call('rejoint')}",
         "tag @s add mj_hn_regarde",
         call("regarde"),
     )
@@ -316,8 +319,10 @@ def rules(g, kit):
         "rejoint",
         f"tag @s add mj_vivant_{i}",
         f"tp @s {x} {y} {z} 180 0",
-        f"scoreboard players add {n('joue')} 1",
+        f"execute unless score @s mj_hn_capture matches 0.. run scoreboard players add {n('joue')} 1",
         f"execute at @s run {call('entre')}",
+        f"execute if score @s mj_hn_capture matches 1 run return run {call('cachot')}",
+        "execute if score @s mj_hn_capture matches 2 run tag @s add mj_hn_deja",
         tell(here, who, {"text": " vous rejoint dans l'école.", "color": GREY}),
     )
     F(
@@ -898,6 +903,8 @@ def rules(g, kit):
         f"execute if entity @s[tag=mj_hn_casier] run {call('sort_casier')}",
         f"scoreboard players set @s mj_hn_choc {SHOCK}",
         "scoreboard players add @s mj_pr_faute 1",  # for the achievements (profil.py)
+        "scoreboard players set @s mj_hn_capture 1",
+        "execute if entity @s[tag=mj_hn_deja] run scoreboard players set @s mj_hn_capture 3",
         call("lache"),
         f"attribute @s movement_speed modifier add {NS}:hn_choc -1 add_multiplied_total",
         f"attribute @s jump_strength modifier add {NS}:hn_choc -1 add_multiplied_total",
@@ -976,6 +983,7 @@ def rules(g, kit):
         "libere",
         put("verrou", 0),
         put("seule", 0),
+        "scoreboard players set @a[tag=mj_hn_vivant,tag=mj_hn_prise] mj_hn_capture 2",
         "tp @a[tag=mj_hn_vivant,tag=mj_hn_prise] {} {} {} 180 0".format(*out),
         f"execute positioned {lock[0]} {lock[1]} {lock[2]} run " + near("block.iron_door.open", 1.5, 0.6),
         *title(
@@ -1370,7 +1378,7 @@ def rules(g, kit):
     doors = ",".join(
         f'{{p:{k},x:{x},y:{y},h:{y + 1},z:{z},k:"{kind}"}}' for k, (x, y, z, kind, _) in enumerate(g["doors"])
     )
-    scores = ("id", *own, "piece", "vers", "sens", "plan", "apres", "attend", "porte")
+    scores = ("id", *own, "piece", "vers", "sens", "plan", "apres", "attend", "porte", "capture")
     return dict(
         tick=[f"execute if score {n('p')} matches 2 in {DIM} run {call('partie')}"],
         second=[f"execute if score {n('p')} matches 2 run {call('horloge')}"],

@@ -50,6 +50,10 @@ Dans tous les jeux, sans rien savoir de leurs règles (`scenarios.py`) :
 | `naps` | l'arène s'endort, se vide et se réveille |
 | `tricks` | tout ce qu'un client peut envoyer et que les fenêtres n'envoient jamais |
 
+Dans Hanako, `back` rejoue une capture suivie d'un départ et d'un retour.
+
+Un robot peut avoir une connexion lente : `robot.lag = 0.1` retarde de 100 ms tout ce qu'il envoie.
+
 ## Ajouter un mini-jeu
 
 1. Donner à son nom une fiche dans `SHEETS` : `games.py` pour les duels et les courses, `parlour.py` pour les jeux de société,

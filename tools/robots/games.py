@@ -28,6 +28,7 @@ class End:
     counted: bool = True  # a round of the evening
     how: str = ""
     among: list[str] = field(default_factory=list)  # exactly one of them wins, whoever it is
+    exits: dict[str, int] = field(default_factory=dict)  # who left and came back: each time is a lost game
 
 
 @dataclass
@@ -389,8 +390,8 @@ def _soar(play: Play, robots: list[Robot], really: bool) -> None:
         time.sleep(0.15)
         for step in range(steps if really else steps - 1):
             x, y, z = rings[step % len(rings)]
-            before = robot.teleports
             for _ in range(8):
+                before = robot.teleports  # a step sent before the teleport has come is refused, and wings stay shut
                 lab(f"{IN}tp {robot.name} {x:.2f} {y:.2f} {z:.2f}")
                 robot.wait(lambda r=robot, b=before: r.teleports > b, 1)
                 robot.go(robot.where[0], robot.where[1] - 0.1, robot.where[2], False)

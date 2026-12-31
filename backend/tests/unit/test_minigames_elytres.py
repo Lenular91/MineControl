@@ -308,6 +308,33 @@ def test_who_lands_or_falls_in_the_water_comes_back(arena: str) -> None:
 
 
 @pytest.mark.parametrize("arena", MAPS)
+def test_a_slow_connection_is_given_time_after_coming_back(arena: str) -> None:
+    """A teleport leaves the player "on the ground" for the server until their game has answered it.
+
+    Taken for a landing, it brought them back at each tick: with 60 ms of delay, the wings could
+    never open again.
+    """
+    shut = _function(arena, "ferme").splitlines()
+    landed = next(k for k, line in enumerate(shut) if line.endswith(f"minijeux:{arena}/retour"))
+    ground = [k for k, line in enumerate(shut) if "is_on_ground:true" in line]
+    waits = next(k for k in ground if shut[k].endswith("run return 0"))
+    assert "if score @s mj_el_pret matches 1.." in shut[waits]
+    assert "if score @s mj_el_sol matches ..19" in shut[waits]
+    assert waits < next(k for k in ground if shut[k].endswith("/retour"))
+    # the water is looked at before: it is where one is, whatever the connection
+    assert "water" in shut[landed] and landed < waits
+    # counted again from each return, and as soon as one is in the air
+    assert "scoreboard players set @s mj_el_sol 0" in _function(arena, "retour").splitlines()
+    assert any(
+        line.startswith("execute unless predicate")
+        and "is_on_ground:true" in line
+        and line.endswith("run scoreboard players set @s mj_el_sol 0")
+        for line in shut
+    )
+    assert "scoreboard players reset @s mj_el_sol" in _function(arena, "sort")
+
+
+@pytest.mark.parametrize("arena", MAPS)
 def test_the_wings_go_with_the_race(arena: str) -> None:
     worn = _function(arena, "ailes")
     assert worn.count("item replace entity @s armor.chest with elytra[") == 8

@@ -136,7 +136,47 @@ def _hanako() -> Sheet:
         play.over()
         return End({r.name: NOT_ARRIVED for r in play.robots}, False, "the night ends: everyone is lost")
 
-    return Sheet(all_out, late=late, more={"one": one_out}, patience=16)
+    def comes_back(play: Play) -> End:
+        """Leaving the school is no way out of the cell, nor a third chance."""
+        a, lab = play.arena, play.lab
+        play.wait(lambda: (a.get("t") or 0) > 25, 8, "the clock does not run")
+        a.put("hc", 99999)
+        friend, caught = play.robots
+
+        def catch(tag: str) -> None:
+            lab(f"{IN}execute as {caught.name} at @s run function minijeux:hanako/attrape")
+            play.wait(lambda: tag in lab.tags(caught) or (tag == "" and "mj_hn_vivant" not in lab.tags(caught)), 8, "she catches nobody")
+
+        def back() -> set[str]:
+            caught.command("hub")
+            play.wait(lambda: not a.here(caught) and "mj_hub" in lab.tags(caught), 8, "one cannot leave")
+            time.sleep(1.2)
+            a.put("t", 200)  # still the first minute
+            a.enter([caught])
+            play.wait(lambda: {"mj_hn_vivant", "mj_hn_regarde"} & set(lab.tags(caught)), 5, "who comes back is forgotten")
+            return set(lab.tags(caught))
+
+        many = a.get("joue")
+        if "mj_hn_vivant" not in back():
+            raise LabError(f"{a.id}: a player who was never caught cannot come back")
+        if a.get("joue") != many:
+            raise LabError(f"{a.id}: who comes back is counted twice ({many}, then {a.get('joue')})")
+        catch("mj_hn_prise")
+        if "mj_hn_prise" not in back():
+            raise LabError(f"{a.id}: one leaves the cell by leaving the game")
+        lab(f"{IN}function minijeux:hanako/libere")
+        play.wait(lambda: "mj_hn_prise" not in lab.tags(caught), 4, "the cell does not open")
+        if "mj_hn_deja" not in back():
+            raise LabError(f"{a.id}: the first capture is forgotten")
+        catch("")
+        if "mj_hn_vivant" in back():
+            raise LabError(f"{a.id}: who is lost plays again")
+        hunt(play)
+        a.tp(friend, 0.5, 86, 31)
+        play.over()
+        return End({friend.name: WON}, True, "the friend gets out", exits={caught.name: 3})
+
+    return Sheet(all_out, late=late, more={"one": one_out, "back": comes_back}, patience=16)
 
 
 SHEETS["hanako"] = _hanako()

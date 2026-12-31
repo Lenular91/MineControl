@@ -6,6 +6,7 @@ placing the robot through the console, then by sending the real packets of the c
 
 import hashlib
 import math
+import queue
 import socket
 import struct
 import threading
@@ -39,6 +40,8 @@ class Robot:
         self.vehicle = None
         self.unread = 0  # packets it could not read: a sign that the protocol changed
         self.stubborn = False  # True: stays on the death screen
+        self.lag = 0.0  # seconds that everything it says takes to arrive, as from a real house
+        self._late: queue.Queue[tuple[float, int, bytes]] | None = None
         self.alive = True
         self._state = "login"
         self._limit = -1
@@ -61,10 +64,26 @@ class Robot:
             self._socket.sendall(varint(len(body)) + body)
 
     def send(self, name: str, data: bytes = b"") -> None:
+        number = self.numbers["send"][self._state, name]
+        if self.lag and self._late is None:
+            self._late = queue.Queue()
+            threading.Thread(target=self._deliver, args=(self._late,), daemon=True).start()
+        if self._late is not None:
+            self._late.put((time.time() + self.lag, number, data))  # always in order
+            return
         try:
-            self._raw(self.numbers["send"][self._state, name], data)
+            self._raw(number, data)
         except OSError:
             self.alive = False
+
+    def _deliver(self, late: queue.Queue) -> None:
+        while self.alive:
+            when, number, data = late.get()
+            time.sleep(max(0.0, when - time.time()))
+            try:
+                self._raw(number, data)
+            except OSError:
+                self.alive = False
 
     def _read(self, n: int) -> bytes:
         found = b""

@@ -595,7 +595,7 @@
 - [ ] **Phase 96 - Des robots pour les mini-jeux** (branche `feat/cartes-endormies`) ([ADR 0105](adr/0105-des-robots-pour-les-mini-jeux.md))
   - [x] De vrais clients sans écran, une fiche par jeu, des situations communes à tous, sur un serveur d'essai
   - [x] Les 59 arènes jouées : fins, égalités, abandons, coupures, revanches, groupes, cartes remises en état, sommeil, triche
-  - [x] Neuf défauts reproduits puis corrigés (révision 52)
+  - [x] Onze défauts reproduits puis corrigés (révision 52)
   - [x] Panne en pleine partie, parties enchaînées sans pause, performances de 0 à 50 joueurs
   - [ ] Valider avec de vrais joueurs
 - [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins

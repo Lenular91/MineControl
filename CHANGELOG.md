@@ -24,6 +24,7 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   [ADR 0103](docs/adr/0103-mises-a-jour-sures.md).
 - Linux: when a new version does not answer, the installer puts the older one back with its database, and a power cut during the
   installation no longer leaves the machine without a program.
+  It never touches the database while MineControl is still running: if it cannot be stopped, nothing is changed.
 - Minigames: L'imposteur moves to a flying ship of fifteen rooms, furnished with 3D models. Sixteen tasks take the place of
   the ten of the palace, some of them in several rooms, with drawn windows, a wheel to hold, needles to stop and lanterns to
   shoot. Everybody chooses the colour of their kimono, reads their tasks at the right of the screen and holds a map. The
@@ -464,6 +465,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   - Spleef and TNT Run no longer look open while their floors are still being restored.
   - `/hub` after `/rejouer` no longer brings a player back into the arena.
   - After a crash of the server in the middle of a game, a player back in the lobby no longer counts as being in the arena.
+  - Hanako: leaving and coming back no longer wipes out a capture. A player held in the cell went free that way, and one who
+    was out of the game played again.
+  - Elytra race: with a slow connection (from about 60 ms), a player brought back to a ring was brought back again at each
+    instant, and could not open their wings any more.
 - Minigames: whoever came to watch Pictionary or Téléphone dessiné stayed at the entrance, behind a wall. They now fly, as in the
   other games.
 - Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads

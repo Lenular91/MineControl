@@ -71,14 +71,14 @@ def profile(lab: Lab, robot: Robot, game: str) -> dict[str, int]:
     return {what: lab.score(robot.name, name) or 0 for what, name in names.items()}
 
 
-def fame(play: Play, said: dict[str, int], known: dict[str, dict], report: Report) -> None:
+def fame(play: Play, end: End, said: dict[str, int], known: dict[str, dict], report: Report) -> None:
     """The profile follows the rank that the server gave, and the record of a race the best time."""
     lab, arena = play.lab, play.arena
     for robot in play.robots:
         rank, was = said.get(robot.name), known[robot.name]
         if not robot.alive or rank is None:
             continue
-        played, won = int(rank >= 1), int(rank == 1)
+        played, won = int(rank >= 1) + end.exits.get(robot.name, 0), int(rank == 1)
         row = was["in a row"] + 1 if won else 0 if played else was["in a row"]
         wanted = {what: was[what] + (won if "wins" in what else played) for what in was} | {"in a row": row}
         now = profile(lab, robot, arena.game)
@@ -110,7 +110,7 @@ def verify(play: Play, end: End, ranks: Ranks, before: dict, clean: dict[str, di
     if end.among and sum(said.get(name) == 1 for name in end.among) != 1:
         report.wrong(f"{end.how}: one winner expected, the server says {said}")
     time.sleep(0.4)
-    fame(play, said, known, report)
+    fame(play, end, said, known, report)
     old, ours = {r["id"] for r in before["rounds"]}, {r.name for r in play.robots}
     new = [r for r in rounds(lab)["rounds"] if r["id"] not in old and ours & {one["name"] for one in r["results"]}]
     if len(new) != int(end.counted):

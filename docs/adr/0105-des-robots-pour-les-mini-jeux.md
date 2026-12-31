@@ -45,12 +45,26 @@ Chaque défaut a été reproduit sur le serveur d'essai, corrigé (révision 52)
 | Pictionary | Aucun mot trouvé : tout le monde était premier. Personne ne gagne |
 | Spleef, TNT Run | Arène annoncée libre cinq secondes avant de l'être |
 | Hanako, Kamikakushi | Après un abandon général, les joueurs suivants étaient renvoyés au hub neuf secondes plus tard |
+| Hanako | Quitter puis revenir effaçait la capture : on sortait du cachot, et un joueur éliminé rejouait. Il comptait aussi deux fois dans l'équipe |
+| Course en élytres | Avec une connexion lente, un joueur ramené à un anneau l'était de nouveau à chaque tick et ne pouvait plus ouvrir ses ailes |
 | Tous | Après `/rejouer`, `/hub` pouvait ramener dans l'arène |
 | Tous | Après une panne du serveur en pleine partie, un joueur revenu au hub passait encore pour un joueur de l'arène, et gardait la force d'attaque que le plugin des arènes donne |
 
 Le défaut des jeux d'horreur vient d'une règle constatée sur Paper 26.1.2 : `schedule function` et `schedule clear` appartiennent au monde où la commande
 est lancée. Un report prévu dans le monde des arènes ne s'annule pas depuis le monde principal. Le fabricant du paquet fait désormais prévoir
 et annuler dans le même monde, pour tous les jeux.
+
+Le défaut des élytres vient d'une autre règle de Paper : après une téléportation, le joueur est « au sol » pour le serveur tant que son jeu n'a pas répondu. La course
+y voyait un atterrissage et le ramenait encore, avec une nouvelle téléportation à attendre. Un robot à la connexion ralentie l'a montré :
+
+| Délai de la connexion | Retours en 3 secondes, avant | Après | Ailes rouvertes, avant | Après |
+|---|---|---|---|---|
+| 0 et 30 ms | 1 à 2 | 0 | oui | oui |
+| 60 et 100 ms | 61 | 0 à 1 | non | en 0,3 s |
+| 200 ms | 61 | 1 | non | en 0,3 s |
+
+Un joueur qui vient d'être ramené a donc une seconde avant que le sol compte. Les autres jeux qui lisent « au sol » ne le font que sous une certaine hauteur, plus
+bas que l'endroit où ils ramènent : ils ne peuvent pas tourner en rond.
 
 Les robots ont aussi trouvé un défaut dans MineControl : la page de diagnostic avancée ne donnait plus les arènes dès que quatre étaient éveillées, ni les réveils à
 partir du troisième (ADR 0104). Elle continuait aussi à interroger un serveur en train de s'arrêter, ce qui remplissait son journal
@@ -94,8 +108,9 @@ Les mêmes joueurs ne font donc presque pas monter la mémoire. Un nouveau joueu
 robot était un nouveau joueur, soit environ 2 000 noms : cela explique une partie de la hausse, à peu près la moitié. L'autre moitié n'a pas été isolée. La hausse
 ralentissait d'un relevé à l'autre (16, 12, 16, 11, puis 7 Mo).
 
-Trois parties sur 697 ont un problème, toutes sur la même carte de la course en élytres (`elytres_m5`) : sous cette charge, le robot n'a pas vu un anneau.
-Rejouée seule six fois, elle passe.
+Trois parties sur 697 ont un problème, toutes sur la même carte de la course en élytres (`elytres_m5`) : sous cette charge, le robot n'a pas vu un anneau. La carte n'y est
+pour rien : douze autres parties à la fois donnent le même échec sur trois cartes. Deux causes, corrigées : le défaut des élytres ci-dessus, et un robot qui bougeait avant
+d'avoir reçu sa téléportation.
 
 **Panne en pleine partie.** Java est tué pendant une partie de chacun des 25 jeux. Le serveur est rendu en 16 secondes environ. Chaque joueur revient au hub, sans rien de la partie, et
 une partie entière est jouée ensuite dans la même arène.
