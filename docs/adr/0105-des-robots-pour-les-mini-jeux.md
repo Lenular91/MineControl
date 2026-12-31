@@ -112,6 +112,19 @@ Trois parties sur 697 ont un problème, toutes sur la même carte de la course e
 pour rien : douze autres parties à la fois donnent le même échec sur trois cartes. Deux causes, corrigées : le défaut des élytres ci-dessus, et un robot qui bougeait avant
 d'avoir reçu sa téléportation.
 
+**Combien de mémoire faut-il ?** Les grandes cartes d'élytres coûtent cher : chaque joueur qui vole charge la carte autour de lui. Avec seize parties à la fois, dont quatre sur ces
+cartes, un serveur limité à 2 Go manque de mémoire et s'arrête. Mesuré ensuite sur un serveur neuf, après un nettoyage complet de Java :
+
+| Situation | Chunks chargés | Mémoire gardée par Java |
+|---|---|---|
+| Personne, hub seul | 306 à 625 | 404 à 433 Mo |
+| 3 parties et 4 à 7 joueurs, dont une grande carte d'élytres | 2 900 à 4 100 | 580 à 660 Mo |
+| 16 parties, dont 4 grandes cartes d'élytres | 28 400 | 2 200 Mo |
+| Tout le monde sorti ensuite, cartes endormies | 625 | 505 Mo |
+
+Les chunks sont tous rendus : ce n'est pas une fuite. 2 Go suffisent largement pour une soirée entre amis. Pour une trentaine de joueurs dans une dizaine de jeux à la fois,
+donner au moins 4 Go.
+
 **Panne en pleine partie.** Java est tué pendant une partie de chacun des 25 jeux. Le serveur est rendu en 16 secondes environ. Chaque joueur revient au hub, sans rien de la partie, et
 une partie entière est jouée ensuite dans la même arène.
 
