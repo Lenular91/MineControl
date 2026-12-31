@@ -7,7 +7,7 @@ from typing import Any
 
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.minigames import minigames_bundle
-from minecontrol.services.minigames_evening import PlayedRound, standings
+from minecontrol.services.minigames_scores import PlayedRound, standings
 
 SHOWN = 10
 _MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
