@@ -5,7 +5,8 @@
   écarté, est mesuré à la demande) et
   [ADR 0019](0019-configuration-et-fichiers.md) (réglages d'un serveur)
 - **Précisée par** : [ADR 0038](0038-serveur-optimise.md) (serveur optimisé
-  dès la création)
+  dès la création) et [ADR 0104](0104-diagnostic-d-un-serveur.md) (mesures
+  permanentes et onglet Diagnostic)
 
 ## Contexte
 

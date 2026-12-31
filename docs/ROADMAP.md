@@ -586,6 +586,12 @@
   - [x] Coupures à chaque étape dans les tests, et application tuée six fois en pleine mise à jour réelle
   - [x] Installateur Linux : l'ancien programme et sa base reviennent si le nouveau ne répond pas
   - [ ] Essayer l'installateur sur la vraie machine Linux
+- [ ] **Phase 95 - Un diagnostic permanent** (branche `feat/cartes-endormies`) ([ADR 0104](adr/0104-diagnostic-d-un-serveur.md))
+  - [x] TPS en direct, durée des ticks (moyenne, P95, P99), mémoire de Java et ses nettoyages, sans rien écrire dans la console
+  - [x] Ralentissements gardés 30 jours, anomalies avec quoi faire, versions installées
+  - [x] Niveau avancé : chunks et entités par monde, arènes actives, endormies ou en chargement, temps de réveil des cartes
+  - [x] Onglet « Diagnostic », réglable par serveur, avec le journal des mises à jour et le retour en arrière
+  - [ ] Contrôler les mesures sur la vraie machine Linux
 - [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
   50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
   boussole, six cartes par jeu

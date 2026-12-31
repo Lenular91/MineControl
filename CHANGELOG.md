@@ -9,6 +9,14 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
+  then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
+  with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds
+  the chunks and the entities of each world, the pauses of the garbage collector, the arenas that are awake, asleep or waking,
+  and how long the maps took to wake up. A measure that is not known says why, and is never shown as a zero. It can be set, or
+  turned off, for each server. The live measures need a recent Paper and write nothing in the console. See
+  [ADR 0104](docs/adr/0104-diagnostic-d-un-serveur.md).
+- Minigames: the same tab holds the journal of the updates, checks the files, and puts the version before back.
 - Minigames: « Mettre à jour » is all or nothing, even if the power goes in the middle. The new files are read back before and after
   they take the place of the older ones, and MineControl ends or undoes at its next start an update that was cut. A server
   never starts on half an update. Every update is kept in a journal, the version before can be put back, and the server can be backed

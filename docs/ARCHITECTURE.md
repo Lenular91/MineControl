@@ -440,9 +440,12 @@ pointent hors du dossier autorisé.
   l'utilisateur, avec un Java géré, et seulement après qu'il a accepté l'EULA.
 - MSMP (gestion des serveurs 1.21.9+) n'écoute que sur 127.0.0.1, avec un
   secret aléatoire par serveur. Ce secret n'est envoyé que si c'est bien le
-  processus du serveur qui écoute sur le port. MineControl n'active jamais
-  RCON ; l'utilisateur peut le faire dans les réglages, avec un avertissement,
-  et le mot de passe n'est jamais renvoyé à l'interface.
+  processus du serveur qui écoute sur le port.
+- MineControl n'active RCON que pour son diagnostic, sur un Paper qui sait le limiter
+  à 127.0.0.1, avec un mot de passe aléatoire refait à chaque démarrage et retiré des
+  sauvegardes ([ADR 0104](adr/0104-diagnostic-d-un-serveur.md)). L'utilisateur peut
+  régler le sien, avec un avertissement : MineControl n'y touche pas, et le mot de
+  passe n'est jamais renvoyé à l'interface.
 - MineControl ne modifie jamais le pare-feu : il l'explique et donne les
   commandes ([ADR 0014](adr/0014-creation-et-cycle-de-vie-des-serveurs.md)).
 - Actions destructrices (suppression, arrêt forcé, restauration) confirmées en
@@ -487,9 +490,9 @@ pointent hors du dossier autorisé.
   direct (WebSocket avec reconnexion et reprise), colorée par niveau, avec une
   recherche, un défilement qui se met en pause quand on remonte, et la saisie
   des commandes avec l'historique ↑/↓. Elle montre aussi ses mesures : tuiles
-  (processeur, mémoire, joueurs, durée, TPS mesuré sur clic) et graphiques de
+  (processeur, mémoire, joueurs, durée, TPS en direct, ou mesuré sur clic) et graphiques de
   la dernière heure, un par mesure. Ses sections sont des onglets (Console,
-  Joueurs, Sauvegardes, Réglages, Plugins ou Mods selon le logiciel, Fichiers, Graphiques) ; l'onglet
+  Joueurs, Sauvegardes, Réglages, Plugins ou Mods selon le logiciel, Fichiers, Diagnostic) ; l'onglet
   ouvert est dans l'adresse (`?onglet=`) et seul lui charge ses données. Un
   encadré de diagnostic s'affiche au-dessus quand la dernière exécution a
   planté ou ralenti. L'onglet Réglages commence par les recommandations

@@ -4,7 +4,8 @@
 - **Précise** : [ADR 0010](0010-processus-java-sous-windows.md) (MSMP) et
   [ADR 0015](0015-console-temps-reel.md) (console)
 - **Précisée par** : [ADR 0017](0017-gestion-des-joueurs.md) (gestion des
-  joueurs)
+  joueurs) et [ADR 0104](0104-diagnostic-d-un-serveur.md) (TPS mesuré en
+  continu par RCON, sans rien écrire dans la console)
 
 ## Contexte
 
