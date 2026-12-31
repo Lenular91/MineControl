@@ -53,6 +53,7 @@ logger = logging.getLogger(__name__)
 
 HISTORY = 720  # samples: one hour at 5 seconds, two at 10
 WARM_UP = 60.0  # seconds after the first answer: a start is always slow
+JUST_STARTED = 180.0  # seconds: later, measures may begin on a server that is warm
 KEPT_DAYS = 30
 KEPT_SLOWDOWNS = 200  # for each server
 _CHECK = 1.0  # seconds between two looks at who is due
@@ -165,6 +166,8 @@ class VitalsSampler:
         self.check = check
         self._runs: dict[str, _Run] = {}
         self._configs: dict[str, VitalsConfig] = {}
+        # when each run is warm, by its PID: kept while the diagnosis is off for a moment
+        self._warm: dict[str, tuple[int, float]] = {}
         self._lock = threading.Lock()  # what the readers see
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -285,7 +288,7 @@ class VitalsSampler:
         client = self._connect(server_id, run)
         if client is not None:
             try:
-                sample = self._ask(run, client)
+                sample = self._ask(server_id, run, client)
             except RconError as exc:
                 logger.debug("Server %s did not answer: %s", server_id, exc)
                 with self._lock:
@@ -326,7 +329,7 @@ class VitalsSampler:
             run.due = self.monotonic() + 60
         return None
 
-    def _ask(self, run: _Run, client: RconClient) -> VitalsSample:
+    def _ask(self, server_id: str, run: _Run, client: RconClient) -> VitalsSample:
         game_time = read_game_time(client.ask(GAME_TIME))
         now = self.monotonic()
         ticks = read_ticks(client.ask(TICK_QUERY))
@@ -334,7 +337,12 @@ class VitalsSampler:
         heap = read_heap(client.ask(HEAP))
         before, run.before = run.before, None if game_time is None else (game_time, now)
         if run.warm_at is None:
-            run.warm_at = now + WARM_UP
+            pid, warm_at = self._warm.get(server_id, (0, 0.0))
+            if pid != run.pid:
+                up = (self.clock() - run.started_at).total_seconds()
+                warm_at = now + (WARM_UP if up < JUST_STARTED else 0.0)
+                self._warm[server_id] = (run.pid, warm_at)
+            run.warm_at = warm_at
 
         tps: float | None = None
         still = False

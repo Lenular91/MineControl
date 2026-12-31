@@ -21,7 +21,6 @@ from minecontrol.db.models import (
     ServerSoftware,
     VitalsLevel,
 )
-from minecontrol.db.types import utc_now
 from minecontrol.services import vitals
 from minecontrol.services.gc_log import FILE
 from minecontrol.services.metrics import Target
@@ -46,6 +45,7 @@ class Game:
         self.frozen = False
         self.around = Around(3, ("game:Jump",))
         self.ready = True
+        self.started_at = START
         self.rcon = FakeRcon(self.answer)
         self.sampler = self.sampler_of(database, layout)
 
@@ -53,7 +53,7 @@ class Game:
         return VitalsSampler(
             database,
             layout,
-            lambda: [Target(self.server_id, os.getpid(), utc_now())],
+            lambda: [Target(self.server_id, os.getpid(), self.started_at)],
             is_ready=lambda _server_id: self.ready,
             around=lambda _server_id: self.around,
             clock=lambda: START + timedelta(seconds=self.seconds),
@@ -241,6 +241,31 @@ def test_a_slowdown_is_kept(game: Game) -> None:
     assert first.ended_at - first.started_at == timedelta(seconds=10)
     assert (second.lowest_tps, second.gc_ms) == (10.0, None)
     assert game.reading().gc_missing is None
+
+
+def test_a_change_of_settings_forgets_no_slowdown(game: Game) -> None:
+    game.open()
+    game.sampler.configure(game.server_id, VitalsConfig(VitalsLevel.OFF))
+    game.goes_on(600, 12_000)  # it started long ago
+    game.sampler.configure(game.server_id, VitalsConfig())
+    game.goes_on()
+    game.longest = 1600.0
+    game.goes_on(10, 170)
+    [slowdown] = game.slowdowns()
+    assert slowdown.longest_tick_ms == 1600.0
+
+
+def test_a_server_warms_up_only_once(game: Game) -> None:
+    game.open()
+    game.sampler.sample()
+    game.goes_on(70, 1400)
+    game.sampler.configure(game.server_id, VitalsConfig(VitalsLevel.OFF))
+    game.goes_on()
+    game.sampler.configure(game.server_id, VitalsConfig())
+    game.goes_on()
+    game.longest = 2200.0
+    game.goes_on(10, 160)
+    assert [slowdown.longest_tick_ms for slowdown in game.slowdowns()] == [2200.0]
 
 
 def test_a_frozen_game_is_not_a_slow_one(game: Game) -> None:
