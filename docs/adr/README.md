@@ -107,3 +107,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0099](0099-cartes-endormies.md) | Les cartes des mini-jeux dorment quand personne n'y joue, et s'éveillent en moins d'une seconde | Implémentée sur la branche `feat/cartes-endormies` |
 | [0100](0100-travail-des-arenes.md) | Le travail du serveur ne dépend plus du nombre d'arènes, code commun écrit une seule fois | Implémentée sur la branche `feat/cartes-endormies` |
 | [0101](0101-des-arenes-par-centaines.md) | Jusqu'à 999 arènes, place de chacune figée, code partagé entre les cartes d'un jeu | Implémentée sur la branche `feat/cartes-endormies` |
+| [0102](0102-des-classements-qui-suivent-les-manches.md) | Les classements suivent les manches au lieu de les relire toutes, sans rien écrire de plus | Implémentée sur la branche `feat/cartes-endormies` |

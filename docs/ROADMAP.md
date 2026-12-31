@@ -575,4 +575,12 @@
   - [x] Place de chaque arène figée, code partagé entre les cartes d'un jeu
   - [x] Serveur d'essai de 400 arènes mesuré, les 59 vraies rejouées par des robots
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 93 - Une page Soirée rapide** (branche `feat/cartes-endormies`) ([ADR 0102](adr/0102-des-classements-qui-suivent-les-manches.md))
+  - [x] Totaux gardés en mémoire, seules les nouvelles manches sont lues, un seul fil pour parler au jeu
+  - [x] Mêmes réponses qu'avant sur 1 000, 10 000 et 50 000 manches simulées, huit personnes à la fois
+  - [x] Classements justes après un redémarrage, une base restaurée ou une mise à jour
+  - [ ] Valider avec de vrais joueurs
+- [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
+  50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
+  boussole, six cartes par jeu
 - [ ] Plus tard : Forge avant 1.13

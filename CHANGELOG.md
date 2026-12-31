@@ -347,6 +347,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Minigames: a server can now have 999 arenas instead of 99, to go towards fifty games and hundreds of maps. The maps of a game share
   what they have in common, which takes 8,000 more commands out of the memory of the server. Nothing changes for the players. See
   [ADR 0101](docs/adr/0101-des-arenes-par-centaines.md).
+- Minigames: the « Soirée » tab stays fast whatever the number of rounds played. It read all of them again every two seconds: with ten
+  thousand rounds, a refresh goes from 253 to 5 ms, and from 3.6 seconds to 46 ms when eight people look at once. The rankings of
+  the lobby follow the end of a round as quickly. No result, record, profile nor achievement changes. See
+  [ADR 0102](docs/adr/0102-des-classements-qui-suivent-les-manches.md).
 - Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
   be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
@@ -435,8 +439,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Minigames: whoever came to watch Pictionary or Téléphone dessiné stayed at the entrance, behind a wall. They now fly, as in the
   other games.
 - Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads
-  the numbers of the arenas from the files of the server, whatever their version. If they cannot be read, the rounds give no
-  points until they can, and the « Soirée » tab says so. See
+  the numbers of the arenas from the files of the server, whatever their version. If they cannot be read, or if one is missing, the
+  rounds give no points until they can, and the « Soirée » tab says so. See
   [ADR 0099](docs/adr/0099-cartes-endormies.md).
 - Minigames: a player could be sent back to the hub in the middle of a game. One notch of the wheel too far while holding the right
   button started the way out, which went on once the weapon was back in hand. Putting the item away now cancels it, in every game.
