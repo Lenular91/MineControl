@@ -281,7 +281,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.vitals = VitalsSampler(
         database,
         layout,
-        lambda: running_processes(app),
+        lambda: processes_to_ask(app),
         is_ready=lambda server_id: is_ready(app, server_id),
         around=lambda server_id: around(app, server_id),
     )
@@ -392,6 +392,17 @@ def running_processes(app: FastAPI) -> list[Target]:
     return [
         Target(server_id, info.pid, info.started_at)
         for server_id, info in [*processes.items(), *orphans.items()]
+    ]
+
+
+def processes_to_ask(app: FastAPI) -> list[Target]:
+    """Those that still answer: once told to stop, a server only logs errors when asked."""
+    processes, orphans = app.state.processes, app.state.orphans
+    return [
+        target
+        for target in running_processes(app)
+        if (info := processes.info(target.server_id) or orphans.info(target.server_id)) is not None
+        and info.stop_requested_at is None
     ]
 
 

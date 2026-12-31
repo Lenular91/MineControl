@@ -53,7 +53,8 @@ est lancée. Un report prévu dans le monde des arènes ne s'annule pas depuis l
 et annuler dans le même monde, pour tous les jeux.
 
 Les robots ont aussi trouvé un défaut dans MineControl : la page de diagnostic avancée ne donnait plus les arènes dès que quatre étaient éveillées, ni les réveils à
-partir du troisième (ADR 0104).
+partir du troisième (ADR 0104). Elle continuait aussi à interroger un serveur en train de s'arrêter, ce qui remplissait son journal
+d'erreurs : quatre arrêts de suite n'en laissent plus aucune.
 
 ## Mesures
 

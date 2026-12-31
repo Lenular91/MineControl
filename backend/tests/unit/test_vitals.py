@@ -199,6 +199,14 @@ def test_a_server_that_does_not_answer(game: Game, monkeypatch: pytest.MonkeyPat
     assert game.reading().samples[-1].tps == 10.0
 
 
+def test_the_line_is_not_given_once_the_server_is_told_to_stop(game: Game) -> None:
+    game.open()
+    game.sampler.sample()
+    assert not isinstance(game.sampler.client(game.server_id, os.getpid()), Missing)
+    game.sampler.targets = list  # told to stop, before the next measure
+    assert game.sampler.client(game.server_id, os.getpid()) is Missing.STOPPED
+
+
 def test_a_paused_game_is_not_a_slow_one(game: Game) -> None:
     game.open(**{"pause-when-empty-seconds": "60"})
     game.sampler.sample()

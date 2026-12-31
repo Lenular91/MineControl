@@ -462,6 +462,8 @@ class VitalsSampler:
 
     def client(self, server_id: str, pid: int) -> RconClient | Missing:
         """The line to a running server, for a question that somebody asks now."""
+        if server_id not in {target.server_id for target in self.targets()}:
+            return Missing.STOPPED  # or about to be
         with self._lock:
             run = self._runs.get(server_id)
             if run is None or run.pid != pid:
