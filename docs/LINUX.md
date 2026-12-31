@@ -174,6 +174,8 @@ même port, retirez-la.
 
 ## Mettre à jour, sauvegarder, retirer
 
+- **Avant de mettre à jour** : arrêtez vos serveurs, faites une sauvegarde de chacun dans
+  MineControl, puis une sauvegarde du conteneur dans Proxmox. Gardez aussi l'ancien paquet.
 - **Mettre à jour** : supprimez le dossier de l'ancien paquet
   (`rm -r ~/MineControl-linux-1.1.0`), copiez le nouveau et relancez l'étape 4. Le
   script prévient avant d'arrêter vos serveurs, et ne touche ni aux mondes ni aux
@@ -183,6 +185,64 @@ même port, retirez-la.
   « Sauvegarde » copie le conteneur entier, de préférence vers un autre disque.
 - **Retirer** : `sudo ./MineControl-linux-<version>/install.sh --remove`. Vos
   serveurs restent dans `/var/lib/minecontrol`.
+
+### Revenir à la version d'avant
+
+L'installateur le fait seul quand la nouvelle version ne démarre pas. Si elle démarre et
+qu'un défaut apparaît plus tard, essayez dans cet ordre.
+
+1. **Les mini-jeux seulement.** Arrêtez le serveur de mini-jeux, puis onglet
+   « Diagnostic », « Revenir à la version précédente ». Les points, les profils
+   et les records restent.
+2. **MineControl entier.** Gardez pour cela le paquet de la version d'avant. Un ancien
+   MineControl ne sait pas ouvrir une base plus récente : il faut aussi remettre celle
+   d'avant la mise à jour. **Les parties jouées depuis disparaissent des classements, et les
+   réglages changés depuis sont perdus** ; les mondes ne bougent pas. Faites d'abord
+   l'étape 1, puis, dans la machine :
+
+   ```sh
+   sudo systemctl stop minecontrol
+   systemctl is-active minecontrol
+   sudo ls -t /var/lib/minecontrol/database/pre-migration
+   ```
+
+   La deuxième commande doit répondre `inactive` : sinon, n'allez pas plus loin. La
+   troisième liste les copies, la plus récente en haut. Son nom porte la date de la mise à
+   jour. Mettez-le à la place de `COPIE.db` :
+
+   ```sh
+   sudo sh -c 'cd /var/lib/minecontrol/database && mkdir apres && mv minecontrol.db* apres/ && cp -p pre-migration/COPIE.db minecontrol.db'
+   ```
+
+   Relancez ensuite l'étape 4 avec l'ancien paquet. La base la plus récente reste dans le
+   dossier `apres`.
+3. **La machine entière.** Dans Proxmox, restaurez la sauvegarde du conteneur faite avant
+   la mise à jour. Tout ce qui a changé depuis est perdu, mondes compris.
+
+### Comparer les performances de deux versions
+
+Faites les mêmes relevés avant et après la mise à jour, aux mêmes moments : serveur
+démarré depuis 10 minutes sans personne, puis pendant une partie avec autant de joueurs
+et sur la même carte. Attendez que les cartes soient dessinées : le premier démarrage
+après une mise à jour ne compte pas.
+
+Dans la console du serveur, sur sa page MineControl :
+
+| Commande | À noter |
+|---|---|
+| `mspt` | le premier nombre du dernier groupe : la durée moyenne d'un tick sur une minute, en ms |
+| `tick query` | `P99` : 99 ticks sur 100 sont plus courts. Au-dessus de 50 ms, le jeu ralentit |
+| `paper chunkinfo` | `Total`, à la fin : les chunks chargés dans tous les mondes |
+
+Dans la machine, pour la mémoire et le processeur de Java (moyenne sur 30 secondes) :
+
+```sh
+top -b -d 30 -n 2 -u minecontrol | grep -E "PID|java|python"
+free -m
+```
+
+Lisez la seconde série de lignes, sur 30 secondes. `RES` est la mémoire vraiment prise. `%CPU` : 100 correspond à un cœur entier. Relevez trois
+fois de suite et gardez la valeur du milieu : une mesure seule peut tomber sur un pic.
 
 ## En cas de souci
 
