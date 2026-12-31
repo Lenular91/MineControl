@@ -451,6 +451,19 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a series of rare endings, found by robots that now play all 25 games on a test server
+  ([ADR 0105](docs/adr/0105-des-robots-pour-les-mini-jeux.md)):
+  - Hanako and Kamikakushi: once everybody had given up, the next players were sent back to the hub a few seconds after they
+    came in.
+  - The Towers, Shiro and Hikabrain: when both teams scored their last point at the same instant, the first team always won. The
+    next point now decides.
+  - BedWars and Rush: nobody wins when the last two players go out together, instead of one of them.
+  - Races: two players with the same time now share the same place.
+  - Murder: the game never ended when the killer and the last innocent died together.
+  - Pictionary: nobody wins when not a single word was found, instead of everybody.
+  - Spleef and TNT Run no longer look open while their floors are still being restored.
+  - `/hub` after `/rejouer` no longer brings a player back into the arena.
+  - After a crash of the server in the middle of a game, a player back in the lobby no longer counts as being in the arena.
 - Minigames: whoever came to watch Pictionary or Téléphone dessiné stayed at the entrance, behind a wall. They now fly, as in the
   other games.
 - Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads

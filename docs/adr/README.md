@@ -110,3 +110,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0102](0102-des-classements-qui-suivent-les-manches.md) | Les classements suivent les manches au lieu de les relire toutes, sans rien écrire de plus | Implémentée sur la branche `feat/cartes-endormies` |
 | [0103](0103-mises-a-jour-sures.md) | Mises à jour tout ou rien, même après une coupure, avec journal et retour à la version précédente | Implémentée sur la branche `feat/cartes-endormies` |
 | [0104](0104-diagnostic-d-un-serveur.md) | Un diagnostic permanent par RCON local : rythme, mémoire, mondes, arènes, ralentissements et anomalies | Implémentée sur la branche `feat/cartes-endormies` |
+| [0105](0105-des-robots-pour-les-mini-jeux.md) | Des robots jouent aux 25 mini-jeux sur un serveur d'essai : fins, abandons, triches, pannes, mémoire et performances | Implémentée sur la branche `feat/cartes-endormies` |

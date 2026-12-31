@@ -107,6 +107,17 @@ uv sync --frozen
 
 Le paquet se fabrique avec `scripts\build-linux.cmd` (dans `dist/`).
 
+### Changer un mini-jeu (ADR 0105)
+
+Après un changement dans `tools/minigames/`, faire jouer les robots sur un serveur d'essai, au moins dans les jeux touchés :
+
+```powershell
+backend\.venv\Scripts\python -X utf8 tools\robots\campaign.py --data C:\essais\profil --server <identifiant> --arenas rush,rush_s2
+```
+
+Sans `--arenas`, les 59 arènes sont jouées en une demi-heure environ. Un nouveau jeu a besoin d'une fiche, sinon les tests du
+backend échouent. Tout est expliqué dans [tools/robots/README.md](../tools/robots/README.md).
+
 ### Modifier l'API
 
 1. Écrire le schéma dans `backend/src/minecontrol/schemas/`, la logique dans
