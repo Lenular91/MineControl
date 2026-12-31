@@ -35,6 +35,11 @@ def blocks(section: tuple[tuple[str, ...], tuple[int, ...]]) -> list[str]:
     return found[:4096]
 
 
+def _runs(block: str) -> bool:
+    """Air, or water on its way: only its sources stay, the rest comes and goes with the chunks."""
+    return block == "air" or block.startswith("water[") and "level=0" not in block
+
+
 class Map:
     """A picture of an arena at one moment. The world must have been saved (``saved``)."""
 
@@ -81,7 +86,7 @@ class Map:
                 continue
             cx, cy, cz = key
             for k, (was, now) in enumerate(zip(blocks(one), blocks(two), strict=True)):
-                if was != now:
+                if was != now and not (_runs(was) and _runs(now)):
                     place = (cx * 16 + (k & 15) - self.x, cy * 16 + (k >> 8), cz * 16 + (k >> 4 & 15))
                     found[was, now].append(place)
         return dict(found)

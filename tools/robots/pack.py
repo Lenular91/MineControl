@@ -104,5 +104,11 @@ def attributes() -> list[str]:
     return sorted(found)
 
 
+def triggers() -> list[str]:
+    """What a player may send without being an operator."""
+    found = {m for body in _files().values() for m in re.findall(r"objectives add (\w+) trigger", body)}
+    return sorted(found)
+
+
 def has(name: str) -> bool:
     return name in _files()

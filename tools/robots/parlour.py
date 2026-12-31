@@ -209,7 +209,7 @@ def _murder() -> Sheet:
             stab(play, killer, victim)
         play.lab("execute as @a[tag=mj_mu_vivant] at @s run function minijeux:murder/mort")
         play.over()
-        return End({}, True, "the killer and the last innocent fall together", [])
+        return End({}, False, "the killer and the last innocent fall together")
 
     def left(play: Play) -> End:
         killer, shooter, rest = roles(play)

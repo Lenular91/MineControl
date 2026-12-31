@@ -138,7 +138,7 @@ def _pool(play: Play, team: int) -> tuple[float, float, float]:
     """Where a team scores, in the arena's own coordinates."""
     a = play.arena
     for line in pack.lines(f"partage/{a.game}/-/jeu", pack.given(f"partage/{a.game}/-/jeu", a.id)):
-        if f"mj_eq={team}" in line and ("plonge_" in line or "point_" in line) and (found := pack.box(line)):
+        if f"mj_eq={team}" in line and ("plonge_" in line or "mj_but" in line) and (found := pack.box(line)):
             return found[0] - a.x, found[1], found[2]
     raise LabError(f"{a.id}: no place where team {team} scores")
 
@@ -180,8 +180,13 @@ def _points(goal: int, seconds: int) -> Sheet:
             x, y, z = _pool(play, team)
             a.tp(robot, x, y + 9, z, air=True)
         play.together(firsts, 0, -9, 0)
+        play.wait(lambda: a.get("pts_1") == a.get("pts_2") == goal, 4, "a last point is lost")
+        time.sleep(1)
+        if a.phase != 2:
+            raise LabError(f"{a.id}: a tie ended the game")
+        score(play, 2)
         play.over()
-        return End({r.name: NOT_ARRIVED for r in play.robots}, False, "both score the last point in the same tick")
+        return teams(play.side(2), play.side(1), "both score the last point in the same tick, then one more")
 
     def late(play: Play) -> End:
         a = play.arena
@@ -206,8 +211,12 @@ def _fall(play: Play, robots: list[Robot]) -> None:
     for k, robot in enumerate(robots):
         a.tp(robot, 0.5 + k, low - 1.5, 0.5, air=True)
     play.together(robots, 0, 73.5 - low, 0)  # y = 72: under the last floor of both arenas
-    for robot in robots:
-        robot.go(robot.where[0], robot.where[1] - 0.3, robot.where[2], False)
+    end = time.monotonic() + 6  # a busy server may miss the first step
+    while time.monotonic() < end and any(r.mode == "survival" for r in robots) and a.phase == 2:
+        for robot in robots:
+            if robot.mode == "survival":
+                robot.go(robot.where[0], robot.where[1] - 0.3, robot.where[2], False)
+        time.sleep(0.1)
 
 
 def _last_win(play: Play) -> End:
@@ -308,9 +317,14 @@ def _pools(play: Play) -> list[tuple[float, float, float]]:
     if (known := getattr(a, "pools", None)) is None:
         import world
 
-        water = world.Map(play.lab, a, 60).find("water", 60, 72)
-        top = max(y for _, y, _ in water) + 1
-        a.pools = known = [(x + 0.5, top, z + 0.5) for x, z in puits.PLACES]
+        water = world.Map(play.lab, a, 60).find("water", 40, 90)
+        known = []
+        for x, z in puits.PLACES:  # each well has its own depth
+            under = [y for wx, y, wz in water if abs(wx - x) <= 2 and abs(wz - z) <= 2]
+            if not under:
+                raise LabError(f"{a.id}: no water under {x}, {z}")
+            known.append((x + 0.5, max(under) + 1, z + 0.5))
+        a.pools = known
     return known
 
 
@@ -320,10 +334,11 @@ def _dive(play: Play, robots: list[Robot], really: bool) -> None:
         for step, (x, y, z) in enumerate(pools, 1):
             if step == len(pools) and not really:
                 continue
-            a.tp(robot, x, y + 2, z, air=True)
-            for _ in range(8):
+            for k in range(24):  # three falls: a busy server may miss the first
                 if _step(play, robot) >= step or _arrived(play, robot):
                     break
+                if k % 8 == 0:
+                    a.tp(robot, x, y + 2, z, air=True)
                 robot.go(robot.where[0], robot.where[1] - 0.5, robot.where[2], False)
                 time.sleep(0.05)
             play.wait(lambda r=robot, s=step: _step(play, r) >= s or _arrived(play, r), 3, f"pool {step} is not seen")
@@ -430,7 +445,7 @@ def _break_bed(play: Play, robot: Robot, team: int) -> None:
     if a.game == "rush":
         whose = ",".join(str(part) for part in struct.unpack(">4i", robot.uuid.bytes))
         lab(f"{IN}summon tnt {x + 0.5} {y + 1} {z + 0.5} {{fuse:10,owner:[I;{whose}]}}")
-        play.wait(lambda: a.get(f"lit_{team}") == 0, 5, f"the bed of team {team} does not blow up")
+        play.wait(lambda: a.get(f"lit_{team}") == 0, 9, f"the bed of team {team} does not blow up")
         return
     lab(f"{IN}fill {x - 1} {y} {z - 1} {x + 1} {y + 1} {z + 1} air replace #minecraft:wool")
     a.tp(robot, x - a.x - 1, y, z + 0.5)

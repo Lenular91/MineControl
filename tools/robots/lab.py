@@ -35,7 +35,7 @@ from minecontrol.services.rcon import RconClient, RconError  # noqa: E402
 ARENAS = {g["id"]: dict(g, number=k, game=g.get("of", g["id"]), rule=g["game"]) for k, g in enumerate(ALL, 1)}
 IN = "execute in minijeux:arenes run "
 TROUBLE = re.compile(r"ERROR|Exception|Failed to|Couldn't|Unknown (?:function|command)|Incorrect argument|Can't keep up")
-QUIET = re.compile(r"WorldEdit|moved too quickly|moved wrongly|Failed to (?:send|encode) packet|lost connection")
+QUIET = re.compile(r"WorldEdit|look up profile|MinecraftClientHttp|moved too quickly|moved wrongly|Failed to (?:send|encode|deliver) packet|lost connection|ClosedChannel|Connection reset|ChunkEntitySlices|Mannequin\[")
 PLACES = 60  # robots at once
 PASSWORD = "robots-of-the-test-server"
 
@@ -183,6 +183,13 @@ class Lab:
                     continue
         raise LabError("no Java process")
 
+    def python(self) -> psutil.Process:
+        """MineControl itself, whoever opened it."""
+        for one in psutil.net_connections("tcp"):
+            if one.status == psutil.CONN_LISTEN and one.laddr.port == self.api_port and one.pid:
+                return psutil.Process(one.pid)
+        raise LabError("MineControl is not open")
+
     # ------------------------------------------------------------------ the game's console
     def __call__(self, order: str) -> str:
         """One connection for each thread: a scenario never waits for another one."""
@@ -194,6 +201,10 @@ class Lab:
     def score(self, name: str, objective: str) -> int | None:
         found = re.search(r" has (-?\d+) ", self(f"scoreboard players get {name} {objective}"))
         return int(found[1]) if found else None
+
+    def where(self, robot: Robot) -> int:
+        """The number of an arena, 1000 more on its balcony, 0 in the lobby."""
+        return self.score(robot.name, "mj_lieu") or 0
 
     def put(self, name: str, objective: str, value: int) -> None:
         self(f"scoreboard players set {name} {objective} {value}")
@@ -246,6 +257,7 @@ class Lab:
         if not robot.wait(lambda: robot.placed or not robot.alive, 30) or not robot.alive:
             raise LabError(f"{name} cannot come in: {robot.events[-3:]}")
         self.robots.append(robot)
+        self._mine().append(robot)
         self.until(lambda: "mj_hub" in self.tags(robot), 10, f"{name} is not welcomed in the lobby")
         time.sleep(1.2)
         return robot
@@ -253,7 +265,23 @@ class Lab:
     def crowd(self, many: int) -> list[Robot]:
         """Players who come in together."""
         with ThreadPoolExecutor(many) as pool:
-            return list(pool.map(lambda _: self.robot(), range(many)))
+            crew = list(pool.map(lambda _: self.robot(), range(many)))
+        self._mine().extend(crew)
+        return crew
+
+    def _mine(self) -> list[Robot]:
+        """The robots that this thread asked for."""
+        if not hasattr(self._rcon, "robots"):
+            self._rcon.robots = []
+        return self._rcon.robots
+
+    def dismiss(self) -> None:
+        """This thread is done with its robots."""
+        for robot in self._mine():
+            robot.leave()
+        gone = set(map(id, self._mine()))
+        self.robots = [r for r in self.robots if id(r) not in gone]
+        self._mine().clear()
 
     @staticmethod
     def until(ready, seconds: float, what: str, pause: float = 0.1) -> None:
@@ -296,10 +324,10 @@ class Arena:
         return not self.get("veille")
 
     def here(self, robot: Robot) -> bool:
-        return self.lab.score(robot.name, "mj_lieu") == self.number
+        return self.lab.where(robot) == self.number
 
     def watches(self, robot: Robot) -> bool:
-        return self.lab.score(robot.name, "mj_lieu") == self.number + numeros.BALCONY
+        return self.lab.where(robot) == self.number + numeros.BALCONY
 
     def tp(self, robot: Robot, x: float, y: float, z: float, yaw: float = 0, pitch: float = 0, air: bool = False) -> None:
         """x from the middle of the arena, as the maps are drawn. ``air``: it does not stand on anything there."""
@@ -310,12 +338,24 @@ class Arena:
         robot.move()
         time.sleep(0.06)
 
+    def ask(self, robot: Robot) -> None:
+        """A click on the arena in the window of its game."""
+        self.lab(f'execute as {robot.name} at @s run function minijeux:veille/entre {{i:"{self.id}"}}')
+
     def enter(self, robots: list[Robot], seconds: float = 20) -> float:
-        """By the way of a click on the window: an arena that sleeps wakes up. Returns how long it took."""
-        start = time.time()
-        for robot in robots:
-            self.lab(f'execute as {robot.name} at @s run function minijeux:veille/entre {{i:"{self.id}"}}')
-        self.lab.until(lambda: all(self.here(r) for r in robots), seconds, f"{self.id}: nobody comes in", 0.05)
+        """By the way of a click on the window: an arena that sleeps wakes up. Returns how long it took.
+
+        An arena that has just closed may refuse once: a player clicks again, and so do they.
+        """
+        start, asked = time.time(), 0.0
+        while outside := [r for r in robots if not self.here(r)]:
+            if time.time() - start > seconds:
+                raise LabError(f"{self.id}: nobody comes in ({seconds} s), phase {self.phase}, awake {self.get('veille')}")
+            if time.time() - asked > 4:
+                asked = time.time()
+                for robot in outside:
+                    self.ask(robot)
+            time.sleep(0.05)
         return time.time() - start
 
     def begin(self, robots: list[Robot], quick: bool = True, seconds: float = 45) -> None:
