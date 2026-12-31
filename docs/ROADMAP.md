@@ -565,4 +565,9 @@
   - [x] Points d'une partie attribués au bon jeu, même sur un serveur pas encore mis à jour
   - [x] Mesures avant et après : mémoire, processeur, durée des ticks, morceaux chargés, temps de réveil
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 91 - Un travail qui ne grandit plus avec les arènes** (branche `feat/cartes-endormies`) ([ADR 0100](adr/0100-travail-des-arenes.md))
+  - [x] Seules les arènes éveillées travaillent, chacune dans son tick ; le hub se repose sans joueur
+  - [x] Code commun des salles et des cartes écrit une seule fois, vérifié à la construction
+  - [x] Mesures avant et après, chaque arène jouée deux fois par des robots
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

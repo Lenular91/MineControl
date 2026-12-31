@@ -340,6 +340,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   the server holds in memory goes from 1.2 GB to 0.5 GB, its processor time is about halved, and new maps cost nothing until they
   are played. Nothing to download, and « Mettre à jour » cleans existing servers at their next start. See
   [ADR 0099](docs/adr/0099-cartes-endormies.md).
+- Minigames: the work of the server no longer grows with the games and the maps. Only the arenas somebody plays in are looked after,
+  each at its own moment of the second instead of all at once, and the lobby rests when nobody is there. What the rooms and the
+  maps of a game have in common is written once, which takes 15,000 commands out of the memory of the server. No rule, map nor
+  effect changes, and there is nothing to download. See [ADR 0100](docs/adr/0100-travail-des-arenes.md).
 - Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
   be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
@@ -425,6 +429,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: whoever came to watch Pictionary or Téléphone dessiné stayed at the entrance, behind a wall. They now fly, as in the
+  other games.
 - Minigames: a server that was not updated yet no longer gives the points of a round to another game. MineControl now reads
   the numbers of the arenas from the files of the server, whatever their version. If they cannot be read, the rounds give no
   points until they can, and the « Soirée » tab says so. See
