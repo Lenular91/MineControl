@@ -2,6 +2,7 @@
 
 import itertools
 import shutil
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -148,6 +149,17 @@ def test_the_way_back_and_forth(client: TestClient, setup: Setup, games: Modrint
     assert tab in _plugins(client, server_id)
 
 
+def _take_place(copy: Path, folder: Path) -> None:
+    """Windows may still hold what has just been deleted, when it has much to do."""
+    for _ in range(50):
+        try:
+            copy.rename(folder)
+            return
+        except PermissionError:
+            time.sleep(0.1)
+    copy.rename(folder)
+
+
 def test_a_cut_at_any_moment(
     client: TestClient,
     setup: Setup,
@@ -183,7 +195,7 @@ def test_a_cut_at_any_moment(
     seen = set()
     for name, copy, already in reversed(cuts):  # the database is that of the end
         shutil.rmtree(folder)
-        copy.rename(folder)
+        _take_place(copy, folder)
         with database.session() as session:  # the database of that moment
             if not already:
                 session.execute(delete(MinigamesUpdate))
