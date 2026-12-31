@@ -478,6 +478,29 @@ def test_two_rooms_of_a_game_play_at_once() -> None:
     assert left.players == ["Ana", "Bob"]
 
 
+@pytest.mark.parametrize("number", [1, 99, 100, 101, 102, 199, 201, 400])
+def test_a_server_can_have_hundreds_of_arenas(number: int) -> None:
+    """101 was the balcony of the first arena: it is an arena like the others."""
+    games = [f"jeu{k}" for k in range(10)]
+    arenas = [(game if k == 1 else f"{game}_m{k}", game) for k in range(1, 41) for game in games]
+    tracker = MinigamesTracker(games, installed=lambda _sid: arenas)
+    rounds: list[tuple[str, list[RoundResult]]] = []
+    tracker.on_round = lambda _sid, game, results: rounds.append((game, results))
+    console = Console(tracker=tracker)
+    arena, game = arenas[number - 1]
+    console.place(number, "Ana", "Bob")
+    console.place(1000 + number, "Eve")
+    console.phase(arena, 2)
+    state = tracker.state(SID)
+    assert (state[game].players, state[game].watching) == (["Ana", "Bob"], ["Eve"])
+    assert not [other for other in games if other != game and state[other].players]
+    console.rank("Bob", 2)
+    console.phase(arena, 3)
+    console.rank("Ana", 1)
+    console.place(0, "Ana", "Bob", "Eve")
+    assert rounds == [(game, _results(("Ana", 1, 3), ("Bob", 2, 0)))]
+
+
 def test_a_recalled_round_is_not_counted() -> None:
     console = Console()
     console.play("Ana", "Bob", "Cyd")

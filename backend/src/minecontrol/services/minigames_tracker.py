@@ -4,7 +4,8 @@ MineControl's data pack and the arenas' settings print three kinds of lines:
 
 - « Running function minijeux:phase/spleef_2 »: a game changes phase;
 - « Bob has 2 [mj_lieu] »: where Bob is (0 the lobby, 1 the first game, 2 the
-  second, 101 the balcony of the first...). A game can have several rooms, each
+  second, 1001 the balcony of the first, 101 on the servers that had less than a
+  hundred arenas, ADR 0101). A game can have several rooms, each
   with a number of its own after those of the games, and its own phases. The
   numbers are those of the server's files, which may be older than this version
   of MineControl. As long as they cannot be read, no round counts (ADR 0099);
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 _LINE = re.compile(
     r"^\[\d{2}:\d{2}:\d{2}(?: INFO\]|\] \[Server thread/INFO\]): (?:"
     r"Running function minijeux:phase/(?P<game>[a-z0-9_]{1,32})_(?P<phase>[0-3])"
-    r"|(?P<name>[A-Za-z0-9_]{3,16}) has (?P<value>[0-9]{1,3}) \[mj_(?P<kind>rang|lieu)\])$",
+    r"|(?P<name>[A-Za-z0-9_]{3,16}) has (?P<value>[0-9]{1,4}) \[mj_(?P<kind>rang|lieu)\])$",
     re.ASCII,
 )
 _HOLDER = (
@@ -47,7 +48,8 @@ _RECORDS = re.compile(
 )
 _ONE_RECORD = re.compile(r"(\w+): \{([^}]*)\}", re.ASCII)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-_BALCONY = 100  # added to the game's number
+_BALCONY = 1000  # added to the number of an arena for who watches
+_OLD_BALCONY = 100  # before ADR 0101: a server then had 99 arenas at most
 STILL_IN = 100  # rank of whoever was still in when the time was up
 NOT_ARRIVED = 101  # rank of whoever did not finish a race
 END_SECONDS = 8.0  # the winner's screen lasts five seconds
@@ -140,6 +142,13 @@ class _Run:
     games: dict[str, _Game] = field(default_factory=dict)  # one for each room
     phases: dict[str, tuple[GamePhase, float]] = field(default_factory=dict)  # not known yet
     places: dict[str, int] = field(default_factory=dict)
+
+
+def _arena(run: _Run, place: int) -> int:
+    """The number of the arena somebody is in, or watches from its balcony."""
+    if place > _BALCONY:
+        return place - _BALCONY
+    return place - _OLD_BALCONY if place > max(len(run.rooms), _OLD_BALCONY) else place
 
 
 def _ignore(_server_id: str, _game: str, _results: list[RoundResult]) -> None:
@@ -267,7 +276,7 @@ class MinigamesTracker:
         for name in sorted(run.places, key=str.casefold):
             if run.places[name] == number and name not in out:
                 players.append(name)
-            elif run.places[name] % _BALCONY == number:
+            elif _arena(run, run.places[name]) == number:
                 watching.append(name)
         return players, watching
 
@@ -292,19 +301,20 @@ class MinigamesTracker:
         return finished
 
     def _rank(self, run: _Run, name: str, rank: int) -> None:
-        place = run.places.get(name, 0) % _BALCONY
+        place = _arena(run, run.places.get(name, 0))
         if rank and 1 <= place <= len(run.rooms):
             ranks = run.games[run.rooms[place - 1]].ranks
             ranks[name] = min(rank, ranks.get(name, rank))  # who left and came back: the best
 
     def _place(self, run: _Run, name: str, place: int) -> list[_Finished]:
-        before = run.places.pop(name, 0) % _BALCONY
+        before = _arena(run, run.places.pop(name, 0))
         if place:
             run.places[name] = place
         if not 1 <= before <= len(run.rooms):
             return []
         game = run.rooms[before - 1]
-        if any(p % _BALCONY == before for n, p in run.places.items() if n in run.games[game].ranks):
+        ranks = run.games[game].ranks
+        if any(_arena(run, place) == before for n, place in run.places.items() if n in ranks):
             return []  # the others are still leaving
         if run.games[game].phase is GamePhase.ENDED:
             if not run.games[game].ranks:
