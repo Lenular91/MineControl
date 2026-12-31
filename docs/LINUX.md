@@ -177,7 +177,7 @@ même port, retirez-la.
 - **Mettre à jour** : supprimez le dossier de l'ancien paquet
   (`rm -r ~/MineControl-linux-1.1.0`), copiez le nouveau et relancez l'étape 4. Le
   script prévient avant d'arrêter vos serveurs, et ne touche ni aux mondes ni aux
-  réglages.
+  réglages. Si la nouvelle version ne répond pas, il remet l'ancienne et sa base.
 - **Sauvegarder** : les sauvegardes de MineControl sont sur le même disque que les
   mondes. Téléchargez-en une copie de temps en temps. Dans Proxmox,
   « Sauvegarde » copie le conteneur entier, de préférence vers un autre disque.
