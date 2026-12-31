@@ -19,7 +19,13 @@ from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
-from minecontrol.db.models import EventLevel, RemoteAccess
+from minecontrol.db.models import (
+    EventLevel,
+    PregenState,
+    RemoteAccess,
+    VitalsLevel,
+    WorldPregen,
+)
 from minecontrol.services.adoptium import AdoptiumCatalog
 from minecontrol.services.autostart import AutoStart
 from minecontrol.services.backup_schedule import BackupScheduler
@@ -69,6 +75,8 @@ from minecontrol.services.stat_history import StatHistory
 from minecontrol.services.stat_names import StatNames
 from minecontrol.services.system_info import SystemInfoService
 from minecontrol.services.tps import TpsReadings
+from minecontrol.services.vitals import Around, VitalsSampler
+from minecontrol.services.vitals_details import VitalsDetails
 
 
 @asynccontextmanager
@@ -230,6 +238,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         lambda version_id: MojangCatalog(app.state.remote).version(version_id).version,
         system_memory_mb=psutil.virtual_memory().total // 2**20,
         console=app.state.console,
+        # what its diagnosis takes is prepared at each start (ADR 0104)
+        diagnosed=lambda sid: app.state.vitals.config(sid).level is not VitalsLevel.OFF,
     )
     # Ports opened on the box for friends while servers run (ADR 0032).
     app.state.friends = FriendsAccess(
@@ -267,6 +277,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.tps = TpsReadings()
     app.state.metrics = MetricsSampler(lambda: running_processes(app), players=player_probe.players)
     app.state.metrics.start()
+    # How the running servers feel, and their slowdowns (ADR 0104).
+    app.state.vitals = VitalsSampler(
+        database,
+        layout,
+        lambda: running_processes(app),
+        is_ready=lambda server_id: is_ready(app, server_id),
+        around=lambda server_id: around(app, server_id),
+    )
+    app.state.vitals_details = VitalsDetails(app.state.vitals, layout)
+    app.state.vitals.start()
     app.state.backup_scheduler = BackupScheduler(
         database,
         app.state.backups,
@@ -343,6 +363,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(app.state.sharer.shutdown)
         await run_in_threadpool(app.state.backups.shutdown)  # cancels archives in progress
         await run_in_threadpool(app.state.metrics.shutdown)
+        await run_in_threadpool(app.state.vitals.shutdown)
         player_probe.close()
         await run_in_threadpool(app.state.friends.shutdown)  # closes the box's ports
         # Servers first: "stop" to each, waiting for them to save (ADR 0002).
@@ -372,6 +393,25 @@ def running_processes(app: FastAPI) -> list[Target]:
         Target(server_id, info.pid, info.started_at)
         for server_id, info in [*processes.items(), *orphans.items()]
     ]
+
+
+def is_ready(app: FastAPI, server_id: str) -> bool:
+    """It takes commands. An orphan did long ago."""
+    process = app.state.processes.info(server_id)
+    return process is None or process.ready_at is not None
+
+
+def around(app: FastAPI, server_id: str) -> Around:
+    """What was going on when a server slowed down."""
+    players = app.state.metrics.players(server_id)
+    during = [f"game:{name}" for name in app.state.minigames_evening.playing(server_id)]
+    if app.state.backups.busy(server_id):
+        during.append("backup")
+    with app.state.database.session() as session:
+        pregen = session.get(WorldPregen, server_id)
+        if pregen is not None and pregen.state is PregenState.RUNNING:
+            during.append("pregen")
+    return Around(None if players is None else len(players.names), tuple(during))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

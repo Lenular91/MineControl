@@ -728,6 +728,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{server_id}/vitals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The speed and the memory of a server, and its slowdowns */
+        get: operations["server_vitals_api_v1_servers__server_id__vitals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/vitals/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** What to measure, how often, and what counts as slow */
+        put: operations["set_vitals_settings_api_v1_servers__server_id__vitals_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/vitals/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chunks and entities of each world, arenas and their wake times, asked now */
+        get: operations["server_vitals_details_api_v1_servers__server_id__vitals_details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{server_id}/vitals/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is wrong with a server, and the versions installed on it */
+        get: operations["server_vitals_checks_api_v1_servers__server_id__vitals_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{server_id}/recommendations": {
         parameters: {
             query?: never;
@@ -2644,6 +2712,25 @@ export interface components {
              */
             tone: "gold" | "aqua" | "red";
         };
+        /**
+         * AnomalyCode
+         * @enum {string}
+         */
+        AnomalyCode: "update_unfinished" | "failed_after_update" | "points_paused" | "plugin_missing" | "crashes" | "disk_low" | "heap_full" | "slowdowns" | "long_pauses" | "update_undone" | "minigames_outdated";
+        /** AnomalyResponse */
+        AnomalyResponse: {
+            code: components["schemas"]["AnomalyCode"];
+            severity: components["schemas"]["AnomalySeverity"];
+            /** Number */
+            number: number | null;
+            /** Names */
+            names: string[];
+        };
+        /**
+         * AnomalySeverity
+         * @enum {string}
+         */
+        AnomalySeverity: "critical" | "warning" | "info";
         /** Arena */
         Arena: {
             /** X */
@@ -2654,6 +2741,17 @@ export interface components {
             side: number;
             /** Capacity */
             capacity: number;
+        };
+        /** ArenasResponse */
+        ArenasResponse: {
+            /** Total */
+            total: number | null;
+            /** Asleep */
+            asleep: number | null;
+            /** Awake */
+            awake: string[];
+            /** Waking */
+            waking: string[];
         };
         /** Automatic */
         Automatic: {
@@ -4375,6 +4473,41 @@ export interface components {
          * @enum {string}
          */
         GamePhase: "waiting" | "countdown" | "playing" | "ended";
+        /** GcResponse */
+        GcResponse: {
+            /**
+             * Pauses
+             * @description Since the start of the server
+             */
+            pauses: number;
+            /** Total Ms */
+            total_ms: number;
+            /** Longest Ms */
+            longest_ms: number | null;
+            /**
+             * Full
+             * @description Of the whole memory at once
+             */
+            full: number;
+            /**
+             * Share Percent
+             * @description Of the time since the start
+             */
+            share_percent: number | null;
+            /**
+             * Minutes
+             * @description How far « recent » goes
+             */
+            minutes: number;
+            /** Recent Pauses */
+            recent_pauses: number;
+            /** Recent Average Ms */
+            recent_average_ms: number | null;
+            /** Recent Longest Ms */
+            recent_longest_ms: number | null;
+            /** Last At */
+            last_at: string | null;
+        };
         /** GoBackRequest */
         GoBackRequest: {
             /**
@@ -4417,6 +4550,25 @@ export interface components {
              * @description Folders awaiting review, null if unreadable
              */
             recovery_folders: number | null;
+        };
+        /** HeapResponse */
+        HeapResponse: {
+            /** Used Bytes */
+            used_bytes: number;
+            /** Committed Bytes */
+            committed_bytes: number;
+            /** Maximum Bytes */
+            maximum_bytes: number;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /**
+             * After Cleaning
+             * @description Only known from Java's last cleaning, not from the server now
+             */
+            after_cleaning: boolean;
         };
         /** ImportJobResponse */
         ImportJobResponse: {
@@ -4493,6 +4645,17 @@ export interface components {
          * @enum {string}
          */
         InstallState: "pending" | "installing" | "installed" | "failed";
+        /** InstalledVersionResponse */
+        InstalledVersionResponse: {
+            /** File Name */
+            file_name: string;
+            /** Name */
+            name: string | null;
+            /** Version */
+            version: string | null;
+            /** Enabled */
+            enabled: boolean;
+        };
         /** ItemInfo */
         ItemInfo: {
             /** Id */
@@ -4725,6 +4888,12 @@ export interface components {
             /** Games */
             games: components["schemas"]["MinigameResponse"][];
         };
+        /**
+         * Missing
+         * @description Why a measure is not there.
+         * @enum {string}
+         */
+        Missing: "off" | "stopped" | "starting" | "software" | "version" | "next_start" | "no_answer" | "paused" | "java" | "waiting";
         /**
          * ModPlayersResponse
          * @description What players need of each installed mod, when known.
@@ -6423,6 +6592,35 @@ export interface components {
              */
             overrides_bytes: number;
         };
+        /** SlowdownResponse */
+        SlowdownResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Lowest Tps */
+            lowest_tps: number | null;
+            /** Longest Tick Ms */
+            longest_tick_ms: number | null;
+            /** Gc Ms */
+            gc_ms: number | null;
+            /** Players */
+            players: number | null;
+            /** Games */
+            games: string[];
+            /** Backup */
+            backup: boolean;
+            /** Pregeneration */
+            pregeneration: boolean;
+        };
         /**
          * SourceStatus
          * @description Freshness of one external source.
@@ -6598,11 +6796,6 @@ export interface components {
          * @enum {string}
          */
         TextEncoding: "utf-8" | "utf-8-sig" | "latin-1";
-        /**
-         * TickState
-         * @enum {string}
-         */
-        TickState: "normal" | "lagging" | "frozen" | "sprinting";
         /** TitlesRequest */
         TitlesRequest: {
             /** Founder */
@@ -6631,7 +6824,7 @@ export interface components {
              */
             mspt: number | null;
             /** @description Tick state (Vanilla only) */
-            state: components["schemas"]["TickState"] | null;
+            state: components["schemas"]["minecontrol__services__tps__TickState"] | null;
             /**
              * Command
              * @description What was sent: tps (Paper) or tick query (Vanilla)
@@ -6765,6 +6958,133 @@ export interface components {
              */
             state: "visiting" | "finished" | "interrupted";
         };
+        /** VitalsChecksResponse */
+        VitalsChecksResponse: {
+            /**
+             * Anomalies
+             * @description The worst first
+             */
+            anomalies: components["schemas"]["AnomalyResponse"][];
+            /** Minecontrol Version */
+            minecontrol_version: string;
+            /** Minecraft Version */
+            minecraft_version: string;
+            /** Software */
+            software: string;
+            /** Software Build */
+            software_build: number | null;
+            /** Loader Version */
+            loader_version: string | null;
+            /** Java Major */
+            java_major: number;
+            /**
+             * Java Version
+             * @description null: that Java is not installed
+             */
+            java_version: string | null;
+            /**
+             * Minigames Revision
+             * @description null: not a server of minigames
+             */
+            minigames_revision: number | null;
+            /** Minigames Available */
+            minigames_available: number | null;
+            /** Plugins */
+            plugins: components["schemas"]["InstalledVersionResponse"][];
+        };
+        /** VitalsDetailsResponse */
+        VitalsDetailsResponse: {
+            /** Worlds */
+            worlds: components["schemas"]["WorldVitalsResponse"][];
+            worlds_missing: components["schemas"]["Missing"] | null;
+            arenas: components["schemas"]["ArenasResponse"] | null;
+            arenas_missing: components["schemas"]["Missing"] | null;
+            /**
+             * Wakes
+             * @description Newest first, since the server started; null: not known
+             */
+            wakes: components["schemas"]["WakeResponse"][] | null;
+        };
+        /**
+         * VitalsLevel
+         * @enum {string}
+         */
+        VitalsLevel: "off" | "essential" | "advanced";
+        /** VitalsResponse */
+        VitalsResponse: {
+            /** Server Id */
+            server_id: string;
+            status: components["schemas"]["ServerStatus"];
+            settings: components["schemas"]["VitalsSettingsModel"];
+            /** @description Why the last measure has no ticks */
+            ticks_missing: components["schemas"]["Missing"] | null;
+            tick_state: components["schemas"]["minecontrol__services__vitals_answers__TickState"] | null;
+            /** Target Tps */
+            target_tps: number | null;
+            /**
+             * Samples
+             * @description Oldest first
+             */
+            samples: components["schemas"]["VitalsSampleResponse"][];
+            heap: components["schemas"]["HeapResponse"] | null;
+            heap_missing: components["schemas"]["Missing"] | null;
+            gc: components["schemas"]["GcResponse"] | null;
+            gc_missing: components["schemas"]["Missing"] | null;
+            /**
+             * Slowdowns
+             * @description Newest first
+             */
+            slowdowns: components["schemas"]["SlowdownResponse"][];
+        };
+        /**
+         * VitalsSampleResponse
+         * @description null: not known. Never a zero in its place.
+         */
+        VitalsSampleResponse: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Tps */
+            tps: number | null;
+            /** Average Ms */
+            average_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** P99 Ms */
+            p99_ms: number | null;
+            /** Longest Ms */
+            longest_ms: number | null;
+            /** Heap Used Bytes */
+            heap_used_bytes: number | null;
+        };
+        /** VitalsSettingsModel */
+        VitalsSettingsModel: {
+            level: components["schemas"]["VitalsLevel"];
+            /**
+             * Interval Seconds
+             * @description Seconds between two measures: 5, 10, 30 or 60
+             */
+            interval_seconds: number;
+            /**
+             * Slow Tps
+             * @description Below: a slowdown
+             */
+            slow_tps: number;
+            /**
+             * Slow Tick Ms
+             * @description A tick this long: a slowdown
+             */
+            slow_tick_ms: number;
+        };
+        /** WakeResponse */
+        WakeResponse: {
+            /** Arena */
+            arena: string;
+            /** Ms */
+            ms: number;
+        };
         /** World */
         World: {
             /** Name */
@@ -6797,6 +7117,27 @@ export interface components {
             /** Pregen Pending */
             pregen_pending: boolean;
         };
+        /** WorldVitalsResponse */
+        WorldVitalsResponse: {
+            /** World */
+            world: string;
+            /** Loaded Chunks */
+            loaded_chunks: number;
+            /** Ticking Chunks */
+            ticking_chunks: number | null;
+            /** Entities */
+            entities: number | null;
+        };
+        /**
+         * TickState
+         * @enum {string}
+         */
+        minecontrol__services__tps__TickState: "normal" | "lagging" | "frozen" | "sprinting";
+        /**
+         * TickState
+         * @enum {string}
+         */
+        minecontrol__services__vitals_answers__TickState: "running" | "frozen" | "sprinting";
     };
     responses: never;
     parameters: never;
@@ -10111,6 +10452,282 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiagnosticsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_vitals_api_v1_servers__server_id__vitals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_vitals_settings_api_v1_servers__server_id__vitals_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VitalsSettingsModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalsSettingsModel"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_vitals_details_api_v1_servers__server_id__vitals_details_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalsDetailsResponse"];
+                };
+            };
+            /** @description Invalid Host header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description server_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    server_vitals_checks_api_v1_servers__server_id__vitals_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VitalsChecksResponse"];
                 };
             };
             /** @description Invalid Host header */

@@ -50,6 +50,10 @@ EXCLUDED_TOP = frozenset(
 EXCLUDED_ANYWHERE = frozenset({"session.lock"})
 # Already compressed: deflating them again costs time for nothing.
 STORED_SUFFIXES = frozenset({".mca", ".mcc", ".dat", ".dat_old", ".gz", ".zip", ".jar", ".png"})
+# The password of MineControl's own RCON, never the user's (ADR 0104)
+_OWN_SECRETS = re.compile(
+    rb"^\s*(?:management-server-secret[\s:=]|rcon\.password\s*[:=]?\s*minecontrol-)", re.I
+)
 CHUNK = 1024 * 1024
 FREE_SPACE_MARGIN = 100 * 1024 * 1024
 _ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
@@ -175,11 +179,11 @@ def _add(
     try:
         with file.path.open("rb") as source, archive.open(info, "w", force_zip64=True) as sink:
             if file.name.casefold() == "server.properties":
-                # This credential belongs to the source PC. MineControl rewrites it at launch.
+                # These credentials belong to the source PC. MineControl rewrites them at launch.
                 for line in source:
                     if cancel.is_set():
                         raise BackupCancelledError
-                    if not re.match(rb"^\s*management-server-secret[\s:=]", line, re.I):
+                    if not _OWN_SECRETS.match(line):
                         sink.write(line)
                     read += len(line)
             while chunk := source.read(CHUNK):
