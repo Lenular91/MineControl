@@ -27,7 +27,8 @@ from minecontrol.services.metrics import Target
 from minecontrol.services.server_properties import update_properties
 from minecontrol.services.vitals import Around, Missing, Reading, VitalsConfig, VitalsSampler
 
-START = datetime(2026, 12, 31, 20, tzinfo=UTC)
+# Now: the server of these tests is this program, that began before it
+START = datetime.now(UTC)
 UNKNOWN = "Unknown or incomplete command. See below for error\nx<--[HERE]"
 
 
