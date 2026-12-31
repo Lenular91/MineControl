@@ -119,6 +119,7 @@ class Lab:
             "broadcast-rcon-to-ops": "false",
             "max-players": str(PLACES),
             "pause-when-empty-seconds": "-1",
+            "allow-flight": "true",  # a robot that waits in the air does not fall: it would be sent away
         }
         path.write_text("".join(f"{k}={v}\n" for k, v in values.items()), "utf-8", newline="\n")
         self.port, self.rcon_port = int(values["server-port"]), port
@@ -245,6 +246,12 @@ class Lab:
 
     def nbt(self, robot: Robot, path: str = "") -> str:
         return self(f"data get entity {robot.name} {path}").partition("entity data: ")[2]
+
+    def rows(self, robot: Robot, path: str, keys: tuple[str, ...]) -> str:
+        """A list, one question for each value: RCON cuts a long answer after a hundred letters."""
+        found = re.search(r"Count: (\d+)", self(f"execute if data entity {robot.name} {path}[]"))
+        many = range(int(found[1]) if found else 0)
+        return "; ".join(" ".join(self.nbt(robot, f"{path}[{k}].{key}") for key in keys) for k in many)
 
     def holds(self, robot: Robot, item: str) -> int:
         found = re.search(r"(\d+) (?:item|matching)|Found (\d+)", self(f"clear {robot.name} {item} 0"))

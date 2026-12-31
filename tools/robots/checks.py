@@ -12,7 +12,9 @@ from lab import Arena, Lab, LabError
 from player import Robot
 
 RANK = re.compile(r": (\w{3,16}) has (\d+) \[mj_rang\]$")
-KEPT = ("Inventory", "equipment", "active_effects", "playerGameType", "foodLevel", "XpLevel", "XpP")
+PARTS = ("head", "chest", "legs", "feet", "offhand")
+LISTS = {"Inventory": ("Slot", "id", "count"), "active_effects": ("id", "amplifier")}
+KEPT = ("playerGameType", "foodLevel", "XpLevel", "XpP")
 
 
 @dataclass
@@ -31,6 +33,9 @@ class Report:
 def state(lab: Lab, robot: Robot) -> dict[str, str]:
     """What a player carries out of a game: nothing."""
     found = {key: lab.nbt(robot, key).replace("{}", "") for key in KEPT}
+    for key, keys in LISTS.items():
+        found[key] = lab.rows(robot, key, keys)
+    found["equipment"] = " ".join(lab.nbt(robot, f"equipment.{part}.id") or "-" for part in PARTS)
     found["tags"] = " ".join(sorted(t for t in lab.tags(robot) if "_deja" not in t and t != "mj_gr_lit"))  # whose turn it was, who reads
     found["health"] = lab.nbt(robot, "Health")
     found["place"] = str(lab.where(robot))

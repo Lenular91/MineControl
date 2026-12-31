@@ -401,10 +401,14 @@ def _soar(play: Play, robots: list[Robot], really: bool) -> None:
                 raise LabError(f"{a.id}: ring {step % len(rings)} of lap {step // len(rings) + 1} is not seen")
     if not really:
         x, y, z = rings[(steps - 1) % len(rings)]
-        for robot in robots:
-            robot.go(robot.where[0], robot.where[1] - 0.1, robot.where[2], False)
-            robot.glide()
-        time.sleep(0.2)
+        for _ in range(20):  # wings close while one waits for the others, and a ring only counts for who flies
+            down = [r for r in robots if not lab.nbt(r, "FallFlying").startswith("1")]
+            if not down:
+                break
+            for robot in down:
+                robot.go(robot.where[0], robot.where[1] - 0.1, robot.where[2], False)
+                robot.glide()
+            time.sleep(0.1)
         play.gather(robots, x - a.x, y, z)
 
 
