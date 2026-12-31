@@ -64,4 +64,5 @@ nettoyage complet.
 - Aucun record, classement, profil ou succès n'est touché, et les joueurs n'ont rien à télécharger.
 - Revenir à une version précédente se fait avec une sauvegarde du serveur, qui remet aussi les morceaux que cette version gardait chargés. Avec les seuls
   fichiers de `minigames-previous`, il faut en plus redessiner les cartes : `scoreboard players set #carte mj_n 0` dans la console, puis un redémarrage.
-- Les numéros des arènes vont jusqu'à 99, car 100 et plus désignent leurs balcons. Il y en a 59 : cette limite sera à lever avant d'atteindre cinquante jeux.
+- Les numéros des arènes vont jusqu'à 99, car 100 et plus désignent leurs balcons. Il y en a 59.
+  L'[ADR 0101](0101-des-arenes-par-centaines.md) lève cette limite.

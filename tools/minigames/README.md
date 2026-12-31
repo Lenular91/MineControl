@@ -21,6 +21,10 @@ What an arena does at each tick goes to its own `arene/<id>_tic`, and once a sec
 may name an arena. `partage.py` keeps once what the arenas of a game have in common, and the build stops if one of their
 functions is no longer the same afterwards ([ADR 0100](../../docs/adr/0100-travail-des-arenes.md)).
 
+A new room or map goes at the end of `ROW` in `arenas.py`, unless it says its own place (`at`): the arenas that exist never move. Maps
+that only differ by their numbers share their code by themselves. The numbers of the arenas, of their balconies and of
+what a window asks for are in `numeros.py` ([ADR 0101](../../docs/adr/0101-des-arenes-par-centaines.md)).
+
 The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
 or blocked. The village of Hide and Seek is in `village.py` and its rules in
 `hide.py`: the build stops if a place is too dark or out of bounds, a house is

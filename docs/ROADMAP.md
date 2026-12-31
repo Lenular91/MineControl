@@ -570,4 +570,9 @@
   - [x] Code commun des salles et des cartes écrit une seule fois, vérifié à la construction
   - [x] Mesures avant et après, chaque arène jouée deux fois par des robots
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 92 - Des arènes par centaines** (branche `feat/cartes-endormies`) ([ADR 0101](adr/0101-des-arenes-par-centaines.md))
+  - [x] Jusqu'à 999 arènes au lieu de 99, y compris pour un serveur pas encore mis à jour
+  - [x] Place de chaque arène figée, code partagé entre les cartes d'un jeu
+  - [x] Serveur d'essai de 400 arènes mesuré, les 59 vraies rejouées par des robots
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13

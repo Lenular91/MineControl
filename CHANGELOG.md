@@ -344,6 +344,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   each at its own moment of the second instead of all at once, and the lobby rests when nobody is there. What the rooms and the
   maps of a game have in common is written once, which takes 15,000 commands out of the memory of the server. No rule, map nor
   effect changes, and there is nothing to download. See [ADR 0100](docs/adr/0100-travail-des-arenes.md).
+- Minigames: a server can now have 999 arenas instead of 99, to go towards fifty games and hundreds of maps. The maps of a game share
+  what they have in common, which takes 8,000 more commands out of the memory of the server. Nothing changes for the players. See
+  [ADR 0101](docs/adr/0101-des-arenes-par-centaines.md).
 - Minigames: no left hand in the PvP games, as before 1.9. A right click blocks with a sword, so the blocks held there could not
   be placed any more. Whatever comes in it goes back to the inventory.
 - Minigames: the canvas of Pictionary and Téléphone dessiné is more than five times larger, 96 by 56 blocks instead of 40 by 24, with
