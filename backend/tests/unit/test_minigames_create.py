@@ -288,21 +288,24 @@ def _settings(end: str) -> Any:
 
 
 SHARED = re.compile(
-    r'function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{i:"([a-z0-9_]+)"\}$', re.M
+    r'function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{i:"([a-z0-9_]+)"([^}]*)\}$', re.M
 )
 
 
 @cache
 def _data_pack() -> dict[str, str]:
     """The data pack as the game plays it: what the arenas of a game share is written once, as
-    macros that take the name of the arena (ADR 0100). Here each arena has its own again."""
+    macros that take its name and its own numbers (ADR 0100). Here each arena has its own again."""
     pack = {k: v for k, v in _packed().items() if not k.startswith("function/partage/")}
     todo = [call for text in pack.values() for call in SHARED.findall(text)]
-    for game, path, arena in todo:  # grows meanwhile: a shared function calls others
+    for game, path, arena, more in todo:  # grows meanwhile: a shared function calls others
+        given = {"i": arena, **dict(re.findall(r'([a-z]+):"([^"]*)"', more))}
         name = f"function/{path.replace('-', arena)}.mcfunction"
         if name not in pack:
             pack[name] = "".join(
-                line[1:].replace("$(i)", arena) if line.startswith("$") else line
+                re.sub(r"\$\((\w+)\)", lambda m: given[m[1]], line[1:])  # noqa: B023
+                if line.startswith("$")
+                else line
                 for line in _packed()[f"function/partage/{game}/{path}.mcfunction"].splitlines(True)
             )
             todo += SHARED.findall(pack[name])
@@ -482,6 +485,20 @@ def test_who_watches_is_not_counted_among_the_players() -> None:
     }
 
 
+def balconies() -> list[dict[str, Any]]:
+    """What the server knows of each arena, in the order of their numbers: its id (i), the balcony
+    (b), and the box its spectators stay in (x, y, z, l wide and h high)."""
+    (names,) = re.findall(
+        r"^data modify storage minijeux:veille noms set value (.*)$",
+        _data_pack()["function/veille/remise.mcfunction"],
+        re.M,
+    )
+    known: list[dict[str, Any]]
+    nobody, *known = json.loads(names)
+    assert nobody == {}  # 0 is the lobby
+    return known
+
+
 def test_a_spectator_stays_around_their_game() -> None:
     """The game itself takes them to the lobby with the player whose eyes they borrow, or from
     its own menu: they come back to the balcony, only the two keys lead out."""
@@ -492,50 +509,33 @@ def test_a_spectator_stays_around_their_game() -> None:
     assert lobby[0].endswith(" in minijeux:arenes run function minijeux:spectre/rappel")
     leaves = next(k for k, line in enumerate(lines) if "minijeux:sort" in line)
     assert lines.index(lobby[0]) < leaves
-    back = pack["function/spectre/rappel.mcfunction"]
-    assert re.findall(r"score @s mj_lieu matches (\d+) run tp @s ", back) == [
-        *(
-            str(number) for number in range(1, 60)
-        ),  # the games, the other rooms of the duels, the other maps
-        "105",  # who watches a murder is a spectator from the start: walls hide everything
-        "106",  # so is who watches the hamlet
-        "107",  # or the garden
-        "115",  # or the school
-        "116",  # or the forest
-        "108",  # or the wells
-        *(str(number) for number in range(145, 150)),  # those of the other maps too
-        "117",  # or the boats
-        *(str(number) for number in range(150, 155)),
-        *("118", *(str(number) for number in range(155, 160))),  # or who flies
-        *("123", "124"),  # or who watches the painters
-        "125",  # or the palace
-        *(
-            str(number) for number in (*range(110, 115), *range(121, 123), *range(126, 141))
-        ),  # or a duel
-        "120",  # or the smiths
-    ]
+    # whatever the number of arenas, a spectator only costs what their own arena does
+    each = pack["function/spectre/tick.mcfunction"].splitlines()
+    assert len(each) < 25
+    assert 'data modify storage minijeux:veille q.f set value "minijeux:spectre/tient"' in each
+    assert "scoreboard players operation #a mj_n = @s mj_lieu" in each
+    assert "scoreboard players operation #a mj_n %= #balcon mj_n" in each  # from a balcony too
+    again = pack["function/spectre/rappel.mcfunction"]
+    assert '"minijeux:spectre/place"' in again
+    assert pack["function/spectre/place.mcfunction"] == "$tp @s $(b)\n"
+    assert pack["function/spectre/tient.mcfunction"] == (
+        "$execute unless entity @s[x=$(x),y=$(y),z=$(z),dx=$(l),dy=$(h),dz=$(l)] run tp @s $(b)\n"
+    )
+    assert (
+        "$function $(f) with storage minijeux:veille noms[$(n)]"
+        in (pack["function/veille/de.mcfunction"])
+    )
 
 
 def test_every_balcony_is_inside_the_place_its_spectators_may_fly_in() -> None:
     """Brought back to a balcony outside of it, they were held there: nobody could move."""
-    pack = _data_pack()
-    places = re.findall(
-        r"mj_lieu matches (\d+) unless entity"
-        r" @s\[x=([^,]+),y=([^,]+),z=([^,]+),dx=([^,]+),dy=([^,]+),dz=([^\]]+)\]",
-        pack["function/spectre/tick.mcfunction"],
-    )
-    back = dict(
-        re.findall(
-            r"mj_lieu matches (\d+) run tp @s (\S+ \S+ \S+)",
-            pack["function/spectre/rappel.mcfunction"],
-        )
-    )
-    assert len(places) == len(back) > 50
-    for number, *box in places:
-        low, size = [int(v) for v in box[:3]], [int(v) for v in box[3:]]
-        at = [float(v) for v in back[number].split()]
-        for start, wide, place in zip(low, size, at, strict=True):
-            assert start < place < start + wide - 2, number
+    known = balconies()
+    assert len(known) > 50
+    for arena in known:
+        at = [float(v) for v in arena["b"].split()[:3]]
+        corner = [arena[k] for k in "xyz"]
+        for start, wide, place in zip(corner, [arena[k] for k in "lhl"], at, strict=True):
+            assert start < place < start + wide - 2, arena["i"]
 
 
 def _last_minute(arrived: int, climbing: int) -> bool:
@@ -690,7 +690,7 @@ def test_the_player_list_says_where_everybody_is() -> None:
             status,
         )
     first = status.splitlines()[0]  # from the balcony
-    assert "if score @s mj_lieu matches 101.. run return run" in first and "regarde" in first
+    assert "if score @s mj_lieu matches 1001.. run return run" in first and "regarde" in first
     assert "au hub" in pack["function/statut.mcfunction"].splitlines()[1]
 
 

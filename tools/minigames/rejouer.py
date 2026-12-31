@@ -12,10 +12,11 @@ Scores: mj_enc_t ticks since the wish (outside the arena), mj_enc_e ticks before
 Tags: mj_ensemble left together with everybody else, mj_rejoue came back that way to a race.
 """
 
+import numeros
 import veille
 from duels import GREY, PINK_LINK, ROSE
 
-ORDER = 500  # of the trigger mj_carte
+ORDER = numeros.AGAIN  # of the trigger mj_carte
 PATIENCE = 15  # seconds before giving up
 READ = 2  # seconds to see who won, even when everybody already wished to play again
 
@@ -121,12 +122,12 @@ def write(kit, arenas):
         "execute if score @s mj_encore matches 1.. run return run "
         + say("@s", grey("C'est déjà noté : tu rejoues dans un instant.")),
         "scoreboard players set @s mj_enc_e 5",
-        f"execute if score @s mj_lieu matches 1..100 run return run {call('ici')}",
+        f"execute if score @s mj_lieu matches {numeros.PLAYING} run return run {call('ici')}",
         "execute unless score @s mj_derniere matches 1.. run return run "
         + say("@s", grey("Tu n'as encore rien à rejouer : choisis un jeu avec la boussole.")),
         "scoreboard players operation @s mj_encore = @s mj_derniere",
         *wish,
-        f"execute if score @s mj_lieu matches 101.. run {kit.leave}",  # from a balcony
+        f"execute if score @s mj_lieu matches {numeros.WATCHING} run {kit.leave}",  # from a balcony
         say("@s", grey("On y retourne !")),
     )
     F("ici", *look("mj_lieu", "note"))
@@ -161,14 +162,14 @@ def write(kit, arenas):
     F(
         "attend",  # each tick, as who wishes
         # gone somewhere else
-        f"execute if score @s mj_lieu matches 1..100 unless score @s mj_lieu = @s mj_encore run return run {call('oublie')}",
-        "execute unless score @s mj_lieu matches 1..100 run scoreboard players add @s mj_enc_t 1",
-        f"execute if score @s mj_lieu matches 101.. if score @s mj_enc_t matches 40.. run return run {call('oublie')}",
+        f"execute if score @s mj_lieu matches {numeros.PLAYING} unless score @s mj_lieu = @s mj_encore run return run {call('oublie')}",
+        f"execute unless score @s mj_lieu matches {numeros.PLAYING} run scoreboard players add @s mj_enc_t 1",
+        f"execute if score @s mj_lieu matches {numeros.WATCHING} if score @s mj_enc_t matches 40.. run return run {call('oublie')}",
         f"execute if score @s mj_enc_t matches {20 * PATIENCE}.. run return run {call('laisse')}",
         "scoreboard players remove @s mj_enc_e 1",
         "execute if score @s mj_enc_e matches 1.. run return 0",
         "scoreboard players set @s mj_enc_e 5",
-        "execute if score @s mj_lieu matches 101.. run return 0",
+        f"execute if score @s mj_lieu matches {numeros.WATCHING} run return 0",
         f"execute store result storage {ST} q.n int 1 run scoreboard players get @s mj_encore",
         f'data modify storage {ST} q.f set value "va"',
         f'execute if score @s mj_lieu matches 1.. run data modify storage {ST} q.f set value "dedans"',
@@ -227,7 +228,7 @@ def write(kit, arenas):
         second=[
             "tag @a[tag=mj_rejoue,scores={mj_lieu=0}] remove mj_rejoue",
             f"execute as @a[tag=mj_encore] unless score @s mj_encore matches 1.. run {call('oublie')}",
-            f"execute as @a[scores={{mj_titre=1,mj_lieu=1..100}},tag=mj_rejoue] at @s run {call('lance')}",
+            f"execute as @a[scores={{mj_titre=1,mj_lieu={numeros.PLAYING}}},tag=mj_rejoue] at @s run {call('lance')}",
         ],
         load=[
             *(

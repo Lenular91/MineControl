@@ -8,7 +8,7 @@ import zipfile
 from itertools import pairwise, product
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, drawing
+from test_minigames_create import _data_pack, _players_pack, balconies, drawing
 
 from minecontrol.services.minigames import minigames_bundle
 
@@ -255,27 +255,9 @@ def test_a_wind_carries_as_high_as_the_next_ring_and_no_higher(arena: str) -> No
 @pytest.mark.parametrize("arena", MAPS)
 def test_who_watches_can_leave_the_waiting_room(arena: str) -> None:
     """Out of the box of their arena, spectators come back to the room: it must be inside."""
-    pack = _data_pack()
-    number = re.search(r"mj_lieu=(\d+)\}\]", pack[f"function/arene/{arena}_sec.mcfunction"])
-    assert number
-    lines = pack["function/spectre/tick.mcfunction"].splitlines()
-    (box,) = [
-        list(map(int, found.groups()))
-        for line in lines
-        if (
-            found := re.search(
-                rf"mj_lieu matches {number[1]} unless entity"
-                r" @s\[x=(\S+?),y=(\S+?),z=(\S+?),dx=(\S+?),dy=(\S+?),dz=(\S+?)\]",
-                line,
-            )
-        )
-    ]
-    back = re.search(
-        rf"mj_lieu matches {number[1]} run tp @s (\S+) (\S+) (\S+)",
-        pack["function/spectre/rappel.mcfunction"],
-    )
-    assert back
-    room = list(map(float, back.groups()))
+    (known,) = [one for one in balconies() if one["i"] == arena]
+    box = [known[k] for k in "xyzlhl"]
+    room = list(map(float, known["b"].split()[:3]))
     assert all(low < at < low + size for low, at, size in zip(box[:3], room, box[3:], strict=True))
     for ring in _rings(arena):
         assert box[1] < ring[1] - 9 and ring[1] + 9 < box[1] + box[4]

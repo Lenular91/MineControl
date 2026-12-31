@@ -161,7 +161,7 @@ def test_what_keeps_an_arena_awake() -> None:
         assert f"unless entity @a[scores={{{score}=$(n)}}]" in stays, score
     assert "unless entity @a[scores={mj_lieu=$(s)}]" in stays  # from the balcony
     assert all(
-        json.loads(row)["s"] == 100 + json.loads(row)["n"]
+        json.loads(row)["s"] == 1000 + json.loads(row)["n"]
         for row in re.findall(r"a\.\w+ set value (\{.*\})$", _function("veille/remise"), re.M)
     )
     assert "scoreboard players set #$(i)_veille_t mj_n 60" in count

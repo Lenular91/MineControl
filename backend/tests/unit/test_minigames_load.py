@@ -97,6 +97,13 @@ def test_an_arena_keeps_its_clock_and_its_phases(arena: str) -> None:
     assert f"function minijeux:veille/compte with storage minijeux:veille a.{arena}" in second
 
 
+@every
+def test_only_an_arena_in_use_counts_who_plays(arena: str) -> None:
+    line = f"execute if score #{arena}_p mj_n matches 2 run function minijeux:profil/joue_{arena}"
+    assert line in _commands(f"arene/{arena}_sec")
+    assert "profil/joue_" not in _function("profil/seconde")
+
+
 def test_a_click_on_a_character_is_told_by_the_game() -> None:
     """Reading 25 characters four times in each tick was two thirds of the work at rest."""
     pack = _data_pack()
@@ -217,11 +224,13 @@ def test_the_rooms_of_a_game_share_what_they_do() -> None:
 
     assert lines(_packed()) < lines(_data_pack()) - 8_000
     halls = {arena: game for arena, game in BUNDLE.rooms} | {game: game for game in GAMES}
+    users: dict[tuple[str, str], set[str]] = {}
     for text in _packed().values():
-        for game, _, arena in SHARED.findall(text):
-            assert halls[arena] == game
+        for group, path, arena, _ in SHARED.findall(text):
+            assert halls[arena] == halls[group]
+            users.setdefault((group, path), set()).add(arena)
     # the game keeps the last eight readings of a macro: with more arenas it would read them again
-    assert max(list(halls.values()).count(game) for game in GAMES) <= 8
+    assert max(map(len, users.values())) <= 8
 
 
 def test_what_is_shared_is_called_with_the_name_of_an_arena() -> None:
@@ -229,7 +238,9 @@ def test_what_is_shared_is_called_with_the_name_of_an_arena() -> None:
     called = re.compile(r"function minijeux:partage/\S+(.*)")
     for path, text in _packed().items():
         for rest in called.findall(text):
-            assert re.fullmatch(r' \{i:"([a-z0-9_]+|\$\(i\))"\}', rest), (path, rest)
+            assert re.fullmatch(
+                r' \{i:"([a-z0-9_]+|\$\(i\))"(,[a-z]+:"(-?[\d.]+|\$\([a-z]+\))")*\}', rest
+            ), (path, rest)
     names = {path.removeprefix("function/").removesuffix(".mcfunction") for path in _packed()}
     for path, text in _packed().items():
         for name in re.findall(r"function minijeux:([a-z0-9_/-]+)", text):
@@ -250,13 +261,19 @@ def test_what_minecontrol_and_the_arenas_call_stays_where_it_was() -> None:
     assert asked <= names, sorted(asked - names)
 
 
-def test_a_shared_line_only_changes_with_the_arena() -> None:
+def test_what_is_shared_receives_all_that_it_asks_for() -> None:
+    """A macro called without one of its values does not run at all."""
+    asks: dict[tuple[str, str], set[str]] = {}
     for path, text in _packed().items():
-        if not path.startswith("function/partage/"):
-            continue
-        for line in text.splitlines():
-            assert line.startswith("$") == ("$(" in line), (path, line)
-            assert set(re.findall(r"\$\((\w+)\)", line)) <= {"i"}, (path, line)
+        if path.startswith("function/partage/"):
+            _, _, group, rest = path.removesuffix(".mcfunction").split("/", 3)
+            asks[group, rest] = {"i", *re.findall(r"\$\((\w+)\)", text)}
+            for line in text.splitlines():
+                assert line.startswith("$") == ("$(" in line), (path, line)
+    calls = re.compile(r"function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{([^}]*)\}$", re.M)
+    for path, text in _packed().items():
+        for group, rest, given in calls.findall(text):
+            assert asks[group, rest] <= set(re.findall(r'(\w+):"', given)), (path, rest)
 
 
 def test_a_victory_effect_only_reads_its_moment() -> None:

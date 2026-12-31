@@ -186,6 +186,11 @@ def records(games):
     return out
 
 
+def second(NS, a):
+    """Each second, for an arena that is awake: who plays, and for how long."""
+    return f"execute if score #{a.id}_p mj_n matches 2 run function {NS}:profil/joue_{a.id}"
+
+
 def write(kit, arenas, games):
     """arenas: number, id, base, placed (the tag of who has a place of ours, or None), race (its record, or None).
     games: id, name, races: [(map, record)]."""
@@ -705,7 +710,6 @@ def write(kit, arenas, games):
             f"execute as @a[scores={{{mark}=1..}}] unless score @s mj_lieu matches 1.. run {call('oublie')}"
             for mark in ("mj_pr_t", "mj_pr_faute")
         ],
-        *[f"execute if score #{a.id}_p mj_n matches 2 run {call(f'joue_{a.id}')}" for a in arenas],
     )
     own = sorted({score for _, _, score, _ in lines_of if score.startswith("mj_me_")})
     return dict(

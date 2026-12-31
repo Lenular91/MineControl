@@ -77,6 +77,7 @@ import epreuves
 import imposteur
 import mobilier
 import navire
+import numeros
 import monstres
 import etendard
 import peinture
@@ -170,6 +171,7 @@ VAST = [g for g in ALL if g.get("asleep")]  # too large, or too many, to stay lo
 MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
 DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
+assert len(ALL) <= numeros.MOST and len(GAMES) < 100  # the founder's orders count the games by 100
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 FLYING = (
     MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + PALACE + FIGHTS
@@ -190,7 +192,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 32  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 49  # raise it with every change: MineControl then offers to update older servers
+REVISION = 50  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -225,7 +227,7 @@ def arena(g):
         console(f"scoreboard players set %player% mj_lieu {n}"),
         console("scoreboard players get %player% mj_lieu"),
     ]
-    number = NUMBER[g["id"]]  # where a player is: 0 the hub, 1.. an arena, 101.. its balcony
+    number = NUMBER[g["id"]]  # where a player is (numeros.py)
     return {
         "name": g["arena"],
         "mode": "Spleef",
@@ -258,7 +260,7 @@ def arena(g):
                 "store{types=all}",
                 "change-gamemode{gamemode=adventure}",
                 "teleport{location=spectator}",
-                *place(100 + number),
+                *place(numeros.BALCONY + number),
                 # walls hide everything from the balcony
                 *(
                     [console(f"execute as %player% at @s run function {NS}:{g['id']}/regarde")]
@@ -630,7 +632,6 @@ WATCH = (
     "gamemode=spectator,scores={mj_lieu=1..}"  # a murder and the wolves have spectators from the balcony too
 )
 WATCHING = WATCH + ",tag=!mj_pv_attend"  # not those who come back in a few seconds
-SEEN_FROM = [*enumerate(ALL, 1), *((100 + NUMBER[g["id"]], g) for g in FLYING)]
 BALCONY = lambda g: "{} {} {} {} {}".format(
     g["wait"][0] + 0.5, g["wait"][1], g["wait"][2] + 0.5, *LOOK_FROM(g)
 )
@@ -681,17 +682,26 @@ W(
     )
     + "\n",
 )
+# What « veille » knows of their arena, so that the others cost them nothing: its balcony (b) and its box
 W(
     fn / "spectre/rappel.mcfunction",
-    "".join(f"execute if score @s mj_lieu matches {n} run tp @s {BALCONY(g)}\n" for n, g in SEEN_FROM),
+    "\n".join(veille.of(NS, "@s mj_lieu", f"function {NS}:spectre/place")) + "\n",
 )
+W(fn / "spectre/place.mcfunction", "$tp @s $(b)\n")
+W(
+    fn / "spectre/tient.mcfunction",
+    "$execute unless entity @s[x=$(x),y=$(y),z=$(z),dx=$(l),dy=$(h),dz=$(l)] run tp @s $(b)\n",
+)
+
+
+def flown(g):
+    """Where the spectators of an arena may fly, and where they come back to."""
+    w = AREA(g)
+    return {"b": BALCONY(g), "x": g["x"] - w, "y": 30, "z": -w, "l": 2 * w, "h": 320 if g in VAST else 250}
+
+
 L = [
-    *[
-        f"execute if score @s mj_lieu matches {n} unless entity"
-        f" @s[x={g['x'] - w},y=30,z={-w},dx={2 * w},dy={320 if g in VAST else 250},dz={2 * w}] run function {NS}:spectre/rappel"
-        for n, g in SEEN_FROM
-        for w in (AREA(g),)
-    ],
+    *veille.of(NS, "@s mj_lieu", f"function {NS}:spectre/tient"),
     f"execute unless predicate {NS}:partir if score @s mj_tenu matches 1.. run function {NS}:spectre/aide",
     f"execute unless predicate {NS}:partir run return run scoreboard players set @s mj_tenu 0",
     "scoreboard players add @s mj_tenu 1",
@@ -2287,7 +2297,7 @@ lines = salles.shared(lobby, [(NUMBER[g["id"]], g["id"]) for g in OPENED])
 tick += ["# Rooms", *lines["tick"]]
 sec += lines["second"]
 charge += lines["load"]
-lines = veille.write(lobby, DIM, [(NUMBER[g["id"]], g["id"], PLAYED_ON[g["id"]]) for g in ALL], MAP)
+lines = veille.write(lobby, DIM, [(NUMBER[g["id"]], g["id"], PLAYED_ON[g["id"]], flown(g)) for g in ALL], MAP)
 tick += ["# Sleeping arenas", *lines["tick"]]
 SLEEP = lines["load"]
 
@@ -2754,7 +2764,7 @@ W(fn / "arene/statut.mcfunction", f"$function {NS}:arene/$(i)_statut\n")
 for g in ALL:
     W(
         fn / f"arene/{g['id']}_statut.mcfunction",
-        f"execute if score @s mj_lieu matches 101.. run return run {status(*named(g), (' regarde', GR))}\n"
+        f"execute if score @s mj_lieu matches {numeros.WATCHING} run return run {status(*named(g), (' regarde', GR))}\n"
         + "".join(
             f"execute if score #{g['id']}_p mj_n matches {when} run return run "
             + status(*named(g), (words, color))
@@ -2794,6 +2804,7 @@ W(
     + "scoreboard players set #eveillees mj_n 1\n",  # « arene/seconde » comes next, for the totals
 )
 for i, own in arena_sec.items():
+    own.append(profil.second(NS, PLAYED[i]))
     W(fn / f"arene/{i}_sec.mcfunction", "\n".join(own) + "\n")
 lobby_sec = [
     "execute store result score #tous mj_n if entity @a",
@@ -3073,7 +3084,7 @@ for (line, high, squares), family, (name, _, color, games) in zip(COMPASS, FAMIL
         if g in FEW + ALONE:
             play = f"trigger mj_carte set {k}"
         if g in MAPPED:
-            play, watch = (f"trigger mj_carte set {k + what}" for what in (cartes.WINDOW, cartes.BUSIEST))
+            play, watch = (f"trigger mj_carte set {k + what}" for what in (numeros.WINDOW, numeros.BUSIEST))
         for state, now in enumerate(
             (
                 "<gray>Personne pour l'instant",
@@ -3229,7 +3240,7 @@ for g in CHOICES:
                 "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": ask(NUMBER[o["id"]])},
                 "voir": {
                     "clicks": ["RIGHT", "SHIFT_RIGHT"],
-                    "success": ask(cartes.WATCH + NUMBER[o["id"]]),
+                    "success": ask(numeros.WATCH + NUMBER[o["id"]]),
                 },
             },
         }
@@ -3276,7 +3287,7 @@ for g in CHOICES:
             0,
             "<green><b>" + SC("au hasard") + "</b>",
             ["<gray>Une carte où personne ne joue"],
-            run(f"trigger mj_carte set {cartes.ANY + NUMBER[g['id']]}"),
+            run(f"trigger mj_carte set {numeros.ANY + NUMBER[g['id']]}"),
         ),
         (5, "<#c77dff><b>" + SC("tous les jeux") + "</b>", ["<gray>Rangés par catégorie"], run("jeux")),
     ):
@@ -3715,7 +3726,7 @@ with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
     }
     shared = partage.share(
         {short: text(name) for name, short in written.items()},
-        {g["id"]: [o["id"] for o in ALL if BASE_OF(o) == g["id"]] for g in GAMES},
+        {some[0]: some for g in GAMES for some in partage.groups([o["id"] for o in HALLS(g)])},
         [J(manifest), *(text(name) for name in content if name.endswith((".json", ".yml")))],
     )
     content = {name: data for name, data in content.items() if name not in written} | {

@@ -16,6 +16,7 @@ There is one founder: names that start with #fd are only used for them.
 
 import couronne
 import fenetres
+import numeros
 from duels import GREY, PINK_LINK, ROSE
 
 SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
@@ -52,11 +53,11 @@ def write(kit, arenas):
     them = {"selector": target}
     only = f"execute unless score @s mj_titre matches 1 run return run {call('refus')}"
     games = [a for a in arenas if a.id == a.base]
-    # place of a player, without the 100 of who watches: 0 in the lobby
+    # place of a player, whether they play or watch: 0 in the lobby
     place = lambda score, who: [
         f"scoreboard players set {score} mj_n 0",
         f"execute if score {who} mj_lieu matches 1.. run scoreboard players operation {score} mj_n = {who} mj_lieu",
-        f"scoreboard players operation {score} mj_n %= #100 mj_n",
+        numeros.arena(f"{score} mj_n"),
     ]
 
     F("refus", say(grey("Ce menu est réservé au fondateur du serveur.")))
@@ -422,7 +423,7 @@ def write(kit, arenas):
         f"execute as @a unless score @s mj_titre matches 1 if items entity @s container.* *[{HELD}] run clear @s *[{HELD}]",
         f"execute as @a[scores={{mj_titre=1}},gamemode=adventure,{kit.nowhere}] unless items entity @s hotbar.6"
         f" *[{HELD}] run item replace entity @s hotbar.6 with {ITEM}",
-        f"execute as @a[scores={{mj_titre=1,mj_lieu=1..100}},gamemode=adventure] run {call('salle')}",
+        f"execute as @a[scores={{mj_titre=1,mj_lieu={numeros.PLAYING}}},gamemode=adventure] run {call('salle')}",
     )
     F(
         "salle",  # in a waiting room, if its place is free
@@ -447,6 +448,7 @@ def write(kit, arenas):
                 for k in ("no", "t", "pas", "but", "essai", "clic")
             ),
             "scoreboard players set #100 mj_n 100",
+            *numeros.LOAD,
         ],
     )
 

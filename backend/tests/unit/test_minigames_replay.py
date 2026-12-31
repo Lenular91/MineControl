@@ -139,7 +139,7 @@ def test_a_wish_does_not_last() -> None:
     """Whoever goes elsewhere, or waits too long, is not sent back later."""
     waiting = _function("rejouer/attend").splitlines()
     assert waiting[0] == (
-        "execute if score @s mj_lieu matches 1..100 unless score @s mj_lieu = @s mj_encore"
+        "execute if score @s mj_lieu matches 1..999 unless score @s mj_lieu = @s mj_encore"
         " run return run function minijeux:rejouer/oublie"
     )
     assert any(re.search(r"mj_enc_t matches \d+\.\. .*rejouer/laisse", line) for line in waiting)

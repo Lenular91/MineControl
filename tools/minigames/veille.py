@@ -9,7 +9,8 @@ chunk has its neighbours read in the background, two chunks around. So an arena 
 few in each tick, then all the others, which are already there and cost nearly nothing. One arena at a time.
 
 Storage ``minijeux:veille``: ``a.<id>`` what to know of an arena (i its id, n its number, s that of its balcony, g the
-grid, r the strips), ``noms`` the ids by number, ``file`` the arenas that wake up, the first one is at work.
+grid, r the strips), ``noms`` the ids by number, with what a spectator needs, ``file`` the arenas that wake up, the first
+one is at work.
 Scores (mj_n): #<id>_veille 0 asleep, 1 waking up, 2 awake; #<id>_veille_t the seconds before it sleeps; #<id>_veille_d
 which signs it has. Not « _ev »: BedWars counts its events there. #eveillees: how many arenas are not asleep, counted
 again each second; at 0, nothing runs for them (« arene/tic », « arene/seconde »). #reprise 1: those that sleep run once,
@@ -18,6 +19,8 @@ stop waiting.
 """
 
 import json
+
+import numeros
 
 DELAY = 60  # seconds alone before an arena sleeps
 GRID, STRIPS = 3, 2  # orders in one tick
@@ -46,7 +49,7 @@ def row(number, name, area):
     return {
         "i": name,
         "n": number,
-        "s": 100 + number,  # who watches it from its balcony
+        "s": numeros.BALCONY + number,  # who watches it from its balcony
         "g": [{"x": 16 * x, "z": 16 * z} for x in spots(x1, x2) for z in spots(z1, z2)],
         "r": [{"x": 16 * x, "z": 16 * z1, "u": 16 * x, "v": 16 * z2} for x in range(x1, x2 + 1)],
     }
@@ -75,7 +78,7 @@ def of(NS, score, order):
     """Runs an order with the arena ({i}) that a player is in or watches."""
     return [
         f"scoreboard players operation #a mj_n = {score}",
-        "scoreboard players operation #a mj_n %= #100 mj_n",
+        numeros.arena("#a mj_n"),
         f"execute store result storage {STORE} q.n int 1 run scoreboard players get #a mj_n",
         f"data modify storage {STORE} q.f set value " + json.dumps(order.removeprefix("function ")),
         f"function {NS}:veille/de with storage {STORE} q",
@@ -83,7 +86,7 @@ def of(NS, score, order):
 
 
 def write(kit, dim, arenas, drawn):
-    """arenas: (number, id, area to load) in the order of the numbers; drawn: the MAP that is complete."""
+    """arenas: (number, id, area to load, more to know of it), in the order of the numbers; drawn: the MAP once drawn."""
     NS = kit.NS
     F = lambda name, *lines: kit.W(kit.fn / f"veille/{name}.mcfunction", "\n".join(lines) + "\n")
     call = lambda name: f"function {NS}:veille/{name}"
@@ -231,10 +234,11 @@ def write(kit, dim, arenas, drawn):
         "scoreboard players set #veille mj_n 0",
         "scoreboard players set #eveillees mj_n 0",
         "scoreboard players set #reprise mj_n 1",
-        f"data modify storage {STORE} noms set value " + compact([{}, *({"i": i} for _, i, _ in arenas)]),
+        f"data modify storage {STORE} noms set value "
+        + compact([{}, *({"i": i} | more for _, i, _, more in arenas)]),
         *(
             line
-            for number, i, area in arenas
+            for number, i, area, _ in arenas
             for line in (
                 f"data modify storage {STORE} a.{i} set value {compact(row(number, i, area))}",
                 f"scoreboard players set #{i}_veille mj_n 0",

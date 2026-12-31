@@ -84,8 +84,8 @@ def test_each_card_leads_to_its_map(game: str) -> None:
         number = _number(arena)
         for card in cards:
             assert _orders(card)["LEFT"] == number
-            assert _orders(card)["RIGHT"] == 100 + number
-        for order, what in ((number, "va"), (100 + number, "voir")):
+            assert _orders(card)["RIGHT"] == 1000 + number
+        for order, what in ((number, "va"), (1000 + number, "voir")):
             assert (
                 f"if score #q mj_n matches {order} run return run "
                 f"function minijeux:carte/{game}/{what}_{arena}" in orders
@@ -112,7 +112,7 @@ def test_the_gate_and_the_compass_open_the_choice() -> None:
     for game in MAPS:
         opens = f"function minijeux:carte/{game}/fenetre"
         assert f"on target at @s run {opens}" in gate
-        order = 200 + _number(game)
+        order = 2000 + _number(game)
         assert f"if score #q mj_n matches {order} run return run {opens}" in orders
 
 
