@@ -5,6 +5,8 @@ import time
 from dataclasses import dataclass, field
 
 import pack
+import parlour  # noqa: F401 - its sheets
+import stories  # noqa: F401 - its sheets
 from games import SHEETS, End, Play
 from lab import Arena, Lab, LabError
 from player import Robot
@@ -28,8 +30,8 @@ class Report:
 
 def state(lab: Lab, robot: Robot) -> dict[str, str]:
     """What a player carries out of a game: nothing."""
-    found = {key: lab.nbt(robot, key) for key in KEPT}
-    found["tags"] = " ".join(sorted(t for t in lab.tags(robot)))
+    found = {key: lab.nbt(robot, key).replace("{}", "") for key in KEPT}
+    found["tags"] = " ".join(sorted(t for t in lab.tags(robot) if "_deja" not in t))  # whose turn it was
     found["health"] = lab.nbt(robot, "Health")
     found["place"] = str(lab.score(robot.name, "mj_lieu") or 0)
     for name in pack.attributes():
@@ -102,7 +104,7 @@ def round_(lab: Lab, ident: str, what: str = "win", many: int | None = None, rob
     """One game, from the lobby to the lobby."""
     arena, report, start = Arena(lab, ident), Report(ident, what), time.time()
     sheet = SHEETS[arena.game]
-    act = getattr(sheet, what)
+    act = sheet.acts().get(what)
     if act is None:
         report.notes.append("nothing of the kind in this game")
         return report

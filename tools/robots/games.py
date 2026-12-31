@@ -50,6 +50,42 @@ class Play:
     def over(self, seconds: float = 8) -> None:
         self.wait(lambda: self.arena.phase in (3, 0), seconds, "the game does not end")
 
+    def step(self, wanted: int, seconds: float = 25, first: dict[int, int] | None = None) -> bool:
+        """Pass what comes before a step of the game. False when the game ended first.
+
+        ``first``: a step whose clock does something on its way, and where to put it to see that.
+        """
+        end, seen = time.time() + seconds, None
+        while (now := self.arena.get("e")) != wanted and self.arena.phase == 2:
+            if time.time() > end:
+                raise LabError(f"{self.arena.id}: step {wanted} never comes, it stays at {now}")
+            self.arena.put("c", (first or {}).get(now, 1) if now != seen else 1)
+            seen = now
+            time.sleep(0.25)
+        return self.arena.phase == 2
+
+    def take(self, robot: Robot, what: str) -> None:
+        """Hold a thing: ``goat_horn``, ``*[custom_data~{te:2}]``."""
+        for slot in range(9):
+            if "passed" in self.lab(f"execute if items entity {robot.name} hotbar.{slot} {what}"):
+                robot.hold(slot)
+                time.sleep(0.12)
+                return
+        raise LabError(f"{self.arena.id}: {robot.name} has no {what}")
+
+    def click(self, robot: Robot, what: str = "", length: float = 0.12) -> None:
+        if what:
+            self.take(robot, what)
+        robot.use()
+        time.sleep(length)
+        robot.release()
+        time.sleep(0.15)
+
+    def tagged(self, tag: str) -> list[Robot]:
+        """Our robots that wear a tag, asked in one go."""
+        said = set(re.findall(r"\w+", self.lab(f"execute as @a[tag={tag}] run scoreboard players get @s mj_lieu")))
+        return [r for r in self.robots if r.name in said]
+
     def together(self, robots: list[Robot], x: float, y: float, z: float) -> None:
         """All of them, from where they are, in the very same tick."""
         for robot in robots:
@@ -78,7 +114,12 @@ class Sheet:
     both: Callable[[Play], End] | None = None  # two sides reach the end in the same tick
     late: Callable[[Play], End] | None = None  # the time is up
     alone: Callable[[Play], End] | None = None  # everyone else leaves: None, the one who stays wins
+    more: dict[str, Callable[[Play], End]] = field(default_factory=dict)  # the other ways to win
     patience: float = 14  # from the end to the lobby
+
+    def acts(self) -> dict[str, Callable[[Play], End]]:
+        known = {"win": self.win, "both": self.both, "late": self.late, "alone": self.alone, **self.more}
+        return {name: act for name, act in known.items() if act}
 
 
 SHEETS: dict[str, Sheet] = {}
