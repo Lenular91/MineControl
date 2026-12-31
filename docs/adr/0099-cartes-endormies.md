@@ -32,9 +32,33 @@
 MineControl retrouvait le jeu d'une partie avec les numéros de sa propre version. Sur un serveur pas encore mis à jour, ces numéros peuvent désigner un autre
 jeu. Le serveur garde maintenant la liste de ses arènes dans `minecontrol.json`. Pour les serveurs plus anciens, MineControl la relit dans les arènes installées.
 
+## Mesures
+
+Même serveur d'essai sous Windows, de 1 à 2 Go de mémoire, avant (révision 47) et après (révision 48). La mémoire vivante est celle qui reste après un
+nettoyage complet.
+
+| Situation | Mesure | Avant | Après |
+|---|---|---|---|
+| Serveur vide | Morceaux de cartes chargés | 11 478 | 0 |
+| Serveur vide | Mémoire vivante | 1 234 Mo | 519 Mo |
+| Serveur vide | Mémoire du processus | 1 834 Mo | 1 437 Mo |
+| Serveur vide | Processeur | 1,00 % | 0,61 % |
+| Serveur vide | Tick moyen, P95, P99 | 2,4 / 7,8 / 9,1 ms | 1,1 / 6,3 / 6,9 ms |
+| Deux joueurs au Jump | Morceaux de cartes chargés | 11 982 | 700 |
+| Deux joueurs au Jump | Mémoire vivante | 1 292 Mo | 565 Mo |
+| Deux joueurs au Jump | Tick moyen, P95, P99 | 2,6 / 9,5 / 14,9 ms | 1,2 / 7,9 / 8,2 ms |
+
+- Du clic à l'arrivée dans une carte endormie, sur les 59 arènes : 0,76 seconde au milieu, 1,2 seconde au plus.
+- Un réveil ne dépasse pas 15 ms dans un tick. Le premier après un démarrage peut atteindre 40 à 60 ms, une seule fois.
+- Après 236 réveils de suite, la mémoire du processus n'a pas grandi, et la mémoire vivante revient à 544 Mo.
+- Les cartes redessinées en entier sont identiques à celles de la version précédente, avec 1 620 morceaux chargés au plus à la fois.
+
 ## Conséquences
 
 - L'entrée dans une carte endormie prend moins d'une seconde dans la plupart des cas.
 - Ajouter une carte ne coûte plus rien au repos : le module reçoit son numéro, son nom et sa zone, et s'occupe du reste.
 - Un code qui agit sur une arène hors d'une partie doit d'abord la réveiller, ou attendre son prochain réveil.
 - Aucun record, classement, profil ou succès n'est touché, et les joueurs n'ont rien à télécharger.
+- Revenir à une version précédente se fait avec une sauvegarde du serveur, qui remet aussi les morceaux que cette version gardait chargés. Avec les seuls
+  fichiers de `minigames-previous`, il faut en plus redessiner les cartes : `scoreboard players set #carte mj_n 0` dans la console, puis un redémarrage.
+- Les numéros des arènes vont jusqu'à 99, car 100 et plus désignent leurs balcons. Il y en a 59 : cette limite sera à lever avant d'atteindre cinquante jeux.
