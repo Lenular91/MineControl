@@ -890,7 +890,7 @@ def test_a_block_placed_where_nothing_may_stand_goes_at_once(hall: str) -> None:
     assert "scoreboard players set @s mj_pose 1" in noted
     calls = [
         line
-        for line in _function("tick").splitlines()
+        for line in _function(f"arene/{hall}_tic").splitlines()
         if line.endswith(f"run function minijeux:{hall}/pose")
     ]
     assert len(calls) == 1

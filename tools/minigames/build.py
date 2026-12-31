@@ -81,6 +81,7 @@ import monstres
 import etendard
 import peinture
 import ombres
+import partage
 import personnages
 import pictionary
 import places
@@ -189,7 +190,7 @@ NAME, KANJI = "Hanami", "花見"  # the lobby's name, wherever players read it
 MAP = 32  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 48  # raise it with every change: MineControl then offers to update older servers
+REVISION = 49  # raise it with every change: MineControl then offers to update older servers
 _SC = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
 SC = lambda t: "".join(_SC.get(c, c) for c in t.lower())  # small capitals, readable without a resource pack
 W = lambda p, t: (
@@ -914,12 +915,13 @@ TXT = lambda x, y, z, size, text, tags="mj_deco": (
     + SNBT(text)
     + "}"
 )
+TURN = 5  # ticks between two orders to the icons of the lobby, that the client draws over a little longer
 for (x, z), g in zip(SPOTS, GAMES):
     bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
     size = 2.6 if bed else 1.5
     deco += [
         f"summon item_display {x + 0.5} {G + 2.9} {z + 0.5} "
-        + '{Tags:[mj_deco,mj_spin],teleport_duration:2,item:{id:"minecraft:'
+        + f'{{Tags:[mj_deco,mj_tourne_hub],teleport_duration:{TURN + 2},item:{{id:"minecraft:'
         + g["icon"]
         + '",count:1},'
         + ('item_display:"gui",' if bed else "")
@@ -1144,8 +1146,7 @@ deco.append(
     "execute in minecraft:overworld as @e[type=mannequin,tag=mj_pnj,distance=0..]"
     " store result score @s mj_yaw run data get entity @s Rotation[0]"
 )
-deco.append(f"function {NS}:classement/affiche")  # last: the boards and podiums, from what MineControl told
-W(fn / "deco.mcfunction", "\n".join(deco) + "\n")
+deco.append(f"function {NS}:classement/affiche")  # the boards and podiums, from what MineControl told
 W(
     fn / "deco/retire.mcfunction",  # those of the version before
     f"$execute in {DIM} as @e[tag=mj_deco,$(ou)] at @s run function {NS}:efface\n"
@@ -1260,10 +1261,48 @@ BED = 'paper[item_model="minijeux:lit",custom_name={text:"Quitter la partie",col
 tick = [
     "# Hub: bring back who falls, turn the icons, open the game window",
     f"execute in minecraft:overworld as @a[x=-150,y=-64,z=-150,dx=300,dy=140,dz=300] run tp @s {SPAWN} 180 0",
-    "execute as @e[type=item_display,tag=mj_spin] at @s run tp @s ~ ~ ~ ~3 ~",
+    *(
+        f"execute if score #t mj_n matches {k} in minecraft:overworld if entity @a[distance=0..]"
+        f" as @e[type=item_display,tag=mj_tourne_hub] at @s run tp @s ~ ~ ~ ~{3 * TURN} ~"
+        for k in range(2, 20, TURN)
+    ),
 ]
+# What only runs for the arenas that are awake (veille.py): #<id>_veille
+arena_tick = {g["id"]: [] for g in ALL}
+# The game tells who clicks on a character: reading them all in each tick was two thirds of the work at rest
+W(
+    pack / f"data/{NS}/advancement/porte.json",
+    J(
+        {
+            "criteria": {
+                way: {
+                    "trigger": f"minecraft:{trigger}",
+                    "conditions": {
+                        "player": {"location": {"dimension": "minecraft:overworld"}},
+                        "entity": {"type": "minecraft:interaction"},
+                    },
+                }
+                for way, trigger in (
+                    ("droit", "player_interacted_with_entity"),
+                    ("gauche", "player_hurt_entity"),
+                )
+            },
+            "requirements": [["droit", "gauche"]],
+            "rewards": {"function": f"{NS}:accueil/clic"},
+        }
+    ),
+)
+clicks = {"interaction": ("target", []), "attack": ("attacker", [])}
+W(
+    fn / "accueil/clic.mcfunction",
+    f"advancement revoke @s only {NS}:porte\n"
+    + "".join(
+        f"execute at @s as @e[type=interaction,distance=..12] if data entity @s {way}"
+        f" run function {NS}:accueil/clic_{way}\n"
+        for way in clicks
+    ),
+)
 for g in GAMES:
-    e = f"@e[type=interaction,tag=mj_{g['id']}]"
     go = (
         f"at @s run function {NS}:salon/{g['id']}/fenetre"
         if g in DUELS
@@ -1271,17 +1310,15 @@ for g in GAMES:
         if g in MAPPED
         else f'run function {NS}:veille/vitrine {{i:"{g["id"]}"}}'
     )
-    tick += [
-        f"execute as {e} if data entity @s interaction on target {go}",
-        f"execute as {e} if data entity @s attack on attacker {go}",
-        f"execute as {e} if data entity @s interaction run data remove entity @s interaction",
-        f"execute as {e} if data entity @s attack run data remove entity @s attack",
-    ]
+    for who, lines in clicks.values():
+        lines.append(f"execute if entity @s[tag=mj_{g['id']}] on {who} {go}")
+for way, (_, lines) in clicks.items():  # as the character
+    W(fn / f"accueil/clic_{way}.mcfunction", "\n".join([*lines, f"data remove entity @s {way}"]) + "\n")
 W(fn / "menu.mcfunction", "$zmenu open $(menu) @s false\n")
 tnt = next(g for g in GAMES if g["game"] == "decay")
 X, H2 = tnt["x"], tnt["half"]
 BOX = f"x={X - H2 - 1},y=77,z={-H2 - 1},dx={2 * H2 + 2},dy=40,dz={2 * H2 + 2}"
-tick += [
+arena_tick[tnt["id"]] += [
     "# TNT Run: the block under the feet lights up, then goes",
     f"execute in {DIM} as @a[{BOX},gamemode=survival] at @s run function {NS}:tnt/joueur",
     "scoreboard players reset @a[gamemode=!survival] mj_depart",
@@ -1290,7 +1327,7 @@ tick += [
 # Spleef: a horn that looks like a shovel, so that a right click throws a snowball. It is no tool: digging
 # with it does not count as a use, only a click does (mj_tir).
 SNOW = 0.05  # seconds a throw takes: a tick, so that one throws as fast as one clicks
-tick += [
+arena_tick["spleef"] += [
     f"execute if score #spleef_p mj_n matches 2 as @a[tag=mj_vivant_spleef,scores={{mj_tir=1..}}] at @s run function {NS}:spleef/lance",
     # The plugin only looks at eggs: ours has the picture of a snowball, and no chick may come out
     f"execute if score #spleef_p mj_n matches 2 in {DIM} positioned -300 100 0 run kill @e[type=chicken,distance=..60]",
@@ -1380,28 +1417,39 @@ tick += [
     f"execute in {DIM} as @a[distance=0..,{WATCH}] unless predicate {NS}:vole run function {NS}:spectre/vole",
     f"execute in {DIM} as @a[distance=0..,{WATCHING}] at @s run function {NS}:spectre/tick",
 ]
+# « mj_hub » marks who is in no arena: one tag to read, whatever the number of the arenas
+ZONE = lambda g: f"@s[x={g['x'] - AREA(g)},y=-64,z={-AREA(g)},dx={2 * AREA(g)},dy=380,dz={2 * AREA(g)}]"
+tick += [
+    f"execute in minecraft:overworld as @a[distance=0..,tag=!mj_hub] run function {NS}:sort",
+    f"execute in {DIM} as @a[distance=0..,tag=mj_hub] run function {NS}:arene/arrivee",
+]
+W(fn / "arene/aucune.mcfunction", "".join(f"tag @s remove mj_{g['id']}\n" for g in ALL))
+W(
+    fn / "arene/arrivee.mcfunction",
+    "".join(f"execute if entity {ZONE(g)} run return run function {NS}:entre/{g['id']}\n" for g in ALL),
+)
 for g in ALL:
-    x, y, z = g["wait"]
-    w = AREA(g)
-    tick += [
-        f"execute in {DIM} as @a[x={g['x'] - w},y=-64,z={-w},dx={2 * w},dy=380,dz={2 * w},tag=!mj_{g['id']}] run function {NS}:entre/{g['id']}"
-    ]
+    arena_tick[g["id"]].append(  # straight from an arena to another: taken in at the next tick
+        f"execute in {DIM} as @a[distance=0..,tag=mj_{g['id']},tag=!mj_hub] unless entity {ZONE(g)}"
+        " run tag @s add mj_hub"
+    )
     W(
         fn / f"entre/{g['id']}.mcfunction",
         "\n".join(
-            [f"tag @s remove mj_{o['id']}" for o in ALL]
+            [f"execute if entity @s[tag=mj_{g['id']}] run return run tag @s remove mj_hub"]
+            + ["scoreboard players set @s mj_sol 5"]
+            + [f"function {NS}:arene/aucune", "tag @s remove mj_hub"]
             + ["scoreboard players reset @s mj_va", "scoreboard players reset @s mj_va_t"]
             + [veille.wake(NS, g["id"])]  # who came by the command of the arena
-            + [f"tag @s add mj_{g['id']}", "spawnpoint @s {} {} {} {} {}".format(x, y, z, *LOOK_FROM(g))]
+            + [f"tag @s add mj_{g['id']}", "spawnpoint @s {} {} {} {} {}".format(*g["wait"], *LOOK_FROM(g))]
         )
         + "\n",
     )
-    tick += [f"execute in minecraft:overworld as @a[distance=0..,tag=mj_{g['id']}] run function {NS}:sort"]
 W(
     fn / "sort.mcfunction",
     "\n".join(
         [f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort" for g in LATE_JOIN + AIR]
-        + [f"tag @s remove mj_{g['id']}" for g in ALL]
+        + [f"function {NS}:arene/aucune", "tag @s add mj_hub"]
         + ["tag @s remove mj_arrive", "execute if entity @s[team=mj_course] run team leave @s"]
         + ["spawnpoint @s 0 101 9 180 0", f"clear @s {OUT}", "scoreboard players reset @s mj_retour"]
     )
@@ -1416,13 +1464,17 @@ tick += [
     "scoreboard players add #t mj_n 1",
     f"execute if score #t mj_n matches 20.. run function {NS}:seconde",
     *(
-        f"execute if score #t mj_n matches {k} as @e[type=mannequin,tag=mj_pnj] at @s run function {NS}:pnj/regarde"
+        f"execute if score #t mj_n matches {k} in minecraft:overworld if entity @a[distance=0..]"
+        f" as @e[type=mannequin,tag=mj_pnj] at @s run function {NS}:pnj/regarde"
         for k in (1, 5, 9, 13, 17)
     ),
+    "# The arenas that are awake",
+    f"execute if score #eveillees mj_n matches 1.. run function {NS}:arene/tic",
 ]
 charge = [
     "scoreboard objectives add mj_depart dummy",
     "scoreboard objectives add mj_secret dummy",
+    "scoreboard objectives add mj_sol dummy",
     "scoreboard objectives add mj_clic dummy",
     "scoreboard objectives add mj_retour dummy",
     "scoreboard objectives add mj_tenu dummy",
@@ -1762,7 +1814,7 @@ voltige.shared(
 )
 bateaux.shared(lambda name, *lines: W(fn / f"bateau/{name}.mcfunction", "\n".join(lines) + "\n"), DIM)
 for g in RACES:
-    tick += ["# Race", *race(g)]
+    arena_tick[g["id"]] += race(g)
 charge += [
     *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
     *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
@@ -1815,7 +1867,7 @@ for g in LATE_JOIN:
             exit=BED,
         ),
     )
-    tick += [f"# {g['name']}", *lines["tick"]]
+    arena_tick[g["id"]] += lines["tick"]
     own_sec[g["id"]] = lines["second"]
     WINDOWS[g["id"]] = lines.get("windows")
     charge += lines["load"]
@@ -1829,8 +1881,6 @@ charge += lines["load"]
 charge += toile.spoken(
     tools, [("mj_pi_joue", f"{NS}:pictionary/devine"), ("mj_te_joue", f"{NS}:telephone/dicte")]
 )
-# The creatures of the horror games walk by themselves when a game moves them (sculpture.py)
-tick += [f"execute as @e[type=item_display,tag=mj_mo] at @s run function {NS}:modele/tic"]
 charge += sculpture.LOAD
 # What the duels share. Their maps never use a block that players place: they could be broken with it.
 drawn = {b.split("[")[0] for g in DUELS for b in ARENAS[g["id"]].values()}
@@ -1845,13 +1895,29 @@ lines = duels.shared(tools, drawn | spared)
 towers.shared(tools)
 metal.shared(tools)
 tick += ["# Duels", *lines["tick"]]
+W(
+    fn / "arene/tic.mcfunction",
+    "\n".join(
+        ["execute as @e[type=item_display,tag=mj_spin] at @s run tp @s ~ ~ ~ ~3 ~"]
+        + [
+            f"execute if score #{i}_veille mj_n matches 1.. run function {NS}:arene/{i}_tic"
+            for i in arena_tick
+        ]
+        # The creatures of the horror games walk by themselves when a game moves them (sculpture.py)
+        + [f"execute as @e[type=item_display,tag=mj_mo] at @s run function {NS}:modele/tic"]
+    )
+    + "\n",
+)
+for k, (i, own) in enumerate(arena_tick.items(), 1):  # each second, but not all in the same tick
+    own.insert(0, f"execute if score #t mj_n matches {k % 20} run function {NS}:arene/{i}_sec")
+    W(fn / f"arene/{i}_tic.mcfunction", "\n".join(own) + "\n")
 duel_sec = [
     *lines["second"],
     f"execute in {DIM} as @e[type=item,distance=0..] if items entity @s contents {OUT} run kill @s",
 ]
 charge += lines["load"]
 # The evening, led from MineControl: send everyone to a game, call everyone back, places of a game.
-ANY = "".join(f",tag=!mj_{g['id']}" for g in ALL)
+LOBBY = "tag=mj_hub"  # who is in no arena
 shout = lambda who, small, big, col: [
     f"title {who} times 5 45 10",
     f"title {who} subtitle " + SNBT({"text": big, "color": col, "bold": True}),
@@ -1921,13 +1987,13 @@ for g in ALL:
         continue
     if g in MAPPED:  # everybody who does not play comes out, from its own maps too: one is drawn for all
         halls = HALLS(g)
-        free = "".join(f",tag=!mj_vivant_{o['id']}" for o in ALL)
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
                 rejouer.forget()
-                + shout(f"@a[{free[1:]}]", "prochain jeu", g["name"], g["hexa"])
-                + [f"execute as @a[tag=mj_{o['id']}{free}] at @s run {leave}" for o in ALL]
+                + [f"function {NS}:soiree/libres"]
+                + shout("@a[tag=mj_libre]", "prochain jeu", g["name"], g["hexa"])
+                + [f"execute as @a[tag=mj_libre,tag=!mj_hub] at @s run {leave}"]
                 + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
             )
             + "\n",
@@ -1935,12 +2001,12 @@ for g in ALL:
         W(
             fn / f"soiree/entrer_{i}.mcfunction",
             "\n".join(
-                [f"execute unless entity @a[{ANY[1:]}] run return 0", f"function {NS}:carte/{i}/tire"]
+                [f"execute unless entity @a[{LOBBY}] run return 0", f"function {NS}:carte/{i}/tire"]
                 + [
                     line
                     for k, o in enumerate(halls, 1)
                     for line in (
-                        f"execute if score #tire mj_n matches {k} run tellraw @a[{ANY[1:]}] "
+                        f"execute if score #tire mj_n matches {k} run tellraw @a[{LOBBY}] "
                         + SNBT(
                             [
                                 "",
@@ -1950,7 +2016,7 @@ for g in ALL:
                                 {"text": o["map"], "color": "white", "bold": True},
                             ]
                         ),
-                        f"execute if score #tire mj_n matches {k} as @a[{ANY[1:]}] at @s"
+                        f"execute if score #tire mj_n matches {k} as @a[{LOBBY}] at @s"
                         f" run {veille.enter(NS, o['id'])}",
                     )
                 ]
@@ -1958,20 +2024,18 @@ for g in ALL:
             + "\n",
         )
         continue
-    others = [o["id"] for o in ALL if BASE_OF(o) != i]
-    free = "".join(f",tag=!mj_vivant_{o['id']}" for o in ALL)
     if g in DUELS:  # everybody comes out, those of its rooms too, then is shared out between them
         halls = [o["id"] for o in HALLS(g)]
-        busy = "".join(f",tag=!mj_vivant_{o}" for o in others)
         W(
             fn / f"soiree/aller_{i}.mcfunction",
             "\n".join(
                 rejouer.forget()
                 + [f"scoreboard players set #{o}_x mj_n 1" for o in halls]
                 + [veille.wake(NS, i)]
-                + shout(f"@a[{busy[1:]}]", "prochain jeu", g["name"], g["hexa"])
-                + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
-                + [f"execute as @a[tag=mj_{o}] at @s run {leave}" for o in halls]
+                + [f"function {NS}:soiree/libres"]
+                + [f"tag @a[tag=mj_vivant_{o}] add mj_libre" for o in halls]
+                + shout("@a[tag=mj_libre]", "prochain jeu", g["name"], g["hexa"])
+                + [f"execute as @a[tag=mj_libre,tag=!mj_hub] at @s run {leave}"]
                 + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
             )
             + "\n",
@@ -1983,8 +2047,9 @@ for g in ALL:
         "\n".join(
             rejouer.forget()
             + [veille.wake(NS, i)]
-            + shout(f"@a[tag=!mj_{i}{free}]", "prochain jeu", g["name"], g["hexa"])
-            + [f"execute as @a[tag=mj_{o}{free}] at @s run {leave}" for o in others]
+            + [f"function {NS}:soiree/libres"]
+            + shout(f"@a[tag=mj_libre,tag=!mj_{i}]", "prochain jeu", g["name"], g["hexa"])
+            + [f"execute as @a[tag=mj_libre,tag=!mj_hub,tag=!mj_{i}] at @s run {leave}"]
             + [f"schedule function {NS}:soiree/entrer_{i} 50t"]
         )
         + "\n",
@@ -1993,7 +2058,7 @@ for g in ALL:
         fn / f"soiree/entrer_{i}.mcfunction",
         f"function {NS}:places/{i}/partage\n"
         if "most" in g
-        else f"execute as @a[{ANY[1:]}] at @s run {veille.enter(NS, i)}\n",
+        else f"execute as @a[{LOBBY}] at @s run {veille.enter(NS, i)}\n",
     )
 W(
     fn / "soiree/rappel.mcfunction",  # nobody scores in a game cut short
@@ -2003,9 +2068,13 @@ W(
         + [f"schedule clear {NS}:soiree/entrer_{g['id']}" for g in GAMES]
         + [f"schedule clear {NS}:{g['id']}/sortie" for g in OWN]
         + shout("@a", "retour au hub", NAME, "#ff9ecf")
-        + [f"execute as @a[tag=mj_{g['id']}] at @s run {leave}" for g in ALL]
+        + [f"execute as @a[tag=!mj_hub] at @s run {leave}"]
     )
     + "\n",
+)
+W(
+    fn / "soiree/libres.mcfunction",  # who is not in the middle of a game
+    "tag @a add mj_libre\n" + "".join(f"tag @a[tag=mj_vivant_{g['id']}] remove mj_libre\n" for g in ALL),
 )
 # Pills at the top of the screen (hud.py): line 1 says where you are, line 2 is live. No side board.
 import hud
@@ -2076,22 +2145,33 @@ def put(score, to, table="n"):  # a score becomes ready-made digits
     ]
 
 
+MAY_FLY = "nbt={abilities:{mayfly:1b}}"
 W(fn / "sol.mcfunction", "gamemode survival @s\ngamemode adventure @s\n")
 sec = [
     "scoreboard players set #t mj_n 0",
-    f"execute in {DIM} as @a[distance=0..,gamemode=adventure,nbt={{abilities:{{mayfly:1b}}}}] run function {NS}:sol",
+    # The right to fly of the lobby: who flies loses it now. Reading it means reading all of a player, a fifth of a
+    # millisecond: only those who have just come, then everybody from time to time.
+    f"execute in {DIM} as @a[distance=0..,gamemode=adventure,predicate={NS}:vole]"
+    f" unless items entity @s armor.chest elytra run function {NS}:sol",
+    f"execute in {DIM} as @a[distance=0..,gamemode=adventure,scores={{mj_sol=1..}},{MAY_FLY}] run function {NS}:sol",
+    "scoreboard players remove @a[scores={mj_sol=1..}] mj_sol 1",
+    "scoreboard players add #sol mj_n 1",
+    f"execute if score #sol mj_n matches 10.. in {DIM} as @a[distance=0..,gamemode=adventure,{MAY_FLY}]"
+    f" run function {NS}:sol",
+    "execute if score #sol mj_n matches 10.. run scoreboard players set #sol mj_n 0",
     f"execute in {DIM} as @a[distance=0..,{WATCHING}] unless score @s mj_tenu matches 1.."
     f" unless score @s mj_retour matches 1.. run function {NS}:spectre/aide",
     *[
         f"execute in minecraft:overworld run bossbar set {NS}:hub_{k} players @a[distance=0..]"
         for k in (1, 2)
     ],
-    "execute store result score #tous mj_n if entity @a",
-    *put("#tous", "tous"),
     *duel_sec,
+    # what a crash left: each arena once, then only those that are awake
+    f"execute if score #reprise mj_n matches 1 run function {NS}:arene/reprise",
+    f"execute if score #eveillees mj_n matches 1.. run function {NS}:arene/seconde",
 ]
+arena_sec = {}
 charge += newbar(f"{NS}:hub_1") + newbar(f"{NS}:hub_2")
-sec.append(f"data modify storage {ST} t.jeux set value []")
 TIME = (raw("$(m)", "#ffd65c"), seg(":", "#ffd65c"), raw("$(s)", "#ffd65c"))
 GAME_CLOCK = pill("horloge", *TIME)
 
@@ -2148,7 +2228,7 @@ lobby = SimpleNamespace(
     fn=fn,
     NS=NS,
     SNBT=SNBT,
-    nowhere=ANY[1:],
+    nowhere=LOBBY,
     where=lambda g: NUMBER[g["id"]],
     bar_of=lambda g, mode: NAMED(g, pill("epees", seg(mode, "white"))),
     leave=leave,
@@ -2209,7 +2289,6 @@ sec += lines["second"]
 charge += lines["load"]
 lines = veille.write(lobby, DIM, [(NUMBER[g["id"]], g["id"], PLAYED_ON[g["id"]]) for g in ALL], MAP)
 tick += ["# Sleeping arenas", *lines["tick"]]
-sec += lines["second"]
 SLEEP = lines["load"]
 
 
@@ -2346,20 +2425,21 @@ for g in ALL:
             f"execute unless score #{i}_mode mj_n matches 1.. run function {NS}:{i}/mode_{max(g['modes'])}"
         )
     # In the lobby, line 2 only names the games somebody plays: it stays short whatever their number
-    W(
-        fn / f"hud/{i}_hub.mcfunction",
-        f"$data modify storage {ST} t.jeux append value "
-        + SNBT(
-            {
-                "text": "",
-                "extra": [
-                    *pill(ic, seg(g["name"] + " ", col), raw(f"$({i}_tout)", "white")),
-                    {"text": hud.GAP},
-                ],
-            }
+    if g in GAMES:
+        W(
+            fn / f"hud/{i}_hub.mcfunction",
+            f"$data modify storage {ST} t.jeux append value "
+            + SNBT(
+                {
+                    "text": "",
+                    "extra": [
+                        *pill(ic, seg(g["name"] + " ", col), raw(f"$({i}_tout)", "white")),
+                        {"text": hud.GAP},
+                    ],
+                }
+            )
+            + "\n",
         )
-        + "\n",
-    )
     # phases told by the arena itself: 0 waiting, 1 countdown, 2 game, 3 end
     for k, t in ((0, 0), (1, GATHER(g) + 1), (2, 60 * g.get("minutes", 5)), (3, 9 if g in OWN else 6)):
         W(
@@ -2389,8 +2469,8 @@ for g in ALL:
             )
             + (profil.feast(NS, PLAYED[i]) if k == 3 else ""),
         )
-    sec.append(f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}")
-    sec += [
+    arena_sec[i] = [
+        f"tag @a[tag=mj_vivant_{i},tag=!mj_{i}] remove mj_vivant_{i}",
         f"execute store result score #{i} mj_n if entity @a[tag=mj_{i}"
         f",scores={{mj_lieu={NUMBER[i]}}}]",  # who watches is not one of the players
         f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
@@ -2452,6 +2532,7 @@ for g in ALL:
             f"execute if score #{i}_p mj_n matches {k} run function {NS}:hud/{i}_{k} with storage {ST} t"
             for k in range(4)
         ],
+        veille.count(NS, i),
     ]
     of = (
         (seg("/", GR), raw("$(cap)", GR), seg(" joueurs", GR))
@@ -2665,44 +2746,93 @@ STATES = (("0..1", " en attente", "#ffd65c"), ("2..3", " en jeu", "#9be37a"))
 W(
     fn / "statut.mcfunction",
     "scoreboard players set @s mj_tab 0\n"
-    + "".join(
-        f"execute if score @s mj_lieu matches {n} if score #{g['id']}_p mj_n matches {when} run return run "
-        + status(*named(g), (words, color))
-        + "\n"
-        for n, g in enumerate(ALL, 1)
-        for when, words, color in STATES
-    )
-    + "".join(
-        f"execute if score @s mj_lieu matches {n} run return run {status(*named(g), (' regarde', GR))}\n"
-        for n, g in SEEN_FROM
-        if n > 100
-    )
-    + status(("au hub", GR))
+    f"execute unless score @s mj_lieu matches 1.. run return run {status(('au hub', GR))}\n"
+    + "\n".join(veille.of(NS, "@s mj_lieu", f"function {NS}:arene/statut"))
     + "\n",
 )
+W(fn / "arene/statut.mcfunction", f"$function {NS}:arene/$(i)_statut\n")
+for g in ALL:
+    W(
+        fn / f"arene/{g['id']}_statut.mcfunction",
+        f"execute if score @s mj_lieu matches 101.. run return run {status(*named(g), (' regarde', GR))}\n"
+        + "".join(
+            f"execute if score #{g['id']}_p mj_n matches {when} run return run "
+            + status(*named(g), (words, color))
+            + "\n"
+            for when, words, color in STATES
+        ),
+    )
 sec.append(f"execute as @a run function {NS}:statut")
 # In the lobby a game counts the players of all its rooms
+totals = [
+    line
+    for g in GAMES
+    for line in (
+        f"scoreboard players operation #{g['id']}_tout mj_n = #{g['id']} mj_n",
+        *[f"scoreboard players operation #{g['id']}_tout mj_n += #{o['id']} mj_n" for o in HALLS(g)[1:]],
+    )
+]
+W(
+    fn / "arene/seconde.mcfunction",
+    "\n".join(
+        ["scoreboard players set #eveillees mj_n 0"]
+        + [
+            f"execute if score #{i}_veille mj_n matches 1.. run scoreboard players add #eveillees mj_n 1"
+            for i in arena_sec
+        ]
+        + totals
+    )
+    + "\n",
+)
+W(
+    fn / "arene/reprise.mcfunction",
+    "scoreboard players set #reprise mj_n 0\n"
+    + "".join(
+        f"execute unless score #{i}_veille mj_n matches 1.. run function {NS}:arene/{i}_sec\n"
+        for i in arena_sec
+    )
+    + "scoreboard players set #eveillees mj_n 1\n",  # « arene/seconde » comes next, for the totals
+)
+for i, own in arena_sec.items():
+    W(fn / f"arene/{i}_sec.mcfunction", "\n".join(own) + "\n")
+lobby_sec = [
+    "execute store result score #tous mj_n if entity @a",
+    *put("#tous", "tous"),
+    f"data modify storage {ST} t.jeux set value []",
+]
 for g in GAMES:
     i = g["id"]
-    sec += [
-        f"scoreboard players operation #{i}_tout mj_n = #{i} mj_n",
-        *[f"scoreboard players operation #{i}_tout mj_n += #{o['id']} mj_n" for o in HALLS(g)[1:]],
-        *put(f"#{i}_tout", f"{i}_tout"),
+    title = f"@e[type=text_display,tag=mj_titre_{i},limit=1]"
+    lobby_sec += [  # writing the 25 titles each second took as long as four games
+        f"execute unless score #{i}_tout mj_n = #{i}_tout_vu mj_n run function {NS}:accueil/porte_{i}",
         f"execute if score #{i}_tout mj_n matches 1.. run function {NS}:hud/{i}_hub with storage {ST} t",
-        f"data modify entity @e[type=text_display,tag=mj_titre_{i},limit=1] text set value "
-        + SNBT(
-            [
-                {"text": SC(g["name"]) + "\n", "color": g["color"], "bold": True},
-                {"text": "● ", "color": "green", "bold": False},
-                {
-                    "score": {"name": f"#{i}_tout", "objective": "mj_n"},
-                    "color": "white",
-                    "bold": True,
-                },
-                {"text": " " + SC("joueurs"), "color": "gray", "bold": False},
-            ]
-        ),
     ]
+    charge.append(f"scoreboard players set #{i}_tout_vu mj_n -1")
+    deco.append(charge[-1])
+    W(
+        fn / f"accueil/porte_{i}.mcfunction",
+        "\n".join(
+            [
+                *put(f"#{i}_tout", f"{i}_tout"),
+                f"data modify entity {title} text set value "
+                + SNBT(
+                    [
+                        {"text": SC(g["name"]) + "\n", "color": g["color"], "bold": True},
+                        {"text": "● ", "color": "green", "bold": False},
+                        {
+                            "score": {"name": f"#{i}_tout", "objective": "mj_n"},
+                            "color": "white",
+                            "bold": True,
+                        },
+                        {"text": " " + SC("joueurs"), "color": "gray", "bold": False},
+                    ]
+                ),
+                f"execute if entity {title} run scoreboard players operation #{i}_tout_vu mj_n = #{i}_tout mj_n",
+            ]
+        )
+        + "\n",
+    )
+W(fn / "deco.mcfunction", "\n".join(deco) + "\n")
 W(
     fn / "hud/hub.mcfunction",
     f"$bossbar set {NS}:hub_1 name "
@@ -2725,16 +2855,18 @@ W(
     )
     + "\n",
 )
-sec.append(f"function {NS}:hud/hub with storage {ST} t")
+lobby_sec.append(f"function {NS}:hud/hub with storage {ST} t")
 mist = [RP[i] for i in range(12, len(RP) - 10, 32)] + [(POOL[0] + 4, POOL[1] + 4), (POOL[0] - 4, POOL[1])]
 for x, z in mist:
-    sec.append(
+    lobby_sec.append(
         f"execute in minecraft:overworld positioned {x:.1f} {G + 1.3} {z:.1f} if entity @a[distance=..40] run particle white_ash ~ ~ ~ 3 0.4 3 0 10 normal"
     )
-sec += [
+lobby_sec += [
     "scoreboard players add #son mj_n 1",
     f"execute if score #son mj_n matches 9.. run function {NS}:sons",
 ]
+sec.append(f"execute in minecraft:overworld if entity @a[distance=0..] run function {NS}:accueil/seconde")
+W(fn / "accueil/seconde.mcfunction", "\n".join(lobby_sec) + "\n")
 snd = lambda x, y, z, n, v, p, d=24: (
     f"execute in minecraft:overworld positioned {x} {y} {z} run playsound {n} ambient @a[distance=..{d}] ~ ~ ~ {v} {p}"
 )
@@ -3572,7 +3704,26 @@ with zipfile.ZipFile(BUNDLE, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
     entry("manifest.json", J(manifest))
     files = [f for f in sorted(S.rglob("*")) if f.is_file()]
     with ThreadPoolExecutor(16) as pool:  # Windows checks each of the 7,000 files when it is read
-        for f, data in zip(files, pool.map(Path.read_bytes, files)):
-            entry("files/" + f.relative_to(S).as_posix(), data)
+        content = dict(zip((f.relative_to(S).as_posix() for f in files), pool.map(Path.read_bytes, files)))
+    # What the rooms and the maps of a game have in common is written once (partage.py)
+    ours = fn.relative_to(S).as_posix() + "/"
+    text = lambda name: content[name].decode("utf-8")
+    written = {
+        name: name.removeprefix(ours).removesuffix(".mcfunction")
+        for name in content
+        if name.startswith(ours) and name.endswith(".mcfunction")
+    }
+    shared = partage.share(
+        {short: text(name) for name, short in written.items()},
+        {g["id"]: [o["id"] for o in ALL if BASE_OF(o) == g["id"]] for g in GAMES},
+        [J(manifest), *(text(name) for name in content if name.endswith((".json", ".yml")))],
+    )
+    content = {name: data for name, data in content.items() if name not in written} | {
+        f"{ours}{short}.mcfunction": one.encode("utf-8") for short, one in shared.items()
+    }
+    for path, data in sorted(content.items()):
+        entry("files/" + path, data)
 shutil.rmtree(S)
+count = lambda texts: sum(one.count("\n") for one in texts)
+print("lignes", count(shared.values()))
 print("bundle", BUNDLE.stat().st_size, "octets, pack", name)

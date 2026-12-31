@@ -169,8 +169,7 @@ def test_nobody_is_taken_out_of_a_game() -> None:
     """Who plays elsewhere gets a link; who is already on the way is left alone."""
     text = _function("groupe/emmene")
     moved = next(line for line in text.splitlines() if line.endswith("minijeux:groupe/entre"))
-    for arena in ARENAS:
-        assert f"tag=!mj_{arena}," in moved.replace("]", ",")
+    assert "tag=mj_hub" in moved  # who is in no arena
     assert "unless score @s mj_va matches 1.." in moved
 
 

@@ -99,5 +99,5 @@ def test_players_read_how_many_can_play(game: str, most: int) -> None:
 def test_who_watches_is_not_counted_among_the_players(game: str) -> None:
     """The bar said « 11/8 joueurs » while three of them only watched."""
     line = rf"execute store result score #{game} mj_n if entity (\S+)"
-    [count] = re.findall(line, _function("seconde"))
+    [count] = re.findall(line, _function(f"arene/{game}_sec"))
     assert count == f"@a[tag=mj_{game},scores={{mj_lieu={_number(game)}}}]"

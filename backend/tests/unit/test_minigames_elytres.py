@@ -256,9 +256,7 @@ def test_a_wind_carries_as_high_as_the_next_ring_and_no_higher(arena: str) -> No
 def test_who_watches_can_leave_the_waiting_room(arena: str) -> None:
     """Out of the box of their arena, spectators come back to the room: it must be inside."""
     pack = _data_pack()
-    number = re.search(
-        r"mj_lieu=(\d+)\}\]", pack["function/seconde.mcfunction"].split(f"tag=mj_{arena},")[1]
-    )
+    number = re.search(r"mj_lieu=(\d+)\}\]", pack[f"function/arene/{arena}_sec.mcfunction"])
     assert number
     lines = pack["function/spectre/tick.mcfunction"].splitlines()
     (box,) = [

@@ -287,8 +287,33 @@ def _settings(end: str) -> Any:
         return yaml.safe_load(archive.read(name))
 
 
+SHARED = re.compile(
+    r'function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{i:"([a-z0-9_]+)"\}$', re.M
+)
+
+
 @cache
 def _data_pack() -> dict[str, str]:
+    """The data pack as the game plays it: what the arenas of a game share is written once, as
+    macros that take the name of the arena (ADR 0100). Here each arena has its own again."""
+    pack = {k: v for k, v in _packed().items() if not k.startswith("function/partage/")}
+    todo = [call for text in pack.values() for call in SHARED.findall(text)]
+    for game, path, arena in todo:  # grows meanwhile: a shared function calls others
+        name = f"function/{path.replace('-', arena)}.mcfunction"
+        if name not in pack:
+            pack[name] = "".join(
+                line[1:].replace("$(i)", arena) if line.startswith("$") else line
+                for line in _packed()[f"function/partage/{game}/{path}.mcfunction"].splitlines(True)
+            )
+            todo += SHARED.findall(pack[name])
+    return {
+        name: SHARED.sub(lambda call: f"function minijeux:{call[2].replace('-', call[3])}", text)
+        for name, text in pack.items()
+    }
+
+
+@cache
+def _packed() -> dict[str, str]:
     """The text files of the data pack, by their path in our namespace."""
     root = f"files/{DATAPACK}/data/minijeux/"
     with zipfile.ZipFile(minigames.BUNDLE) as archive:
@@ -448,7 +473,8 @@ def test_an_operator_who_watches_never_falls() -> None:
 
 
 def test_who_watches_is_not_counted_among_the_players() -> None:
-    second = _data_pack()["function/seconde.mcfunction"]
+    each = [v for k, v in _data_pack().items() if re.fullmatch(r"function/arene/\w+_sec\..*", k)]
+    second = "\n".join(each)
     counts = re.findall(r"store result score #(\w+) mj_n if entity (@a\[tag=mj_\1.*)", second)
     rooms = [*(g.id for g in minigames_bundle().games), *(r for r, _ in minigames_bundle().rooms)]
     assert dict(counts) == {
@@ -632,7 +658,7 @@ def test_a_right_click_with_the_spleef_shovel_throws_a_snowball() -> None:
     assert "use_duration:0.05f" in shovel
     assert (
         "scores={mj_tir=1..}] at @s run function minijeux:spleef/lance"
-        in pack["function/tick.mcfunction"]
+        in pack["function/arene/spleef_tic.mcfunction"]
     )
     assert "Owner set from entity @s UUID" in pack["function/spleef/lance.mcfunction"]
     changed = [change for patch in minigames_bundle().patches for change in patch.set]
@@ -655,15 +681,17 @@ def test_the_player_list_says_where_everybody_is() -> None:
     pack = _data_pack()
     assert "scoreboard objectives setdisplay list mj_tab" in pack["function/charge.mcfunction"]
     assert "execute as @a run function minijeux:statut" in pack["function/seconde.mcfunction"]
-    status = pack["function/statut.mcfunction"]
+    status = pack["function/arene/tnt_run_statut.mcfunction"]
     for phase, words in (("0..1", "en attente"), ("2..3", "en jeu")):
         assert re.search(
-            r"if score @s mj_lieu matches \d+ if score #tnt_run_p mj_n matches "
+            r"if score #tnt_run_p mj_n matches "
             + re.escape(phase)
             + rf" run return run .* fixed .*TNT Run.*{words}",
             status,
         )
-    assert "au hub" in status.splitlines()[-1]
+    first = status.splitlines()[0]  # from the balcony
+    assert "if score @s mj_lieu matches 101.. run return run" in first and "regarde" in first
+    assert "au hub" in pack["function/statut.mcfunction"].splitlines()[1]
 
 
 @pytest.mark.parametrize("every", [25, 10])
@@ -1258,7 +1286,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     pack = _data_pack()
     named = re.findall(
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
-        pack["function/seconde.mcfunction"],
+        pack["function/accueil/seconde.mcfunction"],
     )
     assert len(named) == 25
     assert all(score == game for score, game in named)
@@ -1271,9 +1299,8 @@ def test_the_lobby_has_a_place_for_the_rankings_it_is_told() -> None:
     told = pack[minigames_evening._BOARDS.relative_to("data/minijeux").as_posix()]
     assert set(re.findall(r"\$\((\w+)\)", told)) == {"soiree", "general"}
     # The signs are put again after an update: they find what was told in the storage
-    assert pack["function/deco.mcfunction"].splitlines()[-1] == (
-        "function minijeux:classement/affiche"
-    )
+    signs = [k for k in pack["function/deco.mcfunction"].splitlines() if "_tout_vu" not in k]
+    assert signs[-1] == "function minijeux:classement/affiche"
     for board in ("soiree", "general"):
         lines = pack[f"function/classement/{board}.mcfunction"]
         shown = re.findall(

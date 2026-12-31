@@ -162,6 +162,13 @@ def rules(g, kit):
         tell(here, me, say(" entre dans la partie.")),
     )
     F(
+        "regarde",  # who comes to watch, called by the arena: walls hide the canvas from the entrance
+        "gamemode spectator @s",
+        "scoreboard players set @s mj_tenu 0",
+        *title("@s", "tu regardes", "vole où tu veux, et ne souffle rien aux joueurs"),
+        f"function {NS}:spectre/aide",
+    )
+    F(
         "rejoint",
         tell(here, me, say(" arrive : la partie commence !")),
         f"execute as {P} run function {NS}:toile/pose",

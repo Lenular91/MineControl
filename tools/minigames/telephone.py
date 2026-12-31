@@ -188,6 +188,13 @@ def rules(g, kit):
         *title("@s", "tu regardes", "tu joueras à la prochaine partie"),
     )
     F(
+        "regarde",  # who comes to watch, called by the arena: walls hide the canvas from the entrance
+        "gamemode spectator @s",
+        "scoreboard players set @s mj_tenu 0",
+        *title("@s", "tu regardes", "vole où tu veux, et ne souffle rien aux joueurs"),
+        f"function {NS}:spectre/aide",
+    )
+    F(
         "rejoint",
         f"tag @s add mj_vivant_{i}",
         tell(here, me, say(" arrive !")),

@@ -147,7 +147,7 @@ def test_a_game_never_starts_on_half_a_map(arena: str) -> None:
 def test_an_arena_falls_asleep_after_a_minute_alone(arena: str) -> None:
     assert (
         f"execute if score #{arena}_veille mj_n matches 2 run function minijeux:veille/compte"
-        f" with storage {STORE} a.{arena}" in _function("seconde").splitlines()
+        f" with storage {STORE} a.{arena}" in _function(f"arene/{arena}_sec").splitlines()
     )
 
 
@@ -218,5 +218,5 @@ def test_the_scores_of_the_sleep_belong_to_it() -> None:
     writers = {path for path, text in _data_pack().items() if writes.search(text)}
     assert writers == {
         f"function/veille/{name}.mcfunction"
-        for name in ("reveille", "eveillee", "vite", "compte", "seule", "remise")
+        for name in ("reveille", "eveillee", "compte", "seule", "remise")
     }

@@ -11,8 +11,10 @@ few in each tick, then all the others, which are already there and cost nearly n
 Storage ``minijeux:veille``: ``a.<id>`` what to know of an arena (i its id, n its number, s that of its balcony, g the
 grid, r the strips), ``noms`` the ids by number, ``file`` the arenas that wake up, the first one is at work.
 Scores (mj_n): #<id>_veille 0 asleep, 1 waking up, 2 awake; #<id>_veille_t the seconds before it sleeps; #<id>_veille_d
-which signs it has. Not « _ev »: BedWars counts its events there. Of a player: mj_attend the number of the arena they wait
-for, mj_att_t the game time when they stop waiting.
+which signs it has. Not « _ev »: BedWars counts its events there. #eveillees: how many arenas are not asleep, counted
+again each second; at 0, nothing runs for them (« arene/tic », « arene/seconde »). #reprise 1: those that sleep run once,
+to tidy what a crash left. Of a player: mj_attend the number of the arena they wait for, mj_att_t the game time when they
+stop waiting.
 """
 
 import json
@@ -64,6 +66,22 @@ def guard(NS, i):
     return f"execute unless score #{i}_veille mj_n matches 2 run function {NS}:veille/vite with storage {STORE} a.{i}\n"
 
 
+def count(NS, i):
+    """Each second, for an arena that is awake: how long it has been alone."""
+    return f"execute if score #{i}_veille mj_n matches 2 run function {NS}:veille/compte with storage {STORE} a.{i}"
+
+
+def of(NS, score, order):
+    """Runs an order with the arena ({i}) that a player is in or watches."""
+    return [
+        f"scoreboard players operation #a mj_n = {score}",
+        "scoreboard players operation #a mj_n %= #100 mj_n",
+        f"execute store result storage {STORE} q.n int 1 run scoreboard players get #a mj_n",
+        f"data modify storage {STORE} q.f set value " + json.dumps(order.removeprefix("function ")),
+        f"function {NS}:veille/de with storage {STORE} q",
+    ]
+
+
 def write(kit, dim, arenas, drawn):
     """arenas: (number, id, area to load) in the order of the numbers; drawn: the MAP that is complete."""
     NS = kit.NS
@@ -80,6 +98,7 @@ def write(kit, dim, arenas, drawn):
         f"$scoreboard players set #$(i)_veille_t mj_n {DELAY}",
         "$execute if score #$(i)_veille mj_n matches 1..2 run return 0",
         "$scoreboard players set #$(i)_veille mj_n 1",
+        "scoreboard players set #eveillees mj_n 1",  # at once; « arene/seconde » counts them
         f"$data modify storage {STORE} file append from storage {STORE} a.$(i)",
     )
     F(
@@ -120,7 +139,7 @@ def write(kit, dim, arenas, drawn):
     )
     F(
         "vite",  # all at once: the game would start on half a map
-        f"$scoreboard players set #$(i)_veille_t mj_n {DELAY}",
+        f'${call("reveille")} {{i:"$(i)"}}',
         f"$data modify storage {STORE} t set from storage {STORE} a.$(i)",
         call("vite_suite"),
         f"{call('eveillee')} with storage {STORE} t",
@@ -202,20 +221,16 @@ def write(kit, dim, arenas, drawn):
     )
 
     # ------------------------------------------------------------------ a start of the server
-    F(
-        "ici",  # as who is in an arena, or on its balcony
-        "scoreboard players operation #a mj_n = @s mj_lieu",
-        "scoreboard players operation #a mj_n %= #100 mj_n",
-        f"execute store result storage {STORE} q.n int 1 run scoreboard players get #a mj_n",
-        f"{call('ici_n')} with storage {STORE} q",
-    )
-    F("ici_n", f"${call('reveille')} with storage {STORE} noms[$(n)]")
+    F("ici", *of(NS, "@s mj_lieu", call("reveille")))  # as who is in an arena, or on its balcony
+    F("de", f"$function $(f) with storage {STORE} noms[$(n)]")
     compact = lambda what: json.dumps(what, separators=(",", ":"))
     F(
         "remise",
         f"execute in {dim} run forceload remove all",
         f"data modify storage {STORE} file set value []",
         "scoreboard players set #veille mj_n 0",
+        "scoreboard players set #eveillees mj_n 0",
+        "scoreboard players set #reprise mj_n 1",
         f"data modify storage {STORE} noms set value " + compact([{}, *({"i": i} for _, i, _ in arenas)]),
         *(
             line
@@ -232,10 +247,6 @@ def write(kit, dim, arenas, drawn):
             f"execute if data storage {first} run {call('pas')}",
             "execute store result score #now mj_n run time query gametime",
             f"execute as @a[scores={{mj_attend=1..}}] at @s run {call('attend')}",
-        ],
-        second=[
-            f"execute if score #{i}_veille mj_n matches 2 run {call('compte')} with storage {STORE} a.{i}"
-            for _, i, _ in arenas
         ],
         load=[
             "scoreboard objectives add mj_attend dummy",

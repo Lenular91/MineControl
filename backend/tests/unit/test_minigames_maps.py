@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _settings, structure
+from test_minigames_create import _data_pack, _packed, _settings, structure
 
 from minecontrol.services.minigames import minigames_bundle
 
@@ -108,10 +108,10 @@ def test_the_window_gets_all_it_shows(game: str) -> None:
 
 
 def test_the_gate_and_the_compass_open_the_choice() -> None:
-    tick, orders = _function("tick"), _function("carte/demande")
+    gate, orders = _function("accueil/clic_interaction"), _function("carte/demande")
     for game in MAPS:
         opens = f"function minijeux:carte/{game}/fenetre"
-        assert f"on target at @s run {opens}" in tick
+        assert f"on target at @s run {opens}" in gate
         order = 200 + _number(game)
         assert f"if score #q mj_n matches {order} run return run {opens}" in orders
 
@@ -324,7 +324,9 @@ def test_an_evening_draws_a_free_map(game: str) -> None:
             sends,
         )
     out = _function(f"soiree/aller_{game}")  # those who wait on another map come too
-    assert all(f"as @a[tag=mj_{arena}," in out for arena in arenas)
+    assert "execute as @a[tag=mj_libre,tag=!mj_hub] at @s run function minijeux:menu" in out
+    free = _function("soiree/libres")
+    assert all(f"tag @a[tag=mj_vivant_{arena}] remove mj_libre" in free for arena in arenas)
 
 
 def _draw(game: str, picked: int, score: dict[str, int]) -> int:
@@ -456,9 +458,7 @@ def test_the_drawings_are_not_kept_in_memory() -> None:
     """The game keeps every line of a function for as long as it runs: 770,000 of them, for maps
     drawn once, took more than a gigabyte."""
     sizes = {
-        path: text.count("\n")
-        for path, text in _data_pack().items()
-        if path.endswith(".mcfunction")
+        path: text.count("\n") for path, text in _packed().items() if path.endswith(".mcfunction")
     }
     assert sum(sizes.values()) < 100_000
     drawn = {path: size for path, size in sizes.items() if path.startswith("function/pose/")}
