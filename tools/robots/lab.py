@@ -130,7 +130,10 @@ class Lab:
             head = f"files/{PACK}/data/"
             names = [n for n in bundle.namelist() if n.startswith(head) and not n.endswith("/")]
             files = [(self.home / n.removeprefix("files/"), n) for n in names]
-            if all(path.is_file() and path.read_bytes() == bundle.read(n) for path, n in files):
+            # one too many counts too: MineControl reads the arenas of a server from its files, and counts no round
+            # when one of them has no settings
+            there = {path for path in (self.home / PACK / "data").rglob("*") if path.is_file()}
+            if there == {path for path, _ in files} and all(path.read_bytes() == bundle.read(n) for path, n in files):
                 return
         mark = self.home / PACK / "minecontrol.json"
         if mark.is_file():

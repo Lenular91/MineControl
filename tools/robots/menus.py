@@ -11,12 +11,12 @@ import sys
 import time
 import traceback
 
-from lab import ARENAS, Arena, Lab  # first: it says where the other modules are
+from lab import Arena, Lab  # first: it says where the other modules are
 
 from campaign import arguments, open_lab
 from jeux.liste import FAMILIES, GAMES
 from lobby import catalogue, guides
-from moteur.arenes import MOST, NUMBER, SHOWN
+from moteur.arenes import HALLS, MOST, NUMBER, SHOWN
 from outils.dessin.bruit import G
 from player import Robot
 from rendu import feuilles
@@ -133,6 +133,28 @@ def favourites(lab: Lab) -> None:
         assert g["name"] in seen, g["name"]
 
 
+def numbers(lab: Lab) -> None:
+    """What somebody likes stays theirs after a game that numbers its players, as Hide and Seek does."""
+    one, other = Menu(lab), Menu(lab)
+    one.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.LOVE, catalogue.GAME, NUMBER['spleef'])}")
+    other.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.LOVE, catalogue.GAME, NUMBER['jump'])}")
+    time.sleep(1.1)
+    was = [lab.score(m.robot.name, "mj_num") for m in (one, other)]
+    arena, crew = Arena(lab, "hide_seek"), [other.robot, one.robot]
+    arena.enter(crew)
+    arena.begin(crew)
+    time.sleep(1)
+    for robot in crew:
+        robot.command("hub")
+    lab.until(lambda: one.at() == other.at() == 0, 30, "back in the lobby")
+    time.sleep(1)
+    assert [lab.score(m.robot.name, "mj_num") for m in (one, other)] == was and was[0] != was[1]
+    for menu, mine, theirs in ((one, "Spleef", "Jump"), (other, "Jump", "Spleef")):
+        seen = menu.open()
+        assert "favoris" in seen and mine in seen and theirs not in seen, (mine, seen[:200])
+    lab.until(lambda: arena.phase == 0, 60, "the map does not open again", 1)
+
+
 def waiting(lab: Lab) -> None:
     """A game where somebody waits comes first, and a click leads there; a game under way is only watched."""
     first, second, third = (Menu(lab) for _ in range(3))
@@ -168,7 +190,7 @@ def joins(lab: Lab) -> None:
     row = 1 if "moment" in seen else 0
     seen = me.click(square(row, 0) - 1)  # the name of the section: everybody
     assert there.robot.name in seen
-    number = lab.score(there.robot.name, "mj_id")
+    number = lab.score(there.robot.name, "mj_num")
     me.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.PLAY, catalogue.PLAYER, number)}")
     lab.until(lambda: me.at() == there.at(), 12, "not in the room of the one who was clicked")
     me.robot.command("hub")
@@ -197,7 +219,7 @@ def full(lab: Lab) -> None:
         lab.until(lambda: lab.where(robot) > 0, 15, "a room of 1v1")
         time.sleep(0.5)
     assert one.at() == two.at()
-    number = lab.score(one.robot.name, "mj_id")
+    number = lab.score(one.robot.name, "mj_num")
     join = f"trigger mj_menu set {catalogue.click(catalogue.PLAY, catalogue.PLAYER, number)}"
     me.robot.command(join)
     assert me.heard("est complète") and me.heard("Regarder") and me.at() == 0
@@ -220,7 +242,8 @@ def full(lab: Lab) -> None:
 def random(lab: Lab) -> None:
     """Chance only proposes what as many players can play now: alone, then for a group of three."""
     me, *friends = (Menu(lab) for _ in range(3))
-    busy = lambda: {ARENAS[a]["game"] for a in ARENAS if Arena(lab, a).phase}
+    # every room and map of it: with one of them free, a game can still be proposed
+    busy = lambda: {g["id"] for g in GAMES if all(Arena(lab, o["id"]).phase for o in HALLS(g))}
 
     def draw(many: int, times: int) -> set[str]:
         found = set()
@@ -246,7 +269,7 @@ def random(lab: Lab) -> None:
     me.open()
     together = draw(3, 12)
     assert any(SHOWN(g) > 1 for g in GAMES if g["id"] in together), together
-    assert not (alone | together) & others
+    assert not (alone | together) & others & busy()
     me.robot.command("party dissoudre")
 
 
@@ -307,7 +330,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, waiting, joins, full, random, recent, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, random, recent, guided, forged)}
 
 
 def main() -> int:
