@@ -102,19 +102,22 @@ def collect(word: str) -> dict[str, list[str]]:
 
 
 def share(tests: dict[str, list[str]], parts: int) -> list[list[str]]:
-    """The biggest file is cut in pieces, the others stay whole: their fixtures are made once."""
+    """The biggest file is cut in pieces, the others stay whole: their fixtures are made once.
+
+    A test counts once, whatever its cases: hundreds of them may last a second."""
     if parts == 1:
         return [list(tests)]
-    big = max(tests, key=lambda file: len(tests[file]))
+    size = {file: len(set(names)) for file, names in tests.items()}
+    big = max(tests, key=lambda file: size[file])
     cut = max(1, parts * 2 // 5) if len(tests) > 1 else parts
     whole = list(dict.fromkeys(tests[big]))
     pieces = [whole[k::cut] for k in range(cut)]
     rest: list[list[str]] = [[] for _ in range(parts - cut)]
     weight = [0] * len(rest)
-    for file in sorted(tests.keys() - {big}, key=lambda file: -len(tests[file])):
+    for file in sorted(tests.keys() - {big}, key=lambda file: -size[file]):
         k = weight.index(min(weight))
         rest[k].append(file)
-        weight[k] += len(tests[file])
+        weight[k] += size[file]
     return [part for part in pieces + rest if part]
 
 
