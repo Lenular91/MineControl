@@ -112,3 +112,4 @@ un nouvel ADR qui remplace l'ancien.
 | [0104](0104-diagnostic-d-un-serveur.md) | Un diagnostic permanent par RCON local : rythme, mémoire, mondes, arènes, ralentissements et anomalies | Implémentée sur la branche `feat/cartes-endormies` |
 | [0105](0105-des-robots-pour-les-mini-jeux.md) | Des robots jouent aux 25 mini-jeux sur un serveur d'essai : fins, abandons, triches, pannes, mémoire et performances | Implémentée sur la branche `feat/cartes-endormies` |
 | [0106](0106-generateur-range-par-jeu.md) | Le générateur de Hanami rangé par jeu : une fiche par jeu, des outils communs, un cache des cartes facultatif, rien de changé pour les joueurs | Implémentée sur la branche `refactor/generateur-hanami` |
+| [0107](0107-des-menus-sans-limite.md) | Des menus sans limite pour Hanami : accueil, onglets, pages, favoris, guides au hub, et un coût qui ne dépend plus du nombre de jeux | Implémentée sur la branche `feat/menus-dynamiques` |

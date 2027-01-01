@@ -603,7 +603,11 @@
   - [x] Images des petites fenêtres réparées, consigne en clair dans chacune
   - [x] Liste des tâches visible seulement pendant la partie
   - [ ] Valider avec de vrais joueurs
-- [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
-  50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
-  boussole, six cartes par jeu
+- [ ] **Phase 98 - Les menus dynamiques de Hanami** (branche `feat/menus-dynamiques`) ([ADR 0107](adr/0107-des-menus-sans-limite.md))
+  - [x] Accueil, onglets, une page par catégorie, favoris et derniers jeux gardés pour chacun
+  - [x] Plus de limite à 28 jeux ni à 6 cartes : 50 et 100 jeux essayés sur un catalogue d'essai
+  - [x] Retour, accueil et flèches au même endroit dans toutes les fenêtres
+  - [x] Cinq guides et cinq vitrines au hub
+  - [x] Des robots cliquent dans tous les menus
+  - [ ] Valider avec de vrais joueurs
 - [ ] Plus tard : Forge avant 1.13
