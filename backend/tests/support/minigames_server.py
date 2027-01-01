@@ -50,8 +50,8 @@ def small_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture
 def small(monkeypatch: pytest.MonkeyPatch, small_bundle: Path) -> None:
-    """The archive without its thousands of files alike. Those of the whole one, which a server
-    really gets, are in test_minigames_create.py: « shipped » in its tests."""
+    """The archive without its thousands of files alike. Four tests of test_minigames_create.py
+    keep the whole one, as a server gets it: creation, update and way back, failure, transfer."""
     monkeypatch.setattr(minigames, "BUNDLE", small_bundle)
 
 
