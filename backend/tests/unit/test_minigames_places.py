@@ -5,10 +5,10 @@ import re
 
 import pytest
 
+from support.minigames_games import EXPECTED
 from support.minigames_pack import _data_pack, _settings, shipped
 
-LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8, "imposteur": 12}
-FROM = {"telephone": 3, "imposteur": 4}  # below, one only tries the game
+LIMITED = {game: told.most for game, told in EXPECTED.items() if told.most < 20}
 
 
 def _function(name: str) -> str:
@@ -32,7 +32,7 @@ def test_the_other_games_keep_every_place() -> None:
     archive = shipped()
     games = json.loads(archive.read("manifest.json"))["games"]
     assert {game["id"]: game["max_players"] for game in games} == {
-        game["id"]: LIMITED.get(game["id"], 20) for game in games
+        game: told.most for game, told in EXPECTED.items()
     }
 
 
@@ -90,7 +90,7 @@ def test_who_only_watched_comes_first_the_next_time(game: str) -> None:
 def test_players_read_how_many_can_play(game: str, most: int) -> None:
     for name in ("mj_jeux", f"mj_{game}"):
         lore = str(_settings(f"zMenu/inventories/{name}.yml"))
-        assert f"<white>{FROM.get(game, 1)} à {most}" in lore
+        assert f"<white>{EXPECTED[game].least} à {most}" in lore
 
 
 @pytest.mark.parametrize("game", LIMITED)

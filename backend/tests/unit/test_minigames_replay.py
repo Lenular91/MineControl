@@ -5,13 +5,14 @@ import re
 import pytest
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_games import EXPECTED
 from support.minigames_pack import _data_pack, _settings
 
 BUNDLE = minigames_bundle()
 ARENAS = [*(game.id for game in BUNDLE.games), *(room for room, _ in BUNDLE.rooms)]
-RACES = {"jump", "dropper", "bateaux", "elytres"}
+RACES = {game for game, told in EXPECTED.items() if told.race}
 GAME = dict(BUNDLE.rooms) | {game.id: game.id for game in BUNDLE.games}
-FIGHTS = {"bedwars", "rush", "tours", "hikabrain", "towers", "peinture", "banniere", "gun_game"}
+FIGHTS = {game for game, told in EXPECTED.items() if told.fight}
 
 
 def _function(name: str) -> str:

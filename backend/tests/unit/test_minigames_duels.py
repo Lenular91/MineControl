@@ -18,6 +18,7 @@ import pytest
 
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 from support.minigames_duels import BEDS, DUELS, HALLS, ROOMS, Draw, _constants
+from support.minigames_games import EXPECTED
 from support.minigames_pack import (
     _data_pack,
     _players_pack,
@@ -1117,7 +1118,7 @@ def test_each_row_of_the_compass_is_a_category() -> None:
     assert list(dict.fromkeys(names[0] for names in rows.values())) == list(bundle.categories)
     assert list(rows) == sorted(rows)
     every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == 25
+    assert len(set(every)) == len(bundle.games) == len(EXPECTED)
 
 
 def test_the_compass_is_one_straight_grid() -> None:

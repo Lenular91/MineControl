@@ -8,16 +8,11 @@ from typing import Any
 import pytest
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_games import EXPECTED, NUMBERED
 from support.minigames_pack import _data_pack, _packed, _settings, structure
 
-MAPS = {
-    "dropper": 6,
-    "jump": 3,
-    "hide_seek": 3,
-    "bateaux": 6,
-    "elytres": 6,
-}  # the first one is the game itself
-RACES = ("dropper", "jump", "bateaux", "elytres")
+MAPS = {game: told.maps for game, told in EXPECTED.items() if told.maps > 1}
+RACES = [game for game, told in EXPECTED.items() if told.race]
 ARENAS = {game: [game, *(f"{game}_m{k}" for k in range(2, n + 1))] for game, n in MAPS.items()}
 EVERY = [arena for arenas in ARENAS.values() for arena in arenas]
 WELLS, HIDING = ARENAS["dropper"], ARENAS["hide_seek"]
@@ -658,3 +653,12 @@ def test_two_drawings_never_run_at_once() -> None:
     turn = pack["function/pose.mcfunction"]
     assert f"matches ..{len(slices)} run schedule" in turn
     assert f"matches {len(slices) + 1}.. run return run function minijeux:fini" in turn
+
+
+def test_no_arena_is_lost_nor_changes_its_number() -> None:
+    """The games in the order of their numbers, then their rooms, then their maps."""
+    bundle = minigames_bundle()
+    assert tuple(game.id for game in bundle.games) == NUMBERED
+    assert set(NUMBERED) == set(EXPECTED) and len(NUMBERED) == len(EXPECTED)
+    rooms = {game: sum(of == game for _, of in bundle.rooms) + 1 for game in NUMBERED}
+    assert rooms == {game: told.rooms * told.maps for game, told in EXPECTED.items()}
