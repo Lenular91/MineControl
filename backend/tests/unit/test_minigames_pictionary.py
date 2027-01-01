@@ -4,10 +4,9 @@ import json
 import re
 import zipfile
 
-from test_minigames_create import _data_pack, drawing
-
 from minecontrol.services import minigames
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, drawing
 
 I = "#pictionary_"  # noqa: E741
 WIDE, HIGH, STATES = 96, 56, 6

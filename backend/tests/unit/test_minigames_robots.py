@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from test_minigames_create import _data_pack
+from support.minigames_pack import _data_pack
 
 ROBOTS = Path(__file__).parents[3] / "tools/robots"
 COMMON = {"quits", "cut", "visitor", "again", "party", "rebuilt", "naps", "tricks"}

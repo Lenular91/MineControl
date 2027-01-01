@@ -1,18 +1,13 @@
 """Creating a minigames server: Paper, five pinned plugins, their settings and
 the data pack that draws the lobby (ADR 0053)."""
 
-import gzip
 import io
 import json
 import math
 import re
 import shutil
-import struct
 import zipfile
 from collections import Counter
-from collections.abc import Iterator
-from dataclasses import replace
-from functools import cache
 from itertools import groupby, product
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +24,6 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
-    MinigamesBundle,
     SettingsPatch,
     minigames_bundle,
     patch_settings,
@@ -37,54 +31,19 @@ from minecontrol.services.minigames import (
 from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_package import PackageSettings
 from minecontrol.services.server_properties import read_properties, update_properties
+from support.minigames_pack import _data_pack, _players_pack, _settings, balconies, drawing
+from support.minigames_server import _minigames, _older, _update
+from support.minigames_server import games as games
 from support.mods import Modrinth
 from support.mods import created as created  # fixtures
 from support.mods import modrinth as modrinth
 from support.performance_mods import _published
 from support.plugins import _plugin_bytes
 from support.processes import World
-from support.servers import Setup, _create, _wait
+from support.servers import Setup, _wait
 from support.servers import setup as setup
 from support.transfers import _backup, _import, _package
 from support.worlds import LEVEL
-
-
-def _shipped(bundle: MinigamesBundle, project_id: str) -> dict[str, str]:
-    """Settings files holding every parent the bundle's changes expect."""
-    files: dict[str, str] = {}
-    for patch in bundle.patches:
-        if patch.project_id != project_id:
-            continue
-        settings: dict[str, Any] = {"kept": "by the plugin"}
-        for keys in [*(keys for keys, _ in patch.set), *patch.remove]:
-            node = settings
-            for key in keys[:-1]:
-                node = node.setdefault(key, {})
-            node[keys[-1]] = "default"
-        files[patch.member] = yaml.safe_dump(settings)
-    return files
-
-
-@pytest.fixture
-def games(created: Modrinth, monkeypatch: pytest.MonkeyPatch) -> Modrinth:
-    """The five plugins on Modrinth, each with a newer version than the tested one."""
-    bundle = replace(minigames_bundle(), minecraft_version="26.3")  # the catalogue fake's
-    monkeypatch.setattr(minigames, "minigames_bundle", lambda: bundle)
-    for plugin in bundle.plugins:
-        entries = {"plugin.yml": f"name: {plugin.name}\nversion: 1\n"}
-        jar = _plugin_bytes(plugin.name, entries | _shipped(bundle, plugin.project_id))
-        version, url = _published(plugin.project_id, plugin.name, jar)
-        newer = {**version, "id": "newer001", "date_published": "2026-12-01T10:00:00Z"}
-        created.files[url] = jar
-        created.documents[f"/v2/project/{plugin.project_id}/version"] = [
-            newer,
-            {**version, "id": plugin.version_id},
-        ]
-    return created
-
-
-def _minigames(client: TestClient, **overrides: Any) -> Any:
-    return _create(client, **{"software": "paper", "minigames": True, **overrides})
 
 
 def test_the_games_are_listed(client: TestClient) -> None:
@@ -277,134 +236,6 @@ def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
 
 
-@cache
-def _settings(end: str) -> Any:
-    """The settings file of a plugin, as the bundle ships it."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        name = next(name for name in archive.namelist() if name.endswith(end))
-        return yaml.safe_load(archive.read(name))
-
-
-SHARED = re.compile(
-    r'function minijeux:partage/([a-z0-9_]+)/([a-z0-9_/-]+) \{i:"([a-z0-9_]+)"([^}]*)\}$', re.M
-)
-
-
-@cache
-def _data_pack() -> dict[str, str]:
-    """The data pack as the game plays it: what the arenas of a game share is written once, as
-    macros that take its name and its own numbers (ADR 0100). Here each arena has its own again."""
-    pack = {k: v for k, v in _packed().items() if not k.startswith("function/partage/")}
-    todo = [call for text in pack.values() for call in SHARED.findall(text)]
-    for game, path, arena, more in todo:  # grows meanwhile: a shared function calls others
-        given = {"i": arena, **dict(re.findall(r'([a-z]+):"([^"]*)"', more))}
-        name = f"function/{path.replace('-', arena)}.mcfunction"
-        if name not in pack:
-            pack[name] = "".join(
-                re.sub(r"\$\((\w+)\)", lambda m: given[m[1]], line[1:])  # noqa: B023
-                if line.startswith("$")
-                else line
-                for line in _packed()[f"function/partage/{game}/{path}.mcfunction"].splitlines(True)
-            )
-            todo += SHARED.findall(pack[name])
-    return {
-        name: SHARED.sub(lambda call: f"function minijeux:{call[2].replace('-', call[3])}", text)
-        for name, text in pack.items()
-    }
-
-
-@cache
-def _packed() -> dict[str, str]:
-    """The text files of the data pack, by their path in our namespace."""
-    root = f"files/{DATAPACK}/data/minijeux/"
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        return {
-            name.removeprefix(root): archive.read(name).decode("utf-8")
-            for name in archive.namelist()
-            if name.startswith(root) and name.endswith((".mcfunction", ".json"))
-        }
-
-
-@cache
-def structure(name: str) -> dict[str, Any]:
-    """What a structure of the data pack holds: NBT, compressed as the game writes it."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        packed = archive.read(f"files/{DATAPACK}/data/minijeux/structure/{name}.nbt")
-    data = io.BytesIO(gzip.decompress(packed))
-
-    def number(form: str) -> int:
-        return int(struct.unpack(f">{form}", data.read(struct.calcsize(form)))[0])
-
-    def text() -> str:
-        return data.read(number("H")).decode("utf-8")
-
-    def records(count: int) -> list[dict[str, Any]]:
-        """{pos: [x, y, z], state: n}, « count » times."""
-        read = struct.Struct(">11s3i8sic")
-        packed = data.read(read.size * count)
-        heads = {(one[0], one[4], one[6]) for one in read.iter_unpack(packed)}
-        assert heads == {(b"\x09\x00\x03pos\x03\x00\x00\x00\x03", b"\x03\x00\x05state", b"\x00")}
-        return [{"pos": [*one[1:4]], "state": one[5]} for one in read.iter_unpack(packed)]
-
-    def value(kind: int) -> Any:
-        if kind == 3:
-            return number("i")
-        if kind == 8:
-            return text()
-        if kind == 9:
-            child, count = number("b"), number("i")
-            blocks = bytes(data.getbuffer()[data.tell() : data.tell() + 6]) == b"\x09\x00\x03pos"
-            if child == 10 and blocks:  # all written alike: read at once, for speed
-                return records(count)
-            return [value(child) for _ in range(count)]
-        assert kind == 10, kind
-        fields = {}
-        while child := number("b"):
-            key = text()
-            fields[key] = value(child)
-        return fields
-
-    assert number("b") == 10 and text() == ""
-    found: dict[str, Any] = value(10)
-    assert data.read() == b""
-    return found
-
-
-def drawing(name: str) -> Iterator[tuple[list[int], str]]:
-    """The boxes of blocks of a map, x1 y1 z1 x2 y2 z2, in the order they are laid."""
-    pack = _data_pack()
-    parts = [n for n in pack if re.fullmatch(rf"function/pose/{name}_\d+\.mcfunction", n)]
-    for part in sorted(parts, key=lambda n: int(re.findall(r"\d+", n)[-1])):
-        for line in pack[part].splitlines():
-            order, *words = line.split(" ")
-            if order == "place":
-                piece = words[1].removeprefix("minijeux:")
-                assert re.fullmatch(rf"decor/{name}(/\d+)?", piece)
-                corner = [int(n.lstrip("~") or 0) for n in words[2:5]]
-                held = structure(piece)
-                states = [
-                    entry["Name"].removeprefix("minecraft:")
-                    + (
-                        f"[{','.join(f'{k}={v}' for k, v in entry['Properties'].items())}]"
-                        if "Properties" in entry
-                        else ""
-                    )
-                    for entry in held["palette"]
-                ]
-                for block in held["blocks"]:
-                    spot = [low + n for low, n in zip(corner, block["pos"], strict=True)]
-                    yield spot * 2, states[block["state"]]
-            elif order in ("fill", "setblock"):
-                count = 6 if order == "fill" else 3
-                spot = [int(n.lstrip("~") or 0) for n in words[:count]]  # from the middle of a room
-                yield (spot if count == 6 else spot * 2), " ".join(words[count:])
-
-
-def _players_pack() -> bytes:
-    name = minigames_bundle().properties["resource-pack"].rsplit("/", 1)[-1]
-    return (Path(__file__).resolve().parents[3] / "resource-packs" / name).read_bytes()
-
-
 @pytest.mark.parametrize(
     "game",
     [
@@ -481,20 +312,6 @@ def test_who_watches_is_not_counted_among_the_players() -> None:
     assert dict(counts) == {
         arena: f"@a[tag=mj_{arena},scores={{mj_lieu={k}}}]" for k, arena in enumerate(rooms, 1)
     }
-
-
-def balconies() -> list[dict[str, Any]]:
-    """What the server knows of each arena, in the order of their numbers: its id (i), the balcony
-    (b), and the box its spectators stay in (x, y, z, l wide and h high)."""
-    (names,) = re.findall(
-        r"^data modify storage minijeux:veille noms set value (.*)$",
-        _data_pack()["function/veille/remise.mcfunction"],
-        re.M,
-    )
-    known: list[dict[str, Any]]
-    nobody, *known = json.loads(names)
-    assert nobody == {}  # 0 is the lobby
-    return known
 
 
 def test_a_spectator_stays_around_their_game() -> None:
@@ -1499,23 +1316,6 @@ def test_only_a_world_holding_the_games_can_be_chosen(
 
 
 # --------------------------------------------------------------------------- update (ADR 0054)
-
-
-def _older(client: TestClient, setup: Setup) -> tuple[str, Path]:
-    """A server made before the evening panel, with settings of its own."""
-    server_id = _minigames(client).json()["id"]
-    assert _wait(client, server_id)["phase"] == "done"
-    folder = setup.servers_dir / server_id
-    (folder / DATAPACK / "minecontrol.json").unlink()
-    (folder / DATAPACK / "old.txt").write_text("old", encoding="utf-8")
-    (folder / "plugins/Akropolis/config.yml").write_text("changed: by hand\n", encoding="utf-8")
-    (folder / "spigot.yml").write_text("changed: by hand\n", encoding="utf-8")
-    update_properties(folder, {"view-distance": "7", "resource-pack-sha1": "old"})
-    return server_id, folder
-
-
-def _update(client: TestClient, server_id: str) -> Any:
-    return client.post(f"/api/v1/servers/{server_id}/minigames/update")
 
 
 def test_an_older_server_is_updated(client: TestClient, setup: Setup, games: Modrinth) -> None:

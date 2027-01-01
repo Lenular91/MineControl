@@ -8,10 +8,9 @@ import zipfile
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings
-from test_minigames_groups import _changes
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _changes, _data_pack, _players_pack, _settings
 
 BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]

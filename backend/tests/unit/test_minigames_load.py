@@ -5,10 +5,10 @@ import re
 import zipfile
 
 import pytest
-from test_minigames_create import SHARED, _data_pack, _packed
 
 from minecontrol.services import minigames
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import SHARED, _data_pack, _packed
 
 BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]

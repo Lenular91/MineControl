@@ -10,8 +10,6 @@ import psutil
 import pytest
 from fastapi.testclient import TestClient
 from rcon_server import FakeRcon
-from test_minigames_create import _minigames
-from test_minigames_create import games as games  # fixtures
 
 from minecontrol.db.models import (
     InstalledPlugin,
@@ -30,6 +28,8 @@ from minecontrol.services.minigames import DATAPACK
 from minecontrol.services.server_properties import read_properties, update_properties
 from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
+from support.minigames_server import _minigames
+from support.minigames_server import games as games  # fixtures
 from support.mods import Modrinth
 from support.mods import created as created
 from support.mods import modrinth as modrinth

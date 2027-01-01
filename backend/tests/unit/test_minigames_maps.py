@@ -6,9 +6,9 @@ import re
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _packed, _settings, structure
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _packed, _settings, structure
 
 MAPS = {
     "dropper": 6,

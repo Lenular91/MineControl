@@ -6,9 +6,9 @@ import re
 import zipfile
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _players_pack, _settings
 
 GAME = "function/imposteur/"
 TASKS = 16

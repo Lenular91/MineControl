@@ -6,9 +6,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from test_fallen_kingdom import TEAMS, Game
-from test_fallen_kingdom import game as game
-from test_fk_hanami import CAMPS, drawing
 
 from minecontrol.db.models import FkCombat, FkGame, Server
 from minecontrol.schemas.fallen_kingdom import FkLockRequest
@@ -18,6 +15,9 @@ from minecontrol.services.fallen_kingdom import FkTeam
 from minecontrol.services.server_properties import read_properties
 from support.backups import _backup, _finished, _manager, _restore
 from support.backups import world as world
+from support.fallen_kingdom import TEAMS, Game
+from support.fallen_kingdom import game as game
+from support.fk_maps import CAMPS, drawing
 from support.processes import World
 from support.servers import Setup
 from support.worlds import LEVEL, TERRAIN, Site, _zip

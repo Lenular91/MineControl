@@ -5,10 +5,9 @@ import json
 import re
 import zipfile
 
-from test_minigames_create import _data_pack, _players_pack
-
 from minecontrol.services import titles
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _players_pack
 
 BUNDLE = minigames_bundle()
 ARENAS = [*(game.id for game in BUNDLE.games), *(room for room, _ in BUNDLE.rooms)]

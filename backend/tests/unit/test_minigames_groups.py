@@ -7,28 +7,15 @@ import zipfile
 from typing import Any
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings
 
-from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import BUNDLE, _changes, _data_pack, _players_pack, _settings
 
-BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]
 ARENAS = [*GAMES, *(room for room, _ in BUNDLE.rooms)]
 DUELS = ("hikabrain", "bedwars", "rush", "tours", "towers", "peinture", "banniere")
 LIMITED = ("hanako", "kamikakushi", "telephone", "imposteur")  # fewer places than the server
 MAPPED = ("jump", "hide_seek", "dropper", "bateaux", "elytres")
 GAME_OF = {**{game: game for game in GAMES}, **dict(BUNDLE.rooms)}
-
-
-def _changes(path: str) -> dict[str, Any]:
-    """What we change in the settings of a plugin."""
-    changed: dict[str, Any] = {}
-    for keys, value in next(patch for patch in BUNDLE.patches if patch.path == path).set:
-        node = changed
-        for key in keys[:-1]:
-            node = node.setdefault(key, {})
-        node[keys[-1]] = value
-    return changed
 
 
 def _function(name: str) -> str:

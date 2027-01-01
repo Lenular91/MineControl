@@ -10,8 +10,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, event, select, update
-from test_minigames_evening import Evening
-from test_minigames_evening import evening as evening
 
 from minecontrol.core.config import Settings
 from minecontrol.db.database import Database
@@ -26,6 +24,8 @@ from minecontrol.services.minigames_scores import (
     standings,
 )
 from minecontrol.services.minigames_tracker import RoundResult
+from support.minigames_evening import Evening
+from support.minigames_evening import evening as evening
 
 NIGHT = datetime(2026, 12, 22, 20, 0, tzinfo=UTC)
 NAMES = ("Ana", "Bob", "Cyd", "Dan", "Eve", "ana")  # « ana » came back under another spelling

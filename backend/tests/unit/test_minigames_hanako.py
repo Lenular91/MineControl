@@ -6,7 +6,7 @@ import re
 import zipfile
 from io import BytesIO
 
-from test_minigames_create import _data_pack, _players_pack, _settings
+from support.minigames_pack import _data_pack, _players_pack, _settings
 
 HOME = "minijeux:hanako"
 

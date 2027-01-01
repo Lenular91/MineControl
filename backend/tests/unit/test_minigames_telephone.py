@@ -3,9 +3,9 @@
 import re
 
 import pytest
-from test_minigames_create import _data_pack
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack
 
 I = "#telephone_"  # noqa: E741
 MIN, MOST = 3, 8

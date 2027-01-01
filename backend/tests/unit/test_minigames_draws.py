@@ -4,8 +4,9 @@ world never decides who wins. Each case was seen in a real game, played by the r
 import re
 
 import pytest
-from test_minigames_create import _data_pack
-from test_minigames_duels import BEDS, DUELS, HALLS, Draw, _constants
+
+from support.minigames_duels import BEDS, DUELS, HALLS, Draw, _constants
+from support.minigames_pack import _data_pack
 
 POINTS = [hall for hall in HALLS if hall.split("_s")[0] in ("tours", "towers", "hikabrain")]
 IN_BEDS = [hall for hall in HALLS if hall.split("_s")[0] in BEDS]

@@ -8,9 +8,9 @@ import zipfile
 from itertools import pairwise, product
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, balconies, drawing
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _players_pack, balconies, drawing
 
 MAPS = ("elytres", *(f"elytres_m{k}" for k in range(2, 7)))
 LAPS = 2

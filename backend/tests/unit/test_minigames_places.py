@@ -5,9 +5,9 @@ import re
 import zipfile
 
 import pytest
-from test_minigames_create import _data_pack, _settings
 
 from minecontrol.services import minigames
+from support.minigames_pack import _data_pack, _settings
 
 LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8, "imposteur": 12}
 FROM = {"telephone": 3, "imposteur": 4}  # below, one only tries the game

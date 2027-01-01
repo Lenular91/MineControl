@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from test_fallen_kingdom import Game
-from test_fallen_kingdom import game as game
 
 from minecontrol.services import fk_anvil, fk_terrain
 from minecontrol.services.fk_terrain import BaseSite, distribute
+from support.fallen_kingdom import Game
+from support.fallen_kingdom import game as game
 from support.plugins import _code
 
 
