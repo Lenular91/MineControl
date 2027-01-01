@@ -18,7 +18,7 @@ import math
 import re
 from types import SimpleNamespace
 
-from lobby import parures
+from lobby import couronne, parures
 from rendu import fenetres
 from rendu.fenetres import soft
 
@@ -987,7 +987,7 @@ def windows(frame, small, games):
             1,
         )
     }
-    draw = lambda text: fenetres.rewards(text, TRAILS_AT, EFFECTS_AT, parures.PLACES)
+    draw = lambda text: fenetres.rewards(text, TRAILS_AT, EFFECTS_AT, parures.PLACES, couronne.draw())
     out["profil_parures"] = {
         "size": 54,
         "name": frame("profil_parures", draw, "récompenses", "#ffd9ea"),

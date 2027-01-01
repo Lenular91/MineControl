@@ -576,8 +576,8 @@ def achievements(title, squares):
     return s.im
 
 
-def rewards(title, trails, effects, founder=()):
-    """founder: the squares of what only they can wear, next to a crown."""
+def rewards(title, trails, effects, founder=(), crown=None):
+    """founder: the squares of what only they can wear, next to the picture of their crown."""
     s = Sheet(6, title, seed=14)
     middle = W // 2
     s.moon(middle, TOP + 8, 8)
@@ -592,9 +592,6 @@ def rewards(title, trails, effects, founder=()):
         s.write(x + 15, y + 6, text)
         s.wells(squares, col)
     if founder:
-        from lobby import couronne
-
-        crown = couronne.draw()
         x, y = s.square(5, 4)
         s.im.alpha_composite(crown, (x - 9 + (SLOT - crown.width) // 2, y))
         s.wells(founder, (232, 58, 84))
