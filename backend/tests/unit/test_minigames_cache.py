@@ -17,14 +17,15 @@ from typing import Any
 import pytest
 
 GENERATOR = Path(__file__).parents[3] / "tools/minigames"
-MAP = {
+MAP: dict[str, Any] = {
     "told": {"id": "one", "beds": [(1, 2, 3)]},
     "count": {"stone": 1},
     "top": 64,
     "mark": "",
     "cells": {(0, 64, 0): "stone"},
-    "laid": None,
+    "laid": (["say a"], [((0, 64, 0), b"nbt", ((0, 64, 0), "stone"))], ["say b"]),
 }
+CORNER, TOLD = (0, 64, 0), ((0, 64, 0), "stone")
 SOURCES = {
     "moteur/atelier.py": "from outils import blocs\n",
     "outils/blocs.py": "FULL = 1\n",
@@ -232,6 +233,40 @@ def test_a_content_that_is_no_map_is_refused(cache: ModuleType, damage: Any) -> 
     second = _build(cache)
     assert second.why == {"one": "file damaged"} and second.kept == ["two"]
     assert _build(cache).why == {}
+
+
+@pytest.mark.parametrize(
+    "laid",
+    [
+        None,  # only a room that the first one lays has nothing of its own
+        (),
+        ([], []),
+        ([], [], []),
+        ("", "", ""),
+        ([1], MAP["laid"][1], []),
+        ([], MAP["laid"][1], [None]),
+        ([], [None], []),
+        ([], [(CORNER, b"nbt")], []),
+        ([], [(CORNER, "nbt", TOLD)], []),
+        ([], [((0, 64), b"nbt", TOLD)], []),
+        ([], [(CORNER, b"nbt", (CORNER, None))], []),
+        ([], [*MAP["laid"][1], ()], []),
+    ],
+    ids=repr,
+)
+def test_a_map_that_could_not_be_laid_is_refused(cache: ModuleType, laid: object) -> None:
+    _build(cache)
+    file = cache.ROOT / ".cache/one.carte"
+    wrong = _signed(zlib.compress(pickle.dumps({**MAP, "laid": laid})))
+    file.write_bytes(wrong(file.read_bytes()))
+    assert _build(cache).why == {"one": "file damaged"}
+    assert _build(cache).why == {}
+
+
+def test_a_room_that_the_first_one_lays_has_nothing_to_lay(cache: ModuleType) -> None:
+    room = {**MAP, "told": {"id": "one_s2", "of": "one"}}
+    assert cache.whole({**room, "laid": None}) and not cache.whole(room)
+    assert cache.whole({**room, "told": {**room["told"], "level": 2}})  # another map lays its own
 
 
 def test_the_file_of_another_map_is_refused(cache: ModuleType) -> None:

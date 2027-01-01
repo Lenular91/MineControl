@@ -86,11 +86,30 @@ def opened(body: bytes):
     return Plain(io.BytesIO(zlib.decompress(body))).load()
 
 
+def laid_well(laid) -> bool:
+    """Commands, structures, commands, as « drawn » gives them (structures.py)."""
+    match laid:
+        case ([*before], [*pieces], [*after]) if pieces and all(isinstance(line, str) for line in before + after):
+            return all(map(a_piece, pieces))
+    return False
+
+
+def a_piece(piece) -> bool:
+    """Its corner, its file, then the block that tells it is there."""
+    match piece:
+        case ((int(), int(), int()), bytes(), ((int(), int(), int()), str())):
+            return True
+    return False
+
+
 def whole(made) -> bool:
     """Is it a map, with all its parts?"""
     if not isinstance(made, dict) or made.keys() != PARTS.keys():
         return False
-    return all(isinstance(made[part], kind) for part, kind in PARTS.items())
+    if not all(isinstance(made[part], kind) for part, kind in PARTS.items()):
+        return False
+    copy = "of" in made["told"] and "level" not in made["told"]  # a room of a duel is laid by the first one
+    return made["laid"] is None if copy else laid_well(made["laid"])
 
 
 class Cache:
