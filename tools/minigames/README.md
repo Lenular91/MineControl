@@ -50,7 +50,8 @@ is at the top of `moteur/regles.py`. The first line of each file says what it ho
 5. `REVISION` and `MAP` in `build.py`.
 
 Only if it needs them: a new icon (`rendu/hud.py`), an achievement (at the end of the list in `lobby/profil.py`), a place for its stand when its
-family has none left (`QUARTERS` in `lobby/hub.py`). The tests, the robots and the texts are in the skill `/hanami-jeu`.
+family has none left (`QUARTERS` in `lobby/hub.py`). With 25 games, the compass only has squares left for three more of the family « Création »:
+`compass` (`rendu/fenetres.py`) stops the build for any other. The tests, the robots and the texts are in the skill `/hanami-jeu`.
 
 Worlds keep the numbers of the arenas, of the achievements and of the records: **add at the end, never reorder, never move an arena**.
 

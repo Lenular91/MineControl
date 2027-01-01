@@ -34,6 +34,25 @@
 Rien pour les joueurs. L'archive et le pack de textures sont identiques, octet pour octet, à ceux d'avant. Les identifiants, les coordonnées, les scores, les succès et les
 records sont les mêmes, et `REVISION` comme `MAP` n'ont pas bougé.
 
+## Mesures
+
+Sur le même PC. Une construction sans cache varie de 120 à 180 secondes selon ce que fait la machine.
+
+| | Avant | Maintenant |
+|---|---|---|
+| `build.py` | 3 765 lignes | 102 |
+| Construction complète, mesurée deux fois en alternance | 151 et 175 s | 138 et 142 s |
+| Mémoire, tous les processus | 5,0 Gio | 3,5 Gio |
+| Mémoire, programme principal | 3,1 Gio | 0,8 Gio |
+| Avec le cache, rien de changé ou seulement des règles | | 61 s, 0,3 Gio |
+| Avec le cache, une carte changée | | 64 s |
+| Avec le cache, six grandes cartes d'un jeu | | 131 s |
+| Avec le cache, un outil de toutes les cartes | | comme sans cache |
+| Fichiers communs touchés par un nouveau jeu | 15 à 19 | 2 ou 3 |
+
+Un jeu d'essai ajouté dans une copie a touché `jeux/liste.py`, `build.py` et `lobby/hub.py`. La boussole n'a plus de case que pour la famille « Création » (trois jeux), et
+la place du hub n'y a plus d'emplacement libre. Cette limite existait déjà : les menus à pages la lèveront.
+
 ## Écarté
 
 - **Découvrir les jeux en lisant les dossiers** : un dossier renommé aurait décalé tous les numéros.

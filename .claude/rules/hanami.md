@@ -20,7 +20,7 @@ After a change: `/hanami-verif`.
 - Commit the archive once per branch, at the end: each version adds about 33 MB to the repository for ever.
 - Players download the texture pack from `main` on GitHub: a new pack works only once pushed. Keep the old packs.
 - Limits: 100,000 function lines (`tools/dev/archive.py size`), 36 places in the lobby, 27 games in the founder's list,
-  6 maps in a game's window, 999 arenas, 3.5 MB for
+  three more games in the compass, all in « Création », 6 maps in a game's window, 999 arenas, 3.5 MB for
   the texture pack.
 - Existing arenas never move: a new one goes at the end of `ROW`, or says its place with `at`.
 - Worlds keep the numbers of achievements, arenas and records: add at the end, never reorder.
