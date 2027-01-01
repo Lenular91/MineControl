@@ -30,7 +30,7 @@ LOTUS = (20, -21)
 # The rankings, the podium of the evening. First, second, third: aside from the middle, and the height of the feet.
 BOARD, PODIUM, STEPS = (22, 23), (-22, 23), ((0, 3), (1.5, 2), (-1.5, 1.5))
 PANEL = 5  # the board has two of them, one that high over the other: all the rounds, over the evening
-# The places of each family of games (arenas.FAMILIES): x, z, and how it is turned (0: its back to the north).
+# The places of each family of games (FAMILIES, jeux/liste.py): x, z, and how it is turned (0: its back to the north).
 # All of them face the middle, 11 blocks apart. Their order is the one in which new games take them.
 STEP = 11
 QUARTERS = {
