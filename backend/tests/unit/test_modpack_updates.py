@@ -10,22 +10,21 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_fabric import LOADER
-from test_java_selection import install_fake_runtime
-from test_modpack_servers import PACK_FORGE, PACK_LOADER, _modpack, _publish
-from test_modpack_servers import pack_setup as pack_setup
-from test_neoforge_install import VERSION as NEOFORGE
-from test_neoforge_install import FakeInstaller
-from test_server_create_api import FABRIC_LOADER_JAR, Setup, _wait
-from test_server_create_api import _create as create_vanilla
-from test_server_create_api import setup as setup
-from test_server_files import _jar
 
 from minecontrol.db.models import ModpackOrigin, ServerModpack
 from minecontrol.services import forge_install
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import check_same_pack
+from support.fabric import LOADER
+from support.java import install_fake_runtime
+from support.modpacks import PACK_FORGE, PACK_LOADER, _modpack, _publish
+from support.modpacks import pack_setup as pack_setup
+from support.neoforge import VERSION as NEOFORGE
+from support.neoforge import FakeInstaller
+from support.servers import FABRIC_LOADER_JAR, Setup, _jar, _wait
+from support.servers import _create as create_vanilla
+from support.servers import setup as setup
 
 CDN = "https://cdn.modrinth.com/data/x/versions"
 LITHIUM_1, LITHIUM_2 = _jar(b"lithium-1"), _jar(b"lithium-2")

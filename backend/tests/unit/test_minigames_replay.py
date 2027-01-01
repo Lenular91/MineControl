@@ -3,9 +3,9 @@
 import re
 
 import pytest
-from test_minigames_create import _data_pack, _settings
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _settings
 
 BUNDLE = minigames_bundle()
 ARENAS = [*(game.id for game in BUNDLE.games), *(room for room, _ in BUNDLE.rooms)]

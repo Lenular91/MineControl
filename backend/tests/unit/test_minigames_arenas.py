@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 
 import pytest
-from test_minigames_evening import SID, Console, _arena, _results
 
 from minecontrol.services.minigames import DATAPACK, installed_arenas
 from minecontrol.services.minigames_tracker import Arenas, MinigamesTracker, RoundResult
+from support.minigames_evening import SID, Console, _arena, _results
 
 Rooms = list[tuple[str, str]]
 

@@ -5,13 +5,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
-from test_processes import World, until
-from test_server_create_api import Setup, _events
 
 from minecontrol.services.daily_restarts import GIVE_UP, DailyRestarts, warning_text
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.servers import ServerService
+from support.processes import World, until
+from support.servers import Setup, _events
 
 DAY = date(2026, 12, 7)
 

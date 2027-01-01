@@ -4,40 +4,9 @@ import httpx2
 import pytest
 
 from minecontrol.services.errors import NotFoundError, UnavailableError
-from minecontrol.services.neoforge import API_URL, NeoForgeCatalog, parse_build
+from minecontrol.services.neoforge import NeoForgeCatalog, parse_build
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
-
-# Shapes copied from the real maven.neoforged.net list (December 2026), trimmed.
-VERSIONS = [
-    "0.25w14craftmine.3-beta",  # April Fools: ignored
-    "21.1.199",
-    "21.1.200",
-    "21.1.9",
-    "21.0.167",
-    "21.0.168-beta",
-    "21.6.20-beta",  # betas only
-    "26.1.0.0-alpha.1+snapshot-1",  # snapshot build: ignored
-    "26.3.0.118",
-    "26.3.0.119-beta",
-    "26.3.0.99",
-    "26.1.1.5-beta",
-    "1.2.3",  # no Minecraft version: ignored
-]
-
-
-class NeoForge:
-    def __init__(self) -> None:
-        self.online = True
-        self.requests: list[str] = []
-        self.document: object = {"isSnapshot": False, "versions": VERSIONS}
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(str(request.url))
-        if not self.online:
-            raise httpx2.ConnectError("offline", request=request)
-        if str(request.url) != API_URL:
-            return httpx2.Response(404, text="Not Found")
-        return httpx2.Response(200, json=self.document)
+from support.neoforge import NeoForge
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""The backend tests in ten processes, five at a time: 8 to 12 minutes instead of an hour. Run it in the background.
+"""The backend tests in ten processes, five at a time: about 6 minutes. Run it in the background.
 
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py                every test
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py minigames      the files whose name holds this word
@@ -102,17 +102,22 @@ def collect(word: str) -> dict[str, list[str]]:
 
 
 def share(tests: dict[str, list[str]], parts: int) -> list[list[str]]:
-    """The biggest file is cut in pieces, the others stay whole: their fixtures are made once."""
-    big = max(tests, key=lambda file: len(tests[file]))
+    """The biggest file is cut in pieces, the others stay whole: their fixtures are made once.
+
+    A test counts once, whatever its cases: hundreds of them may last a second."""
+    if parts == 1:
+        return [list(tests)]
+    size = {file: len(set(names)) for file, names in tests.items()}
+    big = max(tests, key=lambda file: size[file])
     cut = max(1, parts * 2 // 5) if len(tests) > 1 else parts
     whole = list(dict.fromkeys(tests[big]))
     pieces = [whole[k::cut] for k in range(cut)]
     rest: list[list[str]] = [[] for _ in range(parts - cut)]
     weight = [0] * len(rest)
-    for file in sorted(tests.keys() - {big}, key=lambda file: -len(tests[file])):
+    for file in sorted(tests.keys() - {big}, key=lambda file: -size[file]):
         k = weight.index(min(weight))
         rest[k].append(file)
-        weight[k] += len(tests[file])
+        weight[k] += size[file]
     return [part for part in pieces + rest if part]
 
 
@@ -139,6 +144,8 @@ def main() -> int:
     parser.add_argument("--together", type=int, default=5, help="more than 5 makes some tests run out of time")
     parser.add_argument("--slow", type=int, default=0, help="show that many slow tests")
     args = parser.parse_args()
+    if min(args.parts, args.together) < 1:
+        parser.error("--parts and --together start at 1")
     os.environ["UV_NO_SYNC"] = "1"
     tests = collect(args.word)
     if not tests:

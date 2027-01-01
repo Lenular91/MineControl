@@ -3,7 +3,6 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from test_neoforge_install import INSTALLER, FakeInstaller
 
 from minecontrol.core.system import LOADER_ARGS_FILE
 from minecontrol.services.errors import UnavailableError
@@ -16,6 +15,7 @@ from minecontrol.services.forge_install import (
 )
 from minecontrol.services.loader_install import INSTALLERS_DIR
 from minecontrol.services.remote import build_http_client
+from support.neoforge import INSTALLER, FakeInstaller
 
 MINECRAFT = "1.20.1"
 BUILD = "47.4.28"

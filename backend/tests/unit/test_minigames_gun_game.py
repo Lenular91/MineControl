@@ -6,9 +6,8 @@ import re
 import zipfile
 from collections import deque
 
-from test_minigames_create import _data_pack, _players_pack, _settings, drawing
-
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _players_pack, _settings, drawing
 
 WEAPONS = 10
 MELEE = {2, 4, 7, 10}  # those that take a weapon away from who is brought down

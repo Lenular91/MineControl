@@ -8,7 +8,6 @@ from pathlib import Path
 
 import psutil
 import pytest
-from rcon_server import FakeRcon
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.property_editor import read_view
@@ -25,6 +24,8 @@ from minecontrol.services.vitals_setup import (
     rcon_changes,
     stays_local,
 )
+from support.rcon import _inner, _launcher, _paper
+from support.rcon_server import FakeRcon
 
 PAPER = ServerSoftware.PAPER
 
@@ -71,30 +72,6 @@ def test_a_wrong_password_and_a_closed_port(server: FakeRcon) -> None:
 
 
 # ------------------------------------------------------------------ opening it
-
-
-def _inner(path: Path, *, knows: bool, mark: str = "") -> str:
-    """The server that Paper writes at its first start. Returns its fingerprint."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path, "w") as archive:
-        name = "net/minecraft/server/dedicated/DedicatedServerProperties.class"
-        archive.writestr(name, b"\xca\xfe rcon.ip" if knows else b"\xca\xfe rcon.port")
-        archive.writestr("mark", mark)
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _launcher(folder: Path, version: str, digest: str) -> None:
-    """``server.jar``, which tells the one server it runs."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(folder / "server.jar", "w") as archive:
-        line = f"{digest}\t{version}\t{version}/paper-{version}.jar\n"
-        archive.writestr("META-INF/versions.list", line)
-
-
-def _paper(folder: Path, *, knows: bool = True, version: str = "26.1.2") -> Path:
-    digest = _inner(folder / f"versions/{version}/paper-{version}.jar", knows=knows)
-    _launcher(folder, version, digest)
-    return folder
 
 
 def _apply(folder: Path, software: ServerSoftware = PAPER, *, wanted: bool = True) -> None:

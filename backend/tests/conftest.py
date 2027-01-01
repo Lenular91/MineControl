@@ -13,6 +13,9 @@ from minecontrol.db.engine import build_engine
 from minecontrol.db.migrate import migrate_database
 from minecontrol.main import create_app
 
+# So that a failed assert of a shared helper shows its values, as in a test file.
+pytest.register_assert_rewrite("support")
+
 # The window, the icon near the clock and the installer only exist on Windows.
 if sys.platform != "win32":
     collect_ignore_glob = ["unit/test_desktop_*.py", "unit/test_build_installer.py"]

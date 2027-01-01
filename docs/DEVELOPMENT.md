@@ -82,6 +82,13 @@ npm run test:e2e
     répondre au TPS (`no-tps`).
   - côté Playwright, la WebSocket de la console est simulée avec
     `page.routeWebSocket`.
+- **Fonctions partagées des tests** : elles vivent dans `backend/tests/support/` (`servers.py`, `processes.py`, `mods.py`…).
+  Un fichier de test n'importe jamais depuis un autre, `test_support.py` le vérifie. Une fixture s'importe par son nom :
+  `from support.servers import setup as setup`.
+- **Serveurs de mini-jeux dans les tests** : la fixture `small` remplace l'archive livrée (10 600 fichiers) par une petite, de
+  deux cents fichiers. À utiliser par défaut. Quatre tests de `test_minigames_create.py` gardent la vraie : création, mise à
+  jour et retour en arrière, mise à jour ratée, transfert. Ceux qui lisent le contenu des jeux passent par
+  `support/minigames_pack.py`, qui ouvre toujours la vraie.
 - **Essais manuels avec un vrai serveur** : utilisez un `MINECONTROL_DATA_DIR`
   jetable et ajoutez `server-ip=127.0.0.1` dans son `server.properties`, pour
   que Java n'écoute pas sur le réseau (pas de fenêtre du pare-feu). Accepter
@@ -113,7 +120,7 @@ Chaque script explique ses options en tête de fichier.
 
 | Script | Ce qu'il fait |
 |---|---|
-| `suite.py` | tous les tests du backend en dix processus, cinq à la fois (8 à 12 minutes) ; `suite.py minigames` pour une partie |
+| `suite.py` | tous les tests du backend en dix processus, cinq à la fois (environ 6 minutes) ; `suite.py minigames` pour une partie |
 | `archive.py` | ce qu'un changement a fait à l'archive des mini-jeux, et sa taille |
 | `server.py` | garde un serveur d'essai ouvert, lui parle, montre une fenêtre ou les listes affichées |
 | `package.py` | vérifie que le paquet Linux contient bien les fichiers du dossier |

@@ -2,12 +2,11 @@
 
 from pathlib import Path
 
-from test_fallen_kingdom import Game
-from test_fallen_kingdom import game as game  # fixture
-
 from minecontrol.schemas.fallen_kingdom import FkView
 from minecontrol.services.fk_commands import rule_command
 from minecontrol.services.fk_console import load_rules, read_rules
+from support.fallen_kingdom import Game
+from support.fallen_kingdom import game as game  # fixture
 
 SAVE = """last_version: 2.24.10
 FkPI:

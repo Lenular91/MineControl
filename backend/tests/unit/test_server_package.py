@@ -6,7 +6,6 @@ import threading
 import zipfile
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -22,6 +21,7 @@ from minecontrol.services.server_package import (
     read_package,
     write_package,
 )
+from support.transfers import _rewrite
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
@@ -95,16 +95,6 @@ def _package(tmp_path: Path) -> tuple[Path, PackageManifest, dict[str, Path]]:
         progress=lambda done: None,
     )
     return target, manifest, archives
-
-
-def _rewrite(source: Path, target: Path, change: Any) -> None:
-    """Copy ``source`` into ``target``, letting ``change`` edit the entries."""
-    with zipfile.ZipFile(source) as old:
-        entries = {info.filename: old.read(info) for info in old.infolist()}
-    change(entries)
-    with zipfile.ZipFile(target, "w") as new:
-        for name, data in entries.items():
-            new.writestr(name, data)
 
 
 def _code(error: pytest.ExceptionInfo[ServiceError]) -> str:

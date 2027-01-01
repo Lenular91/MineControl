@@ -9,18 +9,6 @@ from typing import Any
 import psutil
 import pytest
 from fastapi.testclient import TestClient
-from rcon_server import FakeRcon
-from test_minigames_create import _minigames
-from test_minigames_create import created as created
-from test_minigames_create import games as games  # fixtures
-from test_minigames_create import modrinth as modrinth
-from test_mod_install import Modrinth
-from test_processes import World, until
-from test_processes import world as world
-from test_rcon import _paper
-from test_server_create_api import Setup, _wait
-from test_server_create_api import setup as setup
-from test_vitals_answers import CHUNKS, HEAP, MSPT, TICK_QUERY
 
 from minecontrol.db.models import (
     InstalledPlugin,
@@ -39,6 +27,20 @@ from minecontrol.services.minigames import DATAPACK
 from minecontrol.services.server_properties import read_properties, update_properties
 from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
+from support.minigames_server import _minigames
+from support.minigames_server import games as games  # fixtures
+from support.minigames_server import small as small
+from support.minigames_server import small_bundle as small_bundle
+from support.mods import Modrinth
+from support.mods import created as created
+from support.mods import modrinth as modrinth
+from support.processes import World, until
+from support.processes import world as world
+from support.rcon import _paper
+from support.rcon_server import FakeRcon
+from support.servers import Setup, _wait
+from support.servers import setup as setup
+from support.vitals import CHUNKS, HEAP, MSPT, TICK_QUERY
 
 STORAGE = "Storage minijeux:veille has the following contents: "
 AWAKE = {"jump": 2, "rush_s2": 1, "spleef": 2, "murder": 2, "towers": 2}  # 1: waking up
@@ -198,6 +200,7 @@ def _running(client: TestClient, server_id: str) -> None:
         session.commit()
 
 
+@pytest.mark.usefixtures("small")
 def test_a_running_server_of_minigames(
     client: TestClient,
     setup: Setup,
@@ -269,6 +272,7 @@ def test_a_running_server_of_minigames(
     assert _get(client, server_id, "/details")["worlds_missing"] == "off"
 
 
+@pytest.mark.usefixtures("small")
 def test_what_is_wrong(client: TestClient, setup: Setup, games: Modrinth) -> None:
     server_id = _minigames(client).json()["id"]
     assert _wait(client, server_id)["phase"] == "done"

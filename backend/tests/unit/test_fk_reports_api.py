@@ -2,11 +2,12 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from test_fallen_kingdom import Game
-from test_fallen_kingdom import game as game  # fixture
-from test_fk_reports import die, finished, playing, ready, stopped
-from test_fk_reports import distinct_moments as distinct_moments  # fixture
-from test_plugins import _code
+
+from support.fallen_kingdom import Game
+from support.fallen_kingdom import game as game  # fixture
+from support.fk_reports import die, finished, playing, ready, stopped
+from support.fk_reports import distinct_moments as distinct_moments  # fixture
+from support.plugins import _code
 
 
 def test_the_running_and_the_finished_games(client: TestClient, game: Game) -> None:

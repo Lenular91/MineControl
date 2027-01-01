@@ -4,9 +4,8 @@ import re
 from collections import deque
 from functools import cache
 
-from test_minigames_create import _data_pack, _settings, drawing
-
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _settings, drawing
 
 ROOMS = ("banniere", "banniere_s2", "banniere_s3")
 Spot = tuple[int, int, int]

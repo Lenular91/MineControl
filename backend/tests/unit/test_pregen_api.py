@@ -2,27 +2,16 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_mod_install import _mod_bytes
-from test_mod_install import created as created  # fixtures
-from test_mod_install import modrinth as modrinth
-from test_performance_mods import _published
-from test_plugins import _code
-from test_server_create_api import Setup, _create, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.pregen import estimated_bytes
 from minecontrol.services.servers import ServerService
-
-CHUNKY_JAR = _mod_bytes('{"schemaVersion": 1, "id": "chunky", "version": "1.4.27"}')
-
-
-@pytest.fixture
-def chunky(created: Any, setup: Setup) -> Any:
-    version, url = _published(CHUNKY.project_id, "Chunky", CHUNKY_JAR)
-    created.files[url] = CHUNKY_JAR
-    created.documents[f"/v2/project/{CHUNKY.project_id}/version"] = [version]
-    return created
+from support.mods import created as created  # fixtures
+from support.mods import modrinth as modrinth
+from support.plugins import _code
+from support.pregen import chunky as chunky
+from support.servers import Setup, _create, _wait
+from support.servers import setup as setup
 
 
 def _url(server_id: str, path: str = "") -> str:

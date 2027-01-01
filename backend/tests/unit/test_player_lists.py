@@ -6,8 +6,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.services.player_lists import (
     MAX_LIST_BYTES,
@@ -17,6 +15,8 @@ from minecontrol.services.player_lists import (
     read_player_lists,
 )
 from minecontrol.services.server_properties import update_properties
+from support.processes import World, until
+from support.servers import Setup
 
 ALEX = "853c80ef-3c37-49fd-aa49-938b674adae6"
 STEVE = "8667ba71-b85a-4004-af54-457a9734eed7"

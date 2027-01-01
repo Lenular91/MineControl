@@ -7,9 +7,9 @@ from functools import cache
 from itertools import pairwise
 
 import pytest
-from test_minigames_create import _data_pack, drawing
 
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, drawing
 
 TRACKS = ["bateaux", *(f"bateaux_m{k}" for k in range(2, 7))]
 ICE = ("packed_ice", "blue_ice", "ice")

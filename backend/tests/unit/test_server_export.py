@@ -2,83 +2,21 @@
 
 import threading
 import zipfile
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from test_processes import World, until
-from test_server_create_api import Setup
 
-from minecontrol.db.models import BackupKind, PlayerStatSnapshot, Server
+from minecontrol.db.models import BackupKind, PlayerStatSnapshot
 from minecontrol.services.backup_live import ConsoleSaver
-from minecontrol.services.backups import BackupManager
 from minecontrol.services.errors import ConflictError
-from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.processes import ProcessState
-from minecontrol.services.server_export import ExportJob, ExportPhase, ServerExporter
+from minecontrol.services.server_export import ExportPhase, ServerExporter
 from minecontrol.services.server_package import read_package
 from minecontrol.services.servers import MAX_MOTD_LENGTH
-
-
-@pytest.fixture
-def world(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
-    world = World(client, Setup(client, tmp_path, monkeypatch))
-    yield world
-    world.manager.shutdown(timeout=2)
-    for managed in list(world.manager._servers.values()):
-        managed.process.kill()
-        managed.exited.wait(5)
-
-
-def _app(world: World) -> Any:
-    return world.client.app
-
-
-def _exporter(world: World) -> ServerExporter:
-    exporter: ServerExporter = _app(world).state.exporter
-    return exporter
-
-
-def _server(world: World, server_id: str) -> Server:
-    with world.setup.database.session() as session:
-        server = session.get(Server, server_id)
-        assert server is not None
-        session.expunge(server)
-        return server
-
-
-def _status(world: World, server_id: str) -> ServerStatus:
-    info = world.manager.info(server_id)
-    return ServerStatus.STOPPED if info is None else ServerStatus.RUNNING
-
-
-def _export(world: World, server_id: str, exporter: ServerExporter | None = None) -> ExportJob:
-    exporter = exporter or _exporter(world)
-    exporter.start(
-        _server(world, server_id),
-        status=lambda: _status(world, server_id),
-        saver=ConsoleSaver(world.manager),
-    )
-    until(lambda: exporter.job(server_id).finished, timeout=90)  # type: ignore[union-attr]
-    job = exporter.job(server_id)
-    assert job is not None
-    return job
-
-
-def _backup(world: World, server_id: str) -> None:
-    backups: BackupManager = _app(world).state.backups
-    backups.start(
-        _server(world, server_id),
-        BackupKind.MANUAL,
-        "à la main",
-        status=lambda: _status(world, server_id),
-        saver=ConsoleSaver(world.manager),
-    )
-    # a minigames server holds thousands of small files
-    until(lambda: backups.job(server_id).finished, timeout=150)  # type: ignore[union-attr]
+from support.processes import World, until
+from support.transfers import _app, _backup, _export, _exporter, _server, _status
+from support.transfers import world as world
 
 
 def test_export_stopped_server(world: World) -> None:

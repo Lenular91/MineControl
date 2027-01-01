@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus, StatusView
@@ -20,6 +19,7 @@ from minecontrol.services.server_properties import (
     read_entries,
     update_properties,
 )
+from support.servers import Setup, _create, _events, _wait
 
 # A file as written by Minecraft after a first start (abridged), with MineControl's keys.
 GENERATED = """#Minecraft server properties

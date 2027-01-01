@@ -4,13 +4,16 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi.testclient import TestClient
-from test_processes import World, until, world  # noqa: F401 - fixture
-from test_remote_api import _enable, _login, local, tailscale  # noqa: F401 - fixtures
 
 from minecontrol.api.v1.friends import get_allow_port
 from minecontrol.services.firewall import FirewallError
 from minecontrol.services.friends import FriendsAccess, whitelist_enabled
 from minecontrol.services.upnp import Gateway, Mapping
+from support.processes import World, until
+from support.processes import world as world  # fixture
+from support.remote import _enable, _login
+from support.remote import local as local  # fixtures
+from support.remote import tailscale as tailscale
 
 UNKNOWN = "0" * 32
 
@@ -49,7 +52,7 @@ def _friends(target: World) -> tuple[FriendsAccess, Box]:
     return friends, box
 
 
-def test_option_follows_the_server(world: World) -> None:  # noqa: F811
+def test_option_follows_the_server(world: World) -> None:
     _, box = _friends(world)
     server_id = world.server()
     url = f"/api/v1/servers/{server_id}/friends"
@@ -84,7 +87,7 @@ def test_option_follows_the_server(world: World) -> None:  # noqa: F811
     until(lambda: world.manager.info(server_id) is None)
 
 
-def test_unknown_server(world: World) -> None:  # noqa: F811
+def test_unknown_server(world: World) -> None:
     _friends(world)
     url = f"/api/v1/servers/{UNKNOWN}/friends"
 
@@ -99,7 +102,7 @@ def _firewall(client: TestClient, run: Callable[[str, int], None]) -> None:
     app.dependency_overrides[get_allow_port] = lambda: run
 
 
-def test_firewall_rule(world: World) -> None:  # noqa: F811
+def test_firewall_rule(world: World) -> None:
     calls: list[tuple[str, int]] = []
     _firewall(world.client, lambda name, port: calls.append((name, port)))
     server_id = world.server()
@@ -110,7 +113,7 @@ def test_firewall_rule(world: World) -> None:  # noqa: F811
     assert calls == [("Survie", 25565)]
 
 
-def test_firewall_refused_by_the_user(world: World) -> None:  # noqa: F811
+def test_firewall_refused_by_the_user(world: World) -> None:
     def refuse(name: str, port: int) -> None:
         raise FirewallError("firewall_cancelled", "Autorisation refusée dans Windows.")
 
@@ -123,7 +126,7 @@ def test_firewall_refused_by_the_user(world: World) -> None:  # noqa: F811
     assert response.json()["error"]["code"] == "firewall_cancelled"
 
 
-def test_firewall_is_local_only(local: TestClient) -> None:  # noqa: F811
+def test_firewall_is_local_only(local: TestClient) -> None:
     calls: list[tuple[str, int]] = []
     _firewall(local, lambda name, port: calls.append((name, port)))
     remote = _enable(local)
@@ -136,7 +139,7 @@ def test_firewall_is_local_only(local: TestClient) -> None:  # noqa: F811
     assert calls == []
 
 
-def test_private_port_closes_if_whitelist_disappears(world: World) -> None:  # noqa: F811
+def test_private_port_closes_if_whitelist_disappears(world: World) -> None:
     friends, box = _friends(world)
     sid = world.server()
     props = world.folder(sid) / "server.properties"
@@ -153,7 +156,7 @@ def test_private_port_closes_if_whitelist_disappears(world: World) -> None:  # n
     assert box.table == {}
 
 
-def test_friends_checks_only_an_enabled_and_readable_whitelist(world: World) -> None:  # noqa: F811
+def test_friends_checks_only_an_enabled_and_readable_whitelist(world: World) -> None:
     _friends(world)
     sid = world.server()
     folder = world.folder(sid)
@@ -173,7 +176,7 @@ def test_friends_checks_only_an_enabled_and_readable_whitelist(world: World) -> 
     assert world.client.get(url).json()["whitelist_empty"] is None
 
 
-def test_private_play_then_close_and_disable_whitelist(world: World) -> None:  # noqa: F811
+def test_private_play_then_close_and_disable_whitelist(world: World) -> None:
     _, box = _friends(world)
     sid = world.server()
     world.manager.start(sid)

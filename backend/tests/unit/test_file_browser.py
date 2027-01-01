@@ -5,8 +5,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from links import link
-from test_server_create_api import Setup, _create, _wait
 
 from minecontrol.services.errors import ServiceError
 from minecontrol.services.file_browser import (
@@ -20,6 +18,8 @@ from minecontrol.services.file_browser import (
     readable_file,
     regular_file,
 )
+from support.links import link
+from support.servers import Setup, _create, _wait
 
 
 def _tree(root: Path, files: dict[str, bytes]) -> None:

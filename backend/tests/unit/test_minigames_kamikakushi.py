@@ -6,28 +6,11 @@ import zipfile
 from io import BytesIO
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack, _settings
 
-GAME = "kamikakushi"
+from support.minigames_kamikakushi import GAME, _all, _function, _spoken
+from support.minigames_pack import _data_pack, _players_pack, _settings
+
 PERIOD = 44  # blocks of the path that repeats itself
-
-
-def _function(name: str) -> str:
-    return _data_pack()[f"function/{GAME}/{name}.mcfunction"]
-
-
-def _all() -> dict[str, str]:
-    home = f"function/{GAME}/"
-    return {k.removeprefix(home)[:-11]: v for k, v in _data_pack().items() if k.startswith(home)}
-
-
-def _spoken(name: str) -> str:
-    """A function with the words of its notices, each one where it is said."""
-
-    def said(call: re.Match[str]) -> str:
-        return _function(call[1]).splitlines()[0]
-
-    return re.sub(rf"function minijeux:{GAME}/(avis_\w+)", said, _function(name))
 
 
 def test_every_function_exists() -> None:

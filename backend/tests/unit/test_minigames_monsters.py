@@ -7,7 +7,8 @@ from functools import cache
 from io import BytesIO
 
 import pytest
-from test_minigames_create import _data_pack, _players_pack
+
+from support.minigames_pack import _data_pack, _players_pack
 
 GAMES = ("hanako", "kamikakushi")
 CREATURES = {

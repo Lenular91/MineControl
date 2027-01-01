@@ -19,10 +19,7 @@ from minecontrol.services.neoforge_install import (
     installer_url,
 )
 from minecontrol.services.remote import build_http_client
-
-VERSION = "26.3.0.118"
-INSTALLER = b"PK\x03\x04 neoforge installer"
-URL = installer_url(VERSION)
+from support.neoforge import INSTALLER, URL, VERSION, FakeInstaller
 
 
 class Maven:
@@ -44,58 +41,6 @@ class Maven:
             body = b"" if request.method == "HEAD" else self.body
             return httpx2.Response(200, headers=headers, content=body)
         return httpx2.Response(404)
-
-
-class FakeInstaller:
-    """Stands for ``java -jar installer --installServer``: writes what NeoForge's does
-    (or Forge's: ``launch``, the file the server starts from)."""
-
-    def __init__(
-        self,
-        *,
-        code: int = 0,
-        writes_args: bool = True,
-        runs_for: int = 1,
-        launch: str | None = None,
-    ) -> None:
-        self.code = code
-        self.writes_args = writes_args
-        self.launch = launch
-        self.runs_for = runs_for  # polls before it exits
-        self.calls: list[tuple[list[str], dict[str, Any]]] = []
-        self.killed = False
-        self.installer_bytes: bytes | None = None
-
-    def __call__(self, command: list[str], **options: Any) -> Any:
-        self.calls.append((command, options))
-        installer = Path(command[2])
-        self.installer_bytes = installer.read_bytes()
-        directory = Path(command[4])
-        (directory / f"{installer.name}.log").write_text("Checksum validated.\n", encoding="utf-8")
-        if self.writes_args:
-            args = directory / (self.launch or args_file(VERSION))
-            args.parent.mkdir(parents=True, exist_ok=True)
-            args.write_text("-classpath x\nnet.neoforged.fml.startup.Server\n", encoding="utf-8")
-        return self
-
-    # subprocess.Popen's surface used by run_installer
-    returncode: int | None = None
-
-    def poll(self) -> int | None:
-        if self.killed:
-            return self.returncode
-        self.runs_for -= 1
-        if self.runs_for > 0:
-            return None
-        self.returncode = self.code
-        return self.code
-
-    def kill(self) -> None:
-        self.killed = True
-        self.returncode = -9
-
-    def wait(self) -> int | None:
-        return self.returncode
 
 
 @pytest.fixture

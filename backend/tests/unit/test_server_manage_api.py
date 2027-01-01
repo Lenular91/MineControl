@@ -4,11 +4,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.db.models import Server, ServerRun
 from minecontrol.db.types import utc_now
 from minecontrol.services.server_management import ServerManagement
+from support.servers import Setup, _create, _events, _wait
 
 
 @pytest.fixture

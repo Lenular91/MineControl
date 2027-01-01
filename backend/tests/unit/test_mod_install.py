@@ -1,16 +1,10 @@
-import hashlib
-import io
 import json
-import zipfile
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_mods import FABRIC_API, _mod
-from test_plugins import _code, _jar
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError
@@ -21,111 +15,23 @@ from minecontrol.services.plugin_catalog import (
     players_side,
 )
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
-
-LITHIUM = "gvQqBUqZ"
-FABRIC_API_ID = "P7dR8mSH"
-V1_URL = f"https://cdn.modrinth.com/data/{LITHIUM}/versions/lith0001/lithium-fabric-0.15.1.jar"
-V2_URL = f"https://cdn.modrinth.com/data/{LITHIUM}/versions/lith0002/lithium-fabric-0.15.2.jar"
-
-
-def _mod_bytes(descriptor: str | None) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        if descriptor is None:
-            archive.writestr("plugin.yml", "name: NotAMod\nversion: 1\n")
-        else:
-            archive.writestr("fabric.mod.json", descriptor)
-    return buffer.getvalue()
-
-
-LITHIUM_JAR = _mod_bytes(_mod("lithium", name="Lithium", depends={"fabric-api": "*"}))
-
-
-def _hit(project_id: str, title: str, client_side: str, server_side: str) -> dict[str, Any]:
-    return {
-        "project_id": project_id,
-        "slug": title.casefold(),
-        "title": title,
-        "author": "someone",
-        "downloads": 10,
-        "categories": ["fabric", "optimization"],
-        "client_side": client_side,
-        "server_side": server_side,
-    }
-
-
-def _version(version_id: str, number: str, url: str, data: bytes, published: str) -> dict[str, Any]:
-    return {
-        "id": version_id,
-        "project_id": LITHIUM,
-        "name": f"Lithium {number}",
-        "version_number": number,
-        "version_type": "release",
-        "date_published": published,
-        "files": [
-            {
-                "url": url,
-                "filename": url.rsplit("/", 1)[1],
-                "primary": True,
-                "size": len(data),
-                "hashes": {"sha512": hashlib.sha512(data).hexdigest()},
-            }
-        ],
-        "dependencies": [
-            {"project_id": FABRIC_API_ID, "dependency_type": "required"},
-            {"project_id": "modmenu00", "dependency_type": "optional"},
-        ],
-    }
-
-
-class Modrinth:
-    """Modrinth's API and CDN behind one fake transport."""
-
-    def __init__(self) -> None:
-        self.requests: list[httpx2.URL] = []
-        self.files: dict[str, bytes] = {}
-        self.documents: dict[str, Any] = {
-            "/v2/search": {
-                "hits": [
-                    _hit(LITHIUM, "Lithium", "optional", "required"),
-                    _hit("voicechat", "Simple Voice Chat", "required", "required"),
-                    _hit("minimap0", "Minimap", "required", "unsupported"),
-                ],
-                "total_hits": 3,
-            },
-            "/v2/projects": [{"id": FABRIC_API_ID, "title": "Fabric API"}],
-        }
-        self.publish(LITHIUM_JAR)
-
-    def publish(self, data: bytes, newer: bytes | None = None) -> None:
-        versions = [_version("lith0001", "0.15.1", V1_URL, data, "2026-11-01T10:00:00Z")]
-        self.files[V1_URL] = data
-        if newer is not None:
-            versions.insert(
-                0, _version("lith0002", "0.15.2", V2_URL, newer, "2026-11-20T10:00:00Z")
-            )
-            self.files[V2_URL] = newer
-        self.documents[f"/v2/project/{LITHIUM}/version"] = versions
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request.url)
-        data = self.files.get(str(request.url))
-        if data is not None:
-            return httpx2.Response(200, content=data)
-        document = self.documents.get(request.url.path)
-        if document is None:
-            return httpx2.Response(404)
-        return httpx2.Response(200, content=json.dumps(document).encode())
-
-    def params(self, path: str) -> dict[str, str]:
-        url = next(url for url in self.requests if url.path == path)
-        return dict(url.params)
-
-
-@pytest.fixture
-def modrinth() -> Modrinth:
-    return Modrinth()
-
+from support.mods import (
+    FABRIC_API,
+    FABRIC_API_ID,
+    FABRIC_API_URL,
+    LITHIUM,
+    LITHIUM_JAR,
+    Modrinth,
+    _mod,
+    _mod_bytes,
+    _url,
+    _zip,
+)
+from support.mods import created as created
+from support.mods import modrinth as modrinth
+from support.mods import setup as setup
+from support.plugins import _code, _jar
+from support.servers import Setup, _create, _events, _wait
 
 # --------------------------------------------------------------------------- catalogue
 
@@ -168,11 +74,6 @@ def test_no_mods_from_hangar(catalog: PluginCatalog) -> None:
 
 
 @pytest.fixture
-def setup(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Setup:
-    return Setup(client, tmp_path, monkeypatch)
-
-
-@pytest.fixture
 def fabric(client: TestClient, setup: Setup, modrinth: Modrinth, tmp_path: Path) -> str:
     server_id: str = _create(client, software="fabric", name="Fabric").json()["id"]
     _wait(client, server_id)
@@ -180,10 +81,6 @@ def fabric(client: TestClient, setup: Setup, modrinth: Modrinth, tmp_path: Path)
     http = build_http_client(transport=httpx2.MockTransport(modrinth))
     app.state.remote = RemoteJson(http, JsonCache(tmp_path / "mod-cache"))
     return server_id
-
-
-def _url(server_id: str, path: str = "") -> str:
-    return f"/api/v1/servers/{server_id}/mods{path}"
 
 
 def _install(client: TestClient, server_id: str) -> httpx2.Response:
@@ -307,53 +204,6 @@ def test_mod_catalogue_needs_fabric(client: TestClient, setup: Setup, path: str)
 
 
 # --------------------------------------------------------------------------- Fabric API at creation
-
-FABRIC_API_URL = (
-    f"https://cdn.modrinth.com/data/{FABRIC_API_ID}/versions/fapi0001/fabric-api-0.119.0.jar"
-)
-
-
-def _zip(entries: dict[str, str | bytes]) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for name, data in entries.items():
-            archive.writestr(name, data)
-    return buffer.getvalue()
-
-
-def _fabric_api_version(
-    version_id: str, number: str, channel: str, published: str, data: bytes
-) -> dict[str, Any]:
-    version = _version(version_id, number, FABRIC_API_URL, data, published)
-    version.update(project_id=FABRIC_API_ID, version_type=channel, dependencies=[])
-    return version
-
-
-@pytest.fixture
-def created(setup: Setup, client: TestClient, modrinth: Modrinth) -> Modrinth:
-    """Modrinth next to the server sources, and Fabric API published on it."""
-    data = _zip(FABRIC_API)
-    modrinth.files[FABRIC_API_URL] = data
-    modrinth.documents[f"/v2/project/{FABRIC_API_ID}/version"] = [
-        _fabric_api_version("fapi0002", "0.120.0-beta", "beta", "2026-11-20T10:00:00Z", b"x"),
-        _fabric_api_version("fapi0001", "0.119.0", "release", "2026-11-01T10:00:00Z", data),
-    ]
-
-    def routed(fallback: Any) -> httpx2.MockTransport:
-        def handle(request: httpx2.Request) -> httpx2.Response:
-            if request.url.host.endswith("modrinth.com"):
-                return modrinth(request)
-            response: httpx2.Response = fallback(request)
-            return response
-
-        return httpx2.MockTransport(handle)
-
-    app: Any = client.app
-    app.state.remote = RemoteJson(
-        build_http_client(transport=routed(setup.sources)), app.state.remote.cache
-    )
-    app.state.server_installer.client = build_http_client(transport=routed(setup.cdn))
-    return modrinth
 
 
 def test_a_new_fabric_server_gets_fabric_api(

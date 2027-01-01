@@ -5,9 +5,6 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from test_catalog import Mojang
-from test_fabric import LOADER, Fabric
-from test_paper import Paper
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.catalog import MojangCatalog
@@ -32,14 +29,10 @@ from minecontrol.services.server_files import (
     fabric_launcher,
     install_server_jar,
 )
-
-
-def _jar(content: bytes = b"class") -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as bundle:
-        bundle.writestr("net/minecraft/Main.class", content)
-    return buffer.getvalue()
-
+from support.fabric import LOADER, Fabric
+from support.mojang import Mojang
+from support.paper import Paper
+from support.servers import _jar
 
 JAR = _jar()
 JAR_URL = "https://piston-data.mojang.com/v1/objects/abc/server.jar"

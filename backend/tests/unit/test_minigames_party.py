@@ -5,9 +5,8 @@ import re
 from collections import deque
 from itertools import pairwise
 
-from test_minigames_create import _data_pack, _settings, drawing, structure
-
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import _data_pack, _settings, drawing, structure
 
 I = "#block_party_"  # noqa: E741
 COLOURS = (

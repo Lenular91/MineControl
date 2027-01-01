@@ -1,12 +1,9 @@
-import hashlib
 import io
 import os
 import sys
 import tarfile
 import threading
 import time
-import zipfile
-from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
@@ -28,67 +25,7 @@ from minecontrol.services.java_runtimes import (
     runtime_id,
 )
 from minecontrol.services.remote import build_http_client
-
-GITHUB_URL = "https://github.com/adoptium/temurin21-binaries/releases/download/x/jre.zip"
-CDN_URL = "https://release-assets.githubusercontent.com/github-production-release-asset/1/2"
-RELEASE_21 = 'IMPLEMENTOR="Eclipse Adoptium"\nJAVA_VERSION="21.0.13"\nOS_ARCH="amd64"\n'
-
-
-def _zip(entries: dict[str, bytes], *, symlink: str | None = None) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for name, content in entries.items():
-            bundle.writestr(name, content)
-        if symlink:
-            info = zipfile.ZipInfo(symlink)
-            info.external_attr = 0o120777 << 16
-            bundle.writestr(info, "../../outside")
-    return buffer.getvalue()
-
-
-def _jre(root: str = "jdk-21.0.13.1+2-jre", release: str = RELEASE_21) -> bytes:
-    return _zip(
-        {
-            f"{root}/bin/{JAVA_FILE}": b"MZ",
-            f"{root}/bin/javaw.exe": b"MZ",
-            f"{root}/release": release.encode(),
-            f"{root}/lib/modules": b"x" * 1000,
-        }
-    )
-
-
-def _package(body: bytes, **overrides: object) -> JavaPackage:
-    values: dict[str, object] = {
-        "major": 21,
-        "version": "21.0.13.1+2-LTS",
-        "release_name": "jdk-21.0.13.1+2",
-        "architecture": "x64",
-        "file_name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
-        "url": GITHUB_URL,
-        "sha256": hashlib.sha256(body).hexdigest(),
-        "size": len(body),
-        "published_at": datetime(2026, 11, 20, tzinfo=UTC),
-    }
-    values.update(overrides)
-    return JavaPackage(**values)  # type: ignore[arg-type]
-
-
-class GitHub:
-    """github.com redirects to the CDN, like the real release downloads."""
-
-    def __init__(self, body: bytes) -> None:
-        self.body = body
-        self.redirect_to = CDN_URL
-        self.requests: list[str] = []
-        self.gate: threading.Event | None = None
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(str(request.url))
-        if request.url.host == "github.com":
-            return httpx2.Response(302, headers={"Location": self.redirect_to})
-        if self.gate is not None:
-            self.gate.wait(5)
-        return httpx2.Response(200, content=self.body)
+from support.java_sources import CDN_URL, GITHUB_URL, RELEASE_21, GitHub, _jre, _package, _zip
 
 
 def _client(handler: GitHub) -> httpx2.Client:

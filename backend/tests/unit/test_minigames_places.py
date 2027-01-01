@@ -2,12 +2,10 @@
 
 import json
 import re
-import zipfile
 
 import pytest
-from test_minigames_create import _data_pack, _settings
 
-from minecontrol.services import minigames
+from support.minigames_pack import _data_pack, _settings, shipped
 
 LIMITED = {"hanako": 8, "kamikakushi": 8, "telephone": 8, "imposteur": 12}
 FROM = {"telephone": 3, "imposteur": 4}  # below, one only tries the game
@@ -31,8 +29,8 @@ def test_the_arena_itself_never_takes_more(game: str, most: int) -> None:
 
 
 def test_the_other_games_keep_every_place() -> None:
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        games = json.loads(archive.read("manifest.json"))["games"]
+    archive = shipped()
+    games = json.loads(archive.read("manifest.json"))["games"]
     assert {game["id"]: game["max_players"] for game in games} == {
         game["id"]: LIMITED.get(game["id"], 20) for game in games
     }

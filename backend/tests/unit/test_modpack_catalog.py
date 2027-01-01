@@ -9,12 +9,12 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_modpack_servers import LITHIUM, LITHIUM_URL, PACK_LOADER, _modpack, _mrpack, _uploads
-from test_modpack_servers import pack_setup as pack_setup
-from test_server_create_api import Setup, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.modpacks import LITHIUM, LITHIUM_URL, PACK_LOADER, _modpack, _mrpack, _uploads
+from support.modpacks import pack_setup as pack_setup
+from support.servers import Setup, _wait
+from support.servers import setup as setup
 
 PROJECT = "AANobbMI"
 VERSION = "tFw0iWAk"

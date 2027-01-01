@@ -4,9 +4,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from links import link
 
 from minecontrol.services.gc_log import FILE, GcLog, prepare, read_pause
+from support.links import link
 
 AT = datetime.fromisoformat("2026-12-31T12:00:00.000+01:00")
 MIB = 2**20

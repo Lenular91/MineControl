@@ -2,12 +2,12 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from test_fallen_kingdom import Game
-from test_fallen_kingdom import game as game
 
 from minecontrol.db.models import Server
 from minecontrol.services.errors import ConflictError, NotFoundError
 from minecontrol.services.fk_watch import QUERIES, FkOnlinePlayer, PlayerLocation, Sample
+from support.fallen_kingdom import Game
+from support.fallen_kingdom import game as game
 
 ALEX = "[12:34:56 INFO]: Alex has the following entity data: "
 STEVE = "[12:34:56] [Server thread/INFO]: Steve has the following entity data: "

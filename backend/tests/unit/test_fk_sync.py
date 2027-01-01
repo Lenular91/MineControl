@@ -3,13 +3,13 @@
 from typing import Any
 
 import pytest
-from test_fallen_kingdom import Game
-from test_fallen_kingdom import game as game  # fixture
-from test_fk_chests import FIRST, _chest_server
 
 from minecontrol.services.errors import ConflictError
 from minecontrol.services.fk_chests import LockedChest
 from minecontrol.services.lifecycle import ServerStatus
+from support.fallen_kingdom import Game
+from support.fallen_kingdom import game as game  # fixture
+from support.fk_chests import FIRST, _chest_server
 
 P = "[22:52:41] [Server thread/INFO]: "
 CREATED = P + "[Fk] Un nouveau coffre à crocheter a été créé : Tour à la position x:21 y:138 z:-3"

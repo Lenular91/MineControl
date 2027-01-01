@@ -6,11 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
-from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.api.console_ws import MAX_BATCH, NOT_FOUND_CLOSE_CODE
 from minecontrol.services.console import ConsoleHub, log_tail
+from support.processes import World, until
+from support.servers import Setup
 
 MISSING = "0" * 32
 # websocket_connect() ignores base_url and sends "Host: testserver": set it explicitly.

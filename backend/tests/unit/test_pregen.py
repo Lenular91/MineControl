@@ -5,9 +5,6 @@ import httpx2
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from test_mod_install import FABRIC_API_ID, _mod_bytes, _zip
-from test_mods import FABRIC_API
-from test_performance_mods import Modrinth
 
 from minecontrol.db.models import PregenState, Server, ServerSoftware, WorldPregen
 from minecontrol.services.performance_mods import ADDON_CATALOGS, CHUNKY, install_addons
@@ -21,6 +18,8 @@ from minecontrol.services.pregen import (
     pregen_available,
 )
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.mods import FABRIC_API, FABRIC_API_ID, _mod_bytes, _zip
+from support.performance_mods import Modrinth
 
 # --------------------------------------------------------------------------- Chunky's console
 

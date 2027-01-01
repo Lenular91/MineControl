@@ -8,7 +8,6 @@ from typing import Any, cast
 
 import psutil
 import pytest
-from test_orphans import SECRET, FakeMsmp
 from websockets.sync.server import ServerConnection
 
 from minecontrol.core.paths import DataLayout
@@ -19,6 +18,7 @@ from minecontrol.services.metrics import MetricsSampler, Target
 from minecontrol.services.msmp import MsmpEndpoint, MsmpSession, msmp_players
 from minecontrol.services.players import ConsolePlayers, PlayerProbe, Players, PlayerSource
 from minecontrol.services.server_properties import update_properties
+from support.orphans import SECRET, FakeMsmp
 
 SERVER = "b" * 32
 VANILLA = "[12:00:00] [Server thread/INFO]: {}"

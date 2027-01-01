@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from test_fallen_kingdom import READY, TEAMS, Game
-from test_fallen_kingdom import game as game  # the fixture
 
 from minecontrol.db.models import FkGame, Server
 from minecontrol.services import fk_preload as pre
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.lifecycle import ServerStatus
+from support.fallen_kingdom import READY, TEAMS, Game
+from support.fallen_kingdom import game as game  # the fixture
 
 HEAD = "[12:00:00] [Server thread/INFO]: "
 OVER = "minecraft:overworld"

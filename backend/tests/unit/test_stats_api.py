@@ -6,13 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine
-from test_processes import World, world  # noqa: F401 - fixture
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
 from minecontrol.services.stat_history import Period, StatHistory
 from minecontrol.services.stat_names import Translations
 from minecontrol.services.stats_report import NoStatsReason, StatsReport
+from support.processes import World
+from support.processes import world as world  # fixture
 
 ALEX = "0f4c8a2e-1b2c-4d5e-8f90-123456789abc"
 BOB = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d"
@@ -59,7 +60,7 @@ def _setup(target: World, ready: bool = True) -> str:
     return server_id
 
 
-def test_server_stats_records_and_ranking(world: World) -> None:  # noqa: F811
+def test_server_stats_records_and_ranking(world: World) -> None:
     server_id = _setup(world)
 
     body = world.client.get(f"/api/v1/servers/{server_id}/stats").json()
@@ -81,7 +82,7 @@ def test_server_stats_records_and_ranking(world: World) -> None:  # noqa: F811
     }  # nobody killed a mob nor mined diamonds: no record at zero
 
 
-def test_week_without_history_counts_from_now(world: World) -> None:  # noqa: F811
+def test_week_without_history_counts_from_now(world: World) -> None:
     server_id = _setup(world)
 
     body = world.client.get(f"/api/v1/servers/{server_id}/stats?period=week").json()
@@ -91,7 +92,7 @@ def test_week_without_history_counts_from_now(world: World) -> None:  # noqa: F8
     assert body["records"] == []
 
 
-def test_player_sheet(world: World) -> None:  # noqa: F811
+def test_player_sheet(world: World) -> None:
     server_id = _setup(world)
 
     body = world.client.get(f"/api/v1/servers/{server_id}/stats/players/{ALEX}").json()
@@ -113,7 +114,7 @@ def test_player_sheet(world: World) -> None:  # noqa: F811
     assert custom["minecraft:walk_one_cm"][1] == "cm"
 
 
-def test_names_still_loading(world: World) -> None:  # noqa: F811
+def test_names_still_loading(world: World) -> None:
     server_id = _setup(world, ready=False)
 
     body = world.client.get(f"/api/v1/servers/{server_id}/stats/players/{ALEX}").json()
@@ -123,7 +124,7 @@ def test_names_still_loading(world: World) -> None:  # noqa: F811
     assert (stone["label"], stone["translated"]) == ("Stone", False)
 
 
-def test_errors(world: World) -> None:  # noqa: F811
+def test_errors(world: World) -> None:
     server_id = _setup(world)
     unknown = "0" * 32
     other = "11111111-2222-4333-8444-555555555555"
@@ -139,7 +140,7 @@ def test_errors(world: World) -> None:  # noqa: F811
     assert world.client.get(f"/api/v1/servers/{server_id}/stats?period=year").status_code == 422
 
 
-def test_no_stats_reason(world: World, engine: Engine, tmp_path: Path) -> None:  # noqa: F811
+def test_no_stats_reason(world: World, engine: Engine, tmp_path: Path) -> None:
     app: Any = world.client.app
     app.state.stat_names = Names()
     server_id = world.server()

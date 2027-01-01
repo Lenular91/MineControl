@@ -2,8 +2,8 @@
 
 import re
 
-from test_minigames_create import _data_pack
-from test_minigames_kamikakushi import GAME, _all, _function, _spoken
+from support.minigames_kamikakushi import GAME, _all, _function, _spoken
+from support.minigames_pack import _data_pack
 
 HOUSES = range(1, 8)
 

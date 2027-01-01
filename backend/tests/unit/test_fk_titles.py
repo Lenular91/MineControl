@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 
 import pytest
-from test_fallen_kingdom import READY, TEAMS, Game, game  # noqa: F401 - a fixture
 
 from minecontrol.db.models import Server
 from minecontrol.services import fk_titles, nbt
+from support.fallen_kingdom import READY, TEAMS, Game, _login
+from support.fallen_kingdom import game as game  # fixture
 
 SAVED = "FkPI:\n  Nametag:\n    use-main-scoreboard: {}\n"
 EMPTY: dict[str, object] = {"data": {"PlayerScores": [], "Objectives": [], "Teams": []}}
@@ -18,14 +19,7 @@ def _join(name: str) -> str:
     return f"minecraft:team join mc_maitre @a[name={name},team=]"
 
 
-def _login(game: Game, server_id: str, name: str) -> None:  # noqa: F811
-    game.tracker.line(
-        server_id,
-        f"[12:00:00 INFO]: {name}[/127.0.0.1:50441] logged in with entity id 78 at ([w]1, 2, 3)",
-    )
-
-
-def test_the_master_gets_a_title_when_the_server_is_ready(game: Game) -> None:  # noqa: F811
+def test_the_master_gets_a_title_when_the_server_is_ready(game: Game) -> None:
     server_id = game.server()
     game.service.set_teams(server_id, "Maitre", TEAMS)
     game.run(server_id)
@@ -37,7 +31,7 @@ def test_the_master_gets_a_title_when_the_server_is_ready(game: Game) -> None:  
     assert game.titles[-2:] == ["minecraft:team empty mc_maitre", _join("Maitre")]
 
 
-def test_the_title_comes_back_with_the_master_only(game: Game) -> None:  # noqa: F811
+def test_the_title_comes_back_with_the_master_only(game: Game) -> None:
     server_id = game.server()
     game.service.set_teams(server_id, "Maitre", TEAMS)
     game.run(server_id)
@@ -47,7 +41,7 @@ def test_the_title_comes_back_with_the_master_only(game: Game) -> None:  # noqa:
     assert game.titles == [_join("maitre")], "the name as the game writes it"
 
 
-def test_another_master_takes_the_title_at_once(game: Game) -> None:  # noqa: F811
+def test_another_master_takes_the_title_at_once(game: Game) -> None:
     server_id = game.server()
     game.service.set_teams(server_id, "Maitre", TEAMS)
     assert game.titles == [], "the server is stopped"
@@ -60,7 +54,7 @@ def test_another_master_takes_the_title_at_once(game: Game) -> None:  # noqa: F8
     assert game.titles[-1] == "minecraft:team empty mc_maitre"
 
 
-def test_a_master_taken_out_of_a_team_gets_the_title_back(game: Game) -> None:  # noqa: F811
+def test_a_master_taken_out_of_a_team_gets_the_title_back(game: Game) -> None:
     server_id = game.server()
     game.service.set_teams(server_id, "Maitre", TEAMS)
     game.run(server_id)
@@ -68,7 +62,7 @@ def test_a_master_taken_out_of_a_team_gets_the_title_back(game: Game) -> None:  
     assert game.titles[-1] == _join("Maitre")
 
 
-def _old(game: Game, saved: str | None = "true") -> tuple[str, Path]:  # noqa: F811
+def _old(game: Game, saved: str | None = "true") -> tuple[str, Path]:
     server_id = game.server()
     with game.database.session() as session:
         server = session.get(Server, server_id)
@@ -92,7 +86,7 @@ def _teams(board: Path) -> list[dict[str, object]]:
     return teams
 
 
-def test_before_1_13_the_title_is_written_in_the_world(game: Game) -> None:  # noqa: F811
+def test_before_1_13_the_title_is_written_in_the_world(game: Game) -> None:
     """No command of these versions writes a prefix, and « color » would erase it."""
     server_id, board = _old(game)
     game.service.set_teams(server_id, "Maitre", TEAMS)
@@ -113,7 +107,7 @@ def test_before_1_13_the_title_is_written_in_the_world(game: Game) -> None:  # n
 
 @pytest.mark.parametrize("saved", ["false", None])
 def test_the_world_is_left_alone_when_the_plugin_would_change_its_teams(
-    game: Game,  # noqa: F811
+    game: Game,
     saved: str | None,
 ) -> None:
     """At its first start, it only uses the game's teams if there is none yet."""
@@ -123,7 +117,7 @@ def test_the_world_is_left_alone_when_the_plugin_would_change_its_teams(
     assert board.read_bytes() == before
 
 
-def test_an_unreadable_file_does_not_stop_the_start(game: Game) -> None:  # noqa: F811
+def test_an_unreadable_file_does_not_stop_the_start(game: Game) -> None:
     server_id, board = _old(game)
     board.write_bytes(b"not a file of the game")
     game.service.before_start(server_id)
@@ -131,7 +125,7 @@ def test_an_unreadable_file_does_not_stop_the_start(game: Game) -> None:  # noqa
     game.service.before_start("f" * 32)
 
 
-def test_a_recent_world_is_never_written(game: Game) -> None:  # noqa: F811
+def test_a_recent_world_is_never_written(game: Game) -> None:
     server_id = game.server()
     game.service.before_start(server_id)
     assert list((game.servers_dir / server_id).iterdir()) == []

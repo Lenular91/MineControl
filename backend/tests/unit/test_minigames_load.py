@@ -2,13 +2,11 @@
 
 import json
 import re
-import zipfile
 
 import pytest
-from test_minigames_create import SHARED, _data_pack, _packed
 
-from minecontrol.services import minigames
 from minecontrol.services.minigames import minigames_bundle
+from support.minigames_pack import SHARED, _data_pack, _packed, shipped
 
 BUNDLE = minigames_bundle()
 GAMES = [game.id for game in BUNDLE.games]
@@ -253,7 +251,7 @@ def test_what_minecontrol_and_the_arenas_call_stays_where_it_was() -> None:
     asked = {f"phase/{arena}_{phase}" for arena in ARENAS for phase in range(4)}
     asked |= {f"soiree/aller_{arena}" for arena in GAMES}
     asked |= {"soiree/rappel", "classement/maj", "records/reprend", "titres/maj", "profil/importe"}
-    files = zipfile.ZipFile(minigames.BUNDLE)
+    files = shipped()
     for path in files.namelist():
         if path.endswith((".yml", ".json")):
             text = files.read(path).decode("utf-8")

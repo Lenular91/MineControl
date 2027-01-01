@@ -10,66 +10,34 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from test_minigames_create import _minigames, _older, _update
-from test_minigames_create import created as created  # fixtures
-from test_minigames_create import games as games
-from test_minigames_create import modrinth as modrinth
-from test_minigames_create import setup as setup
-from test_mod_install import Modrinth
-from test_server_create_api import Setup, _wait
 
 from minecontrol.db.models import InstalledPlugin, MinigamesUpdate, Server
-from minecontrol.services import file_swap, minigames
+from minecontrol.services import file_swap
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.file_swap import WORK
 from minecontrol.services.minigames import DATAPACK, PREVIOUS, minigames_bundle
 from minecontrol.services.server_properties import read_properties, update_properties
+from support.minigames_server import _go_back, _minigames, _older, _state, _update
+from support.minigames_server import games as games
+from support.minigames_server import small as small
+from support.minigames_server import small_bundle as small_bundle
+from support.mods import Modrinth
+from support.mods import created as created  # fixtures
+from support.mods import modrinth as modrinth
+from support.servers import Setup, _wait
+from support.servers import setup as setup
 
 REVISION = minigames_bundle().revision
 FUNCTIONS = f"{DATAPACK}/data/minijeux/function/soiree"
 
 
-def _is_kept(name: str) -> bool:
-    if "/datapacks/" in name:
-        ours = name.endswith(("pack.mcmeta", "minecontrol.json"))
-        return ours or "/soiree/fin_" in name or "/titres/" in name
-    return "/zMenu/" not in name or "/inventories/" not in name or "titres" in name
-
-
-@pytest.fixture(scope="module")
-def small_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    bundle = tmp_path_factory.mktemp("bundle") / "small.zip"
-    with zipfile.ZipFile(minigames.BUNDLE) as whole, zipfile.ZipFile(bundle, "w") as part:
-        for name in filter(_is_kept, whole.namelist()):
-            part.writestr(name, whole.read(name))
-    return bundle
-
-
-@pytest.fixture(autouse=True)
-def small(monkeypatch: pytest.MonkeyPatch, small_bundle: Path) -> None:
-    """The bundle without its thousands of files alike: a cut is tried at each step."""
-    monkeypatch.setattr(minigames, "BUNDLE", small_bundle)
-
-
-def _state(folder: Path) -> dict[str, bytes]:
-    return {
-        path.relative_to(folder).as_posix(): path.read_bytes()
-        for path in folder.rglob("*")
-        if path.is_file() and path.relative_to(folder).parts[0] not in (WORK, PREVIOUS)
-    }
+pytestmark = pytest.mark.usefixtures("small")  # a cut is tried at each step
 
 
 def _updates(client: TestClient, server_id: str) -> Any:
     response = client.get(f"/api/v1/servers/{server_id}/minigames/updates")
     assert response.status_code == 200, response.text
     return response.json()
-
-
-def _go_back(client: TestClient, server_id: str, revision: int) -> tuple[int, str]:
-    response = client.post(
-        f"/api/v1/servers/{server_id}/minigames/go-back", json={"revision": revision}
-    )
-    return response.status_code, "" if response.is_success else response.json()["error"]["code"]
 
 
 def _plugins(client: TestClient, server_id: str) -> set[str]:
@@ -109,6 +77,16 @@ def test_the_update_is_noted(client: TestClient, setup: Setup, games: Modrinth) 
     assert (after["installed_revision"], after["previous_revision"]) == (REVISION, 1)
     events = client.get("/api/v1/events").json()["items"]
     assert "Mini-jeux mis à jour" in [event["message"] for event in events]
+
+
+def test_updating_again_gives_the_same_files(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _older(client, setup)
+    assert _update(client, server_id).status_code == 200
+    updated = _state(folder)
+    assert _update(client, server_id).status_code == 200
+    assert _state(folder) == updated
 
 
 def test_the_way_back_and_forth(client: TestClient, setup: Setup, games: Modrinth) -> None:
