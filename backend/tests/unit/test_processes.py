@@ -8,8 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from test_java_selection import install_fake_runtime
-from test_neoforge_install import VERSION as NEOFORGE
-from test_neoforge_install import FakeInstaller
 from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.core.system import LOADER_ARGS_FILE
@@ -25,6 +23,8 @@ from minecontrol.services.processes import (
     launch_arguments,
     port_available,
 )
+from support.neoforge import VERSION as NEOFORGE
+from support.neoforge import FakeInstaller
 
 FAKE = Path(__file__).parent.parent / "fake_minecraft.py"
 TIMEOUT = 0.5

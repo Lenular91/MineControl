@@ -5,9 +5,6 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from test_catalog import Mojang
-from test_fabric import LOADER, Fabric
-from test_paper import Paper
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.catalog import MojangCatalog
@@ -32,6 +29,9 @@ from minecontrol.services.server_files import (
     fabric_launcher,
     install_server_jar,
 )
+from support.fabric import LOADER, Fabric
+from support.mojang import Mojang
+from support.paper import Paper
 
 
 def _jar(content: bytes = b"class") -> bytes:

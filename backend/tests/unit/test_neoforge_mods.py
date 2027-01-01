@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from test_java_selection import install_fake_runtime
 from test_mod_install import LITHIUM, LITHIUM_JAR, Modrinth
 from test_mods import _mod
-from test_neoforge_install import FakeInstaller
 from test_plugins import _code, _jar
 from test_server_create_api import Setup, _create, _events, _wait
 
@@ -18,6 +17,7 @@ from minecontrol.services.mods import MAX_NESTED_BYTES
 from minecontrol.services.neoforge_mods import NEOFORGE_MODS, read_neoforge_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.neoforge import MANIFEST, FakeInstaller, _toml
 
 DESCRIPTOR = "META-INF/neoforge.mods.toml"
 
@@ -60,15 +60,6 @@ modId = "controlling"
 type = "required"
 side = "CLIENT"
 """
-
-MANIFEST = "Manifest-Version: 1.0\r\nImplementation-Version: 19.21.0.247\r\n"
-
-
-def _toml(mod_id: str, *dependencies: tuple[str, str]) -> str:
-    text = f'[[mods]]\nmodId = "{mod_id}"\nversion = "1.0"\n'
-    for dependency, kind in dependencies:
-        text += f'[[dependencies.{mod_id}]]\nmodId = "{dependency}"\n{kind}\n'
-    return text
 
 
 def _nested(mod_id: str) -> bytes:

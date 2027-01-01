@@ -11,12 +11,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from test_minigames_create import _minigames, _older, _update
-from test_minigames_create import created as created  # fixtures
 from test_minigames_create import games as games
-from test_minigames_create import modrinth as modrinth
-from test_minigames_create import setup as setup
 from test_mod_install import Modrinth
+from test_mod_install import created as created  # fixtures
+from test_mod_install import modrinth as modrinth
 from test_server_create_api import Setup, _wait
+from test_server_create_api import setup as setup
 
 from minecontrol.db.models import InstalledPlugin, MinigamesUpdate, Server
 from minecontrol.services import file_swap, minigames

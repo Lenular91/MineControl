@@ -11,10 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from rcon_server import FakeRcon
 from test_minigames_create import _minigames
-from test_minigames_create import created as created
 from test_minigames_create import games as games  # fixtures
-from test_minigames_create import modrinth as modrinth
 from test_mod_install import Modrinth
+from test_mod_install import created as created
+from test_mod_install import modrinth as modrinth
 from test_processes import World, until
 from test_processes import world as world
 from test_rcon import _paper

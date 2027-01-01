@@ -6,13 +6,7 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_catalog_api import Sources
-from test_fabric import LOADER
 from test_java_selection import install_fake_runtime
-from test_neoforge_install import INSTALLER, FakeInstaller
-from test_neoforge_install import URL as NEOFORGE_INSTALLER_URL
-from test_neoforge_install import VERSION as NEOFORGE
-from test_paper import _build
 from test_server_files import _jar
 
 from minecontrol.core.system import LOADER_ARGS_FILE
@@ -25,6 +19,13 @@ from minecontrol.services.paper import API_URL
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.servers import ServerService
+from support.catalogs import Sources
+from support.fabric import LOADER
+from support.mojang import SERVER_26_3
+from support.neoforge import INSTALLER, FakeInstaller
+from support.neoforge import URL as NEOFORGE_INSTALLER_URL
+from support.neoforge import VERSION as NEOFORGE
+from support.paper import _build
 
 FORGE_INSTALLER_URL = forge_installer_url("26.3", "66.1.9")  # the Sources fake's
 VANILLA_JAR = _jar(b"vanilla")
@@ -61,12 +62,12 @@ class Setup:
     def __init__(self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         # Mojang's 26.3 server and Paper's stable build 271 point to real bytes.
         monkeypatch.setitem(
-            __import__("test_catalog").SERVER_26_3,
+            SERVER_26_3,
             "sha1",
             hashlib.sha1(VANILLA_JAR, usedforsecurity=False).hexdigest(),
         )
-        monkeypatch.setitem(__import__("test_catalog").SERVER_26_3, "size", len(VANILLA_JAR))
-        monkeypatch.setitem(__import__("test_catalog").SERVER_26_3, "url", VANILLA_URL)
+        monkeypatch.setitem(SERVER_26_3, "size", len(VANILLA_JAR))
+        monkeypatch.setitem(SERVER_26_3, "url", VANILLA_URL)
         self.sources = Sources()
         build = _build(271, "STABLE")
         build["downloads"]["server:default"].update(
