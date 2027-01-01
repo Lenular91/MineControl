@@ -257,9 +257,9 @@ class Lab:
         found = re.search(r"(\d+) (?:item|matching)|Found (\d+)", self(f"clear {robot.name} {item} 0"))
         return int(found[1] or found[2]) if found else 0
 
-    def entity(self, robot: Robot, selector: str) -> int | None:
-        """The number under which a robot sees something of the arenas."""
-        found = re.search(r"\[I; ([-\d, ]+)\]", self(f"{IN}data get entity {selector} UUID"))
+    def entity(self, robot: Robot, selector: str, where: str = "") -> int | None:
+        """The number under which a robot sees something, of the arenas if nothing else is said."""
+        found = re.search(r"\[I; ([-\d, ]+)\]", self(f"{where or IN}data get entity {selector} UUID"))
         if found is None:
             return None
         who = struct.pack(">iiii", *map(int, found[1].split(",")))
