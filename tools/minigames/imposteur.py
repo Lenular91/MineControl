@@ -280,6 +280,17 @@ def rules(g, kit):
         mine("item.armor.equip_leather", 1, 1.1),
     )
 
+    # ------------------------------------------------------------------ the lists, at the right of the screen
+    # Everybody in a team of that colour sees one, in any game: only while it is used
+    F(
+        "montre_liste",
+        *[
+            f"execute if score @s mj_im_id matches {k} run scoreboard objectives setdisplay sidebar.team.{col} mj_im_l{k}"
+            for k, col in enumerate(TEAMS, 1)
+        ],
+    )
+    F("cache_listes", *[f"scoreboard objectives setdisplay sidebar.team.{col}" for col in TEAMS])
+
     # ------------------------------------------------------------------ start
     counts = (
         "t", "seul", "e", "c", "gong", "jeu", "total", "faits", "deux", "commune", "ex", *broken, *(f"b{k}" for k in range(5)),
@@ -290,6 +301,7 @@ def rules(g, kit):
         f"schedule clear {NS}:{i}/sortie",
         gone("@e[tag=mj_im_jeu]"),
         *[f"scoreboard players reset * mj_im_l{k}" for k in every],
+        call("cache_listes"),
         f"data modify storage {NS}:hud t.g set from storage {ST} avancees[0]",
     )
     F(
@@ -395,6 +407,7 @@ def rules(g, kit):
         call("habille"),
         call("outils"),
         call("taches"),
+        call("montre_liste"),
         call("figurine"),
         call("a_table"),
     )
@@ -1063,6 +1076,7 @@ def rules(g, kit):
         f"effect clear {playing} invisibility",
         f"scoreboard players set {playing} mj_im_tache 0",
         *[f"scoreboard players reset * mj_im_l{k}" for k in every],
+        call("cache_listes"),
         f"tellraw {here} " + SNBT({"text": "Partie finie, retour au hub dans 8 secondes.", "color": GREY}),
         f"schedule function {NS}:{i}/sortie 160t",
     )
@@ -1075,6 +1089,7 @@ def rules(g, kit):
         "demeuble",  # an empty ship costs nothing
         f"execute if score {n('meuble')} matches 0 run return 0",
         gone("@e[tag=mj_im_ent]"),
+        call("cache_listes"),
         f"scoreboard players set {n('meuble')} 0",
     )
 
@@ -1267,9 +1282,9 @@ def rules(g, kit):
                     f"team modify mj_im_{k} seeFriendlyInvisibles false",  # nobody sees the dead
                     f"scoreboard objectives add mj_im_l{k} dummy",
                     f"scoreboard objectives modify mj_im_l{k} numberformat blank",
-                    f"scoreboard objectives setdisplay sidebar.team.{col} mj_im_l{k}",
                 )
             ),
+            call("cache_listes"),
             *c.load,
         ],
         windows=lambda frame: epreuves.windows(frame, g["hexa"], "masque"),

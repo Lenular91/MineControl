@@ -2,17 +2,23 @@
 
 The bow looks to +x, the moon hangs to the south. Blocks make the ship, its rooms and what is built in; what is
 fine (screens, desks, lanterns, food) is a model of mobilier.py, laid by the rules at the places listed here.
-``check`` stops the build when a room is closed, too dark, or when something to use is out of reach.
+``check`` stops the build when a room is closed, too dark, when something to use is out of reach or when a model
+is in a wall.
 """
 
+import itertools
+import json
 import math
+from pathlib import Path
 
 from arenas import hsh, noise
 from decor import GARDEN, haze, hipped, isle, on, petals, pine, scatter, tree
+from mobilier import MODELS
 from mobilier import ROOMS as BOARDS
 from pagoda import RED, Draw
 from village import OPEN, brighten, cells, holds, light
 
+FULL = set(json.loads(Path(__file__).with_name("solid.json").read_text()))  # what one cannot see through
 Y = 100  # every floor
 BEAM, PLANK, TILE = "stripped_dark_oak_wood", "dark_oak_planks", "deepslate_tiles"
 THROUGH = (*OPEN, "white_carpet", "red_carpet", "pink_carpet", "cyan_carpet", "yellow_carpet")
@@ -89,7 +95,7 @@ SCREENS = {
     "source": (-34, -31, 1, 0),
     "miroirs": (-37, 6, 0, -1),
     "lanternes": (-34, 17, 1, 0),
-    "banquet": (14, -18, -1, 0),
+    "banquet": (14, -19, -1, 0),
     "plan": (19, 8, 0, -1),
     "voliere": (22, 28, -1, 0),
     "poudre": (38, -20, -1, 0),
@@ -117,12 +123,12 @@ USE = {
     "talismans": (41, 30, 0, -1),
     "message": (16, 34, 0, -1),
     "recette": (7, -35, 0, 1),
-    "reglage_vent": (-42, -29, -1, 0),
-    "reglage_tonnerre": (-42, 29, -1, 0),
-    "ordures": (-10, -31, 1, 1),
+    "reglage_vent": (-42, -28, -1, 0),
+    "reglage_tonnerre": (-42, 28, -1, 0),
+    "ordures": (-12, -30, 1, 0),
     "ordures_2": (6, 32, -1, 0),
-    "code_1": (45, -6, -1, 0),
-    "code_2": (10, 6, 1, 0),
+    "code_1": (45, -5, -1, 0),
+    "code_2": (10, 5, 1, 0),
     "lumieres": (-22, 22, -1, 0),
     "main_1": (-60, -9, 0, 1),
     "main_2": (-52, 4, -1, 0),
@@ -890,12 +896,12 @@ def layout():
         wall({-3: "masque_oni", 1: "masque_renard", 5: "masque_rire"}[x], x, -36, side, 3.2, 1.3)
     for x, m in ((-4, "repas_2"), (-2, "repas_1"), (0, "repas_3"), (2, "repas_0"), (4, "repas_1")):
         prop(m, x, -36, 0, 2, 0.8)
-    for x, z in ((-12, -28), (14, -27)):
+    for x, z in ((-11.6, -27), (13.6, -27)):
         prop("taiko", x, z, FACE[e if x < 0 else w], 1, 1.35, (), 2)
     for x, z in ((-12, -20), (14, -22), (-5, -12), (7, -12)):
         prop("andon", x, z, 0, 1, 1, (), 2)
-    prop("maneki", 11, -14, 160, 1, 1.4, (), 2)
-    prop("daruma", -9, -14, 200, 1, 1.4, (), 2)
+    prop("maneki", 9, -15, 160, 1, 1.4, (), 2)
+    prop("daruma", -7, -15, 200, 1, 1.4, (), 2)
     for x, z in ((-3, -24), (5, -24), (1, -20), (1, -28)):
         prop("chochin", x, z, 45, 6.2, 1.4)
     for x in (-8, 10):
@@ -933,18 +939,18 @@ def layout():
         prop("andon", x, z, 0, 1, 1, (), 2)
     prop("vase", -32, -34, 0, 1, 1.1, (), 2)
     prop("portant", -34, -29.6, -90, 1, 0.8)
-    prop("taiko", -20, -22, 90, 1, 1, (), 2)
+    prop("taiko", -20.2, -22, 90, 1, 1, (), 2)
     prop("daruma", -22, -18, 160, 1, 0.8, (), 1)
     prop("ombrelle_bleue", -30.5, -22.2, 0, 1.6, 1.3, (), 0, (12, 0, 8))
     prop("anneau", MAT[0], MAT[1], 0, 1.05, 1.0, ("mj_im_tapis",))
     # -------- the fireworks
     for x, z, m in (
-        (26, -31, "pile"),
+        (27, -31, "pile"),
         (36, -31, "caisse"),
         (37, -30, "tonneau"),
         (24, -20, "caisse"),
         (24, -19, "tonneau"),
-        (24, -18, "caisse"),
+        (25, -19, "caisse"),
     ):
         prop(m, x, z, 0, 1, 1, (), 2 if m == "pile" else 1)
     prop("daruma", 24, -20, -90, 2, 0.8)
@@ -974,14 +980,14 @@ def layout():
     for k, (x, z) in enumerate(((-12, -3), (-16, 4), (-5, 6), (-19, -3))):
         prop(("chochin", "chochin_blanc")[k % 2], x, z, 0, 5.2, 1.0)
     # -------- the map room
-    prop("rouleaux", 12, -4, 0, 1, 1, (), 3)
-    prop("rouleaux", 14, -4, 0, 1, 1, (), 3)
+    prop("rouleaux", 13, -4, 0, 1, 1, (), 3)
+    prop("rouleaux", 15, -4, 0, 1, 1, (), 3)
     wall("kakemono_mont", 17, -4, s, 1.8, 1.2)
     prop("globe", 20, -3, 0, 1, 1.1, (), 2)
     prop("vase", 12, 8, 180, 1, 1, (), 2)
     prop("andon", 22, 5, 0, 1, 1, (), 2)
     # -------- the greenhouse
-    for x, z in ((34, -5), (44, -4), (34, 3), (43, 4)):
+    for x, z in ((34, -5), (44, -2), (35, 3), (41, 4)):
         prop("bonsai", x, z, 0, 1, 1, (), 2)
     prop("ombrelle_rose", 41, -7, 0, 1.4, 1.2, (), 0, (10, 0, -8))
     prop("maneki", 37, 4, 180, 1, 1, (), 2)
@@ -1013,7 +1019,7 @@ def layout():
     prop("chochin_vert", -22, 18, 60, 2.2, 0.8)
     # -------- the store
     for x, z, m, yaw in (
-        (-14, 21, "tonneau", -90), (-14, 28, "pile", -90), (-14, 35, "pile", -45), (4, 17, "caisse", 90), (6, 22, "pile", 90), (6, 26, "sacs", 90),
+        (-14, 21, "tonneau", -90), (-14, 28, "pile", -90), (-13.6, 34.6, "pile", -45), (4, 17, "caisse", 90), (6, 22, "pile", 90), (6, 26, "sacs", 90),
         (6, 28, "sacs", 90), (0, 17, "sacs", 0), (-12, 36, "caisse", 180), (-9, 36, "sacs", 180), (3, 36, "tonneau", 180), (4, 36, "tonneau", 170), (-3, 24, "caisse", 20), (-2, 24, "caisse", 0),
         (-3, 25, "tonneau", 30),
     ):  # fmt: skip
@@ -1034,18 +1040,18 @@ def layout():
         )
     ):
         prop(f"grue_{k % 4 + 1}", x, z, k * 47, up, 0.75, ("mj_im_grue",))
-    prop("vase", 21, 33, 200, 1, 1, (), 0)
+    prop("vase", 20, 32, 200, 1, 1, (), 0)
     prop("andon", 12, 23, 0, 1, 1, (), 2)
     prop("rouleaux", 10, 30, -90, 1, 1, (), 3)
     # -------- the talismans
     for x, z in ((36, 30), (46, 30)):
         prop("andon", x, z - 1, 0, 1, 1, (), 2)
-    prop("taiko", 48, 18, 90, 1, 1.2, (), 2)
+    prop("taiko", 47.8, 18, 90, 1, 1.2, (), 2)
     for x, m in ((37, "masque_oni"), (39, "masque_renard")):
         wall(m, x, 14, s, 3.2, 1.2)
     wall("eventail", 34, 24, e, 3, 2.6)
     wall("masque_rire", 34, 27 - 1, e, 3.2, 1.2)
-    prop("bonsai", 36, 15, 0, 1, 0.9, (), 2)
+    prop("bonsai", 36, 16, 0, 1, 0.9, (), 2)
     # -------- in the middle of the rooms
     prop("bonsai", -37, -2, 0, 2, 0.9)
     for x, z in ((-39, -2), (-35, -2), (-37, 0)):
@@ -1111,6 +1117,41 @@ def solids(d):
     for x, z, *_ in SCREENS.values():
         for k in range(1, 4):
             d.p(x, Y + k, z, None)
+
+
+def _dots(box, many=4):
+    """Points spread in a box of a model."""
+    low = [min(p, q) for p, q in zip(box.a, box.b)]
+    high = [max(p, q) for p, q in zip(box.a, box.b)]
+    for at in itertools.product(range(many), repeat=3):
+        p = [a + (b - a) * (k + 0.5) / many for a, b, k in zip(low, high, at)]
+        if box.turn:
+            axis, angle, pivot = box.turn
+            c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+            x, y, z = (a - b for a, b in zip(p, pivot))
+            p = {
+                "x": (x, y * c - z * s, y * s + z * c),
+                "y": (x * c + z * s, y, z * c - x * s),
+                "z": (x * c - y * s, x * s + y * c, z),
+            }[axis]
+            p = [a + b for a, b in zip(p, pivot)]
+        yield p
+
+
+def buried(B):
+    """The share of each model that is inside a block: nobody sees it, and the rest is black."""
+    full = {c for c, b in B.items() if b.split("[")[0] in FULL}
+    for name, x, z, up, yaw, size, _, _, _ in layout():
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        inside_, all_ = 0, 0
+        for box in MODELS[name]():
+            volume = math.prod(max(abs(a - b), 0.3) for a, b in zip(box.a, box.b))
+            for px, py, pz in _dots(box):
+                px, py, pz = (v * size / 16 for v in (px, py, pz))
+                at = (x + 0.5 + px * c - pz * s, Y + up + py, z + 0.5 + px * s + pz * c)
+                inside_ += volume * (tuple(math.floor(v) for v in at) in full)
+                all_ += volume
+        yield name, x, z, inside_ / all_
 
 
 def sky(B):
@@ -1249,6 +1290,9 @@ def check(B, seen, under, start):
         assert (x, Y + 1, z) in seen, ("no place to sit", x, z)
     for x, z in STANDS:
         assert (x, Y, z) in B and (x, Y + 1, z) not in B, ("no place to watch", x, z)
+    for name, x, z, share in buried(B):  # the boards over the doors lean on the lintel
+        limit = 0.14 if name.startswith("panneau_") else 0.08
+        assert share < limit, ("in a wall", name, x, z, round(share, 2))
     assert len(set(SEATS)) == len(SEATS) == len(COLOURS) == len(STANDS)
 
 

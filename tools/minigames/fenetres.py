@@ -6,6 +6,7 @@ plugin. A drawn button is a few squares holding an item nobody sees: it still ha
 """
 
 import math
+import re
 import textwrap
 from random import Random
 
@@ -617,7 +618,19 @@ def dress(window):
     """The look of what shows the texts of a window: every item gets it."""
     for button in window["items"].values():
         button["item"].setdefault("components", {})["tooltip-style"] = TOOLTIP
+        alive(button["item"])
     return window
+
+
+def alive(item):
+    """zMenu makes an item once, for nobody, when only its picture changes: the picture is then lost.
+
+    The value it looks for goes in the name, where nobody sees it: what a click with shift would write.
+    """
+    values = re.findall(r"%[^%]+%", item.get("item-model", ""))
+    told = [item.get(key, "") for key in ("name", "lore", "material", "amount")]
+    if values and "%" not in str(told):
+        item["name"] += f"<insert:{values[0]}></insert>"
 
 
 def unseen(name, lines, **more):

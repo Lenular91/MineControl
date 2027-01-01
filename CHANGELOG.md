@@ -452,6 +452,12 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: the impostor, after the first real games
+  ([ADR 0098](docs/adr/0098-l-imposteur-sur-un-navire.md)):
+  - Furniture no longer stands inside the walls of the ship, and the map is no longer built if a piece of it goes back there.
+  - The pictures of the small windows are back: lanterns, threads, vials, seals and others showed plain sheets of paper.
+  - Each small window now says what to do, in its title and when the mouse is over a picture.
+  - The task list of a colour was on the screen of players who were not in the game. It now only shows while a game runs.
 - Minigames: a series of rare endings, found by robots that now play all 25 games on a test server
   ([ADR 0105](docs/adr/0105-des-robots-pour-les-mini-jeux.md)):
   - Hanako and Kamikakushi: once everybody had given up, the next players were sent back to the hub a few seconds after they

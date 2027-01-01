@@ -33,3 +33,14 @@
 - Le pack de textures dépasse 2,5 Mo : la limite annoncée passe à 3,5 Mo.
 - Le palais n'existe plus. Un serveur existant reçoit le navire à la mise à jour, à la même place.
 - La visite libre reste ouverte à moins de quatre joueurs, avec toutes les tâches et tous les passages.
+
+## Retours des premières parties (révision 53)
+
+- **Aucun meuble dans un mur.** `navire.check()` mesure la part de chaque modèle 3D cachée dans un bloc plein, et arrête la construction au-delà de 8 %
+  (14 % pour les panneaux accrochés au mur).
+- **Des images propres à chaque joueur.** zMenu garde en mémoire un objet dont ni le nom, ni la matière, ni la description ne change, même si son
+  `item-model` contient une variable : l'image était perdue. `fenetres.alive()` glisse la variable dans le nom, dans une balise invisible.
+- **Une consigne en clair** dans le titre de chaque fenêtre et au survol de ses images.
+- **La liste à droite seulement pendant la partie.** Minecraft montre la liste d'une couleur à tous ceux dont l'équipe porte cette couleur, dans tout le serveur :
+  le titre du fondateur et les équipes de BedWars compris. Les listes sont donc affichées à l'arrivée dans la partie et retirées à la fin. Il reste une limite :
+  pendant une partie, un joueur d'un autre jeu dont l'équipe a la couleur d'un kimono porté voit encore cette liste.

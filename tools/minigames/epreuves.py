@@ -755,8 +755,9 @@ def windows(frame, hexa, picture):
     }
     leave = [{"type": "close"}]
 
-    def window(name, rows, draw, title, items, sheet=None, overlay=True, tone=hexa):
-        head = frame(sheet or f"im_{name}", draw, title, tone)
+    def window(name, rows, draw, title, items, sheet=None, overlay=True, tone=hexa, drawn=None):
+        """title: what to do. drawn: another text, as long, for which the picture was drawn: it stays as it is."""
+        head = frame(sheet or f"im_{name}", lambda text: draw(drawn or text), title, tone)
         back, words = head.split("</font></white>", 1)
         moving = f"<font:{FONT}>{word('o')}</font>" if overlay else ""
         out[f"mj_im_{name}"] = {
@@ -781,16 +782,16 @@ def windows(frame, hexa, picture):
     items = squares(
         [(r, 1) for r in range(4)],
         lambda k: model(
-            f"fil_{names[k]}_{word(f'l{k}')}", f"Cordon {names[k]}", ["Clique, puis clique sur son crochet"]
+            f"fil_{names[k]}_{word(f'l{k}')}", f"Cordon {names[k]}", ["Clique ce cordon, puis le crochet", "de la même couleur, à droite"]
         ),
     )
     for k in range(4):
         items[f"droite_{k}"] = {
             "slot": 9 * k + 7,
-            "item": model(f"prise_{word(f'p{k}')}", "Crochet", ["De la même couleur que son cordon"]),
+            "item": model(f"prise_{word(f'p{k}')}", "Crochet", ["Clique d'abord le cordon", "de la même couleur, à gauche"]),
             "actions": send(CLICK + 10 + k),
         }
-    window("fils", 4, cords, "branche les cordons", items)
+    window("fils", 4, cords, "relie les couleurs", items, drawn="branche les cordons")
     window(
         "sceaux",
         4,
@@ -798,7 +799,7 @@ def windows(frame, hexa, picture):
         "presse de 1 à 10",
         squares(
             STAMPS,
-            lambda k: model(f"sceau_{word(f's{k}')}", "Sceau", ["Dans l'ordre, du plus petit au plus grand"]),
+            lambda k: model(f"sceau_{word(f's{k}')}", "Sceau", ["Clique du plus petit au plus grand", "Une erreur : on recommence"]),
         ),
     )
     items = squares(
@@ -806,7 +807,7 @@ def windows(frame, hexa, picture):
         lambda k: {
             "material": FOOD[k][0].upper(),
             "name": f"<white><b>{FOOD[k][1]}</b>",
-            "lore": ["<gray>Clique pour l'ajouter"],
+            "lore": ["<gray>Clique les quatre ingrédients", "<gray>dans l'ordre écrit en haut"],
         },
     )
     for k in range(4):
@@ -823,14 +824,18 @@ def windows(frame, hexa, picture):
         "message",
         5,
         writing,
-        "trace le signe",
-        squares(BRUSH, lambda k: model(word(f"t{k}"), "Un trait", ["Suis l'ordre du modèle, à gauche"])),
+        "copie le modèle",
+        squares(
+            BRUSH,
+            lambda k: model(word(f"t{k}"), "Un trait", ["Clique les traits dans l'ordre", "des numéros du modèle, à gauche"]),
+        ),
+        drawn="trace le signe",
     )
     window("code", 5, keypad, "tape le code", squares(KEYS, lambda k: model(f"touche_{k}", str(k))))
     for v, (name, places) in enumerate(STARS.items()):
         window(
             f"etoiles_{v}", 5, lambda t, v=v: sky(t, v), "relie les étoiles",
-            squares(places, lambda k, name=name: model(f"etoile_{word(f'e{k}')}", "Étoile", [f"Dessine {name}"])),
+            squares(places, lambda k, name=name: model(f"etoile_{word(f'e{k}')}", "Étoile", ["Clique celle qui brille", f"pour dessiner {name}"])),
         )  # fmt: skip
     window(
         "feuilles",
@@ -850,19 +855,26 @@ def windows(frame, hexa, picture):
         "talismans",
         5,
         shrine,
-        "ravive les talismans",
+        "allume les talismans",
         squares(
-            SEALS, lambda k: model(f"ofuda_{word(f'b{k}')}", "Talisman", ["Les gris n'ont plus de force"])
+            SEALS,
+            lambda k: model(
+                f"ofuda_{word(f'b{k}')}",
+                "Talisman",
+                ["Gris, il est éteint : clique-le", "Les sept doivent être allumés"],
+            ),
         ),
         overlay=False,
+        drawn="ravive les talismans",
     )
     window(
         "lumieres",
         3,
         switches,
-        "rallume les lanternes",
+        "lève tous les leviers",
         squares(SWITCHES, lambda k: model(f"inter_{word(f'b{k}')}", "Levier", ["Tous doivent être en haut"])),
         overlay=False,
+        drawn="rallume les lanternes",
     )
     items = squares(
         VIALS, lambda k: model(f"fiole_{word(f'f{k}')}", "Fiole", ["Celle qui devient rouge est la bonne"])
