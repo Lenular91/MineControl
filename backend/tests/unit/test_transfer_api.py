@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World
 
 from minecontrol.services.server_package import read_package
+from support.processes import World
 from support.servers import Setup
 
 

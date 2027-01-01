@@ -11,7 +11,6 @@ from test_backups import world as world
 from test_fallen_kingdom import TEAMS, Game
 from test_fallen_kingdom import game as game
 from test_fk_hanami import CAMPS, drawing
-from test_processes import World
 from test_worlds import LEVEL, TERRAIN, Site, _zip
 from test_worlds import setup as setup
 
@@ -21,6 +20,7 @@ from minecontrol.services import fk_catalog, fk_hanami
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.fallen_kingdom import FkTeam
 from minecontrol.services.server_properties import read_properties
+from support.processes import World
 from support.servers import Setup
 
 

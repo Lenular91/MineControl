@@ -4,8 +4,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_mod_install import created as created  # fixtures
-from test_mod_install import modrinth as modrinth
 from test_pregen_api import chunky as chunky
 from test_pregen_controller import World
 
@@ -14,6 +12,8 @@ from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.server_installs import ServerInstaller
 from support.java import install_fake_runtime
+from support.mods import created as created  # fixtures
+from support.mods import modrinth as modrinth
 from support.servers import Setup, _create, _events, _wait
 from support.servers import setup as setup
 

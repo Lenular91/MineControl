@@ -10,8 +10,6 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_modpack_servers import PACK_FORGE, PACK_LOADER, _modpack, _publish
-from test_modpack_servers import pack_setup as pack_setup
 
 from minecontrol.db.models import ModpackOrigin, ServerModpack
 from minecontrol.services import forge_install
@@ -20,6 +18,8 @@ from minecontrol.services.modpack_installs import UploadSource
 from minecontrol.services.modpack_updates import check_same_pack
 from support.fabric import LOADER
 from support.java import install_fake_runtime
+from support.modpacks import PACK_FORGE, PACK_LOADER, _modpack, _publish
+from support.modpacks import pack_setup as pack_setup
 from support.neoforge import VERSION as NEOFORGE
 from support.neoforge import FakeInstaller
 from support.servers import FABRIC_LOADER_JAR, Setup, _jar, _wait

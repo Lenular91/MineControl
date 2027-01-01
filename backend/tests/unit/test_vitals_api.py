@@ -12,11 +12,6 @@ from fastapi.testclient import TestClient
 from rcon_server import FakeRcon
 from test_minigames_create import _minigames
 from test_minigames_create import games as games  # fixtures
-from test_mod_install import Modrinth
-from test_mod_install import created as created
-from test_mod_install import modrinth as modrinth
-from test_processes import World, until
-from test_processes import world as world
 from test_rcon import _paper
 from test_vitals_answers import CHUNKS, HEAP, MSPT, TICK_QUERY
 
@@ -37,6 +32,11 @@ from minecontrol.services.minigames import DATAPACK
 from minecontrol.services.server_properties import read_properties, update_properties
 from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
+from support.mods import Modrinth
+from support.mods import created as created
+from support.mods import modrinth as modrinth
+from support.processes import World, until
+from support.processes import world as world
 from support.servers import Setup, _wait
 from support.servers import setup as setup
 

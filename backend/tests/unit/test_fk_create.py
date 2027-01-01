@@ -9,12 +9,7 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_mod_install import Modrinth
-from test_mod_install import created as created  # fixtures
-from test_mod_install import modrinth as modrinth
-from test_performance_mods import _published
 from test_plugin_install import _plugin_bytes
-from test_processes import World
 from test_server_export import _backup
 from test_server_import import _backups, _import, _package
 
@@ -24,6 +19,11 @@ from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.remote import RemoteJson, build_http_client
 from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_properties import read_properties
+from support.mods import Modrinth
+from support.mods import created as created  # fixtures
+from support.mods import modrinth as modrinth
+from support.performance_mods import _published
+from support.processes import World
 from support.servers import Setup, _create, _wait
 from support.servers import setup as setup
 

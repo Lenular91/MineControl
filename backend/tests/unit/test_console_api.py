@@ -5,12 +5,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from test_orphans import Orphans
-from test_processes import World, until
 
 from minecontrol.db.models import ConsoleCommand, StopReason
 from minecontrol.services.console_commands import HISTORY_LIMIT, is_stop, normalize
 from minecontrol.services.errors import RuleViolationError
+from support.orphans import Orphans
+from support.processes import World, until
 from support.servers import Setup
 
 MISSING = "0" * 32

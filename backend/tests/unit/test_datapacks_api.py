@@ -12,12 +12,13 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from test_processes import World, until, world  # noqa: F401 - fixture
 
 from minecontrol.db.models import InstalledDatapack
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.processes import World, until
+from support.processes import world as world  # fixture
 from support.servers import _events
 
 PROJECT = "Terralth"
@@ -112,12 +113,12 @@ class Modrinth:
 
 
 @pytest.fixture
-def server_id(world: World) -> str:  # noqa: F811
+def server_id(world: World) -> str:
     return world.server()
 
 
 @pytest.fixture
-def modrinth(world: World, server_id: str, tmp_path: Path) -> Modrinth:  # noqa: F811
+def modrinth(world: World, server_id: str, tmp_path: Path) -> Modrinth:
     app: Any = world.client.app
     fake = Modrinth(app.state.remote.client)
     http = build_http_client(transport=httpx2.MockTransport(fake))
@@ -140,11 +141,11 @@ def _install(client: TestClient, server_id: str, project: str, version_id: str) 
     return client.post(_url(server_id, "/install"), json=body)
 
 
-def _datapacks(world: World, server_id: str) -> Path:  # noqa: F811
+def _datapacks(world: World, server_id: str) -> Path:
     return world.folder(server_id) / "world" / "datapacks"
 
 
-def _running(world: World, server_id: str) -> None:  # noqa: F811
+def _running(world: World, server_id: str) -> None:
     world.manager.start(server_id)
     until(
         lambda: (
@@ -154,13 +155,13 @@ def _running(world: World, server_id: str) -> None:  # noqa: F811
     )
 
 
-def _rows(world: World) -> list[InstalledDatapack]:  # noqa: F811
+def _rows(world: World) -> list[InstalledDatapack]:
     app: Any = world.client.app
     with app.state.database.session() as session:
         return list(session.scalars(select(InstalledDatapack)))
 
 
-def test_install_before_the_world_exists(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_install_before_the_world_exists(world: World, modrinth: Modrinth, server_id: str) -> None:
     listing = world.client.get(_url(server_id)).json()
     assert (listing["supported"], listing["world_exists"], listing["items"]) == (True, False, [])
 
@@ -183,7 +184,7 @@ def test_install_before_the_world_exists(world: World, modrinth: Modrinth, serve
     assert "datapacks.installed" in _events(world.client)
 
 
-def test_only_datapack_versions_are_asked(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_only_datapack_versions_are_asked(world: World, modrinth: Modrinth, server_id: str) -> None:
 
     world.client.get(_url(server_id, f"/catalog/{RULES}/versions"))
 
@@ -191,7 +192,7 @@ def test_only_datapack_versions_are_asked(world: World, modrinth: Modrinth, serv
     assert json.loads(asked.params["loaders"]) == ["datapack"]
 
 
-def test_search_marks_worldgen(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_search_marks_worldgen(world: World, modrinth: Modrinth, server_id: str) -> None:
 
     body = world.client.get(_url(server_id, "/catalog")).json()
 
@@ -201,7 +202,7 @@ def test_search_marks_worldgen(world: World, modrinth: Modrinth, server_id: str)
     }
 
 
-def test_wrong_digest_refused(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_wrong_digest_refused(world: World, modrinth: Modrinth, server_id: str) -> None:
     modrinth.publish(RULES, "r2", "tweaks-2.zip", RULES_ZIP, digest="0" * 128)
 
     response = _install(world.client, server_id, RULES, "r2")
@@ -211,7 +212,7 @@ def test_wrong_digest_refused(world: World, modrinth: Modrinth, server_id: str) 
     assert _rows(world) == []
 
 
-def test_zip_without_root_mcmeta_refused(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_zip_without_root_mcmeta_refused(world: World, modrinth: Modrinth, server_id: str) -> None:
     nested = _archive({"Pack/pack.mcmeta": MCMETA})
     modrinth.publish(RULES, "r2", "tweaks-2.zip", nested)
 
@@ -221,13 +222,13 @@ def test_zip_without_root_mcmeta_refused(world: World, modrinth: Modrinth, serve
     assert not _datapacks(world, server_id).exists()
 
 
-def test_installed_once(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_installed_once(world: World, modrinth: Modrinth, server_id: str) -> None:
     _install(world.client, server_id, RULES, "r1")
 
     assert _code(_install(world.client, server_id, RULES, "r1")) == "datapack_already_installed"
 
 
-def test_disable_enable_and_delete(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_disable_enable_and_delete(world: World, modrinth: Modrinth, server_id: str) -> None:
     _install(world.client, server_id, RULES, "r1")
     folder = _datapacks(world, server_id) / "hand"
     folder.mkdir()
@@ -258,7 +259,7 @@ def test_disable_enable_and_delete(world: World, modrinth: Modrinth, server_id: 
     assert world.client.get(_url(server_id)).json()["items"] == []
 
 
-def test_update_replaces_zip(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_update_replaces_zip(world: World, modrinth: Modrinth, server_id: str) -> None:
     _install(world.client, server_id, RULES, "r1")
     newer = _archive({"pack.mcmeta": MCMETA, "data/t/recipe/b.json": "{}"})
     modrinth.publish(RULES, "r2", "tweaks-2.zip", newer, published="2026-12-01T10:00:00Z")
@@ -277,7 +278,7 @@ def test_update_replaces_zip(world: World, modrinth: Modrinth, server_id: str) -
 
 
 def test_change_while_running_waits_for_reload(
-    world: World,  # noqa: F811
+    world: World,
     modrinth: Modrinth,
     server_id: str,
 ) -> None:
@@ -292,7 +293,7 @@ def test_change_while_running_waits_for_reload(
     until(lambda: any("Received: reload" in line for line in world.manager.output(server_id)))
 
 
-def test_worldgen_change_needs_restart(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_worldgen_change_needs_restart(world: World, modrinth: Modrinth, server_id: str) -> None:
     _running(world, server_id)
 
     body = _install(world.client, server_id, PROJECT, "t1").json()
@@ -301,7 +302,7 @@ def test_worldgen_change_needs_restart(world: World, modrinth: Modrinth, server_
     assert _code(world.client.post(_url(server_id, "/reload"))) == "datapacks_need_restart"
 
 
-def test_start_clears_pending(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_start_clears_pending(world: World, modrinth: Modrinth, server_id: str) -> None:
     _running(world, server_id)
     _install(world.client, server_id, RULES, "r1")
     world.manager.stop(server_id)
@@ -312,7 +313,7 @@ def test_start_clears_pending(world: World, modrinth: Modrinth, server_id: str) 
     assert world.client.get(_url(server_id)).json()["pending"] is None
 
 
-def test_reload_needs_running_server(world: World, modrinth: Modrinth, server_id: str) -> None:  # noqa: F811
+def test_reload_needs_running_server(world: World, modrinth: Modrinth, server_id: str) -> None:
 
     assert _code(world.client.post(_url(server_id, "/reload"))) == "server_not_running"
 
@@ -324,7 +325,7 @@ class _Dated:
 
 
 def test_old_server_not_supported(
-    world: World,  # noqa: F811
+    world: World,
     modrinth: Modrinth,
     server_id: str,
     monkeypatch: pytest.MonkeyPatch,

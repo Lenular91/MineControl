@@ -2,15 +2,15 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_mod_install import _mod_bytes
-from test_mod_install import created as created  # fixtures
-from test_mod_install import modrinth as modrinth
-from test_performance_mods import _published
 from test_plugins import _code
 
 from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.pregen import estimated_bytes
 from minecontrol.services.servers import ServerService
+from support.mods import _mod_bytes
+from support.mods import created as created  # fixtures
+from support.mods import modrinth as modrinth
+from support.performance_mods import _published
 from support.servers import Setup, _create, _wait
 from support.servers import setup as setup
 

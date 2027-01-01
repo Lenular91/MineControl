@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World, until
 
 from minecontrol.db.models import BackupKind, PlayerStatSnapshot, Server
 from minecontrol.services.backup_live import ConsoleSaver
@@ -20,6 +19,7 @@ from minecontrol.services.processes import ProcessState
 from minecontrol.services.server_export import ExportJob, ExportPhase, ServerExporter
 from minecontrol.services.server_package import read_package
 from minecontrol.services.servers import MAX_MOTD_LENGTH
+from support.processes import World, until
 from support.servers import Setup
 
 

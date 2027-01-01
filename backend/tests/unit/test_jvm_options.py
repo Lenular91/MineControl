@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World, until
 
 from minecontrol.db.models import JvmProfile
 from minecontrol.services.jvm_options import jvm_options
+from support.processes import World, until
 from support.servers import Setup
 
 

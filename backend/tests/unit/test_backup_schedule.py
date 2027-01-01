@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World, until
 
 from minecontrol.db.types import utc_now
 from minecontrol.services.backup_schedule import BackupScheduler
@@ -14,6 +13,7 @@ from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.servers import ServerService
+from support.processes import World, until
 from support.servers import Setup
 
 

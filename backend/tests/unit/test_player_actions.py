@@ -4,11 +4,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_orphans import Orphans
-from test_processes import World, until
 
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.player_actions import PlayerAction, build_command
+from support.orphans import Orphans
+from support.processes import World, until
 from support.servers import Setup
 
 # --------------------------------------------------------------------------- commands

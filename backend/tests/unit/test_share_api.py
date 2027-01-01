@@ -8,10 +8,10 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_mod_share import Modrinth, write_jar
 
 from minecontrol.services import modpacks
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.mod_share import Modrinth, write_jar
 from support.servers import Setup, _create, _wait
 
 

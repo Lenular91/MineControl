@@ -9,9 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_mod_share import Modrinth, _players_pack, write_jar
-from test_mod_share import modrinth as modrinth
-from test_mod_share import remote as remote
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.models import ServerSoftware
@@ -28,6 +25,9 @@ from minecontrol.services.mod_share import (
     share_view,
 )
 from minecontrol.services.remote import RemoteJson
+from support.mod_share import Modrinth, _players_pack, write_jar
+from support.mod_share import modrinth as modrinth
+from support.mod_share import remote as remote
 
 SERVER_ID = "a" * 32
 

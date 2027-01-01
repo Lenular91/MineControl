@@ -9,11 +9,11 @@ from typing import Any
 import psutil
 import pytest
 from fastapi.testclient import TestClient
-from test_processes import World, until
 
 from minecontrol.db.types import utc_now
 from minecontrol.main import running_processes
 from minecontrol.services.metrics import MetricsSampler, Target
+from support.processes import World, until
 from support.servers import Setup
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)

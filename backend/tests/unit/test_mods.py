@@ -1,6 +1,3 @@
-import io
-import json
-import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -10,19 +7,8 @@ from test_plugins import _jar
 
 from minecontrol.services.mods import FABRIC_MODS, MAX_NESTED_BYTES, read_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
+from support.mods import FABRIC_API, _mod
 from support.servers import Setup, _create, _events, _wait
-
-
-def _mod(mod_id: str, **fields: Any) -> str:
-    return json.dumps({"schemaVersion": 1, "id": mod_id, "version": "1.0.0", **fields})
-
-
-def _nested(mod_id: str, **fields: Any) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("fabric.mod.json", _mod(mod_id, **fields))
-    return buffer.getvalue()
-
 
 SODIUM = _mod(
     "lithium",
@@ -35,23 +21,6 @@ SODIUM = _mod(
     depends={"fabricloader": ">=0.16", "minecraft": "1.21.4", "java": ">=21"},
     recommends={"modmenu": "*"},
 )
-
-FABRIC_API: dict[str, str | bytes] = {
-    "fabric.mod.json": _mod(
-        "fabric-api",
-        name="Fabric API",
-        provides=["fabric"],
-        jars=[
-            {"file": "META-INF/jars/fabric-api-base.jar"},
-            {"file": "META-INF/jars/fabric-networking-api-v1.jar"},
-            {"file": "META-INF/jars/missing.jar"},
-        ],
-    ),
-    "META-INF/jars/fabric-api-base.jar": _nested("fabric-api-base"),
-    "META-INF/jars/fabric-networking-api-v1.jar": _nested(
-        "fabric-networking-api-v1", provides=["fabric-networking-v0"]
-    ),
-}
 
 
 # --------------------------------------------------------------------------- fabric.mod.json
