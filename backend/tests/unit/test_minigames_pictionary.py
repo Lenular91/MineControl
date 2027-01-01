@@ -2,11 +2,9 @@
 
 import json
 import re
-import zipfile
 
-from minecontrol.services import minigames
 from minecontrol.services.minigames import minigames_bundle
-from support.minigames_pack import _data_pack, drawing
+from support.minigames_pack import _data_pack, drawing, shipped
 
 I = "#pictionary_"  # noqa: E741
 WIDE, HIGH, STATES = 96, 56, 6
@@ -81,8 +79,8 @@ def test_an_answer_is_the_same_with_or_without_accents_and_capitals() -> None:
 
 def test_what_is_typed_is_never_run() -> None:
     """The words of a player only reach macros letter by letter, through a table of our own."""
-    with zipfile.ZipFile(minigames.BUNDLE) as bundle:
-        text = bundle.read("files/plugins/zMenu/commands/devine.yml").decode()
+    bundle = shipped()
+    text = bundle.read("files/plugins/zMenu/commands/devine.yml").decode()
     lines = [line for line in text.splitlines() if "%mot%" in line]
     assert len(lines) == 1 and "data modify storage minijeux:toile dit set value" in lines[0]
     # it is removed first: an order that fails must not leave the words of somebody else

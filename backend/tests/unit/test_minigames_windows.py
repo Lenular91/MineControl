@@ -1,12 +1,11 @@
 """What zMenu needs to draw the windows of the games."""
 
-import zipfile
 from collections.abc import Iterator
 from typing import Any
 
 import yaml
 
-from minecontrol.services import minigames
+from support.minigames_pack import shipped
 
 
 def _items(node: Any) -> Iterator[dict[str, Any]]:
@@ -27,14 +26,14 @@ def test_a_picture_that_changes_is_drawn_for_each_player() -> None:
     it is, no such picture exists, and everybody sees a sheet of paper.
     """
     changing = 0
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        for name in archive.namelist():
-            if "zMenu/inventories/" not in name:
+    archive = shipped()
+    for name in archive.namelist():
+        if "zMenu/inventories/" not in name:
+            continue
+        for item in _items(yaml.safe_load(archive.read(name))):
+            if "%" not in str(item["item-model"]):
                 continue
-            for item in _items(yaml.safe_load(archive.read(name))):
-                if "%" not in str(item["item-model"]):
-                    continue
-                changing += 1
-                seen = [item.get(key, "") for key in ("name", "lore", "material", "amount")]
-                assert "%" in str(seen), f"{name}: {item['item-model']}"
+            changing += 1
+            seen = [item.get(key, "") for key in ("name", "lore", "material", "amount")]
+            assert "%" in str(seen), f"{name}: {item['item-model']}"
     assert changing > 60

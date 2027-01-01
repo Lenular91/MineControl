@@ -12,13 +12,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
 from minecontrol.db.models import InstalledPlugin, MinigamesUpdate, Server
-from minecontrol.services import file_swap, minigames
+from minecontrol.services import file_swap
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.file_swap import WORK
 from minecontrol.services.minigames import DATAPACK, PREVIOUS, minigames_bundle
 from minecontrol.services.server_properties import read_properties, update_properties
 from support.minigames_server import _minigames, _older, _update
 from support.minigames_server import games as games
+from support.minigames_server import small as small
+from support.minigames_server import small_bundle as small_bundle
 from support.mods import Modrinth
 from support.mods import created as created  # fixtures
 from support.mods import modrinth as modrinth
@@ -29,26 +31,7 @@ REVISION = minigames_bundle().revision
 FUNCTIONS = f"{DATAPACK}/data/minijeux/function/soiree"
 
 
-def _is_kept(name: str) -> bool:
-    if "/datapacks/" in name:
-        ours = name.endswith(("pack.mcmeta", "minecontrol.json"))
-        return ours or "/soiree/fin_" in name or "/titres/" in name
-    return "/zMenu/" not in name or "/inventories/" not in name or "titres" in name
-
-
-@pytest.fixture(scope="module")
-def small_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    bundle = tmp_path_factory.mktemp("bundle") / "small.zip"
-    with zipfile.ZipFile(minigames.BUNDLE) as whole, zipfile.ZipFile(bundle, "w") as part:
-        for name in filter(_is_kept, whole.namelist()):
-            part.writestr(name, whole.read(name))
-    return bundle
-
-
-@pytest.fixture(autouse=True)
-def small(monkeypatch: pytest.MonkeyPatch, small_bundle: Path) -> None:
-    """The bundle without its thousands of files alike: a cut is tried at each step."""
-    monkeypatch.setattr(minigames, "BUNDLE", small_bundle)
+pytestmark = pytest.mark.usefixtures("small")  # a cut is tried at each step
 
 
 def _state(folder: Path) -> dict[str, bytes]:

@@ -29,6 +29,8 @@ from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
 from support.minigames_server import _minigames
 from support.minigames_server import games as games  # fixtures
+from support.minigames_server import small as small
+from support.minigames_server import small_bundle as small_bundle
 from support.mods import Modrinth
 from support.mods import created as created
 from support.mods import modrinth as modrinth
@@ -198,6 +200,7 @@ def _running(client: TestClient, server_id: str) -> None:
         session.commit()
 
 
+@pytest.mark.usefixtures("small")
 def test_a_running_server_of_minigames(
     client: TestClient,
     setup: Setup,
@@ -269,6 +272,7 @@ def test_a_running_server_of_minigames(
     assert _get(client, server_id, "/details")["worlds_missing"] == "off"
 
 
+@pytest.mark.usefixtures("small")
 def test_what_is_wrong(client: TestClient, setup: Setup, games: Modrinth) -> None:
     server_id = _minigames(client).json()["id"]
     assert _wait(client, server_id)["phase"] == "done"

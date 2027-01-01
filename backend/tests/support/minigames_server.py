@@ -1,7 +1,8 @@
 """Minigames servers, made and updated through the API."""
 
+import zipfile
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
@@ -11,10 +12,45 @@ from fastapi.testclient import TestClient
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, MinigamesBundle, minigames_bundle
 from minecontrol.services.server_properties import update_properties
+from support.minigames_pack import shipped
 from support.mods import Modrinth
 from support.performance_mods import _published
 from support.plugins import _plugin_bytes
 from support.servers import Setup, _create, _wait
+
+
+def _small(names: list[str]) -> list[str]:
+    """What the code reads by name, and one file of each kind in the folders of the data pack."""
+    kinds: dict[tuple[str, str], str] = {}
+    kept = []
+    for name in names:
+        if "/datapacks/" in name:
+            path = PurePosixPath(name)
+            kind = ("/".join(path.parts[:7]), path.suffix)
+            ours = name.endswith(("pack.mcmeta", "minecontrol.json"))
+            wanted = ours or "/soiree/fin_" in name or "/titres/" in name
+            if wanted or kinds.setdefault(kind, name) == name:
+                kept.append(name)
+        elif "/zMenu/" not in name or "/inventories/" not in name or "titres" in name:
+            kept.append(name)
+    return kept
+
+
+@pytest.fixture(scope="session")
+def small_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Made once from the shipped archive, then only read."""
+    bundle = tmp_path_factory.mktemp("bundle") / "small.zip"
+    with zipfile.ZipFile(bundle, "w") as part:
+        for name in _small(shipped().namelist()):
+            part.writestr(name, shipped().read(name))
+    return bundle
+
+
+@pytest.fixture
+def small(monkeypatch: pytest.MonkeyPatch, small_bundle: Path) -> None:
+    """The archive without its thousands of files alike. Those of the whole one, which a server
+    really gets, are in test_minigames_create.py: « shipped » in its tests."""
+    monkeypatch.setattr(minigames, "BUNDLE", small_bundle)
 
 
 def _shipped(bundle: MinigamesBundle, project_id: str) -> dict[str, str]:

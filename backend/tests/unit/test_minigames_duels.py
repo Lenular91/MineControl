@@ -16,7 +16,6 @@ from typing import Any
 
 import pytest
 
-from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 from support.minigames_duels import BEDS, DUELS, HALLS, ROOMS, Draw, _constants
 from support.minigames_pack import (
@@ -25,6 +24,7 @@ from support.minigames_pack import (
     _settings,
     balconies,
     drawing,
+    shipped,
     structure,
 )
 
@@ -144,9 +144,9 @@ def test_a_blow_that_nearly_misses_still_counts() -> None:
         found = re.search(r"attack_range=\{max_reach:3f,hitbox_margin:([\d.]+)f\}", weapon)
         assert found and 0.1 <= float(found[1]) <= 0.3, weapon
     for metal in ("iron", "diamond"):  # those one makes
-        with zipfile.ZipFile(minigames.BUNDLE) as archive:
-            [path] = [n for n in archive.namelist() if n.endswith(f"/recipe/{metal}_sword.json")]
-            made = json.loads(archive.read(path))["result"]["components"]
+        archive = shipped()
+        [path] = [n for n in archive.namelist() if n.endswith(f"/recipe/{metal}_sword.json")]
+        made = json.loads(archive.read(path))["result"]["components"]
         assert made["minecraft:attack_range"] == {"max_reach": 3.0, "hitbox_margin": 0.2}
 
 
@@ -260,8 +260,8 @@ def test_blows_sound_as_before() -> None:
 
 def test_a_sword_only_hits_the_one_in_front() -> None:
     """Without a pause, every blow would sweep all the neighbours."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        tag = archive.read(f"files/{DATAPACK}/data/minecraft/tags/item/swords.json")
+    archive = shipped()
+    tag = archive.read(f"files/{DATAPACK}/data/minecraft/tags/item/swords.json")
     assert json.loads(tag) == {"replace": True, "values": []}
 
 
@@ -303,8 +303,8 @@ def test_only_the_towers_teach_a_recipe_and_take_it_back() -> None:
 
 def _vanilla(path: str) -> Any:
     """A file of the data pack over the game's own."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        return json.loads(archive.read(f"files/{DATAPACK}/data/minecraft/{path}.json"))
+    archive = shipped()
+    return json.loads(archive.read(f"files/{DATAPACK}/data/minecraft/{path}.json"))
 
 
 def test_what_is_crafted_in_the_towers_can_be_used() -> None:
@@ -1215,8 +1215,8 @@ def test_the_compass_and_the_command_open_the_same_window() -> None:
 
 
 def _windows() -> dict[str, Any]:
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        names = [name for name in archive.namelist() if "/zMenu/inventories/" in name]
+    archive = shipped()
+    names = [name for name in archive.namelist() if "/zMenu/inventories/" in name]
     return {name.rsplit("/", 1)[1]: _settings(name) for name in names}
 
 

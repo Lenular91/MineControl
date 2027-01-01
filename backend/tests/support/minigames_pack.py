@@ -6,7 +6,7 @@ import json
 import re
 import struct
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -16,13 +16,22 @@ import yaml
 from minecontrol.services import minigames
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 
+WHOLE = minigames.BUNDLE  # as it is now: a test may put a smaller one in its place for a while
+
+
+@cache
+def shipped() -> zipfile.ZipFile:
+    """That archive, opened once and only read: the list of its 10,000 files is long to go through,
+    and its bytes are kept in memory rather than a file left open."""
+    return zipfile.ZipFile(io.BytesIO(WHOLE.read_bytes()))
+
 
 @cache
 def _settings(end: str) -> Any:
     """The settings file of a plugin, as the bundle ships it."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        name = next(name for name in archive.namelist() if name.endswith(end))
-        return yaml.safe_load(archive.read(name))
+    archive = shipped()
+    name = next(name for name in archive.namelist() if name.endswith(end))
+    return yaml.safe_load(archive.read(name))
 
 
 SHARED = re.compile(
@@ -57,19 +66,41 @@ def _data_pack() -> dict[str, str]:
 def _packed() -> dict[str, str]:
     """The text files of the data pack, by their path in our namespace."""
     root = f"files/{DATAPACK}/data/minijeux/"
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        return {
-            name.removeprefix(root): archive.read(name).decode("utf-8")
-            for name in archive.namelist()
-            if name.startswith(root) and name.endswith((".mcfunction", ".json"))
-        }
+    archive = shipped()
+    return {
+        name.removeprefix(root): archive.read(name).decode("utf-8")
+        for name in archive.namelist()
+        if name.startswith(root) and name.endswith((".mcfunction", ".json"))
+    }
+
+
+class Blocks(Sequence[dict[str, Any]]):
+    """{pos: [x, y, z], state: n} for each block of a structure, made when it is read. The 14
+    million blocks of the maps are kept as the file writes them: as dictionaries, they take 4 GB."""
+
+    ONE = struct.Struct(">11s3i8sic")
+    HEADS = (b"\x09\x00\x03pos\x03\x00\x00\x00\x03", b"\x03\x00\x05state", b"\x00")
+
+    def __init__(self, packed: bytes) -> None:
+        self.packed = packed
+        assert {(one[0], one[4], one[6]) for one in self.ONE.iter_unpack(packed)} == {self.HEADS}
+
+    def __len__(self) -> int:
+        return len(self.packed) // self.ONE.size
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        for _, x, y, z, _, state, _ in self.ONE.iter_unpack(self.packed):
+            yield {"pos": [x, y, z], "state": state}
+
+    def __getitem__(self, k: Any) -> Any:
+        return list(self)[k]
 
 
 @cache
 def structure(name: str) -> dict[str, Any]:
     """What a structure of the data pack holds: NBT, compressed as the game writes it."""
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        packed = archive.read(f"files/{DATAPACK}/data/minijeux/structure/{name}.nbt")
+    archive = shipped()
+    packed = archive.read(f"files/{DATAPACK}/data/minijeux/structure/{name}.nbt")
     data = io.BytesIO(gzip.decompress(packed))
 
     def number(form: str) -> int:
@@ -77,14 +108,6 @@ def structure(name: str) -> dict[str, Any]:
 
     def text() -> str:
         return data.read(number("H")).decode("utf-8")
-
-    def records(count: int) -> list[dict[str, Any]]:
-        """{pos: [x, y, z], state: n}, « count » times."""
-        read = struct.Struct(">11s3i8sic")
-        packed = data.read(read.size * count)
-        heads = {(one[0], one[4], one[6]) for one in read.iter_unpack(packed)}
-        assert heads == {(b"\x09\x00\x03pos\x03\x00\x00\x00\x03", b"\x03\x00\x05state", b"\x00")}
-        return [{"pos": [*one[1:4]], "state": one[5]} for one in read.iter_unpack(packed)]
 
     def value(kind: int) -> Any:
         if kind == 3:
@@ -95,7 +118,7 @@ def structure(name: str) -> dict[str, Any]:
             child, count = number("b"), number("i")
             blocks = bytes(data.getbuffer()[data.tell() : data.tell() + 6]) == b"\x09\x00\x03pos"
             if child == 10 and blocks:  # all written alike: read at once, for speed
-                return records(count)
+                return Blocks(data.read(Blocks.ONE.size * count))
             return [value(child) for _ in range(count)]
         assert kind == 10, kind
         fields = {}

@@ -8,9 +8,11 @@ import re
 import shutil
 import zipfile
 from collections import Counter
+from collections.abc import Mapping
+from functools import cache
 from itertools import groupby, product
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -19,7 +21,7 @@ from fastapi.testclient import TestClient
 
 from minecontrol.api.deps import get_lifecycle
 from minecontrol.db.models import InstalledPlugin
-from minecontrol.services import file_swap, minigames, minigames_evening, minigames_update
+from minecontrol.services import file_swap, minigames_evening, minigames_update
 from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
@@ -31,9 +33,11 @@ from minecontrol.services.minigames import (
 from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_package import PackageSettings
 from minecontrol.services.server_properties import read_properties, update_properties
-from support.minigames_pack import _data_pack, _players_pack, _settings, balconies, drawing
+from support.minigames_pack import _data_pack, _players_pack, _settings, balconies, drawing, shipped
 from support.minigames_server import _minigames, _older, _update
 from support.minigames_server import games as games
+from support.minigames_server import small as small
+from support.minigames_server import small_bundle as small_bundle
 from support.mods import Modrinth
 from support.mods import created as created  # fixtures
 from support.mods import modrinth as modrinth
@@ -173,6 +177,7 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
     assert properties["gamemode"] == "2"
 
 
+@pytest.mark.usefixtures("small")
 def test_a_failure_can_be_tried_again(client: TestClient, setup: Setup, games: Modrinth) -> None:
     last = minigames_bundle().plugins[-1]
     path = f"/v2/project/{last.project_id}/version"
@@ -190,6 +195,7 @@ def test_a_failure_can_be_tried_again(client: TestClient, setup: Setup, games: M
     assert job["phase"] == "done", job
 
 
+@pytest.mark.usefixtures("small")
 def test_installing_again_keeps_the_settings(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -229,8 +235,8 @@ def test_patch_sets_and_removes() -> None:
 
 
 def test_the_bundle_holds_no_plugin_and_stays_in_the_server_folder() -> None:
-    with zipfile.ZipFile(minigames.BUNDLE) as archive:
-        names = archive.namelist()
+    archive = shipped()
+    names = archive.namelist()
     assert not [name for name in names if name.endswith((".jar", ".class"))]
     for name in names:
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
@@ -885,8 +891,10 @@ def test_each_builder_goes_to_their_plot_of_the_arenas() -> None:
     assert min(gaps) >= 32  # 23 blocks for a plot, then the paths and the wall
 
 
-def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
-    """The last block drawn at each place around the stands, and where the stands are."""
+@cache
+def _lobby() -> tuple[Mapping[tuple[int, int, int], str], tuple[tuple[int, int], ...]]:
+    """The last block drawn at each place around the stands, and where the stands are. Read once
+    for the tests that look at it: none of them can change it."""
     pack = _data_pack()
     icons = re.findall(
         r"^summon interaction (\S+) \S+ (\S+) \{Tags:\[mj_deco,mj_",
@@ -909,7 +917,7 @@ def _lobby() -> tuple[dict[tuple[int, int, int], str], list[tuple[int, int]]]:
                 continue
             for x, y, z in product(range(x1, x2 + 1), range(y1, y2 + 1), range(z1, z2 + 1)):
                 blocks[x, y, z] = block
-    return blocks, stands
+    return MappingProxyType(blocks), tuple(stands)
 
 
 def test_nothing_of_an_older_lobby_stays() -> None:
@@ -1065,14 +1073,17 @@ def test_nobody_sees_the_others_build() -> None:
     ]
     low, tall = re.findall(r"y=(\d+),.*?dy=(\d+)", _garden("bornes"))[0]
     highest = int(low) + int(tall) + 1  # their feet
+    full = {
+        spot
+        for box in walls
+        for spot in product(*(range(box[k], box[k + 3] + 1) for k in range(3)))
+    }
     for side in (1, -1):
         for depth in range(13, 20):
             for along in range(-12, 13):
                 for y in (floor, floor + 9, highest, highest + 6):
                     spot = (x + side * depth, y, z + along)
-                    assert any(
-                        all(box[k] <= spot[k] <= box[k + 3] for k in range(3)) for box in walls
-                    ), spot
+                    assert spot in full, spot
 
 
 def test_names_do_not_show_through_the_walls() -> None:
@@ -1289,6 +1300,7 @@ def test_a_transferred_server_stays_a_minigames_server(
         world.manager.shutdown(timeout=2)
 
 
+@pytest.mark.usefixtures("small")
 def test_only_a_world_holding_the_games_can_be_chosen(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -1348,6 +1360,7 @@ def _chat_setting(folder: Path) -> Any:
     return settings["scoreboards"]["use-vanilla-world-scoreboard-name-coloring"]
 
 
+@pytest.mark.usefixtures("small")
 def test_the_chat_shows_the_titles(client: TestClient, setup: Setup, games: Modrinth) -> None:
     """Paper leaves the teams, hence the titles, out of the chat unless told."""
     server_id, folder = _older(client, setup)
@@ -1370,6 +1383,7 @@ def test_the_chat_shows_the_titles(client: TestClient, setup: Setup, games: Modr
     assert _chat_setting(folder) is True
 
 
+@pytest.mark.usefixtures("small")
 def test_blocks_placed_very_fast_are_all_accepted(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -1393,6 +1407,7 @@ def test_blocks_placed_very_fast_are_all_accepted(
     )
 
 
+@pytest.mark.usefixtures("small")
 def test_the_update_follows_the_chosen_world(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -1431,6 +1446,7 @@ def test_a_failed_update_changes_nothing(
     assert state() == before
 
 
+@pytest.mark.usefixtures("small")
 def test_the_update_needs_the_plugins(client: TestClient, setup: Setup, games: Modrinth) -> None:
     server_id, folder = _older(client, setup)
     next((folder / "plugins").glob("[Aa]kropolis*.jar")).unlink()
@@ -1457,6 +1473,7 @@ def _before_the_player_list(client: TestClient, setup: Setup) -> tuple[str, Path
     return server_id, folder
 
 
+@pytest.mark.usefixtures("small")
 def test_the_update_adds_a_plugin_the_server_never_had(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -1471,6 +1488,7 @@ def test_the_update_adds_a_plugin_the_server_never_had(
     assert {item["origin"]["version_id"] for item in plugins} == pinned
 
 
+@pytest.mark.usefixtures("small")
 def test_an_update_without_the_new_plugin_changes_nothing(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:
@@ -1488,6 +1506,7 @@ def test_an_update_without_the_new_plugin_changes_nothing(
     assert len(list((folder / "plugins").glob("*.jar"))) == len(minigames_bundle().plugins) - 1
 
 
+@pytest.mark.usefixtures("small")
 def test_a_failed_update_does_not_keep_the_new_plugin(
     client: TestClient, setup: Setup, games: Modrinth, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1503,6 +1522,7 @@ def test_a_failed_update_does_not_keep_the_new_plugin(
     assert len(plugins) == len(minigames_bundle().plugins) - 1
 
 
+@pytest.mark.usefixtures("small")
 def test_the_update_needs_a_stopped_server(
     client: TestClient, setup: Setup, games: Modrinth
 ) -> None:

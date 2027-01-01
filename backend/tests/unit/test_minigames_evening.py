@@ -2,7 +2,6 @@
 orders sent to the game (ADR 0054)."""
 
 import json
-import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,7 +14,7 @@ from minecontrol.db.models import (
     MinigameRound,
 )
 from minecontrol.services.lifecycle import ServerStatus
-from minecontrol.services.minigames import BUNDLE, DATAPACK, installed_arenas, minigames_bundle
+from minecontrol.services.minigames import DATAPACK, installed_arenas, minigames_bundle
 from minecontrol.services.minigames_tracker import (
     Arenas,
     GamePhase,
@@ -25,6 +24,7 @@ from minecontrol.services.minigames_tracker import (
 )
 from support.minigames_evening import GAMES, ROOMS, SID, Console, Evening, _arena, _results, _url
 from support.minigames_evening import evening as evening
+from support.minigames_pack import shipped
 
 # --------------------------------------------------------------------- numbers of the rooms
 
@@ -193,12 +193,12 @@ def test_one_arena_that_cannot_be_opened_is_not_guessed(tmp_path: Path) -> None:
 def test_the_bundle_tells_the_numbers_both_ways(tmp_path: Path) -> None:
     bundle = minigames_bundle()
     expected = (*((game.id, game.id) for game in bundle.games), *bundle.rooms)
-    with zipfile.ZipFile(BUNDLE) as archive:
-        for name in archive.namelist():
-            if "/arenas/" in name or "/soiree/fin_" in name or name.endswith("minecontrol.json"):
-                target = tmp_path / name.removeprefix("files/")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(archive.read(name))
+    archive = shipped()
+    for name in archive.namelist():
+        if "/arenas/" in name or "/soiree/fin_" in name or name.endswith("minecontrol.json"):
+            target = tmp_path / name.removeprefix("files/")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(archive.read(name))
     assert installed_arenas(tmp_path) == Arenas(expected)
     (tmp_path / DATAPACK / "minecontrol.json").write_text('{"revision": 47}')
     assert installed_arenas(tmp_path) == Arenas(expected)
