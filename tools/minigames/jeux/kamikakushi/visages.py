@@ -1,8 +1,8 @@
 """The faces of Kamikakushi that fill the screen: heads in relief, lit from below, drawn point by point.
 
-The build only reads the pictures of the « visages » folder. To make them again, from the root of the project:
+The build only reads the pictures of the « visages » folder. To make them again, from tools/minigames:
 
-    uv run --no-project --with numpy --with scipy --with pillow python tools/minigames/visages.py
+    uv run --no-project --with numpy --with scipy --with pillow python -m jeux.kamikakushi.visages
 """
 
 from pathlib import Path

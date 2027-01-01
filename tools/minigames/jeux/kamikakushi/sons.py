@@ -1,8 +1,8 @@
 """The sounds of Kamikakushi, made from nothing but arithmetic: nobody was recorded, nothing was borrowed.
 
-The build only reads the files of the « sons » folder. To make them again, from the root of the project:
+The build only reads the files of the « sons » folder. To make them again, from tools/minigames:
 
-    uv run --no-project --with numpy --with scipy --with soundfile python tools/minigames/sons.py
+    uv run --no-project --with numpy --with scipy --with soundfile python -m jeux.kamikakushi.sons
 
 In stereo, a sound is heard inside the head, whatever its place: for what only one player hears. In mono, it
 comes from where it is played.

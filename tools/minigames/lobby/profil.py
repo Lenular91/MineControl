@@ -19,6 +19,7 @@ import re
 
 from lobby import parures
 from rendu import fenetres
+from rendu.fenetres import soft
 
 OPEN, SUCCESS, REWARDS = (
     1,
@@ -127,7 +128,6 @@ TRAILS_AT = [(2, c) for c in range(1, 8)]
 EFFECTS_AT = [(4, c) for c in range(1, 7)]
 assert len(ACHIEVEMENTS) == len(SQUARES)
 
-soft = lambda text: text.replace(" ", "\u00a0")  # a plain space would end the argument of a window
 has = lambda NS, name: f"advancements={{{NS}:succes/{name}=true}}"
 
 

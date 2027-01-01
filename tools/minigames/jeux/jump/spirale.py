@@ -525,10 +525,6 @@ def rules(g, way, path, checks):
 
 def jump(g):
     """The blocks; fills ``g`` with what the rules need."""
-    if g.get("level", 1) > 1:
-        from jeux.jump.parcours import parcours  # it is made with what is here
-
-        return parcours(g)
     TREES.clear()
     top = 13
     way = Spiral()

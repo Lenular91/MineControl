@@ -15,6 +15,7 @@ from outils.dessin.maisons import AZAL, BOOK, CUSH, LANT, WOOL, house
 from outils.dessin.maisons import Y as FLOOR
 from outils.dessin.pagoda import pagoda
 from outils.dessin.plane import angle, around, curve, great_gate, hoops, opened, polar, stage, tube
+from outils.dessin.relief import smooth
 from outils.dessin.sculpte import stand
 
 EDGE = 226  # radius of the land
@@ -78,7 +79,6 @@ GROUND = (
     (558, 25, 0),
     (570, 20, 3),
 )
-smooth = lambda t: max(0.0, min(1.0, t)) ** 2 * (3 - 2 * max(0.0, min(1.0, t)))
 
 
 def between(table, a):

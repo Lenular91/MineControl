@@ -3,7 +3,7 @@
 They see about a second and a half ahead, react in 0.15 s and aim almost well. What counts is their share of
 falls that end in the water, on a well they do not know: real players also learn it, fall after fall.
 
-    python tools/minigames/chute.py [level, from 1] [number of drawings to compare for each well]
+From tools/minigames: python -m jeux.dropper.chute [level, from 1] [number of drawings to compare for each well]
 """
 
 import math
@@ -12,6 +12,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 from jeux.dropper import puits as P
+from jeux.dropper.niveaux import LEVELS
 
 LOOK, REACT, EVERY = 30, 3, 3  # ticks
 MISS, AIM = 0.15, 0.12  # blocks, radians
@@ -66,7 +67,7 @@ def lands(shut, seen, water, rnd):
 
 def share(level, k, seed, falls=200):
     """The share of falls that end in the water; None for a drawing the build would refuse."""
-    L = P.levels()[level - 1]
+    L = LEVELS[level - 1]
     B, way = P.well(L, k, seed)
     if B is None or not P.passes(B, L, k, way):
         return k, seed, None
@@ -78,7 +79,7 @@ def share(level, k, seed, falls=200):
 
 if __name__ == "__main__":
     level = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    wells = P.levels()[level - 1].wells
+    wells = LEVELS[level - 1].wells
     tried = [range(int(sys.argv[2])) if len(sys.argv) > 2 else [w.seed] for w in wells]
     jobs = [(level, k, seed) for k, seeds in enumerate(tried) for seed in seeds]
     with ProcessPoolExecutor(8) as pool:

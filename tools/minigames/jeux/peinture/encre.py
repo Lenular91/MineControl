@@ -8,6 +8,7 @@ import math
 
 from outils.dessin.bruit import hsh, noise, pick
 from outils.dessin.decor import lamp, paste, spin, tree, waiting_room
+from outils.dessin.formes import box
 from outils.dessin.pagoda import RED
 
 Y = 100  # the sheet: players stand one block higher
@@ -19,13 +20,6 @@ CORE = "calcite"  # what is inside a block of paper, never painted
 WOOD = (("dark_oak_planks", 0.7), ("stripped_dark_oak_wood", 0.3))
 COVER = ("purple_terracotta", "cyan_terracotta", "brown_terracotta", "green_terracotta")
 LOW = 90
-
-
-def box(B, x1, y1, z1, x2, y2, z2, block):
-    for x in range(min(x1, x2), max(x1, x2) + 1):
-        for y in range(min(y1, y2), max(y1, y2) + 1):
-            for z in range(min(z1, z2), max(z1, z2) + 1):
-                B[x, y, z] = block(x, y, z) if callable(block) else block
 
 
 def desk(B):

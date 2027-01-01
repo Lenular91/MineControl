@@ -18,6 +18,7 @@ from lobby import couronne
 from moteur import numeros
 from outils.regles.duels import GREY, PINK_LINK, ROSE
 from rendu import fenetres
+from rendu.fenetres import soft
 
 SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
 SEND_TO, STOP_AT, GO_TO, KICK = 100, 200, 300, 400
@@ -34,8 +35,6 @@ ITEM = (
 TO_PLAYER, TO_LAUNCH = 1, 2  # the journeys
 SHORT, LONG = 16, 40  # letters of an announcement that fit in a title, then under it
 RIGHT = "battlearena.command.spleef.advance"  # an operator has it for every arena
-
-soft = lambda text: text.replace(" ", "\u00a0")  # a plain space would end the argument of a window
 
 
 def write(kit, arenas):

@@ -7,6 +7,14 @@ def paint(block, *at):
     return block(*at) if callable(block) else block
 
 
+def box(B, x1, y1, z1, x2, y2, z2, block):
+    """block: a name, or a function of the place."""
+    for x in range(min(x1, x2), max(x1, x2) + 1):
+        for y in range(min(y1, y2), max(y1, y2) + 1):
+            for z in range(min(z1, z2), max(z1, z2) + 1):
+                B[x, y, z] = block(x, y, z) if callable(block) else block
+
+
 def ball(D, x, y, z, r, block, flat=1.0):
     """block: a name, or a function of the place from the middle; None leaves a hole."""
     n = math.ceil(r) + 1

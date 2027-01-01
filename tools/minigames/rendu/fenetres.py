@@ -21,6 +21,7 @@ INK, NIGHT, DUSK, PLUM = (10, 6, 18), (24, 16, 44), (34, 23, 60), (58, 36, 84)
 LINE, PINK, PALE, PETAL = (112, 76, 140), (255, 158, 207), (255, 217, 234), (236, 128, 180)
 BARK, BARK2, SNOW = (92, 58, 62), (62, 38, 48), (255, 246, 250)
 WELL, WELL_IN, WELL_UP, WELL_DOWN = (18, 11, 33), (30, 20, 52), (8, 4, 16), (96, 66, 124)
+soft = lambda text: text.replace(" ", "\u00a0")  # a plain space would end the argument of a window
 
 
 def tall(rows):
