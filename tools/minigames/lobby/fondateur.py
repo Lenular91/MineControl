@@ -10,7 +10,7 @@ Two orders belong to plugins or to the console: starting a game early is a comma
 an operator, and throwing a player out is one of the console, behind a second window.
 
 Scores: ``mj_fd_no`` the place of a player in the list; ``mj_fd_t`` ticks before the next step of a journey,
-``mj_fd_pas`` which journey it is, ``mj_fd_but`` the ``mj_id`` of who it leads to, ``mj_fd_essai`` its tries.
+``mj_fd_pas`` which journey it is, ``mj_fd_but`` the ``mj_num`` of who it leads to, ``mj_fd_essai`` its tries.
 There is one founder: names that start with #fd are only used for them.
 """
 
@@ -359,7 +359,7 @@ def write(kit, arenas):
         "va",  # to the player tagged mj_fd_vise
         f"execute if function {NS}:fondateur/joue run return run "
         + say(grey("Tu es en pleine partie : "), white("/hub"), grey(" pour la quitter d'abord.")),
-        f"scoreboard players operation @s mj_fd_but = {target} mj_id",
+        f"scoreboard players operation @s mj_fd_but = {target} mj_num",
         f"scoreboard players set @s mj_fd_pas {TO_PLAYER}",
         "scoreboard players set @s mj_fd_essai 0",
         "scoreboard players set @s mj_fd_t 1",
@@ -383,7 +383,7 @@ def write(kit, arenas):
         "arrive",
         "tag @a remove mj_fd_vise",
         "scoreboard players operation #d mj_n = @s mj_fd_but",
-        "execute as @a if score @s mj_id = #d mj_n run tag @s add mj_fd_vise",
+        "execute as @a if score @s mj_num = #d mj_n run tag @s add mj_fd_vise",
         f"execute unless entity {target} run return run " + say(grey("Ce joueur n'est plus en ligne.")),
         *place("#a", target),
         *place("#b", "@s"),
@@ -420,7 +420,7 @@ def write(kit, arenas):
     # ------------------------------------------------------------------ the item
     F(
         "seconde",
-        f"execute as @a[scores={{mj_titre=1}}] unless score @s mj_id matches 1.. run function {NS}:groupe/numero",
+        f"execute as @a[scores={{mj_titre=1}}] unless score @s mj_num matches 1.. run function {NS}:groupe/numero",
         "scoreboard players enable @a[scores={mj_titre=1}] mj_fond",
         f"execute as @a unless score @s mj_titre matches 1 if items entity @s container.* *[{HELD}] run clear @s *[{HELD}]",
         f"execute as @a[scores={{mj_titre=1}},gamemode=adventure,{kit.nowhere}] unless items entity @s hotbar.6"

@@ -459,6 +459,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: after a game of Hide and Seek or Hanako, two players could carry the same number, and an invitation to a group or the
+  « Joueurs » window of the founder could reach the wrong one. Each player now has a number that no game writes.
 - Minigames: the impostor, after the first real games
   ([ADR 0098](docs/adr/0098-l-imposteur-sur-un-navire.md)):
   - Furniture no longer stands inside the walls of the ship, and the map is no longer built if a piece of it goes back there.

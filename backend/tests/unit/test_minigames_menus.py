@@ -134,6 +134,19 @@ def test_the_arguments_of_the_home_are_always_all_given() -> None:
     assert asked and asked | in_title <= given
 
 
+def test_the_marks_of_a_moment_never_stay_on_the_players() -> None:
+    """A tag is saved with its player: these only serve while a function runs."""
+    for mark, last in (
+        ("mj_mn_moi", ("menu/autres",)),
+        ("mj_mn_but", ("menu/rejoint", "menu/suit")),
+    ):
+        for name in last:
+            assert f" remove {mark}\n" in _function(name), name
+        adds = {name for name, text in _data_pack().items() if f" add {mark}\n" in text}
+        own = {"menu/accueil", *last} | {f"{name}_va" for name in last}
+        assert {name[9:-11] for name in adds} <= own
+
+
 def test_what_a_tooltip_says_fits_beside_the_window() -> None:
     """Six maps on one line went out of the screen."""
     for name, (_, looks) in _cards().items():
@@ -198,6 +211,22 @@ def test_what_a_player_likes_is_kept_for_this_player() -> None:
         for line in text.splitlines():
             if "minijeux:joueurs" in line and wiped.search(line):
                 assert "$(" in line, (name, line)  # never everybody at once
+
+
+def test_the_number_of_a_player_is_written_once_and_by_nobody_else() -> None:
+    """Hide and Seek gave « mj_id » again to its players from 1, and Hanako wrote over the counter:
+    a new player then had the favourites of somebody else."""
+    writes = re.compile(
+        r"scoreboard players (?:set|add|remove|reset|operation) \S+ mj_num\b"
+        r"|store (?:result|success) score \S+ mj_num\b"
+    )
+    writers = {
+        name: writes.findall(text) for name, text in _data_pack().items() if writes.search(text)
+    }
+    assert list(writers) == ["function/groupe/numero.mcfunction"]
+    assert "minijeux:menu/neuf" in _function("groupe/numero")
+    for name in ("menu/accueil", "menu/recent", "menu/aimes"):
+        assert "mj_id" not in _function(name) and "mj_num" in _function(name), name
 
 
 def test_nobody_is_told_to_try_again_later_when_the_door_waits() -> None:

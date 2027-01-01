@@ -4,7 +4,7 @@ A player invites others, who answer in the chat. When the leader enters an arena
 lobby follow; those who play elsewhere get a link. Nothing here needs an operator: the command and the links
 only run these functions.
 
-Scores: ``mj_gr`` the number of a player's group, 0 for none; ``mj_id`` a number for each player, what the links
+Scores: ``mj_gr`` the number of a player's group, 0 for none; ``mj_num`` a number for each player, what the links
 of the chat send; ``mj_gr_inv`` the group that invites them and ``mj_gr_inv_t`` the seconds left to answer.
 Tags: ``mj_gr_chef`` the leader; ``mj_gr_moi`` the members of the group at work (#g); ``mj_gr_vise`` who an order
 is about; ``mj_gr_lit`` who reads the panel.
@@ -16,7 +16,7 @@ from moteur import numeros
 from outils.regles.duels import GREY, PINK_LINK, ROSE
 
 PANEL, ACCEPT, REFUSE, LEAVE, DISBAND, REJOIN = range(1, 7)
-INVITE, KICK, LEAD, STEP = 1, 2, 3, 10000  # INVITE * STEP + mj_id
+INVITE, KICK, LEAD, STEP = 1, 2, 3, 10000  # INVITE * STEP + mj_num
 ANSWER = 60  # seconds to answer
 AWAY = 6000  # ticks a player may be disconnected and still be in the group
 ORPHAN = 30  # seconds without a leader before another one is chosen
@@ -154,7 +154,7 @@ def write(kit, arenas):
         "scoreboard players operation #o mj_n = #q mj_n",
         f"scoreboard players operation #o mj_n /= #{STEP} mj_n",
         f"scoreboard players operation #q mj_n %= #{STEP} mj_n",
-        "execute as @a if score @s mj_id = #q mj_n run tag @s add mj_gr_vise",
+        "execute as @a if score @s mj_num = #q mj_n run tag @s add mj_gr_vise",
         *[
             f"execute if score #o mj_n matches {order} run return run {call(name)}"
             for order, name in ((INVITE, "invite"), (KICK, "exclut"), (LEAD, "nomme"))
@@ -356,8 +356,8 @@ def write(kit, arenas):
     )
     F(
         "rang",  # what the links about this player send
-        f"execute store result storage {ST} a.id int 1 run scoreboard players get @s mj_id",
-        "scoreboard players operation #i mj_n = @s mj_id",
+        f"execute store result storage {ST} a.id int 1 run scoreboard players get @s mj_num",
+        "scoreboard players operation #i mj_n = @s mj_num",
         *[
             line
             for name in ("inviter", "exclure", "nommer")  # INVITE, KICK, LEAD
@@ -412,7 +412,7 @@ def write(kit, arenas):
                     {
                         **link("+ ", "$(inviter)", "Clique pour inviter", "#8fe08f"),
                         "text": "[+ ",
-                        "extra": [{"selector": "@a[scores={mj_id=$(id)}]", "color": "white"}, {"text": "]"}],
+                        "extra": [{"selector": "@a[scores={mj_num=$(id)}]", "color": "white"}, {"text": "]"}],
                     },
                     {"text": " "},
                 ],
@@ -507,15 +507,18 @@ def write(kit, arenas):
     F(
         "seconde",
         "execute store result score #temps mj_n run time query gametime",
-        f"execute as @a unless score @s mj_id matches 1.. run {call('numero')}",
+        f"execute as @a unless score @s mj_num matches 1.. run {call('numero')}",
         "execute as @a[tag=mj_gr_chef] unless score @s mj_gr matches 1.. run tag @s remove mj_gr_chef",
         f"execute as @a[scores={{mj_gr=1..}}] run {call('veille')}",
         f"execute as @a[scores={{mj_gr_inv_t=1..}}] run {call('attente')}",
     )
     F(
         "numero",
-        "scoreboard players add #id mj_n 1",
-        "scoreboard players operation @s mj_id = #id mj_n",
+        # an objective of its own: Hide and Seek writes « mj_id » again at each game, Hanako the score « #id »
+        "scoreboard players add #dernier mj_num 1",
+        "scoreboard players operation @s mj_num = #dernier mj_num",
+        f"execute store result storage {ST} a.neuf int 1 run scoreboard players get @s mj_num",
+        f"function {NS}:menu/neuf with storage {ST} a",
     )
     F(
         "veille",  # as each member
@@ -564,7 +567,8 @@ def write(kit, arenas):
         load=[
             "scoreboard objectives add mj_groupe trigger",
             "scoreboard objectives add mj_gr dummy",
-            "scoreboard objectives add mj_id dummy",
+            "scoreboard objectives add mj_id dummy",  # of Hide and Seek
+            "scoreboard objectives add mj_num dummy",
             *(f"scoreboard objectives add mj_gr_{k} dummy" for k in scores),
             f"scoreboard players set #{STEP} mj_n {STEP}",
         ],

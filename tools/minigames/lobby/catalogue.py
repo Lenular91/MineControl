@@ -10,7 +10,7 @@ the page of its maps; else what was clicked, as GESTURE * 10,000,000 + KIND * 1,
 each function checks again what the window showed, and that may have changed since.
 
 Storage ``minijeux:menu``: ``jeux`` by number and ``ar`` by arena, written once at the start, what the squares say of them;
-the rest is the work of one click. Storage ``minijeux:joueurs``: ``p<mj_id>``, kept by the world like the profiles: ``fav`` and ``rec``
+the rest is the work of one click. Storage ``minijeux:joueurs``: ``p<mj_num>``, kept by the world like the profiles: ``fav`` and ``rec``
 (the numbers of the games, which never change) and ``nom``.
 Scores: ``mj_pg`` the page a player sees, ``mj_pgv`` the one before. Those of a click start with #mn.
 """
@@ -208,7 +208,7 @@ def write(kit, follow):
         "scoreboard players operation #mn_q mj_n = @s mj_menu",
         "scoreboard players set @s mj_menu 0",
         "scoreboard players enable @s mj_menu",
-        f"execute unless score @s mj_id matches 1.. run {groups}numero",
+        f"execute unless score @s mj_num matches 1.. run {groups}numero",
         *[
             f"execute if score #mn_q mj_n matches {order} run return run {call(name)}"
             for order, name in (
@@ -235,7 +235,7 @@ def write(kit, follow):
         f"scoreboard players operation #mn_genre mj_n /= #{KIND} mj_n",
         f"scoreboard players operation #mn_q mj_n %= #{KIND} mj_n",
         get("q.n", "#mn_q mj_n"),
-        get("q.id", "@s mj_id"),
+        get("q.id", "@s mj_num"),
         f"data remove storage {ST} e",
         *[
             f"execute if score #mn_genre mj_n matches {kind} if score #mn_geste mj_n matches {gesture} run return run {with_(name, 'q')}"
@@ -295,7 +295,7 @@ def write(kit, follow):
                     f"execute if score #{g['id']}_tout mj_n matches 1.. run {copy(f'a.e{k}', f'{ST} et.g{k}')}",
                 )
             ],
-            get("q.id", "@s mj_id"),
+            get("q.id", "@s mj_num"),
             with_("favoris_d", "q"),
             call("etoiles"),
             f"{with_(f'page_{order}_ouvre', 'a')}",
@@ -415,13 +415,13 @@ def write(kit, follow):
     mine = lambda key, what: f"execute store result score #mn_{key} mj_n run data get storage {ST} {what}"
     F(
         "accueil",  # as who opens it
-        f"execute unless score @s mj_id matches 1.. run {groups}numero",
+        f"execute unless score @s mj_num matches 1.. run {groups}numero",
         f"scoreboard players set #mn_v mj_n {HOME}",
         call("vue"),
         put("a", {**HOLLOW, **{f"f{k}": feuilles.NONE for k in range(feuilles.SECTIONS)}, "r": feuilles.NONE, "p": 0, "s": ""}),
         f"execute if score @s mj_pgv matches {PAGE}.. run data modify storage {ST} a merge value"
         f' {{r:"{feuilles.BACK_LETTER}",p:1}}',
-        get("q.id", "@s mj_id"),
+        get("q.id", "@s mj_num"),
         "scoreboard players set #mn_but mj_n 1",
         call("etats"),
         put("fav", []),
@@ -434,8 +434,7 @@ def write(kit, follow):
         mine("na", "s"),
         mine("nf", "fav"),
         mine("nr", "rec"),
-        "tag @a remove mj_mn_moi",
-        "tag @s add mj_mn_moi",
+        "tag @s add mj_mn_moi",  # « autres » takes it away
         *[
             f"execute {when} run scoreboard players remove #mn_libre mj_n 1"
             for when in (
@@ -557,16 +556,16 @@ def write(kit, follow):
         "autres",  # the list « s »: one's group, then who waits for a game, who plays, who is in the lobby
         put("s", []),
         put("p", {f"b{k}": [] for k in range(1, 5)}),
-        "tag @a remove mj_mn_moi",
         "tag @s add mj_mn_moi",
         "scoreboard players set #mn_gr mj_n 0",
         "execute if score @s mj_gr matches 1.. run scoreboard players operation #mn_gr mj_n = @s mj_gr",
         f"execute as @a[tag=!mj_mn_moi] run {call('autre')}",
+        "tag @s remove mj_mn_moi",
         *[f"data modify storage {ST} s append from storage {ST} p.b{k}[]" for k in range(1, 5)],
     )
     F(
         "autre",
-        f"execute unless score @s mj_id matches 1.. run {groups}numero",
+        f"execute unless score @s mj_num matches 1.. run {groups}numero",
         put(
             "u",
             {
@@ -580,9 +579,9 @@ def write(kit, follow):
                 "w": EMPTY,
             },
         ),
-        get("u.id", "@s mj_id"),
+        get("u.id", "@s mj_num"),
         with_("autre_nom", "u"),
-        "scoreboard players operation #mn_o mj_n = @s mj_id",
+        "scoreboard players operation #mn_o mj_n = @s mj_num",
         "scoreboard players set #mn_a mj_n 0",
         "execute if score @s mj_lieu matches 1.. run scoreboard players operation #mn_a mj_n = @s mj_lieu",
         numeros.arena("#mn_a mj_n"),
@@ -649,8 +648,7 @@ def write(kit, follow):
 
     # ------------------------------------------------------------------ to somebody, in their very arena
     gone = [
-        "tag @a remove mj_mn_but",
-        "$tag @a[scores={mj_id=$(n)}] add mj_mn_but",
+        "$tag @a[scores={mj_num=$(n)}] add mj_mn_but",
         f"execute unless entity {target} run return run " + say(grey("Ce joueur n'est plus en ligne.")),
         "execute if entity @s[tag=mj_mn_but] run return 0",
         f"scoreboard players operation #mn_a mj_n = {target} mj_lieu",
@@ -662,19 +660,21 @@ def write(kit, follow):
         with_("prend_arene", "q"),
         f"execute unless data storage {ST} e.i run return 0",
     ]
+    for name in ("rejoint", "suit"):  # the mark of who is joined never stays on them
+        F(name, f"$function {NS}:menu/{name}_va {{n:$(n)}}", "tag @a remove mj_mn_but")
     F(
-        "rejoint",
+        "rejoint_va",
         outside,
         *gone,
         # who watches is joined on the balcony
         f"execute if score #mn_but mj_n matches {numeros.WATCHING} run return run {with_('voir', 'e')}",
         with_("entre", "e"),
     )
-    F("suit", outside, *gone, with_("voir", "e"))
+    F("suit_va", outside, *gone, with_("voir", "e"))
     F(
         "invite",
         "tag @a remove mj_gr_vise",
-        "$tag @a[scores={mj_id=$(n)}] add mj_gr_vise",
+        "$tag @a[scores={mj_num=$(n)}] add mj_gr_vise",
         f"{groups}invite",
     )
     watch_link = lambda text: {
@@ -749,7 +749,7 @@ def write(kit, follow):
     F(
         "aimes",  # {n, ou}: is the game n a favourite one of who looks? told in « a.f » of the storage « ou »
         f'$data modify storage {ST} v set value {{n:$(n),ou:"$(ou)"}}',
-        get("v.id", "@s mj_id"),
+        get("v.id", "@s mj_num"),
         with_("aimes_lit", "v"),
     )
     F(
@@ -765,11 +765,13 @@ def write(kit, follow):
         f'${call("aimes")} {{n:$(n),ou:"{ST}"}}',
         with_("porte_ouvre", "a"),
     )
+    # a new number starts with nothing, even if a crash gave back one that had been used
+    F("neuf", f"$data remove storage {KEPT} p$(neuf)")
     F("porte_ouvre", "$zmenu open mj_$(i) @s false f:$(f)")
     F(
         "recent",  # {n}: as who leaves a game
         f"$data modify storage {ST} v set value {{n:$(n)}}",
-        get("v.id", "@s mj_id"),
+        get("v.id", "@s mj_num"),
         with_("recent_ecrit", "v"),
     )
     F(
