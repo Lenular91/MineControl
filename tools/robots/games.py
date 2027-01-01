@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pack
-import puits
+from jeux.dropper import puits
 from lab import IN, Arena, LabError
 from player import Robot
 

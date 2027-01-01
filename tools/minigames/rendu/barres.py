@@ -2,24 +2,24 @@
 
 from types import SimpleNamespace
 
-import annonces
-import armes
-import bal
-import fondateur
-import hud
-import imposteur
-import pictionary
-import profil
-import rejouer
-import telephone
-import veille
-from arenas import ALL, GAMES
-from batir import when as build_when
-from hanako import when as hanako_when
-from hide import mark as hide_mark, when as hide_when
-from hud import pill, raw, row, seg
-from kamikakushi import when as kami_when
-from loup import SIX as LOUP_PLAYERS, when as loup_when
+from jeux.block_party import regles as bal
+from jeux.build_battle.regles import when as build_when
+from jeux.de_a_coudre.regles import when as dac_when
+from jeux.gun_game import regles as armes
+from jeux.hanako.regles import when as hanako_when
+from jeux.hide_seek.regles import mark as hide_mark
+from jeux.hide_seek.regles import when as hide_when
+from jeux.imposteur import annonces
+from jeux.imposteur import regles as imposteur
+from jeux.kamikakushi.regles import when as kami_when
+from jeux.liste import ALL, GAMES
+from jeux.loup_garou.regles import SIX as LOUP_PLAYERS
+from jeux.loup_garou.regles import when as loup_when
+from jeux.murder.regles import when as murder_when
+from jeux.pictionary import regles as pictionary
+from jeux.telephone import regles as telephone
+from lobby import fondateur, profil
+from moteur import rejouer, veille
 from moteur.arenes import (
     BASE_OF,
     BUILD,
@@ -44,9 +44,9 @@ from moteur.arenes import (
 )
 from moteur.commun import GR, NS, SNBT, ST, W
 from moteur.regles import DUEL
-from murder import when as murder_when
 from outils.regles.course import race_clock
-from plongeon import when as dac_when
+from rendu import hud
+from rendu.hud import pill, raw, row, seg
 
 NEED = {
     "tnt_run": ("tnt", "#ff6b5e"),

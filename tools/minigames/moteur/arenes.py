@@ -3,9 +3,8 @@
 The games come from ``arenas.py``, in the order of the numbers that the worlds keep.
 """
 
-import numeros
-import salles
-from arenas import ALL, GAMES
+from jeux.liste import ALL, GAMES
+from moteur import numeros, salles
 from moteur.commun import SLOTS
 
 LEAST = lambda g: g.get("least", 2)  # players needed to start

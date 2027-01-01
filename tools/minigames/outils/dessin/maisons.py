@@ -1,12 +1,10 @@
 """Houses and what is in them, paths, and hidden lights so that nobody stands in the dark."""
 
-from pagoda import Draw
-from pagoda import RED
-from collections import deque
-from outils.dessin.bruit import hsh
 import math
-from outils.dessin.bruit import pick
-from pagoda import turn
+from collections import deque
+
+from outils.dessin.bruit import hsh, pick
+from outils.dessin.pagoda import RED, Draw, turn
 
 Y = 84  # ground
 WAIT = (0, Y + 22, 57)  # the lodge of the Jump

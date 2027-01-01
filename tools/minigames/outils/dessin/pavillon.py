@@ -1,13 +1,11 @@
 """The pavilion where one waits, its gate and the small cherry trees around it."""
 
-from pagoda import Draw
-from pagoda import RED
-from outils.dessin.bruit import hsh
-from outils.dessin.jardin import cherry as lobby_cherry
 import math
-from outils.dessin.bruit import pick
+
+from outils.dessin.bruit import hsh, pick
+from outils.dessin.jardin import cherry as lobby_cherry
 from outils.dessin.jardin import torii
-from pagoda import turn
+from outils.dessin.pagoda import RED, Draw, turn
 
 Y0 = 84  # floor of the start
 WATER = Y0 - 3

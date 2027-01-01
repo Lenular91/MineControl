@@ -5,10 +5,10 @@ import re
 import time
 from collections.abc import Callable
 
-import bassin
-import motifs
 import pack
 from games import SHEETS, WON, End, Play, Sheet, teams
+from jeux.block_party import motifs
+from jeux.de_a_coudre import bassin
 from lab import LabError
 from player import Robot
 

@@ -4,10 +4,9 @@ import zipfile
 
 import yaml
 
-import banniere
-import numeros
-import profil
-from arenas import ALL
+from jeux.liste import ALL
+from lobby import banniere, profil
+from moteur import numeros
 from moteur.arenes import (
     BUILD,
     DUELS,
@@ -23,7 +22,7 @@ from moteur.arenes import (
     PALACE,
     RACES,
 )
-from moteur.commun import D, GRAD, KANJI, NAME, NS, SC, SLOTS, W, WORLD
+from moteur.commun import GRAD, KANJI, NAME, NS, SC, SLOTS, WORLD, D, W
 
 # The lobby's double jump is a right to fly, given again on the way to an arena: only a real change of game
 # mode takes it away. Those who wait or watch lose it within a second (« sol »).

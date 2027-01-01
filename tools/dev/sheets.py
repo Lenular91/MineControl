@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "minigames"))
 
-import epreuves  # noqa: E402
+from jeux.imposteur import epreuves  # noqa: E402
 from PIL import Image  # noqa: E402
 
 WIDE, HIGH, ROW = 372, 480, 4

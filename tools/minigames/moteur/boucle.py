@@ -1,12 +1,11 @@
 """What the data pack does at each tick and each second, and when it is loaded."""
 
-import numeros
-import profil
-import veille
-from arenas import ALL, GAMES
+from jeux.liste import ALL, GAMES
+from lobby import profil
 from lobby.panneaux import TURN
+from moteur import numeros, veille
 from moteur.arenes import AIR, AREA, BASE_OF, HALLS, LATE_JOIN, LOOK_FROM
-from moteur.commun import BED, DIM, GR, J, NS, OUT, SNBT, SPAWN, W
+from moteur.commun import BED, DIM, GR, NS, OUT, SNBT, SPAWN, J, W
 from moteur.sortie import WATCH, WATCHING
 
 

@@ -1,7 +1,8 @@
 """What a festival needs: stalls, garlands, a drum tower and great lanterns."""
 
-from pagoda import RED
 import math
+
+from outils.dessin.pagoda import RED
 
 Y = 100  # the dance floor
 HALL = Y + 3  # the gallery around

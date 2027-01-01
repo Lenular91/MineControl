@@ -14,13 +14,12 @@ import shutil
 import tempfile
 from pathlib import Path
 
-import atelier
-from arenas import ALL, GAMES
-from hub import hub
+from jeux.liste import ALL, GAMES
 from jeux.spleef import regles as spleef
 from jeux.tnt_run import regles as tnt_run
 from lobby import accueil, panneaux
-from moteur import archive, boucle, greffons, monde, pose, regles, services, soiree, sortie
+from lobby.hub import hub
+from moteur import archive, atelier, boucle, greffons, monde, pose, regles, services, soiree, sortie
 from moteur.site import Site
 from outils.regles import course
 from rendu import barres, menus

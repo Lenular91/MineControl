@@ -2,19 +2,9 @@
 
 from types import SimpleNamespace
 
-import cartes
-import fondateur
-import groupes
-import places
-import profil
-import quartiers
-import records
-import rejouer
-import salles
-import titres
-import veille
-from arenas import ALL, GAMES
-from hud import pill, seg
+from jeux.liste import ALL, GAMES
+from lobby import fondateur, groupes, profil, quartiers, titres
+from moteur import cartes, places, records, rejouer, salles, veille
 from moteur.arenes import (
     ALONE,
     BASE_OF,
@@ -31,10 +21,11 @@ from moteur.arenes import (
     PLAYED_ON,
     RACES,
 )
-from moteur.commun import DIM, GR, J, leave, LOBBY, NS, SC, SNBT, W
+from moteur.commun import DIM, GR, LOBBY, NS, SC, SNBT, J, W, leave
 from moteur.soiree import placed
 from moteur.sortie import flown
 from rendu.barres import NAMED
+from rendu.hud import pill, seg
 
 ENTER = lambda g: (
     f"carte/{BASE_OF(g)}/va_{g['id']}"

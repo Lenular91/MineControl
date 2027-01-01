@@ -1,10 +1,7 @@
 """Towers on piles, and water that falls from a wall."""
 
-from decor import BEAM
-from decor import Draw
-from decor import roof
-from decor import AROUND
 from outils.dessin.bruit import hsh
+from outils.dessin.decor import AROUND, BEAM, Draw, roof
 
 # One pile for each player of a team, by how many they are; around the middle of the forge
 PILES = (

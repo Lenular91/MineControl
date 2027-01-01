@@ -1,12 +1,11 @@
 """The evening, led from MineControl: send everyone to a game, call everyone back, places of a game."""
 
-import profil
-import rejouer
-import veille
-from arenas import ALL, GAMES
-from hide import mark as hide_mark
+from jeux.hide_seek.regles import mark as hide_mark
+from jeux.liste import ALL, GAMES
+from lobby import profil
+from moteur import rejouer, veille
 from moteur.arenes import DUELS, HALLS, LATE_JOIN, MAPPED, OWN, RACES
-from moteur.commun import leave, LOBBY, NAME, NS, shout, SNBT, W
+from moteur.commun import LOBBY, NAME, NS, SNBT, W, leave, shout
 
 
 def placed(g):

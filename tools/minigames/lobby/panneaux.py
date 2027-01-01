@@ -2,19 +2,16 @@
 
 from types import SimpleNamespace
 
-import classement
-import efface
-import monstres
-import personnages
-import quartiers
-from arenas import ALL, GAMES
-from outils.dessin.bruit import G
-from hub import BELL, FALLS, GROVE, RING
-from outils.dessin.jardin import PAG, TEA
+from jeux.liste import ALL, GAMES
+from lobby import classement, personnages, quartiers
+from lobby.hub import BELL, FALLS, GROVE, RING
 from moteur.arenes import AREA, DUELS, HANAKO, MURDER, RACES
-from moteur.commun import DIM, J, KANJI, NAME, NS, SC, SNBT, T, W
+from moteur.commun import DIM, KANJI, NAME, NS, SC, SNBT, J, T, W
 from moteur.regles import DUEL
-from pagoda import F0, PITCH
+from outils.dessin.bruit import G
+from outils.dessin.jardin import PAG, TEA
+from outils.dessin.pagoda import F0, PITCH
+from outils.regles import efface, monstres
 
 TXT = lambda x, y, z, size, text, tags="mj_deco": (
     f"summon text_display {x} {y} {z} "

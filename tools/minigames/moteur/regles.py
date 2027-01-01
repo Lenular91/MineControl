@@ -2,33 +2,30 @@
 
 from types import SimpleNamespace
 
-import armes
-import bal
-import bedwars
-import duels
-import etendard
-import hikabrain
-import imposteur
-import metal
-import peinture
-import pictionary
-import rush
-import sculpture
-import telephone
-import toile
-import tours
-import towers
-from atelier import commands, FULL
-from batir import rules as build_rules
-from hanako import rules as hanako_rules
-from hide import rules as hide_rules
-from kamikakushi import rules as kami_rules
-from loup import rules as loup_rules
+from jeux.banniere import regles as etendard
+from jeux.bedwars import regles as bedwars
+from jeux.block_party import regles as bal
+from jeux.build_battle.regles import rules as build_rules
+from jeux.de_a_coudre.regles import rules as dac_rules
+from jeux.gun_game import regles as armes
+from jeux.hanako.regles import rules as hanako_rules
+from jeux.hide_seek.regles import rules as hide_rules
+from jeux.hikabrain import regles as hikabrain
+from jeux.imposteur import regles as imposteur
+from jeux.kamikakushi.regles import rules as kami_rules
+from jeux.loup_garou.regles import rules as loup_rules
+from jeux.murder.regles import rules as murder_rules
+from jeux.peinture import regles as peinture
+from jeux.pictionary import regles as pictionary
+from jeux.rush import regles as rush
+from jeux.telephone import regles as telephone
+from jeux.tours import regles as tours
+from jeux.towers import regles as towers
 from moteur.arenes import DUELS, GUN, LATE_JOIN, NUMBER, PHONE, PICTO
-from moteur.commun import bar, BED, DIM, J, leave, NS, OUT, SC, SNBT, W
+from moteur.atelier import FULL, commands
+from moteur.commun import BED, DIM, NS, OUT, SC, SNBT, J, W, bar, leave
 from moteur.pose import relative
-from murder import rules as murder_rules
-from plongeon import rules as dac_rules
+from outils.regles import duels, metal, sculpture, toile
 
 DUEL = {
     "hikabrain": hikabrain,

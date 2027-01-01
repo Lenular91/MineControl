@@ -5,11 +5,11 @@ The arena only knows who is in; it ends when the last player has left.
 
 from types import SimpleNamespace
 
-import bateaux
-import voltige
+from jeux.bateaux import regles as bateaux
+from jeux.elytres import regles as voltige
 from lobby.panneaux import RECORD
 from moteur.arenes import AIR, BALCONY, BOATS, RACES, WELLS
-from moteur.commun import bar, DIM, J, leave, NS, say, SC, SNBT, W
+from moteur.commun import DIM, NS, SC, SNBT, J, W, bar, leave, say
 
 LED = {g["id"]: bateaux for g in BOATS} | {g["id"]: voltige for g in AIR}  # the module that leads those races
 # Races (jump.py): a gate that opens, stages, falls back to the last stage, a clock and records.

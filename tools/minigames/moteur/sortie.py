@@ -1,8 +1,8 @@
 """The ways out of a game: the bed of the players, the two keys of the spectators."""
 
-import veille
+from moteur import veille
 from moteur.arenes import AREA, BALCONY, VAST
-from moteur.commun import bar, J, leave, NS, OUT, SC, SNBT, W
+from moteur.commun import NS, OUT, SC, SNBT, J, W, bar, leave
 
 # Who is out watches in spectator mode, where no item works: two keys held for a second are the way out.
 # Up and down at once: the player stays where they are meanwhile.

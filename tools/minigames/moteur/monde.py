@@ -1,8 +1,8 @@
 """The data pack itself, and the two worlds: the lobby and the arenas, with their skies."""
 
-import ciel
+from moteur import ciel
 from moteur.arenes import DRAWN
-from moteur.commun import J, NS, W
+from moteur.commun import NS, J, W
 
 SKY = {
     "hikabrain": "passerelle",

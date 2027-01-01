@@ -1,14 +1,12 @@
 """How the maps reach the world: structures and commands, one slice at a time."""
 
-import atelier
-import records
-import structures
-from arenas import GAMES
-from outils.dessin.bruit import G
-from atelier import commands
+from jeux.liste import GAMES
+from moteur import atelier, records, structures
 from moteur.arenes import AREA, BASE_OF, DRAWN, DUELS, OWN, RACES, ROOMS_AT, SIZE, VAST
+from moteur.atelier import commands
 from moteur.commun import DIM, NS, W
 from moteur.monde import OVER
+from outils.dessin.bruit import G
 
 
 def relative(lines, x):

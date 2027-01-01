@@ -1,7 +1,7 @@
 """TNT Run: the block under the feet lights up, then goes."""
 
-from arenas import GAMES
-from moteur.commun import DIM, NS, say, W
+from jeux.liste import GAMES
+from moteur.commun import DIM, NS, W, say
 
 
 def regles(site):

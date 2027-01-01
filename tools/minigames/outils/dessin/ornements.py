@@ -1,7 +1,8 @@
 """Carp streamers, paper cranes and ships."""
 
-from outils.dessin.bruit import hsh
 import math
+
+from outils.dessin.bruit import hsh
 
 
 def crane(size, edge):

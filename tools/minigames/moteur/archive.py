@@ -11,29 +11,18 @@ from pathlib import Path
 
 import yaml
 
-import annonces
-import armurerie
-import avis
-import banniere
-import couronne
-import epreuves
-import fantome
-import fenetres
-import glace
-import hud
-import mobilier
-import monstres
-import navire
-import ombres
-import partage
-import personnages
-import sons
-import trousse
-import visages
-import voltige
-from arenas import ALL, FAMILIES, GAMES
+from jeux.elytres import regles as voltige
+from jeux.gun_game import armurerie
+from jeux.hanako import fantome
+from jeux.imposteur import annonces, epreuves, mobilier, navire, ombres
+from jeux.kamikakushi import avis, sons, visages
+from jeux.liste import ALL, FAMILIES, GAMES
+from lobby import banniere, couronne, personnages
+from moteur import partage
 from moteur.arenes import BASE_OF, HALLS, MOST, RACES, SHOWN
-from moteur.commun import GAME_VERSION, J, NAME, NS
+from moteur.commun import GAME_VERSION, NAME, NS, J
+from outils.regles import monstres, trousse
+from rendu import fenetres, glace, hud
 
 REPO = Path(__file__).resolve().parents[3]
 BUNDLE = REPO / "backend/src/minecontrol/assets/minigames.zip"

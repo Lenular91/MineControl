@@ -2,20 +2,13 @@
 
 from types import SimpleNamespace
 
-import duels
-import fenetres
-import fondateur
-import groupes
-import numeros
-import profil
-import quartiers
-import records
-import rejouer
-import salles
-import toile
-from arenas import ALL, FAMILIES, GAMES
-from hide import own as hide_own, SOUNDS
-from loup import MENUS as LOUP_MENUS, NOTHING, POISON, SAVE
+from jeux.hide_seek.regles import SOUNDS
+from jeux.hide_seek.regles import own as hide_own
+from jeux.liste import ALL, FAMILIES, GAMES
+from jeux.loup_garou.regles import MENUS as LOUP_MENUS
+from jeux.loup_garou.regles import NOTHING, POISON, SAVE
+from lobby import fondateur, groupes, profil, quartiers
+from moteur import numeros, records, rejouer, salles
 from moteur.arenes import (
     ALONE,
     BASE_OF,
@@ -37,7 +30,9 @@ from moteur.arenes import (
     SHOWN,
     SIDES,
 )
-from moteur.commun import D, NS, SC, W
+from moteur.commun import NS, SC, D, W
+from outils.regles import duels, toile
+from rendu import fenetres
 from rendu.barres import NEED
 
 

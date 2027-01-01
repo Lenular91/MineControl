@@ -1,11 +1,10 @@
 """Bones, dead trees and a red moon, for the places where one should be afraid."""
 
-from outils.dessin.pavillon import WATER
-from outils.dessin.bruit import hsh
 import math
-from outils.dessin.bruit import noise
-from outils.dessin.bruit import pick
 import random
+
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.pavillon import WATER
 
 
 def repaint(B, colours):

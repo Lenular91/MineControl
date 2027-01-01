@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from arenas import ALL
+from jeux.liste import ALL
 from moteur.commun import NS
 
 

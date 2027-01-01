@@ -1,14 +1,10 @@
 """Gardens: trees, rocks, flower beds, gates and the tea house. First drawn for the lobby."""
 
-from pagoda import Draw
-from outils.dessin.bruit import G
-from pagoda import RED
-from outils.dessin.bruit import hsh
 import math
-from outils.dessin.bruit import pick
-from pagoda import place
 import random
-from pagoda import roof
+
+from outils.dessin.bruit import G, hsh, pick
+from outils.dessin.pagoda import RED, Draw, place, roof
 
 # The corners, each behind a corner of the square
 PAG = (-62, -66)

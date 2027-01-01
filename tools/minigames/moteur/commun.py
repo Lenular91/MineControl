@@ -4,7 +4,6 @@ import json
 
 import yaml
 
-
 NS = "minijeux"
 GAME_VERSION = "26.1.2"
 DIM = NS + ":arenes"
