@@ -103,6 +103,8 @@ def collect(word: str) -> dict[str, list[str]]:
 
 def share(tests: dict[str, list[str]], parts: int) -> list[list[str]]:
     """The biggest file is cut in pieces, the others stay whole: their fixtures are made once."""
+    if parts == 1:
+        return [list(tests)]
     big = max(tests, key=lambda file: len(tests[file]))
     cut = max(1, parts * 2 // 5) if len(tests) > 1 else parts
     whole = list(dict.fromkeys(tests[big]))
@@ -139,6 +141,8 @@ def main() -> int:
     parser.add_argument("--together", type=int, default=5, help="more than 5 makes some tests run out of time")
     parser.add_argument("--slow", type=int, default=0, help="show that many slow tests")
     args = parser.parse_args()
+    if min(args.parts, args.together) < 1:
+        parser.error("--parts and --together start at 1")
     os.environ["UV_NO_SYNC"] = "1"
     tests = collect(args.word)
     if not tests:

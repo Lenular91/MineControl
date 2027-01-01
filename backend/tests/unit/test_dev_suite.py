@@ -59,6 +59,21 @@ def test_a_suite_that_passes(run: Run, temporary: Path, capsys: pytest.CaptureFi
     assert list(temporary.iterdir()) == []
 
 
+def test_one_process_for_several_files(run: Run, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run({"test_a.py": GOOD, "test_b.py": GOOD, "test_c.py": GOOD}, "--parts", "1") == 0
+    assert "'passed': 6" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("files", [1, 2, 7])
+@pytest.mark.parametrize("parts", [1, 2, 3, 10])
+def test_every_test_is_in_one_part(files: int, parts: int) -> None:
+    tests = {f"test_{k}.py": [f"test_{k}.py::test_{n}" for n in range(k + 1)] for k in range(files)}
+    shared = [name for part in suite.share(tests, parts) for name in part]
+    asked = [name for one in shared for name in tests.get(one, [one])]  # a whole file, or a test
+    assert sorted(asked) == sorted(name for names in tests.values() for name in names)
+    assert len(suite.share(tests, parts)) <= parts
+
+
 @pytest.mark.parametrize("options", ["", "-rN", "--no-summary", "--color=yes", "-rN --tb=no"])
 @pytest.mark.parametrize(
     "broken",
