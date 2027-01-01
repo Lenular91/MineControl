@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from links import link
 
 from minecontrol.services.plugins import (
     MAX_DESCRIPTOR_BYTES,
@@ -13,6 +12,7 @@ from minecontrol.services.plugins import (
     read_descriptor,
     read_plugin,
 )
+from support.links import link
 from support.plugins import _code, _jar, _server
 from support.servers import Setup, _events
 

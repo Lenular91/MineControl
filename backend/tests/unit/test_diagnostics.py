@@ -5,12 +5,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from links import link
 
 from minecontrol.db.models import ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.diagnostics import FindingCode, Severity, analyse
+from support.links import link
 from support.plugins import _server
 from support.servers import Setup
 

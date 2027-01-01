@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from links import link
 
 from minecontrol.services import file_swap
 from minecontrol.services.downloads import rename_with_retry
@@ -26,6 +25,7 @@ from minecontrol.services.file_swap import (
     recover,
     write_files,
 )
+from support.links import link
 
 NOW = datetime(2026, 12, 31, 20, 0, tzinfo=UTC)
 PREVIOUS = "minigames-previous"
@@ -216,7 +216,7 @@ def test_a_program_that_is_killed_is_recovered(tmp_path: Path) -> None:
         """
         import os, sys
         from pathlib import Path
-        sys.path.insert(0, os.environ["TESTS"])
+        sys.path[:0] = [os.environ["TESTS"], str(Path(os.environ["TESTS"]).parent)]
         import test_file_swap as tests
         from minecontrol.services import file_swap
         left = [int(sys.argv[2])]

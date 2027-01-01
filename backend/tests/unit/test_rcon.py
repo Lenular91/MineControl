@@ -8,7 +8,6 @@ from pathlib import Path
 
 import psutil
 import pytest
-from rcon_server import FakeRcon
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.property_editor import read_view
@@ -26,6 +25,7 @@ from minecontrol.services.vitals_setup import (
     stays_local,
 )
 from support.rcon import _inner, _launcher, _paper
+from support.rcon_server import FakeRcon
 
 PAPER = ServerSoftware.PAPER
 

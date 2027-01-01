@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from links import link
 from sqlalchemy import select
 
 from minecontrol.db.models import Backup, InstallState, Server, ServerSoftware
@@ -29,6 +28,7 @@ from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.processes import ProcessState
 from support.backups import _backup, _finished, _manager, _restore, _url
 from support.backups import world as world
+from support.links import link
 from support.processes import World, until
 
 # --------------------------------------------------------------------------- files
