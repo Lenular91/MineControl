@@ -12,6 +12,8 @@ After a change: `/hanami-verif`.
 
 - **Tests read the built archive, not the sources.** Rebuild before testing (2 min 30, in the background):
   `backend/.venv/Scripts/python -X utf8 tools/minigames/build.py <folder of the five plugin jars>`. The same sources give the same bytes.
+- A test that creates a server uses the fixture `small` (`backend/tests/support/minigames_server.py`): the whole archive is
+  thousands of files, slow to write. Read what the games hold with `support/minigames_pack.py`: it opens the real one once.
 - In `build.py`, raise `REVISION` with every change, and `MAP` too when a drawn map changes.
 - Commit the archive once per branch, at the end: each version adds about 33 MB to the repository for ever.
 - Players download the texture pack from `main` on GitHub: a new pack works only once pushed. Keep the old packs.
