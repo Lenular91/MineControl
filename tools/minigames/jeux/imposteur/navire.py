@@ -11,11 +11,11 @@ import math
 
 from jeux.imposteur.mobilier import COLOURS, MODELS
 from jeux.imposteur.mobilier import ROOMS as BOARDS
+from outils.blocs import FULL
 from outils.dessin.bruit import hsh, noise
 from outils.dessin.decor import GARDEN, haze, hipped, isle, on, petals, pine, scatter, tree
 from outils.dessin.maisons import OPEN, brighten, cells, holds, light
 from outils.dessin.pagoda import RED, Draw
-from outils.pleins import FULL
 
 Y = 100  # every floor
 BEAM, PLANK, TILE = "stripped_dark_oak_wood", "dark_oak_planks", "deepslate_tiles"

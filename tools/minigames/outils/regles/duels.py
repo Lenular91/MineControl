@@ -12,6 +12,7 @@ the game) and its own rules. A player's scores: ``mj_eq`` the team (in the waiti
 from types import SimpleNamespace
 
 from moteur import structures
+from outils.blocs import PLACED, TEAM_DYES, redrawn
 
 DIM = "minijeux:arenes"
 ROSE, GREY, YELLOW, GREEN, RED, BLUE = "#ff9ecf", "gray", "#ffd65c", "#9be37a", "#ff7a7a", "#7fb2ff"
@@ -30,27 +31,8 @@ TEAMS = tuple(
         1,
     )
 )
-# What players place, and so what they can break. The maps never use these blocks, but for the bridge.
-PLACED = [
-    *(f"{t.dye}_{kind}" for kind in ("wool", "terracotta", "stained_glass") for t in TEAMS),
-    "end_stone",
-    "oak_planks",
-    "obsidian",
-    "ladder",
-    "sandstone",
-    "cut_sandstone",
-    "chiseled_sandstone",
-    "smooth_sandstone",
-    "tnt",
-]
+assert TEAM_DYES == tuple(t.dye for t in TEAMS)
 BEDS = [f"{t.dye}_bed" for t in TEAMS]
-# Blocks that a player replaces when placing another one: they are drawn again before each game
-SOFT = {
-    "water", "lava", "light", "short_grass", "tall_grass", "fern", "large_fern", "bush", "dead_bush",
-    "short_dry_grass", "tall_dry_grass", "vine", "glow_lichen", "leaf_litter", "hanging_roots", "snow",
-    "seagrass", "tall_seagrass", "fire", "soul_fire", "nether_sprouts", "warped_roots", "crimson_roots",
-}  # fmt: skip
-MOVED = ("_trapdoor", "candle", "_fence_gate", "decorated_pot")  # and those that a click changes
 # In adventure mode, an item says itself what it can break and on what it can be placed: everything a player
 # holds in a duel carries this mark, so that equal items still stack.
 MARKS = {
@@ -1341,18 +1323,8 @@ class Duel:
             "repare",  # what players replaced without breaking it, and what they are meant to break
             f"execute in {DIM} positioned {self.g['x']} 0 0 run function {self.NS}:{self.base}/repare_ici",
         )
-        cells = {
-            **self.g.get("bridge", {}),
-            **{
-                k: b
-                for k, b in self.kit.map.items()
-                if self.builds
-                and b.split("[")[0] in SOFT
-                or b.split("[")[0].endswith(MOVED)
-                or "berries=true" in b
-            },
-        }
         if self.base == self.i:  # the same for all the rooms
+            cells = {**self.g.get("bridge", {}), **redrawn(self.kit.map.cells, self.builds)}
             F("repare_ici", *self.kit.relative(self.mending(self.kit.commands(cells, "stone")), self.g["x"]))
         # nothing may be built on a spawn, a shop or a generator, nor above the limit
         zones, high = self.g["duel"]["clear"], f"~-6 {y2 + 1} ~-6 ~6 {y2 + 7} ~6"

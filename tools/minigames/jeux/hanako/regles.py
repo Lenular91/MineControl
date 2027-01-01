@@ -141,7 +141,7 @@ def rules(g, kit):
     near = lambda what, vol=1, pitch=1: f"playsound {what} hostile {here} ~ ~ ~ {vol} {pitch}"
     tell = lambda sel, *parts: f"tellraw {sel} " + SNBT(["", {"text": "◆ ", "color": PALE}, *parts])
 
-    names = sorted({b.split("[")[0] for b in kit.map.values()})
+    names = kit.map.names
     clear = ("glass", "slab", "stairs", "fence", "iron_bars", "cauldron", "chain", "candle", "skull", "bulb")
     kit.data(  # what hides a player from her; glass does not
         "tags/block/hn_opaque.json",

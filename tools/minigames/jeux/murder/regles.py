@@ -6,8 +6,8 @@ counted at once and starts a pause the player sees, and an enchantment of ours t
 """
 
 from moteur.commun import GR
+from outils.blocs import WHOLE
 from outils.dessin.maisons import OPEN
-from outils.pleins import WHOLE
 from outils.regles.efface import gone
 from rendu.hud import pill, raw, row, seg
 
@@ -86,7 +86,7 @@ def rules(g, kit):
     near = lambda what, vol=1, pitch=1: f"playsound {what} master {here} ~ ~ ~ {vol} {pitch}"
     tell = lambda sel, *parts: f"tellraw {sel} " + SNBT(["", {"text": "◆ ", "color": ROSE}, *parts])
 
-    names = sorted({b.split("[")[0] for b in kit.map.values()})
+    names = kit.map.names
     solid = lambda b: b in kit.FULL or b in WHOLE or "leaves" in b or "glass" in b
     kit.data(  # what stops a stab, a throw and an arrow
         "tags/block/mur.json",

@@ -10,8 +10,8 @@ import re
 
 from jeux.hide_seek import menus
 from moteur.commun import GR
+from outils.blocs import WHOLE
 from outils.dessin.maisons import OPEN
-from outils.pleins import WHOLE
 from rendu.hud import pill, raw, row, seg
 
 HIDING, SEEKING = 30, 300  # seconds
@@ -165,7 +165,7 @@ def rules(g, kit):
             "scoreboard players operation @s mj_clic = #now mj_clic",
             f"execute unless score #ecart mj_clic matches 0..5 if entity @s[tag=mj_hs_cache] run {call(opens)}",
         )
-    names = sorted({b.split("[")[0] for b in kit.map.values()})
+    names = kit.map.names
     tag = lambda path, keep: kit.data(
         f"tags/block/{path}{own(g)}.json",
         {"values": ["#minecraft:air"] * (path != "plein") + [f"minecraft:{b}" for b in names if keep(b)]},

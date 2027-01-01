@@ -11,12 +11,12 @@ from pathlib import Path
 
 import yaml
 
-from jeux.cles import found
 from jeux.liste import ALL, FAMILIES, GAMES
 from lobby import banniere, couronne, personnages
 from moteur import partage
 from moteur.arenes import BASE_OF, HALLS, MOST, RACES, SHOWN
 from moteur.commun import GAME_VERSION, NAME, NS, J
+from moteur.plan import found
 from outils.regles import monstres, trousse
 from rendu import fenetres, glace, hud
 

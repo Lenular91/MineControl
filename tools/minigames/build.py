@@ -18,6 +18,7 @@ from jeux.liste import ALL, GAMES
 from lobby import accueil, panneaux
 from lobby.hub import hub
 from moteur import archive, atelier, boucle, greffons, monde, pose, regles, services, soiree, sortie
+from moteur.arenes import FIGHTS
 from moteur.site import Site
 from outils.regles import course
 from rendu import barres, menus
@@ -66,10 +67,7 @@ def build(jars: Path) -> None:
         site = Site(
             folder, jars, {"MAP": MAP, "COURSE": COURSE, "WELLS_MAP": WELLS_MAP, "REVISION": REVISION}
         )
-        site.blocks, site.commands = atelier.make(
-            ALL
-        )  # also adds to each arena the places that its rules need
-        site.hub, site.spots = hub(GAMES)
+        site.maps, site.hub, site.spots, site.laid_hub = atelier.make(ALL, FIGHTS, lambda: hub(GAMES))
         fill(site)
         archive.archive(site)
     finally:

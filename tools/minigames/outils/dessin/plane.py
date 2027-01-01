@@ -6,8 +6,8 @@ A course is a curve through a few points; the ground of the maps (vallee.py, dra
 
 import math
 
+from outils.blocs import FULL
 from outils.dessin.decor import BEAM, RED, gate, ring, waiting_room
-from outils.pleins import FULL
 
 G = 0.08  # gravity, by tick
 PUSH = 0.55  # speed that a golden ring adds, where one looks (blocks by tick)

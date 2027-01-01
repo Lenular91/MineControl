@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 
-from jeux.cles import found
 from jeux.liste import ALL, FAMILIES, GAMES
 from lobby import fondateur, groupes, profil, quartiers
 from moteur import numeros, records, rejouer, salles
@@ -25,6 +24,7 @@ from moteur.arenes import (
     SIDES,
 )
 from moteur.commun import NS, SC, D, W
+from moteur.plan import found
 from outils.regles import duels, toile
 from rendu import fenetres
 

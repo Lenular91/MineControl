@@ -7,8 +7,6 @@ pictures in ``jeux/<game>/vignettes.py``. What ``regles.py`` may offer is told i
 « module:function » names what draws a map: the sheet stays light, and only the drawing itself loads its tools.
 """
 
-from importlib import import_module
-
 NEEDED = {
     "id": "its name everywhere in the data pack, and its folder",
     "family": "its row in the compass and its side of the square: see FAMILIES (liste.py)",
@@ -84,9 +82,3 @@ def check(name, game):
     unknown = {key for one in (game, *game.get("maps", ())) for key in one if key not in KEYS}
     assert not missing, f"the sheet of {name} says nothing of: {', '.join(missing)}"
     assert not unknown, f"the sheet of {name} uses unknown words: {', '.join(sorted(unknown))}"
-
-
-def found(where):
-    """What « module:function » names, or the module alone. Loaded now: a sheet only holds its name."""
-    module, _, name = where.partition(":")
-    return getattr(import_module(module), name) if name else import_module(module)

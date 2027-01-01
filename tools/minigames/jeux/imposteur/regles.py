@@ -14,8 +14,8 @@ from jeux.imposteur import annonces, besognes, epreuves, guet, mobilier, navire,
 from jeux.imposteur.besognes import WORK
 from jeux.imposteur.navire import CABINS, CELL, COLOURS, CRYSTALS, PASSAGES, SCREENS, TABLE, UNDER, USE, Y
 from moteur.commun import GR
+from outils.blocs import WHOLE
 from outils.dessin.maisons import OPEN
-from outils.pleins import WHOLE
 from outils.regles.efface import gone
 from rendu.hud import pill, raw, row, seg
 
@@ -190,7 +190,7 @@ def rules(g, kit):
         GREEN=GREEN,
     )  # fmt: skip
 
-    names = sorted({b.split("[")[0] for b in kit.map.values()})
+    names = kit.map.names
     solid = lambda b: b in kit.FULL or b in WHOLE or "leaves" in b or "glass" in b or b == "barrier"
     stops = {b for b in names if solid(b) and not (b + "[").startswith(OPEN)} | set(sabotages.DOOR)
     kit.data(

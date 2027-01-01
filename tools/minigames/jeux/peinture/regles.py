@@ -48,7 +48,7 @@ def rules(g, kit):
     d = Paint(g, kit, goal=10**8, wait=WAIT)
     F, n, call, i, text, NS = d.F, d.n, d.call, d.i, d.text, d.NS
     d.zero += ["sec", "part_1", "part_2", "part", "encre", "bruit"]
-    whole = sum(b == PAPER for b in kit.map.values())
+    whole = kit.map.count[PAPER]
     x1, y1, z1, x2, y2, z2 = g["sheet"]
     slices = range(y1, y2 + 1, 8)
     paper = [

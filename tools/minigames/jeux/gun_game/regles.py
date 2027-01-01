@@ -120,7 +120,7 @@ def rules(g, kit):
     ]
     straw = "@e[type=mannequin,tag=mj_gg_paille]"
     clear_straw = gone(straw)
-    names = sorted({b.split("[")[0] for b in kit.map.values()})
+    names = kit.map.names
     kit.data(
         f"tags/block/{i}_mur.json",
         {

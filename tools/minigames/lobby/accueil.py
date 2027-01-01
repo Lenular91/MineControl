@@ -143,7 +143,9 @@ def accueil(site):
     ]
     sec.append(f"execute in minecraft:overworld if entity @a[distance=0..] run function {NS}:accueil/seconde")
     W(fn / "accueil/seconde.mcfunction", "\n".join(lobby_sec) + "\n")
-    assert not any(berries(site.blocks[g["id"]]) for g in ALL if g not in DUELS)  # a duel draws its own again
+    assert not any(
+        "berries=true" in b for g in ALL if g not in DUELS for b in site.maps[g["id"]].count
+    )  # a duel draws its own again
     corner, vines = structures.structure(
         berries(site.hub)
     )  # 3,500 of them: as commands they would stay in memory

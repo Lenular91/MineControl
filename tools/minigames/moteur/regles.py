@@ -12,12 +12,13 @@
 
 from types import SimpleNamespace
 
-from jeux.cles import found
 from jeux.liste import GAMES
 from moteur.arenes import BASE_OF, DUELS, GUN, LATE_JOIN, NUMBER
-from moteur.atelier import FULL, commands
+from moteur.atelier import commands
 from moteur.commun import BED, DIM, NS, OUT, SC, SNBT, J, W, bar, leave
+from moteur.plan import found
 from moteur.pose import relative
+from outils.blocs import FULL, PLACED
 from outils.regles import duels, metal, sculpture, toile
 
 RULES = {name: found(f"jeux.{name}.regles") for name in (g["id"] for g in GAMES)}  # the module of each game
@@ -61,7 +62,7 @@ def regles(site):
                 bar=bar,
                 leave=leave,
                 number=NUMBER[g["id"]],
-                map=site.blocks[g["id"]],
+                map=site.maps[g["id"]],
                 commands=commands,
                 relative=relative,
                 exit=BED,
@@ -90,14 +91,14 @@ def combats(site):
     """What the games with fights share, and the two checks that protect their maps."""
     charge, fn, pack, tick = site.charge, site.fn, site.pack, site.tick
     # What the duels share. Their maps never use a block that players place: they could be broken with it.
-    drawn = {b.split("[")[0] for g in DUELS for b in site.blocks[g["id"]].values()}
-    assert not drawn & set(duels.PLACED), sorted(drawn & set(duels.PLACED))
+    drawn = {name for g in DUELS for name in site.maps[g["id"]].names}
+    assert not drawn & set(PLACED), sorted(drawn & set(PLACED))
     tools = SimpleNamespace(
         W=W, fn=fn, data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)), NS=NS, SNBT=SNBT
     )
     # the balls of fire of the Gun Game spare its map too; what players place elsewhere must still break
-    spared = {b.split("[")[0] for g in GUN for b in site.blocks[g["id"]].values()}
-    assert not spared & set(duels.PLACED), sorted(spared & set(duels.PLACED))
+    spared = {name for g in GUN for name in site.maps[g["id"]].names}
+    assert not spared & set(PLACED), sorted(spared & set(PLACED))
     lines = duels.shared(tools, drawn | spared)
     for g in DUELS:
         if "of" not in g and offer(g, "shared"):

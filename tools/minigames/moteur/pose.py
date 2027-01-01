@@ -1,9 +1,8 @@
 """How the maps reach the world: structures and commands, one slice at a time."""
 
 from jeux.liste import GAMES
-from moteur import atelier, records, structures
+from moteur import records
 from moteur.arenes import AREA, BASE_OF, DRAWN, DUELS, OWN, RACES, ROOMS_AT, SIZE, VAST
-from moteur.atelier import commands
 from moteur.commun import DIM, NS, W
 from moteur.monde import OVER
 from outils.dessin.bruit import G
@@ -78,13 +77,10 @@ def around(x1, z1, x2, z2, w):
     return ((x1, z1, x2, -w - 1), (x1, w + 1, x2, z2), (x1, -w, -w - 1, w), (w + 1, -w, x2, w))
 
 
-moved = lambda B, x: {(a - x, b, c): block for (a, b, c), block in B.items()}
-
-
 def wipe(site, g):
     """A drawing that changed: the old one must go, from the top so that no water is left falling."""
     cx, w = g["x"], g["half"]
-    top = min(319, max(y for _, y, _ in site.blocks[g["id"]]) + 12)  # not over the top of the world
+    top = min(319, site.maps[g["id"]].top + 12)  # not over the top of the world
     deep = 64  # few commands: the game keeps every line in memory
     erase = [
         f"fill {x} {y + 1 - deep} {z} {min(x + 63, cx + w)} {y} {min(z + 63, w)} air"
@@ -161,18 +157,13 @@ def dessins(site):
         ],
         "minecraft:overworld",
     )
-    first, *rest = atelier.spread(
-        structures.drawn,
-        [commands(site.hub, "stone")] + [site.commands[g["id"]] + g.get("copy", []) for g in DRAWN],
-    )
-    emit(site, "hub", drawing(site, "hub", first), "minecraft:overworld")
+    emit(site, "hub", drawing(site, "hub", site.laid_hub), "minecraft:overworld")
     forget(site, "hub")
     for g in DUELS:
         first = next(o for o in GAMES if o["id"] == BASE_OF(g))
-        assert moved(site.blocks[g["id"]], g["x"]) == moved(site.blocks[first["id"]], first["x"]), g["id"]
-    for g, laid in zip(
-        DRAWN, rest
-    ):  # one after the other, and loaded for that time only: together they would fill the memory
+        assert site.maps[g["id"]].mark == site.maps[first["id"]].mark, g["id"]
+    # one after the other, and loaded for that time only: together they would fill the memory
+    for g in DRAWN:
         held = [
             area
             for x in ROOMS_AT(g) or [g["x"]]
@@ -181,7 +172,7 @@ def dessins(site):
         emit(site, f"ouvre_{g['id']}", [f"forceload add {area}" for area in held], DIM, size=1)
         if g in OWN:
             wipe(site, g)
-        lay(site, g, laid)
+        lay(site, g, site.maps[g["id"]].laid)
         paint_sky(site, g)
         emit(site, f"ferme_{g['id']}", [f"forceload remove {area}" for area in held], DIM, size=1)
 

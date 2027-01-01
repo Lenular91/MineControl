@@ -8,7 +8,7 @@ import gzip
 import re
 import struct
 
-from outils.pleins import FULL
+from outils.blocs import FULL
 
 DATA_VERSION = 4790  # that of GAME_VERSION; a later game converts the files when it reads them
 BIG = 300  # a box of so many blocks stays a command: shorter than its blocks, and there are few of them

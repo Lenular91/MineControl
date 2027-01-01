@@ -17,7 +17,8 @@ class Site:
         self.settings = {}  # the files of the plugins as they ship them: only our changes are stored
         # Drawn by « atelier.py »
         self.hub, self.spots = {}, []  # the blocks of the lobby, and where its games stand
-        self.blocks, self.commands = {}, {}  # of each arena
+        self.laid_hub = None  # the structures of the lobby
+        self.maps = {}  # what is known of each arena: see Map (atelier.py)
         self.pieces = {}  # the structures of each drawing
         self.parts, self.stats = [], {}  # the slices of all the drawings, in order; how many commands in each
         # What the data pack does, in the order of the steps that say it

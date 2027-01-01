@@ -1,11 +1,18 @@
-"""The drawings of the arenas, and the commands that lay them, made on several processors at once."""
+"""The drawings of the arenas: their blocks, the commands and the structures that lay them, on several processors.
+
+A drawing is heavy: the process that made it keeps its blocks for itself, and only gives what the rest of the build asks
+for. What it gives is also what the cache keeps.
+"""
 
 import sys
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
+from pathlib import Path
 
-from jeux.cles import found
-from outils.pleins import FULL
-from outils.regles import duels
+from moteur import structures
+from moteur.plan import Plan, found
+from outils.blocs import FULL, PLACED, redrawn
 
 LATE = (
     "lantern",
@@ -46,7 +53,7 @@ def commands(B, base):
         for n in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1))
     )
     # but for the iron that a beacon needs under it, and what players break
-    kept = {"iron_block", *duels.PLACED}
+    kept = {"iron_block", *PLACED}
     C = {k: (base if b not in kept and not clear(b) and hid(*k) else b) for k, b in B.items()}
     done = set()
     out = ([], [], [], [])
@@ -85,29 +92,92 @@ def commands(B, base):
     return out[0] + out[1] + out[2] + out[3]
 
 
-def one(g):
-    """The blocks of an arena, their commands, and what its drawing adds to « g »."""
-    B = found(g["draw"])(g)
-    copy = "of" in g and "level" not in g  # a room of a duel: the commands of the first one serve
-    return B, [] if copy else commands({**B, **g.get("bridge", {})}, g["rock"][0][0]), g
+class Map:
+    """What is known of a map once it is drawn."""
+
+    def __init__(self, made):
+        self.told = made["told"]  # what its drawing adds to the sheet, for the rules
+        self.count = Counter(made["count"])  # block -> how many
+        self.names = sorted({block.split("[")[0] for block in self.count})
+        self.top = made["top"]
+        self.mark = made["mark"]  # of a fight: the same for two rooms with the same blocks, wherever they are
+        self.cells = made["cells"]  # what a fight draws again before each game
+        self.laid = made["laid"]  # commands, structures, commands: see structures.drawn
 
 
-def spread(work, items):
-    """What « work » returns for each item, over eight processes."""
+def mark(B, x0):
+    """A checksum of the blocks, wherever the arena stands."""
+    return sha256(repr([(x - x0, y, z, b) for (x, y, z), b in sorted(B.items())]).encode()).hexdigest()
+
+
+def one(job):
+    """The map of a plan, in plain values: see Map."""
+    draw, plan, fights = job
+    plan = Plan(plan)
+    B = found(draw)(plan)
+    copy = "of" in plan and "level" not in plan  # a room of a duel: the commands of the first one serve
+    lines = [] if copy else commands({**B, **plan.get("bridge", {})}, plan["rock"][0][0])
+    return {
+        "told": dict(plan),
+        "count": dict(Counter(B.values())),
+        "top": max(y for _, y, _ in B),
+        "mark": mark(B, plan["x"]) if fights else "",
+        "cells": redrawn(B) if fights else {},
+        "laid": None if copy else structures.drawn(lines + plan.get("copy", [])),
+    }
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OPENED = set()
+
+
+def note(event, args):
+    """Python opens the sources and their compiled copies by itself: « watched » counts the modules apart."""
+    if event == "open" and isinstance(args[0], str):
+        if not args[0].endswith(".py") and "__pycache__" not in args[0]:
+            OPENED.add(args[0])
+
+
+sys.addaudithook(note)
+
+
+def watched(job):
+    """The same, with the files of ours that were read on the way: the cache must know every one of them."""
+    loaded = set(sys.modules)
+    OPENED.clear()
+    made = one(job)
+    files = {getattr(sys.modules[name], "__file__", None) for name in set(sys.modules) - loaded} | OPENED
+    files = {Path(file).resolve() for file in files if file}
+    return made, sorted(str(file) for file in files if file.is_relative_to(ROOT))
+
+
+def make(arenas, fights, lobby, cache=None):
+    """(maps by arena, blocks of the lobby, its places, its structures). Fills each « g » with the places the rules need.
+
+    fights: the arenas whose map is drawn again before each game. lobby: draws it, here, while the others work.
+    """
+    jobs = {g["id"]: (g["draw"], dict(Plan(g)), g in fights) for g in arenas}
+    made = {name: kept for name, job in jobs.items() if cache and (kept := cache.get(name, job))}
+    # The large ones take a minute: started last, everybody would wait for them
+    large = lambda name: (-jobs[name][1]["half"], name)
     main = sys.modules["__main__"]
     path = main.__dict__.pop("__file__", None)  # or each worker would run the whole script again
     try:
         with ProcessPoolExecutor(8) as pool:
-            return list(pool.map(work, items))
+            asked = {
+                name: pool.submit(watched, jobs[name])
+                for name in sorted(jobs.keys() - made.keys(), key=large)
+            }
+            blocks, spots = lobby()
+            laid = pool.submit(structures.drawn, commands(blocks, "stone"))
+            for name, future in asked.items():
+                made[name], read = future.result()
+                if cache:
+                    cache.put(name, jobs[name], made[name], read)
+            laid = laid.result()
     finally:
         if path:
             main.__file__ = path
-
-
-def make(arenas):
-    """(blocks, commands) by arena; fills each « g » with the places the rules need."""
-    made = spread(one, arenas)
-    for g, (_, _, told) in zip(arenas, made):
-        g.clear()
-        g.update(told)
-    return tuple({g["id"]: made[k][n] for k, g in enumerate(arenas)} for n in (0, 1))
+    for g in arenas:
+        g.update(made[g["id"]]["told"])
+    return {g["id"]: Map(made[g["id"]]) for g in arenas}, blocks, spots, laid
