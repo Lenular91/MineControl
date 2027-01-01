@@ -1,9 +1,10 @@
 """The gates of the games, the titles over them, and the life of the lobby."""
 
 from jeux.liste import ALL, GAMES
+from lobby import guides
 from lobby.hub import BELL, FALLS, GROVE, LANDING, POOL, RP
 from moteur import structures
-from moteur.arenes import DUELS, MAPPED
+from moteur.arenes import DUELS, MAPPED, NUMBER
 from moteur.commun import GR, NAME, NS, SC, SNBT, ST, J, W
 from outils.dessin.bruit import G
 from rendu.barres import put
@@ -52,10 +53,13 @@ def portes(site):
             if g in DUELS
             else f"at @s run function {NS}:carte/{g['id']}/fenetre"
             if g in MAPPED
-            else f'run function {NS}:veille/vitrine {{i:"{g["id"]}"}}'
+            else f'at @s run function {NS}:menu/porte {{i:"{g["id"]}",n:{NUMBER[g["id"]]}}}'
         )
         for who, lines in clicks.values():
             lines.append(f"execute if entity @s[tag=mj_{g['id']}] on {who} {go}")
+    for tag, run in guides.clicks(NS):
+        for who, lines in clicks.values():
+            lines.append(f"execute if entity @s[tag={tag}] on {who} at @s run {run}")
     for way, (_, lines) in clicks.items():  # as the character
         W(fn / f"accueil/clic_{way}.mcfunction", "\n".join([*lines, f"data remove entity @s {way}"]) + "\n")
     W(fn / "menu.mcfunction", "$zmenu open $(menu) @s false\n")
@@ -74,14 +78,24 @@ def accueil(site):
     lobby_sec = [
         "execute store result score #tous mj_n if entity @a",
         *put("#tous", "tous"),
+        # the titles over the gates, and the bar of what is played: nothing changes while every arena sleeps
+        "execute if score #eveillees mj_n matches 1.. run scoreboard players set #portes mj_n 1",
+        f"execute if score #portes mj_n matches 1.. run function {NS}:accueil/portes",
+    ]
+    doors = [
+        "execute unless score #eveillees mj_n matches 1.. run scoreboard players set #portes mj_n 0",
         f"data modify storage {ST} t.jeux set value []",
     ]
     for g in GAMES:
         i = g["id"]
         title = f"@e[type=text_display,tag=mj_titre_{i},limit=1]"
-        lobby_sec += [  # writing the 25 titles each second took as long as four games
+        bar = f"execute if score #{i}_tout mj_n matches 1.. run function {NS}:hud/{i}_hub with storage {ST} t"
+        if i not in site.spots:  # no gate, no title
+            doors.append(bar)
+            continue
+        doors += [  # writing every title each second took as long as four games
             f"execute unless score #{i}_tout mj_n = #{i}_tout_vu mj_n run function {NS}:accueil/porte_{i}",
-            f"execute if score #{i}_tout mj_n matches 1.. run function {NS}:hud/{i}_hub with storage {ST} t",
+            bar,
         ]
         charge.append(f"scoreboard players set #{i}_tout_vu mj_n -1")
         deco.append(charge[-1])
@@ -108,6 +122,9 @@ def accueil(site):
             )
             + "\n",
         )
+    deco.append("scoreboard players set #portes mj_n 1")
+    charge.append(deco[-1])
+    W(fn / "accueil/portes.mcfunction", "\n".join(doors) + "\n")
     W(fn / "deco.mcfunction", "\n".join(deco) + "\n")
     W(
         fn / "hud/hub.mcfunction",
@@ -137,7 +154,9 @@ def accueil(site):
         lobby_sec.append(
             f"execute in minecraft:overworld positioned {x:.1f} {G + 1.3} {z:.1f} if entity @a[distance=..40] run particle white_ash ~ ~ ~ 3 0.4 3 0 10 normal"
         )
-    lobby_sec += [
+    lines = guides.write(site.lobby, SC)
+    charge += lines["load"]
+    lobby_sec += lines["second"] + [
         "scoreboard players add #son mj_n 1",
         f"execute if score #son mj_n matches 9.. run function {NS}:sons",
     ]

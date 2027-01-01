@@ -31,7 +31,7 @@ from rendu import barres, menus
 MAP = 33  # raise it when the drawn map changes
 COURSE = 3  # the MAP that last changed the Jump: its records start again
 WELLS_MAP = 11  # the same for the wells of the Dropper
-REVISION = 53  # raise it with every change: MineControl then offers to update older servers
+REVISION = 54  # raise it with every change: MineControl then offers to update older servers
 
 
 def fill(site: Site) -> None:

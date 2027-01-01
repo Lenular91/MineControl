@@ -2,9 +2,9 @@
 
 The player whose title is « FONDATEUR » (titres.py) gets an item in the lobby and in the waiting rooms, and two
 commands, /fondateur and /annonce. Everything goes through one trigger, ``mj_fond``, that only they can use; the
-functions check the title again. Its value: one of the orders below, or 100 and the number of a game to send
-everybody to, 200 and the place of a game in the list to stop it, 300 and the place of a player to go to them,
-400 to throw them out.
+functions check the title again. Its value: one of the orders below, or a range as wide as the numbers of the arenas
+(numeros.py): the number of a game to send everybody to, the place of a game in the list to stop it, the place of a
+player to go to them or to throw them out, a page of the list of the games.
 
 Two orders belong to plugins or to the console: starting a game early is a command of the arenas, which asks for
 an operator, and throwing a player out is one of the console, behind a second window.
@@ -14,16 +14,18 @@ Scores: ``mj_fd_no`` the place of a player in the list; ``mj_fd_t`` ticks before
 There is one founder: names that start with #fd are only used for them.
 """
 
-from lobby import couronne
+from lobby import catalogue, couronne
 from moteur import numeros
 from outils.regles.duels import GREY, PINK_LINK, ROSE
 from rendu import fenetres
 from rendu.fenetres import soft
 
 SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
-SEND_TO, STOP_AT, GO_TO, KICK = 100, 200, 300, 400
+SEND_TO, STOP_AT, GO_TO, KICK, PAGE = (k * numeros.BALCONY for k in range(1, 6))
 PLACES = [9 * r + c for r in (1, 2, 3) for c in range(9)]  # of a list, in its window
 SEATS = 20  # players the server takes
+assert SEATS <= len(PLACES)  # so as many games at once as the list can show
+pages = lambda games: [games[k : k + len(PLACES)] for k in range(0, max(1, len(games)), len(PLACES))]
 GOLD = "#ffd166"
 HELD = 'custom_data~{mj:"fondateur"}'
 ITEM = (
@@ -95,6 +97,7 @@ def write(kit, arenas):
                 (MENU, call("ouvre")),
                 (RECALL_SURE, f"function {NS}:soiree/rappel"),
                 (STOP_SURE, call("arrete")),
+                *((PAGE + k, menu(f"fondateur_envoi_{k}")) for k in range(2, len(pages(games)) + 1)),
                 *((SEND_TO + a.number, call(f"envoie_{a.id}")) for a in games),
                 *((STOP_AT + k, call("choisit") + f" {{k:{k}}}") for k in range(1, len(PLACES) + 1)),
                 *((GO_TO + k, call("vise") + f' {{k:{k},fait:"va"}}') for k in seats),
@@ -546,40 +549,51 @@ def windows(NS, frame, small, games):
     out = {"fondateur": {"size": 45, "name": frame("fondateur", draw, "fondateur", PINK), "items": it}}
 
     # ------------------------------------------------------------------ the three lists: one drawing
-    def listed(name, title, it):
-        at, columns = fenetres.BACK
-        it["retour"] = {
-            "slots": fenetres.spread(at, columns, 1),
+    def listed(name, title, it, turns=()):
+        """turns: where its arrows lead, as (order of the page before, of the page after), or None for none."""
+        for column, value, text in zip(fenetres.TURNS, turns, ("page précédente", "page suivante")):
+            if value:
+                it[text.replace(" ", "_").replace("é", "e")] = {
+                    "slot": 9 * 4 + column,
+                    "item": fenetres.unseen(bold("#ffd9ea", text), []),
+                    **click,
+                    "actions": order(value),
+                }
+        it |= catalogue.foot(small, 4)
+        it["retour"] |= {
             "item": fenetres.unseen(bold("#c77dff", "retour"), ["<gray>Le menu du fondateur"]),
-            **click,
             "actions": order(MENU),
         }
-        draw = lambda _: fenetres.founder_list("quelle partie ?", [divmod(p, 9) for p in PLACES])
+        arrows = tuple(bool(value) for value in turns)
+        draw = lambda _: fenetres.founder_list("quelle partie ?", [divmod(p, 9) for p in PLACES], arrows)
         out[f"fondateur_{name}"] = {
             "size": 45,
-            "name": frame("fondateur_liste", draw, title, PINK),
+            "name": frame("fondateur_liste" + "".join("_g" if s == 0 else "_d" for s, a in enumerate(arrows) if a), draw, title, PINK),
             "items": it,
         }
 
-    assert len(games) <= len(PLACES)
-    listed(
-        "envoi",
-        "quel jeu ?",
-        {
-            g.id: {
-                "slot": at,
-                "item": {
-                    "material": g.icon.upper(),
-                    "name": bold(g.hexa, g.name),
-                    "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
-                    "lore": ["", "<gray>Clique pour y envoyer tout le monde"],
-                },
-                **click,
-                "actions": order(SEND_TO + g.number),
-            }
-            for g, at in zip(games, PLACES)
-        },
-    )
+    sheets = pages(games)
+    for n, shown_games in enumerate(sheets, 1):
+        before = (SEND if n == 2 else PAGE + n - 1) if n > 1 else None
+        listed(
+            "envoi" if n == 1 else f"envoi_{n}",
+            "quel jeu ?",
+            {
+                g.id: {
+                    "slot": at,
+                    "item": {
+                        "material": g.icon.upper(),
+                        "name": bold(g.hexa, g.name),
+                        "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
+                        "lore": ["", "<gray>Clique pour y envoyer tout le monde"],
+                    },
+                    **click,
+                    "actions": order(SEND_TO + g.number),
+                }
+                for g, at in zip(shown_games, PLACES)
+            },
+            (before, PAGE + n + 1 if n < len(sheets) else None) if len(sheets) > 1 else (),
+        )
     listed(
         "arenes",
         "quelle partie ?",

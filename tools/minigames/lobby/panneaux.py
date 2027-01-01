@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from jeux.liste import ALL, GAMES
-from lobby import classement, personnages, quartiers
+from lobby import classement, guides, personnages, quartiers
 from lobby.hub import BELL, FALLS, GROVE, RING
 from moteur.arenes import AREA, RACES
 from moteur.commun import DIM, KANJI, NAME, NS, SC, SNBT, J, T, W
@@ -71,7 +71,8 @@ def panneaux(site):
         "execute in minecraft:overworld run kill @e[type=item,distance=0..]",
         "clear @a lantern",
     ]
-    for (x, z), g in zip(site.spots, GAMES):
+    for g in (g for g in GAMES if g["id"] in site.spots):
+        x, z = site.spots[g["id"]]
         bed = g["icon"].endswith("_bed")  # two blocks long and off its middle, unless shown as in a window
         size = 2.6 if bed else 1.5
         deco += [
@@ -178,6 +179,7 @@ def panneaux(site):
                 )
             )
         )
+    deco += guides.put(npc, TXT, SC)
     deco += classement.signs(TXT, SC) + quartiers.signs(TXT, SC)
     for name, lines in classement.functions(NS).items():
         W(fn / f"classement/{name}.mcfunction", "\n".join(lines) + "\n")

@@ -18,7 +18,6 @@ import pytest
 
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 from support.minigames_duels import BEDS, DUELS, HALLS, ROOMS, Draw, _constants
-from support.minigames_games import EXPECTED
 from support.minigames_pack import (
     _data_pack,
     _players_pack,
@@ -1097,105 +1096,6 @@ def test_a_shop_is_only_open_beside_its_keeper() -> None:
 
 
 # --------------------------------------------------------------------------- the compass
-
-
-def _looks() -> dict[str, list[dict[str, Any]]]:
-    """The three looks of each game: nobody there, a game that starts, a game under way."""
-    items = _window("jeux")["items"]
-    return {
-        game.id: [items[f"{game.id}_{look}"] for look in range(3)]
-        for game in minigames_bundle().games
-    }
-
-
-def test_each_row_of_the_compass_is_a_category() -> None:
-    bundle = minigames_bundle()
-    rows: dict[int, list[str]] = {}
-    for game in bundle.by_category():
-        (slot,) = {look["slot"] for look in _looks()[game.id]}
-        rows.setdefault(slot // 9, []).append(game.category)
-    assert all(len(set(names)) == 1 for names in rows.values())  # two rows for many games
-    assert list(dict.fromkeys(names[0] for names in rows.values())) == list(bundle.categories)
-    assert list(rows) == sorted(rows)
-    every = [look["slot"] for looks in _looks().values() for look in looks[:1]]
-    assert len(set(every)) == len(bundle.games) == len(EXPECTED)
-
-
-def test_the_compass_is_one_straight_grid() -> None:
-    """The games of a category start under those of the one above, their name beside them."""
-    items = _window("jeux")["items"]
-    names = [item["slots"] for key, item in items.items() if key.startswith("quartier_")]
-    assert len(names) == 5
-    used: set[int] = set()
-    for spans, category in zip(names, minigames_bundle().categories, strict=True):
-        lines = sorted({slot // 9 for slot in spans})
-        assert sorted(spans) == [9 * line + k for line in lines for k in range(3)]
-        slots = sorted(
-            looks[0]["slot"]
-            for game, looks in _looks().items()
-            if next(g for g in minigames_bundle().games if g.id == game).category == category
-        )
-        assert sorted({slot // 9 for slot in slots}) == lines
-        used.update(lines)
-        rows = [[slot % 9 for slot in slots if slot // 9 == line] for line in lines]
-        assert all(row == list(range(3, 3 + len(row))) for row in rows)
-        assert len(rows[0]) - len(rows[-1]) <= 1  # shared between two rows, never a tail
-    assert used == set(range(6))
-
-
-def test_the_compass_says_how_many_a_side() -> None:
-    items = _window("jeux")["items"]
-    for duel, teams in DUELS.items():
-        lore = " ".join(items[f"{duel}_0"]["item"]["lore"])
-        for size in range(1, MODES[duel] + 1):
-            assert "v".join([str(size)] * teams) in lore
-    for game in minigames_bundle().games:
-        assert "coop" not in game.description
-
-
-def test_the_compass_shows_who_is_there() -> None:
-    """Its numbers are those of the same game in the data pack."""
-    told = dict(
-        re.findall(
-            r"a\.n(\d+) int 1 run scoreboard players get #(\w+)_tout mj_n", _function("jeux")
-        )
-    )
-    given = _function("jeux_ouvre")
-    for number, game in told.items():
-        assert f"n{number}:$(n{number}) e{number}:$(e{number})" in given
-        for state, look in enumerate(_looks()[game]):
-            (rule,) = look["view-requirement"]["requirements"]
-            assert rule["placeholder"] == f"%zmenu_argument_e{number}%"
-            assert (rule["value"], rule["action"]) == (str(state), "EQUAL_TO")
-            assert state == 0 or f"%zmenu_argument_n{number}%" in str(look["item"])
-    assert sorted(told.values()) == sorted(_looks())
-
-
-def test_a_left_click_plays_and_a_right_click_watches() -> None:
-    for game, looks in _looks().items():
-        arena = _settings(f"ArenaSpleef/arenas/{game}.yml")["name"].lower()
-        for look in looks:
-            clicks = {
-                click: action["commands"][0]
-                for wanted in look["click-requirement"].values()
-                for click in wanted["clicks"]
-                for action in wanted["success"]
-                if action["type"] == "player_command"
-            }
-            if game in DUELS:  # first how many a side
-                number = [game.id for game in minigames_bundle().games].index(game) + 1
-                assert clicks["LEFT"] == f"trigger mj_mode set {number}8"
-                assert clicks["RIGHT"] == f"trigger mj_mode set {number}9"
-                continue
-            if game in MAPS:  # first the map
-                number = [game.id for game in minigames_bundle().games].index(game) + 1
-                assert clicks["LEFT"] == f"trigger mj_carte set {2000 + number}"
-                assert clicks["RIGHT"] == f"trigger mj_carte set {3000 + number}"
-                continue
-            # the arena wakes up first, some count the places left
-            number = [game.id for game in minigames_bundle().games].index(game) + 1
-            assert clicks["LEFT"] == f"trigger mj_carte set {number}"
-            assert clicks["RIGHT"].startswith(f"{arena} spectate")
 
 
 def test_the_compass_and_the_command_open_the_same_window() -> None:

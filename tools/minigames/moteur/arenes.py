@@ -20,7 +20,7 @@ VAST = [g for g in ALL if g.get("asleep")]  # too large, or too many, to stay lo
 MAPPED = [g for g in ALL if "maps" in g]  # played on several maps, chosen at the gate (cartes.py)
 DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel are copies of the first one
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
-assert len(ALL) <= numeros.MOST and len(GAMES) < 100  # the founder's orders count the games by 100
+assert len(ALL) <= numeros.MOST  # the orders of the windows count by as many (numeros.py)
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
 # Rules of our own, which say what a late player does. In the order where they were written, kept for the lines of the
 # data pack; the games that came after follow, in the order of the list.

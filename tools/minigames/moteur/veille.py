@@ -228,11 +228,6 @@ def write(kit, dim, arenas, drawn):
         "scoreboard players set @s mj_attend 0",
         f'$function {NS}:menu {{menu:"mj_entrer_$(i)"}}',
     )
-    F(
-        "vitrine",  # as a player at the gate of a game that has a single map: it wakes up while they read
-        f'${call("reveille")} {{i:"$(i)"}}',
-        f'$function {NS}:menu {{menu:"mj_$(i)"}}',
-    )
 
     # ------------------------------------------------------------------ a start of the server
     F("ici", *of(NS, "@s mj_lieu", call("reveille")))  # as who is in an arena, or on its balcony

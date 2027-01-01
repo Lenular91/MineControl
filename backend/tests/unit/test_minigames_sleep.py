@@ -202,7 +202,7 @@ def test_the_signs_are_renewed_once_after_an_update() -> None:
 
 def test_a_map_is_made_ready_before_the_click_when_one_can_guess() -> None:
     """The window of a game that has a single map wakes it; that of a duel, its first free room."""
-    assert "veille/reveille" in _function("veille/vitrine")
+    assert "veille/reveille" in _function("menu/porte")
     assert "function minijeux:salon/rush/prepare" in _function("salon/rush/fenetre")
     free = _function("salon/rush/prepare").splitlines()
     assert len(free) == 3

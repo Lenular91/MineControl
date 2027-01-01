@@ -2,15 +2,13 @@
 
 from types import SimpleNamespace
 
-from jeux.liste import ALL, FAMILIES, GAMES
-from lobby import fondateur, groupes, profil, quartiers
+from jeux.liste import ALL, GAMES
+from lobby import catalogue, fondateur, groupes, profil
 from moteur import numeros, records, rejouer, salles
 from moteur.arenes import (
-    ALONE,
     BASE_OF,
     CHOICES,
     DUELS,
-    FEW,
     GATHER,
     HALLS,
     LATE_JOIN,
@@ -61,108 +59,12 @@ given = lambda key, value, how="EQUAL_TO": {
         {"type": "placeholder", "placeholder": f"%zmenu_argument_{key}%", "value": str(value), "action": how}
     ]
 }
-# The compass: a row for each family of games. The data pack opens it, and tells for each game how many
-# players it has (n) and what they do (e: 0 nobody, 1 they wait, 2 they play).
-ROWS = [(*FAMILIES[f], [g for g in GAMES if g["family"] == f]) for f in FAMILIES]
-assert sum(len(r[-1]) for r in ROWS) == len(GAMES)
-it = {}
-COMPASS = fenetres.compass([len(r[-1]) for r in ROWS])
-
-
 def boussole(site):
-    """The compass: a row for each family of games."""
-    fn = site.fn
-    it = {}
-    for (line, high, squares), family, (name, _, color, games) in zip(COMPASS, FAMILIES, ROWS):
-        it[f"quartier_{family}"] = {  # its name leads to its quarter of the lobby
-            "slots": fenetres.spread((line, 0), fenetres.NAMED, high),
-            "item": fenetres.unseen(
-                f"<{color}><b>{SC(name)}</b>", ["<gray>Un quartier du hub", "", "<green>Clique pour y aller"]
-            ),
-            "sound": "UI_BUTTON_CLICK",
-            "actions": run(quartiers.ORDER(family)),
-        }
-        for (row_, column), g in zip(squares, games):
-            a, k = g["arena"].lower(), NUMBER[g["id"]]
-            ask = lambda what: f"trigger mj_mode set {salles.order(k, what)}"
-            play, watch = (
-                (ask(salles.OPEN), ask(salles.WATCH)) if g in DUELS else (f"{a} join", f"{a} spectate")
-            )
-            if g in FEW + ALONE:
-                play = f"trigger mj_carte set {k}"
-            if g in MAPPED:
-                play, watch = (
-                    f"trigger mj_carte set {k + what}" for what in (numeros.WINDOW, numeros.BUSIEST)
-                )
-            for state, now in enumerate(
-                (
-                    "<gray>Personne pour l'instant",
-                    f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%",
-                    f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%",
-                )
-            ):
-                it[f"{g['id']}_{state}"] = {
-                    "slot": 9 * row_ + column,
-                    "view-requirement": given(f"e{k}", state),
-                    "item": {
-                        "material": g["icon"].upper(),
-                        "amount": f"%zmenu_argument_n{k}%" if state else 1,
-                        "name": f"<{g['hexa']}><b>{SC(g['name'])}</b>",
-                        "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
-                        "lore": [
-                            *told(g),
-                            "",
-                            *facts(g),
-                            now,
-                            "",
-                            "<green>Clic gauche : "
-                            + (
-                                "choisir la taille des équipes"
-                                if g in DUELS
-                                else "choisir la carte"
-                                if g in MAPPED
-                                else "jouer"
-                            ),
-                            "<yellow>Clic droit : regarder",
-                        ],
-                        **({"glow": True} if state else {}),
-                    },
-                    "sound": "UI_BUTTON_CLICK",
-                    "click-requirement": {
-                        "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": run(play)},
-                        "voir": {"clicks": ["RIGHT", "SHIFT_RIGHT"], "success": run(watch)},
-                    },
-                }
-    draw = lambda text: fenetres.games(text, [(n, i, rgb(c), len(games)) for n, i, c, games in ROWS])
-    window(
-        site,
-        "mj_jeux",
-        {"size": 54, "name": frame(site, "jeux", draw, "choisis ton jeu", "#ffd9ea"), "items": it},
-    )
-    W(
-        fn / "jeux.mcfunction",  # as who opens it
-        "\n".join(
-            line
-            for k, g in enumerate(GAMES, 1)
-            for line in (
-                f"execute store result storage {NS}:jeux a.n{k} int 1 run scoreboard players get #{g['id']}_tout mj_n",
-                f"data modify storage {NS}:jeux a.e{k} set value 0",
-                f"execute if score #{g['id']}_tout mj_n matches 1.. run data modify storage {NS}:jeux a.e{k} set value 2",
-                *(  # somebody waits in one of its rooms
-                    f"execute if score #{o['id']} mj_n matches 1.. if score #{o['id']}_p mj_n matches ..1"
-                    f" run data modify storage {NS}:jeux a.e{k} set value 1"
-                    for o in HALLS(g)
-                ),
-            )
-        )
-        + f"\nfunction {NS}:jeux_ouvre with storage {NS}:jeux a\n",
-    )
-    W(
-        fn / "jeux_ouvre.mcfunction",
-        "$zmenu open mj_jeux @s false "
-        + " ".join(f"{a}{k}:$({a}{k})" for k in range(1, len(GAMES) + 1) for a in "ne")
-        + "\n",
-    )
+    """The home, the families, the players, a game drawn by chance (catalogue.py)."""
+    titled = lambda *title: frame(site, *title)
+    for name, content in catalogue.windows(titled, SC, lambda g: [*told(g), "", *facts(g)]).items():
+        window(site, f"mj_{name}", content)
+    W(site.fn / "jeux.mcfunction", f"function {NS}:menu/accueil\n")  # the compass, /jeux
 
 
 def salons(site):
@@ -209,31 +111,21 @@ def salons(site):
                 },
                 **act,
             }
-        for (at, columns), name, lines, act in (
-            (
-                fenetres.WATCHED,
-                "<yellow><b>" + SC("regarder") + "</b>",
-                ["<gray>Suis une partie en volant"],
-                ask(salles.WATCH),
+        at, columns = fenetres.WATCHED
+        it["regarder"] = {
+            "slots": fenetres.spread(at, columns, 1),
+            "item": fenetres.unseen(
+                "<yellow><b>" + SC("regarder") + "</b>", ["<gray>Suis une partie en volant"]
             ),
-            (
-                fenetres.OTHERS,
-                "<#c77dff><b>" + SC("tous les jeux") + "</b>",
-                ["<gray>Rangés par catégorie"],
-                run("jeux"),
-            ),
-        ):
-            it[f"bas_{at[1]}"] = {
-                "slots": fenetres.spread(at, columns, 1),
-                "item": fenetres.unseen(name, lines),
-                "sound": "UI_BUTTON_CLICK",
-                "actions": act,
-            }
+            "sound": "UI_BUTTON_CLICK",
+            "actions": ask(salles.WATCH),
+        }
+        it |= catalogue.foot(SC, 5, k)
         draw = lambda text: fenetres.modes(text, g["pill"][0], rgb(g["hexa"]), names)
         window(
             site,
             f"mj_{g['id']}",
-            {"size": 45, "name": frame(site, g["id"], draw, g["name"], g["hexa"]), "items": it},
+            {"size": 54, "name": frame(site, g["id"], draw, g["name"], g["hexa"]), "items": it},
         )
 
 
@@ -242,91 +134,105 @@ def cartes(site):
     # A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a
     # race, the record of the server, who holds it and the best time of who looks (records.py).
     for g in CHOICES:
-        halls, scenes = HALLS(g), found(f"jeux.{g['id']}.vignettes").SCENES
-        draw = lambda text: fenetres.maps(
-            text, g["pill"][0], rgb(g["hexa"]), scenes, [o["map"] for o in halls]
-        )
-        places = fenetres.cards(len(halls))
-        top = places[0][0]
-        it = {
-            "infos": {
-                "slots": fenetres.spread((0, 3), 3, top),
-                "item": fenetres.unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]),
-            }
+        pages = catalogue.card_pages(HALLS(g))
+        for page, halls in enumerate(pages, 1):
+            _cartes(site, g, halls, page, len(pages))
+
+
+def _cartes(site, g, halls, page, pages):
+    scenes = found(f"jeux.{g['id']}.vignettes").SCENES
+    draw = lambda text: fenetres.maps(
+        text, g["pill"][0], rgb(g["hexa"]), scenes, [o["map"] for o in halls], page, pages
+    )
+    places = fenetres.cards(len(halls) if pages == 1 else fenetres.CARDS)
+    top, row = places[0][0], places[-1][0] + 2
+    places = places[: len(halls)]
+    it = {
+        "infos": {
+            "slots": fenetres.spread((0, 3), 3, top),
+            "item": fenetres.unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]),
         }
-        for k, (o, at) in enumerate(zip(halls, places), 1):
-            slots = fenetres.spread(at, 3, 2)
-            corner = slots[2]  # upper right: a lantern when somebody is there
-            times = records.lines(k) if g in RACES else []
-            ask = lambda order: run(f"trigger mj_carte set {order}")
-            act = {
-                "sound": "UI_BUTTON_CLICK",
-                "click-requirement": {
-                    "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": ask(NUMBER[o["id"]])},
-                    "voir": {
-                        "clicks": ["RIGHT", "SHIFT_RIGHT"],
-                        "success": ask(numeros.WATCH + NUMBER[o["id"]]),
-                    },
+    }
+    for k, (o, at) in enumerate(zip(halls, places), fenetres.CARDS * (page - 1) + 1):
+        slots = fenetres.spread(at, 3, 2)
+        corner = slots[2]  # upper right: a lantern when somebody is there
+        times = records.lines(k) if g in RACES else []
+        ask = lambda order: run(f"trigger mj_carte set {order}")
+        act = {
+            "sound": "UI_BUTTON_CLICK",
+            "click-requirement": {
+                "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": ask(NUMBER[o["id"]])},
+                "voir": {
+                    "clicks": ["RIGHT", "SHIFT_RIGHT"],
+                    "success": ask(numeros.WATCH + NUMBER[o["id"]]),
                 },
+            },
+        }
+        title = f"<{g['hexa']}><b>{SC(o['map'])}</b>"
+        for state, (now, lamp) in enumerate(
+            (
+                ("<gray>Personne pour l'instant", None),
+                (f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%", "LANTERN"),
+                (f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%", "SOUL_LANTERN"),
+            )
+        ):
+            text = [
+                *("<gray>" + line for line in fenetres.lore(o["about"])),
+                "",
+                *times,
+                now,
+                "",
+                "<green>Clic gauche : jouer",
+                "<yellow>Clic droit : regarder",
+            ]
+            when = given(f"e{k}", state)
+            it[f"carte_{k}_{state}"] = {
+                "slots": [s for s in slots if not lamp or s != corner],
+                "view-requirement": when,
+                "item": fenetres.unseen(title, text),
+                **act,
             }
-            title = f"<{g['hexa']}><b>{SC(o['map'])}</b>"
-            for state, (now, lamp) in enumerate(
-                (
-                    ("<gray>Personne pour l'instant", None),
-                    (f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%", "LANTERN"),
-                    (f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%", "SOUL_LANTERN"),
-                )
-            ):
-                text = [
-                    *("<gray>" + line for line in fenetres.lore(o["about"])),
-                    "",
-                    *times,
-                    now,
-                    "",
-                    "<green>Clic gauche : jouer",
-                    "<yellow>Clic droit : regarder",
-                ]
-                when = given(f"e{k}", state)
-                it[f"carte_{k}_{state}"] = {
-                    "slots": [s for s in slots if not lamp or s != corner],
+            if lamp:
+                it[f"carte_{k}_{state}_lampe"] = {
+                    "slot": corner,
                     "view-requirement": when,
-                    "item": fenetres.unseen(title, text),
+                    "item": {
+                        "material": lamp,
+                        "amount": f"%zmenu_argument_n{k}%",
+                        "name": title,
+                        "lore": text,
+                        "glow": True,
+                    },
                     **act,
                 }
-                if lamp:
-                    it[f"carte_{k}_{state}_lampe"] = {
-                        "slot": corner,
-                        "view-requirement": when,
-                        "item": {
-                            "material": lamp,
-                            "amount": f"%zmenu_argument_n{k}%",
-                            "name": title,
-                            "lore": text,
-                            "glow": True,
-                        },
-                        **act,
-                    }
-        row = places[-1][0] + 2
-        for column, name, lines, act in (
-            (
-                0,
-                "<green><b>" + SC("au hasard") + "</b>",
-                ["<gray>Une carte où personne ne joue"],
-                run(f"trigger mj_carte set {numeros.ANY + NUMBER[g['id']]}"),
-            ),
-            (5, "<#c77dff><b>" + SC("tous les jeux") + "</b>", ["<gray>Rangés par catégorie"], run("jeux")),
-        ):
-            it[f"bas_{column}"] = {
-                "slots": fenetres.spread((row, column), 4, 1),
-                "item": fenetres.unseen(name, lines),
+    number = NUMBER[g["id"]]
+    for key, name, line, order in (
+        ("voir", "<yellow><b>" + SC("regarder") + "</b>", "La carte où l'on joue le plus", numeros.BUSIEST),
+        ("hasard", "<green><b>" + SC("au hasard") + "</b>", "Une carte où personne ne joue", numeros.ANY),
+    ):
+        it[key] = {
+            "slots": fenetres.spread((top - 1, fenetres.SIDE[key]), 3, 1),
+            "item": fenetres.unseen(name, [f"<gray>{line}"]),
+            "sound": "UI_BUTTON_CLICK",
+            "actions": run(f"trigger mj_carte set {order + number}"),
+        }
+    for column, there, to, name in zip(
+        fenetres.TURNS, (page > 1, page < pages), (page - 1, page + 1), ("précédentes", "suivantes")
+    ):
+        if there:
+            it[f"cartes_{to}"] = {
+                "slot": 9 * row + column,
+                "item": fenetres.unseen(f"<#ffd9ea><b>{SC('cartes ' + name)}</b>", [f"<gray>{page} sur {pages}"]),
                 "sound": "UI_BUTTON_CLICK",
-                "actions": act,
+                "actions": [catalogue.ask(catalogue.CARDS + 10 * number + to)],
             }
-        window(
-            site,
-            f"mj_{g['id']}",
-            {"size": 9 * (row + 1), "name": frame(site, g["id"], draw, g["name"], g["hexa"]), "items": it},
-        )
+    it |= catalogue.foot(SC, row, number)
+    name = g["id"] if page == 1 else f"{g['id']}_p{page}"
+    window(
+        site,
+        f"mj_{name}",
+        {"size": 9 * (row + 1), "name": frame(site, name, draw, g["name"], g["hexa"]), "items": it},
+    )
 
 
 def jeux(site):
@@ -337,7 +243,7 @@ def jeux(site):
             continue
         a = g["arena"].lower()
         press = lambda key, name, lines, command: {
-            "slots": fenetres.spread(fenetres.GATE[key], 3, 2),
+            "slots": fenetres.spread(fenetres.GATE[key], 4, 2),
             "item": fenetres.unseen(name, lines),
             "sound": "UI_BUTTON_CLICK",
             "actions": run(command),
@@ -349,7 +255,7 @@ def jeux(site):
             site,
             f"mj_{g['id']}",
             {
-                "size": 45,
+                "size": 54,
                 "name": frame(site, g["id"], draw, g["name"], g["hexa"]),
                 "items": {
                     "infos": {
@@ -374,12 +280,7 @@ def jeux(site):
                         [f"<gray>Suis la partie {'en volant' if g.get('flies') else 'depuis le balcon'}"],
                         f"{a} spectate",
                     ),
-                    "autres": press(
-                        "autres",
-                        "<#c77dff><b>" + SC("tous les jeux") + "</b>",
-                        ["<gray>Rangés par catégorie"],
-                        "jeux",
-                    ),
+                    **catalogue.foot(SC, 5, NUMBER[g["id"]]),
                 },
             },
         )

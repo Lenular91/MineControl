@@ -16,7 +16,7 @@ class Site:
         self.menus = folder / "plugins/zMenu"
         self.settings = {}  # the files of the plugins as they ship them: only our changes are stored
         # Drawn by « atelier.py »
-        self.hub, self.spots = {}, []  # the blocks of the lobby, and where its games stand
+        self.hub, self.spots = {}, {}  # the blocks of the lobby, and where its games stand
         self.laid_hub = None  # the structures of the lobby
         self.maps = {}  # what is known of each arena: see Map (atelier.py)
         self.pieces = {}  # the structures of each drawing

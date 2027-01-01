@@ -5,7 +5,6 @@ then comes the text. What stands on it (goods, games) are ordinary items, so not
 plugin. A drawn button is a few squares holding an item nobody sees: it still has its text and its click.
 """
 
-import math
 import re
 import textwrap
 from random import Random
@@ -265,6 +264,17 @@ class Sheet:
             self.picture(left, y + (h - 9) // 2, icon, 1, ink)
             self.write(left + 12, y + (h - 7) // 2, text)
 
+    def arrow(self, at, columns, right, col=(190, 134, 255)):
+        """A button that turns the page."""
+        self.button(at, columns, 1, col, "fleur", "")
+        (x, y), w = self.square(*at), SLOT * columns
+        self.box(x + 2, y + 3, w - 4, 11, mix(col, INK, 0.56))  # over the picture it put in the middle
+        middle = x + w // 2
+        for k in range(5):
+            side = middle + (2 - k if right else k - 2)
+            self.box(side, y + 8 - k, 2, 1, SNOW)
+            self.box(side, y + 8 + k, 2, 1, SNOW)
+
     def choice(self, at, columns, col, icon, text):
         """A button with a square at its end, for an item that tells something."""
         self.button(at, columns, 1, col, icon, "")
@@ -307,73 +317,30 @@ def blossom(small=False):
     return [(a, b, PETAL if b > 0 else PINK) for a, b in around] + heart + [(0, 0, (255, 214, 92))]
 
 
-def mouse(s, x, y, right):
-    """A mouse and the button to press."""
-    s.box(x + 1, y, 7, 11, (236, 230, 244))
-    s.box(x, y + 1, 9, 9, (236, 230, 244))
-    s.box(x + 4, y, 1, 5, INK)
-    s.box(x + 1, y + 5, 7, 1, INK)
-    s.box(x + (5 if right else 1), y + 1, 3, 4, PINK)
-    s.box(x + (5 if right else 1), y, 3, 1, PINK)
-
-
 # ---------------------------------------------------------------------- the windows
-def compass(counts):
-    """For each family: its first row, how many it takes, and the squares of its games. All of them start in the same
-    column, after the name; more than six share two rows."""
-    out, row = [], 0
-    for count in counts:
-        high = math.ceil(count / 6)
-        along = math.ceil(count / high)
-        out.append((row, high, [(row + k // along, NAMED + k % along) for k in range(count)]))
-        row += high
-    assert row <= 6, "too many games for the compass"
-    aside = [at for *_, squares in out for at in squares if at[0] < CLICKS and at[1] > 6]
-    assert not aside, "no room left to tell what the clicks do"
-    return out
+RETURN, STAR, ENTRANCE = 0, 4, 6  # the last row of every window of a game: back, its star, the home of the compass
+FOOT = {"retour": (RETURN, 3), "accueil": (ENTRANCE, 3)}  # first column, how many
+TURNS = (3, 5)  # the columns of the arrows, for what has several pages
 
 
-NAMED, CLICKS = 3, 4  # squares of the name of a family; rows beside which a board tells the two clicks
+def foot(s, row, star=True, arrows=()):
+    """The last row, the same everywhere; star: with the place of a favourite game between the two; arrows: is there
+    a page before, and after?"""
+    for side, there in enumerate(arrows):
+        if there:
+            s.arrow((row, TURNS[side]), 1, right=side == 1)
+    s.button((row, RETURN), FOOT["retour"][1], 1, (190, 134, 255), "torii", "Retour")
+    s.button((row, ENTRANCE), FOOT["accueil"][1], 1, (255, 158, 207), "pagode", "Accueil")
+    if star:
+        s.well(*s.square(row, STAR), (255, 214, 92))
 
 
-def games(title, rows):
-    """The compass: a row for each family of games. rows: (name, icon, colour, how many games)."""
-    s = Sheet(6, title, seed=1)
-    for (k, high, squares), (name, icon, col, count) in zip(compass([r[-1] for r in rows]), rows):
-        x, y = s.square(k, 0)
-        x, w, h = x - 3, SLOT * NAMED + 2, SLOT * high - 2
-        s.plate(x, y + 1, w, h, col)
-        left = x + 3 + (w - 3 - s.wide(name)) // 2
-        if high > 1:
-            s.picture(x + 3 + (w - 3 - 18) // 2, y + 3, icon, 2)
-            s.write(left, y + h - 9, name)
-        else:
-            s.write(left, y + 5, name)
-        s.wells(squares, col)
-        if k >= CLICKS and count < 6:
-            s.petals(2 * (6 - count), LEFT + SLOT * (NAMED + count) + 3, y + 3, W - 9, y + 15)
-    # a wooden board on two ropes: what the two clicks do
-    x, y = s.square(0, 7)
-    w, h = 2 * SLOT - 2, CLICKS * SLOT - 9
-    x += 3
-    for rope in (5, w - 6):
-        s.box(x + rope, y - 1, 1, 8, BARK2)
-    s.box(x, y + 6, w, h, BARK2)
-    s.box(x + 1, y + 7, w - 2, h - 2, BARK)
-    s.box(x + 2, y + 8, w - 4, h - 4, mix(BARK2, INK, 0.45))
-    for k, word in enumerate(("Jouer", "Voir")):
-        top = y + 12 + k * 28
-        mouse(s, x + (w - 9) // 2, top, k == 1)
-        s.write(x + (w - s.wide(word)) // 2, top + 14, word, PALE)
-    return s.im
-
-
-GATE = {"jouer": (2, 0), "voir": (2, 3), "autres": (2, 6)}  # each button: three columns, two rows
+GATE = {"jouer": (2, 0), "voir": (2, 5)}  # each button: four columns, two rows
 
 
 def gate(title, icon, col, players, place):
-    """One game, at its gate: a torii, three buttons under it, then who and where."""
-    s = Sheet(5, title, seed=2)
+    """One game, at its gate: a torii, two buttons under it, then who and where."""
+    s = Sheet(6, title, seed=2)
     middle, y = W // 2, TOP + 2 * SLOT - 2
     s.village(y, middle, 36, seed=5)
     s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
@@ -381,9 +348,9 @@ def gate(title, icon, col, players, place):
     s.picture(middle - 9, y - 19, icon, 2)
     for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
         s.lantern(x, TOP - 1, rope=rope)
-    s.button(GATE["jouer"], 3, 2, (110, 206, 122), "jouer", "Jouer")
-    s.button(GATE["voir"], 3, 2, (255, 214, 92), "oeil", "Regarder")
-    s.button(GATE["autres"], 3, 2, (190, 134, 255), "boussole", "Les jeux")
+    s.button(GATE["jouer"], 4, 2, (110, 206, 122), "jouer", "Jouer")
+    s.button(GATE["voir"], 4, 2, (255, 214, 92), "oeil", "Regarder")
+    foot(s, 5)
     s.signs(TOP + 4 * SLOT + 6, ("gens", players), ("carte", place))
     return s.im
 
@@ -396,12 +363,12 @@ def modes_at(count):
     return places
 
 
-WATCHED, OTHERS = ((4, 0), 4), ((4, 5), 4)  # under them
+WATCHED = ((4, 2), 5)  # under them
 
 
 def modes(title, icon, col, names):
     """A duel, at its gate: how many a side. The last square of each button is for the lantern of who waits."""
-    s = Sheet(5, title, seed=2)
+    s = Sheet(6, title, seed=2)
     middle, y = W // 2, TOP + 2 * SLOT - 2
     s.village(y, middle, 36, seed=5)
     s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
@@ -411,22 +378,26 @@ def modes(title, icon, col, names):
         s.lantern(x, TOP - 1, rope=rope)
     for name, (at, columns) in zip(names, modes_at(len(names))):
         s.choice(at, columns, col, "epees", name)
-    (at, columns), (other, wide) = WATCHED, OTHERS
+    at, columns = WATCHED
     s.button(at, columns, 1, (255, 214, 92), "oeil", "Regarder")
-    s.button(other, wide, 1, (190, 134, 255), "boussole", "Les jeux")
+    foot(s, 5)
     return s.im
 
 
+CARDS = 6  # maps on a page: more of them take another one
+SIDE = {"voir": 0, "hasard": 6}  # on both sides of the moon: watch the busiest map, draw one; three columns each
+
+
 def cards(count):
-    """Where the cards of the maps stand, three columns by two rows each: under a gate, or under the moon only."""
-    assert count <= 6, "too many maps for the window of a game"
+    """Where the cards of the maps of a page stand, three columns by two rows each: under a gate, or the moon only."""
+    assert 1 <= count <= CARDS
     top = 2 if count < 4 else 1
     return [(top + 2 * (k // 3), 3 * (k % 3)) for k in range(count)]
 
 
-def maps(title, icon, col, scenes, names):
-    """The maps of a game: a picture for each. Its upper right square is for the lantern of who is there."""
-    places = cards(len(names))
+def maps(title, icon, col, scenes, names, page=1, pages=1):
+    """A page of the maps of a game: a picture for each. Its upper right square is for the lantern of who is there."""
+    places = cards(len(names) if pages == 1 else CARDS)[: len(names)]
     top, rows = places[0][0], places[-1][0] + 3
     s = Sheet(rows, title, seed=2)
     middle, y = W // 2, TOP + top * SLOT - 2
@@ -441,7 +412,9 @@ def maps(title, icon, col, scenes, names):
         s.moon(middle, TOP + 8, 8, mix(col, NIGHT, 0.55), mix(col, NIGHT, 0.64))
         s.village(y - 1, middle, 15, seed=11)
         s.picture(middle - 4, TOP + 4, icon)
-    for k, (name, at) in enumerate(zip(names, places), 1):
+    s.button((top - 1, SIDE["voir"]), 3, 1, (255, 214, 92), "oeil", "Voir")
+    s.button((top - 1, SIDE["hasard"]), 3, 1, (110, 206, 122), "de", "Hasard")
+    for k, (name, at) in enumerate(zip(names, places), CARDS * (page - 1) + 1):
         x, y = s.square(*at)
         w, h = 3 * SLOT - 2, 2 * SLOT - 2
         s.box(x + 1, y + 1, w, h, mix(col, INK, 0.62))
@@ -451,8 +424,7 @@ def maps(title, icon, col, scenes, names):
         for a, b in ((1, 1), (1, h), (w, 1), (w, h)):
             s.dot(x + a, y + b, NIGHT)
         s.write(x + 1 + (w - s.wide(name)) // 2, y + h - 8, name)
-    s.button((rows - 1, 0), 4, 1, (110, 206, 122), "de", "Au hasard")
-    s.button((rows - 1, 5), 4, 1, (190, 134, 255), "boussole", "Les jeux")
+    foot(s, rows - 1, arrows=(page > 1, page < pages))
     return s.im
 
 
@@ -512,7 +484,6 @@ def grid(title, rows, squares, col, icon):
 
 # The founder's menu (fondateur.py): six buttons, then a list and a question that several windows share
 SIX = [(row, column) for row in (1, 3) for column in (0, 3, 6)]  # three columns, two rows each
-BACK = ((4, 2), 5)
 YES_NO = (1, 0), (1, 5)  # four columns, two rows each
 
 
@@ -528,14 +499,14 @@ def founder(title, buttons):
     return s.im
 
 
-def founder_list(title, squares):
+def founder_list(title, squares, arrows=()):
     s = Sheet(5, title, seed=9)
     middle = W // 2
     s.moon(middle, TOP + 8, 8, (112, 88, 120), (92, 72, 108))
     s.village(TOP + SLOT - 3, middle, 15, seed=11)
     s.picture(middle - 4, TOP + 4, "fleur")
     s.wells(squares, PINK)
-    s.button(BACK[0], BACK[1], 1, (190, 134, 255), "boussole", "Retour")
+    foot(s, 4, star=False, arrows=arrows)
     return s.im
 
 
@@ -549,8 +520,8 @@ def sure(title):
 
 
 # The profile of a player (profil.py)
-def profile(title, squares):
-    s = Sheet(5, title, seed=12)
+def profile(title, squares, arrows=()):
+    s = Sheet(6, title, seed=12)
     middle = W // 2
     s.village(TOP + SLOT - 3, middle, 17, seed=8)
     s.wells([(0, 4)], (255, 214, 92))
@@ -562,6 +533,7 @@ def profile(title, squares):
         s.petals(4, x + 2, y + 2, x + 15, y + 15)
     s.button((4, 0), 4, 1, (255, 214, 92), "coupe", "Succès")
     s.button((4, 4), 5, 1, (255, 158, 207), "fleur", "Récompenses")
+    foot(s, 5, star=False, arrows=arrows)
     return s.im
 
 
@@ -572,7 +544,7 @@ def achievements(title, squares):
     s.village(TOP + SLOT - 3, middle, 15, seed=6)
     s.picture(middle - 4, TOP + 4, "coupe")
     s.wells(squares, (255, 214, 92))
-    s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
+    foot(s, 5, star=False)
     return s.im
 
 
@@ -595,9 +567,9 @@ def rewards(title, trails, effects, founder=(), crown=None):
         x, y = s.square(5, 4)
         s.im.alpha_composite(crown, (x - 9 + (SLOT - crown.width) // 2, y))
         s.wells(founder, (232, 58, 84))
-        s.button((5, 0), 3, 1, (190, 134, 255), "boussole", "Retour")
+        s.button((5, 0), 3, 1, (190, 134, 255), "torii", "Retour")
     else:
-        s.button((5, 2), 5, 1, (190, 134, 255), "boussole", "Retour")
+        foot(s, 5, star=False)
     return s.im
 
 
@@ -678,9 +650,10 @@ def light(im):
     return out
 
 
-def files(sheets):
-    """path -> picture or JSON: a texture for each window, the font that names them, and the paper of the texts."""
-    out = {}
+def files(sheets, more=({}, [])):
+    """path -> picture or JSON: a texture for each window, the font that names them, and the paper of the texts.
+    more: other files, and what the font needs for them (feuilles.py)."""
+    out = dict(more[0])
     providers = [{"type": "space", "advances": {START: -8, END: -(W + 1 - 8)}}]
     for k, (name, im) in enumerate(sheets.items()):
         out[f"assets/minijeux/textures/font/fenetre_{name}.png"] = light(im)
@@ -693,7 +666,7 @@ def files(sheets):
                 "chars": [chr(0xE100 + k)],
             }
         )
-    out["assets/minijeux/font/fenetre.json"] = {"providers": providers}
+    out["assets/minijeux/font/fenetre.json"] = {"providers": providers + more[1]}
     out["assets/minijeux/items/vide.json"] = {"model": {"type": "minecraft:empty"}}
     back, over, scaling = paper()
     for name, im in (("background", back), ("frame", over)):

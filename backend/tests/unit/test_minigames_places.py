@@ -36,14 +36,20 @@ def test_the_other_games_keep_every_place() -> None:
     }
 
 
+def archive_names() -> list[str]:
+    return shipped().namelist()
+
+
 @pytest.mark.parametrize("game", LIMITED)
 def test_every_way_in_counts_the_places(game: str) -> None:
     enter = f"function minijeux:places/{game}/va"
     order = f"trigger mj_carte set {_number(game)}"
     door = _settings(f"zMenu/inventories/mj_{game}.yml")
     assert order in str(door["items"]["jouer"]) and f"{game} join" not in str(door)
-    compass = str(_settings("zMenu/inventories/mj_jeux.yml"))
-    assert f"'{order}'" in compass and f"{game} join" not in compass
+    windows = [name for name in archive_names() if "/mj_page_" in name or "/mj_jeux." in name]
+    pages = "".join(str(_settings(name)) for name in windows)
+    assert f"trigger mj_menu set {11_000_000 + _number(game)}'" in pages
+    assert f"{game} join" not in pages
     assert f"matches {_number(game)} run return run {enter}\n" in _function("carte/demande")
     assert enter in _function("groupe/entre")
     assert f"function minijeux:places/{game}/partage" in _function(f"soiree/entrer_{game}")
@@ -88,8 +94,10 @@ def test_who_only_watched_comes_first_the_next_time(game: str) -> None:
 
 @pytest.mark.parametrize(("game", "most"), LIMITED.items())
 def test_players_read_how_many_can_play(game: str, most: int) -> None:
-    for name in ("mj_jeux", f"mj_{game}"):
-        lore = str(_settings(f"zMenu/inventories/{name}.yml"))
+    for name in ("mj_page_", f"mj_{game}.yml"):
+        lore = "".join(
+            str(_settings(k)) for k in archive_names() if f"/zMenu/inventories/{name}" in k
+        )
         assert f"<white>{EXPECTED[game].least} à {most}" in lore
 
 

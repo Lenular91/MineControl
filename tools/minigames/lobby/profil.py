@@ -18,7 +18,7 @@ import math
 import re
 from types import SimpleNamespace
 
-from lobby import couronne, parures
+from lobby import catalogue, couronne, parures
 from rendu import fenetres
 from rendu.fenetres import soft
 
@@ -27,7 +27,7 @@ OPEN, SUCCESS, REWARDS = (
     2,
     3,
 )  # the orders of the trigger mj_prof, then 100 + a title, 200 + a trail, 300 + an effect
-TITLE, TRAIL, EFFECT = 100, 200, 300
+TITLE, TRAIL, EFFECT, PAGE = 100, 200, 300, 400  # the last one: a page of the games, from the second
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "gray"
 FIRST = "En balade"  # the title of who has none yet
 PVP = (
@@ -123,6 +123,7 @@ EFFECTS = (
 )
 SQUARES = [(r, c) for r in (1, 2, 3, 4) for c in range(1, 8)]  # of the achievements
 GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(9)]
+pages = lambda games: [games[k : k + len(GAMES_AT)] for k in range(0, max(1, len(games)), len(GAMES_AT))]
 TRAILS_AT = [(2, c) for c in range(1, 8)]
 EFFECTS_AT = [(4, c) for c in range(1, 7)]
 assert len(ACHIEVEMENTS) == len(SQUARES)
@@ -188,7 +189,10 @@ def write(kit, arenas, games):
         won = "execute if score #pr_gagne mj_n matches 1 "
         pair = f"score #{i}_prof mj_n matches 2.."
         most = lambda score: f"scoreboard players operation @s {best} > @s {score}"
-        L = ["execute unless score @s mj_rang matches 1.. run return run " + call("oublie")]
+        L = [
+            f"function {NS}:menu/recent {{n:{1 + [o.id for o in games].index(g)}}}",  # for the home of the compass
+            "execute unless score @s mj_rang matches 1.. run return run " + call("oublie"),
+        ]
         if a.together:
             # somebody alone who gives up has not played
             L.append(f"execute unless {pair} if score @s mj_rang matches 101 run return run {call('oublie')}")
@@ -457,61 +461,67 @@ def write(kit, arenas, games):
     s = "\u00a0"
     F("ecrit_s", f'$data modify storage {ST} a.r$(k) set value "$(m){s}min{s}$(z)$(s){s}s"')
     F("ecrit_t", f'$data modify storage {ST} a.r$(k) set value "$(m){s}min{s}$(z)$(s),$(y)$(c){s}s"')
-    F(
-        "ouvre",
-        "execute if entity @s[gamemode=spectator] run return run "
-        + say(
-            grey("On ne clique pas en volant : "), white("/hub"), grey(" d'abord, puis rouvre ton profil.")
-        ),
-        call("verifie"),
-        f"data modify storage {ST} a set value {{"
-        + ",".join(f'r{k}:"{soft("à faire")}"' for k in range(1, len(lines_of) + 1))
-        + "}",
-        *[
-            f"execute store result storage {ST} a.{key}{k} int 1 run scoreboard players get @s {score}{g.id}"
-            for k, g in enumerate(games, 1)
-            for key, score in (("p", "mj_pa_"), ("v", "mj_vi_"))
-        ],
-        *[
-            f"execute store result storage {ST} a.{key} int 1 run scoreboard players get @s {score}"
-            for key, score in (("pt", "mj_pa"), ("vt", "mj_vi"), ("su", "mj_su"), ("se", "mj_suite"))
-        ],
-        *[
-            line
-            for k, (_, _, score, how) in enumerate(lines_of, 1)
-            for line in (
-                [
-                    f"execute if score @s {score} matches 1.. store result storage {ST} a.r{k} int 1"
-                    f" run scoreboard players get @s {score}"
-                ]
-                if how == "nombre"
-                else [
-                    f"data modify storage {ST} b set value {{k:{k}}}",
-                    f"execute if score @s {score} matches 1.. run scoreboard players operation #pr_u mj_n = @s {score}",
-                    f"execute if score @s {score} matches 1.. run {call(how)}",
-                ]
-            )
-        ],
-        f'data modify storage {ST} a.ti set value "{soft(FIRST)}"',
-        *[
-            f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.ti set value "{soft(title)}"'
-            for k, title in (
-                *((k, a[2]) for k, a in enumerate(ACHIEVEMENTS, 1)),
-                (parures.OWN, parures.TITLE),
-            )
-        ],
-        f"{call('ouvre_profil')} with storage {ST} a",
-    )
+    rank = {g.id: k for k, g in enumerate(games, 1)}
     argument = lambda keys: " ".join(f"{k}:$({k})" for k in keys)
-    F(
-        "ouvre_profil",
-        "$zmenu open mj_profil @s false "
-        + argument(
-            [f"{c}{k}" for k in range(1, len(games) + 1) for c in "pv"]
-            + [f"r{k}" for k in range(1, len(lines_of) + 1)]
-            + ["pt", "vt", "su", "se", "ti"]
-        ),
-    )
+    for page, some in enumerate(pages(games), 1):  # each one only reads the scores of its own games
+        mine = [(k, *line) for k, line in enumerate(lines_of, 1) if line[0] in {g.id for g in some}]
+        name = "ouvre" if page == 1 else f"ouvre_{page}"
+        F(
+            name,
+            "execute if entity @s[gamemode=spectator] run return run "
+            + say(
+                grey("On ne clique pas en volant : "),
+                white("/hub"),
+                grey(" d'abord, puis rouvre ton profil."),
+            ),
+            call("verifie"),
+            f"data modify storage {ST} a set value {{"
+            + ",".join(f'r{k}:"{soft("à faire")}"' for k, *_ in mine)
+            + "}",
+            *[
+                f"execute store result storage {ST} a.{key}{rank[g.id]} int 1 run scoreboard players get @s {score}{g.id}"
+                for g in some
+                for key, score in (("p", "mj_pa_"), ("v", "mj_vi_"))
+            ],
+            *[
+                f"execute store result storage {ST} a.{key} int 1 run scoreboard players get @s {score}"
+                for key, score in (("pt", "mj_pa"), ("vt", "mj_vi"), ("su", "mj_su"), ("se", "mj_suite"))
+            ],
+            *[
+                line
+                for k, _, _, score, how in mine
+                for line in (
+                    [
+                        f"execute if score @s {score} matches 1.. store result storage {ST} a.r{k} int 1"
+                        f" run scoreboard players get @s {score}"
+                    ]
+                    if how == "nombre"
+                    else [
+                        f"data modify storage {ST} b set value {{k:{k}}}",
+                        f"execute if score @s {score} matches 1.. run scoreboard players operation #pr_u mj_n = @s {score}",
+                        f"execute if score @s {score} matches 1.. run {call(how)}",
+                    ]
+                )
+            ],
+            f'data modify storage {ST} a.ti set value "{soft(FIRST)}"',
+            *[
+                f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.ti set value "{soft(title)}"'
+                for k, title in (
+                    *((k, a[2]) for k, a in enumerate(ACHIEVEMENTS, 1)),
+                    (parures.OWN, parures.TITLE),
+                )
+            ],
+            f"{call(f'{name}_profil')} with storage {ST} a",
+        )
+        F(
+            f"{name}_profil",
+            f"$zmenu open mj_profil{'' if page == 1 else f'_{page}'} @s false "
+            + argument(
+                [f"{c}{rank[g.id]}" for g in some for c in "pv"]
+                + [f"r{k}" for k, *_ in mine]
+                + ["pt", "vt", "su", "se", "ti"]
+            ),
+        )
     lit = lambda key, k, name, icon: [
         f"execute if entity @s[{has(NS, name)}] run data modify storage {ST} a merge value"
         f' {{m{key}{k}:"{icon.upper()}",e{key}{k}:"{soft("débloqué")}"}}'
@@ -606,6 +616,7 @@ def write(kit, arenas, games):
             f"execute if score #q mj_n matches {order} run return run {call(run)}"
             for order, run in (
                 (OPEN, "ouvre"),
+                *((PAGE + k, f"ouvre_{k}") for k in range(2, len(pages(games)) + 1)),
                 (SUCCESS, "succes"),
                 (REWARDS, "recompenses"),
                 *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
@@ -861,21 +872,6 @@ def windows(frame, small, games):
             },
         }
     }
-    for k, (g, at) in enumerate(zip(games, GAMES_AT, strict=False), 1):
-        lore = ["", f"<gray>Parties : <white>{arg(f'p{k}')}", f"<gray>Victoires : <white>{arg(f'v{k}')}"]
-        for words, _, _ in kept[g.id]:
-            number += 1
-            lore.append(f"<gray>{words} : <{GOLD}>{arg(f'r{number}')}")
-        it[g.id] = {
-            "slot": slot(at),
-            "item": {
-                "material": g.icon.upper(),
-                "name": f"<{g.hexa}><b>{small(g.name)}</b>",
-                "flags": flags,
-                "lore": lore,
-            },
-        }
-    assert len(games) <= len(GAMES_AT)
     for at, columns, name, col, lines, value in (
         ((4, 0), 4, "succès", GOLD, ["Ceux que tu as, et les titres", "qu'ils donnent"], SUCCESS),
         ((4, 4), 5, "récompenses", PINK, ["Traînées et effets de victoire"], REWARDS),
@@ -886,11 +882,41 @@ def windows(frame, small, games):
             **click,
             "actions": order(value),
         }
-    draw = lambda text: fenetres.profile(text, GAMES_AT[: len(games)])
-    out = {"profil": {"size": 45, "name": frame("profil", draw, "ton profil", "#ffd9ea"), "items": it}}
+    it |= catalogue.foot(small, 5)
+    out, cut, k = {}, pages(games), 0
+    for page, some in enumerate(cut, 1):
+        own = {}
+        for g, at in zip(some, GAMES_AT):
+            k += 1
+            lore = ["", f"<gray>Parties : <white>{arg(f'p{k}')}", f"<gray>Victoires : <white>{arg(f'v{k}')}"]
+            for words, _, _ in kept[g.id]:
+                number += 1
+                lore.append(f"<gray>{words} : <{GOLD}>{arg(f'r{number}')}")
+            own[g.id] = {
+                "slot": slot(at),
+                "item": {
+                    "material": g.icon.upper(),
+                    "name": f"<{g.hexa}><b>{small(g.name)}</b>",
+                    "flags": flags,
+                    "lore": lore,
+                },
+            }
+        arrows = (page > 1, page < len(cut))
+        for column, there, to in zip(fenetres.TURNS, arrows, (page - 1, page + 1)):
+            if there:
+                own[f"page_{to}"] = {
+                    "slot": 9 * 5 + column,
+                    "item": fenetres.unseen(f"<{PINK}><b>{small(f'page {to}')}</b>", ["<gray>Tes autres jeux"]),
+                    **click,
+                    "actions": order(OPEN if to == 1 else PAGE + to),
+                }
+        draw = lambda text: fenetres.profile(text, GAMES_AT[: len(some)], arrows)
+        name = "profil" if page == 1 else f"profil_{page}"
+        out[name] = {"size": 54, "name": frame(name, draw, "ton profil", "#ffd9ea"), "items": it | own}
 
+    feet = lambda: catalogue.foot(small, 5)
     back = {
-        "slots": fenetres.spread((5, 2), 5, 1),
+        "slots": fenetres.spread((5, 0), 3, 1),
         "item": fenetres.unseen(f"<#c77dff><b>{small('retour')}</b>", ["<gray>Ton profil"]),
         **click,
         "actions": order(OPEN),
@@ -921,7 +947,7 @@ def windows(frame, small, games):
     out["profil_succes"] = {
         "size": 54,
         "name": frame("profil_succes", draw, "tes succès", "#ffd9ea"),
-        "items": it | {"retour": back},
+        "items": it | feet() | {"retour": back},
     }
     it = {}
     for key, kind, all_of, places, base in (
@@ -949,7 +975,7 @@ def windows(frame, small, games):
     out["profil_recompenses"] = {
         "size": 54,
         "name": frame("profil_recompenses", draw, "récompenses", "#ffd9ea"),
-        "items": it | {"retour": back},
+        "items": it | feet() | {"retour": back},
     }
     own = {
         f"fondateur_{k}": {
@@ -991,6 +1017,6 @@ def windows(frame, small, games):
     out["profil_parures"] = {
         "size": 54,
         "name": frame("profil_parures", draw, "récompenses", "#ffd9ea"),
-        "items": it | own | {"retour": back | {"slots": fenetres.spread((5, 0), 3, 1)}},
+        "items": it | own | {"retour": back},
     }
     return out

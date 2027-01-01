@@ -74,7 +74,11 @@ def test_a_game_is_counted_before_its_marks_go(arena: str) -> None:
 @pytest.mark.parametrize("arena", ARENAS)
 def test_a_win_needs_somebody_else_except_together(arena: str) -> None:
     text = _profile(f"compte_{arena}")
-    assert text.startswith("execute unless score @s mj_rang matches 1.. run return")  # cut short
+    lines = text.splitlines()
+    assert lines[0].startswith("function minijeux:menu/recent {n:")  # what the home shows again
+    assert lines[1].startswith(
+        "execute unless score @s mj_rang matches 1.. run return"
+    )  # cut short
     wins = [line for line in text.splitlines() if "#pr_gagne mj_n 1" in line]
     assert wins
     alone = ROOMS.get(arena, arena) in TOGETHER

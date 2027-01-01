@@ -241,11 +241,12 @@ def rooms(base, halls, kit, *, number, teams):
                 f"execute store result storage {NS}:salon a.g{size} int 1 run scoreboard players get #g mj_n",
             )
         ],
+        f'function {NS}:menu/aimes {{n:{number},ou:"{NS}:salon"}}',
         f"{call('fenetre_ouvre')} with storage {NS}:salon a",
     )
     F(
         "fenetre_ouvre",
-        f"$zmenu open mj_{B} @s false " + " ".join(f"{k}{size}:$({k}{size})" for size in sizes for k in "wg"),
+        f"$zmenu open mj_{B} @s false " + " ".join(f"{k}{size}:$({k}{size})" for size in sizes for k in "wg") + " f:$(f)",
     )
     F(
         "demande",  # as who asked, #q: a size, or one of the two others

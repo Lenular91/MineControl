@@ -862,7 +862,7 @@ def _lobby() -> tuple[Mapping[tuple[int, int, int], str], tuple[tuple[int, int],
     for the tests that look at it: none of them can change it."""
     pack = _data_pack()
     icons = re.findall(
-        r"^summon interaction (\S+) \S+ (\S+) \{Tags:\[mj_deco,mj_",
+        r"^summon interaction (\S+) \S+ (\S+) \{Tags:\[mj_deco,mj_(?!guide_|case_)",
         pack["function/deco.mcfunction"],
         re.M,
     )
@@ -942,7 +942,7 @@ def test_the_games_of_a_family_stand_together() -> None:
     _, stands = _lobby()
     families = {game.id: game.category for game in minigames_bundle().games}
     names = re.findall(
-        r"^summon interaction \S+ \S+ \S+ \{Tags:\[mj_deco,mj_(\w+)\]",
+        r"^summon interaction \S+ \S+ \S+ \{Tags:\[mj_deco,mj_((?!guide_|case_)\w+)\]",
         _data_pack()["function/deco.mcfunction"],
         re.M,
     )
@@ -972,14 +972,38 @@ def test_the_compass_leads_to_each_quarter() -> None:
     for x, y, z in spots.values():
         assert blocks.get((x, y, z), "air") == blocks.get((x, y + 1, z), "air") == "air", (x, z)
     assert any("mj_quartier=1.." in line for line in pack["function/tick.mcfunction"].splitlines())
-    window = _settings("zMenu/inventories/mj_jeux.yml")["items"]
-    labels = [item for name, item in window.items() if name.startswith("quartier_")]
-    orders = [item["actions"][1]["commands"] for item in labels]
-    assert orders == [[f"trigger mj_quartier set {k}"] for k in range(1, 6)]
-    used = [slot for item in labels for slot in item["slots"]]
-    games = [item["slot"] for name, item in window.items() if name.endswith("_0")]
-    assert len(set(used)) == len(used)
-    assert not set(used) & set(games)
+    orders = {}
+    for name in shipped().namelist():
+        if "/mj_page_" in name:
+            items = _settings(name)["items"]
+            (label,) = [item for key, item in items.items() if key.startswith("quartier_")]
+            games = [item["slot"] for key, item in items.items() if key.endswith("_0")]
+            assert not set(label["slots"]) & set(games)
+            (order,) = label["actions"][1]["commands"]
+            orders[name] = order
+    assert set(orders.values()) == {f"trigger mj_quartier set {k}" for k in range(1, 6)}
+
+
+def test_a_guide_and_a_case_stand_on_the_square_for_each_family() -> None:
+    """In nothing, and far enough from every gate to click the right one."""
+    blocks, stands = _lobby()
+    found = re.findall(
+        r"^summon interaction (\S+) (\S+) (\S+) \{Tags:\[mj_deco,mj_(guide|case)_(\w+)\]",
+        _data_pack()["function/deco.mcfunction"],
+        re.M,
+    )
+    assert len(found) == 10
+    spots = []
+    for x, y, z, _, _ in found:
+        spot = (int(float(x) // 1), int(float(y) // 1), int(float(z) // 1))
+        for up in range(3):
+            block = blocks.get((spot[0], spot[1] + up, spot[2]), "air")
+            assert block == "air", (spot, block)
+        spots.append((spot[0], spot[2]))
+    assert all(math.dist(one, gate) > 3.5 for one in spots for gate in stands)
+    assert all(math.dist(one, two) > 8 for one in spots for two in spots if one != two)
+    for kind in ("guide", "case"):
+        assert len({family for *_, one, family in found if one == kind}) == 5
 
 
 def test_the_gates_of_the_lobby_are_whole() -> None:
@@ -1077,7 +1101,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     pack = _data_pack()
     named = re.findall(
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
-        pack["function/accueil/seconde.mcfunction"],
+        pack["function/accueil/portes.mcfunction"],
     )
     assert {game for _, game in named} == set(EXPECTED) and len(named) == len(EXPECTED)
     assert all(score == game for score, game in named)
@@ -1091,7 +1115,10 @@ def test_the_lobby_has_a_place_for_the_rankings_it_is_told() -> None:
     assert set(re.findall(r"\$\((\w+)\)", told)) == {"soiree", "general"}
     # The signs are put again after an update: they find what was told in the storage
     signs = [k for k in pack["function/deco.mcfunction"].splitlines() if "_tout_vu" not in k]
-    assert signs[-1] == "function minijeux:classement/affiche"
+    assert signs[-2:] == [
+        "function minijeux:classement/affiche",
+        "scoreboard players set #portes mj_n 1",  # and the names over the gates
+    ]
     for board in ("soiree", "general"):
         lines = pack[f"function/classement/{board}.mcfunction"]
         shown = re.findall(

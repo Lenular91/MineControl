@@ -18,7 +18,7 @@ from moteur.arenes import BASE_OF, HALLS, MOST, RACES, SHOWN
 from moteur.commun import GAME_VERSION, NAME, NS, J
 from moteur.plan import found
 from outils.regles import monstres, trousse
-from rendu import fenetres, glace, hud
+from rendu import fenetres, feuilles, glace, hud
 
 REPO = Path(__file__).resolve().parents[3]
 BUNDLE = REPO / "backend/src/minecontrol/assets/minigames.zip"
@@ -76,7 +76,7 @@ def textures(site):
             of_games |= found(module).files(fenetres.light)
     h = hud.build(
         raw_pack,
-        fenetres.files(site.sheets)
+        fenetres.files(site.sheets, feuilles.files())
         | trousse.files()
         | personnages.files()
         | banniere.files(NAME)
