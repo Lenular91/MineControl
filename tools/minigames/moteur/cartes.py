@@ -3,7 +3,7 @@
 A map is an arena of its own, with its own times. A player asks for one with the trigger ``mj_carte``: its value
 is the number of the arena to play there; with one of the ranges of numeros.py, it watches the arena, opens the
 window of a game, watches its busiest map or draws one. An evening led from MineControl draws a map for everybody: never the
-last one again, nor one where others play.
+last one again, nor one where others play. Beyond a page of maps, their window has others (catalogue.py).
 """
 
 from moteur import records, rejouer, veille
@@ -11,8 +11,9 @@ from moteur.numeros import ANY, BUSIEST, WATCH, WINDOW
 from outils.regles.duels import GREY, PINK_LINK, ROSE
 
 
-def maps(base, halls, kit, *, number, race):
-    """The functions of one game. halls: its maps, the game itself first; race: nobody enters once it has started."""
+def maps(base, halls, kit, *, number, race, on_page):
+    """The functions of one game. halls: its maps, the game itself first; race: nobody enters once it has started;
+    on_page: how many maps its window shows at once."""
     B, NS, SNBT = base["id"], kit.NS, kit.SNBT
     ST = f"{NS}:cartes"
     F = lambda name, *lines: kit.W(kit.fn / f"carte/{B}/{name}.mcfunction", "\n".join(lines) + "\n")
@@ -127,10 +128,10 @@ def maps(base, halls, kit, *, number, race):
 
     # ------------------------------------------------------------------ the window
     told = ["n", "e", *(records.TOLD if race else "")]
-    L = []
+    rows = []
     for k, g in enumerate(halls, 1):
         i = g["id"]
-        L += [  # n: how many are there; e: 0 nobody, 1 they wait, 2 they play
+        L = [  # n: how many are there; e: 0 nobody, 1 they wait, 2 they play
             f"execute store result score #w mj_n if entity {here(g)}",
             f"execute store result storage {ST} a.n{k} int 1 run scoreboard players get #w mj_n",
             f"data modify storage {ST} a.e{k} set value 0",
@@ -140,12 +141,21 @@ def maps(base, halls, kit, *, number, race):
         ]
         if race:
             L += records.told(NS, ST, k, i, g.get("best", "mj_record"))
-    F("fenetre", *L, f"{call('fenetre_ouvre')} with storage {ST} a")
-    F(
-        "fenetre_ouvre",
-        f"$zmenu open mj_{B} @s false "
-        + " ".join(f"{a}{k}:$({a}{k})" for k in range(1, count + 1) for a in told),
-    )
+        rows.append((k, L))
+    for page, some in enumerate((rows[k : k + on_page] for k in range(0, count, on_page)), 1):
+        more, window = ("", B) if page == 1 else (f"_{page}", f"{B}_p{page}")
+        F(
+            f"fenetre{more}",  # only the maps of that page
+            *[line for _, L in some for line in L],
+            f'function {NS}:menu/aimes {{n:{number},ou:"{ST}"}}',
+            f"{call(f'fenetre{more}_ouvre')} with storage {ST} a",
+        )
+        F(
+            f"fenetre{more}_ouvre",
+            f"$zmenu open mj_{window} @s false "
+            + " ".join(f"{a}{k}:$({a}{k})" for k, _ in some for a in told)
+            + " f:$(f)",
+        )
     return [
         *((kit.where(g), call("va_" + g["id"])) for g in halls),
         *((WATCH + kit.where(g), call("voir_" + g["id"])) for g in halls),

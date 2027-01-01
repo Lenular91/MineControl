@@ -3,6 +3,7 @@
 JEU = dict(
     id="dropper",
     family="course",
+    first=5,
     arena="Dropper",
     name="Dropper",
     color="blue",

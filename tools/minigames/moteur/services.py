@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from jeux.liste import ALL, GAMES
-from lobby import fondateur, groupes, profil, quartiers, titres
+from lobby import catalogue, fondateur, groupes, profil, quartiers, titres
 from moteur import cartes, places, records, rejouer, salles, veille
 from moteur.arenes import (
     ALONE,
@@ -25,6 +25,7 @@ from moteur.commun import DIM, GR, LOBBY, NS, SC, SNBT, J, W, leave
 from moteur.regles import offer
 from moteur.soiree import placed
 from moteur.sortie import flown
+from rendu import fenetres
 from rendu.barres import NAMED
 from rendu.hud import pill, seg
 
@@ -112,7 +113,7 @@ def services(site):
         [
             order
             for g in CHOICES
-            for order in cartes.maps(g, HALLS(g), site.lobby, number=NUMBER[g["id"]], race=g in RACES)
+            for order in cartes.maps(g, HALLS(g), site.lobby, number=NUMBER[g["id"]], race=g in RACES, on_page=fenetres.CARDS)
         ]
         + [places.limit(g, site.lobby, MOST(g)) for g in FEW]
         + [(NUMBER[g["id"]], veille.enter(NS, g["id"])) for g in ALONE]
@@ -215,5 +216,9 @@ def services(site):
     sec += quartiers.SECOND
     charge += quartiers.LOAD
     tick += ["# Profiles", *lines["tick"]]
+    sec += lines["second"]
+    charge += lines["load"]
+    lines = catalogue.write(site.lobby, lambda g: follow(site, g)[0])
+    tick += ["# The menus", *lines["tick"]]
     sec += lines["second"]
     charge += lines["load"]

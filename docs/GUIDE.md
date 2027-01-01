@@ -666,12 +666,31 @@ remplacer par un monde qui ne les contient pas.
 
 ### Choisir un jeu
 
-La **boussole** ouvre la liste des jeux, rangés par catégorie. Un clic gauche
-vous fait jouer, un clic droit vous fait regarder. La liste montre aussi où sont
-déjà les autres joueurs. La commande `/jeux` l'ouvre également.
+La **boussole** ouvre l'accueil, tout comme la commande `/jeux`. Il montre ce qui vous sert maintenant, et rien d'autre :
+
+- les parties qui attendent des joueurs, d'abord celles où il en manque le moins, puis celles en cours ;
+- les **joueurs connectés** et leur jeu : un clic gauche vous emmène dans leur partie, un clic droit la regarde ;
+- vos jeux favoris et les derniers joués ;
+- des jeux à découvrir, tant que vous n'avez ni favori ni partie.
+
+À gauche, des onglets restent toujours au même endroit : l'accueil, puis une page par catégorie, avec huit jeux à la fois. Les
+flèches du bas changent de page quand une catégorie en a plusieurs.
+
+| Geste sur un jeu | Effet |
+|---|---|
+| Clic gauche | jouer |
+| Clic droit | regarder |
+| Touche **F** (échanger les mains) | ajouter aux favoris, ou retirer |
+
+**Retour** revient à la dernière page vue, **Accueil** à l'accueil. **Hasard** propose un jeu où votre groupe entier peut entrer.
+Favoris et derniers jeux sont à vous seul : ils restent après une déconnexion, un redémarrage ou une mise à jour. Dix favoris au plus.
 
 Au hub, vous arrivez au milieu d'une **grande place** : tous les jeux sont autour de vous, tournés vers le centre. Chaque catégorie a son
-côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le nom d'une catégorie, à gauche dans la boussole, vous y emmène directement.
+côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le titre d'une page de la boussole vous y emmène directement.
+
+Devant chaque côté, un **guide** dit combien de joueurs sont dans sa catégorie et ouvre sa page : Takeshi le samouraï (PvP), Kage le
+ninja (Élimination), Saigyô le moine voyageur (Parcours), Byakko le kitsune (Mystère), Takumi l'artisan (Création). Près de lui, une **vitrine**
+présente ses jeux l'un après l'autre : un clic ouvre celui qu'elle montre.
 
 | Catégorie | Côté | Ce que vous y trouvez |
 |---|---|---|
@@ -709,7 +728,7 @@ Cinq jeux ont plusieurs cartes, et une fenêtre vous laisse choisir :
 | Hide and Seek | Village, Port, Maudit |
 
 Une lanterne montre les cartes où quelqu'un joue déjà. Un clic gauche y entre, un clic
-droit regarde, et **Au hasard** choisit une carte libre. Quand un joueur attend sur une
+droit regarde, et **Hasard** choisit une carte libre. L'étoile met le jeu dans vos favoris. Quand un joueur attend sur une
 carte, le chat propose de le rejoindre. En soirée, tout le monde va sur la même carte,
 tirée au sort.
 

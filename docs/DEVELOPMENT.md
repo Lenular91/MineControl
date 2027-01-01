@@ -122,6 +122,7 @@ Chaque script explique ses options en tête de fichier.
 |---|---|
 | `suite.py` | tous les tests du backend en dix processus, cinq à la fois (environ 6 minutes) ; `suite.py minigames` pour une partie |
 | `archive.py` | ce qu'un changement a fait à l'archive des mini-jeux et au pack de textures, et la taille de l'archive |
+| `catalogue.py` | copie le générateur à part avec de faux jeux et de fausses cartes, pour voir ce qui céderait à 50 ou 100 jeux |
 | `server.py` | garde un serveur d'essai ouvert, lui parle, montre une fenêtre ou les listes affichées |
 | `package.py` | vérifie que le paquet Linux contient bien les fichiers du dossier |
 | `shape.py` | taille du code, fonctions les plus longues, imports en cercle |

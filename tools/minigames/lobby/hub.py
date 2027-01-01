@@ -714,16 +714,17 @@ HOUSES = {  # the games with a building of their own; the others have a gate
 
 
 def settle(games):
-    """The place of each game: its own one, or the first free one of its quarter."""
+    """The place of each game: its own one, or the first free one of its quarter. Those that come after the last one
+    have none: their guide, their case and the compass lead to them."""
     out = {}
     for family, sites in QUARTERS.items():
         mine = [g["id"] for g in games if g["family"] == family]
         for k in [i for i in mine if i in HOME]:
             out[k] = sites[HOME[k]]
         for k in [i for i in mine if i not in HOME]:
-            free = [site for site in sites if site not in out.values()]
-            assert free, f"no place left for {k}: add one to QUARTERS"
-            out[k] = free[0]
+            free = next((site for site in sites if site not in out.values()), None)
+            if free:
+                out[k] = free
     return out
 
 
@@ -1036,7 +1037,7 @@ def hub(games):
     for g in games:
         g["light"], g["glass2"] = g.get("stand", ("pearlescent_froglight", g["glass"]))
     places = settle(games)
-    there = {places[g["id"]][:2]: g for g in games}
+    there = {places[g["id"]][:2]: g for g in games if g["id"] in places}
     for c in STANDS:  # all of them first: they stand so close that one would cut the next
         B.pop(c, None)
     for k, (x, z, n) in enumerate(SITES):
@@ -1386,4 +1387,4 @@ def hub(games):
     for x, y, z in [k for k, b in B.items() if b == "lily_pad"]:
         if B.get((x, y - 1, z)) != "water":
             del B[x, y, z]
-    return B, [places[g["id"]][:2] for g in games]
+    return B, {g["id"]: places[g["id"]][:2] for g in games if g["id"] in places}

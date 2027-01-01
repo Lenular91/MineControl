@@ -19,7 +19,7 @@ names before the ADR 0106, whose table says where they went.
 1. `jeux/<id>/<map>.py`: its drawing, with the tools of `outils/dessin/`. It receives the plan (`g`), returns the blocks, and adds to `g` the
    places that the rules need.
 2. `jeux/<id>/fiche.py`: an entry **at the end** of `maps`, with what differs from the first one: name, `draw`, `about`, `sky`, `best` for a race, `at`
-   (or its name at the end of `ROW`, in `jeux/liste.py`). More than 6 maps do not fit the window.
+   (or its name at the end of `ROW`, in `jeux/liste.py`). Six maps a page, the pages make themselves.
 3. `jeux/<id>/vignettes.py`: its picture. `jeux/<id>/ciel.py`: its sky, if it is a new one.
 4. Checks that stop the build when the map cannot be played: reachable, lit, no way out, possible for a player.
 
@@ -27,8 +27,8 @@ names before the ADR 0106, whose table says where they went.
 
 1. `jeux/<id>/`: `fiche.py` (the words are in `jeux/cles.py`), `regles.py` (what it may offer is at the top of `moteur/regles.py`), its map.
 2. `jeux/liste.py`: its name **at the end** of `GAMES_IN_ORDER`.
-3. Only if it needs them: an icon (`rendu/hud.py`), an achievement (at the end of `lobby/profil.py`), a free place for its family
-   (`QUARTERS`, `lobby/hub.py`).
+3. Only if it needs them: an icon (`rendu/hud.py`), an achievement (at the end of `lobby/profil.py`), a `short` name for its card.
+   Without a free place for its family (`QUARTERS`, `lobby/hub.py`), it has no gate: its guide and the compass lead to it.
 4. What two games need goes to `outils/`: a game never imports another one.
 5. `tools/robots`: its sheet, `win` at least, `both` and `late` when they can happen. A test fails without it.
 6. Must work: leaving, a lost connection, a visitor, replay, groups, odd numbers of players, 2 players.

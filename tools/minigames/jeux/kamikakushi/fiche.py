@@ -5,6 +5,7 @@ JEU = dict(
     family="secret",
     arena="Kamikakushi",
     name="Kamikakushi",
+    short="Kami-kakushi",
     color="aqua",
     hexa="#b9c8e8",
     game="kamikakushi",  # a story in a night train and a forest; all together

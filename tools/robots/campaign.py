@@ -20,6 +20,7 @@ from pathlib import Path
 from lab import ARENAS, Lab, LabError  # first: it says where the other modules are
 
 import checks
+import patience
 import scenarios
 from games import SHEETS
 
@@ -55,6 +56,10 @@ def plan(arenas: list[str], what: list[str]) -> dict[str, list[str]]:
     return {ident: list_ for ident, list_ in found.items() if list_}
 
 
+def _play(lab: Lab, ident: str, what: str) -> checks.Report:
+    return (scenarios.scenario if what in scenarios.SCENARIOS else checks.round_)(lab, ident, what)
+
+
 def run(lab: Lab, jobs: dict[str, list[str]], together: int, say=print) -> list[checks.Report]:
     seats, reports, lock = Seats(52), [], threading.Lock()
 
@@ -63,8 +68,7 @@ def run(lab: Lab, jobs: dict[str, list[str]], together: int, say=print) -> list[
         for what in some:
             seats.take(need)
             try:
-                play = scenarios.scenario if what in scenarios.SCENARIOS else checks.round_
-                report = play(lab, ident, what)
+                report = _play(lab, ident, what)
             finally:
                 seats.give(need)
             with lock:
@@ -81,7 +85,7 @@ def run(lab: Lab, jobs: dict[str, list[str]], together: int, say=print) -> list[
     return reports
 
 
-def table(reports: list[checks.Report], troubles: list[str]) -> str:
+def table(reports: list[checks.Report], troubles: list[str], again: list[tuple[checks.Report, checks.Report]]) -> str:
     """The report as a page: a line for each game, then what went wrong."""
     lines = ["| Game | Arenas | Checks | Problems | Wake |", "|---|---|---|---|---|"]
     for game in SHEETS:
@@ -93,6 +97,11 @@ def table(reports: list[checks.Report], troubles: list[str]) -> str:
             lines.append(f"| {game} | {len({r.arena for r in mine})} | {len(mine)} | {bad} | {slow} |")
     lines += ["", "## Problems", ""]
     lines += [f"- {r.arena}, {r.scenario}: {p}" for r in reports for p in r.problems] or ["None."]
+    if again:
+        lines += ["", "## Played again alone", "", "A success here does not clear the failure above: it only says that the load counts.", ""]
+        for first, second in again:
+            said = "FAILED AGAIN: " + "; ".join(second.problems) if second.problems else "passed at the second try"
+            lines.append(f"- {first.arena}, {first.scenario}: {said}")
     lines += ["", "## Notes", ""]
     lines += [f"- {r.arena}, {r.scenario}: {n}" for r in reports for n in r.notes] or ["None."]
     lines += ["", "## Errors in the log", ""]
@@ -137,6 +146,7 @@ def main() -> int:
     lab, start = open_lab(args), time.time()
     try:
         reports = run(lab, plan(chosen, [w for w in args.what.split(",") if w]), args.together, lambda s: print(s, flush=True))
+        again = patience.second_try(reports, lambda ident, what: _play(lab, ident, what))
         troubles = lab.troubles()
     except LabError as exc:
         print(exc)
@@ -145,9 +155,10 @@ def main() -> int:
         if not args.attach:
             lab.stop()
     args.out.with_suffix(".json").write_text(json.dumps([asdict(r) for r in reports], indent=1), "utf-8")
-    args.out.with_suffix(".md").write_text(table(reports, troubles), "utf-8")
+    args.out.with_suffix(".md").write_text(table(reports, troubles, again), "utf-8")
     bad = sum(bool(r.problems) for r in reports)
-    print(f"{len(reports)} checks, {bad} with problems, {len(troubles)} errors in the log, {(time.time() - start) / 60:.1f} min")
+    passed = sum(not second.problems for _, second in again)
+    print(f"{len(reports)} checks, {bad} with problems ({passed} passed at the second try, alone), {len(troubles)} errors in the log, {(time.time() - start) / 60:.1f} min")
     return int(bool(bad))
 
 

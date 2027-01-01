@@ -46,6 +46,8 @@ PLAYED = {
     "words": "what a race says at the start, at each stage and at the end",
 }
 SEEN = {
+    "short": "its name on its card in the compass, when a long word must be cut: « Kami-kakushi »",
+    "first": "its rank among the games shown to who never played",
     "sky": "the biome over the map: a name of BIOMES (moteur/ciel.py)",
     "skies": "a module with more BIOMES, when the game has skies of its own",
     "stand": "the light and the glass of its stand in the lobby",

@@ -30,7 +30,7 @@ The same sources give the same bytes, with the cache or without it. `tools/dev/a
 | `jeux/liste.py` | the games in order, their rooms and maps, the families | |
 | `jeux/cles.py` | every word a sheet may say, and what it means | |
 | `moteur/` | the engine: what happens to any game | arenas that sleep, rooms, ticks, structures, skies, the cache |
-| `lobby/` | the lobby and who walks there | the square, characters, profile, groups, founder's menu |
+| `lobby/` | the lobby and who walks there | the square, characters, guides, the compass (`catalogue.py`), profile, groups, founder's menu |
 | `rendu/` | what is shown over the world | bars, icons, windows, menus |
 | `outils/dessin/` | drawing tools that several maps share | trees, houses, tracks, flight, sculptures |
 | `outils/regles/` | rules that several games share | fights, races, shops, the canvas, creatures |
@@ -49,9 +49,11 @@ is at the top of `moteur/regles.py`. The first line of each file says what it ho
    their place with `at`.
 5. `REVISION` and `MAP` in `build.py`.
 
-Only if it needs them: a new icon (`rendu/hud.py`), an achievement (at the end of the list in `lobby/profil.py`), a place for its stand when its
-family has none left (`QUARTERS` in `lobby/hub.py`). With 25 games, the compass only has squares left for three more of the family « Création »:
-`compass` (`rendu/fenetres.py`) stops the build for any other. The tests, the robots and the texts are in the skill `/hanami-jeu`.
+Only if it needs them: a new icon (`rendu/hud.py`), an achievement (at the end of the list in `lobby/profil.py`), a short name for its card
+(`short`, when the build says that the name is too long). The pages of the compass, of the profile and of the founder make themselves. The lobby
+has 28 places: a game that comes after has no gate, its guide, its case and the compass lead to it
+([ADR 0107](../../docs/adr/0107-des-menus-sans-limite.md)). `tools/dev/catalogue.py` makes a copy with 50 or 100 games. The tests, the robots
+and the texts are in the skill `/hanami-jeu`.
 
 Worlds keep the numbers of the arenas, of the achievements and of the records: **add at the end, never reorder, never move an arena**.
 

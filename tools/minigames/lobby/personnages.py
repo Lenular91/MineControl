@@ -241,9 +241,8 @@ def smith(col, seed=2):
     return s.im
 
 
-def samurai(seed=3):
+def samurai(seed=3, red=(164, 34, 38), lace=GOLD):
     """The guard of the pagoda: plates of red lacquer laced in gold, a mask under the helmet."""
-    red, lace = (164, 34, 38), GOLD
     s = Skin(seed)
     s.head(FLESH, BLACK, fringe=1, back=8)
     for side, xs in (("front", range(8)), ("right", range(4, 8)), ("left", range(0, 4))):  # the mask
@@ -376,6 +375,128 @@ def ronin(col, hair, seed):
     return s.im
 
 
+# The guides of the lobby (guides.py), one for each family of games
+def ninja(seed=31):
+    """Only the eyes are seen; an orange scarf and a belt of the same colour."""
+    cloth, orange = (44, 42, 58), (255, 148, 70)
+    s = Skin(seed)
+    s.head(TAN, cloth, eyes=(60, 44, 40), fringe=3, back=8)
+    for side in ("right", "left"):
+        for x in range(8):
+            for y in range(8):
+                s.dot("head", side, x, y, dark(cloth, s.random.random() * 0.2))
+    for x in range(8):
+        for y in (5, 6, 7):  # the mask
+            s.dot("head", "front", x, y, dark(cloth, 0.05 * (y - 4)))
+    s.ring("head", 1, orange, over=True)
+    s.ring("head", 2, dark(orange, 0.2), over=True)
+    for x in (3, 4):
+        s.dot("head", "front", x, 1, IRON, over=True)
+        s.dot("head", "front", x, 2, light(IRON, 0.3), over=True)
+    s.fill("body", cloth)
+    for y in range(6):  # crossed, darker than the rest
+        s.dot("body", "front", 5 - y if y < 6 else 0, y, dark(cloth, 0.45))
+        s.dot("body", "front", min(7, 2 + y), y, dark(cloth, 0.3))
+    for y, t in ((0, 0), (1, 0.15)):  # the scarf
+        s.ring("body", y, dark(orange, t), over=True)
+    for y in range(2, 8):
+        s.dot("body", "back", 2, y, dark(orange, 0.04 * y), over=True)
+        s.dot("body", "back", 3, y, dark(orange, 0.1 + 0.04 * y), over=True)
+    s.ring("body", 8, orange, over=True)
+    s.ring("body", 9, dark(orange, 0.28), over=True)
+    for k in range(8):  # the strap of the sword
+        s.dot("body", "front", k, min(7, k + 1), LEATHER, over=True)
+    for arm in ARMS:
+        s.fill(arm, cloth)
+        s.fill(arm, IRON, rows=(7, 8), over=True, ends=False)
+        s.fill(arm, TAN, rows=(10, 11), ends=False)
+        s.ring(arm, 9, dark(cloth, 0.4))
+    for leg in LEGS:
+        s.fill(leg, cloth)
+        for y in (6, 7, 8, 9):
+            s.ring(leg, y, dark(cloth, 0.3 if y % 2 else 0.1))
+        s.ring(leg, 11, dark(cloth, 0.55))
+    return s.im
+
+
+def pilgrim(seed=32):
+    """A monk on the road: a sky blue robe over white, a big string of wooden beads, a shaved head."""
+    robe, under = (104, 158, 190), (238, 232, 222)
+    s = Skin(seed)
+    s.head(TAN, dark(TAN, 0.15), fringe=0, back=2, brow=(70, 54, 46))
+    s.kimono(under, SNOW, LEATHER, under, TAN)
+    for y in range(12):  # the robe leaves one shoulder bare
+        for side in ("right", "left", "back"):
+            for x in range(corner("body", side)[2]):
+                if side != "right" or y > 2:
+                    s.dot("body", side, x, y, dark(robe, s.random.random() * 0.15 + 0.01 * y), over=True)
+        for x in range(8):
+            if x >= 5 - y:
+                s.dot("body", "front", x, y, dark(robe, s.random.random() * 0.15 + 0.01 * y), over=True)
+    for x, y in ((1, 1), (1, 3), (2, 4), (3, 5), (4, 5), (5, 4), (6, 3), (6, 1)):
+        s.dot("body", "front", x, y, LEATHER if (x + y) % 2 else dark(LEATHER, 0.3), over=True)
+    s.fill("arm_l", robe, rows=range(0, 8), over=True)
+    s.ring("arm_l", 8, dark(robe, 0.3), over=True)
+    for leg in LEGS:
+        s.fill(leg, robe, rows=range(0, 6), over=True, ends=False)
+        s.ring(leg, 6, dark(robe, 0.3), over=True)
+    return s.im
+
+
+def fox(seed=33):
+    """The spirit of the shrine: white hair, golden eyes, red marks, a violet kimono over a white one."""
+    violet, red = (132, 84, 186), (206, 52, 62)
+    s = Skin(seed)
+    s.head(PALE, WHITE, eyes=(240, 178, 50), fringe=2, back=8, brow=WHITE)
+    for x in (0, 7):
+        for y in range(2, 7):
+            s.dot("head", "front", x, y, dark(WHITE, 0.05))
+        s.dot("head", "front", x and 6, 5, red)  # a stroke under each eye
+    s.dot("head", "front", 3, 2, red)
+    s.dot("head", "front", 4, 2, red)
+    s.dot("head", "front", 3, 6, red)
+    s.dot("head", "front", 4, 6, red)
+    s.kimono(violet, SNOW, GOLD, SNOW, PALE)
+    for side, x, y in (("front", 1, 3), ("front", 6, 5), ("back", 2, 3), ("back", 6, 4)):
+        s.flower("body", side, x, y, light(violet, 0.65))
+    for arm in ARMS:
+        for side, y in (("front", 5), ("right", 6), ("left", 4), ("back", 6)):
+            s.flower(arm, side, 2, y, light(violet, 0.65), over=True)
+    for leg in LEGS:
+        s.fill(leg, violet, rows=range(0, 9), over=True, ends=False)
+        for y in range(9):
+            s.dot(leg, "front", 2 if leg == "leg_l" else 1, y, SNOW, over=True)
+    return s.im
+
+
+def craftsman(seed=34):
+    """The workshop: a short coat of gold, an apron with spots of every paint."""
+    s = Skin(seed)
+    col = (226, 176, 62)
+    s.head(FLESH, (84, 56, 40), fringe=2, back=6)
+    s.kimono(col, SNOW, (70, 62, 78), (74, 84, 120), FLESH)
+    s.ring("head", 1, SNOW, over=True)
+    s.ring("head", 2, dark(SNOW, 0.15), over=True)
+    for x in (1, 4, 6):
+        s.dot("head", "front", x, 1, (54, 96, 200), over=True)
+    for y in range(4, 12):
+        for x in range(1, 7):
+            s.dot("body", "front", x, y, dark((206, 186, 158), 0.02 * y + s.random.random() * 0.06), over=True)
+    for leg in LEGS:
+        for x in range(4):
+            for y in range(4):
+                s.dot(leg, "front", x, y, dark((206, 186, 158), 0.1), over=True)
+    paints = ((226, 72, 76), (72, 150, 226), (110, 190, 96), (246, 150, 196), (255, 204, 70))
+    for k in range(13):  # the spots
+        x, y = s.random.randrange(1, 7), s.random.randrange(4, 12)
+        s.dot("body", "front", x, y, paints[k % 5], over=True)
+    for k, leg in enumerate((*LEGS, *LEGS)):
+        s.dot(leg, "front", s.random.randrange(4), s.random.randrange(4), paints[k], over=True)
+    for k, arm in enumerate(ARMS):
+        s.dot(arm, "front", 1 + k, 9, paints[k])
+    return s.im
+
+
 TEAM = {"rouge": (196, 48, 46), "bleu": (56, 98, 196), "vert": (74, 154, 70), "jaune": (222, 170, 44)}
 
 
@@ -386,6 +507,8 @@ def skins():
         out[f"marchand_{team}"] = merchant(col, 10 + k)
         out[f"forgeron_{team}"] = smith(col, 20 + k)
     out |= {"gardien": samurai(), "marchande": tea_lady(), "maitre": master()}
+    out |= {"ninja": ninja(), "moine": pilgrim(), "kitsune": fox(), "artisan": craftsman()}
+    out["samourai"] = samurai(30, (46, 44, 66), (255, 107, 126))
     out["akane"] = ronin((198, 44, 48), (70, 24, 28), 6)
     out["aoi"] = ronin((54, 96, 200), (30, 34, 58), 7)
     return out
@@ -416,6 +539,7 @@ MATERIALS = {
     "encre": ((168, 22, 30), (124, 14, 24)),
     "verre": ((255, 246, 190), (255, 226, 130)),
     "cuivre": ((214, 122, 84), (176, 92, 64)),
+    "peinture": ((72, 150, 226), (50, 120, 200)),
 }
 STEP, ROW = 4, 8  # dots of a side of the square of a material; how many of them on a line of the picture
 
@@ -542,6 +666,63 @@ def hammer():
     ]
 
 
+def ears():
+    """Those of a fox, and its mask pushed to the side of the head."""
+    out = []
+    for x in (1.4, 10.6):
+        out += [
+            ((x, 14, 5.6), (x + 4, 16.4, 8), "blanc"),
+            ((x + 0.6, 16.4, 5.9), (x + 3.4, 18.6, 7.7), "blanc"),
+            ((x + 1.3, 18.6, 6.2), (x + 2.7, 20.4, 7.4), "ruban"),
+            ((x + 1, 14.6, 5.3), (x + 3, 18, 5.7), "rose"),
+        ]
+    return [
+        *out,
+        ((15, 6.4, 2.4), (16.4, 14.6, 10), "blanc"),
+        ((16.4, 7, 4.4), (18, 10, 8), "blanc"),
+        ((18, 7.6, 5.6), (18.6, 8.8, 6.8), "noir"),
+        ((16.3, 11, 3.2), (16.7, 12, 5.2), "ruban"),
+        ((16.3, 11, 7.2), (16.7, 12, 9.2), "ruban"),
+        ((15.1, 14.6, 2.6), (16.3, 17, 4.4), "ruban"),
+        ((15.1, 14.6, 8), (16.3, 17, 9.8), "ruban"),
+    ]
+
+
+def staff():
+    """A pilgrim's: a long stick and rings of brass that sound at each step."""
+    return [
+        ((7.3, -14, 7.3), (8.7, 20, 8.7), "bois"),
+        ((7, 20, 7), (9, 21.4, 9), "or"),
+        ((4.4, 21.4, 7.4), (11.6, 22.6, 8.6), "or"),
+        ((4.4, 22.6, 7.4), (5.6, 27, 8.6), "or"),
+        ((10.4, 22.6, 7.4), (11.6, 27, 8.6), "or"),
+        ((5.2, 27, 7.4), (10.8, 28.2, 8.6), "or"),
+        ((3.2, 21.8, 6.6), (4.4, 24.6, 9.4), "cuivre"),
+        ((11.6, 21.8, 6.6), (12.8, 24.6, 9.4), "cuivre"),
+    ]
+
+
+def star():
+    """A throwing star, thin as a blade."""
+    return [
+        ((7.5, 2, 4), (8.5, 10, 12), "fer"),
+        ((7.4, 0, 7), (8.6, 12, 9), "acier"),
+        ((7.4, 5, 2), (8.6, 7, 14), "acier"),
+        ((7.3, 5, 7), (8.7, 7, 9), "noir"),
+    ]
+
+
+def brush():
+    """A large one, its hair full of blue."""
+    return [
+        ((7.2, -4, 7.2), (8.8, 12, 8.8), "bois"),
+        ((6.8, 12, 6.8), (9.2, 14, 9.2), "or"),
+        ((6.4, 14, 6.4), (9.6, 17, 9.6), "blanc"),
+        ((6.6, 17, 6.6), (9.4, 20, 9.4), "peinture"),
+        ((7.3, 20, 7.3), (8.7, 22, 8.7), "peinture"),
+    ]
+
+
 def fan():
     """A round one, of paper."""
     disc = lambda r, x, material: [
@@ -665,8 +846,17 @@ HATS = {
     "chignon": bun(),
     "barbe": beard(),
     "queue": ponytail(),
+    "renard": ears(),
 }
-TOOLS = {"katana": katana(), "marteau": hammer(), "eventail": fan(), "lampe": lamp()}
+TOOLS = {
+    "katana": katana(),
+    "marteau": hammer(),
+    "eventail": fan(),
+    "lampe": lamp(),
+    "baton": staff(),
+    "shuriken": star(),
+    "brosse": brush(),
+}
 HELD = {  # upright, a little forward
     f"{view}_{hand}hand": {"rotation": turn, "translation": move, "scale": [0.85] * 3}
     for hand in ("right", "left")

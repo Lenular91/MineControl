@@ -168,7 +168,7 @@ def test_a_title_of_the_lobby_is_written_when_it_changes() -> None:
             f"execute unless score #{game}_tout mj_n = #{game}_tout_vu mj_n"
             f" run function minijeux:accueil/porte_{game}"
         )
-        assert call in _commands("accueil/seconde")
+        assert call in _commands("accueil/portes") and call in _commands(f"accueil/jeu_{game}")
         write = _commands(f"accueil/porte_{game}")
         assert any(f"tag=mj_titre_{game},limit=1] text set value" in line for line in write)
         # its chunk may still be read when the server starts: then it is written later

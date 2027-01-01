@@ -99,6 +99,9 @@ def test_the_window_gets_all_it_shows(game: str) -> None:
     told = _function(f"carte/{game}/fenetre")
     assert shown <= given
     for name in given:
+        if name == "f":  # the star, the same function for every game
+            assert "function minijeux:menu/aimes {" in told
+            continue
         assert re.search(rf"\ba\.{name}\b|vers:\"{name}\"", told), name
 
 

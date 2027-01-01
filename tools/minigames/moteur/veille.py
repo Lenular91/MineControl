@@ -189,6 +189,7 @@ def write(kit, dim, arenas, drawn):
         "$execute if score #$(i)_veille_t mj_n matches 1.. run return 0",
         "$scoreboard players set #$(i)_veille mj_n 0",
         f'$data remove storage {STORE} debout[{{i:"$(i)"}}]',
+        "scoreboard players set #portes mj_n 1",  # nobody is there any more: the title of its gate says so
         f"$data modify storage {STORE} t set from storage {STORE} a.$(i)",
         call("endort"),
     )
@@ -227,11 +228,6 @@ def write(kit, dim, arenas, drawn):
         "$execute unless score #$(i)_veille mj_n matches 2 unless score #now mj_n = @s mj_att_t run return 0",
         "scoreboard players set @s mj_attend 0",
         f'$function {NS}:menu {{menu:"mj_entrer_$(i)"}}',
-    )
-    F(
-        "vitrine",  # as a player at the gate of a game that has a single map: it wakes up while they read
-        f'${call("reveille")} {{i:"$(i)"}}',
-        f'$function {NS}:menu {{menu:"mj_$(i)"}}',
     )
 
     # ------------------------------------------------------------------ a start of the server

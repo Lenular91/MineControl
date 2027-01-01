@@ -27,6 +27,8 @@ Sous Linux : `backend/.venv/bin/python`.
 | `campaign.py --plan` | Dit ce qui serait joué, sans serveur | quelques secondes |
 | `soak.py --minutes 180` | Des parties au hasard pendant des heures, et la mémoire à chaque repos | au choix |
 | `perf.py --players 0,10,25,50` | La durée d'un tick et le processeur, diagnostic coupé, essentiel, avancé | environ 20 minutes |
+| `menus.py` | Les fenêtres de la boussole : onglets, favoris, parties en attente, rejoindre un ami, hasard, guides, ordres inventés | environ 4 minutes |
+| `menus_cost.py avant=a.zip après=b.zip` | Ce que coûtent le hub et les menus de plusieurs archives, tour à tour sur le même serveur | 1 minute et demie par archive et par tour |
 | `crash.py` | Tue le serveur d'essai en pleine partie, dans un jeu de chaque, puis vérifie le redémarrage | environ 10 minutes |
 
 Avec `--attach`, les robots prennent un serveur qu'une autre commande garde ouvert.
@@ -50,6 +52,12 @@ Dans tous les jeux, sans rien savoir de leurs règles (`scenarios.py`) :
 | `naps` | l'arène s'endort, se vide et se réveille |
 | `tricks` | tout ce qu'un client peut envoyer et que les fenêtres n'envoient jamais |
 
+Le mobilier d'une arène peut arriver quelques secondes après les joueurs : les robots attendent le nombre exact d'objets, 12 secondes
+au plus, et notent toute attente de plus de 5 secondes.
+
+Ce qui échoue est rejoué une fois, seul sur le serveur. Le rapport le dit à part (« Played again alone »), et la campagne reste un
+échec : réussir seul montre que la charge compte, pas que tout va bien.
+
 Dans Hanako, `back` rejoue une capture suivie d'un départ et d'un retour.
 
 Un robot peut avoir une connexion lente : `robot.lag = 0.1` retarde de 100 ms tout ce qu'il envoie.
@@ -68,4 +76,5 @@ Un test du backend échoue tant qu'un jeu livré n'a pas sa fiche (`test_minigam
 - `protocol.py`, `player.py` : le protocole et un joueur. Les numéros des paquets sont lus dans le serveur, pas écrits ici.
 - `lab.py` : le serveur d'essai, sa console, ses arènes.
 - `pack.py`, `world.py` : ce que disent les fonctions livrées, et les blocs de la carte.
+- `patience.py` : l'attente du mobilier et le second essai.
 - `checks.py` : ce qui doit être vrai avant, pendant et après une partie.

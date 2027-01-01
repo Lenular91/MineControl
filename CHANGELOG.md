@@ -9,6 +9,13 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Minigames: the compass opens on a home that shows what matters now: the games that wait for players, first those that lack few, the
+  players connected and where they are, your favourites and the last games you played. A left click joins a friend, a right click
+  watches them. Each category has its page behind a tab that never moves, with the names of the games. The key F keeps a game among your
+  favourites, which outlive a restart or an update. « Hasard » draws a game that the whole group can enter. « Retour » comes back to the
+  last page in every window, and five Japanese guides with their showcases lead to the games on the square of the lobby. There is no
+  limit left at 28 games or 6 maps. Existing servers get it with « Mettre à jour » once stopped; players download a new texture pack.
+  See [ADR 0107](docs/adr/0107-des-menus-sans-limite.md).
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds
@@ -452,6 +459,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a group enters a game with few places (the Impostor, Hanako...) whole or not at all, and its places are kept at the same
+  moment. Chance counts who waits there already. Evenings led by the founder still share everybody out one by one.
+- Minigames: after a game of Hide and Seek or Hanako, two players could carry the same number, and an invitation to a group or the
+  « Joueurs » window of the founder could reach the wrong one. Each player now has a number that no game writes.
 - Minigames: the impostor, after the first real games
   ([ADR 0098](docs/adr/0098-l-imposteur-sur-un-navire.md)):
   - Furniture no longer stands inside the walls of the ship, and the map is no longer built if a piece of it goes back there.

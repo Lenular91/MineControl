@@ -6,7 +6,7 @@ Their places are drawn by ``hub.py``. The names of the families in the compass a
 of a game that the game knows nothing of.
 """
 
-from jeux.liste import FAMILIES
+from jeux.liste import FAMILIES, GAMES
 from lobby.hub import ARRIVALS, HOUSES, QUARTERS, TOWER
 from outils.dessin.bruit import G
 
@@ -25,6 +25,8 @@ def signs(text, small):
     )
     out = []
     for family, sites in QUARTERS.items():
+        if not any(g["family"] == family for g in GAMES):
+            continue  # its side is a garden
         x, z = (
             (min(at) + max(at)) / 2 for at in list(zip(*sites, strict=True))[:2]
         )  # the middle of its places

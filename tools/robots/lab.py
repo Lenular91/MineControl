@@ -130,7 +130,10 @@ class Lab:
             head = f"files/{PACK}/data/"
             names = [n for n in bundle.namelist() if n.startswith(head) and not n.endswith("/")]
             files = [(self.home / n.removeprefix("files/"), n) for n in names]
-            if all(path.is_file() and path.read_bytes() == bundle.read(n) for path, n in files):
+            # one too many counts too: MineControl reads the arenas of a server from its files, and counts no round
+            # when one of them has no settings
+            there = {path for path in (self.home / PACK / "data").rglob("*") if path.is_file()}
+            if there == {path for path, _ in files} and all(path.read_bytes() == bundle.read(n) for path, n in files):
                 return
         mark = self.home / PACK / "minecontrol.json"
         if mark.is_file():
@@ -257,9 +260,9 @@ class Lab:
         found = re.search(r"(\d+) (?:item|matching)|Found (\d+)", self(f"clear {robot.name} {item} 0"))
         return int(found[1] or found[2]) if found else 0
 
-    def entity(self, robot: Robot, selector: str) -> int | None:
-        """The number under which a robot sees something of the arenas."""
-        found = re.search(r"\[I; ([-\d, ]+)\]", self(f"{IN}data get entity {selector} UUID"))
+    def entity(self, robot: Robot, selector: str, where: str = "") -> int | None:
+        """The number under which a robot sees something, of the arenas if nothing else is said."""
+        found = re.search(r"\[I; ([-\d, ]+)\]", self(f"{where or IN}data get entity {selector} UUID"))
         if found is None:
             return None
         who = struct.pack(">iiii", *map(int, found[1].split(",")))

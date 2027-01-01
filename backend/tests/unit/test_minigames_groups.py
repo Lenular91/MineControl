@@ -192,11 +192,13 @@ def test_a_group_picks_a_room_with_a_place_for_everybody(game: str) -> None:
         tight = [
             k
             for k, line in enumerate(lines)
-            if f"/ouvert run return run function minijeux:salon/{game}/va_" in line
+            if f"/ouvert run return run function minijeux:salon/{game}/mene_" in line
             and "#besoin" not in line
         ]
         assert len(roomy) == len(tight) == len(halls)
         assert max(roomy) < min(opens) < min(tight), "a full group first, a split one last"
+    for hall in halls:  # the places of the group are kept at the same tick
+        assert "function minijeux:groupe/avec" in _function(f"salon/{game}/mene_{hall}")
 
 
 @pytest.mark.parametrize("game", DUELS)

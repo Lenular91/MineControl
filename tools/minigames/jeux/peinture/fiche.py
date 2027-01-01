@@ -3,6 +3,7 @@
 JEU = dict(
     id="peinture",
     family="duel",
+    first=4,
     arena="Peinture",
     name="Bataille de peinture",
     color="light_purple",

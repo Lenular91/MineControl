@@ -3,6 +3,7 @@
 JEU = dict(
     id="tnt_run",
     family="last",
+    first=8,
     arena="TNTRun",
     name="TNT Run",
     color="red",
