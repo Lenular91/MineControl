@@ -1099,12 +1099,15 @@ def test_texts_kept_in_a_storage_are_shown_without_quotes() -> None:
 def test_the_lobby_only_names_the_games_somebody_plays() -> None:
     """With every game, the line would not fit on the screen."""
     pack = _data_pack()
-    named = re.findall(
-        r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
-        pack["function/accueil/portes.mcfunction"],
+    for game in EXPECTED:
+        bar = f"#{game}_tout mj_n matches 1.. run function minijeux:hud/{game}_hub"
+        assert bar in pack[f"function/accueil/jeu_{game}.mcfunction"]
+    # from the arenas that are awake, once for each game: its other rooms are awake too, sometimes
+    counted = pack["function/guide/ajoute.mcfunction"]
+    assert (
+        "unless score #$(a)_hub mj_n = #gd_tour mj_n run function minijeux:accueil/jeu_$(a)"
+        in counted
     )
-    assert {game for _, game in named} == set(EXPECTED) and len(named) == len(EXPECTED)
-    assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 
 

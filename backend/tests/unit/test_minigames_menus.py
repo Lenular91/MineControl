@@ -134,6 +134,13 @@ def test_the_arguments_of_the_home_are_always_all_given() -> None:
     assert asked and asked | in_title <= given
 
 
+def test_what_a_tooltip_says_fits_beside_the_window() -> None:
+    """Six maps on one line went out of the screen."""
+    for name, (_, looks) in _cards().items():
+        for line in looks[0]["item"]["lore"]:
+            assert len(re.sub(r"<[^>]*>", "", line)) <= 56, (name, line)
+
+
 def test_every_order_of_a_window_leads_somewhere() -> None:
     dispatch = _function("menu/demande")
     pages = set(re.findall(r"matches (\d+) run return", _function("menu/page")))
@@ -206,6 +213,10 @@ def test_the_states_are_read_only_when_somebody_looks() -> None:
     assert "minijeux:veille debout" in _function("menu/etats")  # the arenas that are awake only
     second = _function("accueil/seconde")
     assert not [game for game in EXPECTED if f"#{game}_tout" in second]
+    every = _function("accueil/portes")  # all the titles: once, when something asks for it
+    assert every.startswith("scoreboard players set #portes mj_n 0\n")
+    asks = {name for name, text in _data_pack().items() if "set #portes mj_n 1" in text}
+    assert asks == {f"function/{k}.mcfunction" for k in ("charge", "deco", "veille/seule")}
 
 
 # ------------------------------------------------------------------ more games than today

@@ -123,6 +123,8 @@ def write(kit, small):
         "compte",
         "execute unless score #eveillees mj_n matches 1.. run scoreboard players set #gd_compte mj_n 0",
         *(f"scoreboard players set #gd_n_{family} mj_n 0" for family in of),
+        f"data modify storage {NS}:hud t.jeux set value []",  # the bar of what is played
+        "scoreboard players add #gd_tour mj_n 1",
         f"data modify storage {ST} d set from storage {veille.STORE} debout",
         call("debout"),
     )
@@ -134,7 +136,12 @@ def write(kit, small):
         call("debout"),
     )
     F("arene", f"$function {NS}:guide/ajoute with storage {NS}:menu ar.$(i)")
-    F("ajoute", "$scoreboard players operation #gd_n_$(f) mj_n += #$(i) mj_n")
+    F(
+        "ajoute",
+        "$scoreboard players operation #gd_n_$(f) mj_n += #$(i) mj_n",
+        # once for each game, whatever its rooms and its maps: its title, and its name in the bar
+        f"$execute unless score #$(a)_hub mj_n = #gd_tour mj_n run function {NS}:accueil/jeu_$(a)",
+    )
     for family, games in of.items():
         title = f"@e[type=text_display,tag=mj_guide_t_{family},limit=1]"
         color = FAMILIES[family][2]

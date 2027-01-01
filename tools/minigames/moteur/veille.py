@@ -189,6 +189,7 @@ def write(kit, dim, arenas, drawn):
         "$execute if score #$(i)_veille_t mj_n matches 1.. run return 0",
         "$scoreboard players set #$(i)_veille mj_n 0",
         f'$data remove storage {STORE} debout[{{i:"$(i)"}}]',
+        "scoreboard players set #portes mj_n 1",  # nobody is there any more: the title of its gate says so
         f"$data modify storage {STORE} t set from storage {STORE} a.$(i)",
         call("endort"),
     )

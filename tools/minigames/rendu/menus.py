@@ -45,13 +45,24 @@ EARLY = (
 )  # their windows came before those of the duels: each background keeps its number
 rgb = fenetres.rgb
 told = lambda g: ["<gray>" + line for rule in g["rules"] for line in fenetres.lore(rule)]
+
+
+def named_maps(g):
+    """The maps of a game, six at most, on lines that fit beside the window."""
+    names = [o["map"].replace(" ", "\u00a0") for o in HALLS(g)]  # a name is never cut
+    more = len(names) - fenetres.CARDS
+    text = ", ".join(names[: fenetres.CARDS]) + (f"… et {more} autres" if more > 1 else "… et une autre" if more == 1 else "")
+    first, *rest = fenetres.lore(text, 38)
+    return [f"<#ff9ecf>◆ <gray>{SC('cartes')} <white>{first}", *(f"<white>   {line}" for line in rest)]
+
+
 facts = lambda g: [
     f"<#ff9ecf>◆ <gray>{SC('joueurs')} <white>{SHOWN(g)} à {MOST(g)}"
     if g not in DUELS
     else f"<#ff9ecf>◆ <gray>{SC('équipes')} <white>{', '.join(SIDES(g))}",
-    f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}"
-    if g not in MAPPED
-    else f"<#ff9ecf>◆ <gray>{SC('cartes')} <white>{', '.join(o['map'] for o in HALLS(g))}",
+    *(
+        [f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}"] if g not in MAPPED else named_maps(g)
+    ),
 ]
 run = lambda *commands: [{"type": "close"}, {"type": "player_command", "commands": list(commands)}]
 given = lambda key, value, how="EQUAL_TO": {
