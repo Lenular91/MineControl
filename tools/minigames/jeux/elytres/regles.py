@@ -42,6 +42,9 @@ SPARK = "dust{color:[1.0,0.84,0.36],scale:3.2}"
 AIR = "dust{color:[0.55,0.93,1.0],scale:3.2}"
 
 
+FOLDS = True  # who stops racing, to watch or to leave, folds their wings first (course.py)
+
+
 def players(g):
     return f"@a[tag=mj_vivant_{g['id']},tag=!mj_arrive]"
 
@@ -132,8 +135,9 @@ def carry(ring):
     ]
 
 
-def shared(kit, F):
+def shared(kit):
     """The enchantment of the wings, and what a kind of ring shows and does: the same on every map."""
+    F = lambda name, *lines: kit.write(f"elytre/{name}", *lines)
     for kind in (None, "vent", *STILL):
         spark = AIR if kind else SPARK
         F(

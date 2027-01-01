@@ -7,6 +7,8 @@ those who fall together share a place. Alone, it is a training that keeps the be
 
 from jeux.block_party.estrade import carpet
 from jeux.block_party.motifs import COLOURS, NAMES, SIDE, floors
+from moteur.commun import GR
+from rendu.hud import pill, raw, row, seg
 
 DANCE, CALL, FALL = 1, 2, 3
 WORD, INSIDE_OUT, QUICK = 1, 2, 3  # the traps
@@ -52,6 +54,22 @@ RATTLE = (2, 4, 7, 10, 12, 13, 15)
 def when(i):
     """What makes the bar change: the training, then a colour just called."""
     return f"if score #{i}_seul mj_n matches 1", f"if score #{i}_e mj_n matches {CALL}"
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    alone, called = when(i)
+    rounds = pill("musique", seg("Manche ", GR), raw("$(a)", "#ff8fe0"))
+    lives = pill("coeur", *kit.left("#ff8a8a", " en piste"))
+    run = pill("sablier", seg("Cours ! ", GR), raw("$(s1)", "#ffd65c"))
+    train = pill("coeur", seg("Entraînement", "#ff8fe0"))
+    return [
+        ("", row(rounds, lives)),
+        (f"execute {called} run ", row(rounds, lives, run)),
+        (f"execute {alone} run ", row(rounds, train)),
+        (f"execute {alone} {called} run ", row(rounds, train, run)),
+    ]
 
 
 def rules(g, kit):
@@ -414,3 +432,8 @@ def rules(g, kit):
         second=[f"execute if score {n('p')} matches 2 run {call('horloge')}"],
         load=[f"scoreboard objectives add mj_bp_{k} dummy" for k in ("id", "manche")],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_bp_manche")]

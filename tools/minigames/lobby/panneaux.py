@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from jeux.liste import ALL, GAMES
 from lobby import classement, personnages, quartiers
 from lobby.hub import BELL, FALLS, GROVE, RING
-from moteur.arenes import AREA, DUELS, HANAKO, MURDER, RACES
+from moteur.arenes import AREA, RACES
 from moteur.commun import DIM, KANJI, NAME, NS, SC, SNBT, J, T, W
 from moteur.regles import offer
 from outils.dessin.bruit import G
@@ -107,12 +107,6 @@ def panneaux(site):
             ],
         ),
     ]
-    for g in MURDER:  # the bookcases one walks through: a picture where the wall has a hole
-        site.signs[g["id"]] += [
-            f"execute in {DIM} run summon block_display {x} {y} {z} "
-            + '{Tags:[mj_deco],block_state:{Name:"minecraft:bookshelf"}}'
-            for x, y, z in g["false"]
-        ]
     for g in RACES:
         x1, y, z1, _, _, z2 = g["shutter"]
         tag = "mj_record_" + g["id"]
@@ -244,25 +238,10 @@ def panneaux(site):
             )
             + "\n",
         )
-    for g in DUELS:  # shopkeepers, signs
+    for g in ALL:  # shopkeepers, signs, and what a block cannot be
         if offer(g, "decor"):
             tools = SimpleNamespace(npc=npc, text=TXT, spin=SPIN, small=SC)
             site.signs[g["id"]] += [f"execute in {DIM} run {line}" for line in offer(g, "decor")(g, tools)]
-    for g in HANAKO:  # the plates of the rooms: no light of their own, the lamp has to find them
-        site.signs[g["id"]] += [
-            f"execute in {DIM} run summon text_display {x} {y} {z} "
-            + f"{{Tags:[mj_deco],Rotation:[{yaw}f,0f],background:{0xFF3B2A1E - (1 << 32)},view_range:0.4f,"
-            + T % (0.62, 0.62, 0.62)
-            + ",text:"
-            + SNBT(
-                [
-                    {"text": f" {kanji} ", "color": "#f4e6c8", "bold": True},
-                    {"text": f"\n {french} ", "color": "#c9b28a", "bold": False},
-                ]
-            )
-            + "}"
-            for x, y, z, yaw, kanji, french in g["signs"]
-        ]
     # They look at who comes near, then turn back
     deco.append(
         "execute in minecraft:overworld as @e[type=mannequin,tag=mj_pnj,distance=0..]"

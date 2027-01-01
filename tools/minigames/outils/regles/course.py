@@ -1,19 +1,20 @@
 """Races: a gate that opens, stages, falls back to the last stage, a clock and records.
 
 The arena only knows who is in; it ends when the last player has left.
+
+A race may be led by the rules of its game (boats, wings), which then offer: ``ready``, ``tick`` and ``load``, lines of
+commands; ``rules``, the functions of a player; ``shared``, what does not depend on the map; ``cleared``, what to remove
+between two races; ``FOLDS``, when who stops racing has something to put away first (functions « range » and « sort »).
 """
 
 from types import SimpleNamespace
 
-from jeux.bateaux import regles as bateaux
-from jeux.elytres import regles as voltige
+from jeux.liste import GAMES
 from lobby.panneaux import RECORD
-from moteur.arenes import AIR, BALCONY, BOATS, RACES, WELLS
+from moteur.arenes import BALCONY, HALLS, RACES, WELLS
 from moteur.commun import DIM, NS, SC, SNBT, J, W, bar, leave, say
+from moteur.regles import RULES, offer
 
-LED = {g["id"]: bateaux for g in BOATS} | {g["id"]: voltige for g in AIR}  # the module that leads those races
-# Races (jump.py): a gate that opens, stages, falls back to the last stage, a clock and records.
-# The arena only knows who is in; it ends when the last player has left.
 LAST, SHARE = 1200, 30  # ticks left to the others once this percentage of the players is at the top
 CLOCK = f"{NS}:course"
 clock = lambda path="txt", col="#ffd65c": {"storage": CLOCK, "nbt": path, "interpret": True, "color": col}
@@ -37,11 +38,11 @@ def race(site, g):
     gate = "execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["shutter"])
     F = lambda name, *lines: W(fn / f"{i}/{name}.mcfunction", "\n".join(lines) + "\n")
     zero = [f"scoreboard players set #{i}_{k} mj_n 0" for k in "taf"]
-    walls, led = [gate], LED.get(i)
+    walls, led = [gate], RULES[g.get("of", i)] if offer(g, "rules") else None
     if "behind" in g:  # closed behind as well: nobody goes round the other way during the countdown
         walls.append("execute in {} run fill {} {} {} {} {} {} %s".format(DIM, *g["behind"]))
     closed = [w % "pink_stained_glass" for w in walls]
-    left = [bateaux.cleared(g, DIM)] if g in BOATS else []
+    left = [led.cleared(g, DIM)] if offer(g, "cleared") else []
     F("pret", *zero, *closed, *left, f"schedule clear {NS}:{i}/sortie")
     F(
         "depart",
@@ -267,13 +268,13 @@ def race(site, g):
         f"execute unless score @s {best} <= @s mj_temps run function {NS}:{i}/perso",
         f"execute unless score #{i}_record mj_n <= @s mj_temps run function {NS}:{i}/record",
         # nothing to do at the bottom of a well: they watch the others
-        *([f"function {NS}:{i}/regarde"] if g in WELLS + BOATS + AIR else []),
+        *([f"function {NS}:{i}/regarde"] if g.get("flies") else []),
     )
-    if g in WELLS + BOATS + AIR:
+    if g.get("flies"):
         F(
             "regarde",
             "gamemode spectator @s",
-            *([f"function {NS}:{i}/range"] if g in AIR else []),
+            *([f"function {NS}:{i}/range"] if offer(g, "FOLDS") else []),
             "scoreboard players set @s mj_tenu 0",
             f"execute if entity @s[tag=!mj_arrive] run tp @s {checks[0][0] + 0.5} {checks[0][1] + 2} {checks[0][2] + 0.5} 180 40",
             f"function {NS}:spectre/aide",
@@ -343,17 +344,20 @@ def race_clock(site, i):
 def courses(site):
     """All the races, and what they need when the data pack is loaded."""
     arena_tick, charge, fn, pack = site.arena_tick, site.charge, site.fn, site.pack
-    voltige.shared(
-        SimpleNamespace(data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content))),
-        lambda name, *lines: W(fn / f"elytre/{name}.mcfunction", "\n".join(lines) + "\n"),
+    kit = SimpleNamespace(
+        dim=DIM,
+        data=lambda path, content: W(pack / f"data/{NS}/{path}", J(content)),
+        write=lambda path, *lines: W(fn / f"{path}.mcfunction", "\n".join(lines) + "\n"),
     )
-    bateaux.shared(lambda name, *lines: W(fn / f"bateau/{name}.mcfunction", "\n".join(lines) + "\n"), DIM)
+    led = [g for g in GAMES if g in RACES and offer(g, "rules")]
+    for g in led:
+        offer(g, "shared")(kit)
     for g in RACES:
         arena_tick[g["id"]] += race(site, g)
     charge += [
         *(f"scoreboard objectives add {k} dummy" for k in ("mj_etape", "mj_place", "mj_temps", "mj_record")),
         *(f"scoreboard objectives add {g['best']} dummy" for g in RACES if "best" in g),
-        *(line for g in BOATS + AIR for line in LED[g["id"]].load(g)),
+        *(line for base in led for g in HALLS(base) for line in offer(g, "load")(g)),
         *(f"scoreboard players set #{n} mj_n {n}" for n in (2, 3, 4, 5, 20, 50, 100, 160, 1000, 1200)),
         "team add mj_course",
         "team modify mj_course collisionRule never",  # nobody pushes anybody off

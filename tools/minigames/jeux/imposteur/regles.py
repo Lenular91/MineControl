@@ -13,9 +13,11 @@ from types import SimpleNamespace
 from jeux.imposteur import annonces, besognes, epreuves, guet, mobilier, navire, sabotages
 from jeux.imposteur.besognes import WORK
 from jeux.imposteur.navire import CABINS, CELL, COLOURS, CRYSTALS, PASSAGES, SCREENS, TABLE, UNDER, USE, Y
+from moteur.commun import GR
 from outils.dessin.maisons import OPEN
 from outils.pleins import WHOLE
 from outils.regles.efface import gone
+from rendu.hud import pill, raw, row, seg
 
 PLAYERS, MOST = 4, 12  # below, a visit where one learns the tasks
 TWO = 8  # players, from which there are two impostors
@@ -78,6 +80,22 @@ def boxes():
             2.6,
         )
     return out
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i, col = g["id"], g["pill"][1]
+    visit, states = when(i)
+    lives = pill("coeur", *kit.left("#ff8a8a", " en vie"))
+    # the tasks of everybody: a drawn gauge, chosen by the rules
+    work = pill("masque", raw("$(g)", "white") | {"font": annonces.FONT})
+    meet = lambda name: pill("sablier", seg(name, GR), *kit.time)
+    free = pill("oeil", seg("Visite libre ", col), raw(f"$({i})", "white"), seg(f"/{PLAYERS}", GR))
+    return [
+        ("", row(lives, work, kit.live)),
+        *((f"execute {c} run ", row(lives, meet(name))) for name, c in states),
+        (f"execute {visit} run ", row(free, kit.live)),
+    ]
 
 
 def rules(g, kit):
@@ -1283,3 +1301,8 @@ def rules(g, kit):
         ],
         windows=lambda frame: epreuves.windows(frame, g["hexa"], "masque"),
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_im_fait")]

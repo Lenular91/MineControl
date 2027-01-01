@@ -243,3 +243,8 @@ def decor(g, h):
         x, y, z = b["study"]
         out.append(label((x, y, z), 2.2, "étude", "Lapis et expérience", "#c9a6ff"))
     return out
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.fights

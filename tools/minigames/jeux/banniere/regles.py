@@ -249,3 +249,8 @@ def rules(g, kit):
     d.load += [f"scoreboard players set #{k} mj_n {k}" for k in (QUIVER, BREATH)]
     d.second.insert(0, f"execute {d.on} run {call('horloge')}")
     return d.lines()
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_pv_pts")]

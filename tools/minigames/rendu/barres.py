@@ -2,43 +2,16 @@
 
 from types import SimpleNamespace
 
-from jeux.block_party import regles as bal
-from jeux.build_battle.regles import when as build_when
-from jeux.de_a_coudre.regles import when as dac_when
-from jeux.gun_game import regles as armes
-from jeux.hanako.regles import when as hanako_when
-from jeux.hide_seek.regles import mark as hide_mark
-from jeux.hide_seek.regles import when as hide_when
-from jeux.imposteur import annonces
-from jeux.imposteur import regles as imposteur
-from jeux.kamikakushi.regles import when as kami_when
 from jeux.liste import ALL, GAMES
-from jeux.loup_garou.regles import SIX as LOUP_PLAYERS
-from jeux.loup_garou.regles import when as loup_when
-from jeux.murder.regles import when as murder_when
-from jeux.pictionary import regles as pictionary
-from jeux.telephone import regles as telephone
 from lobby import fondateur, profil
 from moteur import rejouer, veille
 from moteur.arenes import (
-    BUILD,
-    DAC,
     DUELS,
     FIGHTS,
     GATHER,
-    GUN,
-    HANAKO,
-    HIDE,
-    KAMI,
-    LOUP,
     MOST,
-    MURDER,
     NUMBER,
     OWN,
-    PALACE,
-    PARTY,
-    PHONE,
-    PICTO,
     RACES,
 )
 from moteur.commun import GR, NS, SNBT, ST, W
@@ -185,7 +158,7 @@ def barres(site):
                 # everybody left in the middle of the day: the other arenas get their evening back
                 (
                     f"execute unless score #{i}_p mj_n matches 0 run function {NS}:{i}/pret\n"
-                    if g in LOUP + HANAKO + KAMI and k == 0
+                    if g.get("resets") and k == 0
                     else ""
                 )
                 + (
@@ -223,28 +196,8 @@ def barres(site):
             f",scores={{mj_lieu={NUMBER[i]}}}]",  # who watches is not one of the players
             f"execute store result score #{i}_vie mj_n if entity @a[tag=mj_{i},"
             + (
-                f"tag={hide_mark(g)}_cache]"
-                if g in HIDE
-                else "tag=mj_mu_vivant]"
-                if g in MURDER
-                else "tag=mj_lg_vivant]"
-                if g in LOUP
-                else "tag=mj_bb_joue]"
-                if g in BUILD
-                else "tag=mj_dc_joue]"
-                if g in DAC
-                else "tag=mj_bp_joue]"
-                if g in PARTY
-                else "tag=mj_pi_joue]"
-                if g in PICTO
-                else "tag=mj_te_joue]"
-                if g in PHONE
-                else "tag=mj_im_vivant]"
-                if g in PALACE
-                else "tag=mj_hn_vivant]"
-                if g in HANAKO
-                else "tag=mj_km_vivant]"
-                if g in KAMI
+                g["alive"] + "]"
+                if "alive" in g
                 else "tag=mj_pv,tag=!mj_pv_fini]"
                 if g in FIGHTS
                 else f"tag=mj_vivant_{i}]"
@@ -269,12 +222,7 @@ def barres(site):
             *put("#m", "m"),
             *put("#s", "s", "z"),
             *put("#s", "s1"),
-            *([*put(f"#{i}_voix", "a"), *put(f"#{i}_votants", "b")] if g in BUILD else []),
-            *([*put(f"#{i}_pose", "a"), *put(f"#{i}_but", "b")] if g in HANAKO + KAMI else []),
-            *([*put(f"#{i}_manche", "a")] if g in PARTY else []),
-            *([*put(f"#{i}_tour", "a"), *put(f"#{i}_tours", "b")] if g in PICTO else []),
-            *([*put(f"#{i}_pas", "a"), *put(f"#{i}_n", "b"), *put(f"#{i}_h", "c")] if g in PHONE else []),
-            *([*put(f"#{i}_tete", "a")] if g in GUN else []),
+            *(line for letter, score in g.get("counts", {}).items() for line in put(f"#{i}_{score}", letter)),
             *(site.duel_bar[i][0] if g in DUELS else []),
             *[f"bossbar set {b}_{k} players @a[tag=mj_{i}]" for k in (1, 2)],
             *[
@@ -304,176 +252,15 @@ def barres(site):
                     row(top, pill("sablier", seg("Fin dans ", GR), *digits("#ff8a8a"))),
                 ),
             ]
-        if g in HIDE:
-            alone, before = (f"execute {c} run " for c in hide_when(i))
-            playing = [
-                ("", row(pill("oeil", *left("#d59bff", " cachés")), live)),
-                (
-                    before,
-                    row(
-                        pill("oeil", raw("$(v)", "#d59bff"), seg(" cachés", GR)),
-                        pill("sablier", seg("Chercheurs dans ", GR), *time),
-                    ),
-                ),
-                (alone, row(pill("oeil", seg("Visite libre", "#d59bff")), live)),
-            ]
-        if g in MURDER:
-            visit, before = (f"execute {c} run " for c in murder_when(i))
-            lives = pill("coeur", *left("#ff8a8a", " en vie"))
-            playing = [
-                ("", row(lives, live)),
-                (before, row(lives, pill("sablier", seg("Armes dans ", GR), *time))),
-                (
-                    visit,
-                    row(
-                        pill("oeil", seg("Visite libre ", "#ff85a8"), raw(f"$({i})", "white"), seg("/4", GR)),
-                        live,
-                    ),
-                ),
-            ]
-        if g in LOUP:
-            visit, states = loup_when(i)
-            lives = pill("coeur", *left("#ff8a8a", " en vie"))
-            playing = [
-                ("", row(lives)),
-                *(
-                    (f"execute {c} run ", row(lives, pill("sablier", seg(name, GR), *time)))
-                    for name, c in states
-                ),
-                (
-                    f"execute {visit} run ",
-                    row(
-                        pill(
-                            "oeil",
-                            seg("Visite libre ", "#ffb35c"),
-                            raw(f"$({i})", "white"),
-                            seg(f"/{LOUP_PLAYERS}", GR),
-                        ),
-                        live,
-                    ),
-                ),
-            ]
-        if g in DAC:
-            alone, turn = dac_when(i)
-            lives = pill("coeur", *left("#ff8a8a", " en vie"))
-            jump = pill("sablier", seg("Saut dans ", GR), raw("$(s1)", "#ffd65c"))
-            train = pill("goutte", seg("Entraînement", "#5fe0c8"))
-            playing = [
-                ("", row(lives)),
-                (f"execute {turn} run ", row(lives, jump)),
-                (f"execute {alone} run ", row(train)),
-                (f"execute {alone} {turn} run ", row(train, jump)),
-            ]
-        if g in PARTY:
-            alone, called = bal.when(i)
-            rounds = pill("musique", seg("Manche ", GR), raw("$(a)", "#ff8fe0"))
-            lives = pill("coeur", *left("#ff8a8a", " en piste"))
-            run = pill("sablier", seg("Cours ! ", GR), raw("$(s1)", "#ffd65c"))
-            train = pill("coeur", seg("Entraînement", "#ff8fe0"))
-            playing = [
-                ("", row(rounds, lives)),
-                (f"execute {called} run ", row(rounds, lives, run)),
-                (f"execute {alone} run ", row(rounds, train)),
-                (f"execute {alone} {called} run ", row(rounds, train, run)),
-            ]
-        if g in PICTO:
-            alone, states = pictionary.when(i)
-            turns = pill("palette", seg("Dessin ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
-            playing = [
-                ("", row(turns, live)),
-                (
-                    f"execute {states[pictionary.CHOOSE]} run ",
-                    row(turns, pill("sablier", seg("Choix du mot", GR))),
-                ),
-                (f"execute {states[pictionary.SHOW]} run ", row(turns)),
-                (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
-            ]
-        if g in PHONE:
-            alone, reveal = telephone.when(i)
-            steps = pill("combine", seg("Étape ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
-            story = pill("combine", seg("Histoire ", GR), raw("$(c)", col), seg("/", GR), raw("$(b)", GR))
-            playing = [
-                ("", row(steps, live)),
-                (f"execute {reveal} run ", row(story)),
-                (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
-            ]
-        if g in PALACE:
-            visit, states = imposteur.when(i)
-            lives = pill("coeur", *left("#ff8a8a", " en vie"))
-            # the tasks of everybody: a drawn gauge, chosen by the rules
-            work = pill("masque", raw("$(g)", "white") | {"font": annonces.FONT})
-            meet = lambda name: pill("sablier", seg(name, GR), *time)
-            free = pill(
-                "oeil", seg("Visite libre ", col), raw(f"$({i})", "white"), seg(f"/{imposteur.PLAYERS}", GR)
-            )
-            playing = [
-                ("", row(lives, work, live)),
-                *((f"execute {c} run ", row(lives, meet(name))) for name, c in states),
-                (f"execute {visit} run ", row(free, live)),
-            ]
-        if g in GUN:
-            best = pill("eventail", seg("Meilleure arme ", GR), raw("$(a)", col), seg(f"/{armes.LAST}", GR))
-            train = pill("eventail", seg("Contre la montre", col))
-            playing = [("", row(best, live)), (f"execute {armes.when(i)} run ", row(train, live))]
-        if g in HANAKO:
-            soon, open_ = (f"execute {c} run " for c in hanako_when(i))
-            lives = pill("coeur", *left("#ff8a8a", " en vie"))
-            found = pill(
-                "fantome", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" talismans", GR)
-            )
-            playing = [
-                ("", row(found, lives, live)),
-                (soon, row(lives, pill("sablier", seg("La porte cède dans ", GR), *digits("#ff8a8a")))),
-                (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *digits("#ff8a8a")))),
-            ]
-        if g in KAMI:
-            dolls, flight, forest, below, *later = (f"execute {c} run " for c in kami_when(i))
-            many_ = pill("gens", *left("white", " voyageurs"))
-            found = pill("sapin", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" poupées", GR))
-            playing = [
-                ("", row(pill("sapin", seg("Chapitre 1 : l'arrêt", "#b9c8e8")), many_)),
-                (forest, row(pill("sapin", seg("Chapitre 2 : la forêt", "#b9c8e8")), many_)),
-                (dolls, row(found, many_)),
-                (below, row(pill("sapin", seg("Sous la clairière", "#ff8a8a")), many_)),
-                (flight, row(pill("torii", seg("Fuyez !", "#ff8a8a")), many_)),
-                *[
-                    (when_, row(pill("sapin", seg(f"Chapitre {c} : {name}", "#b9c8e8")), many_))
-                    for when_, c, name in zip(
-                        later,
-                        (3, 4, 5, 6, 6),
-                        ("le village", "le médecin", "l'arbre", "la fuite", "le dernier train"),
-                    )
-                ],
-            ]
+        if offer(g, "second_line"):
+            kit = SimpleNamespace(left=left, digits=digits, time=time, live=live)
+            playing = offer(g, "second_line")(g, kit)
         if g in DUELS:
             playing = [
                 *site.duel_bar[i][1],
                 (
                     f"execute if score #{i}_t mj_n matches ..4 run ",
                     row(many, pill("sablier", seg("Choix des équipes", GR))),
-                ),
-            ]
-        if g in BUILD:
-            visit, states = build_when(i)
-            what = pill("pinceau", raw("$(theme)", "#ffd65c"))
-            count = lambda text: pill("sablier", seg(text, GR), *time)
-            votes = pill("oeil", seg("Notes ", GR), raw("$(a)", "white"), seg("/", GR), raw("$(b)", GR))
-            playing = [
-                ("", row(what)),
-                (f"execute {states[1]} run ", row(what, count("Départ dans "))),
-                (f"execute {states[2]} run ", row(what, live)),
-                (f"execute {states[4]} run ", row(what, votes, count(""))),
-                (
-                    f"execute {visit} run ",
-                    row(
-                        pill(
-                            "pinceau",
-                            seg("Atelier libre ", "#ffd65c"),
-                            raw(f"$({i})", "white"),
-                            seg("/3", GR),
-                        ),
-                        live,
-                    ),
                 ),
             ]
         for k, rows in enumerate(

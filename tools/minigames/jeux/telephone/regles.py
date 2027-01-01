@@ -11,7 +11,9 @@ Tags: mj_te_joue who plays, mj_te_auteur who made what the theatre shows, mj_te_
 """
 
 from jeux.telephone import idees
+from moteur.commun import GR
 from outils.regles import toile
+from rendu.hud import pill, raw, row, seg
 
 WRITE, DRAW, REVEAL = 1, 2, 3
 MIN, MOST = 3, 8
@@ -37,6 +39,19 @@ TYPING = ("mj_te_joue", "telephone/dicte")  # who may type a sentence, and what 
 def canvases(g):
     """number -> canvas of toile.py"""
     return dict(enumerate(g["canvas"], CANVASES))
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i, col = g["id"], g["pill"][1]
+    alone, reveal = when(i)
+    steps = pill("combine", seg("Étape ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+    story = pill("combine", seg("Histoire ", GR), raw("$(c)", col), seg("/", GR), raw("$(b)", GR))
+    return [
+        ("", row(steps, kit.live)),
+        (f"execute {reveal} run ", row(story)),
+        (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+    ]
 
 
 def rules(g, kit):
@@ -747,3 +762,8 @@ def rules(g, kit):
             f"data modify storage {ST} toiles set value {{{','.join(spots)}}}",
         ],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_te_pts")]

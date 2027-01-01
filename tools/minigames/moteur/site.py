@@ -34,6 +34,7 @@ class Site:
         self.signs = {g["id"]: [] for g in ALL}  # what stands in each arena: put when it wakes up (veille.py)
         # The bars and the windows
         self.duel_bar = {}
+        self.orders = {}  # what the players of a game may type: name -> command of zMenu
         self.windows = {}  # those a game draws itself: a function that takes the way to write a title
         self.sheets = {}  # every window has a background of its own (fenetres.py), sent with the pack
         self.lobby = None  # what the services shared by the games receive (services.py)

@@ -22,6 +22,7 @@ from moteur.arenes import (
     RACES,
 )
 from moteur.commun import DIM, GR, LOBBY, NS, SC, SNBT, J, W, leave
+from moteur.regles import offer
 from moteur.soiree import placed
 from moteur.sortie import flown
 from rendu.barres import NAMED
@@ -192,12 +193,20 @@ def services(site):
             icon=g["icon"],
             hexa=g["hexa"],
             races=[(o["map"], o.get("best", "mj_record")) for o in HALLS(g)] if g in RACES else [],
+            record=g.get("record"),
         )
         for g in GAMES
     ]
     site.played = {
         g["id"]: SimpleNamespace(
-            number=NUMBER[g["id"]], id=g["id"], base=BASE_OF(g), placed=placed(g), race=g in RACES
+            number=NUMBER[g["id"]],
+            id=g["id"],
+            base=BASE_OF(g),
+            placed=placed(g),
+            race=g in RACES,
+            together=g.get("together"),
+            sheet=g,
+            offers=offer(g, "profile"),
         )
         for g in ALL
     }

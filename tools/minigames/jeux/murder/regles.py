@@ -5,9 +5,11 @@ which look for a player along the way and put them out. Weapons are goat horns b
 counted at once and starts a pause the player sees, and an enchantment of ours tells the left clicks.
 """
 
+from moteur.commun import GR
 from outils.dessin.maisons import OPEN
 from outils.pleins import WHOLE
 from outils.regles.efface import gone
+from rendu.hud import pill, raw, row, seg
 
 PLAYERS = 4  # below, a visit of the inn
 READY, PLAY, GLOW = 10, 300, 60  # seconds: before the weapons, of the game, when everybody shines at the end
@@ -32,6 +34,24 @@ def when(i):
     """What makes the bar change: a visit, then the weapons still to come."""
     visit = f"if score #{i}_seul mj_n matches 1"
     return visit, f"if score #{i}_seul mj_n matches 0 if score #{i}_t mj_n matches ..{20 * READY - 1}"
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    visit, before = (f"execute {c} run " for c in when(i))
+    lives = pill("coeur", *kit.left("#ff8a8a", " en vie"))
+    return [
+        ("", row(lives, kit.live)),
+        (before, row(lives, pill("sablier", seg("Armes dans ", GR), *kit.time))),
+        (
+            visit,
+            row(
+                pill("oeil", seg("Visite libre ", "#ff85a8"), raw(f"$({i})", "white"), seg("/4", GR)),
+                kit.live,
+            ),
+        ),
+    ]
 
 
 def rules(g, kit):
@@ -615,3 +635,21 @@ def rules(g, kit):
             "team modify mj_mystere collisionRule never",
         ],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    hero = f"{kit.won}if entity @s[tag=mj_mu_heros] "
+    return [
+        f"{hero}run scoreboard players add @s mj_me_murder 1",
+        f"{hero}if score @s mj_pr_faute matches 1 run {kit.give('fleche')}",
+        f"{kit.won}if entity @s[tag=mj_mu_tueur] run {kit.give('lame')}",
+    ]
+
+
+def decor(g, _):
+    """The bookcases one walks through: a picture where the wall has a hole."""
+    return [
+        f"summon block_display {x} {y} {z} " + '{Tags:[mj_deco],block_state:{Name:"minecraft:bookshelf"}}'
+        for x, y, z in g["false"]
+    ]

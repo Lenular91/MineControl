@@ -200,149 +200,6 @@ SCHOOL = HAUNTED | {
     },
     FALLING: air("white_ash", 0.004),
 }
-# Kamikakushi: the same black, colder. On the way of the flight, something red behind the trees.
-OURS = lambda name: {"sound_id": f"minijeux:kami.{name}"}  # a sound of the players' pack (sons.py)
-FOREST = SCHOOL | {
-    "visual/fog_color": "#05070b",
-    "visual/fog_start_distance": 2.0,
-    "visual/fog_end_distance": 25.0,
-    "visual/sky_fog_end_distance": 25.0,
-    "visual/sky_light_color": "#8296c8",
-    "visual/sky_light_factor": 0.13,
-    "audio/ambient_sounds": {
-        "loop": OURS("foret"),
-        "additions": {"sound": "minecraft:entity.creaking.ambient", "tick_chance": 0.0015},
-    },
-    FALLING: air("pale_oak_leaves", 0.003),
-}
-CARRIAGE = FOREST | {
-    "visual/fog_color": "#030406",
-    "audio/ambient_sounds": {"loop": "minecraft:ambient.nether_wastes.loop"},
-    FALLING: air("white_ash", 0.002),
-}
-FLEEING = FOREST | {
-    "visual/fog_color": "#120407",
-    "visual/fog_end_distance": 28.0,
-    "visual/sky_light_color": "#c88282",
-    "audio/ambient_sounds": {"loop": "minecraft:ambient.crimson_forest.loop"},
-    FALLING: air("ash", 0.02),
-}
-RIDING = CARRIAGE | {"audio/ambient_sounds": {"loop": OURS("route")}}
-BURROW = FOREST | {  # under the glade: a few steps of earth, and a heart in the walls
-    "visual/fog_color": "#070302",
-    "visual/fog_start_distance": 1.0,
-    "visual/fog_end_distance": 14.0,
-    "visual/sky_light_factor": 0.02,
-    "audio/ambient_sounds": {
-        "loop": OURS("terrier"),
-        "additions": {"sound": OURS("rampe"), "tick_chance": 0.0008},
-    },
-    FALLING: air("white_ash", 0.002),
-}
-HAMLET = FOREST | {  # chapters 3 to 5: warm windows and nobody, a corridor, seven lanterns under a tree
-    "visual/fog_color": "#0a0708",
-    "visual/fog_end_distance": 28.0,
-    "visual/sky_light_factor": 0.16,
-    "audio/ambient_sounds": {"loop": OURS("bourg")},
-    FALLING: air("white_ash", 0.003),
-}
-WARD = FOREST | {
-    "visual/fog_color": "#050807",
-    "visual/fog_start_distance": 1.0,
-    "visual/fog_end_distance": 18.0,
-    "visual/sky_light_factor": 0.03,
-    "audio/ambient_sounds": {"loop": OURS("clinique")},
-    FALLING: air("white_ash", 0.002),
-}
-CROWN = FOREST | {
-    "visual/fog_end_distance": 28.0,
-    "visual/sky_light_factor": 0.08,
-    "audio/ambient_sounds": {"loop": OURS("arbre")},
-    FALLING: air("pale_oak_leaves", 0.006),
-}
-STORM = DAY | {  # the sea of the dragon: a night of storm, light enough to see where one flies
-    "visual/sky_color": "#141a38",
-    "visual/fog_color": "#33406e",
-    "visual/cloud_color": "#d0384060",
-    "visual/cloud_height": 262.0,
-    "visual/sky_light_color": "#c4d2ff",
-    "visual/star_brightness": 0.35,
-    "visual/sun_angle": 200.0,
-    "visual/moon_angle": 20.0,
-    "visual/star_angle": 200.0,
-    "visual/sunrise_sunset_color": "#00ffffff",
-    FALLING: air("rain", 0.02),
-}
-SUMMIT = SNOW | {  # the race around the Fuji: one sees far
-    "visual/sky_color": "#7fa9e6",
-    "visual/fog_end_distance": 280.0,
-}
-VOLCANO = EMBERS | {  # the race of the oni: its smoke, and light enough to drive
-    "visual/fog_color": "#5a2210",
-    "visual/fog_start_distance": 30.0,
-    "visual/fog_end_distance": 190.0,
-    "visual/sky_light_color": "#ffc9a4",
-    "visual/sky_light_factor": 0.8,
-}
-DEEP = DAY | {  # the race on the sea bed: blue all around, and no sky
-    "visual/sky_color": "#0c3f74",
-    "visual/fog_color": "#1b6ea6",
-    "visual/fog_start_distance": 14.0,
-    "visual/fog_end_distance": 150.0,
-    "visual/cloud_color": "#00000000",
-    "visual/sky_light_color": "#a9dcff",
-    "visual/sun_angle": 180.0,
-    "visual/moon_angle": 180.0,
-    "visual/sunrise_sunset_color": "#00ffffff",
-    "audio/ambient_sounds": {"loop": "minecraft:ambient.underwater.loop"},
-    FALLING: air("white_ash", 0.005),
-}
-SPACE = MOON | {  # the race among the stars: its own moon is large enough
-    "visual/sky_color": "#0b0824",
-    "visual/fog_color": "#241a52",
-    "visual/cloud_color": "#00000000",
-    "visual/moon_angle": 180.0,
-    FALLING: air("end_rod", 0.0008),
-}
-EMBER = AUTUMN | {  # the gorge of the maples: early on a morning of November
-    "visual/sky_color": "#8db4ee",
-    "visual/fog_color": "#ffd9b0",
-    "visual/cloud_height": 150.0,
-    "visual/sun_angle": 300.0,
-    "visual/moon_angle": 120.0,
-}
-NEON = MOON | {  # Neo-Edo: the sky takes the colour of the signs
-    "visual/sky_color": "#160c33",
-    "visual/fog_color": "#4a1f63",
-    "visual/cloud_color": "#904a2a70",
-    "visual/cloud_height": 300.0,
-    "visual/sky_light_color": "#b8a6ff",
-    "visual/sky_light_factor": 0.55,
-    "visual/star_brightness": 0.5,
-}
-SPRING = MORNING | {  # the garden of the giant: high in the sun
-    "visual/sky_color": "#6fb4ff",
-    "visual/fog_color": "#dcf2ff",
-    "visual/cloud_height": 300.0,
-    "visual/sun_angle": 340.0,
-    "visual/moon_angle": 160.0,
-}
-UNDER = EMBERS | {  # the kingdom of Yomi: a red sky without a sun, and light enough to fly
-    "visual/sky_color": "#4a0c12",
-    "visual/fog_color": "#7c1c1c",
-    "visual/fog_start_distance": 40.0,
-    "visual/fog_end_distance": 300.0,
-    "visual/cloud_color": "#00000000",
-    "visual/sky_light_color": "#ffc4b4",
-    "visual/sky_light_factor": 0.75,
-    "visual/moon_angle": 180.0,
-    "visual/sun_angle": 180.0,
-    "audio/ambient_sounds": {
-        "loop": "minecraft:ambient.soul_sand_valley.loop",
-        "additions": {"sound": "minecraft:ambient.soul_sand_valley.additions", "tick_chance": 0.005},
-    },
-    FALLING: air("crimson_spore", 0.012),
-}
 BIOMES = {
     "abysses": biome(NIGHT, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
     "festin": biome(DUSK, "#e79ac0", "#8fbf5a"),
@@ -350,21 +207,6 @@ BIOMES = {
     "cosmos": biome(MOON, "#b79af0", "#8fa0e0", "#7a6cf0"),
     "hante": biome(HAUNTED, "#5a4038", "#5c5a46", "#3a1020", dry="#6a4a3a"),
     "ecole": biome(SCHOOL, "#3a3630", "#46463c", "#20101a", dry="#4a3a30"),
-    "kami_foret": biome(FOREST, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
-    "kami_train": biome(CARRIAGE, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
-    "kami_fuite": biome(FLEEING, "#4a3a36", "#544640", "#201010", dry="#5a3a30"),
-    "kami_route": biome(RIDING, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
-    "kami_terrier": biome(BURROW, "#4a3a36", "#544640", "#201010", dry="#5a3a30"),
-    "kami_village": biome(HAMLET, "#4a4438", "#4f5240", "#181420", dry="#54452f"),
-    "kami_clinique": biome(WARD, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
-    "kami_arbre": biome(CROWN, "#3f4a44", "#4a5446", "#101820", dry="#4a4238"),
-    "glace": biome(  # maples under a full moon, and the petals of the cherry trees
-        MOON, "#d8432c", "#6f9a86", "#4f7be0", dry="#c8502a", **{FALLING: air("cherry_leaves", 0.004)}
-    ),
-    "fuji": biome(SUMMIT, "#f2a7c8", "#cfe0e6", "#5fb0e0"),
-    "cratere": biome(VOLCANO, "#8a3a22", "#7a4a30", "#c0502a"),
-    "fonds": biome(DEEP, "#3f8f8a", "#3f8f7a", "#1f6fd0"),
-    "galaxie": biome(SPACE, "#b79af0", "#8fa0e0", "#7a6cf0"),
     "fete": biome(  # the night of the festival
         MOON | {"visual/fog_color": "#5a3a78", "visual/cloud_height": 60.0},
         "#f2a7c8",
@@ -381,21 +223,6 @@ BIOMES = {
     "encre": biome(
         MORNING | {"visual/cloud_height": 60.0}, "#f2a7c8", "#7cc455"
     ),  # white paper, true colours
-    "envol": biome(  # the valley: cherry petals in the setting sun
-        DUSK, "#6fae4a", "#7fbf55", "#3f8fe0", **{FALLING: air("cherry_leaves", 0.003)}
-    ),
-    "tempete": biome(STORM, "#3f7a6a", "#4f8a5f", "#1c3f7a"),
-    "gorge": biome(
-        EMBER,
-        "#e0702c",
-        "#b4a04a",
-        "#4f9fd0",
-        dry="#d9762f",
-        **{FALLING: air("tinted_leaves", 0.004, color=[0.88, 0.36, 0.14, 1.0])},
-    ),
-    "neo": biome(NEON, "#f2a7c8", "#6f9f5a", "#4f6be0", **{FALLING: air("cherry_leaves", 0.0015)}),
-    "geant": biome(SPRING, "#6fbf45", "#7ccc4a", "#37b4e6", **{FALLING: air("cherry_leaves", 0.003)}),
-    "yomi": biome(UNDER, "#7a3a3a", "#6a3a34", "#7a1a20", dry="#6a3a30"),
     # the hour of the paper theatres, and a clear night over the house
     "papier": biome(EVENING, "#f2a7c8", "#8fbf5a", "#5fb0d9", **{FALLING: air("cherry_leaves", 0.003)}),
     "lampions": biome(MOON, "#e79ac0", "#6f9f5a", "#4f7be0", **{FALLING: air("firefly", 0.0015)}),

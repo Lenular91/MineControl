@@ -6,7 +6,9 @@ and most entities vanish at once, and out of the building time their arms are to
 """
 
 from jeux.build_battle.jardins import DEEP, GAP, PLOT, ROOF, Y
+from moteur.commun import GR
 from rendu import hud
+from rendu.hud import pill, raw, row, seg
 
 THREE = 3  # players; below, everybody builds for fun
 FREE = 1800  # seconds
@@ -58,6 +60,33 @@ def when(i):
     """What makes the bar change: free building, then the states."""
     at = lambda k: f"if score #{i}_e mj_n matches {k}"
     return f"if score #{i}_seul mj_n matches 1", {k: at(k) for k in LAST}
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    visit, states = when(i)
+    what = pill("pinceau", raw("$(theme)", "#ffd65c"))
+    count = lambda text: pill("sablier", seg(text, GR), *kit.time)
+    votes = pill("oeil", seg("Notes ", GR), raw("$(a)", "white"), seg("/", GR), raw("$(b)", GR))
+    return [
+        ("", row(what)),
+        (f"execute {states[1]} run ", row(what, count("Départ dans "))),
+        (f"execute {states[2]} run ", row(what, kit.live)),
+        (f"execute {states[4]} run ", row(what, votes, count(""))),
+        (
+            f"execute {visit} run ",
+            row(
+                pill(
+                    "pinceau",
+                    seg("Atelier libre ", "#ffd65c"),
+                    raw(f"$({i})", "white"),
+                    seg("/3", GR),
+                ),
+                kit.live,
+            ),
+        ),
+    ]
 
 
 def rules(g, kit):
@@ -628,3 +657,8 @@ def rules(g, kit):
             "team modify mj_batir collisionRule never",
         ],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [*kit.streak, f"{kit.won}run {kit.give('batisseur')}"]

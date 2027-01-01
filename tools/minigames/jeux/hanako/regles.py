@@ -8,9 +8,11 @@ wants (``mj_hn_vers``); « suite » gives the ways out worth taking. It heads fo
 way (step 0), then after it (step 1), then for what it wants once in the same place.
 """
 
+from moteur.commun import GR, SNBT, T
 from outils.dessin.maisons import OPEN
 from outils.regles import lampe, monstres
 from outils.regles.efface import gone
+from rendu.hud import pill, raw, row, seg
 
 EXIT_HOLD, RUN = 30, 60  # seconds: before the front door gives way, then to reach the torii
 LONG = 15 * 60  # the longest game, in seconds
@@ -87,6 +89,19 @@ BELL = (10, 6, 8, 1, None, 1, 8, 10, 6)  # the four notes of a Japanese school
 def when(i):
     """What makes the bar change: the front door is about to give way, then it is open."""
     return f"if score #{i}_e mj_n matches 2", f"if score #{i}_e mj_n matches 3"
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    soon, open_ = (f"execute {c} run " for c in when(i))
+    lives = pill("coeur", *kit.left("#ff8a8a", " en vie"))
+    found = pill("fantome", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" talismans", GR))
+    return [
+        ("", row(found, lives, kit.live)),
+        (soon, row(lives, pill("sablier", seg("La porte cède dans ", GR), *kit.digits("#ff8a8a")))),
+        (open_, row(lives, pill("torii", seg("Fuyez ! ", "#9be37a"), *kit.digits("#ff8a8a")))),
+    ]
 
 
 def rules(g, kit):
@@ -1397,3 +1412,26 @@ def rules(g, kit):
 def middle_home(g):
     x, y, z = g["home"]
     return x, y, z
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.escaped("ecole", "silence")
+
+
+def decor(g, _):
+    """The plates of the rooms: no light of their own, the lamp has to find them."""
+    return [
+        f"summon text_display {x} {y} {z} "
+        + f"{{Tags:[mj_deco],Rotation:[{yaw}f,0f],background:{0xFF3B2A1E - (1 << 32)},view_range:0.4f,"
+        + T % (0.62, 0.62, 0.62)
+        + ",text:"
+        + SNBT(
+            [
+                {"text": f" {kanji} ", "color": "#f4e6c8", "bold": True},
+                {"text": f"\n {french} ", "color": "#c9b28a", "bold": False},
+            ]
+        )
+        + "}"
+        for x, y, z, yaw, kanji, french in g["signs"]
+    ]

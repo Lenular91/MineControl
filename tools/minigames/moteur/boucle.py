@@ -4,8 +4,9 @@ from jeux.liste import ALL, GAMES
 from lobby import profil
 from lobby.panneaux import TURN
 from moteur import numeros, veille
-from moteur.arenes import AIR, AREA, BASE_OF, HALLS, LATE_JOIN, LOOK_FROM
+from moteur.arenes import AREA, BASE_OF, HALLS, LATE_JOIN, LOOK_FROM, RACES
 from moteur.commun import BED, DIM, GR, NS, OUT, SNBT, SPAWN, J, W
+from moteur.regles import offer
 from moteur.sortie import WATCH, WATCHING
 
 
@@ -80,7 +81,7 @@ def arenes(site):
         "\n".join(
             [
                 f"execute if entity @s[tag=mj_{g['id']}] run function {NS}:{g['id']}/sort"
-                for g in LATE_JOIN + AIR
+                for g in LATE_JOIN + [o for o in RACES if offer(o, "FOLDS")]
             ]
             + [f"function {NS}:arene/aucune", "tag @s add mj_hub"]
             + [f"execute unless score @s mj_lieu matches 0.. run function {NS}:arene/panne"]

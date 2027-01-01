@@ -1,4 +1,14 @@
-"""The games that have rules of their own: each module says what it does at each tick, each second and at the start."""
+"""The rules of each game, in ``jeux/<game>/regles.py``. What such a module may offer, all of it optional but the first:
+
+``rules(g, kit)``        writes its functions; returns what to run at each « tick » and « second » and at « load », and if
+                         need be its « windows » and « commands ». A race is led by ``outils/regles/course.py`` instead,
+                         and a game of BattleArena offers ``simple(site, g)``.
+``second_line(g, kit)``  the second line of the screen (rendu/barres.py); ``pills(kit, i)`` for the fights between teams.
+``profile(g, kit)``      what the profile of a player counts (lobby/profil.py).
+``decor(g, kit)``        what stands on the map besides its blocks (lobby/panneaux.py).
+``canvases(g)``          its giant canvases, with ``TYPING``: who may type, and what reads it (outils/regles/toile.py).
+``shared(kit)``          what does not depend on the arena, for a fight or a race that is led.
+"""
 
 from types import SimpleNamespace
 
@@ -16,6 +26,13 @@ RULES = {name: found(f"jeux.{name}.regles") for name in (g["id"] for g in GAMES)
 def offer(g, name):
     """What the rules of a game offer under this name, or None."""
     return getattr(RULES[BASE_OF(g)], name, None)
+
+
+def simples(site):
+    """What the games that BattleArena leads add to its rules."""
+    for g in GAMES:
+        if offer(g, "simple"):
+            offer(g, "simple")(site, g)
 
 
 def regles(site):
@@ -53,6 +70,7 @@ def regles(site):
         arena_tick[g["id"]] += lines["tick"]
         own_sec[g["id"]] = lines["second"]
         site.windows[g["id"]] = lines.get("windows")
+        site.orders[g["id"]] = lines.get("commands", {})
         charge += lines["load"]
     # The canvases of the drawing games, and what their players type. After the rules, which read the button first.
     tools = SimpleNamespace(

@@ -16,6 +16,7 @@ for the founder alone (parures.py), who has a window of rewards of their own.
 
 import math
 import re
+from types import SimpleNamespace
 
 from lobby import parures
 from rendu import fenetres
@@ -36,8 +37,6 @@ PVP = (
     "hikabrain",
     "towers",
 )  # those of an achievement: later games do not change it
-FIGHTS = (*PVP, "gun_game")  # where the eliminations are counted
-TOGETHER = ("hanako", "kamikakushi")
 FEAST = 80  # ticks of a victory effect
 MANY, MORE = 30, 100  # games
 LUCKY, LEGEND = 10, 50  # wins
@@ -138,7 +137,7 @@ def counted(NS, i):
 
 def feast(NS, a):
     """At the end of a game with places of our own: its winners, with the effect they chose."""
-    if a.placed is None or a.base in TOGETHER:  # it would spoil the end of a horror game
+    if a.placed is None or a.together:  # it would spoil the end of a horror game
         return ""
     return (
         f"execute if score #{a.id}_x mj_n matches 0 if score #{a.id}_prof mj_n matches 2.."
@@ -157,32 +156,9 @@ def records(games):
                 ("Meilleur temps" + (f", {name}" if len(g.races) > 1 else ""), best, "ticks")
                 for name, best in g.races
             ]
-        elif g.id in ("tnt_run", "spleef"):
-            out[g.id] = [("Survie la plus longue", own, "secondes")]
-        elif g.id == "hide_seek":
-            out[g.id] = [("Cachette la plus longue", own, "secondes")]
-        elif g.id in TOGETHER:
-            out[g.id] = [("Sortie la plus rapide", own, "secondes")]
-        elif g.id == "de_a_coudre":
-            out[g.id] = [("Sauts réussis en une partie", own, "nombre")]
-        elif g.id == "block_party":
-            out[g.id] = [("Manches réussies en une partie", own, "nombre")]
-        elif g.id == "murder":
-            out[g.id] = [("Tueurs démasqués", own, "nombre")]
-        elif g.id == "pictionary":
-            out[g.id] = [("Points en une partie", own, "nombre")]
-        elif g.id == "telephone":
-            out[g.id] = [("Coups de cœur en une partie", own, "nombre")]
-        elif g.id == "imposteur":
-            out[g.id] = [("Tâches en une partie", own, "nombre")]
-        elif g.id == "peinture":
-            out[g.id] = [("Cases peintes en une partie", own, "nombre")]
-        elif g.id == "banniere":
-            out[g.id] = [("Bannières rapportées en une partie", own, "nombre")]
-        elif g.id in FIGHTS:
-            out[g.id] = [("Éliminations en une partie", own, "nombre")]
         else:
-            out[g.id] = [("Victoires de suite", own, "nombre")]
+            words, kind = g.record
+            out[g.id] = [(words, own, kind)]
     return out
 
 
@@ -192,8 +168,8 @@ def second(NS, a):
 
 
 def write(kit, arenas, games):
-    """arenas: number, id, base, placed (the tag of who has a place of ours, or None), race (its record, or None).
-    games: id, name, races: [(map, record)]."""
+    """arenas: number, id, base, placed (the tag of who has a place of ours, or None), race (its record, or None), together,
+    sheet, offers (what its rules count: « profile », or None). games: id, name, races: [(map, record)], record."""
     NS, SNBT = kit.NS, kit.SNBT
     ST = f"{NS}:profil"
     F = lambda name, *lines: kit.W(kit.fn / f"profil/{name}.mcfunction", "\n".join(lines) + "\n")
@@ -213,13 +189,12 @@ def write(kit, arenas, games):
         pair = f"score #{i}_prof mj_n matches 2.."
         most = lambda score: f"scoreboard players operation @s {best} > @s {score}"
         L = ["execute unless score @s mj_rang matches 1.. run return run " + call("oublie")]
-        if g in TOGETHER:
+        if a.together:
             # somebody alone who gives up has not played
             L.append(f"execute unless {pair} if score @s mj_rang matches 101 run return run {call('oublie')}")
             L.append("scoreboard players set #pr_gagne mj_n 0")
-            out = f"mj_{ {'hanako': 'hn', 'kamikakushi': 'km'}[g] }_sorti"
             L.append(
-                f"execute if score @s mj_rang matches 1 if entity @s[tag={out}] run scoreboard players set #pr_gagne mj_n 1"
+                f"execute if score @s mj_rang matches 1 if entity @s[tag={a.together}] run scoreboard players set #pr_gagne mj_n 1"
             )
         else:
             L.append(
@@ -238,87 +213,45 @@ def write(kit, arenas, games):
             # to finish alone is neither a win nor a defeat
             f"execute if score #pr_gagne mj_n matches 0 if {pair} run scoreboard players set @s mj_suite 0",
         ]
-        if g in ("tnt_run", "spleef"):
-            L += [most("mj_pr_t")]
-            L += [f"{won}if score @s mj_effet matches 1.. run {call('fete')}"]
-        if g == "tnt_run":
-            L += [f"execute if score @s mj_pr_t matches 120.. run {give('volcan')}"]
-        if a.race and g == "bateaux":
-            L += [f"{won}run {give('capitaine')}"]
-        if a.race:  # places go up to 100: 101 did not finish
-            clean = {"jump": "sommet", "dropper": "plume", "bateaux": "pilote"}.get(g)
-            L += [
-                "execute if score @s mj_rang matches ..100 unless score @s mj_pr_faute matches 1.. run "
-                + give(clean)
-            ] * bool(clean)
-        if g == "hide_seek":
-            L += [
-                most("mj_pr_t"),
-                f"{won}if entity @s[tag={a.placed.removesuffix('classe')}cache] run {give('cache')}",
-            ]
-        if g == "de_a_coudre":
-            L += [most("mj_dc_sauts")]
-        if g == "block_party":
-            L += [most("mj_bp_manche")]
-        if g == "murder":
-            hero = f"{won}if entity @s[tag=mj_mu_heros] "
-            L += [
-                f"{hero}run scoreboard players add @s {best} 1",
-                f"{hero}if score @s mj_pr_faute matches 1 run {give('fleche')}",
-                f"{won}if entity @s[tag=mj_mu_tueur] run {give('lame')}",
-            ]
-        if g in ("loup_garou", "build_battle"):
-            L += [
-                f"{won}run scoreboard players add @s mj_pr_suite_{g} 1",
-                f"execute if score #pr_gagne mj_n matches 0 run scoreboard players set @s mj_pr_suite_{g} 0",
-                most(f"mj_pr_suite_{g}"),
-            ]
-        if g == "loup_garou":
-            L += [
-                f"{won}if entity @s[tag=mj_lg_loup] run {give('loup')}",
-                f"{won}unless entity @s[tag=mj_lg_loup] run {give('village')}",
-            ]
-        if g == "build_battle":
-            L += [f"{won}run {give('batisseur')}"]
-        if g == "pictionary":
-            L += [most("mj_pi_pts")]
-        if g == "telephone":
-            L += [most("mj_te_pts")]
-        if g == "imposteur":
-            L += [most("mj_im_fait")]
-        if g == "peinture":
-            L += [most("mj_pe_total")]
-        if g == "banniere":
-            L += [most("mj_pv_pts")]
-        if g in FIGHTS:
-            L += [most("mj_pv_tues"), f"execute if score @s mj_pv_tues matches 10.. run {give('dix')}"]
-        if g == "bedwars":
-            L += [
-                f"{won}if score @s mj_eq matches {t} if score #{i}_lit_{t} mj_n matches 1 run {give('lit')}"
-                for t in (1, 2, 3, 4)
-            ]
-        if g == "hikabrain":
-            L += [
-                f"{won}if score @s mj_eq matches {t} if score #{i}_pts_{3 - t} mj_n matches 0 run {give('muraille')}"
-                for t in (1, 2)
-            ]
-        if g in TOGETHER:
-            end, clean = {"hanako": ("ecole", "silence"), "kamikakushi": ("foret", "insaisissable")}[g]
-            L += [
-                f"{won}unless score @s {best} matches 1.. run scoreboard players operation @s {best} = @s mj_pr_t",
-                f"{won}run scoreboard players operation @s {best} < @s mj_pr_t",
-                f"{won}run {give(end)}",
-                f"{won}unless score @s mj_pr_faute matches 1.. run {give(clean)}",
-            ]
+        if a.offers:
+            streak = f"mj_pr_suite_{g}"
+            L += a.offers(
+                a.sheet,
+                SimpleNamespace(
+                    won=won,
+                    give=give,
+                    most=most,
+                    feast=f"{won}if score @s mj_effet matches 1.. run {call('fete')}",
+                    # places go up to 100: 101 did not finish
+                    faultless=lambda name: (
+                        "execute if score @s mj_rang matches ..100 unless score @s mj_pr_faute matches 1.. run "
+                        + give(name)
+                    ),
+                    streak=[
+                        f"{won}run scoreboard players add @s {streak} 1",
+                        f"execute if score #pr_gagne mj_n matches 0 run scoreboard players set @s {streak} 0",
+                        most(streak),
+                    ],
+                    fights=[
+                        most("mj_pv_tues"),
+                        f"execute if score @s mj_pv_tues matches 10.. run {give('dix')}",
+                    ],
+                    escaped=lambda end, clean: [
+                        f"{won}unless score @s {best} matches 1.. run scoreboard players operation @s {best} = @s mj_pr_t",
+                        f"{won}run scoreboard players operation @s {best} < @s mj_pr_t",
+                        f"{won}run {give(end)}",
+                        f"{won}unless score @s mj_pr_faute matches 1.. run {give(clean)}",
+                    ],
+                ),
+            )
         F(f"compte_{i}", *L, call("verifie"), call("oublie"))
         # once a second, while it is played: how many took part, and for how long
-        still = {"hide_seek": f",tag={a.placed.removesuffix('classe')}cache"} if g == "hide_seek" else {}
-        still |= {"hanako": ",tag=!mj_hn_sorti", "kamikakushi": ",tag=!mj_km_sorti"}
+        still = a.sheet.get("lasts", "")
         F(
             f"joue_{i}",
             f"execute store result score #pr_a mj_n if entity @a[tag=mj_vivant_{i}]",
             f"scoreboard players operation #{i}_prof mj_n > #pr_a mj_n",
-            f"scoreboard players add @a[tag=mj_vivant_{i}{still.get(g, '')}] mj_pr_t 1",
+            f"scoreboard players add @a[tag=mj_vivant_{i}{still and ',' + still}] mj_pr_t 1",
         )
     F("oublie", "scoreboard players set @s mj_pr_t 0", "scoreboard players set @s mj_pr_faute 0")
 

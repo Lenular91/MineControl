@@ -437,3 +437,11 @@ def decor(g, h):
         *signs(g, h, "diamant", g["diamonds"], "diamond_block"),
         *signs(g, h, "emeraude", g["emeralds"], "emerald_block"),
     ]
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.fights + [
+        f"{kit.won}if score @s mj_eq matches {t} if score #{g['id']}_lit_{t} mj_n matches 1 run {kit.give('lit')}"
+        for t in (1, 2, 3, 4)
+    ]

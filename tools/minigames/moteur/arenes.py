@@ -10,22 +10,8 @@ from moteur.commun import SLOTS
 LEAST = lambda g: g.get("least", 2)  # players needed to start
 SHOWN = lambda g: g.get("players", LEAST(g))  # below, some games only let visit
 RACES = [g for g in ALL if g["game"] == "course"]
-HIDE = [g for g in ALL if g["game"] == "hide"]
-MURDER = [g for g in GAMES if g["game"] == "murder"]
-LOUP = [g for g in GAMES if g["game"] == "loup"]
-BUILD = [g for g in GAMES if g["game"] == "build"]
-DAC = [g for g in GAMES if g["game"] == "dac"]
-HANAKO = [g for g in GAMES if g["game"] == "hanako"]
-KAMI = [g for g in GAMES if g["game"] == "kamikakushi"]
-PARTY = [g for g in GAMES if g["game"] == "party"]
-PICTO = [g for g in GAMES if g["game"] == "pictionary"]
-PHONE = [g for g in GAMES if g["game"] == "telephone"]
-PALACE = [g for g in GAMES if g["game"] == "imposteur"]
-PAINT = PICTO + PHONE  # they draw (toile.py)
 BASE_OF = lambda g: g.get("of", g["id"])  # the game a room belongs to
-BOATS = [g for g in RACES if BASE_OF(g) == "bateaux"]  # races in a boat, gate after gate (bateaux.py)
-AIR = [g for g in RACES if BASE_OF(g) == "elytres"]  # races with wings, ring after ring (voltige.py)
-WELLS = [g for g in RACES if BASE_OF(g) == "dropper"]  # races downwards: into the water, not onto a summit
+WELLS = [g for g in RACES if g.get("down")]  # races downwards: into the water, not onto a summit
 DUELS = [g for g in ALL if "modes" in g]  # each of their rooms
 GUN = [g for g in GAMES if g["game"] == "gun"]  # everybody for themselves, with the fights of the duels
 FIGHTS = DUELS + GUN
@@ -64,9 +50,7 @@ BALCONY = lambda g: "{} {} {} {} {}".format(
     g["wait"][0] + 0.5, g["wait"][1], g["wait"][2] + 0.5, *LOOK_FROM(g)
 )
 SIZE = lambda g: 120 if g in VAST else 4000
-START_OF = lambda g: (
-    (g["x"] - 20, 56, g["x"] + 60, 104) if g in BOATS else (g["x"] - 56, -104, g["x"] + 40, -32)
-)
+START_OF = lambda g: tuple(v + g["x"] * (k % 2 == 0) for k, v in enumerate(g["awake_at"]))
 ROOMS_AT = lambda g: [o["x"] for o in HALLS(g)] if g in DUELS else []
 # What an arena needs to play: the rest of a vast map comes with its players
 PLAYED_ON = {

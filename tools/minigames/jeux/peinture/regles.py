@@ -417,3 +417,8 @@ def rules(g, kit):
     )
     assert GREEN
     return d.lines()
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_pe_total")]

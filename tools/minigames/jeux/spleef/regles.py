@@ -8,7 +8,7 @@ SNOW = 0.05  # seconds a throw takes: a tick, so that one throws as fast as one 
 BALL = "entity @e[type=egg,tag=mj_neige,limit=1]"
 
 
-def regles(site):
+def simple(site, _):
     """The shovel, and the snowball it throws."""
     arena_tick, fn = site.arena_tick, site.fn
     arena_tick["spleef"] += [
@@ -47,3 +47,8 @@ def regles(site):
         )
         + "kill @s\n",
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_pr_t"), kit.feast]

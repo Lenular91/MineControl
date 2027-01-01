@@ -1,13 +1,11 @@
 """TNT Run: the block under the feet lights up, then goes."""
 
-from jeux.liste import GAMES
 from moteur.commun import DIM, NS, W, say
 
 
-def regles(site):
+def simple(site, tnt):
     """The light under the feet, then the hole."""
     arena_tick, fn = site.arena_tick, site.fn
-    tnt = next(g for g in GAMES if g["game"] == "decay")
     X, H2 = tnt["x"], tnt["half"]
     BOX = f"x={X - H2 - 1},y=77,z={-H2 - 1},dx={2 * H2 + 2},dy=40,dz={2 * H2 + 2}"
     arena_tick[tnt["id"]] += [
@@ -61,3 +59,12 @@ def regles(site):
         fn / "tnt/bloc.mcfunction",
         "scoreboard players add @s mj_depart 1\nexecute if score @s mj_depart matches 7.. if block ~ ~ ~ shroomlight run particle flame ~ ~ ~ 0.3 0.3 0.3 0.02 6\nexecute if score @s mj_depart matches 7.. if block ~ ~ ~ shroomlight run setblock ~ ~ ~ air\nexecute if score @s mj_depart matches 7.. run kill @s\n",
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [
+        kit.most("mj_pr_t"),
+        kit.feast,
+        f"execute if score @s mj_pr_t matches 120.. run {kit.give('volcan')}",
+    ]

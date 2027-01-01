@@ -6,8 +6,10 @@ The blows, the credit of a kill and the way back are those of the duels (duels.p
 Alone, it is a race against the clock: a straw dummy for each weapon.
 """
 
+from moteur.commun import GR
 from outils.regles.duels import AIM, BLOCKS, DIM, GREEN, RED, STRIKES, TIME, YELLOW, Duel, horn
 from outils.regles.efface import gone
+from rendu.hud import pill, raw, row, seg
 
 MOST = 10 * 60  # seconds; then who has the best weapon wins
 WAIT = 2  # seconds before coming back
@@ -94,6 +96,14 @@ class Alone(Duel):
 
     def home(self):
         return [self.call("place")]
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i, col = g["id"], g["pill"][1]
+    best = pill("eventail", seg("Meilleure arme ", GR), raw("$(a)", col), seg(f"/{LAST}", GR))
+    train = pill("eventail", seg("Contre la montre", col))
+    return [("", row(best, kit.live)), (f"execute {when(i)} run ", row(train, kit.live))]
 
 
 def rules(g, kit):
@@ -490,3 +500,8 @@ def rules(g, kit):
     d.second.insert(0, f"execute {d.on} run {call('horloge')}")
     d.load += [f"scoreboard objectives add mj_gg_{k} dummy" for k in ("arme", "garde", "rang")]
     return d.lines()
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.fights

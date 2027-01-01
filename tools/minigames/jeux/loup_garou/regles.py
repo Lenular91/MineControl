@@ -5,13 +5,17 @@ witch), dawn, talk, vote, verdict. Every choice is a number, the one of a player
 aiming at somebody from one's cushion. Nobody dies before a state that says so aloud, so a night tells nothing.
 """
 
+from jeux.loup_garou import menus
+from jeux.loup_garou.menus import NOTHING, POISON, SAVE
+from moteur.commun import GR
+from rendu.hud import pill, raw, row, seg
+
 SIX = 6  # players; below, a visit of the hamlet
 VISIT = 600  # seconds
 CARDS, CUPID, WOLVES, WITCH, DAWN, HUNTER, TALK, VOTE, VERDICT = range(1, 10)
 # Seconds of each state
 LAST = {CARDS: 14, CUPID: 25, WOLVES: 35, WITCH: 25, DAWN: 8, HUNTER: 20, TALK: 120, VOTE: 30, VERDICT: 8}
 NIGHT = range(CUPID, WITCH + 1)
-SAVE, POISON, NOTHING = 21, 22, 23  # orders that are not a player
 AIM, STEP = 48, 0.5  # steps of a look across the fire
 ROSE, GREY, YELLOW, RED, BLUE, GREEN = "#ff9ecf", "gray", "#ffd65c", "#ff7a7a", "#7fc8ff", "#9be37a"
 # Tag, name, colour, players needed, what it does
@@ -51,6 +55,29 @@ def when(i):
             ("Verdict ", f"if score #{i}_e mj_n matches {VERDICT}"),
         ],
     )
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    visit, states = when(i)
+    lives = pill("coeur", *kit.left("#ff8a8a", " en vie"))
+    return [
+        ("", row(lives)),
+        *((f"execute {c} run ", row(lives, pill("sablier", seg(name, GR), *kit.time))) for name, c in states),
+        (
+            f"execute {visit} run ",
+            row(
+                pill(
+                    "oeil",
+                    seg("Visite libre ", "#ffb35c"),
+                    raw(f"$({i})", "white"),
+                    seg(f"/{SIX}", GR),
+                ),
+                kit.live,
+            ),
+        ),
+    ]
 
 
 def rules(g, kit):
@@ -1046,4 +1073,15 @@ def rules(g, kit):
             "team add mj_hameau",
             "team modify mj_hameau collisionRule never",
         ],
+        windows=lambda titled: menus.windows(g, titled, MENUS),
+        commands=menus.commands(g, NS),
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [
+        *kit.streak,
+        f"{kit.won}if entity @s[tag=mj_lg_loup] run {kit.give('loup')}",
+        f"{kit.won}unless entity @s[tag=mj_lg_loup] run {kit.give('village')}",
+    ]

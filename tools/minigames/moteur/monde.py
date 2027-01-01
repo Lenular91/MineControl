@@ -1,5 +1,7 @@
 """The data pack itself, and the two worlds: the lobby and the arenas, with their skies."""
 
+from jeux.cles import found
+from jeux.liste import GAMES
 from moteur import ciel
 from moteur.arenes import DRAWN
 from moteur.commun import NS, J, W
@@ -41,5 +43,11 @@ def monde(site):
         ),
     )
     W(pack / f"data/{NS}/dimension_type/arenes.json", J(ciel.dimension_type()))
+    skies = dict(ciel.BIOMES)
+    for g in GAMES:
+        if "skies" in g:
+            own = found(g["skies"]).BIOMES
+            assert not own.keys() & skies.keys(), (g["id"], own.keys() & skies.keys())
+            skies |= own
     for name in sorted({*filter(None, OVER.values()), *(b[4] for g in DRAWN for b in g.get("biomes", ()))}):
-        W(pack / f"data/{NS}/worldgen/biome/{name}.json", J(ciel.BIOMES[name]))
+        W(pack / f"data/{NS}/worldgen/biome/{name}.json", J(skies[name]))

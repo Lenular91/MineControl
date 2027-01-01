@@ -22,9 +22,11 @@ from types import SimpleNamespace
 from jeux.kamikakushi import avis, chapitres, enigmes
 from jeux.kamikakushi.foret import BUSH, FL, PERIOD, RIDE, TZ
 from jeux.kamikakushi.visages import SERIES
+from moteur.commun import GR
 from outils.dessin.maisons import Y
 from outils.regles import lampe, monstres
 from outils.regles.efface import gone
+from rendu.hud import pill, raw, row, seg
 
 SHOCK = 34  # ticks of a face on the screen when one is caught
 FREE = 70  # ticks to break the roots
@@ -86,6 +88,29 @@ def when(i):
         f"if score #{i}_e mj_n matches 19..20",
         f"if score #{i}_e mj_n matches 21..",
     )
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    dolls, flight, forest, below, *later = (f"execute {c} run " for c in when(i))
+    many_ = pill("gens", *kit.left("white", " voyageurs"))
+    found = pill("sapin", raw("$(a)", "#ffd65c"), seg("/", GR), raw("$(b)", GR), seg(" poupées", GR))
+    return [
+        ("", row(pill("sapin", seg("Chapitre 1 : l'arrêt", "#b9c8e8")), many_)),
+        (forest, row(pill("sapin", seg("Chapitre 2 : la forêt", "#b9c8e8")), many_)),
+        (dolls, row(found, many_)),
+        (below, row(pill("sapin", seg("Sous la clairière", "#ff8a8a")), many_)),
+        (flight, row(pill("torii", seg("Fuyez !", "#ff8a8a")), many_)),
+        *[
+            (when_, row(pill("sapin", seg(f"Chapitre {c} : {name}", "#b9c8e8")), many_))
+            for when_, c, name in zip(
+                later,
+                (3, 4, 5, 6, 6),
+                ("le village", "le médecin", "l'arbre", "la fuite", "le dernier train"),
+            )
+        ],
+    ]
 
 
 def rules(g, kit):
@@ -2825,3 +2850,8 @@ def rules(g, kit):
 
 def json(text):
     return f'"{text}"'
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.escaped("foret", "insaisissable")

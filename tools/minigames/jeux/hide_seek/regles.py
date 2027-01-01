@@ -8,8 +8,11 @@ in the cell is kept aside to be put back. Everything they own in the world carri
 import json
 import re
 
+from jeux.hide_seek import menus
+from moteur.commun import GR
 from outils.dessin.maisons import OPEN
 from outils.pleins import WHOLE
+from rendu.hud import pill, raw, row, seg
 
 HIDING, SEEKING = 30, 300  # seconds
 STILL = 20  # ticks without a key before turning into a real block
@@ -65,6 +68,23 @@ def when(i):
     """What makes the bar change: alone in the village, then seekers still waiting."""
     alone = f"if score #{i}_seul mj_n matches 1"
     return alone, f"if score #{i}_seul mj_n matches 0 if score #{i}_sec mj_n matches ..-1"
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    alone, before = (f"execute {c} run " for c in when(i))
+    return [
+        ("", row(pill("oeil", *kit.left("#d59bff", " cachés")), kit.live)),
+        (
+            before,
+            row(
+                pill("oeil", raw("$(v)", "#d59bff"), seg(" cachés", GR)),
+                pill("sablier", seg("Chercheurs dans ", GR), *kit.time),
+            ),
+        ),
+        (alone, row(pill("oeil", seg("Visite libre", "#d59bff")), kit.live)),
+    ]
 
 
 def rules(g, kit):
@@ -707,6 +727,7 @@ def rules(g, kit):
             f"data modify storage {ST} formes set value {forms(PROPS)}",
             *(() if own(g) else SHARED),
         ],
+        windows=lambda titled: menus.windows(g, titled, own(g), SOUNDS),
     )
 
 
@@ -724,3 +745,8 @@ SHARED = (
     "team modify mj_cherche color red",
     "team modify mj_cherche collisionRule never",
 )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_pr_t"), f"{kit.won}if entity @s[{g['alive']}] run {kit.give('cache')}"]

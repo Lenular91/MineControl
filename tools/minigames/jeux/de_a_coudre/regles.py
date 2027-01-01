@@ -5,6 +5,9 @@ place; whoever misses loses a life, and starts with only one. A jump into a hole
 back. The last one with a life wins; alone, it is a training.
 """
 
+from moteur.commun import GR
+from rendu.hud import pill, raw, row, seg
+
 TURN, PAUSE = 1, 2
 JUMP = 12  # seconds to jump
 AIR = 5  # more seconds for the fall
@@ -22,6 +25,21 @@ ROSE, GREY, YELLOW, GREEN, RED = "#ff9ecf", "gray", "#ffd65c", "#9be37a", "#ff7a
 def when(i):
     """What makes the bar change: training, then somebody about to jump."""
     return f"if score #{i}_seul mj_n matches 1", f"if score #{i}_e mj_n matches {TURN}"
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i = g["id"]
+    alone, turn = when(i)
+    lives = pill("coeur", *kit.left("#ff8a8a", " en vie"))
+    jump = pill("sablier", seg("Saut dans ", GR), raw("$(s1)", "#ffd65c"))
+    train = pill("goutte", seg("Entraînement", "#5fe0c8"))
+    return [
+        ("", row(lives)),
+        (f"execute {turn} run ", row(lives, jump)),
+        (f"execute {alone} run ", row(train)),
+        (f"execute {alone} {turn} run ", row(train, jump)),
+    ]
 
 
 def rules(g, kit):
@@ -315,3 +333,8 @@ def rules(g, kit):
         second=[f"execute if score {n('p')} matches 2 run {call('horloge')}"],
         load=[f"scoreboard objectives add mj_dc_{k} dummy" for k in ("id", "vies", "sauts")],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_dc_sauts")]

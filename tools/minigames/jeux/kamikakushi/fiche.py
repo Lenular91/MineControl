@@ -21,6 +21,7 @@ JEU = dict(
     map="Forêt",
     draw="jeux.kamikakushi.carte:carte",
     sky="kami_foret",
+    skies="jeux.kamikakushi.ciel",
     shovel=False,
     rock=[("deepslate", 0.6), ("stone", 0.4)],
     rules=[

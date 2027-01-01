@@ -39,6 +39,8 @@ PLAYED = {
     "rooms": "how many games at the same time",
     "crowd": "the most in a team when an evening shares everybody out",
     "asleep": "drawn and loaded only where somebody is",
+    "awake_at": "around the start of such a map, loaded for its players: x1, z1, x2, z2 from its middle",
+    "down": "a race downwards: into the water, not onto a summit",
     "maps": "its other maps: each one says only what differs from the first",
     "at": "the « x » of one of its other maps",
     "about": "a line on the map, for the window that chooses it",
@@ -46,7 +48,8 @@ PLAYED = {
     "words": "what a race says at the start, at each stage and at the end",
 }
 SEEN = {
-    "sky": "the biome over the map (ciel.py)",
+    "sky": "the biome over the map: a name of BIOMES (moteur/ciel.py)",
+    "skies": "a module with more BIOMES, when the game has skies of its own",
     "stand": "the light and the glass of its stand in the lobby",
     "textures": "modules with a « files »: what they add to the pack of the players",
     "flies": "who watches flies: walls would hide everything from the balcony",

@@ -15,8 +15,6 @@ import tempfile
 from pathlib import Path
 
 from jeux.liste import ALL, GAMES
-from jeux.spleef import regles as spleef
-from jeux.tnt_run import regles as tnt_run
 from lobby import accueil, panneaux
 from lobby.hub import hub
 from moteur import archive, atelier, boucle, greffons, monde, pose, regles, services, soiree, sortie
@@ -42,8 +40,7 @@ def fill(site: Site) -> None:
     # the rules
     boucle.debut(site)
     accueil.portes(site)
-    tnt_run.regles(site)
-    spleef.regles(site)
+    regles.simples(site)
     boucle.arenes(site)
     course.courses(site)
     regles.regles(site)

@@ -7,7 +7,9 @@ Tags: mj_pi_joue who plays, mj_pi_dessine who draws, mj_pi_trouve who found, mj_
 """
 
 from jeux.pictionary import mots
+from moteur.commun import GR
 from outils.regles import toile
+from rendu.hud import pill, raw, row, seg
 
 CHOOSE, DRAW, SHOW = 1, 2, 3
 LAST = {CHOOSE: 12, DRAW: 90, SHOW: 6}  # seconds of each state
@@ -27,6 +29,22 @@ ROSE, GREY, YELLOW, GREEN = "#ff9ecf", "gray", "#ffd65c", "#9be37a"
 def when(i):
     """What makes the bar change: the free canvas, then the states."""
     return f"if score #{i}_seul mj_n matches 1", {k: f"if score #{i}_e mj_n matches {k}" for k in LAST}
+
+
+def second_line(g, kit):
+    """The second line of the screen: (condition, pills), the last one that applies wins."""
+    i, col = g["id"], g["pill"][1]
+    alone, states = when(i)
+    turns = pill("palette", seg("Dessin ", GR), raw("$(a)", col), seg("/", GR), raw("$(b)", GR))
+    return [
+        ("", row(turns, kit.live)),
+        (
+            f"execute {states[CHOOSE]} run ",
+            row(turns, pill("sablier", seg("Choix du mot", GR))),
+        ),
+        (f"execute {states[SHOW]} run ", row(turns)),
+        (f"execute {alone} run ", row(pill("palette", seg("Toile libre", col)))),
+    ]
 
 
 def rules(g, kit):
@@ -555,3 +573,8 @@ def rules(g, kit):
             + [f"data modify storage {ST} mots{k} append value {SNBT(word)}" for word in level]
         ],
     )
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [kit.most("mj_pi_pts")]

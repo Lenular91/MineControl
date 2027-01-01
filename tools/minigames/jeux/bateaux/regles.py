@@ -51,8 +51,9 @@ def tick(g):
     ]
 
 
-def shared(F, dim):
+def shared(kit):
     """The boats themselves, whatever the track."""
+    F, dim = lambda name, *lines: kit.write(f"bateau/{name}", *lines), kit.dim
     F("numero", "scoreboard players add #ba mj_n 1", "scoreboard players operation @s mj_ba = #ba mj_n")
     F(
         "embarque",
@@ -118,3 +119,8 @@ def rules(g, F, *, dim, SC, SNBT, bar, clock, miss):
         "execute at @s run playsound entity.player.splash master @s ~ ~ ~ 0.4 1.5",
     )
     laps_of(g, F, n, SC=SC, SNBT=SNBT, bar=bar, clock=clock)
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return [f"{kit.won}run {kit.give('capitaine')}", kit.faultless("pilote")]

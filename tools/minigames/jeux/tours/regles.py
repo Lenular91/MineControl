@@ -154,3 +154,8 @@ def decor(g, h):
         *signs(g, h, "diamant", g["diamonds"], "diamond_block"),
         *bassins.names(g, h, TEAMS[:2], g["rim"] + 2.4),
     ]
+
+
+def profile(g, kit):
+    """What the profile of a player keeps of a game that ends (lobby/profil.py)."""
+    return kit.fights

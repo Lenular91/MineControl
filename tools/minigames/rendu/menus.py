@@ -2,28 +2,24 @@
 
 from types import SimpleNamespace
 
-from jeux.hide_seek.regles import SOUNDS
-from jeux.hide_seek.regles import own as hide_own
+from jeux.cles import found
 from jeux.liste import ALL, FAMILIES, GAMES
-from jeux.loup_garou.regles import MENUS as LOUP_MENUS
-from jeux.loup_garou.regles import NOTHING, POISON, SAVE
 from lobby import fondateur, groupes, profil, quartiers
 from moteur import numeros, records, rejouer, salles
 from moteur.arenes import (
     ALONE,
+    BASE_OF,
     CHOICES,
     DUELS,
     FEW,
     GATHER,
     HALLS,
-    HIDE,
+    LATE_JOIN,
     LEAST,
-    LOUP,
     MAPPED,
     MOST,
     NUMBER,
     OPENED,
-    PALACE,
     RACES,
     SHOWN,
     SIDES,
@@ -45,6 +41,10 @@ def window(site, name, content):
     W(z / f"inventories/{name}.yml", D(fenetres.dress(content)))
 
 
+EARLY = (
+    "hide_seek",
+    "loup_garou",
+)  # their windows came before those of the duels: each background keeps its number
 rgb = fenetres.rgb
 told = lambda g: ["<gray>" + line for rule in g["rules"] for line in fenetres.lore(rule)]
 facts = lambda g: [
@@ -242,9 +242,9 @@ def cartes(site):
     # A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a
     # race, the record of the server, who holds it and the best time of who looks (records.py).
     for g in CHOICES:
-        halls = HALLS(g)
+        halls, scenes = HALLS(g), found(f"jeux.{g['id']}.vignettes").SCENES
         draw = lambda text: fenetres.maps(
-            text, g["pill"][0], rgb(g["hexa"]), g["id"], [o["map"] for o in halls]
+            text, g["pill"][0], rgb(g["hexa"]), scenes, [o["map"] for o in halls]
         )
         places = fenetres.cards(len(halls))
         top = places[0][0]
@@ -385,173 +385,18 @@ def jeux(site):
         )
 
 
-def cachettes(site):
-    """Hide and Seek: the objects one can turn into, and the sounds one can make."""
-    # Hide and Seek: the objects one can turn into, and the sounds one can make
-    for g in HIDE:
-        for file, title, lore, order, found, extra in (
-            (
-                "deguise" + hide_own(g),
-                "choisis ton objet",
-                "Clique pour te déguiser",
-                "mj_choix",
-                [(block.split("[")[0], name.split(" ", 1)[1].capitalize()) for block, name in g["props"]],
-                {"sound": "UI_BUTTON_CLICK"},
-            ),
-            # no click on top of the sound itself; the same sounds everywhere
-            (
-                "bruit",
-                "fais du bruit",
-                "Clique pour te faire entendre",
-                "mj_son",
-                [s[:2] for s in SOUNDS],
-                {},
-            ),
-        ):
-            rows = 2 + -(-len(found) // 9)  # whole rows of nine under the moon, petals below
-            it = {}
-            for k, (icon, name) in enumerate(found, 1):
-                it[f"objet_{k}"] = {
-                    "slot": 8 + k,
-                    "item": {
-                        "material": icon.upper(),
-                        "name": f"<{g['hexa']}><b>{name}</b>",
-                        "flags": ["HIDE_ADDITIONAL_TOOLTIP"],  # how long the firework flies
-                        "lore": ["", f"<gray>{lore}"],
-                    },
-                    **extra,
-                    "actions": [
-                        {"type": "close"},
-                        {"type": "player_command", "commands": [f"trigger {order} set {k}"]},
-                    ],
-                }
-            places = [divmod(9 + k, 9) for k in range(len(found))]
-            draw = lambda text: fenetres.grid(text, rows, places, rgb(g["hexa"]), g["pill"][0])
-            same = f"objets_{len(found)}" if file != "bruit" else file  # one drawing for all the maps
-            window(
-                site,
-                f"mj_{file}",
-                {"size": 9 * rows, "name": frame(site, same, draw, title, g["hexa"]), "items": it},
-            )
-
-
-def loups(site):
-    """Loup-garou: the heads of the players one can choose."""
-    z = site.menus
-    # Loup-garou: the heads of the players one can choose. The data pack gives the names when it opens the
-    # window (« j1:Bob j2:- »), so each player sees their own list; « - »: nobody at this place.
-    for g in LOUP:
-        SEATS_AT = [r * 9 + c for r in (1, 2, 3) for c in range(1, 8)][:20]
-        shown = lambda key: {
-            "requirements": [
-                {
-                    "type": "placeholder",
-                    "placeholder": f"%zmenu_argument_{key}%",
-                    "value": "-",
-                    "action": "DIFFERENT_STRING",
-                }
-            ]
-        }
-        order = lambda value: [
-            {"type": "close"},
-            {"type": "player_command", "commands": [f"trigger mj_lg_choix set {value}"]},
-        ]
-
-        def night(name, title, it):
-            places = sorted({divmod(button["slot"], 9) for button in it.values()})
-            draw = lambda text: fenetres.grid(text, 5, places, rgb(g["hexa"]), g["pill"][0])
-            window(
-                site,
-                f"mj_lg_{name}",
-                {"size": 45, "name": frame(site, f"lg_{name}", draw, title, g["hexa"]), "items": it},
-            )
-
-        for name, title, lore, blank in LOUP_MENUS:
-            it = {}
-            for k, at in enumerate(SEATS_AT, 1):
-                it[f"joueur_{k}"] = {
-                    "slot": at,
-                    "view-requirement": shown(f"j{k}"),
-                    "item": {
-                        "playerHead": f"%zmenu_argument_j{k}%",
-                        "name": f"<{g['hexa']}><b>%zmenu_argument_j{k}%</b>",
-                        "lore": ["", f"<gray>{lore}"],
-                    },
-                    "sound": "UI_BUTTON_CLICK",
-                    "actions": order(k),
-                }
-            if blank:
-                it["rien"] = {
-                    "slot": 40,
-                    "item": {"material": "PAPER", "name": f"<white><b>{blank}</b>"},
-                    "sound": "UI_BUTTON_CLICK",
-                    "actions": order(NOTHING),
-                }
-            night(name, title, it)
-        it = {}
-        it["sauver"] = {
-            "slot": 20,
-            "view-requirement": shown("v"),
-            "item": {
-                "playerHead": "%zmenu_argument_v%",
-                "name": "<green><b>Sauver %zmenu_argument_v%</b>",
-                "lore": [
-                    "",
-                    "<gray>Les loups l'ont choisi cette nuit",
-                    "<gray>Une seule potion pour la partie",
-                ],
-            },
-            "sound": "UI_BUTTON_CLICK",
-            "actions": order(SAVE),
-        }
-        it["tuer"] = {
-            "slot": 22,
-            "view-requirement": shown("m"),
-            "item": {
-                "material": "WITHER_ROSE",
-                "name": "<red><b>Empoisonner quelqu'un</b>",
-                "lore": ["", "<gray>Une seule potion pour la partie"],
-            },
-            "sound": "UI_BUTTON_CLICK",
-            "actions": order(POISON),
-        }
-        it["rien"] = {
-            "slot": 24,
-            "item": {"material": "PAPER", "name": "<white><b>Ne rien faire</b>"},
-            "sound": "UI_BUTTON_CLICK",
-            "actions": order(NOTHING),
-        }
-        night("sorciere", "tes potions", it)
-        # The pack talks with /loup. The text goes to a storage, never into a command of ours: when it holds a
-        # quote, the game refuses the line, and the data pack finds nothing to repeat.
-        W(
-            z / "commands/loup.yml",
-            D(
-                {
-                    "commands": {
-                        "loup": {
-                            "command": "loup",
-                            "arguments": [{"name": "message", "type": "string"}],
-                            "actions": [
-                                {
-                                    "type": "console_command",
-                                    "commands": [
-                                        f"data remove storage {NS}:loup dit",
-                                        f'data modify storage {NS}:loup dit set value "%message%"',
-                                        f"execute as %player% at @s run function {NS}:{g['id']}/dit",
-                                    ],
-                                }
-                            ],
-                        }
-                    }
-                }
-            ),
-        )
+def propres(site, games):
+    """The windows that games draw themselves, and what their players may type."""
+    titled = lambda *title: frame(site, *title)
+    for g in games:
+        for name, content in (site.windows[g["id"]] or (lambda _: {}))(titled).items():
+            window(site, name, content)
+        for name, command in site.orders[g["id"]].items():
+            W(site.menus / f"commands/{name}.yml", D({"commands": {name: command}}))
 
 
 def equipes(site):
-    """Duels: the team one wishes for, and the windows that the games draw themselves."""
-    titled = lambda *title: frame(site, *title)
+    """Duels: the team one wishes for, and the windows of these games."""
     # Duels: the team one wishes for. The data pack gives how many chose each of them when it opens the window.
     for g in OPENED:
         teams = duels.TEAMS[: len(g["bases"])]
@@ -594,11 +439,7 @@ def equipes(site):
                 "items": it,
             },
         )
-        for name, content in (site.windows[g["id"]] or (lambda frame: {}))(titled).items():
-            window(site, name, content)
-    for g in PALACE:
-        for name, content in site.windows[g["id"]](titled).items():
-            window(site, name, content)
+        propres(site, [g])
 
 
 def commandes(site):
@@ -698,7 +539,7 @@ def menus(site):
     salons(site)
     cartes(site)
     jeux(site)
-    cachettes(site)
-    loups(site)
+    propres(site, [g for g in LATE_JOIN if BASE_OF(g) in EARLY])
     equipes(site)
+    propres(site, [g for g in LATE_JOIN if g not in DUELS and BASE_OF(g) not in EARLY])
     commandes(site)

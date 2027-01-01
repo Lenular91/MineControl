@@ -10,6 +10,7 @@ JEU = dict(
     game="course",  # the race of the Jump, down six wells, playable alone
     least=1,
     minutes=15,
+    down=True,
     x=-1500,
     half=44,
     layers=[],

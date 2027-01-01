@@ -424,7 +424,7 @@ def cards(count):
     return [(top + 2 * (k // 3), 3 * (k % 3)) for k in range(count)]
 
 
-def maps(title, icon, col, game, names):
+def maps(title, icon, col, scenes, names):
     """The maps of a game: a picture for each. Its upper right square is for the lantern of who is there."""
     places = cards(len(names))
     top, rows = places[0][0], places[-1][0] + 3
@@ -445,7 +445,7 @@ def maps(title, icon, col, game, names):
         x, y = s.square(*at)
         w, h = 3 * SLOT - 2, 2 * SLOT - 2
         s.box(x + 1, y + 1, w, h, mix(col, INK, 0.62))
-        vignettes.scene(game, k, s.dot, x + 2, y + 2)
+        vignettes.scene(scenes[k - 1], k, s.dot, x + 2, y + 2)
         s.d.rectangle((x + 1, y + 1, x + w, y + h), outline=(*mix(col, INK, 0.12), 255))
         s.box(x + 2, y + 2 + vignettes.H, w - 2, 1, mix(col, INK, 0.36))
         for a, b in ((1, 1), (1, h), (w, 1), (w, h)):
