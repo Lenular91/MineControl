@@ -17,7 +17,7 @@ from pathlib import Path
 from jeux.liste import ALL, GAMES
 from lobby import accueil, panneaux
 from lobby.hub import hub
-from moteur import archive, atelier, boucle, greffons, monde, pose, regles, services, soiree, sortie
+from moteur import archive, atelier, boucle, cache, greffons, monde, pose, regles, services, soiree, sortie
 from moteur.arenes import FIGHTS
 from moteur.site import Site
 from outils.regles import course
@@ -61,13 +61,14 @@ def fill(site: Site) -> None:
     menus.menus(site)
 
 
-def build(jars: Path) -> None:
+def build(jars: Path, kept: cache.Cache | None = None) -> None:
+    """kept: the cache of the maps; without it, every map is drawn."""
     folder = Path(tempfile.mkdtemp(prefix="hanami-"))
     try:
         site = Site(
             folder, jars, {"MAP": MAP, "COURSE": COURSE, "WELLS_MAP": WELLS_MAP, "REVISION": REVISION}
         )
-        site.maps, site.hub, site.spots, site.laid_hub = atelier.make(ALL, FIGHTS, lambda: hub(GAMES))
+        site.maps, site.hub, site.spots, site.laid_hub = atelier.make(ALL, FIGHTS, lambda: hub(GAMES), kept)
         fill(site)
         archive.archive(site)
     finally:
@@ -79,8 +80,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("plugins", type=Path, help="the folder of the five plugin jars, outside git")
-    build(parser.parse_args().plugins)
+    parser.add_argument(
+        "plugins", type=Path, nargs="?", help="the folder of the five plugin jars, outside git"
+    )
+    parser.add_argument("--cache", action="store_true", help="use again the maps that have not changed")
+    parser.add_argument("--clear-cache", action="store_true", help="forget them all, then stop")
+    asked = parser.parse_args()
+    if asked.clear_cache:
+        print(f"cache: {cache.clear()} files removed")
+        return
+    if asked.plugins is None:
+        parser.error("say where the plugin jars are")
+    kept = cache.Cache() if asked.cache else None
+    build(asked.plugins, kept)
+    if kept:
+        kept.tidy([g["id"] for g in ALL])
+        print(kept.told())
 
 
 if __name__ == "__main__":
