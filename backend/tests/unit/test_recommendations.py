@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_plugins import _server
 
 from minecontrol.db.models import JvmProfile
 from minecontrol.services.console import ConsoleHub
@@ -18,6 +17,7 @@ from minecontrol.services.recommendations import (
     recommend,
 )
 from minecontrol.services.tps import TpsReading, TpsReadings
+from support.plugins import _server
 from support.servers import Setup
 
 GOOD = Facts(

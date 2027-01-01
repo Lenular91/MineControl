@@ -6,13 +6,9 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from test_backups import _backup, _finished, _manager, _restore
-from test_backups import world as world
 from test_fallen_kingdom import TEAMS, Game
 from test_fallen_kingdom import game as game
 from test_fk_hanami import CAMPS, drawing
-from test_worlds import LEVEL, TERRAIN, Site, _zip
-from test_worlds import setup as setup
 
 from minecontrol.db.models import FkCombat, FkGame, Server
 from minecontrol.schemas.fallen_kingdom import FkLockRequest
@@ -20,8 +16,12 @@ from minecontrol.services import fk_catalog, fk_hanami
 from minecontrol.services.errors import ConflictError, RuleViolationError, UnavailableError
 from minecontrol.services.fallen_kingdom import FkTeam
 from minecontrol.services.server_properties import read_properties
+from support.backups import _backup, _finished, _manager, _restore
+from support.backups import world as world
 from support.processes import World
 from support.servers import Setup
+from support.worlds import LEVEL, TERRAIN, Site, _zip
+from support.worlds import setup as setup
 
 
 def test_controls_and_registration(game: Game) -> None:

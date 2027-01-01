@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from rcon_server import FakeRcon
-from test_vitals_answers import HEAP, TICK_QUERY
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.db.database import Database
@@ -26,6 +25,7 @@ from minecontrol.services.gc_log import FILE
 from minecontrol.services.metrics import Target
 from minecontrol.services.server_properties import update_properties
 from minecontrol.services.vitals import Around, Missing, Reading, VitalsConfig, VitalsSampler
+from support.vitals import HEAP, TICK_QUERY
 
 # Now: the server of these tests is this program, that began before it
 START = datetime.now(UTC)

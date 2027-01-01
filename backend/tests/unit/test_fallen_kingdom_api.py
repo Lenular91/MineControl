@@ -5,10 +5,10 @@ import time
 from fastapi.testclient import TestClient
 from test_fallen_kingdom import Game
 from test_fallen_kingdom import game as game  # fixture
-from test_plugins import _code
 
 from minecontrol.db.models import FkCombat, Server
 from minecontrol.services.fk_commands import HUD
+from support.plugins import _code
 
 
 def _url(server_id: str, path: str = "") -> str:

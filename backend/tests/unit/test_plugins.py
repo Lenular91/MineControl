@@ -1,6 +1,4 @@
 import sys
-import zipfile
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +13,8 @@ from minecontrol.services.plugins import (
     read_descriptor,
     read_plugin,
 )
-from support.servers import Setup, _create, _events, _wait
+from support.plugins import _code, _jar, _server
+from support.servers import Setup, _events
 
 PLUGIN_YML = """
 name: Essentials
@@ -44,14 +43,6 @@ dependencies:
       load: BEFORE
       required: false
 """
-
-
-def _jar(path: Path, entries: Mapping[str, str | bytes]) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path, "w") as archive:
-        for name, data in entries.items():
-            archive.writestr(name, data)
-    return path
 
 
 # --------------------------------------------------------------------------- descriptors
@@ -171,12 +162,6 @@ def setup(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     return Setup(client, tmp_path, monkeypatch)
 
 
-def _server(client: TestClient, software: str) -> dict[str, Any]:
-    created: dict[str, Any] = _create(client, software=software, name=software).json()
-    _wait(client, created["id"])
-    return created
-
-
 @pytest.fixture
 def paper(client: TestClient, setup: Setup) -> dict[str, Any]:
     server = _server(client, "paper")
@@ -188,11 +173,6 @@ def paper(client: TestClient, setup: Setup) -> dict[str, Any]:
 
 def _url(server: dict[str, Any]) -> str:
     return f"/api/v1/servers/{server['id']}/plugins"
-
-
-def _code(response: Any) -> str:
-    code: str = response.json()["error"]["code"]
-    return code
 
 
 def _plugins_dir(setup: Setup, server: dict[str, Any]) -> Path:

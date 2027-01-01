@@ -9,9 +9,6 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_plugin_install import _plugin_bytes
-from test_server_export import _backup
-from test_server_import import _backups, _import, _package
 
 from minecontrol.db.models import FkCombat, FkGame, WorldPregen
 from minecontrol.services.fk_setup import FALLEN_KINGDOM, OLD_COMBAT
@@ -23,9 +20,11 @@ from support.mods import Modrinth
 from support.mods import created as created  # fixtures
 from support.mods import modrinth as modrinth
 from support.performance_mods import _published
+from support.plugins import _plugin_bytes
 from support.processes import World
 from support.servers import Setup, _create, _wait
 from support.servers import setup as setup
+from support.transfers import _backup, _backups, _import, _package
 
 FK_JAR = _plugin_bytes("FallenKingdom")
 OCM_JAR = _plugin_bytes("OldCombatMechanics")

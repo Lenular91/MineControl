@@ -4,7 +4,6 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi.testclient import TestClient
-from test_remote_api import _enable, _login, local, tailscale  # noqa: F401 - fixtures
 
 from minecontrol.api.v1.friends import get_allow_port
 from minecontrol.services.firewall import FirewallError
@@ -12,6 +11,9 @@ from minecontrol.services.friends import FriendsAccess, whitelist_enabled
 from minecontrol.services.upnp import Gateway, Mapping
 from support.processes import World, until
 from support.processes import world as world  # fixture
+from support.remote import _enable, _login
+from support.remote import local as local  # fixtures
+from support.remote import tailscale as tailscale
 
 UNKNOWN = "0" * 32
 
@@ -124,7 +126,7 @@ def test_firewall_refused_by_the_user(world: World) -> None:
     assert response.json()["error"]["code"] == "firewall_cancelled"
 
 
-def test_firewall_is_local_only(local: TestClient) -> None:  # noqa: F811
+def test_firewall_is_local_only(local: TestClient) -> None:
     calls: list[tuple[str, int]] = []
     _firewall(local, lambda name, port: calls.append((name, port)))
     remote = _enable(local)

@@ -12,8 +12,6 @@ from fastapi.testclient import TestClient
 from rcon_server import FakeRcon
 from test_minigames_create import _minigames
 from test_minigames_create import games as games  # fixtures
-from test_rcon import _paper
-from test_vitals_answers import CHUNKS, HEAP, MSPT, TICK_QUERY
 
 from minecontrol.db.models import (
     InstalledPlugin,
@@ -37,8 +35,10 @@ from support.mods import created as created
 from support.mods import modrinth as modrinth
 from support.processes import World, until
 from support.processes import world as world
+from support.rcon import _paper
 from support.servers import Setup, _wait
 from support.servers import setup as setup
+from support.vitals import CHUNKS, HEAP, MSPT, TICK_QUERY
 
 STORAGE = "Storage minijeux:veille has the following contents: "
 AWAKE = {"jump": 2, "rush_s2": 1, "spleef": 2, "murder": 2, "towers": 2}  # 1: waking up

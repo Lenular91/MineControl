@@ -1,71 +1,29 @@
 """Importing a server exported by MineControl (ADR 0035)."""
 
 import json
-import shutil
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
-from test_server_export import _backup, _export
-from test_server_package import _rewrite
 
 from minecontrol.db.models import (
-    Backup,
     ModpackOrigin,
     PlayerStatSnapshot,
     Server,
     ServerModpack,
 )
 from minecontrol.services.modpack_installs import kept_pack
-from minecontrol.services.server_export import ExportPhase, ServerExporter
-from minecontrol.services.server_import import ImportJob, ImportPhase, ServerImporter
+from minecontrol.services.server_import import ImportPhase, ServerImporter
 from support.processes import World, until
-from support.servers import VANILLA_URL, Setup
-
-
-@pytest.fixture
-def world(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
-    world = World(client, Setup(client, tmp_path, monkeypatch))
-    yield world
-    world.manager.shutdown(timeout=2)
-    for managed in list(world.manager._servers.values()):
-        managed.process.kill()
-        managed.exited.wait(5)
-
-
-def _app(world: World) -> Any:
-    return world.client.app
-
-
-def _importer(world: World) -> ServerImporter:
-    importer: ServerImporter = _app(world).state.importer
-    return importer
-
-
-def _package(world: World, server_id: str, tmp_path: Path, name: str = "copy") -> Path:
-    """Export the server, and keep a copy of its file (an import consumes it)."""
-    job = _export(world, server_id)
-    assert job.phase is ExportPhase.DONE, job.error_code
-    exporter: ServerExporter = _app(world).state.exporter
-    copy = tmp_path / f"{name}.minecontrol.zip"
-    shutil.copyfile(exporter.file(server_id), copy)
-    return copy
+from support.servers import VANILLA_URL
+from support.transfers import _app, _backup, _backups, _import, _package, _rewrite
+from support.transfers import world as world
 
 
 def _delete(world: World, server_id: str) -> None:
     response = world.client.delete(f"/api/v1/servers/{server_id}", params={"confirm": "Survie"})
     assert response.status_code == 204, response.text
-
-
-def _import(world: World, package: Path, importer: ServerImporter | None = None) -> ImportJob:
-    importer = importer or _importer(world)
-    job = importer.start(package)
-    until(lambda: importer.job(job.job_id).finished, timeout=90)
-    return importer.job(job.job_id)
 
 
 def _servers(world: World) -> list[Server]:
@@ -74,15 +32,6 @@ def _servers(world: World) -> list[Server]:
         for server in servers:
             session.expunge(server)
         return servers
-
-
-def _backups(world: World, server_id: str) -> list[Backup]:
-    with world.setup.database.session() as session:
-        return list(
-            session.scalars(
-                select(Backup).where(Backup.server_id == server_id).order_by(Backup.created_at)
-            )
-        )
 
 
 def test_import_recreates_the_server(world: World, tmp_path: Path) -> None:

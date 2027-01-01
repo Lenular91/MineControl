@@ -5,7 +5,6 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_plugins import _code, _jar
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError
@@ -31,6 +30,7 @@ from support.mods import (
 from support.mods import created as created
 from support.mods import modrinth as modrinth
 from support.mods import setup as setup
+from support.plugins import _code, _jar
 from support.servers import Setup, _create, _events, _wait
 
 # --------------------------------------------------------------------------- catalogue

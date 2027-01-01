@@ -3,11 +3,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_plugins import _jar
 
 from minecontrol.services.mods import FABRIC_MODS, MAX_NESTED_BYTES, read_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
 from support.mods import FABRIC_API, _mod
+from support.plugins import _jar
 from support.servers import Setup, _create, _events, _wait
 
 SODIUM = _mod(
