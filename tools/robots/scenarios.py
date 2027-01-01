@@ -6,6 +6,7 @@ Each scenario takes an arena and returns a report. None of them knows a game: a 
 import time
 
 import pack
+import patience
 import world
 from checks import Report, state
 from games import SHEETS, Play
@@ -145,6 +146,14 @@ def party(lab: Lab, ident: str, report: Report) -> None:
     opened(arena)
 
 
+def _things(lab: Lab, arena: Arena, report: Report, before: int | None = None) -> int:
+    """How many things the arena holds once they are all there. Slow is said, never forgiven in silence."""
+    found, waited = patience.settled(lambda: world.entities(lab, arena), before)
+    if waited > patience.SLOW:
+        report.notes.append(f"its things took {waited:.1f} s to come")
+    return found
+
+
 def rebuilt(lab: Lab, ident: str, report: Report) -> None:
     """After a game, the blocks and the things of the map are what they were before.
 
@@ -160,8 +169,7 @@ def rebuilt(lab: Lab, ident: str, report: Report) -> None:
     def game() -> tuple[dict, int, int]:
         """What a game changed, and how many things there were before and after it."""
         arena.enter(crew)
-        time.sleep(2)
-        before, things = picture(), world.entities(lab, arena)
+        things, before = _things(lab, arena, report), picture()
         if not before.sections:
             raise LabError("the map was not read")
         arena.begin(crew)
@@ -169,8 +177,7 @@ def rebuilt(lab: Lab, ident: str, report: Report) -> None:
         lobby(lab, crew, SHEETS[arena.game].patience + 4)
         opened(arena)
         arena.enter(crew)
-        time.sleep(2)
-        now = world.entities(lab, arena)
+        now = _things(lab, arena, report, things)
         changes = before.changes(picture())
         if changes:
             arena.begin(crew)
@@ -198,8 +205,7 @@ def naps(lab: Lab, ident: str, report: Report) -> None:
     """Empty, the arena falls asleep and gives its chunks back; it wakes up as it was."""
     arena, (robot,) = Arena(lab, ident), lab.crowd(1)
     arena.enter([robot])
-    time.sleep(2)
-    things = world.entities(lab, arena)
+    things = _things(lab, arena, report)
     robot.command("hub")
     lobby(lab, [robot])
     lab.until(lambda: arena.asleep, 100, f"{ident}: it never sleeps", 1)
@@ -208,8 +214,7 @@ def naps(lab: Lab, ident: str, report: Report) -> None:
     if left:
         report.notes.append(f"{left} things are still loaded while it sleeps")
     report.wake = round(arena.enter([robot]), 2)
-    time.sleep(2)
-    now = world.entities(lab, arena)
+    now = _things(lab, arena, report, things)
     if now != things:
         report.wrong(f"{things} things before the nap, {now} after")
     robot.command("hub")

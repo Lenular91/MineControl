@@ -50,6 +50,12 @@ Dans tous les jeux, sans rien savoir de leurs règles (`scenarios.py`) :
 | `naps` | l'arène s'endort, se vide et se réveille |
 | `tricks` | tout ce qu'un client peut envoyer et que les fenêtres n'envoient jamais |
 
+Le mobilier d'une arène peut arriver quelques secondes après les joueurs : les robots attendent le nombre exact d'objets, 12 secondes
+au plus, et notent toute attente de plus de 5 secondes.
+
+Ce qui échoue est rejoué une fois, seul sur le serveur. Le rapport le dit à part (« Played again alone »), et la campagne reste un
+échec : réussir seul montre que la charge compte, pas que tout va bien.
+
 Dans Hanako, `back` rejoue une capture suivie d'un départ et d'un retour.
 
 Un robot peut avoir une connexion lente : `robot.lag = 0.1` retarde de 100 ms tout ce qu'il envoie.
@@ -68,4 +74,5 @@ Un test du backend échoue tant qu'un jeu livré n'a pas sa fiche (`test_minigam
 - `protocol.py`, `player.py` : le protocole et un joueur. Les numéros des paquets sont lus dans le serveur, pas écrits ici.
 - `lab.py` : le serveur d'essai, sa console, ses arènes.
 - `pack.py`, `world.py` : ce que disent les fonctions livrées, et les blocs de la carte.
+- `patience.py` : l'attente du mobilier et le second essai.
 - `checks.py` : ce qui doit être vrai avant, pendant et après une partie.
