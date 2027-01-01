@@ -12,6 +12,9 @@ from minecontrol.services.minigames import minigames_bundle
 
 GAME = "function/imposteur/"
 TASKS = 16
+SMALL: dict[str, str | int | None] = dict(
+    zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ", strict=True)  # noqa: RUF001
+)
 CHAINS = {"sceaux": 10, "recette": 4, "message": 4, "etoiles": 7, "code": 4}  # squares to press
 
 
@@ -32,6 +35,11 @@ def _guards(name: str, before: str) -> str:
 def _menu(name: str) -> dict[str, dict[str, object]]:
     menu: dict[str, dict[str, object]] = _settings(f"zMenu/inventories/{name}.yml")["items"]
     return menu
+
+
+def _small(text: str) -> str:
+    """Small capitals, as the titles are written."""
+    return text.translate(str.maketrans(SMALL))
 
 
 def _constant(path: str) -> str:
@@ -272,10 +280,34 @@ def test_an_empty_ship_has_no_furniture() -> None:
 
 def test_each_colour_has_its_own_list() -> None:
     load = _data_pack()["function/charge.mcfunction"]
-    sides = re.findall(r"setdisplay sidebar\.team\.(\w+) mj_im_l(\d+)", load)
+    sides = re.findall(r"setdisplay sidebar\.team\.(\w+) mj_im_l(\d+)", _function("montre_liste"))
     assert len({side for side, _ in sides}) == len({n for _, n in sides}) == 12
     for side, k in sides:
         assert f"team modify mj_im_{k} color {side}\n" in load
+
+
+def test_a_list_is_only_on_screen_during_the_game() -> None:
+    """A list shows to every team of its colour: the founder's in the lobby, or a BedWars side."""
+    shows = re.compile(r"setdisplay sidebar\S* mj_")
+    assert [name for name, text in _data_pack().items() if shows.search(text)] == [
+        f"{GAME}montre_liste.mcfunction"
+    ]
+    for line in _function("montre_liste").splitlines():
+        assert line.startswith(
+            "execute if score @s mj_im_id matches "
+        )  # only the kimonos somebody wears
+    enters = _function("entre")
+    assert enters.index("imposteur/taches") < enters.index(
+        "imposteur/montre_liste"
+    )  # written first
+    hides = _function("cache_listes")
+    assert (
+        len(re.findall(r"^scoreboard objectives setdisplay sidebar\.team\.\w+$", hides, re.M)) == 12
+    )
+    for name in ("pret", "fin", "demeuble"):
+        assert "function minijeux:imposteur/cache_listes" in _function(name)
+    load = _data_pack()["function/charge.mcfunction"]  # what the version before left on the screens
+    assert "function minijeux:imposteur/cache_listes" in load
 
 
 def test_every_picture_of_the_windows_is_in_the_pack() -> None:
@@ -290,3 +322,20 @@ def test_every_picture_of_the_windows_is_in_the_pack() -> None:
             shown = str(item["item"].get("item-model", ""))  # type: ignore[attr-defined]
             if shown.startswith("minijeux:im/") and "%" not in shown:
                 assert f"assets/minijeux/items/{shown.removeprefix('minijeux:')}.json" in there
+
+
+def test_each_window_says_what_to_do() -> None:
+    told = {
+        "fils": "relie les couleurs",
+        "sceaux": "presse de 1 à 10",
+        "recette": "suis la recette",
+        "message": "copie le modèle",
+        "code": "tape le code",
+        "talismans": "allume les talismans",
+        "lumieres": "lève tous les leviers",
+    }
+    for name, text in told.items():
+        title = str(_settings(f"zMenu/inventories/mj_im_{name}.yml")["name"])
+        assert _small(text) in title, name
+    lore = " ".join(_menu("mj_im_talismans")["case_0"]["item"]["lore"])  # type: ignore[index]
+    assert "éteint" in lore

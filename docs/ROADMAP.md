@@ -598,6 +598,11 @@
   - [x] Onze défauts reproduits puis corrigés (révision 52)
   - [x] Panne en pleine partie, parties enchaînées sans pause, performances de 0 à 50 joueurs
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 97 - L'imposteur, retours des premières parties** (branche `fix/imposteur-retours`) ([ADR 0098](adr/0098-l-imposteur-sur-un-navire.md))
+  - [x] Plus aucun meuble dans un mur, contrôlé à chaque construction de la carte
+  - [x] Images des petites fenêtres réparées, consigne en clair dans chacune
+  - [x] Liste des tâches visible seulement pendant la partie
+  - [ ] Valider avec de vrais joueurs
 - [ ] À venir : des menus sans limite dans le serveur de mini-jeux, avec des pages qui s'ajoutent seules. Objectif : au moins
   50 jeux et de nombreuses cartes par jeu. Aujourd'hui : 27 jeux dans la fenêtre du fondateur, 36 places dans le hub et la
   boussole, six cartes par jeu
