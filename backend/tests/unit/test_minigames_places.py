@@ -55,13 +55,35 @@ def test_every_way_in_counts_the_places(game: str) -> None:
     assert f"function minijeux:places/{game}/partage" in _function(f"soiree/entrer_{game}")
     sent = f'veille/entre {{i:"{game}"}}'
     opened = {path for path, text in _data_pack().items() if sent in text}
-    assert opened == {f"function/places/{game}/va.mcfunction"}
+    assert opened == {f"function/places/{game}/un.mcfunction"}
+
+
+@pytest.mark.parametrize(("game", "most"), LIMITED.items())
+def test_a_group_enters_whole_or_not_at_all(game: str, most: int) -> None:
+    """At 11 of 12, the leader took the last place and the group stayed out."""
+    lines = _function(f"places/{game}/va").splitlines()
+    one = f"function minijeux:places/{game}/un"
+    count = lines.index(f"function minijeux:places/{game}/compte")
+    need = lines.index("function minijeux:groupe/combien")
+    short = lines.index(
+        f"execute if score #{game}_reste mj_n < #besoin mj_n run return run"
+        f" function minijeux:places/{game}/serre"
+    )
+    enters, group = lines.index(one), lines.index("function minijeux:groupe/avec")
+    assert count < need < short < enters < group
+    assert "minijeux:groupe/entre" in _function("groupe/avec")
+    assert f"#{game}_reste mj_n {most}" in "\n".join(lines)
+    # an evening shares everybody out, whatever their group
+    assert one in _function(f"places/{game}/partage_un")
+    # chance counts who waits there already
+    assert f"function minijeux:places/{game}/compte" in _function(f"menu/libre_{game}")
+    assert f"if function minijeux:menu/libre_{game} " in _function("menu/hasard")
 
 
 @pytest.mark.parametrize(("game", "most"), LIMITED.items())
 def test_who_finds_it_full_watches(game: str, most: int) -> None:
     number = _number(game)
-    lines = _function(f"places/{game}/va").splitlines()
+    lines = _function(f"places/{game}/un").splitlines()
     count = lines.index(f"function minijeux:places/{game}/compte")
     full = lines.index(
         f"execute if score #{game}_ici mj_n matches {most}.. run return run"

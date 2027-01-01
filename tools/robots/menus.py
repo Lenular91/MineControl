@@ -239,6 +239,47 @@ def full(lab: Lab) -> None:
     me.robot.command("party dissoudre")
 
 
+def group_places(lab: Lab) -> None:
+    """Twelve places, eleven taken: a group of two stays together in the lobby. With two left it takes both at once,
+    even if somebody else clicks at the same moment."""
+    order = f"trigger mj_carte set {NUMBER['imposteur']}"
+    crowd = [Menu(lab) for _ in range(11)]
+    me, friend, late = (Menu(lab) for _ in range(3))
+    me.robot.command(f"party {friend.robot.name}")
+    time.sleep(0.5)
+    friend.robot.command("party accepter")
+    arena = Arena(lab, "imposteur")
+    for one in crowd:
+        one.robot.command(order)
+    lab.until(lambda: all(one.at() for one in crowd), 30, "eleven in the ship")
+    me.robot.command(order)
+    assert me.heard("pour tout ton groupe"), "the leader is not told"
+    time.sleep(2)
+    assert me.at() == friend.at() == 0, "the group was split"
+    me.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.PLAY, catalogue.GAME, NUMBER['imposteur'])}")
+    time.sleep(2)
+    assert me.at() == friend.at() == 0, "split by the menu"
+    me.open()
+    for _ in range(6):
+        assert "L'Imposteur" not in me.click(CHANCE), "chance leads where the group has no place"
+        me.open()
+    crowd[0].robot.command("hub")
+    lab.until(lambda: crowd[0].at() == 0, 10, "one back in the lobby")
+    time.sleep(1)
+    me.robot.command(order)
+    late.robot.command(order)
+    time.sleep(3)
+    places = [one.at() for one in (me, friend, late)]
+    here = NUMBER["imposteur"]
+    assert places[0] == places[1], ("the group was split", places)
+    assert sum(at == here for at in [*places, *(one.at() for one in crowd)]) <= 12, places
+    for one in (*crowd, me, late):
+        one.robot.command("hub")
+    friend.robot.command("hub")
+    lab.until(lambda: arena.phase == 0, 60, "the ship does not open again", 1)
+    me.robot.command("party dissoudre")
+
+
 def random(lab: Lab) -> None:
     """Chance only proposes what as many players can play now: alone, then for a group of three."""
     me, *friends = (Menu(lab) for _ in range(3))
@@ -330,7 +371,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, random, recent, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, guided, forged)}
 
 
 def main() -> int:

@@ -10,6 +10,24 @@ MOST = BALCONY - 1  # arenas
 PLAYING = f"1..{MOST}"  # in an arena, to play
 WATCHING = f"{BALCONY + 1}.."  # on a balcony
 WATCH, WINDOW, BUSIEST, ANY, AGAIN = (k * BALCONY for k in range(1, 6))  # what « mj_carte » asks for
+# What « mj_menu » asks for, under a million: a page of a family, then a page of the maps of a game. Above, what was clicked.
+FAMILY_PAGES, MAP_PAGES = 1000, 20_000
+A_FAMILY, A_GAME = 100, 200  # numbers kept for each one: 199 pages of six maps hold more than the 999 arenas
+CLICKED = 1_000_000
+
+
+def family_page(family, page):
+    assert 1 <= page < A_FAMILY and FAMILY_PAGES + A_FAMILY * (family + 1) <= MAP_PAGES, (family, page)
+    return FAMILY_PAGES + A_FAMILY * family + page
+
+
+def map_page(game, page):
+    assert 1 <= page < A_GAME and 1 <= game <= MOST, (game, page)
+    return MAP_PAGES + A_GAME * game + page
+
+
+assert map_page(MOST, A_GAME - 1) < CLICKED
+
 MODULO = "#balcon mj_n"  # holds BALCONY
 LOAD = [f"scoreboard players set {MODULO} {BALCONY}"]
 

@@ -81,6 +81,13 @@ def rooms(base, halls, kit, *, number, teams):
             "scoreboard players set @s mj_va_t 40",
             veille.enter(NS, i),
         )
+        F(
+            f"mene_{i}",  # as a player who chose: a leader keeps the places of the group at the same tick
+            call(f"va_{i}"),
+            "execute unless entity @s[tag=mj_gr_chef] run return 0",
+            f"scoreboard players set #lieu mj_n {where}",
+            f"function {NS}:groupe/avec",
+        )
 
     # ------------------------------------------------------------------ a player asks for a size
     for size in sizes:
@@ -97,14 +104,14 @@ def rooms(base, halls, kit, *, number, teams):
             *[
                 f"execute if score @s mj_pv_no = #{g['id']}_no mj_n if score #{g['id']}_p mj_n matches 2"
                 f" if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_seul mj_n matches 0"
-                f" if score #{g['id']}_ici mj_n matches 1.. if score @s mj_pv_eq matches 1..4 run return run {call('va_' + g['id'])}"
+                f" if score #{g['id']}_ici mj_n matches 1.. if score @s mj_pv_eq matches 1..4 run return run {call('mene_' + g['id'])}"
                 for g in halls
             ],
             # those who wait for the same thing, where the whole group has a place
             *[
                 f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
                 f" if score #{g['id']}_reste mj_n >= #besoin mj_n"
-                f" if function {NS}:{g['id']}/ouvert run return run {call('va_' + g['id'])}"
+                f" if function {NS}:{g['id']}/ouvert run return run {call('mene_' + g['id'])}"
                 for g in halls
             ],
             *[
@@ -115,7 +122,7 @@ def rooms(base, halls, kit, *, number, teams):
             # no room for all of the group together: better split than out
             *[
                 f"execute if score #{g['id']}_mode mj_n matches {size} if score #{g['id']}_ici mj_n matches 1.."
-                f" if function {NS}:{g['id']}/ouvert run return run {call('va_' + g['id'])}"
+                f" if function {NS}:{g['id']}/ouvert run return run {call('mene_' + g['id'])}"
                 for g in halls
             ],
             say("@s", grey("Toutes les salles sont prises. Attends une fin de partie, ou regarde-en une.")),
@@ -144,7 +151,7 @@ def rooms(base, halls, kit, *, number, teams):
                         "hover_event": {"action": "show_text", "value": "Clique pour jouer avec eux"},
                     },
                 ),
-                call(f"va_{g['id']}"),
+                call(f"mene_{g['id']}"),
             )
     # ------------------------------------------------------------------ a group (groupes.py)
     for g in halls:

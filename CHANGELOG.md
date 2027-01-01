@@ -459,6 +459,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Fixed
 
+- Minigames: a group enters a game with few places (the Impostor, Hanako...) whole or not at all, and its places are kept at the same
+  moment. Chance counts who waits there already. Evenings led by the founder still share everybody out one by one.
 - Minigames: after a game of Hide and Seek or Hanako, two players could carry the same number, and an invitation to a group or the
   « Joueurs » window of the founder could reach the wrong one. Each player now has a number that no game writes.
 - Minigames: the impostor, after the first real games

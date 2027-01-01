@@ -1,7 +1,8 @@
 """The games with fewer places than the server: a frightening one frightens nobody at twenty.
 
 Every way in runs « va », which counts the places left: those already there, and those on their way (``mj_va``, as in
-salles.py). Who comes too many watches, and comes first when an evening sends everybody there again. The arena has the
+salles.py). The leader of a group
+enters with all of it or not at all. Who comes too many watches, and comes first when an evening sends everybody there again. The arena has the
 same limit, for who types its own command.
 
 Tag ``mj_plein``: found it full; score ``mj_plein``: the seconds left to go and watch, once the countdown has started.
@@ -28,7 +29,38 @@ def limit(g, kit, most):
         f" run scoreboard players add #{i}_ici mj_n 1",
     )
     F(
-        "va",  # as a player
+        "va",  # as a player: the leader of a group needs a place for everybody, and keeps them all at once
+        f"execute if score @s mj_va matches {where} run return 0",  # clicked twice: their place is kept
+        f"execute unless entity @s[tag=mj_gr_chef,{kit.nowhere}] run return run {call('un')}",
+        f"execute if score #{i}_p mj_n matches 3 run return run {call('un')}",
+        call("compte"),
+        f"execute if score #{i}_ici mj_n matches {most}.. run return run {call('un')}",
+        f"function {NS}:groupe/combien",
+        # those who hold their place already
+        f"execute as @a[tag=mj_gr_moi,tag=!mj_gr_chef,{kit.nowhere},scores={{mj_va={where}}}]"
+        " run scoreboard players remove #besoin mj_n 1",
+        f"scoreboard players set #{i}_reste mj_n {most}",
+        f"scoreboard players operation #{i}_reste mj_n -= #{i}_ici mj_n",
+        f"execute if score #{i}_reste mj_n < #besoin mj_n run return run {call('serre')}",
+        call("un"),
+        f"scoreboard players set #lieu mj_n {where}",
+        f"function {NS}:groupe/avec",
+    )
+    F(
+        "serre",  # never a part of a group
+        say(
+            {"text": g["name"], "color": g["hexa"], "bold": True},
+            grey(f" se joue à {most} joueurs au plus. Places libres : "),
+            {"score": {"name": f"#{i}_reste", "objective": "mj_n"}, "color": "white"},
+            grey(", et il en faut "),
+            {"score": {"name": "#besoin", "objective": "mj_n"}, "color": "white"},
+            grey(" pour tout ton groupe."),
+        ),
+        no,
+        f"function {NS}:rejouer/oublie",
+    )
+    F(
+        "un",  # one player: an evening sends them one by one, whatever their group
         f"execute unless entity @s[{kit.nowhere}] run return run "
         + say(grey("Quitte d'abord ta partie : "), {"text": "/hub", "color": "white"}),
         f"execute if score #{i}_p mj_n matches 3 run return run " + rejouer.waits(NS, where),
@@ -66,7 +98,7 @@ def limit(g, kit, most):
         f"execute as @a[tag=mj_rep,sort=random] at @s run {call('partage_un')}",
         "tag @a remove mj_rep",
     )
-    F("partage_un", "tag @s remove mj_rep", call("va"))
+    F("partage_un", "tag @s remove mj_rep", call("un"))
     return where, call("va")
 
 

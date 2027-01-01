@@ -235,7 +235,7 @@ def _cartes(site, g, halls, page, pages):
                 "slot": 9 * row + column,
                 "item": fenetres.unseen(f"<#ffd9ea><b>{SC('cartes ' + name)}</b>", [f"<gray>{page} sur {pages}"]),
                 "sound": "UI_BUTTON_CLICK",
-                "actions": [catalogue.ask(catalogue.CARDS + 10 * number + to)],
+                "actions": [catalogue.ask(numeros.map_page(number, to))],
             }
     it |= catalogue.foot(SC, row, number)
     name = g["id"] if page == 1 else f"{g['id']}_p{page}"

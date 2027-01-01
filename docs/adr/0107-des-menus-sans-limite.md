@@ -28,6 +28,9 @@
 - Un seul déclencheur, `mj_menu`. Sa valeur dit la page, ou le geste et ce qu'il vise. Elle est relue par le jeu de données : personne ne gagne un droit en la tapant.
 - **Chaque joueur a un numéro à lui, `mj_num`**, écrit une seule fois. L'ancien, `mj_id`, servait aussi à Hide and Seek, qui le redonnait à partir de 1 à chaque partie, et
   Hanako écrasait son compteur. Deux joueurs pouvaient alors avoir le même : gênant pour les invitations d'un groupe, inacceptable pour des favoris. Les robots l'ont trouvé.
+- **Un groupe entre en entier ou pas du tout** dans un jeu aux places comptées (`places.py`), et ses places sont prises au même tick, dans les duels aussi : personne ne
+  peut se glisser entre le chef et ses amis. Une soirée répartit toujours les joueurs un par un.
+- Les numéros des pages viennent tous de `moteur/numeros.py` : 199 pages de cartes par jeu, et la construction s'arrête si deux ordres ont le même numéro.
 - Les fenêtres sont écrites par `lobby/catalogue.py` et dessinées par `rendu/feuilles.py`, à partir de la liste des jeux. Rien n'est à placer à la main.
 - L'état des parties se lit **quand quelqu'un ouvre une fenêtre**, à partir des seules arènes éveillées. Les titres des portails, la barre du haut et les guides suivent aussi ces
   arènes : plus rien dans le hub ne parcourt tous les jeux chaque seconde.

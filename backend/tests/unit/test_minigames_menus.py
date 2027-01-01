@@ -33,12 +33,12 @@ def _pages() -> dict[str, Any]:
 
 
 def _cards() -> dict[str, tuple[str, list[dict[str, Any]]]]:
-    """Each game: its page, and its three looks (nobody, one that waits, one under way)."""
+    """Each game: its page, and its three looks (nobody, waiting, under way), not a favourite."""
     return {
-        game: (name, [window["items"][f"{game}_{look}"] for look in range(3)])
+        game: (name, [window["items"][f"{game}_{look}_0"] for look in range(3)])
         for name, window in _pages().items()
         for game in GAMES
-        if f"{game}_0" in window["items"]
+        if f"{game}_0_0" in window["items"]
     }
 
 
@@ -94,7 +94,8 @@ def test_the_card_of_a_game_shows_what_the_data_pack_counts() -> None:
     for game, (page, looks) in _cards().items():
         number = GAMES.index(game) + 1
         for state, look in enumerate(looks):
-            (rule,) = look["view-requirement"]["requirements"]
+            rule, star = look["view-requirement"]["requirements"]
+            assert star["placeholder"] == f"%zmenu_argument_f{number}%"
             assert rule["placeholder"] == f"%zmenu_argument_e{number}%"
             assert rule["value"] == str(state)
             assert state == 0 or f"%zmenu_argument_n{number}%" in str(look["item"])
@@ -118,6 +119,42 @@ def test_a_card_plays_watches_and_keeps() -> None:
             assert clicks["SWAP_OFFHAND"] == {str(31_000_000 + number)}  # a key that plays nothing
         listed = _function("menu/donnees")
         assert re.search(rf'"?i"?: ?"{game}"', listed), game
+
+
+def test_a_whole_card_says_whether_its_game_is_a_favourite() -> None:
+    """Only the last square knew it: the icon and the name still proposed to add it."""
+    assert set(_cards()) == set(GAMES)
+    for game, (page, _) in _cards().items():
+        number = GAMES.index(game) + 1
+        items = _pages()[page]["items"]
+        for state in range(3):
+            for star, hint in enumerate(("ajouter aux favoris", "retirer des favoris")):
+                parts = [items[f"{game}_{state}{part}_{star}"] for part in ("", "_nom", "_bout")]
+                assert len({str(part["item"]["lore"]) for part in parts}) == 1, (game, state)
+                assert hint in str(parts[0]["item"]["lore"])
+                for part in parts:
+                    told = {
+                        rule["placeholder"]: rule["value"]
+                        for rule in part["view-requirement"]["requirements"]
+                    }
+                    assert told[f"%zmenu_argument_f{number}%"] == str(star)
+
+
+def test_no_two_orders_have_the_same_number() -> None:
+    """Ten pages a game: the page 11 of Jump was the first one of Hide and Seek."""
+    for name, score in (("menu/demande", "mn_q"), ("menu/page", "mn_v"), ("carte/demande", "q")):
+        orders = re.findall(rf"if score #{score} mj_n matches (\d+) run", _function(name))
+        assert orders and len(set(orders)) == len(orders), name
+    code = (
+        "from moteur import numeros as n\n"
+        "pages = [n.map_page(g, p) for g in range(1, n.MOST + 1) for p in range(1, n.A_GAME)]\n"
+        "pages += [n.family_page(f, p) for f in range(1, 6) for p in range(1, n.A_FAMILY)]\n"
+        "assert len(set(pages)) == len(pages) and max(pages) < n.CLICKED\n"
+        "assert (n.A_GAME - 1) * 6 >= n.MOST\n"
+    )
+    subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], cwd=ROOT / "tools/minigames", check=True
+    )
 
 
 def test_the_arguments_of_the_home_are_always_all_given() -> None:

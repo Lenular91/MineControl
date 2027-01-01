@@ -453,6 +453,12 @@ def write(kit, arenas):
         "scoreboard players set @s mj_gr_eq 40",
     )
     F(
+        "avec",  # as a leader who just took a place in #lieu: theirs are taken at the same tick, nobody comes between
+        *mine,
+        f"execute as @a[tag=mj_gr_moi,tag=!mj_gr_chef,{free}] unless score @s mj_va matches 1.. at @s run "
+        + call("entre"),
+    )
+    F(
         "entre",  # as a member in the lobby, to the arena #lieu
         tell("@s", {"selector": BOSS}, grey(" t'emmène dans sa partie.")),
         *[

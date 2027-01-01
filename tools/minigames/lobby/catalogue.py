@@ -5,8 +5,8 @@ The games that go on are read from the list of the arenas that are awake (veille
 a hundred games cost no more than ten. A page of a family is a file written by the build, with the texts of its games;
 the home is one file too, whose squares receive everything as arguments.
 
-What is asked for, in ``mj_menu``: an order below; PAGE, a hundred for each family, and the page; CARDS, ten for each game, and
-the page of its maps; else what was clicked, as GESTURE * 10,000,000 + KIND * 1,000,000 + a number. Anybody may send any value:
+What is asked for, in ``mj_menu``: an order below; PAGE, a page of a family; CARDS, a
+page of the maps of a game (both numbered by numeros.py); else what was clicked, as GESTURE * 10,000,000 + KIND * 1,000,000 + a number. Anybody may send any value:
 each function checks again what the window showed, and that may have changed since.
 
 Storage ``minijeux:menu``: ``jeux`` by number and ``ar`` by arena, written once at the start, what the squares say of them;
@@ -39,8 +39,8 @@ from rendu import fenetres, feuilles
 from rendu.fenetres import soft
 
 HOME, BACK, CHANCE, PLAYERS, BEFORE = range(1, 6)
-PAGE, CARDS = 1000, 20000
-GESTURE, KIND = 10_000_000, 1_000_000
+PAGE, CARDS = numeros.FAMILY_PAGES, numeros.MAP_PAGES
+GESTURE, KIND = 10_000_000, numeros.CLICKED
 PLAY, WATCH, LOVE, LOVE_GATE = 1, 2, 3, 4  # gestures; the last one comes from the window of a game, and goes back to it
 GAME, ARENA, PLAYER, SHOW, IDLE = 1, 2, 3, 4, 5  # kinds; an arena that one only watches, a player who is in no game
 FAVOURITES, RECENT = 2 * feuilles.CELLS, feuilles.CELLS
@@ -63,13 +63,12 @@ def sheets(games=GAMES, families=FAMILIES):
     for family in families:
         mine = [g for g in games if g["family"] == family]
         cut = [mine[k : k + feuilles.PER_PAGE] for k in range(0, len(mine), feuilles.PER_PAGE)]
-        assert len(cut) < 100
-        out += [(PAGE + 100 * FAMILY[family] + n, family, n, len(cut), some) for n, some in enumerate(cut, 1)]
+        out += [(numeros.family_page(FAMILY[family], n), family, n, len(cut), some) for n, some in enumerate(cut, 1)]
     return out
 
 
 def first_page(family):
-    return PAGE + 100 * FAMILY[family] + 1
+    return numeros.family_page(FAMILY[family], 1)
 
 
 def tabbed(games=GAMES):
@@ -155,6 +154,7 @@ def write(kit, follow):
             "f": base["family"],
             "b": SHOWN(base),
             "x": capacity(base),
+            **({"c": 1} if g in FEW else {}),  # its places are counted, those on their way too
             "late": int(g in LATE_JOIN),
             "j": "menu/salle"
             if duel
@@ -203,6 +203,9 @@ def write(kit, follow):
 
     # ------------------------------------------------------------------ what is asked
     pages, mapped = sheets(), [(g, card_pages(HALLS(g))) for g in GAMES if g in MAPPED]
+    turns = [(g, n, numeros.map_page(NUMBER[g["id"]], n)) for g, cut in mapped if len(cut) > 1 for n in range(1, len(cut) + 1)]
+    taken = [HOME, BACK, BEFORE, CHANCE, PLAYERS, *(order for order, *_ in pages), *(order for *_, order in turns)]
+    assert len(set(taken)) == len(taken), "two orders of mj_menu have the same number"
     F(
         "demande",
         "scoreboard players operation #mn_q mj_n = @s mj_menu",
@@ -220,11 +223,9 @@ def write(kit, follow):
             )
         ],
         *[
-            f"execute if score #mn_q mj_n matches {CARDS + 10 * NUMBER[g['id']] + n} run return run"
+            f"execute if score #mn_q mj_n matches {order} run return run"
             f" function {NS}:carte/{g['id']}/fenetre{'' if n == 1 else f'_{n}'}"
-            for g, cut in mapped
-            if len(cut) > 1
-            for n in range(1, len(cut) + 1)
+            for g, n, order in turns
         ],
         "scoreboard players operation #mn_v mj_n = #mn_q mj_n",
         f"execute if score #mn_q mj_n matches {PAGE}..{CARDS - 1} run return run {call('page')}",
@@ -338,6 +339,7 @@ def write(kit, follow):
         "$execute if score #$(i)_p mj_n matches 3.. run return 0",
         f"$data modify storage {ST} e set from storage {ST} ar.$(i)",
         "$scoreboard players operation #mn_ici mj_n = #$(i) mj_n",
+        f"execute if data storage {ST} e{{c:1}} run {with_('reserve', 'e')}",
         "scoreboard players set #mn_joue mj_n 0",
         "$execute if score #$(i)_p mj_n matches 2 run scoreboard players set #mn_joue mj_n 1",
         f"execute store result score #mn_b mj_n run data get storage {ST} e.b",
@@ -349,10 +351,16 @@ def write(kit, follow):
         with_("arene_etat", "e"),
     )
     F(
+        "reserve",
+        f"$function {NS}:places/$(i)/compte",
+        "$scoreboard players operation #mn_ici mj_n = #$(i)_ici mj_n",
+    )
+    F(
         "duel",  # its room knows its size, and whether somebody may still come
         "$scoreboard players operation #mn_b mj_n = #$(i)_cap mj_n",
         "scoreboard players operation #mn_x mj_n = #mn_b mj_n",
         f"$function {NS}:salon/$(a)/compte",
+        "$scoreboard players operation #mn_ici mj_n = #$(i)_ici mj_n",
         "scoreboard players set #mn_joue mj_n 1",
         f"$execute if function {NS}:$(i)/ouvert run scoreboard players set #mn_joue mj_n 0",
         "$" + get("e.taille", "#$(i)_mode mj_n"),
@@ -700,7 +708,7 @@ def write(kit, follow):
         f"$execute unless function {NS}:$(i)/ouvert run return run {call('complet')} {{n:$(n)}}",
         "execute if score #mn_reste mj_n < #besoin mj_n run return run "
         + say(grey("Il n'y a plus assez de places dans cette salle pour tout ton groupe.")),
-        f"$function {NS}:salon/$(a)/va_$(i)",
+        f"$function {NS}:salon/$(a)/mene_$(i)",
     )
     F(
         "complet",
@@ -789,6 +797,16 @@ def write(kit, follow):
             *[f"execute unless score #{o['id']}_p mj_n matches 1.. run return 1" for o in HALLS(g)],
             "return fail",
         )
+    for g in FEW:  # some may wait already, or be on their way
+        F(
+            f"libre_{g['id']}",
+            f"execute if score #{g['id']}_p mj_n matches 1.. run return fail",
+            f"function {NS}:places/{g['id']}/compte",
+            f"scoreboard players operation #mn_total mj_n = #{g['id']}_ici mj_n",
+            "scoreboard players operation #mn_total mj_n += #besoin mj_n",
+            f"execute if score #mn_total mj_n matches ..{capacity(g)} run return 1",
+            "return fail",
+        )
     F(
         "hasard",  # one that as many players can play now, whose place is free
         put("h", []),
@@ -798,7 +816,7 @@ def write(kit, follow):
             f"execute if score #besoin mj_n matches {SHOWN(g)}..{capacity(g)}"
             + (
                 f" if function {NS}:menu/libre_{g['id']}"
-                if g in spare
+                if g in spare + FEW
                 else f" unless score #{g['id']}_p mj_n matches 1.."
             )
             + f" run data modify storage {ST} h append value {{n:{NUMBER[g['id']]}}}"
@@ -1009,32 +1027,33 @@ def _page(small, frame, sheet, lore):
                 YELLOW + "regarder",
                 STAR + ("retirer des favoris" if star else "ajouter aux favoris"),
             ]
-            it[f"{g['id']}_{state}"] = {
-                "slot": slots[0],
-                "view-requirement": {"requirements": [when]},
-                "item": {
-                    "material": g["icon"].upper(),
-                    "amount": arg(f"n{n}") if state else 1,
-                    "name": title,
-                    "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
-                    "lore": text(False),
-                    **({"glow": True} if state else {}),
-                },
-                **act,
-            }
-            it[f"{g['id']}_{state}_nom"] = {
-                "slots": slots[1:-1],
-                "view-requirement": {"requirements": [when]},
-                "item": fenetres.unseen(title, text(False)),
-                **act,
-            }
-            for star in (0, 1):
+            for star in (0, 1):  # the whole card says the same
+                seen = {"view-requirement": {"requirements": [when, told_by(f"f{n}", star)]}}
+                it[f"{g['id']}_{state}_{star}"] = {
+                    "slot": slots[0],
+                    **seen,
+                    "item": {
+                        "material": g["icon"].upper(),
+                        "amount": arg(f"n{n}") if state else 1,
+                        "name": title,
+                        "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
+                        "lore": text(star),
+                        **({"glow": True} if state else {}),
+                    },
+                    **act,
+                }
+                it[f"{g['id']}_{state}_nom_{star}"] = {
+                    "slots": slots[1:-1],
+                    **seen,
+                    "item": fenetres.unseen(title, text(star)),
+                    **act,
+                }
                 item = fenetres.unseen(title, text(star))
                 if star:
                     item = {**item, "material": "NETHER_STAR", "item-model": "minijeux:favori_coin"}
                 it[f"{g['id']}_{state}_bout_{star}"] = {
                     "slot": slots[-1],
-                    "view-requirement": {"requirements": [when, told_by(f"f{n}", star)]},
+                    **seen,
                     "item": item,
                     **act,
                 }
