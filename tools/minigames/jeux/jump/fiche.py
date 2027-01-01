@@ -1,0 +1,50 @@
+"""Jump: the first at the top wins, stage after stage."""
+
+JEU = dict(
+    id="jump",
+    family="course",
+    arena="Jump",
+    name="Jump",
+    color="green",
+    hexa="#9be37a",
+    game="course",  # a race: first to the top, playable alone
+    least=1,
+    minutes=8,
+    x=700,
+    half=70,
+    layers=[],
+    icon="feather",
+    pill=("torii", "#9be37a"),
+    stand=("verdant_froglight", "lime_stained_glass"),
+    glass="lime_stained_glass",
+    floor="lime_concrete",
+    map="Ascension",
+    draw="jeux.jump.spirale:jump",
+    shovel=False,
+    rock=[("stone", 1.0)],
+    rules=[
+        "Grimpe jusqu'à la pagode, d'étape en étape.",
+        "Une chute te ramène à la dernière étape : le premier en haut gagne !",
+        "Quand 30 % des joueurs sont en haut, il reste une minute aux autres.",
+    ],
+    about="La montagne aux cerisiers, jusqu'à la pagode du sommet.",
+    maps=[
+        dict(
+            map="Falaise",
+            draw="jeux.jump.parcours:parcours",
+            sky="falaise",
+            about="Une paroi gelée en lacets, du lac de glace à la tempête.",
+            minutes=10,
+            best="mj_record_jump_2",
+        ),
+        dict(
+            map="Squelette",
+            draw="jeux.jump.parcours:parcours",
+            sky="hante",
+            about="Un gashadokuro sort du marais noir : grimpe sur ses os, sous la lune rouge.",
+            minutes=10,
+            best="mj_record_jump_3",
+        ),
+    ],
+    peaceful=True,
+)

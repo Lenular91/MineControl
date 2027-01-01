@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "minigames"))
 
-import navire  # noqa: E402
+from jeux.imposteur import navire  # noqa: E402
 
 HUNG = ("masque", "kakemono", "eventail", "coffret", "levier", "bouclier")
 

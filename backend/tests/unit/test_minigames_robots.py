@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from support.minigames_games import EXPECTED
 from support.minigames_pack import _data_pack
 
 ROBOTS = Path(__file__).parents[3] / "tools/robots"
@@ -31,4 +32,4 @@ def test_the_robots_play_every_arena() -> None:
         assert "win" in acts, f"{arena}: tools/robots does not know how to win"
         assert {"rebuilt", "naps", "cut"} <= set(acts), arena
     games = [acts for acts in plan.values() if set(acts) >= COMMON]
-    assert len(games) >= 25
+    assert len(games) >= len(EXPECTED)

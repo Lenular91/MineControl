@@ -11,7 +11,7 @@ not a yes for the next. Building the Linux package is fine when asked.
 2. **Full checks**, together, in the background:
    - backend: `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`, `backend/.venv/Scripts/python -X utf8 tools/dev/suite.py`
    - frontend: `npm run typecheck`, `lint`, `check:contrast`, `npm test`, `npx playwright test`; `npm run api:types` must change nothing
-   - if `tools/minigames` changed: a full build, `archive.py diff` must say identical to the committed archive, then the robots
+   - if `tools/minigames` changed: a full build without `--cache`, `archive.py diff` must say identical to the committed archive, then the robots
      (`/hanami-verif`)
    A test that runs out of time under load is run again alone. Report any other failure, never hide it.
 3. **Linux package**, from a clean commit: keep the last one (`dist/MineControl-linux-<version>-avant.tar.gz`), then

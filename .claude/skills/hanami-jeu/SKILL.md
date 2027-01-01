@@ -5,37 +5,40 @@ description: Use when adding a minigame, a map, a room or an arena to Hanami (to
 # Add a game or a map to Hanami
 
 Read `.claude/rules/hanami.md` first. Agree with the user on the idea, the rules, the number of players and the maps before drawing.
-Look at the closest existing game with `git show --stat <commit>` and copy its way of doing:
+Then copy the folder of the closest game in `tools/minigames/jeux/`, and read how it was added: `git show --stat <commit>`. Files had other
+names before the ADR 0106, whose table says where they went.
 
-| Like | Commit |
-|---|---|
-| more maps for a race | `5f992bb` (elytra), `9ed3177` (boats) |
-| a game with fights | `31e295b` (Gun Game, paint, flag) |
-| a game with windows, words, turns | `531a273` (Pictionary, telephone) |
+| Like | Folder | Added by |
+|---|---|---|
+| a race with several maps | `elytres`, `bateaux` | `5f992bb`, `9ed3177` |
+| a fight between teams | `peinture`, `banniere` | `31e295b` |
+| windows, words, turns | `pictionary`, `telephone` | `531a273` |
 
 ## Another map of a game
 
-1. Its drawing: a new module, with the shared tools (`relief.py`, `pistes.py`, `sculpte.py`, `decor.py`...).
-2. `arenas.py`: an entry at the end of `maps` of the game (name, `about`, `at` or the end of `ROW`, `best` for a race).
-   More than 6 maps do not fit the window.
-3. `atelier.py` (who draws it), `ciel.py` (its sky), `vignettes.py` (its picture), then what belongs to the game: `voltige.py`,
-   `bateaux.py`, `puits.py`...
+1. `jeux/<id>/<map>.py`: its drawing, with the tools of `outils/dessin/`. It receives the plan (`g`), returns the blocks, and adds to `g` the
+   places that the rules need.
+2. `jeux/<id>/fiche.py`: an entry **at the end** of `maps`, with what differs from the first one: name, `draw`, `about`, `sky`, `best` for a race, `at`
+   (or its name at the end of `ROW`, in `jeux/liste.py`). More than 6 maps do not fit the window.
+3. `jeux/<id>/vignettes.py`: its picture. `jeux/<id>/ciel.py`: its sky, if it is a new one.
 4. Checks that stop the build when the map cannot be played: reachable, lit, no way out, possible for a player.
 
-## A new game: also
+## A new game
 
-5. `arenas.py` (`GAMES`), the rules in their own module, `build.py` (calls, icon, order).
-6. `hub.py` (`QUARTERS`: the first free place of its family), `hud.py` (icon), `profil.py` (achievements, at the end),
-   and if needed `fenetres.py`, `fondateur.py`, `structures.py`, `duels.py` (everything with fights).
-7. `tools/robots`: its sheet, `win` at least, `both` and `late` when they can happen. A test fails without it.
-8. Must work: leaving, a lost connection, a visitor, replay, groups, odd numbers of players, 2 players.
+1. `jeux/<id>/`: `fiche.py` (the words are in `jeux/cles.py`), `regles.py` (what it may offer is at the top of `moteur/regles.py`), its map.
+2. `jeux/liste.py`: its name **at the end** of `GAMES_IN_ORDER`.
+3. Only if it needs them: an icon (`rendu/hud.py`), an achievement (at the end of `lobby/profil.py`), a free place for its family
+   (`QUARTERS`, `lobby/hub.py`).
+4. What two games need goes to `outils/`: a game never imports another one.
+5. `tools/robots`: its sheet, `win` at least, `both` and `late` when they can happen. A test fails without it.
+6. Must work: leaving, a lost connection, a visitor, replay, groups, odd numbers of players, 2 players.
 
 ## Then, for both
 
-9. Tests: the game's own file, and the counts in `test_minigames_create.py`, `_maps`, `_duels`, `_evening`, `_groups`, `_places`.
-10. `REVISION` and `MAP` in `build.py`, then `/hanami-verif`.
-11. Docs: an ADR (next number, listed in `docs/adr/README.md`), `tools/minigames/README.md`, `docs/GUIDE.md`, `docs/ROADMAP.md`,
-    `CHANGELOG.md`, and `tools/readme/texts.py` with its cards (`docs/DEVELOPMENT.md`, « Modifier le README »).
-12. Commit the sources as you go, the archive and its new pack once at the end.
+1. Tests: the game's own file, and its line in `backend/tests/support/minigames_games.py`, by hand: never read from the archive.
+2. `REVISION` and `MAP` in `build.py`, then `/hanami-verif`. While you try things, `build.py --cache` only draws what changed.
+3. Docs: an ADR (next number, listed in `docs/adr/README.md`), `docs/GUIDE.md`, `docs/ROADMAP.md`, `CHANGELOG.md`, and `tools/readme/texts.py` with
+   its cards (`docs/DEVELOPMENT.md`, « Modifier le README »).
+4. Commit the sources as you go, the archive and its new pack once at the end, from a build without `--cache`.
 
 The user judges the look: say what to visit, do not send screenshots.

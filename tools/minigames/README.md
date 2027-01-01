@@ -6,124 +6,91 @@ Draws the lobby and the arenas, then writes the two files MineControl needs
 - `backend/src/minecontrol/assets/minigames.zip`: settings and data pack
 - `resource-packs/minijeux-<checksum>.zip`: icons and font, downloaded by players
 
+## Build
+
 Run from the repository root, with a folder holding the five plugin jars
-(the versions listed in `PLUGINS`, from Modrinth):
+(the versions listed in `PLUGINS`, in `moteur/archive.py`, from Modrinth):
 
-    backend/.venv/Scripts/python tools/minigames/build.py <folder>
+    backend/.venv/Scripts/python -X utf8 tools/minigames/build.py <folder>
 
-The lobby is in `hub.py`. `QUARTERS` lists the places of each family of games: a new game takes the first free one of its
-family, which is a small garden until then. The places stand around one square, a side for each
-family, and nothing may hide them from its middle. The names of the families and the way there from the compass are in
-`quartiers.py` ([ADR 0085](../../docs/adr/0085-grande-place-du-hub.md)).
+| Option | What it does |
+|---|---|
+| none | draws every map again. **The only build that may be committed or delivered** |
+| `--cache` | uses again the maps that have not changed since the last `--cache` build: for trials |
+| `--clear-cache` | forgets these maps, then stops |
 
-An arena sleeps until somebody asks for it: `veille.py` wakes it up and lets it go ([ADR 0099](../../docs/adr/0099-cartes-endormies.md)).
-What an arena does at each tick goes to its own `arene/<id>_tic`, and once a second to `arene/<id>_sec`. Nothing that always runs
-may name an arena. `partage.py` keeps once what the arenas of a game have in common, and the build stops if one of their
-functions is no longer the same afterwards ([ADR 0100](../../docs/adr/0100-travail-des-arenes.md)).
+The same sources give the same bytes, with the cache or without it. `tools/dev/archive.py diff` tells what changed.
 
-A new room or map goes at the end of `ROW` in `arenas.py`, unless it says its own place (`at`): the arenas that exist never move. Maps
-that only differ by their numbers share their code by themselves. The numbers of the arenas, of their balconies and of
-what a window asks for are in `numeros.py` ([ADR 0101](../../docs/adr/0101-des-arenes-par-centaines.md)).
+## Where things are
 
-The Jump's course is in `jump.py`. The build stops if one of its jumps is too long
-or blocked. The village of Hide and Seek is in `village.py` and its rules in
-`hide.py`: the build stops if a place is too dark or out of bounds, a house is
-closed, or an object is too rare to hide among. The inn of Murder is in `ryokan.py`
-and its rules in `murder.py`: the build stops if a room has a single way out, a
-corner is dark or a secret passage cannot be reached. The hamlet of Loup-garou is in
-`hameau.py` and its rules in `loup.py`: the build stops if a place cannot be reached
-or is dark. The school of Hanako is in `ecole.py`, its rules in `hanako.py` and its ghost in `fantome.py`: the
-build stops if a room, a locker or one of the ghost's ways is blocked
-([ADR 0074](../../docs/adr/0074-hanako.md)). The train and the forest of Kamikakushi are in `foret.py`, its rules in
-`kamikakushi.py`, its puzzles in `enigmes.py` and its burrow in `terrier.py`. Its last four chapters are drawn over the forest by
-`bourg.py`, with their rules in `chapitres.py` ([ADR 0081](../../docs/adr/0081-kamikakushi-la-suite.md)). The creatures of both games are drawn in
-`monstres.py` with the bones and the moves of `sculpture.py`
-([ADR 0077](../../docs/adr/0077-creatures-et-enigmes.md)). Its sounds and its faces are made by
-`sons.py` and `visages.py` into the folders of the same names; the build only reads them, and stops if a place of the
-story cannot be reached ([ADR 0076](../../docs/adr/0076-kamikakushi.md)). What it writes in the middle of the screen, and its
-notebook, are in `avis.py` ([ADR 0083](../../docs/adr/0083-messages-de-kamikakushi.md)). Both games share the lamp of `lampe.py`. The rooms of Build Battle are in `jardins.py` and its rules in
-`batir.py`: the build stops if a plot is not flat and empty or if a wall
-between two rooms has a hole. The wells of the Dropper are in `puits.py`: the build
-stops if a simulated player cannot reach the water of one, and `chute.py` tells how hard
-they are. The pool of Dé à coudre is
-in `bassin.py` and its rules in `plongeon.py`. The stage of Block Party is in `estrade.py`, its floors in `motifs.py` and its
-rules in `bal.py`: the build stops if a round leaves too few floors on which every player can reach the colour
-([ADR 0086](../../docs/adr/0086-block-party.md)).
-The six tracks of the boat race are in `circuit.py`, `neige.py`, `matsuri.py`, `cratere.py`, `fonds.py` and `galaxie.py`, laid along a line
-with the tools of `pistes.py`, and its rules in `bateaux.py`: the build stops if the ice is
-blocked or a gate is askew ([ADR 0080](../../docs/adr/0080-course-de-bateaux.md), [ADR 0096](../../docs/adr/0096-six-pistes-de-bateau.md)).
-`glace.py` draws the clear ice of the texture pack. The six maps of the elytra race are in `vallee.py`, `dragon.py`, `gorge.py`, `neo.py`, `geant.py` and `yomi.py`. The last four share
-the tools of `relief.py`; the first two have their
-landmarks in `merveilles.py`, `tempete.py` and `abysses.py`, carved with the tools of `sculpte.py`. `plane.py` computes the flight as the game
-does: the build stops if a glider cannot fly the whole race, cannot start again from one of the rings, or is thrown too high by a wind. The rules are in `voltige.py`
-([ADR 0087](../../docs/adr/0087-course-en-elytres.md), [ADR 0097](../../docs/adr/0097-six-cartes-elytres.md)).
+| Folder | What | Look there for |
+|---|---|---|
+| `build.py` | the order of the steps, `REVISION`, `MAP`, the options | |
+| `jeux/<id>/` | everything that belongs to one game | `fiche.py` (its sheet), `regles.py` (its rules), its map, its windows |
+| `jeux/liste.py` | the games in order, their rooms and maps, the families | |
+| `jeux/cles.py` | every word a sheet may say, and what it means | |
+| `moteur/` | the engine: what happens to any game | arenas that sleep, rooms, ticks, structures, skies, the cache |
+| `lobby/` | the lobby and who walks there | the square, characters, profile, groups, founder's menu |
+| `rendu/` | what is shown over the world | bars, icons, windows, menus |
+| `outils/dessin/` | drawing tools that several maps share | trees, houses, tracks, flight, sculptures |
+| `outils/regles/` | rules that several games share | fights, races, shops, the canvas, creatures |
 
-BedWars, Rush, Shiro, Hikabrain and The Towers share `duels.py` (teams, deaths, explosions,
-cleaning of the map, challenge against the clock), `boutique.py` (the shop) and `metal.py`
-(forges, rare stones, shopkeepers, calendar). Their own rules are in `bedwars.py`,
-`rush.py`, `tours.py` (Shiro), `hikabrain.py` and `towers.py`, their maps in `iles.py`,
-`rivages.py`, `donjons.py`, `passerelle.py` and `pagodes.py`, drawn with the tools of `decor.py` under the skies of
-`ciel.py`. The build stops if one of these maps uses a block that players can place:
-they could break it.
+A game never imports another one. What two games need goes to `outils/`. The engine finds what a game offers by itself: the list
+is at the top of `moteur/regles.py`. The first line of each file says what it holds.
 
-`bassins.py` holds the dives that Shiro and The Towers share.
+## Add a game
 
-Three more games fight with the rules of `duels.py`. Gun Game has its rules in `armes.py`, the look of its weapons in
-`armurerie.py` and its map in `forges.py` ([ADR 0088](../../docs/adr/0088-gun-game.md)). Bataille de peinture has its rules in
-`peinture.py` and its map in `encre.py` ([ADR 0089](../../docs/adr/0089-bataille-de-peinture.md)). Vol de bannière has its rules in
-`etendard.py` and its map in `saisons.py`, of which only one half is drawn: the build stops if one of its ways is closed
-([ADR 0090](../../docs/adr/0090-vol-de-banniere.md)).
+1. `jeux/<id>/fiche.py`: its sheet, a plain `JEU = dict(...)`. Copy the one of the closest game. A wrong or missing word stops
+   the build, which says which one.
+2. `jeux/<id>/<map>.py`: a function that receives the plan (`g`), returns the blocks, and adds to `g` the places the rules
+   need. The sheet names it: `draw="jeux.<id>.<map>:<function>"`. It sees only the words of `READ` (`moteur/plan.py`).
+3. `jeux/<id>/regles.py`: `rules(g, kit)`, then what it needs among `second_line`, `profile`, `decor`...
+4. `jeux/liste.py`: its name **at the end** of `GAMES_IN_ORDER`. Its rooms and maps at the end of `ROW`, unless they say
+   their place with `at`.
+5. `REVISION` and `MAP` in `build.py`.
 
-The two drawing games share the canvas of `toile.py`, painted from afar, the pictures of its tools in `trousse.py` and
-their maps in `peintres.py`. Pictionary has its rules in `pictionary.py` and its words in `mots.py`
-([ADR 0091](../../docs/adr/0091-pictionary.md)), the drawn telephone in `telephone.py`
-([ADR 0092](../../docs/adr/0092-telephone-dessine.md)). What a player types never runs: `toile.py` reads it letter by letter.
+Only if it needs them: a new icon (`rendu/hud.py`), an achievement (at the end of the list in `lobby/profil.py`), a place for its stand when its
+family has none left (`QUARTERS` in `lobby/hub.py`). With 25 games, the compass only has squares left for three more of the family « Création »:
+`compass` (`rendu/fenetres.py`) stops the build for any other. The tests, the robots and the texts are in the skill `/hanami-jeu`.
 
-The impostor has its rules in `imposteur.py`: who is who, the blade, the meetings, the exile. The sixteen tasks are in
-`besognes.py` and their drawn windows in `epreuves.py`, the sabotages in `sabotages.py`, the map, the mirrors and the secret
-passages in `guet.py`. The flying ship is drawn by `navire.py`, which stops the build if a player could not walk everywhere, and its
-furniture is made of the 3D models of `mobilier.py`. `ombres.py` holds the clothes and the items that only their
-owner sees, `annonces.py` the great titles, the gauges and the needles
-([ADR 0093](../../docs/adr/0093-l-imposteur.md), [ADR 0098](../../docs/adr/0098-l-imposteur-sur-un-navire.md)).
+Worlds keep the numbers of the arenas, of the achievements and of the records: **add at the end, never reorder, never move an arena**.
 
-Some games have several maps, listed by `maps` in `arenas.py`: each is an arena too. The other
-levels of the Dropper are in `gouffres.py`, the other courses of the Jump in `parcours.py` (the
-build stops if a jump can be skipped), the other places of Hide and Seek in `port.py` and
-`maudit.py`. `cartes.py` writes the choice of the map, `vignettes.py` its pictures.
+## The cache
 
-`atelier.py` makes the drawings on eight processes. `structures.py` turns them into structures, so
-that the server does not keep hundreds of thousands of commands in memory, and cuts the large ones in pieces
-([ADR 0070](../../docs/adr/0070-cartes-en-structures.md)).
+Kept in `.cache/`, out of git, one file for each map ([ADR 0106](../../docs/adr/0106-generateur-range-par-jeu.md)). A map is used again only if nothing it is made of has
+changed: what its sheet tells the drawing, the text of every module that the drawing can reach, the data files beside them, the versions of Python
+and of zlib. So a change of rules, of texts or of windows draws nothing again; a change in a tool draws again the maps that use it. A file that is damaged, unfinished or unknown is refused, and the map is drawn.
+At the end, the build says which maps it drew, and why.
 
-These games have several rooms, listed by `ROOMS` in `arenas.py`: each is an arena
-with its own functions, drawn from the same map a little further east. `salles.py` finds
-a room for the size a player picks, and shares out an evening. A game with fewer places than the server
-has `most` in `arenas.py`: `places.py` counts them. The characters of the lobby
-and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
-pack, which must stay under 3.5 MB.
+## What stops the build
 
-`groupes.py` writes `/party`, the groups that follow their leader, and `banniere.py` the banner of the
-player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).
+- **Any map**: a duel whose map uses a block that players can place (they could break it), or a drawing that reads a word it does not receive.
+- **Jump**: a jump too long, blocked, or that can be skipped.
+- **Hide and Seek**: a place too dark or out of bounds, a closed house, an object too rare to hide among.
+- **Murder, Loup-garou, Hanako, Kamikakushi**: a place, a locker or a passage that nobody can reach, a dark corner, a room with a single way out.
+- **Build Battle**: a plot that is not flat and empty, a hole between two rooms.
+- **Dropper**: a well that a simulated player cannot finish. `jeux/dropper/chute.py` tells how hard each one is.
+- **Block Party**: too few floors on which every player can reach the colour.
+- **Boat race**: ice that is blocked, a gate askew. **Elytra race**: a race that a glider cannot fly whole (`outils/dessin/plane.py`).
+- **Vol de bannière, L'imposteur**: a way that is closed.
 
-`titres.py` writes the titles before a name, which MineControl tells to the game
-([ADR 0072](../../docs/adr/0072-titres-des-joueurs.md)). `fondateur.py` writes the menu of the founder, its
-windows and its two commands ([ADR 0073](../../docs/adr/0073-menu-du-fondateur.md)).
-`couronne.py` draws the crown of the title.
+## Good to know
 
-`profil.py` writes the profile of a player, the achievements and what they unlock. Their numbers are kept by the
-worlds: add at the end ([ADR 0079](../../docs/adr/0079-profil-et-succes.md)). `parures.py` writes what only the
-founder can wear, with the wings of `ailes.py` and the dragons and the crown of `sacre.py`
-([ADR 0084](../../docs/adr/0084-parures-du-fondateur.md)).
-
-`classement.py` writes the rankings of the lobby: MineControl tells them to the game, on
-the boards and podiums drawn in `hub.py` and `pagoda.py`.
-
-A new icon or item in `hud.py`, or a window of `fenetres.py` that changes, gives a new
-resource pack: push it to `main` before players need it.
-
-Raise `REVISION` in `build.py` with every change: MineControl then offers the
-update to existing servers ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)).
-Raise `MAP` too when the drawn map changes, and set `COURSE` (or `WELLS_MAP`, for the
-Dropper) to the same number
-when the course itself changed: its best times then start again. Keep the published
-resource packs: existing servers still point to them.
+- **Lobby**: `QUARTERS` lists the places of each family, around one square. Nothing may hide them from its middle
+  ([ADR 0085](../../docs/adr/0085-grande-place-du-hub.md)).
+- **Arenas that sleep**: `moteur/veille.py` wakes one up when somebody asks for it. What an arena does at each tick goes to its own
+  `arene/<id>_tic`, once a second to `arene/<id>_sec`. Nothing that always runs may name an arena
+  ([ADR 0099](../../docs/adr/0099-cartes-endormies.md), [ADR 0100](../../docs/adr/0100-travail-des-arenes.md)).
+- **Shared code**: `moteur/partage.py` keeps once what the arenas of a game have in common, and stops the build if one of their functions is no
+  longer the same afterwards ([ADR 0101](../../docs/adr/0101-des-arenes-par-centaines.md)).
+- **Maps as structures**: `moteur/structures.py`, so that the server does not keep hundreds of thousands of commands in memory
+  ([ADR 0070](../../docs/adr/0070-cartes-en-structures.md)).
+- **What a player types never runs**: `outils/regles/toile.py` reads it letter by letter.
+- **Sounds and faces of Kamikakushi**: `sons.py` and `visages.py` write them in the folders of the same names; the build only reads them.
+- **Try one module alone**: from this folder, `python -X utf8 -m jeux.dropper.chute`, and so on.
+- **Texture pack**: under 3.5 MB. A new icon, item or window gives a new pack: push it to `main` before players need it, and keep the old
+  ones, existing servers still point to them.
+- **Numbers of `build.py`**: raise `REVISION` with every change, MineControl then offers the update to existing servers
+  ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)). Raise `MAP` when a drawn map changes, and set `COURSE` (Jump) or `WELLS_MAP` (Dropper) to the same number when the
+  course itself changed: its best times then start again.
+- **Each game**: its decision is in `docs/adr/`. The records before the 106 name the files as they were then, in one folder: the ADR 0106 says where they went.

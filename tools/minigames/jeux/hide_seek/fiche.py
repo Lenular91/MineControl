@@ -1,0 +1,56 @@
+"""Hide and Seek: turn into an object of the map and do not move."""
+
+JEU = dict(
+    id="hide_seek",
+    family="secret",
+    arena="HideSeek",
+    name="Hide and Seek",
+    color="light_purple",
+    hexa="#d59bff",
+    game="hide",  # our own rules in a village; alone, a visit
+    least=1,
+    players=2,
+    minutes=12,  # a visit alone, then a whole game: each stops by itself after five and a half
+    x=-700,
+    half=70,
+    layers=[],
+    icon="spyglass",
+    pill=("loupe", "#d59bff"),
+    stand=("pearlescent_froglight", "magenta_stained_glass"),
+    glass="magenta_stained_glass",
+    floor="purple_concrete",
+    map="Village",
+    draw="jeux.hide_seek.village:village",
+    shovel=False,
+    rock=[("stone", 1.0)],
+    rules=[
+        "Change-toi en objet du décor et ne bouge plus.",
+        "Les chercheurs ont 5 minutes ; un joueur trouvé cherche avec eux.",
+        "Seul, tu visites la carte en attendant un ami.",
+    ],
+    about="Un village sous les cerisiers, avec ses maisons, son temple et ses bains.",
+    maps=[
+        dict(
+            map="Port",
+            about="Un port de pêche au couchant : quais, bateaux, marché et phare.",
+            draw="jeux.hide_seek.port:port",
+            sky="port",
+            alive="tag=mj_hs2_cache",
+            placed="mj_hs2_classe",
+            lasts="tag=mj_hs2_cache",
+        ),
+        dict(
+            map="Maudit",
+            draw="jeux.hide_seek.maudit:maudit",
+            sky="hante",
+            alive="tag=mj_hs3_cache",
+            placed="mj_hs3_classe",
+            lasts="tag=mj_hs3_cache",
+            about="Un village abandonné sous la lune rouge. Quelque chose vit au fond du puits.",
+        ),
+    ],
+    alive="tag=mj_hs_cache",
+    placed="mj_hs_classe",
+    lasts="tag=mj_hs_cache",
+    record=("Cachette la plus longue", "secondes"),
+)

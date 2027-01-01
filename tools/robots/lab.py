@@ -24,9 +24,9 @@ sys.path.insert(0, str(ROOT / "backend/src"))
 sys.path.insert(0, str(ROOT / "tools/minigames"))
 sys.dont_write_bytecode = True
 
-import numeros  # noqa: E402
 import psutil  # noqa: E402
-from arenas import ALL, GAMES  # noqa: E402
+from jeux.liste import ALL, GAMES  # noqa: E402
+from moteur import numeros  # noqa: E402
 from player import Robot  # noqa: E402
 from protocol import numbers  # noqa: E402
 

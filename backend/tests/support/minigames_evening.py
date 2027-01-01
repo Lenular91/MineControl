@@ -16,34 +16,9 @@ from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import DATAPACK, minigames_bundle
 from minecontrol.services.minigames_evening import MinigamesEvening
 from minecontrol.services.minigames_tracker import MinigamesTracker, RoundResult
+from support.minigames_games import NUMBERED
 
-GAMES = (
-    "tnt_run",
-    "spleef",
-    "jump",
-    "hide_seek",
-    "murder",
-    "loup_garou",
-    "build_battle",
-    "dropper",
-    "de_a_coudre",
-    "bedwars",
-    "rush",
-    "tours",
-    "hikabrain",
-    "towers",
-    "hanako",
-    "kamikakushi",
-    "bateaux",
-    "elytres",
-    "block_party",
-    "gun_game",
-    "peinture",
-    "banniere",
-    "pictionary",
-    "telephone",
-    "imposteur",
-)
+GAMES = NUMBERED
 ROOMS = (("bedwars_s2", "bedwars"), ("hikabrain_s2", "hikabrain"), ("hikabrain_s3", "hikabrain"))
 SID = "a" * 32
 

@@ -8,13 +8,14 @@ from typing import Any
 
 import pytest
 
+from support.minigames_games import EXPECTED
 from support.minigames_pack import BUNDLE, _changes, _data_pack, _players_pack, _settings
 
 GAMES = [game.id for game in BUNDLE.games]
 ARENAS = [*GAMES, *(room for room, _ in BUNDLE.rooms)]
-DUELS = ("hikabrain", "bedwars", "rush", "tours", "towers", "peinture", "banniere")
-LIMITED = ("hanako", "kamikakushi", "telephone", "imposteur")  # fewer places than the server
-MAPPED = ("jump", "hide_seek", "dropper", "bateaux", "elytres")
+DUELS = [game for game, told in EXPECTED.items() if told.rooms > 1]
+LIMITED = [game for game, told in EXPECTED.items() if told.most < 20]  # the server has 20
+MAPPED = [game for game, told in EXPECTED.items() if told.maps > 1]
 GAME_OF = {**{game: game for game in GAMES}, **dict(BUNDLE.rooms)}
 
 

@@ -34,6 +34,7 @@ from minecontrol.services.minigames import (
 from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_package import PackageSettings
 from minecontrol.services.server_properties import read_properties, update_properties
+from support.minigames_games import EXPECTED, FAMILIES
 from support.minigames_pack import _data_pack, _players_pack, _settings, balconies, drawing, shipped
 from support.minigames_server import (
     _go_back,
@@ -62,33 +63,7 @@ def test_the_games_are_listed(client: TestClient) -> None:
     body = client.get("/api/v1/minigames").json()
     assert body["minecraft_version"] == "26.1.2"
     games = {game["id"]: game["min_players"] for game in body["games"]}
-    assert games == {
-        "tnt_run": 2,
-        "spleef": 2,
-        "jump": 1,
-        "hide_seek": 2,
-        "murder": 4,
-        "loup_garou": 6,
-        "build_battle": 3,
-        "dropper": 1,
-        "de_a_coudre": 2,
-        "bedwars": 2,  # alone, a training against the clock
-        "rush": 2,
-        "tours": 2,
-        "hikabrain": 2,
-        "towers": 2,
-        "hanako": 1,
-        "kamikakushi": 1,
-        "bateaux": 1,
-        "elytres": 1,
-        "block_party": 2,
-        "gun_game": 2,
-        "peinture": 2,
-        "banniere": 2,
-        "pictionary": 2,
-        "telephone": 3,
-        "imposteur": 4,
-    }
+    assert games == {game: told.least for game, told in EXPECTED.items()}
     assert body["plugins"] == ["BattleArena", "ArenaSpleef", "Akropolis", "zMenu", "TAB"]
 
 
@@ -96,26 +71,7 @@ def test_the_games_are_listed_by_category_as_on_the_compass(client: TestClient) 
     listed = client.get("/api/v1/minigames").json()["games"]
     groups = [(name, [game["name"] for game in games]) for name, games in groupby(listed, _kind)]
     assert groups == [
-        (
-            "PvP",
-            [
-                "BedWars",
-                "Rush",
-                "Shiro",
-                "Hikabrain",
-                "The Towers",
-                "Gun Game",
-                "Bataille de peinture",
-                "Vol de bannière",
-            ],
-        ),
-        ("Élimination", ["TNT Run", "Spleef", "Dé à coudre", "Block Party"]),
-        ("Parcours", ["Jump", "Dropper", "Course de bateaux", "Course en élytres"]),
-        (
-            "Mystère",
-            ["Hide and Seek", "Murder", "Loup-garou", "Hanako", "Kamikakushi", "L'imposteur"],
-        ),
-        ("Création", ["Build Battle", "Pictionary", "Téléphone dessiné"]),
+        (family, [told.name for told in games.values()]) for family, games in FAMILIES.items()
     ]
 
 
@@ -1029,7 +985,7 @@ def test_the_compass_leads_to_each_quarter() -> None:
 def test_the_gates_of_the_lobby_are_whole() -> None:
     """Neighbours stand close: none may cut the next one, and no tree may grow through."""
     blocks, stands = _lobby()
-    assert len(stands) == 25
+    assert len(stands) == len(EXPECTED)
     assert set(GATES) <= set(stands)
     for (x, z), turned in GATES.items():
 
@@ -1123,7 +1079,7 @@ def test_the_lobby_only_names_the_games_somebody_plays() -> None:
         r"if score #(\w+)_tout mj_n matches 1\.\. run function minijeux:hud/(\w+)_hub",
         pack["function/accueil/seconde.mcfunction"],
     )
-    assert len(named) == 25
+    assert {game for _, game in named} == set(EXPECTED) and len(named) == len(EXPECTED)
     assert all(score == game for score, game in named)
     assert "bossbar set minijeux:hub_2 visible false" in pack["function/hud/hub.mcfunction"]
 

@@ -1,6 +1,6 @@
-"""The minigames' archive: what a change did to it, and how close it is to its limits.
+"""The minigames' archive and texture pack: what a change did to them, and how close the archive is to its limits.
 
-    python tools/dev/archive.py diff              the archive of the last commit against the one on the disk
+    python tools/dev/archive.py diff              those of the last commit against those on the disk
     python tools/dev/archive.py diff main         the one of another commit, or a path to a .zip
     python tools/dev/archive.py diff --show duels/mort     and the lines that changed in what holds these words
     python tools/dev/archive.py size              function lines by folder, biggest functions, limit of the tests
@@ -9,7 +9,9 @@
 import argparse
 import collections
 import difflib
+import hashlib
 import io
+import json
 import subprocess
 import sys
 import zipfile
@@ -20,10 +22,11 @@ ARCHIVE = "backend/src/minecontrol/assets/minigames.zip"
 LIMIT = 100_000  # function lines, checked by the tests
 
 
-def read(source: str) -> bytes:
+def read(source: str, path: str = ARCHIVE) -> bytes:
+    """A file of a commit; or, given the path of an archive, that archive."""
     if source.endswith(".zip"):
         return Path(source).read_bytes()
-    done = subprocess.run(["git", "show", f"{source}:{ARCHIVE}"], cwd=ROOT, capture_output=True)
+    done = subprocess.run(["git", "show", f"{source}:{path}"], cwd=ROOT, capture_output=True)
     if done.returncode:
         sys.exit(done.stderr.decode("utf-8", "replace"))
     return done.stdout
@@ -38,11 +41,36 @@ def short(name: str) -> str:
     return name.split("/function/")[-1]
 
 
+def told(archive: bytes) -> tuple[str, str]:
+    """The path of the texture pack that an archive gives to the players, and its checksum."""
+    given = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read("manifest.json"))["properties"]
+    return "resource-packs/" + given["resource-pack"].rsplit("/", 1)[1], given["resource-pack-sha1"]
+
+
+def same_pack(source: str, old: bytes, new: bytes) -> bool:
+    """Is the texture pack on the disk the one the archive announces, and that of the source?"""
+    path, sha1 = told(new)
+    here = (ROOT / path).read_bytes() if (ROOT / path).is_file() else b""
+    if hashlib.sha1(here).hexdigest() != sha1:
+        print(f"texture pack: {path} is missing or is not the one the archive announces")
+        return False
+    before = told(old)[0]
+    if source.endswith(".zip"):
+        print(f"texture pack: {path}, " + ("the same name" if path == before else f"{before} before"))
+        return path == before
+    if here == read(source, before):
+        print("texture pack: identical, byte for byte")
+        return True
+    print(f"texture pack: changed, {before} before, {path} now")
+    return False
+
+
 def diff(source: str, show: str, most: int) -> int:
     old, new = read(source), (ROOT / ARCHIVE).read_bytes()
+    pack = same_pack(source, old, new)
     if old == new:
-        print("identical, byte for byte")
-        return 0
+        print("archive: identical, byte for byte")
+        return 0 if pack else 1
     a, b = members(old), members(new)
     gone, come = sorted(a.keys() - b.keys()), sorted(b.keys() - a.keys())
     changed = sorted(n for n in a.keys() & b.keys() if a[n] != b[n])
