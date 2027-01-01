@@ -178,7 +178,7 @@ def lasts(rows):
     return min(200, 50 + 2 * sum(map(len, rows)))
 
 
-def files():
+def files(_light):
     """The fonts, for the pack of the players."""
     from PIL import Image
 

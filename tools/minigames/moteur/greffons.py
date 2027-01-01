@@ -8,18 +8,14 @@ from jeux.liste import ALL
 from lobby import banniere, profil
 from moteur import numeros
 from moteur.arenes import (
-    BUILD,
     DUELS,
     FIGHTS,
-    FLYING,
     GATHER,
-    GUN,
     LATE_JOIN,
     LEAST,
     LOOK_FROM,
     NUMBER,
     OWN,
-    PALACE,
     RACES,
 )
 from moteur.commun import GRAD, KANJI, NAME, NS, SC, SLOTS, WORLD, D, W
@@ -81,7 +77,7 @@ def arena(g):
                 # walls hide everything from the balcony
                 *(
                     [console(f"execute as %player% at @s run function {NS}:{g['id']}/regarde")]
-                    if g in FLYING
+                    if g.get("flies")
                     else []
                 ),
             ],
@@ -139,28 +135,15 @@ def arena(g):
                 "allow-spectate": True,
                 "next-phase": "victory",
                 "options": ["block-interact{enabled=true}"]
-                + (
+                + list(
                     [
-                        "block-break{enabled=true}",
-                        "block-place{enabled=true}",
-                        "damage-entities{option=always}",  # to take back a frame or an armor stand
-                    ]
-                    if g in BUILD
-                    else [
                         "block-break{enabled=true}",
                         "block-place{enabled=true}",
                         "item-drops{enabled=true}",
                         "damage-players{option=always}",  # the teams of the game itself decide
                     ]
                     if g in DUELS
-                    else [
-                        "damage-players{option=always}",
-                        "damage-entities{option=always}",  # the straw dummies of the training
-                    ]
-                    if g in GUN
-                    else ["damage-entities{option=always}"]  # a left click on what one uses
-                    if g in PALACE
-                    else []
+                    else g.get("options", ())
                 ),
                 "events": {
                     "on-start": [console(f"tag %player% add mj_vivant_{g['id']}")]

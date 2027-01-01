@@ -1,6 +1,6 @@
 """The arenas of the server, by family, and what the build asks about them.
 
-The games come from ``arenas.py``, in the order of the numbers that the worlds keep.
+The games come from ``jeux/liste.py``, in the order of the numbers that the worlds keep.
 """
 
 from jeux.liste import ALL, GAMES
@@ -36,12 +36,20 @@ DRAWN = [g for g in ALL if "of" not in g or g in MAPPED]  # the rooms of a duel 
 NUMBER = {g["id"]: k for k, g in enumerate(ALL, 1)}
 assert len(ALL) <= numeros.MOST and len(GAMES) < 100  # the founder's orders count the games by 100
 SIDES = lambda g: [salles.sides(size, len(g["bases"])) for size in g["modes"]]  # 1v1, 2v2...
-FLYING = (
-    MURDER + LOUP + BUILD + HANAKO + KAMI + WELLS + BOATS + AIR + PAINT + PALACE + FIGHTS
-)  # who watches flies: walls would hide everything from the balcony
-LATE_JOIN = (
-    HIDE + MURDER + LOUP + BUILD + DAC + HANAKO + KAMI + PARTY + PAINT + PALACE + FIGHTS
-)  # their rules say what a late player does
+# Rules of our own, which say what a late player does. In the order where they were written, kept for the lines of the
+# data pack; the games that came after follow, in the order of the list.
+FIRST_WRITTEN = (
+    *("hide_seek", "murder", "loup_garou", "build_battle", "de_a_coudre", "hanako", "kamikakushi"),
+    *("block_party", "pictionary", "telephone", "imposteur"),
+)
+
+
+def turn(g):
+    base = BASE_OF(g)
+    return FIRST_WRITTEN.index(base) if base in FIRST_WRITTEN else 100 if g in DUELS else 101
+
+
+LATE_JOIN = sorted((g for g in ALL if g["game"] not in ("decay", "classic", "course")), key=turn)
 AREA = lambda g: max(70, g["half"])  # from the middle of an arena, what belongs to it
 OWN = RACES + LATE_JOIN  # our own rules: the arena only knows who is in, and ends when it is empty
 GATHER = lambda g: 10 if g in RACES else 20  # seconds before the start: a race needs no team

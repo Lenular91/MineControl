@@ -21,7 +21,6 @@ from jeux.telephone import regles as telephone
 from lobby import fondateur, profil
 from moteur import rejouer, veille
 from moteur.arenes import (
-    BASE_OF,
     BUILD,
     DAC,
     DUELS,
@@ -43,38 +42,10 @@ from moteur.arenes import (
     RACES,
 )
 from moteur.commun import GR, NS, SNBT, ST, W
-from moteur.regles import DUEL
+from moteur.regles import offer
 from outils.regles.course import race_clock
 from rendu import hud
 from rendu.hud import pill, raw, row, seg
-
-NEED = {
-    "tnt_run": ("tnt", "#ff6b5e"),
-    "spleef": ("neige", "#7fe3ff"),
-    "jump": ("torii", "#9be37a"),
-    "hide_seek": ("loupe", "#d59bff"),
-    "murder": ("dague", "#ff85a8"),
-    "loup_garou": ("loup", "#ffb35c"),
-    "build_battle": ("pinceau", "#ffd65c"),
-    "dropper": ("puits", "#7fb2ff"),
-    "de_a_coudre": ("goutte", "#5fe0c8"),
-    "hikabrain": ("pont", "#9fa8ff"),
-    "bedwars": ("lit_rouge", "#ff8fa8"),
-    "rush": ("eclair", "#ffa45c"),
-    "tours": ("donjon", "#d8e06a"),
-    "towers": ("pagode", "#8fd9c4"),
-    "hanako": ("fantome", "#cbbcf2"),
-    "kamikakushi": ("sapin", "#b9c8e8"),
-    "bateaux": ("bateau", "#8fe0ff"),
-    "block_party": ("musique", "#ff8fe0"),
-    "elytres": ("aile", "#a8d8ff"),
-    "gun_game": ("eventail", "#ffb03b"),
-    "peinture": ("pinceau", "#ff9ad5"),
-    "banniere": ("banniere", "#ff8a5c"),
-    "pictionary": ("palette", "#8fe3b0"),
-    "telephone": ("combine", "#ffb38a"),
-    "imposteur": ("masque", "#ff7a7a"),
-}
 
 
 def newbar(b, name=None):
@@ -131,7 +102,7 @@ def bed_pills(site, i, teams):
 
 # The rooms of the duels, and what a player asks for (salles.py)
 NAMED = lambda g, *more: row(
-    pill(NEED[BASE_OF(g)][0], seg(g["name"], NEED[BASE_OF(g)][1])),
+    pill(g["pill"][0], seg(g["name"], g["pill"][1])),
     *more,
     pill("carte", seg(g["map"], "#8fe08f")),
 )
@@ -161,7 +132,7 @@ def equipes(site):
     charge = site.charge
     charge += newbar(f"{NS}:hub_1") + newbar(f"{NS}:hub_2")
     site.duel_bar = {
-        g["id"]: DUEL[g["game"]].pills(
+        g["id"]: offer(g, "pills")(
             SimpleNamespace(
                 row=row,
                 pill=pill,
@@ -170,7 +141,7 @@ def equipes(site):
                 put=put,
                 time=TIME,
                 live=GAME_CLOCK,
-                col=NEED[BASE_OF(g)][1],
+                col=g["pill"][1],
                 teams=lambda i, teams: bed_pills(site, i, teams),
             ),
             g["id"],
@@ -185,7 +156,7 @@ def barres(site):
     for g in ALL:
         i = g["id"]
         b = f"{NS}:{i}"
-        ic, col = NEED[BASE_OF(g)]
+        ic, col = g["pill"]
         charge += newbar(b + "_1", NAMED(g)) + newbar(b + "_2")
         if g in DUELS:
             charge.append(

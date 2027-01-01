@@ -70,7 +70,7 @@ def face(step):
     return im.quantize(28).convert("RGBA")
 
 
-def files():
+def files(_light):
     """path -> picture, for the pack."""
     out = {f"assets/minijeux/textures/misc/hanako_{k}.png": light_file(face(k)) for k in (1, 2, 3)}
     return out

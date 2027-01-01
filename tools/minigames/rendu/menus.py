@@ -11,11 +11,9 @@ from lobby import fondateur, groupes, profil, quartiers
 from moteur import numeros, records, rejouer, salles
 from moteur.arenes import (
     ALONE,
-    BASE_OF,
     CHOICES,
     DUELS,
     FEW,
-    FLYING,
     GATHER,
     HALLS,
     HIDE,
@@ -33,7 +31,6 @@ from moteur.arenes import (
 from moteur.commun import NS, SC, D, W
 from outils.regles import duels, toile
 from rendu import fenetres
-from rendu.barres import NEED
 
 
 def frame(site, name, draw, text, hexa):
@@ -232,7 +229,7 @@ def salons(site):
                 "sound": "UI_BUTTON_CLICK",
                 "actions": act,
             }
-        draw = lambda text: fenetres.modes(text, NEED[g["id"]][0], rgb(g["hexa"]), names)
+        draw = lambda text: fenetres.modes(text, g["pill"][0], rgb(g["hexa"]), names)
         window(
             site,
             f"mj_{g['id']}",
@@ -247,7 +244,7 @@ def cartes(site):
     for g in CHOICES:
         halls = HALLS(g)
         draw = lambda text: fenetres.maps(
-            text, NEED[g["id"]][0], rgb(g["hexa"]), g["id"], [o["map"] for o in halls]
+            text, g["pill"][0], rgb(g["hexa"]), g["id"], [o["map"] for o in halls]
         )
         places = fenetres.cards(len(halls))
         top = places[0][0]
@@ -346,7 +343,7 @@ def jeux(site):
             "actions": run(command),
         }
         draw = lambda text: fenetres.gate(
-            text, NEED[g["id"]][0], rgb(g["hexa"]), f"{SHOWN(g)} à {MOST(g)} joueurs", g["map"]
+            text, g["pill"][0], rgb(g["hexa"]), f"{SHOWN(g)} à {MOST(g)} joueurs", g["map"]
         )
         window(
             site,
@@ -374,7 +371,7 @@ def jeux(site):
                     "voir": press(
                         "voir",
                         "<yellow><b>" + SC("regarder") + "</b>",
-                        [f"<gray>Suis la partie {'en volant' if g in FLYING else 'depuis le balcon'}"],
+                        [f"<gray>Suis la partie {'en volant' if g.get('flies') else 'depuis le balcon'}"],
                         f"{a} spectate",
                     ),
                     "autres": press(
@@ -429,7 +426,7 @@ def cachettes(site):
                     ],
                 }
             places = [divmod(9 + k, 9) for k in range(len(found))]
-            draw = lambda text: fenetres.grid(text, rows, places, rgb(g["hexa"]), NEED[BASE_OF(g)][0])
+            draw = lambda text: fenetres.grid(text, rows, places, rgb(g["hexa"]), g["pill"][0])
             same = f"objets_{len(found)}" if file != "bruit" else file  # one drawing for all the maps
             window(
                 site,
@@ -462,7 +459,7 @@ def loups(site):
 
         def night(name, title, it):
             places = sorted({divmod(button["slot"], 9) for button in it.values()})
-            draw = lambda text: fenetres.grid(text, 5, places, rgb(g["hexa"]), NEED[g["id"]][0])
+            draw = lambda text: fenetres.grid(text, 5, places, rgb(g["hexa"]), g["pill"][0])
             window(
                 site,
                 f"mj_lg_{name}",

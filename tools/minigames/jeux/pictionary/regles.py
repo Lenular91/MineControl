@@ -19,6 +19,8 @@ TURNS = ((2, 3), (4, 2), (99, 1))  # up to that many players: turns of each one
 WORDS = (("Facile", "#9be37a"), ("Moyen", "#ffd65c"), ("Difficile", "#ff7a7a"))
 SLOTS = (2, 4, 6)
 CANVAS = 1  # its number for toile.py
+canvases = lambda g: {CANVAS: g["canvas"][0]}
+TYPING = ("mj_pi_joue", "pictionary/devine")  # who may type an answer, and what reads it
 ROSE, GREY, YELLOW, GREEN = "#ff9ecf", "gray", "#ffd65c", "#9be37a"
 
 

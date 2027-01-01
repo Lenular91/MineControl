@@ -7,7 +7,7 @@ from lobby import classement, personnages, quartiers
 from lobby.hub import BELL, FALLS, GROVE, RING
 from moteur.arenes import AREA, DUELS, HANAKO, MURDER, RACES
 from moteur.commun import DIM, KANJI, NAME, NS, SC, SNBT, J, T, W
-from moteur.regles import DUEL
+from moteur.regles import offer
 from outils.dessin.bruit import G
 from outils.dessin.jardin import PAG, TEA
 from outils.dessin.pagoda import F0, PITCH
@@ -245,11 +245,9 @@ def panneaux(site):
             + "\n",
         )
     for g in DUELS:  # shopkeepers, signs
-        if hasattr(DUEL[g["game"]], "decor"):
+        if offer(g, "decor"):
             tools = SimpleNamespace(npc=npc, text=TXT, spin=SPIN, small=SC)
-            site.signs[g["id"]] += [
-                f"execute in {DIM} run {line}" for line in DUEL[g["game"]].decor(g, tools)
-            ]
+            site.signs[g["id"]] += [f"execute in {DIM} run {line}" for line in offer(g, "decor")(g, tools)]
     for g in HANAKO:  # the plates of the rooms: no light of their own, the lamp has to find them
         site.signs[g["id"]] += [
             f"execute in {DIM} run summon text_display {x} {y} {z} "

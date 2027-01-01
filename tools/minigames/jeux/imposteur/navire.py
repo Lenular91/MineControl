@@ -9,7 +9,7 @@ is in a wall.
 import itertools
 import math
 
-from jeux.imposteur.mobilier import MODELS
+from jeux.imposteur.mobilier import COLOURS, MODELS
 from jeux.imposteur.mobilier import ROOMS as BOARDS
 from outils.dessin.bruit import hsh, noise
 from outils.dessin.decor import GARDEN, haze, hipped, isle, on, petals, pine, scatter, tree
@@ -64,12 +64,6 @@ LOOK = {
     "talismans": ("polished_andesite", "red_terracotta", "calcite", "stripped_mangrove_wood"),
     "hall": ("dark_oak_planks", "brown_terracotta", "white_terracotta", "stripped_dark_oak_wood"),
 }
-COLOURS = [  # of the players: name, dye, colour
-    ("rouge", "red", 0xC8323C), ("bleu", "blue", 0x3A55C8), ("vert", "green", 0x3F8F3A),
-    ("jaune", "yellow", 0xF2CE3E), ("rose", "pink", 0xF28FB8), ("orange", "orange", 0xF07F28),
-    ("violet", "purple", 0x8A3FC0), ("blanc", "white", 0xF2F2F2), ("noir", "black", 0x2E2E36),
-    ("cyan", "cyan", 0x2AA5A5), ("citron", "lime", 0x8FD838), ("marron", "brown", 0x7A4E2C),
-]  # fmt: skip
 TABLE = (1, -24)  # its middle, in the banquet hall
 SEATS = [
     (TABLE[0] + round(6 * math.cos(k * math.pi / 6)), TABLE[1] + round(6 * math.sin(k * math.pi / 6)))

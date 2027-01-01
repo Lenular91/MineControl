@@ -23,7 +23,7 @@ for _who in ("controleur", "terrier"):  # when one is caught, it lasts
     SERIES[f"{_who}_prise"] = (*_twice, (_twice[-1][0], 34 - sum(t for _, t in _twice)))
 
 
-def files():
+def files(_light):
     """path -> bytes, for the pack."""
     return {
         f"assets/minijeux/textures/misc/kami_{f.stem}.png": f.read_bytes() for f in sorted(HOME.glob("*.png"))

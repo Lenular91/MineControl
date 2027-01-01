@@ -98,7 +98,7 @@ ARQUEBUS = {
 }
 
 
-def files():
+def files(_light):
     """path -> what the pack holds there."""
     at = "assets/minijeux"
     out = {

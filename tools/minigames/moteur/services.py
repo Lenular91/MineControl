@@ -68,18 +68,6 @@ def follow(site, g):
     return f"function {NS}:groupe/entre_{i}", None
 
 
-# Where nobody hides and no colour tells a team
-NO_PUSH = (
-    "jump",
-    "dropper",
-    "de_a_coudre",
-    "bateaux",
-    "block_party",
-    "elytres",
-    "gun_game",
-    "pictionary",
-    "telephone",
-)
 # What tells an arena from the others of its game
 SPOT = lambda g: (
     f"salle {HALLS(next(o for o in GAMES if o['id'] == BASE_OF(g))).index(g) + 1}" if g in DUELS else g["map"]
@@ -172,10 +160,7 @@ def services(site):
     charge += lines["load"]
     lines = titres.write(
         site.lobby,
-        *(
-            [NUMBER[g["id"]] for g in ALL if BASE_OF(g) in games]
-            for games in (("tnt_run", "spleef", *NO_PUSH), NO_PUSH)
-        ),
+        *([NUMBER[g["id"]] for g in ALL if g.get("peaceful") or g not in who] for who in (OWN, ALL)),
     )
     sec += lines["second"]
     charge += lines["load"]

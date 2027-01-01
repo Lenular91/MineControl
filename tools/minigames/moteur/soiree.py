@@ -1,6 +1,5 @@
 """The evening, led from MineControl: send everyone to a game, call everyone back, places of a game."""
 
-from jeux.hide_seek.regles import mark as hide_mark
 from jeux.liste import ALL, GAMES
 from lobby import profil
 from moteur import rejouer, veille
@@ -14,19 +13,7 @@ def placed(g):
         return None
     if g in RACES:
         return "mj_arrive"
-    return {
-        "dac": "mj_dc_classe",
-        "party": "mj_bp_classe",
-        "pictionary": "mj_pi_classe",
-        "telephone": "mj_te_classe",
-        "imposteur": "mj_im_classe",
-        "hanako": "mj_hn_classe",
-        "kamikakushi": "mj_km_classe",
-        "hide": f"{hide_mark(g)}_classe",
-        "murder": "mj_mu_classe",
-        "loup": "mj_lg_classe",
-        "build": "mj_bb_classe",
-    }.get(g["game"], "mj_pv_classe")
+    return g.get("placed", "mj_pv_classe")  # else, that of the fights (duels.py)
 
 
 def soiree(site):

@@ -23,7 +23,7 @@ LOOPS = (
 )  # long ones, read little by little by the game
 
 
-def files():
+def files(_light):
     """path -> bytes or JSON, for the pack."""
     found = sorted(HOME.glob("*.ogg"))
     index = {

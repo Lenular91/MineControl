@@ -1033,28 +1033,8 @@ def hub(games):
     for pole in FLAGS:
         flag(B, *pole)
     # ---- stands
-    GAMES2 = {
-        "tnt_run": ("shroomlight", "red_stained_glass"),
-        "spleef": ("sea_lantern", "blue_stained_glass"),
-        "jump": ("verdant_froglight", "lime_stained_glass"),
-        "hide_seek": ("pearlescent_froglight", "magenta_stained_glass"),
-        "dropper": ("sea_lantern", "blue_stained_glass"),
-        "de_a_coudre": ("sea_lantern", "cyan_stained_glass"),
-        "rush": ("shroomlight", "orange_stained_glass"),
-        "tours": ("ochre_froglight", "yellow_stained_glass"),
-        "towers": ("sea_lantern", "cyan_stained_glass"),
-        "bateaux": ("sea_lantern", "light_blue_stained_glass"),
-        "elytres": ("sea_lantern", "white_stained_glass"),
-        "block_party": ("pearlescent_froglight", "magenta_stained_glass"),
-        "gun_game": ("shroomlight", "orange_stained_glass"),
-        "peinture": ("pearlescent_froglight", "pink_stained_glass"),
-        "banniere": ("shroomlight", "red_stained_glass"),
-        "pictionary": ("verdant_froglight", "lime_stained_glass"),
-        "telephone": ("ochre_froglight", "orange_stained_glass"),
-        "imposteur": ("shroomlight", "red_stained_glass"),
-    }
     for g in games:
-        g["light"], g["glass2"] = GAMES2.get(g["id"], ("pearlescent_froglight", g["glass"]))
+        g["light"], g["glass2"] = g.get("stand", ("pearlescent_froglight", g["glass"]))
     places = settle(games)
     there = {places[g["id"]][:2]: g for g in games}
     for c in STANDS:  # all of them first: they stand so close that one would cut the next

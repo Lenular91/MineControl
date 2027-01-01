@@ -11,11 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from jeux.elytres import regles as voltige
-from jeux.gun_game import armurerie
-from jeux.hanako import fantome
-from jeux.imposteur import annonces, epreuves, mobilier, navire, ombres
-from jeux.kamikakushi import avis, sons, visages
+from jeux.cles import found
 from jeux.liste import ALL, FAMILIES, GAMES
 from lobby import banniere, couronne, personnages
 from moteur import partage
@@ -74,25 +70,20 @@ def put(made, file):
 def textures(site):
     """The pack of the players, named after its checksum: (name, checksum)."""
     raw_pack = site.folder / "textures.zip"
+    of_games = {}
+    for g in GAMES:
+        for module in g.get("textures", ()):
+            of_games |= found(module).files(fenetres.light)
     h = hud.build(
         raw_pack,
         fenetres.files(site.sheets)
-        | armurerie.files()
         | trousse.files()
-        | ombres.files(fenetres.light)
         | personnages.files()
-        | avis.files()
         | banniere.files(NAME)
         | couronne.files()
-        | fantome.files()
         | monstres.files(fenetres.light)
-        | sons.files()
-        | visages.files()
         | glace.files()
-        | voltige.files(fenetres.light)
-        | mobilier.files(fenetres.light, [colour for *_, colour in navire.COLOURS])
-        | epreuves.files(fenetres.light)
-        | annonces.files(fenetres.light),
+        | of_games,
     )
     name = f"minijeux-{h[:8]}.zip"
     put(raw_pack, PACKS / name)

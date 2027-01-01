@@ -31,6 +31,9 @@ def when(i):
     return f"if score #{i}_seul mj_n matches 1", f"if score #{i}_e mj_n matches {REVEAL}"
 
 
+TYPING = ("mj_te_joue", "telephone/dicte")  # who may type a sentence, and what reads it
+
+
 def canvases(g):
     """number -> canvas of toile.py"""
     return dict(enumerate(g["canvas"], CANVASES))

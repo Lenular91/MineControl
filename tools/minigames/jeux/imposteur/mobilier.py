@@ -1637,8 +1637,17 @@ def piece(name):
     return PIECES[name]
 
 
-def files(light_file, colours):
-    """path -> picture or JSON, for the pack. colours: those of the players, for the small characters."""
+COLOURS = [  # of the players: name, dye, colour
+    ("rouge", "red", 0xC8323C), ("bleu", "blue", 0x3A55C8), ("vert", "green", 0x3F8F3A),
+    ("jaune", "yellow", 0xF2CE3E), ("rose", "pink", 0xF28FB8), ("orange", "orange", 0xF07F28),
+    ("violet", "purple", 0x8A3FC0), ("blanc", "white", 0xF2F2F2), ("noir", "black", 0x2E2E36),
+    ("cyan", "cyan", 0x2AA5A5), ("citron", "lime", 0x8FD838), ("marron", "brown", 0x7A4E2C),
+]  # fmt: skip
+
+
+def files(light_file):
+    """path -> picture or JSON, for the pack."""
+    colours = [colour for *_, colour in COLOURS]  # for the small characters
     out = {}
     for name in MODELS:
         made = piece(name)

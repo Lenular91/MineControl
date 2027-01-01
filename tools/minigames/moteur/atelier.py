@@ -3,62 +3,9 @@
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-from jeux.banniere.saisons import saisons as build_saisons
-from jeux.bateaux.circuit import circuit as build_circuit
-from jeux.bateaux.cratere import cratere as build_cratere
-from jeux.bateaux.fonds import fonds as build_fonds
-from jeux.bateaux.galaxie import galaxie as build_galaxie
-from jeux.bateaux.matsuri import matsuri as build_matsuri
-from jeux.bateaux.neige import neige as build_neige
-from jeux.bedwars.iles import iles as build_iles
-from jeux.block_party.estrade import estrade as build_estrade
-from jeux.build_battle.jardins import jardins as build_jardins
-from jeux.de_a_coudre.bassin import bassin as build_bassin
-from jeux.dropper.niveaux import puits as build_puits
-from jeux.elytres.dragon import dragon as build_dragon
-from jeux.elytres.geant import geant as build_geant
-from jeux.elytres.gorge import gorge as build_gorge
-from jeux.elytres.neo import neo as build_neo
-from jeux.elytres.vallee import vallee as build_vallee
-from jeux.elytres.yomi import yomi as build_yomi
-from jeux.gun_game.forges import forges as build_forges
-from jeux.hanako.ecole import ecole as build_ecole
-from jeux.hide_seek.maudit import maudit as build_maudit
-from jeux.hide_seek.port import port as build_port
-from jeux.hide_seek.village import village as build_village
-from jeux.hikabrain.passerelle import passerelle as build_passerelle
-from jeux.imposteur.navire import navire as build_navire
-from jeux.jump.parcours import parcours as build_climb
-from jeux.jump.spirale import jump as build_jump
-from jeux.kamikakushi.bourg import bourg as build_bourg
-from jeux.kamikakushi.foret import foret as build_foret
-from jeux.liste import arena as build_arena
-from jeux.loup_garou.hameau import hameau as build_hameau
-from jeux.murder.ryokan import ryokan as build_ryokan
-from jeux.peinture.encre import encre as build_encre
-from jeux.pictionary.theatre import kamishibai as build_theatre
-from jeux.rush.rivages import rivages as build_rivages
-from jeux.telephone.maison import maison as build_maison
-from jeux.tours.donjons import donjons as build_donjons
-from jeux.towers.pagodes import pagodes as build_pagodes
+from jeux.cles import found
 from outils.pleins import FULL
 from outils.regles import duels
-
-build_hide = lambda g: {2: build_port, 3: build_maudit}.get(g.get("level"), build_village)(g)
-TRACKS = (build_circuit, build_neige, build_matsuri, build_cratere, build_fonds, build_galaxie)
-build_track = lambda g: TRACKS[g.get("level", 1) - 1](g)
-build_kami = lambda g: build_foret(g) | build_bourg(g)  # the village is over the forest, higher than the fog
-build_race = lambda g: (build_climb if "level" in g else build_jump)(g)
-DRAW = {"course": build_race, "hide": build_hide, "murder": build_ryokan, "loup": build_hameau}
-DRAW |= {"build": build_jardins, "dac": build_bassin, "dropper": build_puits}
-DRAW |= {"hikabrain": build_passerelle, "bedwars": build_iles, "rush": build_rivages, "tours": build_donjons}
-DRAW |= {"towers": build_pagodes, "hanako": build_ecole, "kamikakushi": build_kami, "bateaux": build_track}
-SKIES = (build_vallee, build_dragon, build_gorge, build_neo, build_geant, build_yomi)
-build_sky = lambda g: SKIES[g.get("level", 1) - 1](g)
-DRAW |= {"party": build_estrade, "elytres": build_sky, "gun": build_forges, "peinture": build_encre}
-DRAW |= {"banniere": build_saisons, "pictionary": build_theatre, "telephone": build_maison}
-DRAW |= {"imposteur": build_navire}
-
 
 LATE = (
     "lantern",
@@ -140,7 +87,7 @@ def commands(B, base):
 
 def one(g):
     """The blocks of an arena, their commands, and what its drawing adds to « g »."""
-    B = DRAW.get(g.get("of", g["id"]), DRAW.get(g["game"], build_arena))(g)
+    B = found(g["draw"])(g)
     copy = "of" in g and "level" not in g  # a room of a duel: the commands of the first one serve
     return B, [] if copy else commands({**B, **g.get("bridge", {})}, g["rock"][0][0]), g
 
