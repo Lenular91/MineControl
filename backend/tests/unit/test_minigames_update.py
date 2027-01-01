@@ -17,7 +17,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.file_swap import WORK
 from minecontrol.services.minigames import DATAPACK, PREVIOUS, minigames_bundle
 from minecontrol.services.server_properties import read_properties, update_properties
-from support.minigames_server import _minigames, _older, _update
+from support.minigames_server import _go_back, _minigames, _older, _state, _update
 from support.minigames_server import games as games
 from support.minigames_server import small as small
 from support.minigames_server import small_bundle as small_bundle
@@ -34,25 +34,10 @@ FUNCTIONS = f"{DATAPACK}/data/minijeux/function/soiree"
 pytestmark = pytest.mark.usefixtures("small")  # a cut is tried at each step
 
 
-def _state(folder: Path) -> dict[str, bytes]:
-    return {
-        path.relative_to(folder).as_posix(): path.read_bytes()
-        for path in folder.rglob("*")
-        if path.is_file() and path.relative_to(folder).parts[0] not in (WORK, PREVIOUS)
-    }
-
-
 def _updates(client: TestClient, server_id: str) -> Any:
     response = client.get(f"/api/v1/servers/{server_id}/minigames/updates")
     assert response.status_code == 200, response.text
     return response.json()
-
-
-def _go_back(client: TestClient, server_id: str, revision: int) -> tuple[int, str]:
-    response = client.post(
-        f"/api/v1/servers/{server_id}/minigames/go-back", json={"revision": revision}
-    )
-    return response.status_code, "" if response.is_success else response.json()["error"]["code"]
 
 
 def _plugins(client: TestClient, server_id: str) -> set[str]:
@@ -92,6 +77,16 @@ def test_the_update_is_noted(client: TestClient, setup: Setup, games: Modrinth) 
     assert (after["installed_revision"], after["previous_revision"]) == (REVISION, 1)
     events = client.get("/api/v1/events").json()["items"]
     assert "Mini-jeux mis à jour" in [event["message"] for event in events]
+
+
+def test_updating_again_gives_the_same_files(
+    client: TestClient, setup: Setup, games: Modrinth
+) -> None:
+    server_id, folder = _older(client, setup)
+    assert _update(client, server_id).status_code == 200
+    updated = _state(folder)
+    assert _update(client, server_id).status_code == 200
+    assert _state(folder) == updated
 
 
 def test_the_way_back_and_forth(client: TestClient, setup: Setup, games: Modrinth) -> None:

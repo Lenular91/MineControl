@@ -1,6 +1,7 @@
 """Minigames servers, made and updated through the API."""
 
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -10,7 +11,8 @@ import yaml
 from fastapi.testclient import TestClient
 
 from minecontrol.services import minigames
-from minecontrol.services.minigames import DATAPACK, MinigamesBundle, minigames_bundle
+from minecontrol.services.file_swap import WORK
+from minecontrol.services.minigames import DATAPACK, PREVIOUS, MinigamesBundle, minigames_bundle
 from minecontrol.services.server_properties import update_properties
 from support.minigames_pack import shipped
 from support.mods import Modrinth
@@ -106,3 +108,31 @@ def _older(client: TestClient, setup: Setup) -> tuple[str, Path]:
 
 def _update(client: TestClient, server_id: str) -> Any:
     return client.post(f"/api/v1/servers/{server_id}/minigames/update")
+
+
+def _go_back(client: TestClient, server_id: str, revision: int) -> tuple[int, str]:
+    response = client.post(
+        f"/api/v1/servers/{server_id}/minigames/go-back", json={"revision": revision}
+    )
+    return response.status_code, "" if response.is_success else response.json()["error"]["code"]
+
+
+def _state(folder: Path, skip: tuple[str, ...] = (WORK, PREVIOUS)) -> dict[str, bytes]:
+    """Every file of a server and what it holds. Read by several threads: Windows checks each new
+    file when it is first opened, half a minute for a whole server one after the other."""
+    files = {
+        path.relative_to(folder).as_posix(): path
+        for path in folder.rglob("*")
+        if path.is_file() and path.relative_to(folder).parts[0] not in skip
+    }
+    with ThreadPoolExecutor(8) as pool:
+        return dict(zip(files, pool.map(Path.read_bytes, files.values()), strict=True))
+
+
+def check_shipped(client: TestClient, server_id: str) -> None:
+    """Every file of the data pack is on the server, as it is in the archive that is shipped."""
+    found = client.post(f"/api/v1/servers/{server_id}/minigames/check").json()
+    pack = [n for n in shipped().namelist() if n.startswith(f"files/{DATAPACK}/")]
+    whole = {"checked": len(pack), "damaged": [], "missing": [], "added": []}
+    assert len(pack) > 5_000
+    assert found == whole

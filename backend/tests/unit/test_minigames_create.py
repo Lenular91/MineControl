@@ -26,6 +26,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.lifecycle import ServerStatus, StatusView
 from minecontrol.services.minigames import (
     DATAPACK,
+    PREVIOUS,
     SettingsPatch,
     minigames_bundle,
     patch_settings,
@@ -34,7 +35,14 @@ from minecontrol.services.server_import import ImportPhase
 from minecontrol.services.server_package import PackageSettings
 from minecontrol.services.server_properties import read_properties, update_properties
 from support.minigames_pack import _data_pack, _players_pack, _settings, balconies, drawing, shipped
-from support.minigames_server import _minigames, _older, _update
+from support.minigames_server import (
+    _go_back,
+    _minigames,
+    _older,
+    _state,
+    _update,
+    check_shipped,
+)
 from support.minigames_server import games as games
 from support.minigames_server import small as small
 from support.minigames_server import small_bundle as small_bundle
@@ -170,6 +178,7 @@ def test_everything_is_set_up(client: TestClient, setup: Setup, games: Modrinth)
     assert (folder / "plugins/ArenaSpleef/arenas/tnt_run.yml").is_file()
     assert (folder / DATAPACK / "pack.mcmeta").is_file()
     assert not (folder / ".minigames.part").exists()
+    check_shipped(client, created["id"])
 
     properties = read_properties(folder / "server.properties")
     assert properties["level-type"] == "minecraft:flat"
@@ -1332,6 +1341,7 @@ def test_only_a_world_holding_the_games_can_be_chosen(
 
 def test_an_older_server_is_updated(client: TestClient, setup: Setup, games: Modrinth) -> None:
     server_id, folder = _older(client, setup)
+    before = _state(folder)
     view = client.get(f"/api/v1/servers/{server_id}/minigames").json()
     assert view["update_available"] is True
 
@@ -1352,7 +1362,12 @@ def test_an_older_server_is_updated(client: TestClient, setup: Setup, games: Mod
     assert "old" in (kept / "server.properties").read_text("utf-8")
     assert not (folder / ".minigames.part").exists()
 
-    assert _update(client, server_id).status_code == 200  # again: same result
+    check_shipped(client, server_id)
+
+    assert _go_back(client, server_id, 1) == (200, "")  # its cases: test_minigames_update.py
+    back = _state(folder)
+    assert len(back) > 10_000
+    assert back == before
 
 
 def _chat_setting(folder: Path) -> Any:
@@ -1424,15 +1439,7 @@ def test_a_failed_update_changes_nothing(
 ) -> None:
     server_id, folder = _older(client, setup)
 
-    def state() -> dict[str, bytes]:
-        files = [path for path in folder.rglob("*") if path.is_file()]
-        return {
-            path.relative_to(folder).as_posix(): path.read_bytes()
-            for path in files
-            if "minigames-previous" not in path.parts
-        }
-
-    before = state()
+    before = _state(folder, skip=(PREVIOUS,))
     rename = rename_with_retry
 
     def fail(source: Path, target: Path, **options: Any) -> None:
@@ -1443,7 +1450,7 @@ def test_a_failed_update_changes_nothing(
     monkeypatch.setattr(file_swap, "rename_with_retry", fail)
     response = _update(client, server_id)
     assert (response.status_code, response.json()["error"]["code"]) == (409, "server_files_in_use")
-    assert state() == before
+    assert _state(folder, skip=(PREVIOUS,)) == before
 
 
 @pytest.mark.usefixtures("small")
