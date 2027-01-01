@@ -4,9 +4,11 @@ A drawing is heavy: the process that made it keeps its blocks for itself, and on
 for. What it gives is also what the cache keeps.
 """
 
+import os
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
@@ -128,52 +130,74 @@ def one(job):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OPENED = set()
+# Python trusts a compiled copy (.pyc) when its source has the same size and the same date, in seconds: a block changed
+# for another of the same length right after a build would draw the old map. So the processes that draw read no copy.
+# Run as a text, first thing in each of them: a function of ours would be loaded from its own copy.
+SOURCES_ONLY = "import os, sys; sys.dont_write_bytecode, sys.pycache_prefix = True, os.path.abspath(os.devnull)"
 
 
-def note(event, args):
-    """Python opens the sources and their compiled copies by itself: « watched » counts the modules apart."""
-    if event == "open" and isinstance(args[0], str):
-        if not args[0].endswith(".py") and "__pycache__" not in args[0]:
-            OPENED.add(args[0])
+class Watch:
+    """The files that a drawing opens. Python can never take such a watch off: it is put in the processes that draw
+    for the cache, and nowhere else, and it notes nothing between two drawings."""
+
+    def __init__(self):
+        self.files = None
+        sys.addaudithook(self.note)
+
+    def note(self, event, args):
+        """Python opens the sources by itself: « watched » counts the modules apart."""
+        if self.files is not None and event == "open" and isinstance(args[0], str):
+            if not args[0].endswith(".py"):
+                self.files.add(args[0])
+
+    def __enter__(self):
+        self.files = set()
+        return self.files
+
+    def __exit__(self, *_):
+        self.files = None
 
 
-sys.addaudithook(note)
+the_watch = cache(Watch)  # one for each process, when the first drawing asks for it
 
 
 def watched(job):
     """The same, with the files of ours that were read on the way: the cache must know every one of them."""
+    fresh = sys.pycache_prefix == os.path.abspath(os.devnull)
+    assert fresh, "this process may run old compiled copies: see SOURCES_ONLY"
     loaded = set(sys.modules)
-    OPENED.clear()
-    made = one(job)
-    files = {getattr(sys.modules[name], "__file__", None) for name in set(sys.modules) - loaded} | OPENED
+    with the_watch() as opened:
+        made = one(job)
+    files = {getattr(sys.modules[name], "__file__", None) for name in set(sys.modules) - loaded} | opened
     files = {Path(file).resolve() for file in files if file}
     return made, sorted(str(file) for file in files if file.is_relative_to(ROOT))
 
 
-def make(arenas, fights, lobby, cache=None):
+def make(arenas, fights, lobby, keeper=None):
     """(maps by arena, blocks of the lobby, its places, its structures). Fills each « g » with the places the rules need.
 
     fights: the arenas whose map is drawn again before each game. lobby: draws it, here, while the others work.
+    keeper: the cache of the maps (cache.py), or nothing.
     """
     jobs = {g["id"]: (g["draw"], dict(Plan(g)), g in fights) for g in arenas}
-    made = {name: kept for name, job in jobs.items() if cache and (kept := cache.get(name, job))}
+    made = {name: kept for name, job in jobs.items() if keeper and (kept := keeper.get(name, job))}
     # The large ones take a minute: started last, everybody would wait for them
     large = lambda name: (-jobs[name][1]["half"], name)
     main = sys.modules["__main__"]
     path = main.__dict__.pop("__file__", None)  # or each worker would run the whole script again
     try:
-        with ProcessPoolExecutor(8) as pool:
+        with ProcessPoolExecutor(8, initializer=exec, initargs=(SOURCES_ONLY,)) as pool:
             asked = {
-                name: pool.submit(watched, jobs[name])
+                name: pool.submit(watched if keeper else one, jobs[name])
                 for name in sorted(jobs.keys() - made.keys(), key=large)
             }
             blocks, spots = lobby()
             laid = pool.submit(structures.drawn, commands(blocks, "stone"))
             for name, future in asked.items():
-                made[name], read = future.result()
-                if cache:
-                    cache.put(name, jobs[name], made[name], read)
+                made[name] = future.result()
+                if keeper:
+                    made[name], read = made[name]
+                    keeper.put(name, jobs[name], made[name], read)
             laid = laid.result()
     finally:
         if path:

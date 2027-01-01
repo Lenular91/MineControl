@@ -25,8 +25,11 @@
   - Une carte est reprise si rien de ce qui la fait n'a changé : les mots de sa fiche que les dessins lisent, le texte de tous les modules que son dessin peut atteindre, les
     données à côté, les versions de Python et de zlib.
   - Les règles, les textes et les fenêtres n'en font pas partie. Un dessin qui lirait un autre mot de la fiche arrête la construction au lieu de fausser le cache.
-  - Un fichier abîmé, coupé, inconnu, ou dessiné pendant qu'une source changeait, n'est jamais utilisé. Il ne peut contenir que des nombres et des textes.
+  - Un fichier abîmé, coupé, inconnu, ou dessiné pendant qu'une source changeait, n'est jamais utilisé. Il ne peut contenir que des nombres et des textes. Quelle que soit l'erreur à sa lecture, la carte est redessinée.
   - Chaque fichier est écrit à côté, puis mis en place d'un coup : une construction coupée, ou deux à la fois, ne laissent que des fichiers entiers.
+- **Le générateur ne lit que ses sources, jamais les copies compilées de Python** (`.pyc`), dans le programme principal comme dans ceux qui dessinent. Python juge une
+  copie à la taille et à la date, en secondes, de sa source : un bloc remplacé par un autre de même longueur juste après une construction redonnait l'ancienne carte, avec ou
+  sans cache.
 - **L'archive livrée vient toujours d'une construction complète, sans cache.**
 
 ## Ce qui n'a pas changé

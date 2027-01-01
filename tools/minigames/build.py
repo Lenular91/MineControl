@@ -10,9 +10,14 @@ Importing this module does nothing. The order of the steps matters: several of t
 """
 
 import argparse
+import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
+
+if __name__ == "__main__":  # before anything of ours is loaded: see SOURCES_ONLY (atelier.py)
+    sys.dont_write_bytecode, sys.pycache_prefix = True, os.path.abspath(os.devnull)
 
 from jeux.liste import ALL, GAMES
 from lobby import accueil, panneaux
