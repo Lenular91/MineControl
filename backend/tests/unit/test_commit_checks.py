@@ -152,6 +152,25 @@ def test_git_runs_the_checks_for_every_tool(repo: Path) -> None:
     assert "never committed" in _commit(repo, {"plugins/TAB.jar": "x"})
 
 
+def test_merges_are_checked_too(repo: Path) -> None:
+    assert _commit(repo, {"notes.txt": "hello"}) == ""
+    _git(repo, "switch", "-qc", "work")
+    _git(repo, "config", "core.hooksPath", "none")  # a commit made without the checks
+    assert _commit(repo, {"secret.txt": FAKE_KEY}) == ""
+    _git(repo, "config", "core.hooksPath", ".githooks")
+    _git(repo, "switch", "-q", "main")
+    refused = _git(repo, "merge", "--no-ff", "work", "-m", "Merge work [skip ci]")
+    assert refused.returncode != 0 and "GitHub token" in refused.stderr
+    _git(repo, "merge", "--abort")
+    _git(repo, "branch", "-f", "work", "main")
+    _git(repo, "switch", "-q", "work")
+    assert _commit(repo, {"more.txt": "fine"}) == ""
+    _git(repo, "switch", "-q", "main")
+    assert _git(repo, "merge", "--no-ff", "work", "-m", "Merge work").returncode != 0
+    _git(repo, "merge", "--abort")
+    assert _git(repo, "merge", "--no-ff", "work", "-m", "Merge work [skip ci]").returncode == 0
+
+
 def test_another_identity_is_refused(repo: Path) -> None:
     _git(repo, "config", "user.name", "Jane")
     assert "identity" in _commit(repo, {"notes.txt": "hello"})

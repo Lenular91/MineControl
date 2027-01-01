@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -70,6 +71,9 @@ def main() -> int:
     tests = collect(args.word)
     if not tests:
         sys.exit(f"No test file holds {args.word!r}")
+    for left in Path(tempfile.gettempdir()).glob("mc-suite-*"):  # a run that was killed could not tidy up
+        if time.time() - left.stat().st_mtime > 3 * 3600:
+            shutil.rmtree(left, ignore_errors=True)
     folder = Path(tempfile.mkdtemp(prefix="mc-suite-"))
     try:
         with ThreadPoolExecutor(args.together) as pool:
