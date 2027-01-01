@@ -5,10 +5,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.main import running_processes
 from minecontrol.services.metrics import MetricsSampler
+from support.servers import Setup
 
 MISSING = "0" * 32
 

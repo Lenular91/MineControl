@@ -6,10 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from test_orphans import Orphans
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.player_actions import PlayerAction, build_command
+from support.servers import Setup
 
 # --------------------------------------------------------------------------- commands
 

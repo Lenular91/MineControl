@@ -7,7 +7,6 @@ import pytest
 from fastapi.testclient import TestClient
 from test_orphans import Orphans
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.catalog import Channel, VersionSummary
@@ -18,6 +17,7 @@ from minecontrol.services.tps import (
     parse_paper,
     parse_tick_query,
 )
+from support.servers import Setup
 
 AT = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
 

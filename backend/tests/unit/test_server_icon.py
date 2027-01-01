@@ -7,8 +7,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from test_server_create_api import Setup, _create, _wait
-from test_server_create_api import setup as setup  # fixtures
 
 from minecontrol.services.backup_archive import source_files
 from minecontrol.services.errors import RuleViolationError
@@ -20,6 +18,8 @@ from minecontrol.services.server_icon import (
     save_icon,
 )
 from minecontrol.services.servers import ServerService
+from support.servers import Setup, _create, _wait
+from support.servers import setup as setup  # fixtures
 
 
 def _image(size: tuple[int, int], fmt: str = "PNG", **save: Any) -> bytes:

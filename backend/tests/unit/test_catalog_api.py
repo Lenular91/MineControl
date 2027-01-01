@@ -3,11 +3,11 @@ from pathlib import Path
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_java_selection import install_fake_runtime
 
 from minecontrol.services.paper import API_URL
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from support.catalogs import Sources
+from support.java import install_fake_runtime
 
 
 @pytest.fixture

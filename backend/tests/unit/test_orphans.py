@@ -11,7 +11,6 @@ import psutil
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import FAKE, World, until
-from test_server_create_api import Setup, _events
 from websockets.sync.server import ServerConnection, serve
 
 from minecontrol.db.models import ServerRun, StopReason
@@ -20,6 +19,7 @@ from minecontrol.services.errors import ConflictError, RuleViolationError, Unava
 from minecontrol.services.msmp import MsmpEndpoint, msmp_endpoint, msmp_stop
 from minecontrol.services.orphans import OrphanManager, is_server_command
 from minecontrol.services.server_properties import update_properties
+from support.servers import Setup, _events
 
 SECRET = "s" * 40
 

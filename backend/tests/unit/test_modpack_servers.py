@@ -11,15 +11,14 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from test_java_selection import install_fake_runtime
-from test_server_create_api import FABRIC_LOADER_JAR, Setup, _events, _wait
-from test_server_create_api import setup as setup
-from test_server_files import _jar
 
 from minecontrol.db.models import ServerModpack
 from minecontrol.services import forge_install, neoforge_install
 from minecontrol.services.fabric import API_URL as FABRIC_API
+from support.java import install_fake_runtime
 from support.neoforge import INSTALLER, FakeInstaller
+from support.servers import FABRIC_LOADER_JAR, Setup, _events, _jar, _wait
+from support.servers import setup as setup
 
 PACK_LOADER = "0.21.0"  # not Fabric's latest stable loader: the pack's own
 PACK_LOADER_JAR = _jar(b"fabric-loader-0.21.0")

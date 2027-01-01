@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from links import link
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.plugins import (
     MAX_DESCRIPTOR_BYTES,
@@ -16,6 +15,7 @@ from minecontrol.services.plugins import (
     read_descriptor,
     read_plugin,
 )
+from support.servers import Setup, _create, _events, _wait
 
 PLUGIN_YML = """
 name: Essentials

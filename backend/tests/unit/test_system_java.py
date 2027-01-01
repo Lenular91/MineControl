@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_java_selection import install_fake_runtime
 
 from minecontrol.core.system import JAVA_FILE
 from minecontrol.services import java_runtimes
 from minecontrol.services.errors import NotFoundError
 from minecontrol.services.java_runtimes import RuntimeStore, only_root_writes
+from support.java import install_fake_runtime
 
 RUNTIME_ID = "system-java-25"
 

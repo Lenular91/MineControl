@@ -10,8 +10,6 @@ from test_mod_install import FABRIC_API_ID, _mod_bytes, _url, _zip
 from test_mod_install import created as created  # fixtures
 from test_mod_install import modrinth as modrinth
 from test_mods import FABRIC_API, _mod
-from test_server_create_api import Setup, _create, _events, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.db.models import ServerSoftware
 from minecontrol.services.performance_mods import (
@@ -23,6 +21,8 @@ from minecontrol.services.plugin_catalog import FABRIC_CATALOG, PluginCatalog
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
 from minecontrol.services.server_installs import ServerInstaller
 from minecontrol.services.server_properties import read_properties
+from support.servers import Setup, _create, _events, _wait
+from support.servers import setup as setup
 
 LITHIUM, FERRITE, KRYPTON, MODERNFIX = (mod.project_id for mod in PERFORMANCE_MODS)
 IDS = {"Lithium": LITHIUM, "FerriteCore": FERRITE, "Krypton": KRYPTON, "ModernFix": MODERNFIX}

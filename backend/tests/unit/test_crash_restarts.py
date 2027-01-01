@@ -5,12 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from test_processes import World, until
-from test_server_create_api import Setup, _events
 
 from minecontrol.db.models import StopReason
 from minecontrol.services.crash_restarts import DELAYS, MAX_RESTARTS, WINDOW_SECONDS, CrashRestarter
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.servers import ServerService
+from support.servers import Setup, _events
 
 ON = {"restart_on_crash": True, "daily_restart_time": None, "start_with_app": False}
 OFF = {**ON, "restart_on_crash": False}

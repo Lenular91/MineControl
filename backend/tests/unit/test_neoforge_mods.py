@@ -7,17 +7,17 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_java_selection import install_fake_runtime
 from test_mod_install import LITHIUM, LITHIUM_JAR, Modrinth
 from test_mods import _mod
 from test_plugins import _code, _jar
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.mods import MAX_NESTED_BYTES
 from minecontrol.services.neoforge_mods import NEOFORGE_MODS, read_neoforge_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.java import install_fake_runtime
 from support.neoforge import MANIFEST, FakeInstaller, _toml
+from support.servers import Setup, _create, _events, _wait
 
 DESCRIPTOR = "META-INF/neoforge.mods.toml"
 

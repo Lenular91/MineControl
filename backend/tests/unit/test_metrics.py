@@ -10,11 +10,11 @@ import psutil
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.db.types import utc_now
 from minecontrol.main import running_processes
 from minecontrol.services.metrics import MetricsSampler, Target
+from support.servers import Setup
 
 NOW = datetime(2026, 12, 5, 12, tzinfo=UTC)
 SERVER = "a" * 32

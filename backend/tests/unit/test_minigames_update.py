@@ -15,8 +15,6 @@ from test_minigames_create import games as games
 from test_mod_install import Modrinth
 from test_mod_install import created as created  # fixtures
 from test_mod_install import modrinth as modrinth
-from test_server_create_api import Setup, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.db.models import InstalledPlugin, MinigamesUpdate, Server
 from minecontrol.services import file_swap, minigames
@@ -24,6 +22,8 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.file_swap import WORK
 from minecontrol.services.minigames import DATAPACK, PREVIOUS, minigames_bundle
 from minecontrol.services.server_properties import read_properties, update_properties
+from support.servers import Setup, _wait
+from support.servers import setup as setup
 
 REVISION = minigames_bundle().revision
 FUNCTIONS = f"{DATAPACK}/data/minijeux/function/soiree"

@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.db.models import JvmProfile
 from minecontrol.services.jvm_options import jvm_options
+from support.servers import Setup
 
 
 def _value(options: tuple[str, ...], name: str) -> str | None:

@@ -18,8 +18,6 @@ from test_mod_install import modrinth as modrinth
 from test_processes import World, until
 from test_processes import world as world
 from test_rcon import _paper
-from test_server_create_api import Setup, _wait
-from test_server_create_api import setup as setup
 from test_vitals_answers import CHUNKS, HEAP, MSPT, TICK_QUERY
 
 from minecontrol.db.models import (
@@ -39,6 +37,8 @@ from minecontrol.services.minigames import DATAPACK
 from minecontrol.services.server_properties import read_properties, update_properties
 from minecontrol.services.vitals import VitalsConfig
 from minecontrol.services.vitals_details import arena_name
+from support.servers import Setup, _wait
+from support.servers import setup as setup
 
 STORAGE = "Storage minijeux:veille has the following contents: "
 AWAKE = {"jump": 2, "rush_s2": 1, "spleef": 2, "murder": 2, "towers": 2}  # 1: waking up

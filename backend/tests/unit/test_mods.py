@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from test_plugins import _jar
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.services.mods import FABRIC_MODS, MAX_NESTED_BYTES, read_mod
 from minecontrol.services.plugins import PluginProblem, list_plugins
+from support.servers import Setup, _create, _events, _wait
 
 
 def _mod(mod_id: str, **fields: Any) -> str:

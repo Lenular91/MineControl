@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from test_mods import FABRIC_API, _mod
 from test_plugins import _code, _jar
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError
@@ -21,6 +20,7 @@ from minecontrol.services.plugin_catalog import (
     players_side,
 )
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.servers import Setup, _create, _events, _wait
 
 LITHIUM = "gvQqBUqZ"
 FABRIC_API_ID = "P7dR8mSH"

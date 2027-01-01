@@ -6,11 +6,11 @@ from test_mod_install import created as created  # fixtures
 from test_mod_install import modrinth as modrinth
 from test_performance_mods import IDS, KRYPTON
 from test_performance_mods import optimized as optimized
-from test_server_create_api import Setup, _create, _events, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.services.server_package import PackageSettings
 from minecontrol.services.server_properties import read_properties
+from support.servers import Setup, _create, _events, _wait
+from support.servers import setup as setup
 
 
 def _properties(setup: Setup, server_id: str) -> dict[str, str]:

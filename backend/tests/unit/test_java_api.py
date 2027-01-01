@@ -5,14 +5,13 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from test_adoptium import Adoptium
-from test_java_runtimes import GitHub, _jre, _package
 
 from minecontrol.services.adoptium import SYSTEM, AdoptiumCatalog
 from minecontrol.services.java_detection import DetectedJava, DetectionSource
 from minecontrol.services.java_installs import JavaInstaller
 from minecontrol.services.java_runtimes import RuntimeStore
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.java_sources import Adoptium, GitHub, _jre, _package
 
 RUNTIME_ID = "temurin-jdk-21.0.13.1_2-x64"
 

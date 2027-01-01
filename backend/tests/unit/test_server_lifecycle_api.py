@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from test_orphans import Orphans
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.db.models import StopReason
+from support.servers import Setup
 
 MISSING = "0" * 32
 

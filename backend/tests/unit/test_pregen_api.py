@@ -7,12 +7,12 @@ from test_mod_install import created as created  # fixtures
 from test_mod_install import modrinth as modrinth
 from test_performance_mods import _published
 from test_plugins import _code
-from test_server_create_api import Setup, _create, _wait
-from test_server_create_api import setup as setup
 
 from minecontrol.services.performance_mods import CHUNKY
 from minecontrol.services.pregen import estimated_bytes
 from minecontrol.services.servers import ServerService
+from support.servers import Setup, _create, _wait
+from support.servers import setup as setup
 
 CHUNKY_JAR = _mod_bytes('{"schemaVersion": 1, "id": "chunky", "version": "1.4.27"}')
 

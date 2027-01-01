@@ -9,10 +9,10 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_mod_share import Modrinth, write_jar
-from test_server_create_api import Setup, _create, _wait
 
 from minecontrol.services import modpacks
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.servers import Setup, _create, _wait
 
 
 @pytest.fixture

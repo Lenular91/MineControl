@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
-from test_server_create_api import Setup, _create, _wait
-from test_server_create_api import setup as setup  # fixtures
 
 from minecontrol.services.errors import RuleViolationError
 from minecontrol.services.server_properties import read_properties
 from minecontrol.services.servers import MAX_MOTD_LENGTH, clean_motd
+from support.servers import Setup, _create, _wait
+from support.servers import setup as setup  # fixtures
 
 TWO_LINES = "§6§lMon Serveur\n§aSurvie"
 

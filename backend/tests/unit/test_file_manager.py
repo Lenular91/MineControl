@@ -6,11 +6,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from links import link
-from test_server_create_api import Setup, _create, _events, _wait
 
 from minecontrol.core.paths import DataLayout
 from minecontrol.services.file_manager import UPLOADS_DIR, FileManager
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus, StatusView
+from support.servers import Setup, _create, _events, _wait
 
 
 @pytest.fixture

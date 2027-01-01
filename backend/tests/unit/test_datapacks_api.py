@@ -13,12 +13,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from test_processes import World, until, world  # noqa: F401 - fixture
-from test_server_create_api import _events
 
 from minecontrol.db.models import InstalledDatapack
 from minecontrol.services.catalog import MojangCatalog
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.servers import _events
 
 PROJECT = "Terralth"
 RULES = "Tweakss1"

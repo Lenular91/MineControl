@@ -5,12 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from test_processes import World
-from test_server_create_api import Setup
 
 from minecontrol.services.autostart import AutoStart
 from minecontrol.services.lifecycle import Lifecycle
 from minecontrol.services.processes import ProcessState
 from minecontrol.services.servers import ServerService
+from support.servers import Setup
 
 
 @pytest.fixture

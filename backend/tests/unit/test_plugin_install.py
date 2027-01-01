@@ -10,11 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 from test_plugin_catalog import PluginSources, _modrinth_version
 from test_plugins import _code, _jar, _server
-from test_server_create_api import Setup, _events
 
 from minecontrol.db.database import Database
 from minecontrol.db.models import InstalledPlugin
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.servers import Setup, _events
 
 MODRINTH_URL = "https://cdn.modrinth.com/data/LuckPrms/versions/v1/LuckPerms-5.5.0.jar"
 HANGAR_URL = "https://hangarcdn.papermc.io/plugins/HelpChat/PlaceholderAPI/versions/2.11.6/PAPER/PlaceholderAPI-2.11.6.jar"

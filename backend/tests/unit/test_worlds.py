@@ -10,7 +10,6 @@ from typing import Any, Never
 
 import pytest
 from fastapi.testclient import TestClient
-from test_server_create_api import Setup, _create, _wait
 
 from minecontrol.db.models import PregenState, WorldPregen
 from minecontrol.services import worlds
@@ -21,6 +20,7 @@ from minecontrol.services.errors import ConflictError
 from minecontrol.services.lifecycle import Lifecycle, ServerStatus, StatusView
 from minecontrol.services.map_export import write_map
 from minecontrol.services.server_properties import read_properties
+from support.servers import Setup, _create, _wait
 
 LEVEL = gzip.compress(b"\x0a\x00\x00\x0a\x00\x04Data\x00\x00")
 TERRAIN = "region/r.-1.0.mca"

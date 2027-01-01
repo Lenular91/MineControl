@@ -7,12 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 from links import link
 from test_plugins import _server
-from test_server_create_api import Setup
 
 from minecontrol.db.models import ServerRun, StopReason
 from minecontrol.db.types import utc_now
 from minecontrol.services.console import ConsoleHub
 from minecontrol.services.diagnostics import FindingCode, Severity, analyse
+from support.servers import Setup
 
 NORMAL_LOG = [
     "[10:00:00] [ServerMain/INFO]: Environment: Environment[...]",

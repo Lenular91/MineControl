@@ -32,14 +32,7 @@ from minecontrol.services.server_files import (
 from support.fabric import LOADER, Fabric
 from support.mojang import Mojang
 from support.paper import Paper
-
-
-def _jar(content: bytes = b"class") -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as bundle:
-        bundle.writestr("net/minecraft/Main.class", content)
-    return buffer.getvalue()
-
+from support.servers import _jar
 
 JAR = _jar()
 JAR_URL = "https://piston-data.mojang.com/v1/objects/abc/server.jar"

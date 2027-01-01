@@ -7,7 +7,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_plugins import _code, _server
-from test_server_create_api import Setup
 
 from minecontrol.db.models import PluginSource
 from minecontrol.services.errors import NotFoundError, UnavailableError
@@ -22,6 +21,7 @@ from minecontrol.services.plugin_catalog import (
     merge_key,
 )
 from minecontrol.services.remote import JsonCache, RemoteJson, build_http_client
+from support.servers import Setup
 
 SHA512 = "ab" * 64
 SHA256 = "cd" * 32

@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 from links import link
 from sqlalchemy import select
 from test_processes import World, until
-from test_server_create_api import Setup
 
 from minecontrol.db.models import Backup, InstallState, Server, ServerSoftware
 from minecontrol.services.backup_archive import (
@@ -31,6 +30,7 @@ from minecontrol.services.downloads import rename_with_retry
 from minecontrol.services.errors import ConflictError, RuleViolationError
 from minecontrol.services.lifecycle import ServerStatus
 from minecontrol.services.processes import ProcessState
+from support.servers import Setup
 
 # --------------------------------------------------------------------------- files
 

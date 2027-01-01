@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from test_processes import World
-from test_server_create_api import Setup
 
 from minecontrol.services.server_package import read_package
+from support.servers import Setup
 
 
 @pytest.fixture
