@@ -104,7 +104,8 @@ git config core.hooksPath .githooks
 Git lance alors `.githooks/check_commit.py` à chaque commit et à chaque fusion, quel que soit l'outil. En moins de deux secondes, il refuse
 une autre identité que celle du projet, un secret, une donnée personnelle, un chemin d'ordinateur, un plugin `.jar`, du Python refusé
 par Ruff, une archive des mini-jeux qui ne correspond pas à ses sources, et un sujet sans `[skip ci]`. Une fausse alerte se lève en
-finissant la ligne par `commit-check: allow`. Les constructions et les suites complètes se lancent avant une fusion, pas ici.
+finissant la ligne par `commit-check: allow`. Le contrôle lit ce qui est préparé dans Git (`git add`), pas ce
+qui est sur le disque. Les constructions et les suites complètes se lancent avant une fusion, pas ici.
 
 ### Scripts de `tools/dev/`
 

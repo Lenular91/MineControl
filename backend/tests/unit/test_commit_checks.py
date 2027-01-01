@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from types import ModuleType
@@ -37,6 +38,7 @@ check = _load()
         "-----BEGIN OPENSSH " + "PRIVATE KEY-----",
         "https://discord.com/api/" + "webhooks/123456789012345678/" + "x" * 60,
         "write to jane.doe@" + "gmail.com",
+        r"'first\njane@" + "gmail.com'",
         r"S = 'C:\Users" + r"\Jane\AppData'",
         "cd /c/Users" + "/Jane/projet",
         "cat /home" + "/jane/notes",
@@ -55,6 +57,7 @@ def test_what_must_not_be_published_is_found(line: str) -> None:
         r"C:\Users\<you>\AppData and %USERPROFILE%\AppData",
         "https://user@cdn.modrinth.com/x.jar",
         "uses: actions/checkout@v5",
+        r"'import pytest\n@pytest.fixture\n'",
         "janet and a-jane-the-testers-b",
         "sk-short, AKIA, tests/home/page",
         "jane@" + "gmail.com  # commit-check: allow",
@@ -199,7 +202,99 @@ def test_a_source_changed_after_the_build_is_seen(
     }
     _stage(repo, files)
     os.utime(repo / ARCHIVE, (1000, 1000))
-    assert "changed after the build" in check.archive(set(files))[0][0]
+    assert "changed after the build" in check.archive(set(files), set())[0][0]
     os.utime(repo / "tools/minigames/build.py", (900, 900))
-    assert check.archive(set(files)) == ([], [])
-    assert check.archive({"tools/minigames/build.py"})[1]  # a reminder, not a refusal
+    assert check.archive(set(files), set()) == ([], [])
+    assert check.archive({"tools/minigames/build.py"}, set())[1]  # a reminder, not a refusal
+    # built with a change that stays out of the commit, then a change made after the build
+    other = "tools/minigames/hub.py"
+    (repo / other).write_text("x = 1", "utf-8")
+    os.utime(repo / other, (900, 900))
+    assert "not staged" in check.archive(set(files), {other})[0][0]
+    os.utime(repo / other, (1100, 1100))
+    assert check.archive(set(files), {other}) == ([], [])
+
+
+@pytest.fixture
+def linted(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A repository checked with the real Ruff and the settings of the backend."""
+    monkeypatch.setattr(check, "ROOT", repo)
+    (repo / "backend").mkdir()
+    shutil.copy(HOOKS.parent / "backend/pyproject.toml", repo / "backend/pyproject.toml")
+    return repo
+
+
+def _staged_checks() -> str:
+    errors, _ = check.staged_checks()
+    return "\n".join(errors)
+
+
+CLEAN, UNUSED, UGLY = "x = 1\n", "import os\n", "x   =   1\n"
+
+
+@pytest.mark.parametrize("name", ["backend/a.py", "tools/a b.py"])
+def test_ruff_reads_what_is_staged(linted: Path, name: str) -> None:
+    _stage(linted, {name: CLEAN})
+    assert _staged_checks() == ""
+    _stage(linted, {name: UNUSED})
+    assert "F401" in _staged_checks()
+    # corrected on the disk, not in the commit
+    (linted / name).write_text(CLEAN, "utf-8")
+    assert "F401" in _staged_checks() and "as staged" in _staged_checks()
+    # deleted from the disk, still in the commit
+    (linted / name).unlink()
+    assert "F401" in _staged_checks()
+    # the other way round: the mistake is on the disk only, the commit is good
+    _stage(linted, {name: CLEAN})
+    (linted / name).write_text(UNUSED, "utf-8")
+    assert _staged_checks() == ""
+
+
+def test_the_format_is_read_from_what_is_staged(linted: Path) -> None:
+    _stage(linted, {"backend/a.py": UGLY})
+    (linted / "backend/a.py").write_text(CLEAN, "utf-8")
+    assert "ruff format (backend/a.py" in _staged_checks()
+    _stage(linted, {"backend/a.py": CLEAN})
+    (linted / "backend/a.py").write_text(UGLY, "utf-8")
+    assert _staged_checks() == ""
+
+
+def test_a_part_of_a_file_is_checked_alone(linted: Path) -> None:
+    """`git add -p`: the import is staged, the line that uses it is not."""
+    _stage(linted, {"backend/a.py": "import os\n"})
+    (linted / "backend/a.py").write_text("import os\n\nprint(os.name)\n", "utf-8")
+    assert "F401" in _staged_checks()
+
+
+def test_git_gives_its_own_index_to_a_commit_of_some_files(
+    linted: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`git commit <file>` prepares another index: the checks must read that one."""
+    order = json.dumps([sys.executable, "-X", "utf8", ".githooks/check_commit.py", "staged"])
+    ruff = str(check.RUFF)
+    (linted / "hook.py").write_text(
+        "import sys, pathlib\n"
+        "sys.path.insert(0, '.githooks')\n"
+        "import check_commit as c\n"
+        f"c.RUFF = pathlib.Path({ruff!r})\n"
+        f"sys.argv = {order}[3:]\n"
+        "sys.exit(c.main())\n",
+        "utf-8",
+    )
+    python = Path(sys.executable).as_posix()
+    (linted / ".githooks/pre-commit").write_text(
+        f'#!/bin/sh\nexec "{python}" -B hook.py\n', "utf-8"
+    )
+    assert _commit(linted, {"backend/a.py": CLEAN, "backend/b.py": CLEAN}) == ""
+    (linted / "backend/a.py").write_text(UNUSED, "utf-8")  # not in the commit that follows
+    (linted / "backend/b.py").write_text("x = 2\n", "utf-8")
+    assert _git(linted, "commit", "-m", "b [skip ci]", "backend/b.py").returncode == 0
+    refused = _git(linted, "commit", "-m", "a [skip ci]", "backend/a.py")
+    assert refused.returncode != 0 and "F401" in refused.stderr
+
+
+def test_a_big_merge_fits_in_the_commands_of_windows(linted: Path) -> None:
+    for k in range(450):
+        (linted / f"backend/{'long_name_' * 8}{k}.py").write_text(CLEAN, "utf-8")
+    _git(linted, "add", "backend")
+    assert _staged_checks() == ""

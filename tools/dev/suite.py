@@ -4,36 +4,88 @@
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py minigames      the files whose name holds this word
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py --slow 15      and the slowest tests
 
-Says what failed, then the total. The code is 1 if a test failed. Temporary files are deleted at the end.
+Says what failed, then the total. The code is 0 only when every process of pytest ended well, no failure nor error was counted
+and every test ran. Temporary files are deleted at the end, and those of a run that was killed by the next one.
 """
 
 import argparse
 import collections
+import json
 import os
+import platform
 import re
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import psutil
+
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
-PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--color=no"]
 TIME = re.compile(r"^\s*([\d.]+)s (?:call|setup|teardown)\s+(\S+)", re.MULTILINE)
+COUNT = re.compile(r"(\d+) (passed|failed|skipped|xfailed|xpassed|error)s?\b")
+PREFIX, MARKER, TOOL = "mc-suite-", "made-by-suite.json", "MineControl tools/dev/suite.py"
+
+
+def sign(folder: Path) -> None:
+    """Who made this folder: without this file, whole and right, nobody ever deletes it."""
+    me = psutil.Process()
+    who = {"tool": TOOL, "folder": folder.name, "computer": platform.node(), "pid": me.pid, "started": me.create_time()}
+    (folder / MARKER).write_text(json.dumps(who), "utf-8")
+
+
+def abandoned(folder: Path) -> bool:
+    """Made by this script, here, by a run that has ended, and that none of its tests uses any more. When in doubt: no."""
+    try:
+        if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+            return False
+        who = json.loads((folder / MARKER).read_text("utf-8"))
+        if (who["tool"], who["folder"], who["computer"]) != (TOOL, folder.name, platform.node()):
+            return False
+        pid, started = int(who["pid"]), float(who["started"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    try:
+        if abs(psutil.Process(pid).create_time() - started) < 1:
+            return False
+    except psutil.NoSuchProcess:
+        pass
+    except psutil.Error:
+        return False
+    # The run was killed, but its pytest processes may go on: they name the folder in their orders.
+    return not any(folder.name in word for p in psutil.process_iter(["cmdline"]) for word in p.info["cmdline"] or [])
+
+
+def tidy() -> None:
+    for folder in Path(tempfile.gettempdir()).glob(PREFIX + "*"):
+        if abandoned(folder):
+            remove(folder)
 
 
 def remove(folder: Path) -> None:
+    """The signature goes last: if something resists, the next run can try again."""
     def again(action, path, _error):  # Windows keeps read-only files, as those of git
         try:
-            os.chmod(path, stat.S_IWRITE)
+            if not os.path.islink(path):
+                os.chmod(path, stat.S_IWRITE)
             action(path)
         except OSError:
             print(f"left behind: {path}")
 
-    shutil.rmtree(folder, onexc=again)
+    for one in folder.iterdir():
+        if one.is_dir() and not one.is_symlink() and not one.is_junction():
+            shutil.rmtree(one, onexc=again)
+        elif one.name != MARKER:
+            try:
+                one.unlink()
+            except OSError as error:
+                again(os.unlink, one, error)
+    if [one.name for one in folder.iterdir()] == [MARKER]:
+        shutil.rmtree(folder, onexc=again)
 
 
 def collect(word: str) -> dict[str, list[str]]:
@@ -64,14 +116,20 @@ def share(tests: dict[str, list[str]], parts: int) -> list[list[str]]:
     return [part for part in pieces + rest if part]
 
 
-def run(part: list[str], number: int, folder: Path) -> str:
+def run(part: list[str], number: int, folder: Path) -> tuple[int, str]:
     wanted = folder / f"{number}.txt"
     wanted.write_text("\n".join(part), "utf-8", newline="\n")
-    order = [*PYTEST, "--durations=40", "-o", "tmp_path_retention_policy=failed", "--basetemp", str(folder / f"t{number}")]
+    order = [*PYTEST, "-rfE", "--durations=40", "-o", "tmp_path_retention_policy=failed", "--basetemp", str(folder / f"t{number}")]
     done = subprocess.run(
         [*order, f"@{wanted}"], cwd=BACKEND, capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace"
     )
-    return done.stdout + (done.stderr if done.returncode not in (0, 1) else "") + f"\nexit {done.returncode}"
+    return done.returncode, done.stdout + (done.stderr if done.returncode not in (0, 1) else "")
+
+
+def count(said: str) -> collections.Counter:
+    """The numbers of the last line of pytest: « 1 failed, 3 passed in 0.12s »."""
+    ends = re.findall(r"^.*\d .* in [\d.]+s.*$", said, re.MULTILINE)
+    return collections.Counter({what: int(many) for many, what in COUNT.findall(ends[-1])} if ends else {})
 
 
 def main() -> int:
@@ -85,31 +143,28 @@ def main() -> int:
     tests = collect(args.word)
     if not tests:
         sys.exit(f"No test file holds {args.word!r}")
-    for left in Path(tempfile.gettempdir()).glob("mc-suite-*"):  # a run that was killed could not tidy up
-        if time.time() - left.stat().st_mtime > 3 * 3600:
-            remove(left)
-    folder = Path(tempfile.mkdtemp(prefix="mc-suite-"))
+    tidy()
+    folder = Path(tempfile.mkdtemp(prefix=PREFIX))
+    sign(folder)
     try:
         with ThreadPoolExecutor(args.together) as pool:
             said = list(pool.map(run, *zip(*((p, k) for k, p in enumerate(share(tests, args.parts)))), [folder] * args.parts))
     finally:
         remove(folder)
-    everything = "\n".join(said)
+    everything = "\n".join(text for _, text in said)
     failed = re.findall(r"^(?:FAILED|ERROR) .*", everything, re.MULTILINE)
     print("\n".join(line[:300] for line in failed))
     if args.slow:
         times = sorted(((float(t), name) for t, name in TIME.findall(everything)), reverse=True)
         print("\n".join(f"{t:6.1f} s  {name}" for t, name in times[: args.slow]))
-    total = collections.Counter()
-    for one in said:
-        for count, what in re.findall(r"(\d+) (passed|failed|skipped|errors?)\b", ends[-1] if (ends := re.findall(r"^.* in [\d.]+s.*$", one, re.MULTILINE)) else ""):
-            total[what] += int(count)
+    total = sum((count(text) for _, text in said), collections.Counter())
+    for code, text in said:
+        # A failure is listed above, unless an option of pytest hides the list: then show its words.
+        if code not in (0, 1) or (code and not re.search(r"^(?:FAILED|ERROR) ", text, re.MULTILINE)):
+            print(f"{text[-1500:]}\npytest ended with the code {code}")
     asked, seen = sum(map(len, tests.values())), sum(total.values())
-    bad = [one for one in said if not re.search(r"exit [01]$", one)]
-    for one in bad:
-        print(one[-1500:])
     print(f"{dict(total)}, {asked} tests asked" + ("" if seen >= asked else f": {asked - seen} did NOT run"))
-    return int(bool(failed or bad or seen < asked))
+    return int(any(code for code, _ in said) or bool(total["failed"] or total["error"] or failed) or seen < asked)
 
 
 if __name__ == "__main__":

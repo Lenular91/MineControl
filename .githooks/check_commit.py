@@ -14,11 +14,13 @@ import re
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = "backend/src/minecontrol/assets/minigames.zip"
 GENERATOR = "tools/minigames/"
+RUFF = next((r for r in (ROOT / "backend/.venv/Scripts/ruff.exe", ROOT / "backend/.venv/bin/ruff") if r.is_file()), ROOT / "ruff")
 NAME, MAIL = "ABP", "@users.noreply.github.com"  # the repository is public
 
 # A line that is a false alarm ends with this word.
@@ -61,7 +63,7 @@ def faults(line: str, own: list[str]) -> list[str]:
     if ALLOW in line:
         return []
     found = [what for what, pattern in SECRETS.items() if re.search(pattern, line)]
-    if any(not MAIL_OK.search(m[1].lower()) for m in MAILS.finditer(line)):
+    if any(not MAIL_OK.search(m[1].lower()) for m in MAILS.finditer(re.sub(r"\\[nrt]", " ", line))):  # a written \n ends a word
         found.append("e-mail address")
     if any((m[1] or m[2]).lower() not in NOBODY for m in HOMES.finditer(line)):
         found.append("folder of a person")
@@ -94,7 +96,7 @@ def identity(ident: str) -> list[str]:
     return [f"identity: commits are signed {NAME} with the GitHub noreply address (git config user.name / user.email)"]
 
 
-def archive(staged: set[str]) -> tuple[list[str], list[str]]:
+def archive(staged: set[str], unstaged: set[str]) -> tuple[list[str], list[str]]:
     """Do the minigames' sources and their archive go together? Returns (errors, notes)."""
     sources = [n for n in staged if n.startswith(GENERATOR) and n.endswith(".py")]
     if ARCHIVE not in staged:
@@ -112,25 +114,47 @@ def archive(staged: set[str]) -> tuple[list[str], list[str]]:
     later = [n for n in sources if (ROOT / n).is_file() and (ROOT / n).stat().st_mtime > built]
     if later and not text("rev-parse", "-q", "--verify", "MERGE_HEAD") and "merge" not in sys.argv:
         errors.append(f"minigames: changed after the build, rebuild: {', '.join(sorted(later)[:4])}")
+    # Changed before the build and not staged: the archive holds what the commit does not.
+    hidden = [n for n in unstaged if n.startswith(GENERATOR) and n.endswith(".py")]
+    hidden = [n for n in hidden if not (ROOT / n).is_file() or (ROOT / n).stat().st_mtime <= built]
+    if hidden:
+        errors.append(f"minigames: the archive was built with changes that are not staged: {', '.join(sorted(hidden)[:4])}")
     return errors, []
 
 
-def lint(staged: set[str]) -> list[str]:
-    folder = ROOT / "backend/.venv"
-    ruff = next((r for r in (folder / "Scripts/ruff.exe", folder / "bin/ruff") if r.is_file()), None)
-    files = [n for n in sorted(staged) if n.endswith(".py") and (ROOT / n).is_file()]
-    backend = [n for n in files if n.startswith("backend/")]
-    others = [n for n in files if not n.startswith("backend/")]
-    if ruff is None:
-        return ["ruff is missing: run `uv sync` in backend/"] if files else []
-    runs = [["check", "--quiet", *backend], ["format", "--check", "--quiet", *backend]] if backend else []
-    # The generators are not written for the full set of rules: real mistakes only.
-    runs += [["check", "--quiet", "--select", "F", *others]] if others else []
-    going = [
-        subprocess.Popen([ruff, *run], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for run in runs
+def ruff(args: list[str], name: str = "") -> tuple[int, str]:
+    """Ruff on files, or on what is staged of one file: same settings, found from its name."""
+    given = {"input": git("show", f":{name}")} if name else {"stdin": subprocess.DEVNULL}
+    order = [str(RUFF), *args, *(["--stdin-filename", name, "-"] if name else [])]
+    done = subprocess.run(order, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **given)
+    # `format --check` of a text given this way prints nothing useful; the rest says where and why.
+    return done.returncode, (done.stdout + done.stderr).decode("utf-8", "replace").strip()
+
+
+def lint(staged: set[str], unstaged: set[str]) -> list[str]:
+    """What will be committed, not what is on the disk: files that differ are read from git."""
+    files = sorted(n for n in staged if n.endswith(".py"))
+    if not files:
+        return []
+    if not RUFF.is_file():
+        return ["ruff is missing: run `uv sync` in backend/"]
+    jobs = []
+    for backend in (True, False):
+        mine = [n for n in files if n.startswith("backend/") == backend]
+        # The generators are not written for the full set of rules: real mistakes only.
+        kinds = [["check", "--quiet"], ["format", "--check", "--quiet"]] if backend else [["check", "--quiet", "--select", "F"]]
+        same = [n for n in mine if n not in unstaged]
+        for kind in kinds:
+            # A merge may hold hundreds of files, and Windows limits the length of a command.
+            jobs += [([*kind, *same[k : k + 200]], "") for k in range(0, len(same), 200)]
+            jobs += [(kind, n) for n in mine if n in unstaged]
+    with ThreadPoolExecutor(8) as pool:
+        said = list(pool.map(lambda job: ruff(*job), jobs))
+    return [
+        f"ruff {args[0]}{f' ({name}, as staged)' if name else ''}: {out or 'files to format (uv run ruff format)'}"
+        for (args, name), (code, out) in zip(jobs, said)
+        if code
     ]
-    said = [(run, p.communicate()[0].decode("utf-8", "replace").strip(), p.returncode) for run, p in zip(runs, going)]
-    return [f"ruff {run[0]}: {out or 'files to format (uv run ruff format)'}" for run, out, code in said if code]
 
 
 def scan(lines: list[tuple[str, int, str]], files: list[str]) -> list[str]:
@@ -143,9 +167,10 @@ def staged_checks() -> tuple[list[str], list[str]]:
     files = names("diff", "--cached", "--name-only", "--diff-filter=ACMR")
     # An old personal mail or path already in the repository is not this commit's fault: new lines only.
     diff = git("diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR")
-    errors, notes = archive(set(files))
+    unstaged = set(names("diff", "--name-only"))  # the disk is not what is about to be committed
+    errors, notes = archive(set(files), unstaged)
     ident = identity(text("var", "GIT_AUTHOR_IDENT")) + identity(text("var", "GIT_COMMITTER_IDENT"))
-    return sorted(set(ident)) + scan(added(diff.decode("utf-8", "replace")), files) + errors + lint(set(files)), notes
+    return sorted(set(ident)) + scan(added(diff.decode("utf-8", "replace")), files) + errors + lint(set(files), unstaged), notes
 
 
 def message_checks(message: str) -> list[str]:
