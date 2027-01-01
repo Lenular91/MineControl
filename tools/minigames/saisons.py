@@ -9,7 +9,7 @@ import math
 import re
 from collections import deque
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
     AROUND,
     BEAM,
@@ -28,7 +28,7 @@ from decor import (
     pine,
 )
 from decor import post, rocks, scatter, tree, waiting_room
-from donjons import falls
+from outils.dessin.batisses import falls
 from pagoda import RED, Draw
 
 Y = 100  # the ground: players stand one block higher

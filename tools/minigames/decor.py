@@ -6,8 +6,8 @@ Everything is drawn in a dictionary {(x, y, z): block}. In a template, « @ » s
 import math
 import random
 
-from arenas import hsh, noise, pick
-from hub import torii
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import torii
 from pagoda import RED, Draw, roof, turn
 
 AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1))

@@ -12,8 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from arenas import hsh, noise, pick
-from jump import AIR, WAIT, lodge
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.pavillon import AIR, WAIT, lodge
 from pagoda import RED
 
 LOW = 64  # floor of the wells

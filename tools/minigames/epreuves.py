@@ -782,13 +782,19 @@ def windows(frame, hexa, picture):
     items = squares(
         [(r, 1) for r in range(4)],
         lambda k: model(
-            f"fil_{names[k]}_{word(f'l{k}')}", f"Cordon {names[k]}", ["Clique ce cordon, puis le crochet", "de la même couleur, à droite"]
+            f"fil_{names[k]}_{word(f'l{k}')}",
+            f"Cordon {names[k]}",
+            ["Clique ce cordon, puis le crochet", "de la même couleur, à droite"],
         ),
     )
     for k in range(4):
         items[f"droite_{k}"] = {
             "slot": 9 * k + 7,
-            "item": model(f"prise_{word(f'p{k}')}", "Crochet", ["Clique d'abord le cordon", "de la même couleur, à gauche"]),
+            "item": model(
+                f"prise_{word(f'p{k}')}",
+                "Crochet",
+                ["Clique d'abord le cordon", "de la même couleur, à gauche"],
+            ),
             "actions": send(CLICK + 10 + k),
         }
     window("fils", 4, cords, "relie les couleurs", items, drawn="branche les cordons")
@@ -799,7 +805,11 @@ def windows(frame, hexa, picture):
         "presse de 1 à 10",
         squares(
             STAMPS,
-            lambda k: model(f"sceau_{word(f's{k}')}", "Sceau", ["Clique du plus petit au plus grand", "Une erreur : on recommence"]),
+            lambda k: model(
+                f"sceau_{word(f's{k}')}",
+                "Sceau",
+                ["Clique du plus petit au plus grand", "Une erreur : on recommence"],
+            ),
         ),
     )
     items = squares(
@@ -827,7 +837,11 @@ def windows(frame, hexa, picture):
         "copie le modèle",
         squares(
             BRUSH,
-            lambda k: model(word(f"t{k}"), "Un trait", ["Clique les traits dans l'ordre", "des numéros du modèle, à gauche"]),
+            lambda k: model(
+                word(f"t{k}"),
+                "Un trait",
+                ["Clique les traits dans l'ordre", "des numéros du modèle, à gauche"],
+            ),
         ),
         drawn="trace le signe",
     )

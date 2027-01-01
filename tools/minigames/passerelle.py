@@ -7,7 +7,7 @@ under it. It is all that players may break, with what they place. Only its middl
 
 import math
 
-from arenas import hsh, pick
+from outils.dessin.bruit import hsh, pick
 from decor import (
     BEAM,
     GARDEN,

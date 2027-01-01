@@ -6,14 +6,14 @@ bridges over the track, a canal without a curb, a cat that brings luck and firew
 
 import math
 
-import estrade
-import village
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, hipped, lamp, pavilion, spin, tree
-from merveilles import streamers
+from outils.dessin.ornements import streamers
 from pagoda import RED, Draw
 from pistes import AROUND, HALF, ROOM, SOUTH, START, Track, Y, disc_of, lay, moved, sites, soil, within
 from sculpte import ball, stand
+from outils.dessin import maisons
+from outils.dessin import fete
 
 LINE = [
     (50, 74), (28, 74), (0, 74), (-28, 74), (-56, 74), (-78, 64), (-82, 40), (-80, 14), (-64, 0), (-40, 0),
@@ -91,7 +91,7 @@ def street(B, T, cells, taken, away):
                     continue
                 kind = int(5 * hsh(x, z, 711))
                 up = (1, 2, 2, 1, 0)[kind]
-                hut = village.house(
+                hut = maisons.house(
                     hw,
                     hd,
                     up,
@@ -100,7 +100,7 @@ def street(B, T, cells, taken, away):
                     tile=TILES[int(4 * hsh(z, x, 712))],
                     wall=WALLS[kind],
                 )
-                D = {c: b for c, b in moved(spin(hut, turn), x, Y - village.Y, z).items() if b and c[1] > Y}
+                D = {c: b for c, b in moved(spin(hut, turn), x, Y - maisons.Y, z).items() if b and c[1] > Y}
                 lay(B, D, away)
                 n += 1
     assert n > 15, n
@@ -110,7 +110,7 @@ def street(B, T, cells, taken, away):
 def stall(n):
     """One of the festival, its counter to the south (estrade.py)."""
     D = {}
-    estrade.stall(D, 0, 0, n)
+    fete.stall(D, 0, 0, n)
     lit = {
         "smoker": "bookshelf",
         "campfire": "pumpkin",
@@ -121,15 +121,15 @@ def stall(n):
     lit |= {"cake": "honeycomb_block", "water_cauldron": "blue_wool", "tube_coral_block": "orange_wool"}
     out = {}
     for (x, y, z), b in D.items():
-        out[x, y - estrade.HALL, z + estrade.FAR - 1] = lit.get(b.split("[")[0], b)
+        out[x, y - fete.HALL, z + fete.FAR - 1] = lit.get(b.split("[")[0], b)
     return out
 
 
 def drums():
     D = {}
-    estrade.tower(D, 1, 1)
-    c = estrade.FAR - 4
-    return moved(D, -c, -estrade.HALL, -c)
+    fete.tower(D, 1, 1)
+    c = fete.FAR - 4
+    return moved(D, -c, -fete.HALL, -c)
 
 
 def kaminari(B, i, T, away):
@@ -157,7 +157,7 @@ def kaminari(B, i, T, away):
                 d.p(q, Y + 18, p, "gold_block" if q % 4 == 0 else "stripped_mangrove_wood")
     hipped(d, 15, 7, Y + 19, (0, 0, 1, 2, 4, 6, 8, 10))
     L = {}
-    estrade.great_lantern(L, 0)
+    fete.great_lantern(L, 0)
     small = {(p, round(k * 0.72), q): b for (p, k, q), b in L.items() if abs(p) < 5 and abs(q) < 4}
     for (p, k, q), b in small.items():
         d.p(p, Y + 13 + k, q, b)
@@ -318,7 +318,7 @@ def matsuri(g):
                     B.setdefault(
                         (c[0], Y + k, c[1]), "polished_blackstone" if k == 1 else "stripped_dark_oak_log"
                     )
-        estrade.garland(B, *ends, 2.2, i)
+        fete.garland(B, *ends, 2.2, i)
     for n, (x, z) in enumerate(free(744, 3, most=16, gap=3)):
         tree(B, x, z, Y, "cerisier", "moyen" if n % 3 else "grand", n, 2, over)
     for x, z in free(745, 2, most=4, gap=9):

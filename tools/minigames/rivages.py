@@ -8,7 +8,7 @@ the red mountain of the prints. Drawn around (0, 0); a side is drawn once, looki
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
     AROUND,
     BEAM,

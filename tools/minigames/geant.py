@@ -7,7 +7,7 @@ mushrooms and over the picnic; then the winds go up, round and round the bonsai.
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import lamp, paste, pavilion
 from merveilles import lotus, pads
 from plane import hoops, opened, stage

@@ -6,15 +6,15 @@ the igloos and the ice castle of a snow festival, hot springs that smoke.
 
 import math
 
-import village
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, lamp, pine, rocks, spin, tree
-from merveilles import crane
+from outils.dessin.ornements import crane
 from pagoda import G as PAGODA_G
 from pagoda import pagoda_shell
 from pagoda import Draw
 from pistes import AROUND, HALF, ROOM, Track, Y, disc_of, lay, sites, soil, within
 from sculpte import ball, stand
+from outils.dessin import maisons
 
 LINE = [
     (50, 74), (28, 74), (0, 74), (-28, 74), (-56, 72), (-78, 60), (-84, 36), (-70, 14), (-74, -10),
@@ -292,16 +292,16 @@ def neige(g):
         spring(B, x, z, 650 + n, over)
     snowy = ("snow_block", "snow[layers=4]")
     for n, (x, z) in enumerate(free(643, 7, most=7)):
-        hut = village.house(5, 4, 1 + n % 2, ("bookshelf", "hay_block"), n, tile=snowy, wall="calcite")
+        hut = maisons.house(5, 4, 1 + n % 2, ("bookshelf", "hay_block"), n, tile=snowy, wall="calcite")
         turn = max(
             range(4), key=lambda k: -T.far(x - 9 * (k == 1) + 9 * (k == 3), z + 9 * (k == 0) - 9 * (k == 2))
         )
         lay(
             B,
             {
-                (x + a, Y + b - village.Y, z + c): k
+                (x + a, Y + b - maisons.Y, z + c): k
                 for (a, b, c), k in spin(hut, turn).items()
-                if k and b > village.Y
+                if k and b > maisons.Y
             },
             over,
         )

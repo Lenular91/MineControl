@@ -4,7 +4,7 @@ sky. Nothing of it stands in the way: « clear » stays empty."""
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import tiled
 from pagoda import Draw
 from plane import angle, polar

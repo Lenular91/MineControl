@@ -7,8 +7,10 @@ import efface
 import monstres
 import personnages
 import quartiers
-from arenas import ALL, G, GAMES
-from hub import BELL, FALLS, GROVE, PAG, RING, TEA
+from arenas import ALL, GAMES
+from outils.dessin.bruit import G
+from hub import BELL, FALLS, GROVE, RING
+from outils.dessin.jardin import PAG, TEA
 from moteur.arenes import AREA, DUELS, HANAKO, MURDER, RACES
 from moteur.commun import DIM, J, KANJI, NAME, NS, SC, SNBT, T, W
 from moteur.regles import DUEL

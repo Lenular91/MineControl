@@ -7,12 +7,14 @@ the graveyard. Around: a ruined temple, a dead forest, a black pond. The rules a
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import rock
-from jump import WATER, gate, lodge
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import rock
+from outils.dessin.pavillon import WATER, gate, lodge
 from pagoda import Draw
-from parcours import BLACK, dead, hand, moon, repaint
-from village import EDGE, ROOM, Y, far, gable, house, settle, spin
+from outils.dessin.hante import BLACK, dead, hand, moon, repaint
+from village import EDGE, ROOM, settle
+from outils.dessin.maisons import Y, far, gable, house, spin
+from outils.dessin.hante import OLD
 
 DEEP = Y - 6  # floor of the tunnel: players stand one block above
 PROPS = [
@@ -292,16 +294,6 @@ def ruin(H, seed, hw, hd):
             del H[x, y, z]
         elif b == "lantern" and (x, y - 1, z) not in H:
             del H[x, y, z]
-
-
-OLD = {
-    "calcite": "stripped_pale_oak_wood",
-    "stripped_mangrove_log": "dark_oak_log",
-    "bamboo_mosaic": "spruce_planks",
-    "stripped_bamboo_block": "stripped_spruce_wood",
-    "white_stained_glass": "gray_stained_glass",
-    "red_wall_banner": None,
-}
 
 
 def centre(d, kind):

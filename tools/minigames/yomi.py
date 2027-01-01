@@ -9,7 +9,7 @@ relief.py.
 import math
 
 import decor
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, isle, paste, pavilion, tree
 from merveilles import lotus
 from plane import angle, great_gate, hoops, opened, stage

@@ -6,14 +6,14 @@ ribs of a whale, under a living one, beside a ship that sank and over an abyss.
 
 import math
 
-import dragon
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate
-from gouffres import line
+from outils.dessin.formes import line
 from pagoda import G as PAGODA_G
 from pagoda import Draw, pagoda_shell
 from pistes import AROUND, ROOM, Track, Y, disc_of, lay, sites, soil, within
 from sculpte import ball, bend, body, stand
+from outils.dessin import ornements
 
 LINE = [
     (50, 74), (28, 74), (0, 74), (-28, 74), (-57, 74), (-80, 62), (-84, 40), (-68, 26), (-46, 32), (-26, 46),
@@ -374,7 +374,7 @@ def fonds(g):
     for x, z in free(961, 9, most=1, gap=2):
         octopus(B, x, z, over)
     for n, (x, z) in enumerate(free(962, 8, most=2, gap=2)):
-        dragon.ship(B, x, z, 200 * hsh(x, z, 963), n)
+        ornements.ship(B, x, z, 200 * hsh(x, z, 963), n)
     for x, z in free(964, 7, most=3, gap=2):
         clam(B, x, z, over)
     for n, (x, z) in enumerate(free(965, 3, most=70, gap=1.5)):

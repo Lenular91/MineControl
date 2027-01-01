@@ -26,7 +26,7 @@ import lampe
 import monstres
 from efface import gone
 from foret import BUSH, FL, PERIOD, RIDE, TZ
-from village import Y
+from outils.dessin.maisons import Y
 from visages import SERIES
 
 SHOCK = 34  # ticks of a face on the screen when one is caught

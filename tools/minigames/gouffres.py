@@ -6,9 +6,10 @@ straight ways. ``G`` tells where that player is at each height.
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from pagoda import RED
 from puits import FIRST, LAST, Level, Well, floors, middle, of
+from outils.dessin.formes import ball, line
 
 SPAN = [(x, z) for x in range(-11, 12) for z in range(-11, 12)]
 
@@ -32,37 +33,6 @@ def square(x, z):
 
 
 # ------------------------------------------------------------------ tools
-def paint(block, *at):
-    return block(*at) if callable(block) else block
-
-
-def ball(D, x, y, z, r, block, flat=1.0):
-    """block: a name, or a function of the place from the middle; None leaves a hole."""
-    n = math.ceil(r) + 1
-    cx, cy, cz = round(x), round(y), round(z)
-    for a in range(-n, n + 1):
-        for b in range(-n, n + 1):
-            for c in range(-n, n + 1):
-                p, q, s = cx + a - x, cy + b - y, cz + c - z
-                if math.hypot(p, q / flat, s) <= r:
-                    name = paint(block, p, q, s)
-                    if name:
-                        D[cx + a, cy + b, cz + c] = name
-
-
-def line(D, p, q, r, block):
-    """A round bar between two points; block may depend on how far along (0 to 1)."""
-    long = math.dist(p, q)
-    n = max(1, round(long * 2))
-    for i in range(n + 1):
-        t = i / n
-        x, y, z = (a + (b - a) * t for a, b in zip(p, q))
-        name = paint(block, t)
-        width = r(t) if callable(r) else r
-        if width < 0.8:
-            D[round(x), round(y), round(z)] = name
-        else:
-            ball(D, x, y, z, width, name)
 
 
 def turned(a, u, v):

@@ -11,12 +11,12 @@ import json
 import math
 from pathlib import Path
 
-from arenas import hsh, noise
+from outils.dessin.bruit import hsh, noise
 from decor import GARDEN, haze, hipped, isle, on, petals, pine, scatter, tree
 from mobilier import MODELS
 from mobilier import ROOMS as BOARDS
 from pagoda import RED, Draw
-from village import OPEN, brighten, cells, holds, light
+from outils.dessin.maisons import OPEN, brighten, cells, holds, light
 
 FULL = set(json.loads(Path(__file__).with_name("solid.json").read_text()))  # what one cannot see through
 Y = 100  # every floor

@@ -7,10 +7,10 @@ not empty and flat, or when a wall has a hole.
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import bed
-from jump import WAIT, cherry, gate, lodge
-from village import holds, paving
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import bed
+from outils.dessin.pavillon import WAIT, cherry, gate, lodge
+from outils.dessin.maisons import holds, paving
 
 Y = 84  # ground
 PLOT = 11  # half width: 23 blocks

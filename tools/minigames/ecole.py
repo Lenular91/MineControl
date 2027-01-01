@@ -11,11 +11,11 @@ line free of walls. ``check`` stops the build when a player cannot reach a room,
 import itertools
 import math
 
-from arenas import hsh, pick
-from jump import gate, lodge
+from outils.dessin.bruit import hsh, pick
+from outils.dessin.pavillon import gate, lodge
 from pagoda import RED, Draw
-from ryokan import spread
-from village import OPEN, WAIT, cells
+from outils.dessin.formes import spread
+from outils.dessin.maisons import OPEN, WAIT, cells
 
 S, R, E, T = 80, 85, 90, 95  # floors: basement, ground, upper; then the roof
 HX = 31  # outer walls

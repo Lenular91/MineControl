@@ -8,10 +8,10 @@ a boat could leave the ice for anything but a fall, which sends it back to the l
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, post, waiting_room
 from pagoda import RED
-from village import holds
+from outils.dessin.maisons import holds
 
 Y = 84  # the ice; a boat floats one block above
 HALF = 5.5  # from the line to the edge of the ice

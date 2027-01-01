@@ -6,9 +6,9 @@ train of the galactic night, and the two stars that the magpies bring together o
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, isle, lamp, pavilion, pine, tree
-from gouffres import line
+from outils.dessin.formes import line
 from pistes import HALF, ROOM, SOUTH, START, Track, Y, lay, moved, spline
 from sculpte import ball, disc, stand
 

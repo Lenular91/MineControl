@@ -8,7 +8,7 @@ in the cell is kept aside to be put back. Everything they own in the world carri
 import json
 import re
 
-from village import OPEN
+from outils.dessin.maisons import OPEN
 
 HIDING, SEEKING = 30, 300  # seconds
 STILL = 20  # ticks without a key before turning into a real block

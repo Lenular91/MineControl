@@ -7,9 +7,9 @@ quarter, and nobody can fall out of it. ``check`` walks it all: every place wher
 import math
 from collections import deque
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import BEAM, GARDEN, bamboos, hipped, isle, lamp, on, petals, rocks, scatter, tree, waiting_room
-from estrade import garland
+from outils.dessin.fete import garland
 from pagoda import RED, Draw, turn
 
 Y = 100  # the streets: players stand one block higher

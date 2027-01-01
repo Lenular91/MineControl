@@ -7,11 +7,11 @@ Bookcases that players walk through hide a tunnel, a shaft and two passages betw
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import bed, rock
-from jump import cherry, gate, lodge
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import bed, rock
+from outils.dessin.pavillon import cherry, gate, lodge
 from pagoda import RED, Draw
-from village import (
+from outils.dessin.maisons import (
     AZAL,
     BAMB,
     BOOK,
@@ -38,6 +38,7 @@ from village import (
     light,
     paving,
 )
+from outils.dessin.formes import spread
 
 Y = 84  # ground
 F, U, TOP = Y + 1, Y + 6, Y + 11  # floor of each level, then the ceiling
@@ -630,18 +631,6 @@ def garden(B):
                 else 0.03
             ):
                 B[x, y + 1, z] = f"pink_petals[flower_amount={1 + int(4 * hsh(z, x, 63))}]"
-
-
-def spread(spots, count, first):
-    """``count`` places as far as possible from each other; another floor counts as far."""
-    found = [first]
-    gap = lambda a, b: math.dist((a[0], a[1] * 2.5, a[2]), (b[0], b[1] * 2.5, b[2]))
-    near = {c: gap(c, first) for c in spots}
-    while len(found) < count:
-        c = max(sorted(near), key=near.get)
-        found.append(c)
-        near = {k: min(v, gap(k, c)) for k, v in near.items()}
-    return found
 
 
 def ryokan(g):

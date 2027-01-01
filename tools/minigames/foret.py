@@ -14,15 +14,16 @@ Nobody sees the seams, and the game is made of them:
 import math
 from collections import defaultdict
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import crown, limb
-from jump import gate, lodge
-from maudit import OLD, repaint
+from outils.dessin.pavillon import gate, lodge
+from maudit import repaint
+from outils.dessin.hante import OLD
 from pagoda import Draw
-from parcours import BLACK
-from ryokan import spread
+from outils.dessin.hante import BLACK
+from outils.dessin.formes import spread
 from terrier import terrier
-from village import OPEN, WAIT, Y, cells, house, spin
+from outils.dessin.maisons import OPEN, WAIT, Y, cells, house, spin
 
 RIDE = 48  # from the train that stopped up to the one that rides
 TZ, FL = 98, Y + 2  # middle of the train, its floor

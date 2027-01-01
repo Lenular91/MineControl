@@ -6,14 +6,14 @@ Nothing of it stands in the way: « clear » stays empty."""
 
 import math
 
-import village
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate as torii
 from decor import lamp, paste, pavilion, pine
-from iles import tower
+from outils.dessin.batisses import tower
 from pagoda import pagoda as great_tower
 from plane import angle, polar
 from sculpte import ball, bend, body, stand
+from outils.dessin import maisons
 
 WAVES = (("blue_concrete", 0.5), ("cyan_terracotta", 0.2), ("cyan_concrete", 0.3))
 FOAM = (("snow_block", 0.7), ("white_concrete", 0.3))
@@ -111,7 +111,7 @@ def simple(D, y0):
 def town(B, sea, clear):
     """A town that the sea took: roofs, a leaning tower, gates and rows of lanterns, still lit."""
     homes = [
-        simple(village.house(5, 4, up, ("barrel", "bookshelf"), k), village.Y)
+        simple(maisons.house(5, 4, up, ("barrel", "bookshelf"), k), maisons.Y)
         for k, up in enumerate((0, 1, 2))
     ]
     tall = {p: b for p, b in simple(great_tower(), 100).items() if math.hypot(p[0], p[2]) < 19}

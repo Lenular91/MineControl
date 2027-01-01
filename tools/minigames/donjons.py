@@ -9,9 +9,8 @@ east, from the back of its castle to the middle of the river.
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
-    AROUND,
     BEAM,
     GARDEN,
     Draw,
@@ -36,11 +35,11 @@ from decor import (
     turn,
     waiting_room,
 )
-from iles import PILES, tower
+from outils.dessin.batisses import PILES, tower
 from pagoda import RED
+from outils.dessin.batisses import WATER, falls
 
 Y = 100  # ground of the valley: players stand one block higher
-WATER = 98  # the river and the moats
 HOME = 66  # from the middle to the heart of a castle
 YARD = 107  # ground of a castle
 KEEP = (-4, 0)  # the middle of the keep, from the heart
@@ -856,41 +855,6 @@ def middle():
     for n, s in ((0, 1), (2, -1)):
         paste(B, spin(islet, n), s * cx, s * cz)
     return B
-
-
-def falls(B, z0, WATER=WATER, low=74):
-    """Where the river leaves the valley: a curtain of water, down to a bank of mist that holds it."""
-    s = 1 if z0 > 0 else -1
-    curtain = set()
-    for x in range(-12, 13):
-        zs = [z for z in range(0, 60) if (x, WATER, s * z) in B and B[x, WATER, s * z] == "water"]
-        if not zs:
-            continue
-        z = max(zs) + 1
-        if (x, WATER, s * z) in B:
-            continue  # closed by a bank
-        curtain.add((x, s * z))
-        if hsh(x, z, 771) < 0.6:
-            curtain.add((x, s * (z + 1)))
-    ends = {x: max(s * z for a, z in curtain if a == x) for x, _ in curtain}
-    for x, z in list(ends.items()):  # no slit between two columns that do not end on the same line
-        far_ = max(ends.get(x + 1, z), ends.get(x - 1, z))
-        curtain |= {(x, s * k) for k in range(z, far_ + 1)}
-    for x, z in curtain:
-        first = WATER if (x, z - s) not in curtain else WATER - 1 - int(2 * hsh(x, z, 772))
-        for y in range(low, first + 1):
-            if B.get((x, y, z), "water").split("[")[0] != "water":
-                break
-            B[x, y, z] = "water[level=8]"
-        for a, c in ((0, 0), *AROUND):
-            for y in (low - 1, low):
-                if (x + a, z + c) not in curtain or y < low:
-                    B[x + a, y, z + c] = "snow_block"
-    if curtain:
-        cx = round(sum(x for x, _ in curtain) / len(curtain))
-        cz = round(sum(z for _, z in curtain) / len(curtain))
-        return cx, cz
-    return 0, z0
 
 
 MIST = (  # x, y, z, length and width on each side

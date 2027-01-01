@@ -9,14 +9,14 @@ import math
 
 import abysses
 import tempete
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, lamp, paste, pavilion, pine
 from decor import isle as rock
 from plane import angle, around, curve, great_gate, hoops, opened, polar, stage, tube
 from sculpte import stand
+from outils.dessin.ornements import SEA, ship
 
 EDGE = 226
-SEA = 84  # surface of the water
 WAY = [
     (25, 72, 281, 0),
     (50, 104, 250, 1),
@@ -106,47 +106,6 @@ def stack(B, cx, cz, r, top, s, clear):
     x, z = max(T, key=lambda c: T[c])
     if top > SEA + 14:
         pine(B, x, z, T[x, z], 8, s, clear)
-
-
-def ship(B, cx, cz, yaw, s):
-    """An old ship with torn sails and blue flames; drawn along z, then turned to any side."""
-    D = {}
-    long = 15
-    for q in range(-long, long + 1):
-        t = abs(q) / long
-        wide = 5 * (1 - t**2.4) + 0.4
-        rise = round(5 * t**3) + (3 if q < -9 else 0)
-        for k in range(-1, 5 + rise):
-            w = wide * min(1, 0.55 + 0.16 * (k + 1))
-            for p in range(-6, 7):
-                if abs(p) <= w and (abs(p) > w - 1.2 or k in (0, 3) or k == 4 + rise and abs(p) > w - 1.2):
-                    D[p, k, q] = "dark_oak_planks" if (k + q // 5) % 3 else "pale_oak_planks"
-    for q, h in ((-6, 17), (4, 21)):
-        for k in range(4, h):
-            D[0, k, q] = "stripped_dark_oak_log"
-        for k in range(8, h - 1):  # battened sails, with holes
-            for p in range(-6, 7):
-                if hsh(p * 3 + k, q + k * 5, s) > 0.24 and abs(p) <= 6 - (k > h - 5):
-                    D[p, k, q + 1] = (
-                        "stripped_dark_oak_log[axis=x]"
-                        if k % 4 == 0
-                        else "light_gray_wool"
-                        if (p + k) % 5
-                        else "red_wool"
-                    )
-        D[0, h, q] = "soul_lantern"
-    for q in (-13, 13):
-        for p in (-1, 1):
-            D[p, 9 if q < 0 else 7, q] = "soul_lantern"
-            D[p, 8 if q < 0 else 6, q] = "dark_oak_planks"
-    a = math.radians(yaw)
-    for x in range(-19, 20):
-        for z in range(-19, 20):
-            p, q = round(x * math.cos(a) + z * math.sin(a)), round(-x * math.sin(a) + z * math.cos(a))
-            for k in range(-1, 22):
-                b = D.get((p, k, q))
-                if b and (k > 0 or (cx + x, SEA + k, cz + z) in B):
-                    B[cx + x, SEA + k, cz + z] = b
 
 
 def volcano(B, cx, cz, clear):

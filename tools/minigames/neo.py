@@ -8,7 +8,7 @@ riders back over the roofs. Drawn around (0, 0), with relief.py.
 import math
 
 import decor
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, lamp, paste, pavilion, petals, tree
 from plane import hoops, opened, stage
 from relief import ROUND, Sky, course, lanterns, mist, shore

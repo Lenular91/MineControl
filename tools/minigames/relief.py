@@ -7,7 +7,7 @@ in its air.
 
 import math
 
-from arenas import hsh, noise
+from outils.dessin.bruit import hsh, noise
 from decor import AROUND, haze
 from plane import angle, curve, polar, tube
 

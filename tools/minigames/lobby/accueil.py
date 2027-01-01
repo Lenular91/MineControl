@@ -1,7 +1,8 @@
 """The gates of the games, the titles over them, and the life of the lobby."""
 
 import structures
-from arenas import ALL, G, GAMES
+from arenas import ALL, GAMES
+from outils.dessin.bruit import G
 from hub import BELL, FALLS, GROVE, LANDING, POOL, RP
 from hud import pill, raw, row, seg
 from moteur.arenes import DUELS, MAPPED

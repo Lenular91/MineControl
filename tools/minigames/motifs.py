@@ -3,7 +3,7 @@
 import math
 from collections import Counter, deque
 
-from arenas import hsh, noise
+from outils.dessin.bruit import hsh, noise
 
 SIDE = 36
 COLOURS = {  # block: name, colour of the words

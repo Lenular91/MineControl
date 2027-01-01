@@ -8,7 +8,8 @@ spaces, gives both columns the same width.
 
 import json
 
-from hub import BOARD, G, PAG, PANEL, PODIUM, STEPS
+from hub import BOARD, G, PANEL, PODIUM, STEPS
+from outils.dessin.jardin import PAG
 from pagoda import F0, PITCH
 
 SHOWN = 10

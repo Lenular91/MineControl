@@ -6,7 +6,7 @@ block of it can be seen, so that what is painted is what is counted (``check``).
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import lamp, paste, spin, tree, waiting_room
 from pagoda import RED
 

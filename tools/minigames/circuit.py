@@ -6,7 +6,7 @@ of blocks from the start of the curve (pistes.py).
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
     bamboos,
     gate,

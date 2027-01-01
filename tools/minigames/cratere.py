@@ -6,9 +6,9 @@ beside it. Who leaves the ice falls towards the lava, and is brought back before
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, tree
-from gouffres import line
+from outils.dessin.formes import line
 from pistes import AROUND, ROOM, Track, Y, disc_of, far_edge, lay, sites, soil, within
 from sculpte import ball, stand
 

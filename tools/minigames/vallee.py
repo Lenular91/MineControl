@@ -8,13 +8,14 @@ the riders back to the top. Drawn around (0, 0); the ground is shaped around the
 import math
 
 import merveilles
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import bamboos, petals, pine, spin, tree
 from pagoda import pagoda
 from plane import angle, around, curve, great_gate, hoops, opened, polar, stage, tube
 from sculpte import stand
-from village import AZAL, BOOK, CUSH, LANT, WOOL, house
-from village import Y as FLOOR
+from outils.dessin.maisons import AZAL, BOOK, CUSH, LANT, WOOL, house
+from outils.dessin.maisons import Y as FLOOR
+from outils.dessin import ornements
 
 EDGE = 226  # radius of the land
 LAKE = 92  # surface of the water
@@ -396,7 +397,7 @@ def vallee(g):
     for a, far in ((128, 214), (163, 215), (182, 213)):
         x, _, z = map(round, polar(a, far, 0))
         if (x, LAKE + 1, z) not in B:
-            merveilles.streamers(B, x, z, max(LAKE, top.get((x, z), 0)), a, wide)
+            ornements.streamers(B, x, z, max(LAKE, top.get((x, z), 0)), a, wide)
     for (x, z), y in sorted(top.items()):  # trees, by country
         h, deg, d = T[x, z]
         q = hsh(x, z, 51)

@@ -3,7 +3,7 @@
 A word is « Name » or « Name|other|other »: capitals, accents, spaces, hyphens, articles and plurals never matter.
 """
 
-from arenas import hsh
+from outils.dessin.bruit import hsh
 from toile import plain
 
 EASY = """

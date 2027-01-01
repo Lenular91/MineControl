@@ -21,7 +21,7 @@ from besognes import WORK
 from efface import gone
 from hide import WHOLE
 from navire import CABINS, CELL, COLOURS, CRYSTALS, PASSAGES, SCREENS, TABLE, UNDER, USE, Y
-from village import OPEN
+from outils.dessin.maisons import OPEN
 
 PLAYERS, MOST = 4, 12  # below, a visit where one learns the tasks
 TWO = 8  # players, from which there are two impostors

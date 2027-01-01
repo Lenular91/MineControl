@@ -7,7 +7,7 @@ at the top of a pagoda and the other one at its foot. Here the platforms are gar
 Drawn around (0, 0), the red side to the west; the blue one is the same after half a turn.
 """
 
-from arenas import hsh
+from outils.dessin.bruit import hsh
 from decor import (
     BEAM,
     GARDEN,

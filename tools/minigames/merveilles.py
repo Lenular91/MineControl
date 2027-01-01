@@ -3,11 +3,12 @@ rice terraces, bridges, paper cranes, lotus flowers. Nothing of it stands in the
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, haze, lamp, paste, pavilion, pine, ring
 from pagoda import pagoda
 from plane import angle, polar
 from sculpte import ball, body, disc, stand
+from outils.dessin.ornements import crane
 
 BRONZE = (
     ("waxed_oxidized_copper", 0.72),
@@ -170,30 +171,6 @@ def carp(B, a, inner, outer, base, top, colours, clear):
             B[c] = b
 
 
-def crane(size, edge):
-    """A paper crane, its wings up."""
-    D = {}
-    for i in range(size + 1):
-        t = i / size
-        for s in (-1, 1):  # wings: they narrow and rise
-            a, b = round(-size * 0.34 * (1 - t) - 1 + 2 * t), round(size * 0.3 * (1 - t) + 2 * t)
-            for v in range(a, b + 1):
-                D[s * i, round(t**1.3 * size * 0.62), v] = (
-                    edge if v in (a, b) or i == size else "white_concrete"
-                )
-    for i in range(round(size * 0.5) + 1):
-        w = 1 if i < size * 0.2 else 0
-        for u in range(-w, w + 1):
-            D[u, round(i * 0.95), round(size * 0.28 + i * 0.75)] = "white_concrete"  # neck
-            D[u, round(i * 0.8), round(-size * 0.3 - i)] = edge if not w else "white_concrete"  # tail
-        for k in (-1, 0):
-            D[0, k, i - round(size * 0.25)] = "white_concrete"
-    k, v = round(size * 0.475), round(size * 0.28 + size * 0.375)
-    for i in range(1, 4):  # the head, folded down
-        D[0, k - i // 2, v + i] = edge
-    return D
-
-
 def cranes(B, way, at, clear):
     """Flights of paper cranes beside the way: they fly with the riders."""
     edges = ("pink_concrete", "red_concrete", "gold_block", "light_blue_concrete")
@@ -282,45 +259,6 @@ def on_lake(B, clear):
         if free(x, z, 1):
             B[x, 92, z] = "ochre_froglight"
             B[x, 93, z] = ("orange_stained_glass", "white_stained_glass", "pink_stained_glass")[i % 3]
-
-
-def streamers(B, x, z, y, s, clear):
-    """Carp streamers on a tall mast."""
-    for k in range(1, 27):
-        B[x, y + k, z] = "stripped_birch_log"
-    B[x, y + 27, z] = "gold_block"
-    a = math.radians(40 + 25 * hsh(x, z, 341))
-    for n, (skin, belly) in enumerate(
-        (
-            ("black_wool", "white_wool"),
-            ("red_wool", "white_wool"),
-            ("blue_wool", "light_blue_wool"),
-            ("pink_wool", "white_wool"),
-        )
-    ):
-        long, y0 = 13 - 2 * n, y + 23 - 5 * n
-        for i in range(long + 3):
-            wave = round(1.2 * math.sin(i / 2.6 + n + s))
-            for u in (-1, 0, 1):
-                for k in (-1, 0, 1):
-                    if abs(u) + abs(k) == 2 and i > long - 4 or i > long and (k == 0 or u):
-                        continue
-                    c = (
-                        round(x + (i + 1) * math.cos(a) - u * math.sin(a)),
-                        y0 + k + wave * (i > 2),
-                        round(z + (i + 1) * math.sin(a) + u * math.cos(a)),
-                    )
-                    if c in clear or c in B and "log" in B[c]:
-                        continue
-                    B[c] = (
-                        "white_wool"
-                        if i == 0
-                        else "gold_block"
-                        if i == 2 and u and not k
-                        else belly
-                        if k < 0 or i % 3 == 0
-                        else skin
-                    )
 
 
 def torii_path(B, top, way, first, last, clear):

@@ -11,7 +11,7 @@ way (step 0), then after it (step 1), then for what it wants once in the same pl
 import lampe
 import monstres
 from efface import gone
-from village import OPEN
+from outils.dessin.maisons import OPEN
 
 EXIT_HOLD, RUN = 30, 60  # seconds: before the front door gives way, then to reach the torii
 LONG = 15 * 60  # the longest game, in seconds

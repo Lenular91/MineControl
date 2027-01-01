@@ -6,11 +6,11 @@ where the wolves meet. ``check`` stops the build when a cottage or the shrine is
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import bed, rock
-from jump import cherry, gate, lodge
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import bed, rock
+from outils.dessin.pavillon import cherry, gate, lodge
 from pagoda import RED, Draw
-from village import (
+from outils.dessin.maisons import (
     AZAL,
     BAMB,
     BOOK,

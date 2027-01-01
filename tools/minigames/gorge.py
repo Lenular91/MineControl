@@ -8,9 +8,9 @@ falls, whose wind throws the riders out of the ground. Drawn around (0, 0), with
 import math
 
 import decor
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import gate, isle, lamp, paste, pavilion, petals, pine, tree
-from merveilles import crane
+from outils.dessin.ornements import crane
 from plane import hoops, opened, stage, tube
 from relief import ROUND, Sky, bore, bridge, course, lanterns, mist, shore, skin, smooth
 from sculpte import ball, bend, body, stand

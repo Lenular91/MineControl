@@ -7,7 +7,7 @@ counted at once and starts a pause the player sees, and an enchantment of ours t
 
 from efface import gone
 from hide import WHOLE
-from village import OPEN
+from outils.dessin.maisons import OPEN
 
 PLAYERS = 4  # below, a visit of the inn
 READY, PLAY, GLOW = 10, 300, 60  # seconds: before the weapons, of the game, when everybody shines at the end

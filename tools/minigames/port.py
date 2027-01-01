@@ -6,12 +6,13 @@ and a breakwater that closes the cove. The rules and the proofs are those of ``v
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import rock
-from jump import cherry, gate
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import rock
+from outils.dessin.pavillon import cherry, gate
 from pagoda import RED, Draw
-from village import EDGE, OPEN, ROOM, Y, far, gable, house, middle, paving, settle, spin
-from village import lamp as stone_lamp
+from village import EDGE, ROOM, middle, settle
+from outils.dessin.maisons import OPEN, Y, far, gable, house, paving, spin
+from outils.dessin.maisons import lamp as stone_lamp
 
 SEA = Y  # the water is level with the quay, so that whoever swims can climb out
 FLOOR = Y - 4

@@ -8,7 +8,7 @@ their canvas (toile.py) beyond a small garden of their own. In front of it, the 
 import math
 
 import toile
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
     GARDEN,
     bamboos,

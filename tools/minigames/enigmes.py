@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 from foret import FL, TZ
 from terrier import CELL, ENTRY, EXIT, walk
-from village import Y
+from outils.dessin.maisons import Y
 
 HELP = (2400, 4800, 7200)  # ticks on the same puzzle: a hint, a better one, then the answer
 BREATH, BACK = 100, 40  # ticks one can run in a row; from there on one runs again

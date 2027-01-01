@@ -8,8 +8,8 @@ nearest room is always straight ahead.
 import math
 from collections import deque
 
-from arenas import hsh, noise, pick
-from village import OPEN, Y, cells
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.maisons import OPEN, Y, cells
 
 BY = 56  # its floor
 MIDDLE, SIDE, GAP = (20, -10), 4, 16  # four rooms by four

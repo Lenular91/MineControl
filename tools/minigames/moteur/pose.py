@@ -3,7 +3,8 @@
 import atelier
 import records
 import structures
-from arenas import G, GAMES
+from arenas import GAMES
+from outils.dessin.bruit import G
 from atelier import commands
 from moteur.arenes import AREA, BASE_OF, DRAWN, DUELS, OWN, RACES, ROOMS_AT, SIZE, VAST
 from moteur.commun import DIM, NS, W

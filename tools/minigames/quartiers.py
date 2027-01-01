@@ -6,7 +6,8 @@ Their places are drawn by ``hub.py``. The names of the families in the compass a
 of a game that the game knows nothing of.
 """
 
-from arenas import FAMILIES, G
+from arenas import FAMILIES
+from outils.dessin.bruit import G
 from hub import ARRIVALS, HOUSES, QUARTERS, TOWER
 
 NUMBER = {family: k for k, family in enumerate(FAMILIES, 1)}

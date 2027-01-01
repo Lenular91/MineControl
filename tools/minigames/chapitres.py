@@ -17,7 +17,7 @@ from bourg import BACK, FENCE, FRONT, HOMES, SPLIT, TREE, UP, WIDE
 from enigmes import MISSING
 from foret import FL, RIDE, TZ
 from pagoda import NEXT
-from village import Y
+from outils.dessin.maisons import Y
 
 TRADES = [h[3] for h in HOMES]
 FAMILY = (2, 5)  # how many on a photo

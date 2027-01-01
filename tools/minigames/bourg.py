@@ -7,12 +7,12 @@ doctor, then east to the tree. What the rules open or close is in ``g["bourg"]``
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import crown, hipped, limb, paste, pavilion, tree
 from foret import PLAIN, THROUGH, grow, off
-from jump import gate
+from outils.dessin.pavillon import gate
 from pagoda import Draw
-from village import Y, cells, house, spin
+from outils.dessin.maisons import Y, cells, house, spin
 
 UP = 92
 STREET = -40  # the street goes north along this line

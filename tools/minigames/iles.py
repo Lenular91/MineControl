@@ -7,7 +7,7 @@ and, in the middle, a cherry tree as high as a tower. Drawn around (0, 0); a sid
 
 import math
 
-from arenas import hsh, noise, pick
+from outils.dessin.bruit import hsh, noise, pick
 from decor import (
     AROUND,
     BEAM,
@@ -35,6 +35,7 @@ from decor import (
     waiting_room,
 )
 from pagoda import RED
+from outils.dessin.batisses import PILES, tower
 
 Y = 100  # ground: players stand one block higher
 SIDE = 72  # from the middle to the heart of an isle
@@ -43,14 +44,6 @@ LOW = 84  # who falls below is lost
 TOP = 126  # nothing is built above
 # In a side: what the game needs, the same on the four isles
 FORGE = (-10, 0)  # where iron and gold appear
-# One pile for each player of a team, by how many they are; around the middle of the forge
-PILES = (
-    ((0, 0),),
-    ((0, -2), (0, 2)),
-    ((-2, -2), (-2, 2), (2, 0)),
-    ((-2, -2), (-2, 2), (2, -2), (2, 2)),
-    ((-2, -2), (-2, 2), (2, -2), (2, 2), (0, 0)),
-)
 SPAWN = (-5, 0)
 SHOP, SMITH = (-3, -7), (-3, 7)  # the two characters
 CHEST, SAFE = (-8, -3), (-8, 3)  # of the team, of the player
@@ -177,45 +170,6 @@ def garden(B, T, s, plants, share, keep=()):
     """Plants away from where one fights; they can all be built over."""
     free = lambda x, z: (abs(z) > 5 or x < -13) and (x, z) not in keep
     scatter(B, T, s, *plants, share=share, keep=free)
-
-
-def storey(d, r, y, h, wall, posts, window):
-    """One floor of a tower: walls between posts, a window on each side."""
-    for a in range(-r, r + 1):
-        for k in range(1, h):
-            corner = abs(a) == r or a == 0 and r > 4
-            if corner:
-                b = posts
-            elif k in (1, h - 1):
-                b = BEAM + "[axis=x]"
-            else:
-                b = window if abs(a) <= r - 2 and k in (2, 3) else wall
-            d.four(a, y + k, r, b)
-        d.four(a, y + h, r, BEAM + "[axis=x]")
-
-
-def tower(x, z, y, sizes, wall, posts, window, top="gold_block", over=2):
-    """A tower of curved roofs over an open ground floor: sizes = (half width, height) from the bottom."""
-    d = Draw(x, z)
-    r, h = sizes[0]
-    for a in (-r, r):  # open: only its posts
-        for k in range(1, h):
-            d.four(a, y + k, r, "polished_blackstone" if k == 1 else posts)
-    for a in range(-r, r + 1):
-        d.four(a, y + h, r, BEAM + "[axis=x]")
-        d.four(a, y + h - 1, r, BEAM + "[axis=x]") if abs(a) > r - 2 else None
-    for i, (r, h) in enumerate(sizes):
-        if i:
-            storey(d, r, y, h, wall, posts, window)
-        y += h
-        last = i == len(sizes) - 1
-        rise = (0, 0, 1, 2, 4, 6, 8, 10, 12) if last else (0, 0, 1, 2, 3)
-        roof(d, r + over, 0 if last else sizes[i + 1][0], y, rise)
-        y += 1
-    t = max(b for (a, b, c) in d.B if (a, c) == (x, z))
-    for k, b in enumerate((top, top, "lightning_rod[facing=up]")):
-        d.p(0, t + 1 + k, 0, b)
-    return d.B
 
 
 # ---------------------------------------------------------------------- the four guardians

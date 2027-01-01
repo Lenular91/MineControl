@@ -6,11 +6,11 @@ lead over the water, or when the way down is not free.
 
 import math
 
-from arenas import hsh, noise, pick
-from hub import bed, rock
-from jump import cherry, gate
+from outils.dessin.bruit import hsh, noise, pick
+from outils.dessin.jardin import bed, rock
+from outils.dessin.pavillon import cherry, gate
 from pagoda import RED
-from village import holds
+from outils.dessin.maisons import holds
 
 Y = 84  # ground, and surface of the water
 DEEP = 4  # layers of water
