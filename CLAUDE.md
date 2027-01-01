@@ -1,200 +1,87 @@
 # CLAUDE.md – MineControl
 
-## Project overview
+MineControl is a local web application that creates, launches, manages and monitors Minecraft servers. It runs on
+Windows 11 and, since ADR 0065, as a service on Debian. It also ships **Hanami**, a Paper server of 25 minigames drawn
+by `tools/minigames`, and a Fallen Kingdom map drawn by `tools/fkmap`. One person uses each installation. Build a
+product that works, never a static dashboard or a prototype.
 
-MineControl is a local web application for creating, launching, managing and monitoring Minecraft servers on Windows 11.
+## Where things are
 
-The initial target is a single-user local installation. The architecture must remain modular and extensible to support remote server management in the future.
+| Folder | What |
+|---|---|
+| `backend/src/minecontrol/` | FastAPI, Pydantic, SQLAlchemy, SQLite, asyncio: `api/` (routes), `services/` (logic), `db/` |
+| `frontend/src/` | React, strict TypeScript, Vite, Tailwind, shadcn/ui, Recharts |
+| `tools/minigames/` | the generator of Hanami; what it builds: `backend/src/minecontrol/assets/minigames.zip` |
+| `tools/robots/`, `tools/dev/` | robots that play the minigames; scripts to test, compare and measure |
+| `docs/` | `adr/` (decisions: read the matching one before changing a feature), `ROADMAP.md`, `DEVELOPMENT.md` |
 
-The main priority is to build a fully functional product, not a static dashboard or a visual prototype.
+Details load when a file of the folder is opened with Read, Write or Edit, **not from the shell**. Working from the shell, read first:
+- minigames: `.claude/rules/hanami.md`
+- Fallen Kingdom: `.claude/rules/fallen-kingdom.md`
+- database and migrations: `.claude/rules/database.md`
 
-## Technology stack
+Skills: `/hanami-jeu` (add a game or a map), `/hanami-verif` (build, compare, play, measure), `/livraison` (review, full
+suites, Linux package, Discord text).
 
-### Frontend
+## Product and security rules
 
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- shadcn/ui
-- Recharts
+- The API listens on 127.0.0.1. Never expose it. The only remote access is Tailscale Serve to 127.0.0.1, with a
+  password, off by default (ADR 0031); remote requests can never change the remote access settings.
+- Never accept the Minecraft EULA automatically. Never kill a server that can be stopped properly.
+- Validate all API input. Keep file operations inside MineControl's folders, prevent path traversal.
+- Never run a command received from the frontend, never build a shell command by joining strings.
+- Official download sources only, checksums verified. Ask for a confirmation before anything destructive.
+- User data lives outside the repository. Never commit worlds, server files, plugin jars, backups or secrets.
+- Every version of the official manifest is supported; releases, snapshots and historical ones are told apart. Check
+  that Paper or a loader exists for a version, and which Java it needs: never assume it.
 
-### Backend
+## Code
 
-- Python
-- FastAPI
-- Pydantic
-- SQLAlchemy
-- SQLite
-- WebSockets
-- asyncio
-- psutil
+- Routes hold no logic. Models, schemas and services stay independent. REST for operations, WebSocket for live data.
+- Type Python code, handle exceptions explicitly, reuse what exists, add no dependency without a need.
+- Interface: small reusable components; loading, empty, success and error states; responsive; no invented number or status.
+- Look: dark, professional with a light gaming touch. Hanami is the default theme (ADR 0057): indigo and plum
+  surfaces, cherry pink accents, red only for danger. Few gradients, few animations.
 
-### Testing
+## Workflow
 
-- Pytest
-- Vitest (pure frontend logic, `src/**/*.test.ts`)
-- Playwright
+1. Look at the existing code and ADR, say what you will do and the risks, then go in small tested steps.
+2. For a bug, write the failing test first. Never say that something works without having tried it.
+3. Review the branch diff before merging, whoever wrote it. Never rewrite large parts without a reason.
+4. Test with a separate `MINECONTROL_DATA_DIR`, never with the user's real servers.
+5. Report in a few lines: what changed, what was checked, what is left.
 
-## Architecture principles
-
-- Keep frontend and backend separated.
-- Use REST APIs for standard operations.
-- Use WebSockets for real-time communication.
-- Separate business logic from API routes.
-- Use dedicated services for process management, downloads and monitoring.
-- Keep database models, schemas and services independent.
-- Store user data outside the source repository.
-- Never commit Minecraft worlds, server binaries, backups or secrets.
-
-## Minecraft management rules
-
-- Support all Minecraft versions available in the official version manifest, subject to their runtime requirements.
-- Clearly distinguish releases, snapshots and historical versions.
-- Do not assume that Paper or another server implementation supports every Minecraft version.
-- Verify implementation availability before installation.
-- Detect the required Java runtime for each version.
-- Never automatically accept the Minecraft EULA.
-- Use official and trusted download sources.
-- Verify downloads when checksums or signatures are available.
-- Run Minecraft instances as independent Java processes.
-- Do not use shell command concatenation to execute server processes.
-- Keep references to active processes and manage their lifecycle safely.
-
-## Security rules
-
-- Bind the backend to 127.0.0.1 by default.
-- Never expose the administration API publicly. The only remote access allowed
-  is through Tailscale Serve to 127.0.0.1 on the user's own private network,
-  password-protected and disabled by default (ADR 0031); remote requests can
-  never change the remote access settings.
-- Validate all incoming API data.
-- Prevent path traversal.
-- Restrict file operations to authorized MineControl directories.
-- Never execute arbitrary operating system commands received from the frontend.
-- Protect secrets and API keys.
-- Require explicit confirmation for destructive operations.
-- Never terminate a server forcefully when a graceful shutdown is possible.
-
-## Frontend guidelines
-
-- Use strict TypeScript.
-- Build reusable components.
-- Keep components small and maintainable.
-- Use a consistent design system.
-- Implement loading, empty, success and error states.
-- Avoid fake statistics or simulated server statuses.
-- Ensure responsive layouts.
-- Keep the interface professional with a subtle gaming identity.
-
-## Design direction
-
-MineControl uses a hybrid professional/gaming visual identity.
-
-- Dark interface.
-- Hanami is the default theme: a Japanese garden at night, lit by lanterns
-  (ADR 0057). Three other themes stay available.
-- Indigo and plum surfaces, cherry pink accents. Red only means danger.
-- Subtle neon details.
-- Clean typography.
-- Modern cards and charts.
-- Clear navigation.
-- Minimal and purposeful animations.
-
-Avoid excessive gradients, unnecessary animations and cluttered layouts.
-
-## Code quality
-
-- Follow existing project conventions.
-- Add type annotations to Python code.
-- Use Pydantic for API validation.
-- Handle exceptions explicitly.
-- Add tests for important business logic.
-- Do not duplicate existing functionality.
-- Do not introduce unnecessary dependencies.
-- Keep documentation up to date.
-
-## Development workflow
-
-Before implementing a feature:
-
-1. Inspect the existing project structure.
-2. Identify the relevant components and services.
-3. Explain the proposed implementation.
-4. Identify potential risks.
-5. Implement in small, testable steps.
-6. Run relevant tests.
-7. Report modified files and remaining issues.
-
-For a bug, reproduce it with a failing test before fixing it. Review the branch
-diff before merging a phase, whoever wrote it.
-
-Never rewrite large parts of the project without justification.
-
-Never claim that a feature works without testing it.
+Spend little: search before reading, read the part you need, send independent commands together, run long work in the
+background and do not poll it, filter long outputs. Subagents only when they are worth it.
 
 ## Commands
 
-Run backend commands from `backend/` and frontend commands from `frontend/`.
-See [the development guide](docs/DEVELOPMENT.md) for the full setup.
+Backend commands run from `backend/`, frontend ones from `frontend/`, `tools/` ones from the root.
 
 | Need | Command |
 |---|---|
 | Backend checks | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` |
-| Backend tests | `uv run pytest tests/unit/test_x.py` (full suite: 6 to 7 minutes) |
+| Some backend tests | `uv run pytest tests/unit/test_x.py` |
+| Every backend test | `backend/.venv/Scripts/python -X utf8 tools/dev/suite.py` (8 to 12 minutes, in the background) |
 | Frontend checks | `npm run typecheck`, `npm run lint`, `npm run check:contrast`, `npm run build` |
-| Frontend unit tests | `npm test` (under a second) |
-| Frontend page tests | `npx playwright test e2e/x.spec.ts` (full suite: about 2 minutes) |
+| Frontend tests | `npm test` (a second), `npx playwright test e2e/x.spec.ts` (all: 2 minutes) |
 | API types | `npm run api:types` after any API change, then commit `schema.ts` |
-| Preview | `scripts\preview.cmd` from the root (port 8791, its own test profile) |
+| Preview | `scripts\preview.cmd` (port 8791, its own test profile) |
 
-- For a small fix, run the related tests, `npm test`, ruff, mypy, typecheck
-  and lint. Run every suite before a push or a merge.
-- The preview runs the user's test servers. Before restarting it, ask, then stop
-  each server gracefully.
-- Do not run Prettier: the frontend has no Prettier setup.
+- Small fix: related tests, `npm test`, ruff, mypy, typecheck, lint. Every suite: before a push or a merge.
+- The preview runs the user's test servers: ask before restarting it, then stop each server properly.
+- Never run Prettier: the frontend has no setup for it.
 
 ## Git
 
-- Work on a branch. Push or merge into `main` only when the user asks.
-- Put `[skip ci]` in the subject of commits and merges. Each push to `main` runs
-  the Windows CI and uses limited Actions minutes.
-- Stage files by name. The repository is public: no personal data in files,
-  commits or test data.
-- Publish a tag or a release only after the user agrees.
+- Work on a branch. Push, merge into `main`, tag, release or deploy only when the user asks.
+- `[skip ci]` in the subject of every commit and merge: a push to `main` runs the Windows CI, whose minutes are limited.
+- The repository is public: no personal data, no path of a computer, no secret. Stage files by name.
+- `.githooks` refuses a commit that breaks these rules (identity, secrets, personal data, Ruff, minigames sources and
+  archive out of step), in under two seconds. New clone: `git config core.hooksPath .githooks`. Never use `--no-verify`.
 
-Two Claude Code hooks in `.claude/` help with this: one formats and lints each
-backend Python file changed with Edit or Write, the other refuses a commit or a
-merge without `[skip ci]`. Files changed from a shell are not linted by the hook.
+## Texts
 
-## Language and texts
-
-- Answer the user in French. Write code, comments and commits in English.
-- The interface and the guides in `docs/` are in French, the changelog in English.
-- Do not use em dashes in published texts (README, changelog, docs, releases).
-- Update `CHANGELOG.md` (first section, `[Unreleased]`) with each visible change.
-
-## FallenKingdom plugin
-
-Facts checked on version 2.24.10. Never modify or redistribute the plugin.
-
-- It writes `save.yml` every 5 minutes and when it stops. Changes made in game are
-  followed from the console until then (`services/fk_console.py`).
-- Stopping a game also cancels these saves until the server restarts. At start-up, it
-  resumes the game found in `save.yml`.
-- `/fk game start` prints nothing in the console, but a second one is refused, which
-  confirms the first. `/fk game stop` must be sent twice.
-- `fk team chestsRoom offset 99` is always refused, and its answer tells whether a game runs.
-- Accepted commands answer with `[Fk]`, errors do not. Match the exact answer
-  expected for a command, never just any `[Fk]` line.
-- Lock chest names are not unique: identify a chest by its position.
-- Reading the map never saves the world. Only the user's button does.
-
-## Current status
-
-Phases 1 to 49 are in `main`, except the unchecked items of
-[the roadmap](docs/ROADMAP.md), which are mostly checks in a real game. Read the
-matching ADR in `docs/adr/` before changing a feature.
-
-Use a separate data directory for tests (`MINECONTROL_DATA_DIR`). Never use the
-user's real servers for a test.
+- Answer the user in French. Code, comments and commits in English. Interface and guides in `docs/` in French.
+- No em dash in published texts (README, changelog, docs, releases).
+- Each visible change goes to `CHANGELOG.md`, section `[Unreleased]`, in English.

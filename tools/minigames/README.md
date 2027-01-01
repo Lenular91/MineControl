@@ -6,7 +6,7 @@ Draws the lobby and the arenas, then writes the two files MineControl needs
 - `backend/src/minecontrol/assets/minigames.zip`: settings and data pack
 - `resource-packs/minijeux-<checksum>.zip`: icons and font, downloaded by players
 
-Run from the repository root, with a folder holding the four plugin jars
+Run from the repository root, with a folder holding the five plugin jars
 (the versions listed in `PLUGINS`, from Modrinth):
 
     backend/.venv/Scripts/python tools/minigames/build.py <folder>
@@ -100,7 +100,7 @@ with its own functions, drawn from the same map a little further east. `salles.p
 a room for the size a player picks, and shares out an evening. A game with fewer places than the server
 has `most` in `arenas.py`: `places.py` counts them. The characters of the lobby
 and the shops are painted in `personnages.py`: skins, hats and tools go in the resource
-pack, which must stay under 150 KB.
+pack, which must stay under 3.5 MB.
 
 `groupes.py` writes `/party`, the groups that follow their leader, and `banniere.py` the banner of the
 player list ([ADR 0071](../../docs/adr/0071-groupes-et-liste-des-joueurs.md)).

@@ -93,6 +93,34 @@ npm run test:e2e
 
 ## Tâches courantes
 
+### Contrôles avant un commit
+
+Une fois par copie du dépôt :
+
+```bat
+git config core.hooksPath .githooks
+```
+
+Git lance alors `.githooks/check_commit.py` à chaque commit et à chaque fusion, quel que soit l'outil. En moins de deux secondes, il refuse
+une autre identité que celle du projet, un secret, une donnée personnelle, un chemin d'ordinateur, un plugin `.jar`, du Python refusé
+par Ruff, une archive des mini-jeux qui ne correspond pas à ses sources, et un sujet sans `[skip ci]`. Une fausse alerte se lève en
+finissant la ligne par `commit-check: allow`. Le contrôle lit ce qui est préparé dans Git (`git add`), pas ce
+qui est sur le disque. Les constructions et les suites complètes se lancent avant une fusion, pas ici.
+
+### Scripts de `tools/dev/`
+
+Chaque script explique ses options en tête de fichier.
+
+| Script | Ce qu'il fait |
+|---|---|
+| `suite.py` | tous les tests du backend en dix processus, cinq à la fois (8 à 12 minutes) ; `suite.py minigames` pour une partie |
+| `archive.py` | ce qu'un changement a fait à l'archive des mini-jeux, et sa taille |
+| `server.py` | garde un serveur d'essai ouvert, lui parle, montre une fenêtre ou les listes affichées |
+| `package.py` | vérifie que le paquet Linux contient bien les fichiers du dossier |
+| `shape.py` | taille du code, fonctions les plus longues, imports en cercle |
+| `furniture.py`, `sheets.py` | le mobilier et les fenêtres de l'imposteur |
+| `context.py` | ce que pèse une session neuve de Claude Code |
+
 ### Tester sous Linux (ADR 0065)
 
 La CI ne tourne que sous Windows. Après un changement qui touche aux processus, aux
