@@ -17,7 +17,14 @@ from typing import Any
 import pytest
 
 GENERATOR = Path(__file__).parents[3] / "tools/minigames"
-MAP = {"told": {"id": "one", "beds": [(1, 2, 3)]}, "cells": {(0, 64, 0): "stone"}, "laid": None}
+MAP = {
+    "told": {"id": "one", "beds": [(1, 2, 3)]},
+    "count": {"stone": 1},
+    "top": 64,
+    "mark": "",
+    "cells": {(0, 64, 0): "stone"},
+    "laid": None,
+}
 SOURCES = {
     "moteur/atelier.py": "from outils import blocs\n",
     "outils/blocs.py": "FULL = 1\n",
@@ -160,6 +167,73 @@ def test_a_damaged_file_is_refused(cache: ModuleType, damage: Any) -> None:
     assert _build(cache).why == {}, "a good one took its place"
 
 
+def _head(**changes: Any) -> Any:
+    """A change of the first line of a file: it stays valid JSON."""
+
+    def damage(data: bytes) -> bytes:
+        first, body = data.split(b"\n", 1)
+        head = json.loads(first)
+        for where, value in changes.items():
+            *way, last = where.split("__")
+            inner = head
+            for step in way:
+                inner = inner[step]
+            inner[last] = value
+        return json.dumps(head).encode() + b"\n" + body
+
+    return damage
+
+
+WRONG = [None, [], ["x"], "x", 1, True, {}, {"x": None}]
+
+
+@pytest.mark.parametrize("value", WRONG, ids=repr)
+@pytest.mark.parametrize(
+    "where", ["made_of", "made_of__files", "made_of__plan", "made_of__map", "sha256"]
+)
+def test_a_head_that_is_json_but_says_nonsense_is_refused(
+    cache: ModuleType, where: str, value: object
+) -> None:
+    _build(cache)
+    file = cache.ROOT / ".cache/one.carte"
+    file.write_bytes(_head(**{where: value})(file.read_bytes()))
+    second = _build(cache)
+    assert list(second.why) == ["one"] and second.kept == ["two"]
+    assert _build(cache).why == {}
+
+
+def _signed(body: bytes) -> Any:
+    """Another content, with the checksum that goes with it."""
+    return lambda data: _head(sha256=hashlib.sha256(body).hexdigest())(
+        data.split(b"\n", 1)[0] + b"\n" + body
+    )
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda data: b"[" * 200_000 + b"\n",
+        lambda data: b"null\n",
+        _signed(b""),
+        _signed(b"not compressed"),
+        _signed(zlib.compress(b"")),
+        _signed(zlib.compress(b"not a pickle")),
+        _signed(zlib.compress(b"0.")),
+        _signed(zlib.compress(pickle.dumps(None))),
+        _signed(zlib.compress(pickle.dumps({"told": {}}))),
+        _signed(zlib.compress(pickle.dumps({**MAP, "told": None}))),
+    ],
+    ids=["deep", "null", "empty", "raw", "zero", "text", "stack", "none", "parts", "told"],
+)
+def test_a_content_that_is_no_map_is_refused(cache: ModuleType, damage: Any) -> None:
+    _build(cache)
+    file = cache.ROOT / ".cache/one.carte"
+    file.write_bytes(damage(file.read_bytes()))
+    second = _build(cache)
+    assert second.why == {"one": "file damaged"} and second.kept == ["two"]
+    assert _build(cache).why == {}
+
+
 def test_the_file_of_another_map_is_refused(cache: ModuleType) -> None:
     _build(cache)
     (cache.ROOT / ".cache/two.carte").replace(cache.ROOT / ".cache/one.carte")
@@ -223,7 +297,7 @@ def test_an_interrupted_build_leaves_nothing_that_is_read(
     with monkeypatch.context() as patch:
         patch.setattr(os, "replace", killed)
         with pytest.raises(KeyboardInterrupt):
-            kept.put("one", moved, {"told": "half"}, [])
+            kept.put("one", moved, {**MAP, "top": 65}, [])
     folder = cache.ROOT / ".cache"
     [part] = folder.glob("*.part")
     assert _build(cache).why == {}
@@ -246,7 +320,7 @@ def test_old_maps_go_and_nothing_else(cache: ModuleType) -> None:
 
 
 def test_builds_at_the_same_time_read_whole_maps_or_none(cache: ModuleType) -> None:
-    big = {"told": {}, "cells": {(n, 0, 0): "stone" for n in range(5000)}}
+    big = {**MAP, "cells": {(n, 0, 0): "stone" for n in range(5000)}}
     folder = cache.ROOT / ".cache"
     wrong: list[object] = []
 

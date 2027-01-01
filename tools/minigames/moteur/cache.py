@@ -78,6 +78,21 @@ class Plain(pickle.Unpickler):
         raise pickle.UnpicklingError(f"{module}.{name} has no place in the cache")
 
 
+# What is kept of a map, and its kind: see « one » (atelier.py)
+PARTS = {"told": dict, "count": dict, "top": int, "mark": str, "cells": dict, "laid": (tuple, type(None))}
+
+
+def opened(body: bytes):
+    return Plain(io.BytesIO(zlib.decompress(body))).load()
+
+
+def whole(made) -> bool:
+    """Is it a map, with all its parts?"""
+    if not isinstance(made, dict) or made.keys() != PARTS.keys():
+        return False
+    return all(isinstance(made[part], kind) for part, kind in PARTS.items())
+
+
 class Cache:
     def __init__(self, folder: Path = FOLDER):
         self.folder = folder
@@ -104,21 +119,20 @@ class Cache:
         """What is kept for this map, or None when it has to be drawn."""
         imports.cache_clear(), reached.cache_clear()
         now = self.before[name] = self.made_of(name, job)
-        try:
-            with (self.folder / f"{name}.carte").open("rb") as file:
-                head, body = json.loads(file.readline()), file.read()
-            then, sha = head["made_of"], head["sha256"]
-        except FileNotFoundError:
+        file = self.folder / f"{name}.carte"
+        if not file.exists():
             return self.refuse(name, "never drawn")
-        except (OSError, ValueError, KeyError, TypeError):
-            return self.refuse(name, "file damaged")
-        if then != now:
-            return self.refuse(name, changed(then, now))
-        if hashlib.sha256(body).hexdigest() != sha:
-            return self.refuse(name, "file damaged")
+        # Anything may be in that file, and go wrong in any way: the only answer is to draw the map again
         try:
-            made = Plain(io.BytesIO(zlib.decompress(body))).load()
-        except (zlib.error, pickle.UnpicklingError, EOFError, ValueError):
+            first, body = file.read_bytes().split(b"\n", 1)
+            head = json.loads(first)
+            then = head["made_of"]
+            if then != now:
+                return self.refuse(name, changed(then, now))
+            made = opened(body) if hashlib.sha256(body).hexdigest() == head["sha256"] else None
+        except Exception:
+            return self.refuse(name, "file damaged")
+        if not whole(made):
             return self.refuse(name, "file damaged")
         self.kept.append(name)
         return made
@@ -143,20 +157,21 @@ class Cache:
             return False
         body = zlib.compress(pickle.dumps(made, 5), 1)
         try:
-            Plain(io.BytesIO(zlib.decompress(body))).load()
+            assert whole(opened(body)), f"{name}: the drawing does not give what the cache keeps (PARTS)"
         except pickle.UnpicklingError as error:
             self.why[name] += (
                 f", and its drawing tells something that is not plain values ({error}): not kept"
             )
             return False
         head = json.dumps({"made_of": told, "sha256": hashlib.sha256(body).hexdigest()}).encode()
-        self.folder.mkdir(exist_ok=True)
         part = self.folder / f"{name}.{uuid.uuid4().hex}.part"
         try:
+            self.folder.mkdir(exist_ok=True)
             part.write_bytes(head + b"\n" + body)
             os.replace(part, self.folder / f"{name}.carte")
         except OSError:  # another build reads or writes the same one: it says the same thing
-            part.unlink(missing_ok=True)
+            if part.exists():
+                part.unlink()
             return False
         return True
 
