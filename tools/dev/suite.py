@@ -1,4 +1,4 @@
-"""The backend tests in ten processes, five at a time: 6 to 8 minutes instead of an hour. Run it in the background.
+"""The backend tests in ten processes, five at a time: 8 to 12 minutes instead of an hour. Run it in the background.
 
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py                every test
     backend/.venv/Scripts/python -X utf8 tools/dev/suite.py minigames      the files whose name holds this word

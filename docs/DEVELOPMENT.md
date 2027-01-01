@@ -112,7 +112,7 @@ Chaque script explique ses options en tête de fichier.
 
 | Script | Ce qu'il fait |
 |---|---|
-| `suite.py` | tous les tests du backend en dix processus, cinq à la fois (6 à 8 minutes) ; `suite.py minigames` pour une partie |
+| `suite.py` | tous les tests du backend en dix processus, cinq à la fois (8 à 12 minutes) ; `suite.py minigames` pour une partie |
 | `archive.py` | ce qu'un changement a fait à l'archive des mini-jeux, et sa taille |
 | `server.py` | garde un serveur d'essai ouvert, lui parle, montre une fenêtre ou les listes affichées |
 | `package.py` | vérifie que le paquet Linux contient bien les fichiers du dossier |

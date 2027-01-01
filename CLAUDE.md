@@ -62,7 +62,7 @@ Backend commands run from `backend/`, frontend ones from `frontend/`, `tools/` o
 |---|---|
 | Backend checks | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` |
 | Some backend tests | `uv run pytest tests/unit/test_x.py` |
-| Every backend test | `backend/.venv/Scripts/python -X utf8 tools/dev/suite.py` (6 to 8 minutes, in the background) |
+| Every backend test | `backend/.venv/Scripts/python -X utf8 tools/dev/suite.py` (8 to 12 minutes, in the background) |
 | Frontend checks | `npm run typecheck`, `npm run lint`, `npm run check:contrast`, `npm run build` |
 | Frontend tests | `npm test` (a second), `npx playwright test e2e/x.spec.ts` (all: 2 minutes) |
 | API types | `npm run api:types` after any API change, then commit `schema.ts` |
