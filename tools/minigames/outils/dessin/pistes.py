@@ -209,7 +209,7 @@ class Track:
         holds({c: b for c, b in B.items() if not b.startswith("bamboo[") and "trapdoor" not in b})
 
     def finish(self, B, g, spots, legs=True):
-        """The room where one waits, the checks, and what the rules need (bateaux.py). Returns the blocks."""
+        """The room where one waits, the checks, and what the rules need. Returns the blocks."""
         seats = waiting_room(B, *ROOM, g["glass"])
         for a in (-8, 8) if legs else ():
             for c in (-4, 4):

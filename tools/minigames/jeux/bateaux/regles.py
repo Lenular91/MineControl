@@ -1,4 +1,4 @@
-"""The boat race: what it adds to the rules of a race (« race » in build.py), on the ice of its six tracks.
+"""The boat race: what it adds to the rules of a race (course.py), on the ice of its six tracks.
 
 Everybody drives a boat of their own, which nothing breaks. Who gets out of it, takes the one of somebody
 else or falls in the lake comes back to the last gate, in a new one: it is also the way out of a corner.

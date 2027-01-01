@@ -1,4 +1,4 @@
-"""What the players of the impostor hold and wear (imposteur.py).
+"""What the players of the impostor hold and wear (regles.py).
 
 The blade, the mask and the map: in the hands of a player their model is empty for everybody else. Held in the open,
 they would tell who it is. The suit of the crew is one piece of cloth, dyed, that hides the skin.

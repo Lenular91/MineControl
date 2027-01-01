@@ -7,11 +7,13 @@ paths:
 ---
 # Hanami, the minigames server
 
-`tools/minigames/README.md` says which file holds what: search it, do not read it whole. New game or map: `/hanami-jeu`.
+Everything about one game is in `tools/minigames/jeux/<id>/`; `tools/minigames/README.md` says what the other folders hold. New game or map: `/hanami-jeu`.
 After a change: `/hanami-verif`.
 
 - **Tests read the built archive, not the sources.** Rebuild before testing (2 min 30, in the background):
   `backend/.venv/Scripts/python -X utf8 tools/minigames/build.py <folder of the five plugin jars>`. The same sources give the same bytes.
+- For trials, `--cache` draws again only the maps that changed. What is committed or delivered comes from a build **without** it.
+- A game never imports another one: what two games need goes to `outils/` (a test checks it).
 - A test that creates a server uses the fixture `small` (`backend/tests/support/minigames_server.py`): the whole archive is
   thousands of files, slow to write. Read what the games hold with `support/minigames_pack.py`: it opens the real one once.
 - In `build.py`, raise `REVISION` with every change, and `MAP` too when a drawn map changes.
@@ -26,6 +28,6 @@ After a change: `/hanami-verif`.
 - A new score per arena needs a name of its own: BedWars and Rush already use `#<id>_ev`.
 - zMenu makes an item once when only its `item-model` holds a changing value: `fenetres.alive()` puts the value in the name.
 - Minecraft shows `sidebar.team.<colour>` to every team of that colour on the whole server: show such a list only during the game.
-- What a player types never runs as a command (`toile.py` reads it letter by letter).
+- What a player types never runs as a command (`outils/regles/toile.py` reads it letter by letter).
 - Everything keeps the Hanami style, and texts shown to players are in French.
 - Ruff on the generator: `--select F` only. Do not cut the long `rules()` functions.

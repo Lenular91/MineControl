@@ -1,7 +1,7 @@
 """Build Battle: twenty rooms open to the sky, one for each builder, drawn around (0, 0).
 
 Painted walls hide each plot from the others until the visit. They are thicker than an arm is long, and higher
-than anybody flies (batir.py), which also repairs them from their copy. ``check`` stops the build when a plot is
+than anybody flies (regles.py), which also repairs them from their copy. ``check`` stops the build when a plot is
 not empty and flat, or when a wall has a hole.
 """
 

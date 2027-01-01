@@ -1,4 +1,4 @@
-"""The pictures of the drawing games in the pack: brushes, bucket, rubber... (toile.py, pictionary.py, telephone.py).
+"""The pictures of the drawing games in the pack: brushes, bucket, rubber... (toile.py).
 
 « 1 » is what takes the colour of the item (its first custom_model_data colour)."""
 

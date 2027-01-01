@@ -1,4 +1,4 @@
-"""Diving into the pool of the others to score: what Shiro (tours.py) and The Towers (towers.py) share.
+"""Diving into the pool of the others to score: what Shiro and The Towers share.
 
 A dive is a point for the team, and the diver is back home with all they carry. Alone, or with friends of the same
 team, it is a race: a few dives into the pool on the other side.

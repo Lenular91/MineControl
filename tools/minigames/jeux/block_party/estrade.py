@@ -1,6 +1,6 @@
 """Block Party: a dance floor hung over a pond, in the middle of a summer festival, drawn around (0, 0).
 
-The floor itself is laid by the rules (bal.py), from the drawings of motifs.py. ``check`` stops the build when
+The floor itself is laid by the rules (regles.py), from the drawings of motifs.py. ``check`` stops the build when
 something hangs in the way of who falls.
 """
 

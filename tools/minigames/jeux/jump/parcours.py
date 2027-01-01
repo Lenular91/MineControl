@@ -1,6 +1,6 @@
 """Two more courses for the Jump: a frozen cliff climbed in zigzag, and a giant skeleton out of a black pond.
 
-Both use the rules and the proofs of ``jump.py``; only the way, the pads and the scenery are their own.
+Both use the rules and the proofs of ``spirale.py``; only the way, the pads and the scenery are their own.
 """
 
 import math

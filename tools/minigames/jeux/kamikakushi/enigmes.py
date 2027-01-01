@@ -128,7 +128,7 @@ def pairs(g):
 
 
 def rules(g, k):
-    """Writes the functions of the puzzles. k: the helpers of kamikakushi.py. Returns what its scenes call."""
+    """Writes the functions of the puzzles. k: the helpers of regles.py. Returns what its scenes call."""
     F, n, call, put, at, also = k.F, k.n, k.call, k.put, k.at, k.also
     alive, free, here, NS, ST, SNBT, cx = k.alive, k.free, k.here, k.NS, k.ST, k.SNBT, g["x"]
     sound, near, tell, title, ours, notice = k.sound, k.near, k.tell, k.title, k.ours, k.notice

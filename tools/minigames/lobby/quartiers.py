@@ -15,7 +15,7 @@ ORDER = lambda family: f"trigger mj_quartier set {NUMBER[family]}"
 
 
 def signs(text, small):
-    """text, small: the texts of the lobby and their small capitals (build.py)."""
+    """text, small: the texts of the lobby and their small capitals (accueil.py)."""
     name = lambda family, size, x, y, z: text(
         x + 0.5,
         G + y,

@@ -84,7 +84,7 @@ SKY = dict(x1=12, x2=50, z1=-60, z2=-44, y1=2, y2=13)  # where the lanterns to s
 
 
 def write(c):
-    """Writes the functions; c: what the rules share (imposteur.py)."""
+    """Writes the functions; c: what the rules share (regles.py)."""
     F, call, bar, say, ST, DIM, i = c.F, c.call, c.bar, c.say, c.ST, c.DIM, c.i
     mine, spot, game, visit, SNBT = c.mine, c.spot, c.game, c.visit, c.SNBT
     ROSE, YELLOW, RED, GREEN = c.ROSE, c.YELLOW, c.RED, c.GREEN

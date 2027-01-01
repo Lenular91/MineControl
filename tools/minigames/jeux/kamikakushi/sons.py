@@ -434,7 +434,7 @@ def make():
         k = int(a * RATE)
         crownwind[k : k + len(n)] += n[: len(crownwind) - k]
     out["arbre"] = ring(crownwind, s, 1.5)
-    # ------------------------------------------------------------------ the impostor (imposteur.py)
+    # ------------------------------------------------------------------ the impostor
     tone = lambda f, s, fade=5.0: np.sin(phase(np.full(int(s * RATE), float(f)))) * np.exp(-fade * T(s) / s)
     pluck = lambda f, s=1.1: (tone(f, s, 6) + 0.5 * tone(2.01 * f, s, 9) + 0.22 * tone(3.02 * f, s, 13)) * np.minimum(1, T(s) * 400)  # fmt: skip
     swell = lambda f, s: hard(saw(np.full(int(s * RATE), float(f))) + saw(np.full(int(s * RATE), f * 1.007)), 1.5) * curve(s, (0, 0), (0.7, 1), (1, 0))  # fmt: skip

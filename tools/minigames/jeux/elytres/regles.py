@@ -1,4 +1,4 @@
-"""The elytra race: what it adds to the rules of a race (« race » in build.py), through the rings of vallee.py and
+"""The elytra race: what it adds to the rules of a race (course.py), through the rings of vallee.py and
 dragon.py.
 
 Everybody wears wings that nothing breaks. The game itself flies the player: the only way to give them speed is an

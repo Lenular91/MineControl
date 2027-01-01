@@ -2,7 +2,7 @@
 
 A painter holds the right button: each tick, the point they look at is worked out from their eyes, and a line
 is drawn from the last one. Colours are taken by looking at the pots on both sides of the canvas. Pictionary
-(pictionary.py) has one canvas, the drawn telephone (telephone.py) has one for each player.
+has one canvas, the drawn telephone has one for each player.
 
 A canvas stands along x. Its back is towards ``side``: -1 when one looks at it from the south, 1 from the north.
 Behind it, in the wall, are its last states, for the « undo » tool.

@@ -7,7 +7,7 @@ are taken off in one place, before any reader sees the line.
 
 import re
 
-FOUNDER, ADMIN = "♛ FONDATEUR ", "✿ ADMIN "  # on a minigames server (tools/minigames/titres.py)
+FOUNDER, ADMIN = "♛ FONDATEUR ", "✿ ADMIN "  # Hanami: tools/minigames/lobby/titres.py
 MASTER = "♛ MAÎTRE DU JEU "  # of a Fallen Kingdom
 MASTER_LEGACY = "§6§l♛ MAÎTRE §d"  # 16 characters at most before Minecraft 1.13
 

@@ -10,14 +10,16 @@ ones in the background.
 | Step | Command | Time |
 |---|---|---|
 | 1. Real mistakes | `cd backend && uv run ruff check --select F ../tools/minigames` | 1 s |
-| 2. Build | `PY tools/minigames/build.py <plugins>` | 2 min 30 |
+| 2. Build | `PY tools/minigames/build.py <plugins>`, with `--cache` while you try things | 2 min 30 |
 | 3. Compare | `PY tools/dev/archive.py diff`, then `--show <words>` | 2 s |
 | 4. Tests | `PY tools/dev/suite.py minigames` (one game: `cd backend && uv run pytest tests/unit/test_minigames_<game>.py`) | 4 min |
 | 5. Play | `PY tools/robots/campaign.py --data <profile> --server <id> --arenas rush,rush_s2` | 1 min |
 | 6. Measure | `PY tools/robots/perf.py ...`, `PY tools/dev/archive.py size` | 20 min |
 
-- `<plugins>`: a folder with the five jars (`PLUGINS` in `build.py`), outside git: `dist/outils-session/plugins` if it is there, else
+- `<plugins>`: a folder with the five jars (`PLUGINS` in `moteur/archive.py`), outside git: `dist/outils-session/plugins` if it is there, else
   download those exact versions from Modrinth.
+- `--cache` draws again only the maps that changed, and says which ones and why. Before a commit of the archive or a delivery: a build **without** it.
+- One module alone, from `tools/minigames`: `python -X utf8 -m jeux.dropper.chute`.
 - **Tidying the code must give « identical, byte for byte ».** For a change that is meant, every changed file must be one you expected.
 - Play the touched games only, every arena (30 minutes) before a delivery. `<profile>` is a test profile with a minigames server:
   reuse one of a temporary folder, or make one as `tools/robots/README.md` says. Never the user's servers.

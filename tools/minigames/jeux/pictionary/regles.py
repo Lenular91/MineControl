@@ -1,4 +1,4 @@
-"""Pictionary: the rules, as functions of the data pack (the canvas is toile.py, the theatre peintres.py).
+"""Pictionary: the rules, as functions of the data pack (the canvas is toile.py, the theatre theatre.py).
 
 Each player draws in turn, one of three words; the others type what they see with /d. The first ones to find get
 the most points, and the one who draws gets some for each of them. Alone, the canvas is free.

@@ -1,4 +1,4 @@
-"""Kamikakushi, chapters 3 to 6. The places are in bourg.py, the first two chapters in kamikakushi.py.
+"""Kamikakushi, chapters 3 to 6. The places are in bourg.py, the first two chapters in regles.py.
 
  13 the village: a bowl too many on every table    17 the tree: seven lanterns, in the order of the years
  14 the telephone, and the lights to put out       18 the lantern without a name

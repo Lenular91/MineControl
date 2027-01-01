@@ -319,7 +319,7 @@ def planted(B, cells, wet, over):
 
 
 def circuit(g):
-    """The blocks; fills ``g`` with what the rules need (bateaux.py)."""
+    """The blocks; fills ``g`` with what the rules need (regles.py)."""
     B = {}
     cells, wet = land()
     ground(B, cells, wet)

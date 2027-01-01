@@ -1,4 +1,4 @@
-"""The drawn telephone: the rules, as functions of the data pack (the canvas is toile.py, the house peintres.py).
+"""The drawn telephone: the rules, as functions of the data pack (the canvas is toile.py, the house maison.py).
 
 Everybody writes a sentence, the next player draws it, the next one writes what they see, and so on until each
 story went round the table. Then the theatre shows them all, step by step, and hearts go to the best ones.
