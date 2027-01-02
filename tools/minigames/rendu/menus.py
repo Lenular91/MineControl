@@ -3,10 +3,9 @@
 from types import SimpleNamespace
 
 from jeux.liste import ALL, GAMES
-from lobby import catalogue, fondateur, groupes, profil
+from lobby import catalogue, fondateur, groupes, pages, profil
 from moteur import numeros, records, rejouer, salles
 from moteur.arenes import (
-    BASE_OF,
     CHOICES,
     DUELS,
     GATHER,
@@ -24,14 +23,7 @@ from moteur.arenes import (
 from moteur.commun import NS, SC, D, W
 from moteur.plan import found
 from outils.regles import duels, toile
-from rendu import fenetres, pieces, tableaux
-
-
-def frame(site, name, draw, text, hexa):
-    """The title of a window; draw(text): its background, drawn once for the windows that share a name."""
-    if name not in site.sheets:
-        site.sheets[name] = draw(text)
-    return fenetres.title(list(site.sheets).index(name), f"<{hexa}><b>{SC(text)}</b>")
+from rendu import cadre, fenetres, pieces
 
 
 def window(site, name, content):
@@ -39,20 +31,21 @@ def window(site, name, content):
     W(z / f"inventories/{name}.yml", D(fenetres.dress(content)))
 
 
-EARLY = (
-    "hide_seek",
-    "loup_garou",
-)  # their windows came before those of the duels: each background keeps its number
-rgb = fenetres.rgb
-told = lambda g: ["<gray>" + line for rule in g["rules"] for line in fenetres.lore(rule)]
+def maker(site):
+    """make(name, title without the pack, rows): a new window, in the font that they all share."""
+    return lambda name, plain, rows=6: cadre.Window(site.letters, name, plain, rows)
+
+
+told = lambda g: ["<gray>" + line for rule in g["rules"] for line in cadre.lore(rule)]
+tip, CLOSE = cadre.Window.tip, cadre.CLOSE
 
 
 def named_maps(g):
     """The maps of a game, six at most, on lines that fit beside the window."""
     names = [o["map"].replace(" ", "\u00a0") for o in HALLS(g)]  # a name is never cut
-    more = len(names) - fenetres.CARDS
-    text = ", ".join(names[: fenetres.CARDS]) + (f"… et {more} autres" if more > 1 else "… et une autre" if more == 1 else "")
-    first, *rest = fenetres.lore(text, 38)
+    more = len(names) - catalogue.PER_CHOICE
+    text = ", ".join(names[: catalogue.PER_CHOICE]) + (f"… et {more} autres" if more > 1 else "… et une autre" if more == 1 else "")
+    first, *rest = cadre.lore(text, 38)
     return [f"<#ff9ecf>◆ <gray>{SC('cartes')} <white>{first}", *(f"<white>   {line}" for line in rest)]
 
 
@@ -64,38 +57,42 @@ facts = lambda g: [
         [f"<#ff9ecf>◆ <gray>{SC('carte')} <white>{g['map']}"] if g not in MAPPED else named_maps(g)
     ),
 ]
-run = lambda *commands: [{"type": "close"}, {"type": "player_command", "commands": list(commands)}]
-given = lambda key, value, how="EQUAL_TO": {
-    "requirements": [
-        {"type": "placeholder", "placeholder": f"%zmenu_argument_{key}%", "value": str(value), "action": how}
-    ]
-}
+about = lambda g: tip(g["hexa"], g["name"], [*told(g), "", *facts(g)])
+run = lambda *commands: [CLOSE, {"type": "player_command", "commands": list(commands)}]
+
+
 def boussole(site):
-    """The home, the families, the players, a game drawn by chance (catalogue.py)."""
-    titled = lambda *title: frame(site, *title)
-    for name, content in catalogue.windows(titled, SC, lambda g: [*told(g), "", *facts(g)], site.letters).items():
+    """The home, the families, the players, a game drawn by chance (lobby/pages.py)."""
+    for name, content in pages.windows(maker(site), lambda g: [*told(g), "", *facts(g)]).items():
         window(site, f"mj_{name}", content)
     W(site.fn / "jeux.mcfunction", f"function {NS}:menu/accueil\n")  # the compass, /jeux
 
 
+DUEL_AT = {1: [(0, 2, 5, 2)], 2: [(0, 0, 4, 2), (0, 5, 4, 2)], 3: [(0, 0, 4, 2), (0, 5, 4, 2), (2, 0, 4, 2)]}
+DUEL_AT[4] = [*DUEL_AT[3], (2, 5, 4, 2)]
+
+
 def salons(site):
-    """A duel, at its gate: how many a side."""
-    # A duel, at its gate: how many a side. The data pack tells how many wait (w) and how many games go on (g).
+    """A duel, at its gate: how many a side. The data pack tells how many wait (w) and how many games go on (g)."""
     for g in OPENED:
-        if (pieces.IMAGES / f"bannieres/{g['id']}.png").exists():
-            _porte(site, g)
-            continue
-        k, names = NUMBER[g["id"]], SIDES(g)
+        k, names, teams = NUMBER[g["id"]], SIDES(g), len(g["bases"])
         ask = lambda what: run(f"trigger mj_mode set {salles.order(k, what)}")
-        places = fenetres.modes_at(len(names))
-        it = {
-            "infos": {
-                "slots": fenetres.spread((0, 3), 3, 2),
-                "item": fenetres.unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]),
-            }
-        }
-        for size, name, (at, columns) in zip(g["modes"], names, places):
-            title = f"<{g['hexa']}><b>{SC(salles.NAMES[size])}</b> <white>{name}"
+        w = maker(site)(g["id"], g["name"])
+        places = DUEL_AT[len(names)]
+        w.banner(g, g["name"], sub=f"{teams} équipes")
+        for size, name, at in zip(g["modes"], names, places):
+            x, y, wide, _ = w.rect(at)
+            w.looks(at, f"w{size}", {n: "attend" if n else "calme" for n in range(cadre.MOST_TOLD + 1)})
+            picture, title = cadre.shared(f"gens_{size}"), salles.NAMES[size]
+            long = w.fits(title, wide - 30)
+            people = picture[1]().width // 2
+            start = x + (wide - people - 4 - long) // 2
+            w.drawn(picture, start, y + 3, people, 14)
+            w.text(title, start + people + 4, y + 7)
+            count = lambda text: w.part(x, lambda s: s.centred(text, x, wide, y + 21))
+            w.choice(f"h.places{at[0]}.{size * teams}.@w{size}", x, {0: count(f"{size * teams} joueurs")}, cadre.MAUVE)
+            waits = {n: count(f"{n} prêt{'s' * (n > 1)} sur {size * teams}") for n in range(1, cadre.MOST_TOLD + 1)}
+            w.choice(f"h.attente{at[0]}.{size * teams}.@w{size}", x, waits, cadre.GREEN)
             text = [
                 f"<gray>{'Chacun pour soi' if size == 1 else f'{size} joueurs par équipe'}",
                 "",
@@ -104,122 +101,77 @@ def salons(site):
                 "",
                 "<green>Clique pour jouer",
             ]
-            *under, last = fenetres.spread(at, columns, 1)
-            act = {"sound": "UI_BUTTON_CLICK", "actions": ask(size)}
-            it[f"mode_{size}"] = {"slots": under, "item": fenetres.unseen(title, text), **act}
-            it[f"mode_{size}_vide"] = {
-                "slot": last,
-                "view-requirement": given(f"w{size}", 0),
-                "item": fenetres.unseen(title, text),
-                **act,
-            }
-            it[f"mode_{size}_attend"] = {  # a lantern is lit: somebody waits there
-                "slot": last,
-                "view-requirement": given(f"w{size}", 0, "DIFFERENT_STRING"),
-                "item": {
-                    "material": "LANTERN",
-                    "amount": f"%zmenu_argument_w{size}%",
-                    "name": title,
-                    "lore": text,
-                    "glow": True,
-                },
-                **act,
-            }
-        at, columns = fenetres.WATCHED
-        it["regarder"] = {
-            "slots": fenetres.spread(at, columns, 1),
-            "item": fenetres.unseen(
-                "<yellow><b>" + SC("regarder") + "</b>", ["<gray>Suis une partie en volant"]
-            ),
-            "sound": "UI_BUTTON_CLICK",
-            "actions": ask(salles.WATCH),
-        }
-        it |= catalogue.foot(SC, 5, k)
-        draw = lambda text: fenetres.modes(text, g["pill"][0], rgb(g["hexa"]), names)
-        window(
-            site,
-            f"mj_{g['id']}",
-            {"size": 54, "name": frame(site, g["id"], draw, g["name"], g["hexa"]), "items": it},
-        )
+            shown = pieces.unseen(f"<{g['hexa']}><b>{SC(title)}</b> <white>{name}", text)
+            w.place(f"mode_{size}", at, shown, ask(size))
+        if len(names) == 3:  # in the place of the fourth one, what the game is
+            x, y, wide, _ = w.panel((2, 5, 4, 2))
+            for j, line in enumerate(w.lines(g["rules"][0], wide - 8, 3)):
+                w.text(line, x + 4, y + 4 + 9 * j, colour=cadre.MAUVE)
+            w.place("infos", (2, 5, 4, 2), about(g))
+        else:
+            w.button("infos", (1, 4, 1, 2) if len(names) != 1 else (2, 2, 5, 1), None, "?", about(g), None)
+        w.button("regarder", (4, 0, 9, 1), "oeil", "Regarder", tip("yellow", "regarder", ["<gray>Suis une partie en volant"]), ask(salles.WATCH), "calme")
+        w.foot(pages.back(act=[catalogue.ask(catalogue.BACK)]), pages.home(), love=pages.love(k))
+        window(site, f"mj_{g['id']}", w.content())
 
 
-def _porte(site, g):
-    """The same, drawn as an assembly of pieces (ADR 0108): a game gets it with its banner."""
-    unseen = pieces.unseen
-    act = lambda what: {"sound": "UI_BUTTON_CLICK", "actions": run(f"trigger mj_mode set {salles.order(NUMBER[g['id']], what)}")}
-    about = [*told(g), "", *facts(g)]
-    it = {"infos": {"slots": [4, 13, 22, 31], "item": unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", about)}}
-    for size, name, (row, x) in zip(g["modes"], SIDES(g), tableaux.MODES):
-        column = 0 if x < tableaux.MIDDLE else 5
-        text = [
-            f"<gray>{'Chacun pour soi' if size == 1 else f'{size} joueurs par équipe'}",
-            "",
-            f"<#8fe08f>● En attente : <white>%zmenu_argument_w{size}%",
-            f"<#ffd65c>● Parties en cours : <white>%zmenu_argument_g{size}%",
-            "",
-            "<green>Clique pour jouer",
-        ]
-        title = f"<{g['hexa']}><b>{SC(salles.NAMES[size])}</b> <white>{name}"
-        it[f"mode_{size}"] = {"slots": fenetres.spread((row, column), 4, 2), "item": unseen(title, text), **act(size)}
-    it["regarder"] = {
-        "slots": fenetres.spread((4, 0), 9, 1),
-        "item": unseen("<yellow><b>" + SC("regarder") + "</b>", ["<gray>Suis une partie en volant"]),
-        **act(salles.WATCH),
-    }
-    it |= catalogue.foot(SC, 5, NUMBER[g["id"]], unseen)
-    drawn = tableaux.duel(site.letters, g, len(g["bases"]), {size: salles.NAMES[size] for size in g["modes"]})
-    window(site, f"mj_{g['id']}", {"size": 54, "name": drawn.written(), "items": it})
+def vignette(g, k):
+    """(name, how it is drawn) of the picture of its map k."""
+    file = cadre.of_game(g["id"], f"carte_{k}")
+    if file:
+        return f"carte_{g['id']}_{k}", lambda: pieces.image(file)
+    from rendu import vignettes
+
+    return f"carte_{g['id']}_{k}", lambda: vignettes.picture(found(f"jeux.{g['id']}.vignettes").SCENES[k - 1], k)
 
 
 def cartes(site):
-    """A game with several maps, at its gate: a card for each."""
-    # A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a
-    # race, the record of the server, who holds it and the best time of who looks (records.py).
+    """A game with several maps, at its gate: a card for each. The data pack tells who is there (n and e) and, for a race, the
+    record of the server, who holds it and the best time of who looks (records.py)."""
     for g in CHOICES:
-        pages = catalogue.card_pages(HALLS(g))
-        for page, halls in enumerate(pages, 1):
-            _cartes(site, g, halls, page, len(pages))
+        sheets = catalogue.card_pages(HALLS(g))
+        for page, halls in enumerate(sheets, 1):
+            _cartes(site, g, halls, page, len(sheets))
 
 
-def _cartes(site, g, halls, page, pages):
-    scenes = found(f"jeux.{g['id']}.vignettes").SCENES
-    draw = lambda text: fenetres.maps(
-        text, g["pill"][0], rgb(g["hexa"]), scenes, [o["map"] for o in halls], page, pages
-    )
-    places = fenetres.cards(len(halls) if pages == 1 else fenetres.CARDS)
-    top, row = places[0][0], places[-1][0] + 2
-    places = places[: len(halls)]
-    it = {
-        "infos": {
-            "slots": fenetres.spread((0, 3), 3, top),
-            "item": fenetres.unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", [*told(g), "", *facts(g)]),
-        }
-    }
-    for k, (o, at) in enumerate(zip(halls, places), fenetres.CARDS * (page - 1) + 1):
-        slots = fenetres.spread(at, 3, 2)
-        corner = slots[2]  # upper right: a lantern when somebody is there
+def _cartes(site, g, halls, page, count):
+    number, name = NUMBER[g["id"]], g["id"] if page == 1 else f"{g['id']}_p{page}"
+    places = [(1 + 2 * (k // 3), 3 * (k % 3), 3, 2) for k in range(catalogue.PER_CHOICE if count > 1 else len(halls))]
+    w = maker(site)(name, g["name"], places[-1][0] + 3)
+    font = w.font
+    w.banner(g, g["name"], sub=f"{len(HALLS(g))} cartes")
+    for key, at, art, text, line, order in (
+        ("voir", (0, 0, 4, 1), "oeil", "Regarder", "La carte où l'on joue le plus", numeros.BUSIEST),
+        ("hasard", (0, 5, 4, 1), "de", "Au hasard", "Une carte où personne ne joue", numeros.ANY),
+    ):
+        w.button(key, at, art, text, tip("#ffd65c" if key == "voir" else "#8fe08f", text, [f"<gray>{line}"]), run(f"trigger mj_carte set {order + number}"))
+    w.button("infos", (0, 4), None, "?", about(g), None)
+    for k, (o, at) in enumerate(zip(halls, places), catalogue.PER_CHOICE * (page - 1) + 1):
+        x, y, wide, _ = w.rect(at)
+        w.looks(at, f"e{k}", {0: "calme", 1: "attend", 2: "joue"})
+        picture, draw = vignette(g, k)
+        w.put(*cadre.scene(picture, draw, wide - 4, 20), x + 2, y + 2)
+        w.centred(cadre.brief(font, o["map"], g.get("cards", {}).get(o["map"]), wide - 4), x, wide, y + 24)
+        # how many are there, in the corner of the picture
+        badge = lambda n: w.part(x + wide - 14, lambda s: (s.put("pastille", lambda: pieces.panel(12, 11), x + wide - 14, y + 2), s.centred(str(n), x + wide - 14, 12, y + 4)))
+        w.choice(f"h.gens{at[0]}.@n{k}", x + wide - 14, {n: badge(n) for n in range(1, cadre.MOST_TOLD + 1)})
         times = records.lines(k) if g in RACES else []
         ask = lambda order: run(f"trigger mj_carte set {order}")
         act = {
-            "sound": "UI_BUTTON_CLICK",
             "click-requirement": {
                 "jouer": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": ask(NUMBER[o["id"]])},
-                "voir": {
-                    "clicks": ["RIGHT", "SHIFT_RIGHT"],
-                    "success": ask(numeros.WATCH + NUMBER[o["id"]]),
-                },
+                "voir": {"clicks": ["RIGHT", "SHIFT_RIGHT"], "success": ask(numeros.WATCH + NUMBER[o["id"]])},
             },
         }
-        title = f"<{g['hexa']}><b>{SC(o['map'])}</b>"
-        for state, (now, lamp) in enumerate(
+        for state, now in enumerate(
             (
-                ("<gray>Personne pour l'instant", None),
-                (f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%", "LANTERN"),
-                (f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%", "SOUL_LANTERN"),
+                "<gray>Personne pour l'instant",
+                f"<#8fe08f>● En attente : <white>%zmenu_argument_n{k}%",
+                f"<#ffd65c>● En jeu : <white>%zmenu_argument_n{k}%",
             )
         ):
             text = [
-                *("<gray>" + line for line in fenetres.lore(o["about"])),
+                *("<gray>" + line for line in cadre.lore(o["about"])),
                 "",
                 *times,
                 now,
@@ -227,172 +179,88 @@ def _cartes(site, g, halls, page, pages):
                 "<green>Clic gauche : jouer",
                 "<yellow>Clic droit : regarder",
             ]
-            when = given(f"e{k}", state)
-            it[f"carte_{k}_{state}"] = {
-                "slots": [s for s in slots if not lamp or s != corner],
-                "view-requirement": when,
-                "item": fenetres.unseen(title, text),
-                **act,
-            }
-            if lamp:
-                it[f"carte_{k}_{state}_lampe"] = {
-                    "slot": corner,
-                    "view-requirement": when,
-                    "item": {
-                        "material": lamp,
-                        "amount": f"%zmenu_argument_n{k}%",
-                        "name": title,
-                        "lore": text,
-                        "glow": True,
-                    },
-                    **act,
-                }
-    number = NUMBER[g["id"]]
-    for key, name, line, order in (
-        ("voir", "<yellow><b>" + SC("regarder") + "</b>", "La carte où l'on joue le plus", numeros.BUSIEST),
-        ("hasard", "<green><b>" + SC("au hasard") + "</b>", "Une carte où personne ne joue", numeros.ANY),
-    ):
-        it[key] = {
-            "slots": fenetres.spread((top - 1, fenetres.SIDE[key]), 3, 1),
-            "item": fenetres.unseen(name, [f"<gray>{line}"]),
-            "sound": "UI_BUTTON_CLICK",
-            "actions": run(f"trigger mj_carte set {order + number}"),
-        }
-    for column, there, to, name in zip(
-        fenetres.TURNS, (page > 1, page < pages), (page - 1, page + 1), ("précédentes", "suivantes")
-    ):
-        if there:
-            it[f"cartes_{to}"] = {
-                "slot": 9 * row + column,
-                "item": fenetres.unseen(f"<#ffd9ea><b>{SC('cartes ' + name)}</b>", [f"<gray>{page} sur {pages}"]),
-                "sound": "UI_BUTTON_CLICK",
-                "actions": [catalogue.ask(numeros.map_page(number, to))],
-            }
-    it |= catalogue.foot(SC, row, number)
-    name = g["id"] if page == 1 else f"{g['id']}_p{page}"
-    window(
-        site,
-        f"mj_{name}",
-        {"size": 9 * (row + 1), "name": frame(site, name, draw, g["name"], g["hexa"]), "items": it},
-    )
+            w.place(f"carte_{k}", at, tip(g["hexa"], o["map"], text), act, when=[cadre.says(f"e{k}", state)], state=state)
+    turns = None
+    if count > 1:
+        turn = lambda to, text: (tip("#ffd9ea", f"cartes {text}", [f"<gray>{page} sur {count}"]), [catalogue.ask(numeros.map_page(number, to))])
+        turns = (turn(page - 1, "précédentes") if page > 1 else None, turn(page + 1, "suivantes") if page < count else None)
+    w.foot(pages.back(act=[catalogue.ask(catalogue.BACK)]), pages.home(), love=pages.love(number), turns=turns)
+    window(site, f"mj_{name}", w.content())
 
 
 def jeux(site):
     """One game, at its gate."""
-    # One game, at its gate
     for g in GAMES:
         if g in DUELS or g in MAPPED:
             continue
         a = g["arena"].lower()
-        press = lambda key, name, lines, command: {
-            "slots": fenetres.spread(fenetres.GATE[key], 4, 2),
-            "item": fenetres.unseen(name, lines),
-            "sound": "UI_BUTTON_CLICK",
-            "actions": run(command),
-        }
-        draw = lambda text: fenetres.gate(
-            text, g["pill"][0], rgb(g["hexa"]), f"{SHOWN(g)} à {MOST(g)} joueurs", g["map"]
-        )
-        window(
-            site,
-            f"mj_{g['id']}",
-            {
-                "size": 54,
-                "name": frame(site, g["id"], draw, g["name"], g["hexa"]),
-                "items": {
-                    "infos": {
-                        "slots": fenetres.spread((0, 3), 3, 2),
-                        "item": fenetres.unseen(
-                            f"<{g['hexa']}><b>{SC(g['name'])}</b>",
-                            [*told(g), "", *facts(g)],
-                        ),
-                    },
-                    "jouer": press(
-                        "jouer",
-                        "<green><b>" + SC("jouer") + "</b>",
-                        [
-                            f"<gray>Départ {GATHER(g)} secondes après",
-                            "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur",
-                        ],
-                        f"trigger mj_carte set {NUMBER[g['id']]}",
-                    ),
-                    "voir": press(
-                        "voir",
-                        "<yellow><b>" + SC("regarder") + "</b>",
-                        [f"<gray>Suis la partie {'en volant' if g.get('flies') else 'depuis le balcon'}"],
-                        f"{a} spectate",
-                    ),
-                    **catalogue.foot(SC, 5, NUMBER[g["id"]]),
-                },
-            },
-        )
+        w = maker(site)(g["id"], g["name"])
+        w.banner(g, g["name"], sub=f"{SHOWN(g)} à {MOST(g)} joueurs")
+        # its map: a picture, and its name under it
+        at = (0, 0, 5, 3)
+        x, y, wide, high = w.panel(at)
+        file = cadre.of_game(g["id"], "carte")
+        picture = (f"carte_{g['id']}", lambda: pieces.image(file)) if file else ("carte_jeu", lambda: pieces.image("carte"))
+        w.put(*cadre.scene(*picture, wide - 4, 39), x + 2, y + 2)
+        name = cadre.brief(w.font, g["map"], g.get("cards", {}).get(g["map"]), wide - 4)
+        w.centred(name, x, wide, y + 43, cadre.GOLD)
+        w.place("infos", at, about(g))
+        start = [f"<gray>Départ {GATHER(g)} secondes après", "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur"]
+        w.pink("jouer", (0, 5, 4, 2), "jouer", "Jouer", tip("green", "jouer", start), run(f"trigger mj_carte set {NUMBER[g['id']]}"))
+        watch = [f"<gray>Suis la partie {'en volant' if g.get('flies') else 'depuis le balcon'}"]
+        w.button("voir", (2, 5, 4, 1), "oeil", "Regarder", tip("yellow", "regarder", watch), run(f"{a} spectate"), "calme")
+        # what one does there
+        x, y, wide, high = w.panel((3, 0, 9, 2))
+        lines = w.lines(g["rules"][0], wide - 12, 3)
+        for j, line in enumerate(lines):
+            w.text(line, x + 6, y + (high - 10 * len(lines)) // 2 + 1 + 10 * j, colour=cadre.SNOW)
+        w.place("regles", (3, 0, 9, 2), about(g))
+        w.foot(pages.back(act=[catalogue.ask(catalogue.BACK)]), pages.home(), love=pages.love(NUMBER[g["id"]]))
+        window(site, f"mj_{g['id']}", w.content())
 
 
 def propres(site, games):
     """The windows that games draw themselves, and what their players may type."""
-    titled = lambda *title: frame(site, *title)
     for g in games:
-        for name, content in (site.windows[g["id"]] or (lambda _: {}))(titled).items():
+        for name, content in (site.windows[g["id"]] or (lambda _: {}))(maker(site)).items():
             window(site, name, content)
         for name, command in site.orders[g["id"]].items():
             W(site.menus / f"commands/{name}.yml", D({"commands": {name: command}}))
 
 
+TEAMS_AT = {2: [(0, 0, 4, 2), (0, 5, 4, 2)], 4: [(0, 0, 2, 2), (0, 2, 2, 2), (0, 5, 2, 2), (0, 7, 2, 2)]}
+
+
 def equipes(site):
-    """Duels: the team one wishes for, and the windows of these games."""
-    # Duels: the team one wishes for. The data pack gives how many chose each of them when it opens the window.
+    """Duels: the team one wishes for, and the windows of these games. The data pack gives how many chose each of them."""
     for g in OPENED:
         teams = duels.TEAMS[: len(g["bases"])]
-        wish = lambda value: [
-            {"type": "close"},
-            {"type": "player_command", "commands": [f"trigger mj_eq_v set {value}"]},
-        ]
-        press = lambda at, columns, rows, name, lines, value: {
-            "slots": fenetres.spread(at, columns, rows),
-            "item": fenetres.unseen(name, lines),
-            **({"sound": "UI_BUTTON_CLICK", "actions": wish(value)} if value else {}),
-        }
-        row, chance = fenetres.CHANCE
-        it = {
-            "hasard": press(
-                (row, chance[0]),
-                len(chance),
-                1,
-                "<white><b>" + SC("au hasard") + "</b>",
-                ["<gray>Le jeu complète les équipes"],
-                9,
-            ),
-        }
-        for t, columns in zip(teams, fenetres.banners(len(teams))):
-            it[t.key] = press(
-                (0, columns[0]),
-                len(columns),
-                2,
-                f"<{t.hexa}><b>" + SC(f"équipe {t.name}") + "</b>",
-                [f"<gray>Déjà choisie par <white>%zmenu_argument_c{t.n}%", "", "<green>Clique pour choisir"],
-                t.n,
-            )
-        draw = lambda text: fenetres.teams(text, [(t.name, rgb(t.hexa)) for t in teams])
-        window(
-            site,
-            f"mj_equipe_{g['id']}",
-            {
-                "size": 27,
-                "name": frame(site, f"equipes_{len(teams)}", draw, "choisis ton équipe", "#ffd9ea"),
-                "items": it,
-            },
-        )
+        wish = lambda value: run(f"trigger mj_eq_v set {value}")
+        w = maker(site)(f"equipe_{g['id']}", "Choisis ton équipe", 3)
+        w.banner(g, "Ton équipe", sub="Choisis ta couleur")
+        for t, at in zip(teams, TEAMS_AT[len(teams)]):
+            w.board(at)
+            x, y, wide, _ = w.rect(at)
+            picture = f"equipe_{t.key}"
+            w.drawn((picture, lambda: pieces.dyed(pieces.image("icones/titre_fleur"), cadre.rgb(t.hexa))), x, y + 1, wide, 22)
+            title = t.name[0].upper() + t.name[1:]
+            w.fits(title, wide - 4)
+            w.centred(title, x, wide, y + 24, t.hexa)
+            lines = [f"<gray>Déjà choisie par <white>%zmenu_argument_c{t.n}%", "", "<green>Clique pour choisir"]
+            w.place(t.key, at, tip(t.hexa, f"équipe {t.name}", lines), wish(t.n))
+        x, y, wide, high = w.rect((0, 4, 1, 2))
+        w.drawn(cadre.shared("epees"), x - 2, y, wide + 4, high)
+        w.pink("hasard", (2, 1, 7, 1), "de", "Au hasard", tip("white", "au hasard", ["<gray>Le jeu complète les équipes"]), wish(9))
+        window(site, f"mj_equipe_{g['id']}", w.content())
         propres(site, [g])
 
 
 def commandes(site):
     """The windows and the commands of the founder, of the profile and of the groups."""
     z = site.menus
-    titled = lambda *title: frame(site, *title)
     for name, content in fondateur.windows(
         NS,
-        titled,
-        SC,
+        maker(site),
         [
             SimpleNamespace(
                 number=NUMBER[g["id"]], id=g["id"], name=g["name"], icon=g["icon"], hexa=g["hexa"]
@@ -402,7 +270,7 @@ def commandes(site):
     ).items():
         window(site, f"mj_{name}", content)
     W(z / "commands/fondateur.yml", D({"commands": fondateur.commands(NS)}))
-    for name, content in profil.windows(titled, SC, site.profiles).items():
+    for name, content in profil.windows(maker(site), site.profiles).items():
         window(site, f"mj_{name}", content)
     W(z / "commands/profil.yml", D({"commands": profil.commands(NS)}))
     W(z / "commands/devine.yml", D({"commands": {"devine": toile.command(NS)}}))
@@ -477,12 +345,9 @@ def commandes(site):
 
 
 def menus(site):
-    """All of them. Their order gives its number to each background."""
-    boussole(site)
-    salons(site)
-    cartes(site)
-    jeux(site)
-    propres(site, [g for g in LATE_JOIN if BASE_OF(g) in EARLY])
-    equipes(site)
-    propres(site, [g for g in LATE_JOIN if g not in DUELS and BASE_OF(g) not in EARLY])
+    """All of them."""
+    for step in (boussole, salons, cartes, jeux, equipes):
+        step(site)
+    propres(site, [g for g in LATE_JOIN if g not in DUELS])
     commandes(site)
+    assert not site.letters.faults, "\n".join(["some texts are too long:", *site.letters.faults])

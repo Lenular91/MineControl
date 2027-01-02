@@ -25,7 +25,6 @@ from moteur.commun import DIM, GR, LOBBY, NS, SC, SNBT, J, W, leave
 from moteur.regles import offer
 from moteur.soiree import placed
 from moteur.sortie import flown
-from rendu import fenetres
 from rendu.barres import NAMED
 from rendu.hud import pill, seg
 
@@ -113,7 +112,7 @@ def services(site):
         [
             order
             for g in CHOICES
-            for order in cartes.maps(g, HALLS(g), site.lobby, number=NUMBER[g["id"]], race=g in RACES, on_page=fenetres.CARDS)
+            for order in cartes.maps(g, HALLS(g), site.lobby, number=NUMBER[g["id"]], race=g in RACES, on_page=catalogue.PER_CHOICE)
         ]
         + [places.limit(g, site.lobby, MOST(g)) for g in FEW]
         + [(NUMBER[g["id"]], veille.enter(NS, g["id"])) for g in ALONE]
@@ -195,6 +194,8 @@ def services(site):
             hexa=g["hexa"],
             races=[(o["map"], o.get("best", "mj_record")) for o in HALLS(g)] if g in RACES else [],
             record=g.get("record"),
+            family=g["family"],
+            sheet=g,
         )
         for g in GAMES
     ]

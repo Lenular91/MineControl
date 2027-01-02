@@ -44,6 +44,7 @@ JEU = dict(
     ),
     best="mj_record_elytres",
     about="Un mont enneigé, une gorge, des cerisiers et un village sur l'eau, au soleil couchant.",
+    cards={"Mer du dragon": "Dragon", "Gorge des érables": "Érables", "Jardin du géant": "Géant", "Royaume de Yomi": "Yomi"},
     maps=[
         dict(
             map="Mer du dragon",

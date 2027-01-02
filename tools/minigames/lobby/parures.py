@@ -12,11 +12,12 @@ carry the tag ``mj_pr_sacre``: they go with the last tick of the effect, or with
 import math
 
 from lobby import ailes, sacre
+from rendu import pieces
 
 OWN = 99  # the number of each, in mj_honneur, mj_trainee and mj_effet
 TITLE, TRAIL, EFFECT = "Shogun de Hanami", "Ailes du phénix", "Le couronnement"
-ICONS = ("golden_helmet", "feather", "gold_block")
-PLACES = ((5, 5), (5, 6), (5, 7))  # in the window of the rewards
+ART = (lambda: pieces.relief("lingot", 1), lambda: pieces.relief("aile", 1), lambda: pieces.image("icones/couronne"))
+PLACES = ((4, 5), (4, 6), (4, 7))  # in the window of the rewards
 
 SHINE = 3  # ticks of a picture of the title
 STEP, STEPS = (

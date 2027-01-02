@@ -1,8 +1,9 @@
 """What the sheet of a game (``jeux/<game>/fiche.py``) may say. A word that is not here stops the build: a typo would
 otherwise be a setting that nobody reads.
 
-Two conventions need no word: the rules are in ``jeux/<game>/regles.py``, and a game with several maps has their small
-pictures in ``jeux/<game>/vignettes.py``. What ``regles.py`` may offer is told in ``moteur/regles.py``.
+Some conventions need no word: the rules are in ``jeux/<game>/regles.py``, the pictures of its windows in
+``jeux/<game>/images/`` (rendu/cadre.py says which), and a game with several maps has their small pictures in
+``jeux/<game>/vignettes.py``. What ``regles.py`` may offer is told in ``moteur/regles.py``.
 
 « module:function » names what draws a map: the sheet stays light, and only the drawing itself loads its tools.
 """
@@ -47,6 +48,7 @@ PLAYED = {
 }
 SEEN = {
     "short": "its name on its card in the compass, when the whole one does not hold there: « Élytres »",
+    "cards": "the names of its maps on their cards, when the whole ones do not hold there: whole name -> short one",
     "first": "its rank among the games shown to who never played",
     "sky": "the biome over the map: a name of BIOMES (moteur/ciel.py)",
     "skies": "a module with more BIOMES, when the game has skies of its own",

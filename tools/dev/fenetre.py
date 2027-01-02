@@ -45,6 +45,8 @@ class Screen:
     def title(self, im, text, x0, y0):
         """MiniMessage: <font:..>, colours, <lang_or:key:''>."""
         font, colours, x = None, [(255, 255, 255)], 8
+        typed = r"<lang_or:([^:]+):'':'<font:([^>]+)>([^<]*)</font>'/>"  # a text of the player, given to a key
+        text = re.sub(typed, lambda m: self.lang.get(m[1], "").replace("%1$s", f"<font:{m[2]}>{m[3]}<font:minijeux:hanami>"), text)
         for bit in re.findall(r"<[^<>]*>|[^<>]+", text):
             if bit.startswith("<font:"):
                 font = bit[6:-1]

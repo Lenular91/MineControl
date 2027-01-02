@@ -8,7 +8,7 @@ import json
 from types import SimpleNamespace
 
 from outils.regles.duels import GREY, PUSHES, RED, TEAMS, horn, item
-from rendu import fenetres
+from rendu import cadre, pieces
 
 COINS = {
     key: SimpleNamespace(key=key, item=thing, name=name, many=many, hexa=hexa)
@@ -32,6 +32,7 @@ PAGES = {
     "armurier": 106,
 }  # what a click on a tab asks for
 TITLES = {"ameliorations": "améliorations", "batisseur": "bâtisseur"}  # else the page itself
+HEADS = {"boutique": "emeraude", "ameliorations": "diamant", "batisseur": "pioche", "artificier": "tnt", "tavernier": "goutte", "armurier": "epees"}
 STORE = "minijeux:boutique"
 # The head of each row of a window: what it is for (picture of hud.py) and its colour
 ROWS = {
@@ -461,11 +462,11 @@ class Shop:
             )
 
     # ------------------------------------------------------------------ the windows
-    def windows(self, frame):
-        """{file: content}; frame(name, draw, text, colour): the title of a window on its background."""
-        return {f"mj_{p}_{self.d.base}": self.window(p, frame) for p in self.pages}
+    def windows(self, make):
+        """{file: content}; make(name, title without the pack, rows): a new window."""
+        return {f"mj_{p}_{self.d.base}": self.window(p, make) for p in self.pages}
 
-    def window(self, page, frame):
+    def window(self, page, make):
         small = self.d.SC
         rule = lambda name, value, how: {
             "type": "placeholder",
@@ -520,44 +521,30 @@ class Shop:
                         "glow": True,
                     },
                 }
+        squares = sorted({divmod(button["slot"], 9) for button in it.values()})
+        rows = {row: look[0] for row, look in ROWS[page].items() if any(at[0] == row for at in squares)}
+        name = TITLES.get(page, page)
+        w = make(f"{page}_{self.d.base}", name.capitalize(), self.high)
+        w.banner({"id": self.d.base}, name, (f"relief_{HEADS[page]}", lambda: pieces.relief(HEADS[page])), "Pour ton équipe" if page == "ameliorations" else "Clique pour acheter")
+        w.heading(0, "Pour toute l'équipe" if page == "ameliorations" else "Ton équipement", "en diamants" if page == "ameliorations" else None)
+        for row, art in rows.items():  # what a row is for
+            x, y, wide, high = w.panel((row, 0))
+            w.drawn(cadre.shared(art), x, y, wide, high)
+        w.cells(squares)
+        w.adopt(it)
+        last = {at[0] for at in squares}
         if self.tabs:
-            for p, slot, icon, name, lore in (
-                ("boutique", 48, "CHEST", "boutique", "Blocs, armes, outils"),
-                ("ameliorations", 50, "ANVIL", "améliorations", "Pour toute l'équipe, en diamants"),
+            for p, at, icon, text, lore in (
+                ("boutique", (5, 0, 4, 1), "coeur", "Boutique", "Blocs, armes, outils"),
+                ("ameliorations", (5, 5, 4, 1), "diamant", "Améliorations", "Pour toute l'équipe, en diamants"),
             ):
-                it[f"onglet_{p}"] = {
-                    "slot": slot,
-                    "item": {
-                        "material": icon,
-                        "name": ("<#ff9ecf>" if p == page else "<white>") + f"<b>{small(name)}</b>",
-                        "lore": [f"<gray>{lore}"] + ([] if p == page else ["", "<yellow>Clique pour ouvrir"]),
-                        **({"glow": True} if p == page else {}),
-                    },
-                    **(
-                        {}
-                        if p == page
-                        else {
-                            "sound": "UI_BUTTON_CLICK",
-                            "actions": [
-                                {"type": "player_command", "commands": [f"trigger mj_achat set {PAGES[p]}"]}
-                            ],
-                        }
-                    ),
-                }
-        tabs = [(5, 3), (5, 5)] if self.tabs else []
-        squares = {divmod(button["slot"], 9) for button in it.values()} - set(tabs)
-        rows = {row: look for row, look in ROWS[page].items() if any(at[0] == row for at in squares)}
-        draw = lambda text: fenetres.goods(text, sorted(squares), rows, tabs, self.high)
-        return {
-            "size": 9 * self.high,
-            "name": frame(
-                f"{page}_{self.d.base}",
-                draw,
-                TITLES.get(page, page),
-                "#ffd9ea",
-            ),
-            "items": it,
-        }
+                here = p == page
+                tip = w.tip("#ff9ecf" if here else "white", text, [f"<gray>{lore}", "", "<#ff9ecf>Tu es ici" if here else "<green>Clique pour ouvrir"])
+                w.button(f"onglet_{p}", at, icon, text, tip, None if here else [cadre.command(f"trigger mj_achat set {PAGES[p]}")], "attend" if here else "bas")
+        elif self.high - 1 not in last:
+            x, y, wide, high = w.rect((self.high - 1, 0, 9, 1))
+            w.drawn(cadre.shared("fleurs"), x, y, wide, high)
+        return w.content()
 
 
 def turning(prices, paid):

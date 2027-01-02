@@ -14,7 +14,7 @@ from outils.regles.duels import GREY, PINK_LINK, ROSE
 
 WATCH, OPEN = 9, 8  # what a player asks for, besides the size of a team
 SOON = 60  # seconds after the start during which a room still completes its teams
-TOLD = 40  # the most that the window of a game can count (tableaux.py)
+TOLD = 40  # the most that the window of a game can count (lobby/catalogue.py)
 NAMES = {1: "Solo", 2: "Duo", 3: "Trio", 4: "Quatuor"}
 
 

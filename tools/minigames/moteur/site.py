@@ -38,8 +38,7 @@ class Site:
         self.duel_bar = {}
         self.orders = {}  # what the players of a game may type: name -> command of zMenu
         self.windows = {}  # those a game draws itself: a function that takes the way to write a title
-        self.sheets = {}  # every window has a background of its own (fenetres.py), sent with the pack
-        self.letters = pieces.Font()  # those made of pieces share one font (pieces.py)
+        self.letters = pieces.Font()  # every window is made of its pieces (pieces.py), sent with the pack
         self.lobby = None  # what the services shared by the games receive (services.py)
         self.profiles, self.played = [], {}
 
