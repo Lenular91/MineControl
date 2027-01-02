@@ -163,17 +163,18 @@ def _home(make):
     # the heading, its thread, how many games
     y, right = w.rect((0, 1))[1] + 4, 168
 
-    def head(key, text):
-        def draw(s):
-            end = s.text(text, left, y, alphabet="titre") + 4
-            long = (108 if key in LISTS and key != "moment" else 130) - end
-            s.put(f"fil_{long}", lambda: pieces.rule(long), end, y + 2)
-
-        return w.part(left, draw)
-
-    w.choice("h.tete.@tete", left, {key: head(key, text) for key, text in HEADS.items()})
+    w.choice("h.tete.@tete", left, {key: w.part(left, lambda s: s.text(text, left, y, alphabet="titre")) for key, text in HEADS.items()})
     counts = {"jeux": (f"{len(GAMES)} jeux", right)}
-    counts |= {f"{n}sur{m}": (f"{n}/{m}", 130) for m in (2, 3) for n in range(1, m + 1)}
+    most = range(2, max(map(len, LISTS.values())) + 1)
+    counts |= {f"{n}sur{m}": (f"{n}/{m}", 130) for m in most for n in range(1, m + 1)}
+
+    def thread(text, count):
+        """From the heading to where the count may start: a page is written further to the left than the number of games."""
+        start = left + font.wide(text, "titre") + 5
+        long = (130 if count == "jeux" else 108) - start
+        return w.part(left, lambda s: s.put(f"fil_{long}", lambda: pieces.rule(long), start, y + 2))
+
+    w.choice("h.fil.@tete.@compte", left, {(key, count): thread(text, count) for key, text in HEADS.items() for count in ("rien", *counts)})
     counted = lambda text, at: w.part(100, lambda s: s.text(text, at - font.wide(text), y))
     w.choice("h.compte.@compte", 100, {key: counted(*what) for key, what in counts.items()}, MAUVE)
     for key, column, name in (("avant", 7, "page précédente"), ("apres", 8, "page suivante")):

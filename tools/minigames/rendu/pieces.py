@@ -667,9 +667,10 @@ def signed(item, sign):
 
 
 def _ours(usual, small=None):
-    """An ordinary item: smaller with our first number, if it is an icon; nothing with the second one; else as the game has it."""
+    """An ordinary item: smaller with our first number, if it is an icon; nothing with the second one; else as the game has it:
+    the client takes the last threshold that a number reaches, so a third one gives the numbers after ours back to whoever uses them."""
     nothing = {"type": "minecraft:empty"}
-    entries = [*([{"threshold": MARK, "model": small}] if small else []), {"threshold": HIDDEN, "model": nothing}]
+    entries = [*([{"threshold": MARK, "model": small}] if small else []), {"threshold": HIDDEN, "model": nothing}, {"threshold": HIDDEN + 1, "model": usual}]
     return {"model": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "entries": entries, "fallback": usual}}
 
 

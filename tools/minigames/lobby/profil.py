@@ -32,7 +32,8 @@ OPEN, SUCCESS, REWARDS = (
     3,
 )  # the orders of the trigger mj_prof, then 100 + a title, 200 + a trail, 300 + an effect
 TITLE, TRAIL, EFFECT, PAGE = 100, 200, 300, 400  # the last one: a page of all the games
-FAMILY, SUCCESS_PAGE = 500, 900  # + 10 * a family + a page; + a page of the achievements, from the second
+SUCCESS_PAGE = 900  # + a page of the achievements, from the second
+FAMILY, A_FAMILY = 10_000, 1000  # + so many numbers for each family, + a page: more than the 999 arenas can fill
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "gray"
 FLAGS = ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"]
 FIRST = "En balade"  # the title of who has none yet
@@ -140,11 +141,30 @@ named = lambda name, page: name if page == 1 else f"{name}_{page}"
 def stats(games):
     """The pages of the games of a family: (order, family, page, how many of them, its games), five on each."""
     out = []
-    for f, family in enumerate(FAMILIES, 1):
+    for f, family in enumerate(FAMILIES):
         mine = [g for g in games if g.family == family]
         cut = [mine[k : k + 5] for k in range(0, len(mine), 5)]
-        assert len(cut) < 10 and f < 40, "the orders of the families would overlap"
-        out += [(FAMILY + 10 * f + n, family, n, len(cut), some) for n, some in enumerate(cut, 1)]
+        out += [(FAMILY + A_FAMILY * f + n, family, n, len(cut), some) for n, some in enumerate(cut, 1)]
+    return out
+
+
+def answers(games):
+    """What the trigger mj_prof asks for: (its value, the function that answers)."""
+    out = [
+        (OPEN, "ouvre"),
+        *((PAGE + k, f"tous_{k}") for k in range(1, len(pages(games)) + 1)),
+        *((value, f"famille_{value}") for value, *_ in stats(games)),
+        *((SUCCESS if k == 1 else SUCCESS_PAGE + k, f"succes_{k}") for k in range(1, len(success_pages()) + 1)),
+        (REWARDS, "recompenses"),
+        *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
+        *((TRAIL + k, f"choisit_trainee_{k}") for k in range(1, len(TRAILS) + 1)),
+        *((EFFECT + k, f"choisit_fete_{k}") for k in range(1, len(EFFECTS) + 1)),
+        (TITLE + parures.OWN, f"titre_{parures.OWN}"),
+        (TRAIL + parures.OWN, f"choisit_trainee_{parures.OWN}"),
+        (EFFECT + parures.OWN, f"choisit_fete_{parures.OWN}"),
+    ]
+    taken = [value for value, _ in out]
+    assert len(set(taken)) == len(taken), "two orders of mj_prof have the same number"
     return out
 
 
@@ -648,19 +668,7 @@ def write(kit, arenas, games):
         "scoreboard players enable @s mj_prof",
         *[
             f"execute if score #q mj_n matches {order} run return run {call(run)}"
-            for order, run in (
-                (OPEN, "ouvre"),
-                *((PAGE + k, f"tous_{k}") for k in range(1, len(pages(games)) + 1)),
-                *((value, f"famille_{value}") for value, *_ in stats(games)),
-                *((SUCCESS if k == 1 else SUCCESS_PAGE + k, f"succes_{k}") for k in range(1, len(success_pages()) + 1)),
-                (REWARDS, "recompenses"),
-                *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
-                *((TRAIL + k, f"choisit_trainee_{k}") for k in range(1, len(TRAILS) + 1)),
-                *((EFFECT + k, f"choisit_fete_{k}") for k in range(1, len(EFFECTS) + 1)),
-                (TITLE + parures.OWN, f"titre_{parures.OWN}"),
-                (TRAIL + parures.OWN, f"choisit_trainee_{parures.OWN}"),
-                (EFFECT + parures.OWN, f"choisit_fete_{parures.OWN}"),
-            )
+            for order, run in answers(games)
         ],
     )
     F(

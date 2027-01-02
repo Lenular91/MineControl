@@ -299,25 +299,67 @@ def test_what_the_game_refuses_in_a_font() -> None:
         assert len({len(row) for row in rows}) == 1, path
 
 
+def _ordinary() -> dict[str, dict[str, Any]]:
+    """The items of the game that our pack draws in another way for some numbers."""
+    found = {
+        name: _json(name)["model"] for name in _pack() if name.startswith("assets/minecraft/items/")
+    }
+    return {
+        name: model
+        for name, model in found.items()
+        if model.get("property") == "minecraft:custom_model_data"
+    }
+
+
+def _model(model: dict[str, Any], number: int) -> Any:
+    """What the client draws for a number: the last threshold that it reaches."""
+    thresholds = [entry["threshold"] for entry in model["entries"]]
+    assert thresholds == sorted(set(thresholds))
+    reached = [entry["model"] for entry in model["entries"] if number >= entry["threshold"]]
+    return reached[-1] if reached else model["fallback"]
+
+
 def test_an_ordinary_item_only_changes_with_our_number() -> None:
     """The glass vanishes and the icons get smaller in our windows: nowhere else."""
     home = _settings("zMenu/inventories/mj_jeux.yml")["items"].values()
     assert all(item["item"]["model-id"] in (7001, 7002) for item in home)
-    items = [name for name in _pack() if name.startswith("assets/minecraft/items/")]
+    items = _ordinary()
     icons = set(
         re.findall(r"RED_BED|FEATHER|TNT|ELYTRA", _data_pack()["function/menu/donnees.mcfunction"])
     )
     assert {f"assets/minecraft/items/{icon.lower()}.json" for icon in icons} <= set(items)
-    for name in items:
-        model = _json(name)["model"]
-        if model.get("property") != "minecraft:custom_model_data":
-            continue
-        numbers = [entry["threshold"] for entry in model["entries"]]
-        assert numbers in ([7001, 7002], [7002]), name
-        assert model["entries"][-1]["model"] == {"type": "minecraft:empty"}  # a drawn button
+    for name, model in items.items():
         assert model["fallback"], name
         for child in re.findall(r"minijeux:carte/\w+", json.dumps(model)):
             assert f"{ROOT}/models/{child.removeprefix('minijeux:')}.json" in _pack(), child
+
+
+@pytest.mark.parametrize("name", sorted(_ordinary()))
+def test_the_numbers_of_others_keep_the_items_of_the_game(name: str) -> None:
+    """7001 and 7002 are ours. Another plugin may give any other one: its item must be seen."""
+    model = _ordinary()[name]
+    for number in (0, 1, 7000, 7003, 7004, 8000, 1_000_000):
+        assert _model(model, number) == model["fallback"], number
+    assert _model(model, 7002) == {"type": "minecraft:empty"}  # a drawn button
+    if name.endswith("/gray_stained_glass_pane.json"):
+        assert _model(model, 7001) == {"type": "minecraft:empty"}
+
+
+def test_no_thread_runs_through_a_text() -> None:
+    """« En ce moment » has a thread of gold, then its page: neither may cover the other."""
+    values = _values("mj_jeux")
+    assert {"jeux", "1sur2", "3sur3"} <= set(values["compte"])
+    assert {"decouvre", "moment", "favoris", "recents"} <= set(values["tete"])
+    for tete in values["tete"]:
+        for compte in values["compte"]:
+            drawn = _drawn("mj_jeux", {"tete": tete, "compte": compte})
+            threads = [(x, x + wide) for name, x, _, wide, _ in drawn if name.startswith("fil_")]
+            bare = _drawn("mj_jeux", {"tete": tete, "compte": "?"})
+            told = [one for one in drawn if one not in bare and not one[0].startswith("fil_")]
+            assert len(threads) == 1 and told, (tete, compte)
+            start, end = threads[0]
+            for letter, x, _, wide, _ in told:
+                assert end <= x or x + wide <= start, (tete, compte, letter, x, threads)
 
 
 def test_the_room_of_bedwars_counts_who_waits_as_far_as_its_picture_goes() -> None:

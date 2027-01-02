@@ -316,12 +316,16 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
     assert made.returncode == 0, made.stderr[-800:]
     code = (
         "import build, json\n"
+        "from types import SimpleNamespace\n"
         "from jeux.liste import GAMES\n"
         "from lobby import catalogue, hub, profil\n"
         "from moteur.arenes import HALLS\n"
+        "ALL = [SimpleNamespace(**g) for g in GAMES]\n"
         "print(json.dumps(dict(pages=[[a, b, c, d, [g['id'] for g in e]] for a, b, c, d, e in"
         " catalogue.sheets()], tabs=catalogue.tabbed(), gates=len(hub.settle(GAMES)),"
         " games=[g['id'] for g in GAMES], profile=len(profil.pages(GAMES)),"
+        " mine=[[a, b, c, d, [g.id for g in e]] for a, b, c, d, e in profil.stats(ALL)],"
+        " orders=[order for order, _ in profil.answers(ALL)],"
         " maps=[len(p) for p in catalogue.card_pages(HALLS(next(g for g in GAMES if g['id'] =="
         " 'dropper')))])))"
     )
@@ -343,6 +347,9 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
         (("--games", "50"), 50, 5, [6]),
         (("--games", "100"), 100, 5, [6]),
         (("--games", "60", "--only", "craft"), 60, 5, [6]),
+        (("--games", "63", "--only", "duel"), 63, 5, [6]),  # 46 duels: ten pages in the profile
+        (("--games", "400", "--only", "secret"), 400, 5, [6]),
+        (("--games", "80", "--only", "last", "--without", "last"), 80, 4, [6]),
         (("--without", "craft"), 25, 4, [6]),
         (("--maps", "9"), 25, 5, [6, 6, 3]),
     ],
@@ -350,7 +357,7 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
 def test_there_is_room_for_more(
     tmp_path: Path, more: tuple[str, ...], games: int, tabs: int, maps: list[int]
 ) -> None:
-    """Fifty games, a hundred, a large family, an empty one, a game with fifteen maps."""
+    """Fifty games, a hundred, a family with nearly all, an empty one, a game of fifteen maps."""
     told = _ask(tmp_path / "copy", *more)
     assert len(told["games"]) == games and len(told["tabs"]) == tabs
     shown = [game for *_, page in told["pages"] for game in page]
@@ -364,3 +371,14 @@ def test_there_is_room_for_more(
     assert told["gates"] <= 28  # the places of the lobby: the other games have a guide and a case
     assert told["profile"] == -(-games // 27)
     assert told["maps"] == maps
+    # the profile: the games of each family, five a page, and no number asked for two things
+    assert sorted(game for *_, page in told["mine"] for game in page) == sorted(told["games"])
+    for family in told["tabs"]:
+        sheets = [
+            (n, count, len(page)) for _, name, n, count, page in told["mine"] if name == family
+        ]
+        assert [n for n, *_ in sheets] == list(range(1, len(sheets) + 1))
+        assert all(count == len(sheets) for _, count, _ in sheets)
+        assert all(held == 5 for *_, held in sheets[:-1]) and 1 <= sheets[-1][2] <= 5
+    assert len(set(told["orders"])) == len(told["orders"])
+    assert {order for order, *_ in told["mine"]} <= set(told["orders"])
