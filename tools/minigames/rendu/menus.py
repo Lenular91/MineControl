@@ -24,7 +24,7 @@ from moteur.arenes import (
 from moteur.commun import NS, SC, D, W
 from moteur.plan import found
 from outils.regles import duels, toile
-from rendu import fenetres
+from rendu import fenetres, pieces, tableaux
 
 
 def frame(site, name, draw, text, hexa):
@@ -73,7 +73,7 @@ given = lambda key, value, how="EQUAL_TO": {
 def boussole(site):
     """The home, the families, the players, a game drawn by chance (catalogue.py)."""
     titled = lambda *title: frame(site, *title)
-    for name, content in catalogue.windows(titled, SC, lambda g: [*told(g), "", *facts(g)]).items():
+    for name, content in catalogue.windows(titled, SC, lambda g: [*told(g), "", *facts(g)], site.letters).items():
         window(site, f"mj_{name}", content)
     W(site.fn / "jeux.mcfunction", f"function {NS}:menu/accueil\n")  # the compass, /jeux
 
@@ -82,6 +82,9 @@ def salons(site):
     """A duel, at its gate: how many a side."""
     # A duel, at its gate: how many a side. The data pack tells how many wait (w) and how many games go on (g).
     for g in OPENED:
+        if (pieces.IMAGES / f"bannieres/{g['id']}.png").exists():
+            _porte(site, g)
+            continue
         k, names = NUMBER[g["id"]], SIDES(g)
         ask = lambda what: run(f"trigger mj_mode set {salles.order(k, what)}")
         places = fenetres.modes_at(len(names))
@@ -138,6 +141,34 @@ def salons(site):
             f"mj_{g['id']}",
             {"size": 54, "name": frame(site, g["id"], draw, g["name"], g["hexa"]), "items": it},
         )
+
+
+def _porte(site, g):
+    """The same, drawn as an assembly of pieces (ADR 0108): a game gets it with its banner."""
+    unseen = pieces.unseen
+    act = lambda what: {"sound": "UI_BUTTON_CLICK", "actions": run(f"trigger mj_mode set {salles.order(NUMBER[g['id']], what)}")}
+    about = [*told(g), "", *facts(g)]
+    it = {"infos": {"slots": [4, 13, 22, 31], "item": unseen(f"<{g['hexa']}><b>{SC(g['name'])}</b>", about)}}
+    for size, name, (row, x) in zip(g["modes"], SIDES(g), tableaux.MODES):
+        column = 0 if x < tableaux.MIDDLE else 5
+        text = [
+            f"<gray>{'Chacun pour soi' if size == 1 else f'{size} joueurs par équipe'}",
+            "",
+            f"<#8fe08f>● En attente : <white>%zmenu_argument_w{size}%",
+            f"<#ffd65c>● Parties en cours : <white>%zmenu_argument_g{size}%",
+            "",
+            "<green>Clique pour jouer",
+        ]
+        title = f"<{g['hexa']}><b>{SC(salles.NAMES[size])}</b> <white>{name}"
+        it[f"mode_{size}"] = {"slots": fenetres.spread((row, column), 4, 2), "item": unseen(title, text), **act(size)}
+    it["regarder"] = {
+        "slots": fenetres.spread((4, 0), 9, 1),
+        "item": unseen("<yellow><b>" + SC("regarder") + "</b>", ["<gray>Suis une partie en volant"]),
+        **act(salles.WATCH),
+    }
+    it |= catalogue.foot(SC, 5, NUMBER[g["id"]], unseen)
+    drawn = tableaux.duel(site.letters, g, len(g["bases"]), {size: salles.NAMES[size] for size in g["modes"]})
+    window(site, f"mj_{g['id']}", {"size": 54, "name": drawn.written(), "items": it})
 
 
 def cartes(site):

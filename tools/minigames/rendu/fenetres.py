@@ -10,8 +10,10 @@ import textwrap
 from random import Random
 
 from rendu import vignettes
-from rendu.hud import GL, ICONS, PAL
+from rendu.hud import GL as HUD
+from rendu.hud import ICONS, PAL
 
+GL = HUD | {"&": ["01000", "10100", "10100", "01000", "10101", "10010", "01101"]}  # « Hide & Seek »
 W = 176  # of every window of the game, and where its squares are
 SLOT, LEFT, TOP = 18, 7, 17
 FONT, TOOLTIP, UNSEEN = "minijeux:fenetre", "minijeux:hanami", "minijeux:vide"
@@ -650,10 +652,10 @@ def light(im):
     return out
 
 
-def files(sheets, more=({}, [])):
+def files(sheets, more=None):
     """path -> picture or JSON: a texture for each window, the font that names them, and the paper of the texts.
-    more: other files, and what the font needs for them (feuilles.py)."""
-    out = dict(more[0])
+    more: other files (feuilles.py)."""
+    out = dict(more or {})
     providers = [{"type": "space", "advances": {START: -8, END: -(W + 1 - 8)}}]
     for k, (name, im) in enumerate(sheets.items()):
         out[f"assets/minijeux/textures/font/fenetre_{name}.png"] = light(im)
@@ -666,7 +668,7 @@ def files(sheets, more=({}, [])):
                 "chars": [chr(0xE100 + k)],
             }
         )
-    out["assets/minijeux/font/fenetre.json"] = {"providers": providers + more[1]}
+    out["assets/minijeux/font/fenetre.json"] = {"providers": providers}
     out["assets/minijeux/items/vide.json"] = {"model": {"type": "minecraft:empty"}}
     back, over, scaling = paper()
     for name, im in (("background", back), ("frame", over)):

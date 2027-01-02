@@ -77,6 +77,7 @@ def textures(site):
     h = hud.build(
         raw_pack,
         fenetres.files(site.sheets, feuilles.files())
+        | site.letters.files(fenetres.light)
         | trousse.files()
         | personnages.files()
         | banniere.files(NAME)

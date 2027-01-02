@@ -3,6 +3,7 @@
 JEU = dict(
     id="murder",
     family="secret",
+    first=5,
     arena="Murder",
     name="Murder",
     color="dark_red",

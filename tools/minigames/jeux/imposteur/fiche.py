@@ -5,6 +5,7 @@ JEU = dict(
     family="secret",
     arena="Imposteur",
     name="L'imposteur",
+    short="Imposteur",
     color="red",
     hexa="#ff7a7a",
     game="imposteur",  # our own rules on a flying ship; below four players, a visit

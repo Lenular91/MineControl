@@ -3,7 +3,7 @@
 JEU = dict(
     id="de_a_coudre",
     family="last",
-    first=10,
+    first=12,
     arena="DeACoudre",
     name="Dé à coudre",
     color="dark_aqua",

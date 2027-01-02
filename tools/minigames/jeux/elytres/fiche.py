@@ -3,9 +3,10 @@
 JEU = dict(
     id="elytres",
     family="course",
-    first=9,
+    first=6,
     arena="Elytres",
     name="Course en élytres",
+    short="Élytres",
     color="aqua",
     hexa="#a8d8ff",
     game="course",  # the race of the Jump, with wings, on six maps

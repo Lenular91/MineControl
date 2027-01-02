@@ -3,9 +3,10 @@
 JEU = dict(
     id="bateaux",
     family="course",
-    first=7,
+    first=11,
     arena="Bateaux",
     name="Course de bateaux",
+    short="Bateaux",
     color="aqua",
     hexa="#8fe0ff",
     game="course",  # the race of the Jump, in a boat, on six tracks
