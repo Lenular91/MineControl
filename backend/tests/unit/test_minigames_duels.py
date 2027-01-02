@@ -1143,7 +1143,10 @@ def test_every_window_has_its_drawing_in_the_players_pack() -> None:
             picture = [letter for letter in letters[1] if "\ue000" <= letter <= "\uf7ff"]
             assert len(picture) == 1, name
             shown[name] = drawn[picture[0]]
-    plain = {name for name in _windows() if name not in shown}
+    # those made of many pieces have their own tests (test_minigames_windows.py)
+    pieces = {name for name, it in _windows().items() if "<font:minijeux:hanami>" in it["name"]}
+    assert pieces == {"mj_jeux.yml", "mj_bedwars.yml"}
+    plain = {name for name in _windows() if name not in shown and name not in pieces}
     bundle = minigames_bundle()
     arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {
