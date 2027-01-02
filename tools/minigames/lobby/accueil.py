@@ -3,7 +3,7 @@
 from jeux.liste import ALL, GAMES
 from lobby import guides
 from lobby.hub import BELL, FALLS, GROVE, LANDING, POOL, RP
-from moteur import structures
+from moteur import structures, veille
 from moteur.arenes import DUELS, MAPPED, NUMBER
 from moteur.commun import GR, NAME, NS, SC, SNBT, ST, J, W
 from outils.dessin.bruit import G
@@ -57,6 +57,11 @@ def portes(site):
         )
         for who, lines in clicks.values():
             lines.append(f"execute if entity @s[tag=mj_{g['id']}] on {who} {go}")
+            # who stands there is about to play, who leafs through the compass is not: only the gate wakes the map
+            if g in DUELS:
+                lines.append(f"execute if entity @s[tag=mj_{g['id']}] on {who} run function {NS}:salon/{g['id']}/prepare")
+            elif g not in MAPPED:
+                lines.append(f"execute if entity @s[tag=mj_{g['id']}] on {who} run {veille.wake(NS, g['id'])}")
     for tag, run in guides.clicks(NS):
         for who, lines in clicks.values():
             lines.append(f"execute if entity @s[tag={tag}] on {who} at @s run {run}")

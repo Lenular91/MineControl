@@ -12,6 +12,7 @@ from lobby.catalogue import (
     CALM,
     CHANCE,
     GAME,
+    GATHERS,
     HOME,
     IN_GAME,
     IN_LOBBY,
@@ -24,6 +25,7 @@ from lobby.catalogue import (
     PLAY,
     PLAYERS,
     PLAYS,
+    PRESENT,
     SEATS,
     SEATS_AT,
     WAITS,
@@ -46,6 +48,7 @@ from rendu.cadre import (
     SNOW,
     Window,
     arg,
+    banner_of,
     command,
     icon_of,
     says,
@@ -54,12 +57,13 @@ from rendu.cadre import (
 )
 from rendu.pieces import PINK, SLOT
 
-LEFT, RIGHT, KEY = ["LEFT", "SHIFT_LEFT"], ["RIGHT", "SHIFT_RIGHT"], ["SWAP_OFFHAND"]
+LEFT, SHIFT, RIGHT, KEY = ["LEFT"], ["SHIFT_LEFT"], ["RIGHT", "SHIFT_RIGHT"], ["SWAP_OFFHAND"]
 TO_PLAY, TO_WATCH, TO_LOVE = "<green>Clic gauche : ", "<yellow>Clic droit : ", "<#ffd65c>Touche F : "
+TO_SEE, AT_ONCE = TO_PLAY + "voir le jeu", "<green>Maj + clic gauche : "
 OPEN = ["", "<green>Clique pour ouvrir"]
 FLAGS = ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"]
 NAME = 3 * SLOT - 4  # pixels for a name, right of its item
-LOOK = {CALM: "calme", WAITS: "attend", PLAYS: "joue", LIVE: "joue"}
+LOOK = {CALM: "calme", WAITS: "attend", PLAYS: "joue", LIVE: "joue", GATHERS: "attend"}
 HEADS = {"decouvre": "À découvrir", "moment": "En ce moment", "favoris": "Favoris", "recents": "Récents"}
 NOTHING = {
     "favoris": ("Aucun favori pour l'instant", "Touche F sur un jeu : il vient ici"),
@@ -68,9 +72,10 @@ NOTHING = {
 tip = Window.tip
 
 
-def gestures(play=None, watch=None, love=None):
-    """Each one: the actions of a click."""
-    asked = (("jouer", LEFT, play), ("voir", RIGHT, watch), ("favori", KEY, love))
+def gestures(play=None, watch=None, love=None, show=None):
+    """Each one: the actions of a click. show: what the left click does when it is not to play, which then asks for Shift."""
+    plays = SHIFT if show else LEFT + SHIFT
+    asked = (("montrer", LEFT, show), ("jouer", plays, play), ("voir", RIGHT, watch), ("favori", KEY, love))
     return {"click-requirement": {name: {"clicks": clicks, "success": act} for name, clicks, act in asked if act}}
 
 
@@ -132,11 +137,13 @@ def _squares(w, k, at, looks, beside=None):
     thing = {"material": arg(f"m{k}"), "amount": arg(f"n{k}"), "flags": FLAGS, "model-id": pieces.MARK}
     head = {"playerHead": arg(f"t{k}")}
     play, watch, loved = [CLOSE, does(PLAY)], [CLOSE, does(WATCH)], [does(LOVE)]
-    usual = [TO_PLAY + "jouer", TO_WATCH + "regarder", TO_LOVE + "favori"]
+    a_game = play, watch, loved, [does(PRESENT)]  # its window takes the place of this one: the mouse does not move
+    usual = [TO_SEE, AT_ONCE + "jouer", TO_WATCH + "regarder", TO_LOVE + "favori"]
     all_looks = {
-        CALM: (thing, "gray", usual, (play, watch, loved)),
-        LIVE: (thing, "#ffd65c", usual, (play, watch, loved)),
-        WAITS: (thing, "#8fe08f", [TO_PLAY + "jouer avec eux", *usual[1:]], (play, watch, loved)),
+        CALM: (thing, "gray", usual, a_game),
+        LIVE: (thing, "#ffd65c", usual, a_game),
+        GATHERS: (thing, "#8fe08f", usual, a_game),
+        WAITS: (thing, "#8fe08f", [TO_PLAY + "jouer avec eux", *usual[2:]], (play, watch, loved)),
         PLAYS: (thing, "#ffd65c", ["<yellow>Clique pour regarder", TO_LOVE + "favori"], (watch, watch, loved)),
         IN_GAME: (head, "#ffd65c", [TO_PLAY + "rejoindre", TO_WATCH + "regarder"], (play, watch, None)),
         IN_LOBBY: (head, "gray", ["<green>Clique pour l'inviter dans ton groupe"], (play, play, None)),
@@ -188,7 +195,7 @@ def _home(make):
         x, y, *_ = w.rect((row, column))
         w.looks((row, column, 4, 1), f"e{k}", LOOK)
         w.choice(f"h.nom{row}.@d{k}", x + 18, {i: w.part(0, lambda s: _named(s, font, 0, y, name)) for i, name in names.items()})
-        _squares(w, k, (row, column), range(CALM, LIVE + 1), (row, column + 1, 3, 1))
+        _squares(w, k, (row, column), range(CALM, GATHERS + 1), (row, column + 1, 3, 1))
     x, y, *_ = w.rect((2, 1))
     empty = lambda lines: lambda s: [s.centred(line, x, 8 * SLOT - 2, y + 2 + 11 * j) for j, line in enumerate(lines)]
     w.choice("h.vide.@v", x, {key: w.part(x, empty(lines)) for key, lines in NOTHING.items()}, MAUVE)
@@ -225,7 +232,7 @@ def _family(make, sheet, lore):
     name, _, colour = FAMILIES[family]
     w = make(f"page_{family}_{number}", name, 6)
     font = w.font
-    w.banner("accueil", "HANAMI", "titre_fleur", name)
+    w.banner(banner_of(f"categorie_{family}", "accueil"), "HANAMI", "titre_fleur", name)
     _tabs(w, 1 + tabbed().index(family))
     w.heading(0, name, f"{number}/{count}" if count > 1 else _how_many(family), left=1, end=6)
     there = tip(colour, name, ["<gray>Un quartier du hub", "", "<green>Clique pour y aller"])
@@ -238,14 +245,14 @@ def _family(make, sheet, lore):
         _named(w, font, x + 18, y, name_on_card(font, g))
         small = font.picture("etoile_coin", lambda: pieces.relief("etoile", 1).resize((16, 16), 0), y - 1)
         w.choice(f"h.aime{row}.@f{n}", x + 64, {1: small})
-        opens = g in DUELS or g in MAPPED  # another window: nothing to close first, the mouse stays in place
         act = gestures(
-            [*([] if opens else [CLOSE]), ask(click(PLAY, GAME, n))],
+            [CLOSE, ask(click(PLAY, GAME, n))],
             [CLOSE, ask(click(WATCH, GAME, n))],
             [ask(click(LOVE, GAME, n))],
+            [ask(click(PRESENT, GAME, n))],  # its window takes the place of this one: the mouse does not move
         )
         title = tip(g["hexa"], g["name"])["name"]
-        plays = "choisir la taille des équipes" if g in DUELS else "choisir la carte" if g in MAPPED else "jouer"
+        plays = "jouer avec qui attend" if g in DUELS or g in MAPPED else "jouer tout de suite"
         for state, now in enumerate(
             (
                 "<gray>Personne pour l'instant",
@@ -254,7 +261,7 @@ def _family(make, sheet, lore):
             )
         ):
             for star in (0, 1):  # the whole card says the same
-                hints = [TO_PLAY + plays, TO_WATCH + "regarder", TO_LOVE + ("retirer des favoris" if star else "ajouter aux favoris")]
+                hints = [TO_SEE, AT_ONCE + plays, TO_WATCH + "regarder", TO_LOVE + ("retirer des favoris" if star else "ajouter aux favoris")]
                 text = [*lore(g), now, "", *hints]
                 item = {
                     "material": g["icon"].upper(),
@@ -270,7 +277,7 @@ def _family(make, sheet, lore):
     free = 4 - -(-len(games) // 2)  # rows without a card
     if free:
         x, y, long, high = w.rect((5 - free, 1, 8, free))
-        told = ["Clic droit : regarder une partie", "Touche F : ajouter aux favoris"][: 2 * (free > 1)]
+        told = ["Maj + clic gauche : jouer", "Touche F : ajouter aux favoris"][: 2 * (free > 1)]
         w.drawn(shared("fleurs"), x, y, long, high - 11 * len(told))
         for j, line in enumerate(told):
             w.centred(line, x, long, y + high - 11 * (len(told) - j) - 2, MAUVE)
@@ -293,7 +300,7 @@ def _family(make, sheet, lore):
 def _players(make):
     """Arguments of each place: e what they do, t their name, and what the tooltip says."""
     w = make("joueurs", "Joueurs connectés", 5)
-    w.banner("accueil", "JOUEURS", "titre_tete", "Rejoins-les !")
+    w.banner(banner_of("joueurs", "accueil"), "JOUEURS", "titre_tete", "Rejoins-les !")
     w.heading(0, "Connectés avec toi")
     w.cells(SEATS_AT)
     for k, (row, column) in enumerate(SEATS_AT[:SEATS], 1):
@@ -309,7 +316,7 @@ def _chance(make):
     """Arguments: d the game, y for whom, and what the tooltip says."""
     w = make("hasard", "Le hasard propose", 4)
     font = w.font
-    w.banner("recompenses", "AU HASARD", "titre_de", "Et pourquoi pas...")
+    w.banner(banner_of("hasard", "recompenses"), "AU HASARD", "titre_de", "Et pourquoi pas ?")
     x, y, long, h = w.panel((0, 0, 9, 2))
     icons, names = {}, {}
     for g in GAMES:

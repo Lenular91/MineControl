@@ -615,5 +615,16 @@
   - [x] Un catalogue très déséquilibré se construit : 46 jeux, puis plus de 75, dans une même catégorie
   - [x] Pack de textures annoncé à moins de 5 Mo, avertissement à 4,5 Mo
   - [ ] Valider le rendu en jeu ([liste à suivre](MENUS-HANAMI.md))
-  - [ ] Une vraie illustration pour chaque jeu, dans l'univers japonais de Hanami
+  - [x] Une vraie illustration pour chaque jeu, dans l'univers japonais de Hanami
+- [ ] **Phase 100 - La finition des menus de Hanami** (branche `feat/finition-menus`) ([ADR 0107](adr/0107-des-menus-sans-limite.md))
+  - [x] La fenêtre de chaque jeu s'ouvre depuis la boussole, sans réveiller sa carte ; Maj + clic gauche joue
+  - [x] Textes jamais coupés, titres sans pétale, confirmations claires pour le fondateur, joueurs comptés par équipe
+  - [x] Un outil range les illustrations et règle le cadrage de chacune
+  - [x] Cinq illustrations pilotes, puis toutes les autres : bandeaux, grandes images, miniatures des cartes et icônes
+  - [x] Succès : une vue d'ensemble avec trois filtres, et les pages détaillées
+  - [x] Profil : titre porté, jeu le plus joué, progression des succès
+  - [ ] Boutiques et L'imposteur, d'après de vraies captures en jeu
+- [ ] **Phase 101 - L'habillage de Minecraft aux couleurs de Hanami** (indépendante, pas commencée)
+  - [ ] Cœurs, nourriture, armure, barre d'inventaire et inventaire du joueur redessinés, d'après la maquette fournie
+  - [ ] Icônes individuelles et fonctionnement classique de Minecraft conservés
 - [ ] Plus tard : Forge avant 1.13

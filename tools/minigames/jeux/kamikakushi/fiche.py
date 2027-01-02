@@ -26,7 +26,7 @@ JEU = dict(
     shovel=False,
     rock=[("deepslate", 0.6), ("stone", 0.4)],
     rules=[
-        "Une histoire d'horreur, tous ensemble. Le dernier train s'arrête en pleine forêt, et il n'y a plus personne.",
+        "Horreur, tous ensemble. Le dernier train s'arrête dans une forêt où il n'y a plus personne.",
         "Fouille, lis, écoute, et suis le chemin. Parfois, il vaut mieux éteindre sa lampe.",
         "Ce qui te cherche ne voit pas toujours, mais entend parfois. Lis ce qui est écrit, et cache-toi.",
         "Six chapitres, deux fins. Un ami disparu peut être retrouvé. Tous pris, vous reprenez au début du passage.",

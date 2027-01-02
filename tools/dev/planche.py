@@ -32,7 +32,8 @@ ARGS = {
     | {f"e{k}": (2, 3, 4, 1, 1, 1)[k - 1] for k in range(1, 7)}
     | {f"d{k}": GAMES[k - 1] for k in range(1, 7)}
     | {f"m{k}": ITEMS[k - 1] for k in range(1, 7)},
-    "mj_profil": {"pt": 1284, "lpt": 4, "vt": 96, "lvt": 2},
+    "mj_profil": {"pt": 1284, "lpt": 4, "vt": 96, "lvt": 2, "ti": "Âme du jardin", "tt": 2, "jf": 4, "jn": 212},
+    "mj_profil_vue": {"fi": 0, "s2": 2} | {f"s{k}": int(k in (1, 4, 7, 10, 11, 13, 19, 23)) for k in range(1, 29) if k != 2},
     "mj_profil_duel": {"p10": 128, "lp10": 3, "v10": 41, "lv10": 2},
     "mj_hasard": {"d": "peinture", "y": "Pour ton groupe de 3", "m": "pink_dye"},
 }

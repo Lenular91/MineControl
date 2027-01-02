@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,11 @@ PER_PAGE = 8
 
 def _function(name: str) -> str:
     return _data_pack()[f"function/{name}.mcfunction"]
+
+
+@cache
+def _functions() -> list[str]:
+    return [name[9:-11] for name in _data_pack() if name.startswith("function/")]
 
 
 def _windows() -> dict[str, Any]:
@@ -109,16 +115,78 @@ def test_the_card_of_a_game_shows_what_the_data_pack_counts() -> None:
             assert f"{name}{number}:$({name}{number})" in _function(opens)
 
 
-def test_a_card_plays_watches_and_keeps() -> None:
+def test_a_card_shows_its_game_plays_watches_and_keeps() -> None:
+    """Hanako was entered at once from the compass: its window was only seen at its gate."""
     for game, (_, looks) in _cards().items():
         number = GAMES.index(game) + 1
         for look in looks:
             clicks = _clicks(look)
-            assert clicks["LEFT"] == clicks["SHIFT_LEFT"] == {str(11_000_000 + number)}
+            assert clicks["LEFT"] == {str(51_000_000 + number)}
+            assert clicks["SHIFT_LEFT"] == {str(11_000_000 + number)}
             assert clicks["RIGHT"] == clicks["SHIFT_RIGHT"] == {str(21_000_000 + number)}
             assert clicks["SWAP_OFFHAND"] == {str(31_000_000 + number)}  # a key that plays nothing
         listed = _function("menu/donnees")
         assert re.search(rf'"?i"?: ?"{game}"', listed), game
+
+
+@cache
+def _named(name: str) -> list[str]:
+    """« salon/$(a)/compte »: the one of every duel."""
+    any_of = re.sub(r"\$\(\w+\)", "[a-z0-9_]+", name)
+    return [f for f in _functions() if re.fullmatch(any_of, f)] if "$" in name else [name]
+
+
+def _reached(name: str) -> set[str]:
+    """All that a function may run, the others that it calls included."""
+    found, todo = set(), [name]
+    while todo:
+        if (one := todo.pop()) not in found:
+            found.add(one)
+            for name in re.findall(r"function minijeux:([a-z0-9_/$()-]+)", _function(one)):
+                todo += _named(name)
+    return found
+
+
+def _shown_by() -> dict[str, str]:
+    """game -> what opens its window from the compass."""
+    given = _function("menu/donnees").split("minijeux:menu jeux set value ", 1)[1].splitlines()[0]
+    found = {game["i"]: game["p"] for game in json.loads(given)[1:]}
+    assert list(found) == GAMES
+    return found
+
+
+@pytest.mark.parametrize("game", EXPECTED)
+def test_looking_at_a_game_wakes_no_map(game: str) -> None:
+    """Somebody who leafs through the 25 windows would load 20 maps for nothing."""
+    ran = _reached(_shown_by()[game])
+    assert not [name for name in ran if name.startswith("veille/") or name.endswith("/prepare")]
+    assert "forceload" not in "".join(map(_function, ran))
+    shown = [line for name in ran for line in _function(name).splitlines() if "zmenu open" in line]
+    assert shown
+
+
+def test_the_gate_still_makes_the_map_ready() -> None:
+    """Who stands there is about to play; and the window tells how many wait."""
+    for way in ("interaction", "attack"):
+        lines = _function(f"accueil/clic_{way}").splitlines()
+        for game in EXPECTED:
+            mine = " ".join(line for line in lines if f"[tag=mj_{game}]" in line)
+            assert _shown_by()[game] in mine, game
+            wakes = f'veille/reveille {{i:"{game}"}}' in mine or f"{game}/prepare" in mine
+            assert wakes == ("carte/" not in _shown_by()[game]), game
+
+
+def test_the_shortcut_never_chooses_a_map_or_a_size_for_the_player() -> None:
+    """It joins the only room where somebody waits; else the window asks."""
+    lines = _function("menu/presse").splitlines()
+    joins = next(k for k, line in enumerate(lines) if "menu/presse_va" in line)
+    assert (
+        "if data storage minijeux:menu h[0] unless data storage minijeux:menu h[1]" in lines[joins]
+    )
+    assert lines[-1] == "function minijeux:menu/rouvre with storage minijeux:menu e"
+    (mine,) = [line for line in _function("menu/arene_etat").splitlines() if "#mn_jeu" in line]
+    for rule in ("#mn_but mj_n matches 3", "#mn_joue mj_n matches 0", "#mn_total mj_n <= #mn_x"):
+        assert rule in mine
 
 
 def test_a_whole_card_says_whether_its_game_is_a_favourite() -> None:
@@ -222,7 +290,7 @@ def test_every_order_of_a_window_leads_somewhere() -> None:
                 assert order in pages, (name, order)
             elif number >= 10_000_000:
                 gesture, kind = number // 10_000_000, number // 1_000_000 % 10
-                assert gesture in (1, 2, 3, 4) and kind in (1, 2, 3, 4, 5), (name, order)
+                assert gesture in (1, 2, 3, 4, 5) and kind in (1, 2, 3, 4, 5), (name, order)
 
 
 def test_an_order_can_be_sent_again_and_is_read_before_anything() -> None:

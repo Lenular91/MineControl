@@ -19,15 +19,16 @@ from lab import Arena, Lab  # first: it says where the other modules are
 
 from campaign import arguments, open_lab
 from jeux.liste import FAMILIES, GAMES
-from lobby import catalogue, guides, profil
+from lobby import catalogue, fondateur, guides, profil
 from moteur import salles
 from moteur.arenes import HALLS, MOST, NUMBER, SHOWN
+from moteur.commun import DIM
 from outils.dessin.bruit import G
 from player import Robot
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE, PACKS = ROOT / "backend/src/minecontrol/assets/minigames.zip", ROOT / "resource-packs"
-DROP_F = (40, 2)  # a click with the key F: button, mode
+DROP_F, RIGHT, SHIFT = (40, 2), (1, 0), (0, 1)  # a click with the key F, with the right button, with Shift: button, mode
 SMALL = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnopqrstuvwyz")
 TABS = {family: 9 * k for k, family in enumerate(catalogue.tabbed(), 1)}
 CARDS = [9 * row + column for row, column in catalogue.PLACES]  # of the home
@@ -57,9 +58,20 @@ class Menu:
     def click(self, slot: int, button: int = 0, mode: int = 0, seconds: float = 3) -> str:
         return self._after(lambda: self.robot.click(slot, button, mode), seconds)
 
+    def back(self) -> str:
+        """The button « Retour », first of the last row, whatever the height of the window."""
+        slots = self.robot.window[3]
+        count = slots[0] if slots[0] < 128 else slots[0] - 128 + 128 * slots[1]
+        return self.click(count - 36 - 9)
+
     def press(self, slot: int, button: int = 0) -> None:
         """A click that leads out of the window."""
         self.robot.click(slot, button)
+        time.sleep(0.6)
+
+    def leaves(self, slot: int, button: int = 0, mode: int = 0) -> None:
+        """The same with another button, or with Shift."""
+        self.robot.click(slot, button, mode)
         time.sleep(0.6)
 
     def text(self) -> str:
@@ -152,6 +164,8 @@ def favourites(lab: Lab) -> None:
             assert g["name"] in seen, (n, g["name"])
         seen = one.click(8) if n < 2 else one.click(7)
     assert "2sur3" in seen, "the page before"
+    assert f"h.{liked[size]['id']}." in one.click(CARDS[0]), "the window of a favourite game"
+    assert "2sur3" in one.back(), "back to the page one came from"
 
 
 def numbers(lab: Lab) -> None:
@@ -195,6 +209,146 @@ def waiting(lab: Lab) -> None:
     lab.until(lambda: arena.watches(third.robot), 10, "the click does not lead to the balcony")
     for one in (first, second, third):
         one.robot.command("hub")
+
+
+def browse(lab: Lab) -> None:
+    """The 25 games, one after the other, without playing: no map wakes up, no chunk is loaded, the server works as before."""
+    me = Menu(lab)
+    me.open()
+    awake = lambda: (lab.score("#eveillees", "mj_n"), lab("data get storage minijeux:veille debout").rsplit(":", 1)[-1].strip())
+    held = lambda: [re.sub(r"\s+", " ", lab(f"execute in {dim} run forceload query")) for dim in ("minecraft:overworld", DIM)]
+    spent = lambda: [float(n) for n in re.findall(r"([\d.]+) ?ms", lab("tick query"))]
+    lab.until(lambda: awake() == (0, "[]"), 90, "some maps are still awake", 1)
+    before, calm, seen_awake = held(), spent(), set()
+    for family, slot in TABS.items():
+        at_home = me.click(slot)
+        for g in [g for g in GAMES if g["family"] == family]:
+            seen = me.click(page(lab, family, g["id"]))
+            assert f"h.{g['id']}." in seen, (g["id"], seen[:300])
+            seen_awake.add(awake())
+            assert me.back()[:60] == at_home[:60], f"{g['id']}: not back to the page one came from"
+    time.sleep(3)
+    assert seen_awake | {awake()} == {(0, "[]")}, seen_awake
+    assert held() == before, "chunks stay loaded"
+    print(f"    tick before {calm}, after {spent()} ms; {before[1][:60]}")
+    # at the gate, where one is about to play, the map does wake up
+    gate = "@e[type=interaction,tag=mj_spleef,limit=1]"
+    lab(f"execute at {gate} run tp {me.robot.name} ~ ~ ~2.5 180 0")
+    time.sleep(1)
+    me._after(lambda: me.robot.click_on(lab.entity(me.robot, gate, "execute in minecraft:overworld run ")))
+    lab.until(lambda: "spleef" in awake()[1], 4, "the gate does not wake the map")
+
+
+def shortcut(lab: Lab) -> None:
+    """Shift: at once where nothing has to be chosen; to the only people who wait; else the window, and nobody chooses for the player."""
+    me, other, more = (Menu(lab) for _ in range(3))
+
+    def shift(game: str) -> str:
+        me.open()
+        me.click(TABS[next(g["family"] for g in GAMES if g["id"] == game)])
+        return me.click(page(lab, next(g["family"] for g in GAMES if g["id"] == game), game), *SHIFT)
+
+    def back(*menus: Menu) -> None:
+        for one in menus:
+            one.robot.command("hub")
+        lab.until(lambda: not any(one.at() for one in menus), 15, "back in the lobby")
+        time.sleep(1.2)
+
+    shift("spleef")
+    lab.until(lambda: me.at() == NUMBER["spleef"], 10, "a game with one map is played at once")
+    time.sleep(1.2)
+    other.open()
+    other.click(TABS["last"])
+    seen = other.click(page(lab, "last", "spleef"))
+    assert "h.presse.1.1" in seen, ("the window does not say that somebody waits", seen[:400])
+    other.press(5)  # « Jouer »
+    lab.until(lambda: other.at() == me.at(), 10, "the button of the window")
+    back(me, other)
+    for game in ("hikabrain", "hide_seek"):
+        assert f"h.{game}." in shift(game) and me.at() == 0, f"{game}: nobody waits, one chooses"
+    other.robot.command(f"trigger mj_mode set {10 * NUMBER['rush'] + 2}")
+    lab.until(lambda: other.at() > 0, 15, "a room of 2v2")
+    time.sleep(1.2)
+    shift("rush")
+    lab.until(lambda: me.at() == other.at(), 12, "not with the only one who waits")
+    back(me)
+    more.robot.command(f"trigger mj_mode set {10 * NUMBER['rush'] + 3}")
+    lab.until(lambda: more.at() > 0, 15, "a room of 3v3")
+    time.sleep(1.2)
+    assert "h.rush." in shift("rush") and me.at() == 0, "two rooms wait: one chooses"
+    back(other, more)
+    second = HALLS(next(g for g in GAMES if g["id"] == "hide_seek"))[1]["id"]
+    other.robot.command(f"trigger mj_carte set {NUMBER[second]}")
+    lab.until(lambda: other.at() == NUMBER[second], 20, "the second map")
+    time.sleep(1.2)
+    shift("hide_seek")
+    lab.until(lambda: me.at() == NUMBER[second], 12, "not on the map where somebody waits")
+    back(me)
+    # a room too small for the whole group is not a place for it
+    me.robot.command(f"party {more.robot.name}")
+    time.sleep(0.5)
+    more.robot.command("party accepter")
+    back(other)
+    other.robot.command(f"trigger mj_mode set {10 * NUMBER['hikabrain'] + 1}")
+    lab.until(lambda: other.at() > 0, 15, "a room of 1v1")
+    time.sleep(1.2)
+    assert "h.hikabrain." in shift("hikabrain") and me.at() == more.at() == 0, "a group of two in a room with one place"
+    me.robot.command("party dissoudre")
+    back(other)
+
+
+def watchers(lab: Lab) -> None:
+    """A game under way is watched from its card, with the right button, and from its window."""
+    one, two, me = (Menu(lab) for _ in range(3))
+    arena = Arena(lab, "tnt_run")
+    arena.enter([one.robot, two.robot])
+    arena.begin([one.robot, two.robot])
+    time.sleep(1.2)
+    me.open()
+    me.click(TABS["last"])
+    me.leaves(page(lab, "last", "tnt_run"), *RIGHT)
+    lab.until(lambda: arena.watches(me.robot), 10, "the right button does not lead to the balcony")
+    me.robot.command("hub")
+    lab.until(lambda: me.at() == 0, 10, "back in the lobby")
+    time.sleep(1)
+    me.open()
+    me.click(TABS["last"])
+    seen = me.click(page(lab, "last", "tnt_run"))
+    if arena.phase == 2:  # somebody may have fallen already
+        assert "h.presse.2." in seen, seen[:400]
+        me.press(9 * 2 + 5)
+        lab.until(lambda: arena.watches(me.robot), 10, "the button of the window does not lead to the balcony")
+    for menu in (one, two, me):
+        menu.robot.command("hub")
+
+
+def founder(lab: Lab) -> None:
+    """A player of the list is one click away from their own window; nobody is thrown out without a last question."""
+    me, other = Menu(lab), Menu(lab)
+    lab(f"scoreboard players set {me.robot.name} mj_titre 1")
+    time.sleep(1.5)
+    order = lambda value: me._after(lambda: me.robot.command(f"trigger mj_fond set {value}"))
+    seen = order(fondateur.PLAYERS)
+    assert other.robot.name in seen, seen[:300]
+    for button in ((0, 0), RIGHT):
+        seen = me.click(9, *button)
+        assert "h.fondateur_joueur." in seen and other.robot.name in seen, seen[:300]
+        assert "h.fondateur_joueurs." in me.back(), "back to the list"
+    me.click(9)
+    seen = me.click(9 + 5)
+    assert "h.fondateur_expulse." in seen and other.robot.name in seen, seen[:300]
+    assert "h.fondateur_joueurs." in me.click(9 + 5), "no: the list again"
+    assert other.robot.alive
+    me.click(9)
+    me.press(9)  # to them
+    time.sleep(1)
+    assert me.at() == other.at() == 0
+    order(fondateur.PLAYERS)
+    me.click(9)
+    me.click(9 + 5)
+    me.press(9)
+    lab.until(lambda: other.robot.name not in lab("list"), 5, "still there")
+    lab(f"scoreboard players set {me.robot.name} mj_titre 0")
 
 
 def joins(lab: Lab) -> None:
@@ -397,17 +551,18 @@ def own(lab: Lab) -> None:
     seen = me._after(lambda: me.robot.command("profil"))
     assert "h.recul.2" in seen and "57" in seen and name.lower() in seen.lower(), seen[:400]
     doors = [family for _, family, page, _, _ in profil.stats([SimpleNamespace(id=g["id"], family=g["family"]) for g in GAMES]) if page == 1]
-    for k, family in enumerate([*doors, "tous"]):
-        seen = me.click(9 * (1 + k // 2) + 5 * (k % 2))
+    for k, family in enumerate([*doors, "tous"], 9 - len(doors) - 1):
+        seen = me.click(9 * 3 + k)
         for g in GAMES:
             if g["family"] == family and [o["id"] for o in GAMES if o["family"] == family].index(g["id"]) < 5:
                 assert g["name"].translate(SMALL).lower() in seen.lower(), (family, g["name"])
         assert not keys(lab, seen), (family, keys(lab, seen))
         assert "h.profil.0" in me.click(9 * (4 if family == "tous" else 5)), "back to the profile"
-    seen = me.click(9 * 4)  # the achievements
+    me.click(9 * 4)  # the achievements
+    seen = me.click(9 + 2)  # the page of the first one
     assert "h.succes_oui.1.1" in seen and "h.avance3.0.57" in seen, seen[:500]
     me.press(9 * 1)  # its title
-    seen = me._after(lambda: me.robot.command("trigger mj_prof set 2"))
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 901"))
     assert "h.succes_oui.1.2" in seen, "the title is not worn"
     assert not keys(lab, seen), keys(lab, seen)
     for _ in range(len(profil.success_pages()) - 1):
@@ -426,17 +581,44 @@ def every(lab: Lab) -> None:
     me = Menu(lab)
     orders = {f"mj_menu set {order}": "" for order, *_ in catalogue.sheets()}
     orders |= {f"mj_mode set {10 * NUMBER[g['id']] + salles.OPEN}": "" for g in GAMES if "modes" in g}
-    orders |= {f"mj_menu set {catalogue.click(catalogue.PLAY, catalogue.GAME, NUMBER[g['id']])}": "" for g in GAMES if "maps" in g}
+    orders |= {f"mj_menu set {catalogue.click(catalogue.PRESENT, catalogue.GAME, NUMBER[g['id']])}": "" for g in GAMES}
     for order in orders:
         seen = me._after(lambda: lab(f"execute as {me.robot.name} at {me.robot.name} run trigger {order}"))  # so many typed: kicked
         assert not keys(lab, seen), (order, keys(lab, seen))
         assert "accueil" in seen.lower(), (order, seen[:200])
-    for g in GAMES:
-        if "modes" not in g and "maps" not in g:
-            lab(f"execute as {me.robot.name} at {me.robot.name} run function minijeux:menu/porte {{i:\"{g['id']}\",n:{NUMBER[g['id']]}}}")
-            me.robot.wait(lambda: f"h.{g['id']}." in me.text(), 2)
-            assert f"h.{g['id']}." in me.text(), (g["id"], me.text()[:300], lab("list"))
-            assert not keys(lab, me.text()), (g["id"], keys(lab, me.text()))
+
+
+def profile(lab: Lab) -> None:
+    """The summary, all the achievements at once, their filters, a page with their names, a title worn."""
+    me = Menu(lab)
+    name = me.robot.name
+    own = lambda objective, value: lab(f"scoreboard players set {name} {objective} {value}")
+    own("mj_pa_spleef", 7)
+    own("mj_pa_jump", 30)
+    lab(f"advancement revoke {name} only minijeux:succes/habitue")
+    lab(f"execute as {name} at {name} run function minijeux:profil/verifie")
+    me.robot.window = None
+    summary = me._after(lambda: me.robot.command("profil"))
+    jump = 1 + [g["id"] for g in GAMES].index("jump")
+    assert f"h.profil.jf.{jump}" in summary, summary[:600]
+    assert not keys(lab, summary), keys(lab, summary)
+    every = me.click(4 * 9)
+    assert "h.garde0.0" in every and "h.vue.2.1" in every and "h.vue.5.0" in every, every[:900]
+    assert not keys(lab, every), keys(lab, every)
+    mine = me.click(2 * 9)  # only those one has
+    assert "h.garde1.1" in mine and "h.vue.2.1" in mine and "h.vue.5.3" in mine
+    missing = me.click(3 * 9)
+    assert "h.garde2.2" in missing and "h.vue.2.3" in missing and "h.vue.5.0" in missing
+    me.click(1 * 9)
+    me.leaves(9 + 3, 0, 1)  # Shift on the second one: its title
+    assert me.heard("Âme du jardin"), me.robot.events[-5:]
+    me.robot.window = None
+    summary = me._after(lambda: me.robot.command("profil"))
+    assert "h.profil.tt.2" in summary, summary[:600]
+    me.click(9)  # the line of the title leads there too
+    page = me.click(9 + 2 + 5)  # the sixth one: on the second page
+    assert "h.succes_non.6" in page or "h.succes_oui.6" in page, page[:600]
+    assert "h.garde0.0" in me.back()
 
 
 def files(lab: Lab) -> None:
@@ -492,7 +674,7 @@ def forged(lab: Lab) -> None:
     """Whatever a client sends, nobody leaves the lobby by a door that the menus do not have, and nothing breaks."""
     me = Menu(lab)
     values = [-1, 0, 6, 10, 12, 13, 999, 1000, 1199, 1601, 19999, 20001, 29999, 5_000_000, 11_000_000, 11_000_999, 12_000_999, 13_000_999]
-    values += [21_000_999, 31_000_999, 41_000_000, 51_000_001, 14_000_003, 15_000_999, 99_999_999, 2_147_483_647]
+    values += [21_000_999, 31_000_999, 41_000_000, 51_000_999, 52_000_001, 61_000_001, 14_000_003, 15_000_999, 99_999_999, 2_147_483_647]
     for value in values:
         me.robot.command(f"trigger mj_menu set {value}")
         time.sleep(1.05)
@@ -500,7 +682,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, gate, own, every, files, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, browse, shortcut, waiting, watchers, founder, joins, full, group_places, random, recent, gate, own, profile, every, files, guided, forged)}
 
 
 def main() -> int:

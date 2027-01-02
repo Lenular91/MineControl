@@ -52,7 +52,10 @@ def _orders(window: str) -> list[int]:
     return [
         int(command.removeprefix("trigger mj_prof set "))
         for button in _window(window)["items"].values()
-        for action in button.get("actions", ())
+        for action in (
+            *button.get("actions", ()),
+            *(a for c in button.get("click-requirement", {}).values() for a in c["success"]),
+        )
         for command in action.get("commands", ())
         if command.startswith("trigger mj_prof set ")
     ]
@@ -135,6 +138,65 @@ def test_who_never_won_is_not_told_that_it_is_done() -> None:
                     assert lines[first] == "scoreboard players set #pr_s mj_n 0", name
                     seen += 1
     assert seen == 6
+
+
+def test_all_the_achievements_are_seen_at_once() -> None:
+    """Each on its square in its three states; a click tells more, only Shift wears a title."""
+    items = _window("profil_vue")["items"]
+    squares = set()
+    for k, name in enumerate(_in_order(), 1):
+        for state in (0, 1, 2):
+            button = items[f"{name}_{state}"]
+            squares.add(button["slot"])
+            (rule,) = button["view-requirement"]["requirements"]
+            assert (rule["placeholder"], rule["value"]) == (f"%zmenu_argument_s{k}%", str(state))
+            clicks = button["click-requirement"]
+            page = 901 + (k - 1) // 4
+            assert f"trigger mj_prof set {page}'" in str(clicks["montrer"]["success"])
+            assert any(item.startswith(f"{name}_") for item in _window(_detail(page))["items"]), (
+                name
+            )
+            if state == 1:
+                assert clicks["jouer"]["clicks"] == ["SHIFT_LEFT"]
+                assert f"trigger mj_prof set {100 + k}'" in str(clicks["jouer"]["success"])
+            else:
+                assert "jouer" not in clicks
+    assert len(squares) == 28
+
+
+def _in_order() -> list[str]:
+    """The achievements, by their numbers."""
+    return [re.findall(r"succes/(\w+)=true", _profile(f"titre_{k}"))[0] for k in range(1, 29)]
+
+
+def _detail(page: int) -> str:
+    return "profil_succes" + (f"_{page - 900}" if page > 901 else "")
+
+
+def test_the_filters_of_the_achievements_hide_the_others() -> None:
+    every, mine, missing = (_profile(f"vue_1_{kept}") for kept in range(3))
+    for kept, text in enumerate((every, mine, missing)):
+        start = {0: 0, 1: 3, 2: 0}[kept]  # 3: its square stays empty
+        assert all(f"s{k}:{start}" in text for k in range(1, 29))
+        assert f"fi:{kept}" in text
+        assert text.splitlines()[-1].startswith("function minijeux:profil/vue_1_ouvre ")
+    for k in range(1, 29):
+        assert f"a.s{k} set value 1" in every and f"a.s{k} set value 1" in mine
+        assert f"a.s{k} set value 3" in missing and f"a.s{k} set value 1" not in missing
+
+
+def test_the_profile_tells_the_title_and_the_game_played_most() -> None:
+    text = _profile("ouvre")
+    for k, game in enumerate(GAMES, 1):
+        better = f"execute if score @s mj_pa_{game} > #pr_s mj_n run scoreboard players"
+        assert f"{better} set #pr_a mj_n {k}\n" in text
+        # the number first: once the score is taken, the test is no longer true
+        assert text.index(f"{better} set") < text.index(f"{better} operation")
+    assert "a.tt int 1 run scoreboard players get @s mj_honneur" in text
+    with zipfile.ZipFile(io.BytesIO(_players_pack())) as pack:
+        lang = json.loads(pack.read("assets/minijeux/lang/en_us.json"))
+    for key, numbers in (("tt", (*range(29), 99)), ("jf", range(len(GAMES) + 1))):
+        assert all(lang[f"h.profil.{key}.{n}"] for n in numbers)
 
 
 def test_an_achievement_is_given_once_by_our_functions_only() -> None:

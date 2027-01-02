@@ -1,11 +1,11 @@
 # Les fenêtres de Hanami : liste, vérification en jeu, illustrations
 
 Ce document accompagne l'[ADR 0108](adr/0108-des-fenetres-en-morceaux.md). Il dit quelles fenêtres sont faites de morceaux dessinés, comment les vérifier
-en jeu, et quelles illustrations demander pour remplacer celles qui sont partagées.
+en jeu, et comment remplacer une illustration.
 
 ## 1. Les fenêtres refaites
 
-Les 100 fenêtres dessinées de l'archive passent toutes par le même constructeur (`tools/minigames/rendu/cadre.py`).
+Les 101 fenêtres dessinées de l'archive passent toutes par le même constructeur (`tools/minigames/rendu/cadre.py`).
 
 | Groupe | Fenêtres | Nombre |
 |---|---|---|
@@ -16,7 +16,7 @@ Les 100 fenêtres dessinées de l'archive passent toutes par le même constructe
 | Entrée d'un jeu, taille des équipes | BedWars, Rush, Shiro, Hikabrain, The Towers, Bataille de peinture, Vol de bannière | 7 |
 | Choix de l'équipe | les sept mêmes jeux | 7 |
 | Profil | résumé, tous les jeux, cinq catégories sur sept pages | 9 |
-| Succès | sept pages | 7 |
+| Succès | vue d'ensemble, sept pages avec les noms | 8 |
 | Récompenses | celle de tout le monde, celle du fondateur | 2 |
 | Fondateur | menu, envoyer vers un jeu, parties en cours, joueurs, trois confirmations | 7 |
 | Boutiques | BedWars (boutique, améliorations), Rush (armurier, artificier, bâtisseur, tavernier), Shiro | 7 |
@@ -26,7 +26,7 @@ Les 100 fenêtres dessinées de l'archive passent toutes par le même constructe
 
 Restent sans dessin, exprès : les fenêtres qui transmettent seulement un ordre (`mj_entrer_*`, `mj_voir_*`, `mj_lancer_*`, `mj_quitter`, `mj_lg_ferme`). Personne ne les voit.
 
-**Il ne reste aucune fenêtre à convertir.** Restent à améliorer : les illustrations partagées (partie 3), et les objets des boutiques, qui sont ceux du jeu.
+**Il ne reste aucune fenêtre à convertir.** Restent à améliorer : les objets des boutiques, qui sont ceux du jeu.
 
 ## 2. Vérifier en jeu
 
@@ -46,15 +46,18 @@ Avant de commencer : mettre à jour un serveur d'essai, accepter le pack de text
 |---|---|---|
 | Boussole | compte neuf, puis un autre joueur attend au Spleef | « À découvrir », puis « En ce moment » avec le cadre rose et le nombre de joueurs |
 | Boussole | F sur un jeu, puis « Favoris » et « Récents » | l'étoile apparaît, le jeu est dans la page, elle reste après une reconnexion |
-| Une catégorie | clic gauche, clic droit, F, « Y aller » | jouer, regarder, favori, téléportation au quartier |
+| Une catégorie | clic gauche, Maj + clic gauche, clic droit, F, « Y aller » | fenêtre du jeu, jouer, regarder, favori, téléportation au quartier |
+| Fenêtre d'un jeu à une carte | un autre joueur attend | « 1 attend » sous « Jouer » ; « Sois le premier » quand il n'y a personne |
+| Choix de l'équipe | deux joueurs choisissent rouge | « 2 » dans le coin de la case rouge |
 | Au hasard | « Un autre », puis « Jouer » | le jeu proposé change, puis s'ouvre |
 | Joueurs | un ami en partie | clic gauche le rejoint, clic droit le regarde |
 | BedWars (et les six autres) | un joueur attend en duo | le cadre « Duo » brille avec le nombre ; choisir une équipe change son cadre |
 | Élytres, bateaux, dropper, jump | passer sur une carte | nom entier, record, ton temps ; l'état change quand une partie est en cours |
-| `/profil` | regarder le résumé, chaque catégorie, « Tous » | les nombres sont les mêmes dans le résumé et dans les pages |
+| `/profil` | regarder le résumé, chaque catégorie, « Tous » | les nombres sont les mêmes dans le résumé et dans les pages ; le titre porté et le jeu le plus joué sont les bons |
+| Succès, vue d'ensemble | les trois boutons de gauche, un clic, Maj + clic gauche sur un succès débloqué | chaque bouton garde les siens ; le clic ouvre la page où il est nommé ; Maj porte le titre |
 | Succès | un succès verrouillé, un débloqué, un porté | cadenas et progression ; coche verte ; cadre rose et « Porté ». Cliquer porte ou retire le titre |
 | Récompenses | les mêmes trois états | image éteinte et cadenas ; image claire ; coche. Cliquer met ou enlève |
-| Fondateur | envoyer, arrêter une partie | une confirmation rouge, « Non » ne change rien |
+| Fondateur | arrêter une partie, expulser un joueur | la fenêtre dit quoi et qui ; « Annuler » revient à la liste |
 | Boutiques | acheter avec trop peu, puis assez de minerai | le prix dit ce qui manque ; assez : l'objet arrive, le minerai est pris une fois |
 | Hide and Seek | choisir un objet, faire du bruit | l'objet devient le joueur ; le son part |
 | Loup-garou, à 6 | chaque rôle, puis le vote | seuls les joueurs possibles sont cliquables, le choix est pris une fois |
@@ -74,81 +77,23 @@ Avant de commencer : mettre à jour un serveur d'essai, accepter le pack de text
 
 ## 3. Illustrations
 
-Chaque jeu a déjà son bandeau. Mais il n'y avait que quelques dessins d'origine : plusieurs jeux partagent la même scène dans d'autres couleurs. Ces
-illustrations peuvent être remplacées une par une, sans toucher au code.
+Chaque jeu, chaque catégorie, chaque fenêtre commune et chaque carte a maintenant son illustration à lui, et chaque jeu son icône. Elles
+se remplacent une par une, sans toucher au code. Chaque source est une image de **1536 x 1024**, d'un seul grand sujet, sans texte.
 
-### Où les poser
-
-| Fichier, dans `tools/minigames/jeux/<jeu>/images/` | Taille finale | À demander (au moins) | Contenu |
+| Source | Ce qu'elle donne | Taille finale | Zone du sujet |
 |---|---|---|---|
-| `banniere.png` | 344 x 46 | 1376 x 184 | le sujet dans les 130 points de droite, la moitié gauche calme et sombre, sans texte |
-| `icone.png` | environ 44 x 44 | 512 x 512, fond transparent | un seul objet, lisible en tout petit |
-| `carte.png` (jeu à une carte) | 168 x 78 | 1344 x 624 | la scène de la carte |
-| `carte_<n>.png` (jeu à plusieurs cartes) | 100 x 44 | 1200 x 528 | la scène de la carte numéro n |
+| `jeu_<jeu>.png` | le bandeau ; et la grande image, pour un jeu à une seule carte | 152 x 46 à droite du bandeau ; 168 x 78 | x de 600 à 1350, y de 330 à 690 |
+| `categorie_<famille>.png` | le bandeau d'une page de la boussole | 152 x 46 | la même |
+| `fenetre_<fenêtre>.png` | le bandeau du profil, des succès, des récompenses, du fondateur, du hasard ou des joueurs | 152 x 46 | la même |
+| `carte_<jeu>_<n>.png` | la miniature de la carte numéro n | 96 x 40 | x de 330 à 1000 : le nombre de joueurs est en haut à droite |
+| `icone_<jeu>.png`, un carré de 1024 x 1024 sur fond vert uni ou transparent | l'icône avant le titre | 48 x 44 au plus | tout l'objet |
+| `planche_cartes_<n>.png` | six miniatures, en deux colonnes et trois lignes séparées par des bandes noires | 96 x 40 | un peu à gauche du milieu de chaque case |
 
-Une seule scène par jeu suffit pour le bandeau **et** la carte. Demander des planches de 1536 x 1024 avec six scènes égales (deux colonnes, trois lignes) séparées
-par un trait noir : c'est ainsi que ChatGPT reste le plus régulier.
+1. Poser les sources dans un dossier hors de Git, `dist/outils-session/illustrations/a-integrer/`.
+2. Lancer `backend/.venv/Scripts/python -X utf8 tools/dev/illustrations.py --dry` : il n'écrit que des aperçus, avec les cadrages et chaque image avant et après.
+3. Un cadrage ne va pas : le régler dans `tools/minigames/images/cadrages.json`, séparément pour le bandeau et la grande image,
+   avec `clarte` si une scène est trop sombre. Les bandes d'une planche sont
+   cherchées là où elles sont vraiment ; sinon, ses six cases s'y donnent à la main.
+4. Lancer la même commande sans `--dry`, puis construire.
 
-### Prompt commun
-
-> Planche de 1536 x 1024 pixels : six illustrations rectangulaires de même taille, deux colonnes et trois lignes, séparées par des bandes noires de 16 pixels. Pixel art
-> japonais détaillé, gros pixels nets et réguliers, sans flou ni dégradé lisse. Ambiance nocturne, palette commune : indigo #1b1430, violet #3a2258, rose
-> sakura #ff8fc4, or #ffd68a ; chaque scène ajoute une seule couleur d'accent. Le sujet principal est à droite du cadre, grand et lisible même réduit
-> à 100 pixels de large ; la partie gauche est calme. Aucun texte, aucun logo, aucun cadre, aucun personnage de face, rien qui dépasse. Les six scènes, dans l'ordre
-> de lecture :
-
-### Planche 1, jeux qui partagent un dessin
-
-1. **Rush** : deux îles reliées par un pont étroit, un lit rouge et un lit bleu, de la TNT allumée au milieu. Accent orange.
-2. **Hikabrain** : un mince pont de grès au-dessus du vide, un lit à chaque bout. Accent sable.
-3. **Shiro** : deux châteaux japonais face à face, une tour avec un bassin d'eau lumineux au sommet. Accent vert jade.
-4. **The Towers** : deux hautes tours carrées dans les nuages, un puits de lumière au fond de l'une. Accent turquoise.
-5. **TNT Run** : un sol de sable et de TNT qui s'effondre sous des traces de pas, des trous ouverts sur la lave. Accent rouge.
-6. **Spleef** : une arène ronde de neige trouée, une pelle plantée dans la glace. Accent bleu glace.
-
-### Planche 2, jeux qui partagent un dessin
-
-1. **Hide and Seek** : une ruelle de village aux lanternes, un tonneau avec deux yeux qui brillent. Accent violet.
-2. **Murder** : un manoir japonais la nuit, l'ombre d'une lame sur une cloison de papier. Accent rouge sombre.
-3. **Loup-garou** : un village endormi, un loup sur un rocher devant la pleine lune. Accent ambre.
-4. **Hanako** : un couloir d'école abandonnée, la troisième porte entrouverte, une lueur verte. Accent vert pâle.
-5. **Kamikakushi** : une file de torii dans une forêt de brume, une petite sandale oubliée au sol. Accent gris bleu.
-6. **L'imposteur** : un navire volant japonais parmi les nuages, une voile rouge, une seule fenêtre allumée. Accent rouge laque.
-
-### Planche 3, jeux qui partagent un dessin
-
-1. **Jump** : des plateformes de bois et de nuages qui montent en spirale vers un torii. Accent vert clair.
-2. **Dropper** : la vue plongeante d'un puits profond, des anneaux de lanternes, un cercle d'eau tout en bas. Accent bleu.
-3. **Dé à coudre** : un plongeoir au-dessus d'un bassin carré, quelques blocs de laine colorés dans l'eau. Accent aigue-marine.
-4. **Block Party** : une piste de danse en damier coloré, des lampions et des notes de musique. Accent rose vif.
-5. **Bataille de peinture** : une feuille de papier géante, des éclats de peinture rose et bleue, un pinceau. Accent rose.
-6. **Build Battle** : un jardin en construction, un échafaudage, un petit pavillon à moitié fini. Accent or.
-
-### Planche 4, jeux restants et fenêtres communes
-
-1. **Pictionary** : un chevalet avec un dessin de carpe inachevé, des pots de pinceaux. Accent jaune.
-2. **Téléphone dessiné** : une chaîne de feuilles suspendues à un fil, chacune avec un dessin un peu différent du précédent. Accent corail.
-3. **Gun Game** : une forge la nuit, dix armes sur un mur, des étincelles. Accent orange.
-4. **Ton profil** : une table basse avec un carnet ouvert, une lanterne, une coupe. Accent or.
-5. **Tes succès** : un autel avec des rubans et des médailles, des pétales. Accent or.
-6. **Récompenses** : un coffre laqué entrouvert d'où sort une traînée de pétales lumineux. Accent rose.
-
-### Planches 5 à 7, cartes encore dessinées par le code
-
-Jump, Dropper, Hide and Seek et Course de bateaux ont des vignettes plus simples que celles des élytres.
-
-- **Planche 5** : Ascension (spirale de bois vers le ciel), Falaise (paroi gelée en lacets), Squelette (squelette géant hors d'un marais, lune rouge), Village (rizières et
-  toits de chaume), Port (quais et phare au couchant), Maudit (village abandonné, un puits, lune rouge).
-- **Planche 6** : Puits (puits de pierre et lanternes), Abysses (récif, méduses, épave), Festin (bols et baguettes géantes), Forge (chaînes et lave), Cosmos (nuages et grues
-  en papier), Manoir (escaliers sans fin, mains pâles).
-- **Planche 7** : Jardin de glace (piste de glace entre des cerisiers), Mont Fuji (lac gelé, château de glace), Nuit des lanternes (ville en fête), Cratère de l'oni (volcan et
-  démon), Palais sous la mer (coraux, squelette de baleine), Voie lactée (route arc-en-ciel entre les étoiles).
-
-### Icônes encore tirées des pastilles
-
-Bateaux, Block Party, Dé à coudre, Gun Game, Hanako, Hide and Seek, Hikabrain, L'imposteur, Kamikakushi, Loup-garou, Peinture, Pictionary, Rush, Téléphone, Shiro, The Towers
-et Vol de bannière agrandissent leur petite icône de pastille. Prompt :
-
-> Planche de 1536 x 1024 pixels, fond vert uni #00ff00 : dix-huit icônes en pixel art, six colonnes et trois lignes, chacune centrée dans une case de 256 x 341 pixels, contour
-> sombre de deux gros pixels, lumière en haut à gauche, sans ombre au sol ni texte. Dans l'ordre : barque en bois, boule à facettes, seau d'eau, arbalète, porte d'école, loupe, pont de grès,
-> masque de théâtre fendu, torii, patte de loup, pinceau rose, crayon, TNT allumée, feuille avec un téléphone, petit château, deux tours, bannière rouge, lanterne.
+Les images finales, l'outil et les cadrages sont dans le dépôt. Les sources, trop lourdes, sont à sauvegarder à part.

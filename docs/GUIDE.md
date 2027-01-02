@@ -678,9 +678,13 @@ flèches du bas changent de page quand une catégorie en a plusieurs.
 
 | Geste sur un jeu | Effet |
 |---|---|
-| Clic gauche | jouer |
+| Clic gauche | voir le jeu : sa carte, ses règles, qui attend, et le bouton **Jouer** |
+| Maj + clic gauche | jouer tout de suite |
 | Clic droit | regarder |
 | Touche **F** (échanger les mains) | ajouter aux favoris, ou retirer |
+
+Une partie affichée sous « En ce moment » se rejoint d'un simple clic gauche. Avec Maj, un jeu qui a plusieurs cartes ou plusieurs tailles d'équipes
+vous met avec les joueurs qui attendent s'il n'y a qu'un seul endroit possible, avec une place pour tout votre groupe. Sinon, sa fenêtre s'ouvre et vous choisissez.
 
 **Retour** revient à la dernière page vue, **Accueil** à l'accueil. **Hasard** propose un jeu où votre groupe entier peut entrer.
 Favoris et derniers jeux sont à vous seul : ils restent après une déconnexion, un redémarrage ou une mise à jour. Dix-huit favoris au plus.
@@ -756,10 +760,13 @@ Si le chef est absent plus de 30 secondes, un autre membre le remplace.
 ### Le profil et les succès
 
 Dans le hub, l'objet **Ton profil** ou la commande `/profil` montre vos parties, vos victoires et vos
-records. Le résumé mène à une page par catégorie, et à **Tous** pour voir chaque jeu d'un coup. Deux autres pages s'en ouvrent :
+records. Le résumé montre aussi le titre que vous portez et le jeu auquel vous jouez le plus. Il mène à une page par catégorie, et à **Tous**
+pour voir chaque jeu d'un coup. Deux autres pages s'en ouvrent :
 
 - **Succès** : 28 défis, comme « gagner un Murder en étant le tueur » ou « finir un Jump sans tomber ».
-  Chacun donne un titre : cliquez sur un succès débloqué pour le porter. Un cadenas ferme les autres, avec votre progression quand elle se compte.
+  Ils se voient tous d'un coup ; à gauche, trois boutons gardent tous les succès, les débloqués ou ceux qui manquent. Un clic ouvre
+  la page qui les nomme, avec votre progression quand elle se compte. Chacun donne un titre : sur cette page, cliquez sur un succès
+  débloqué pour le porter. Dans la vue d'ensemble, c'est Maj + clic gauche. Un cadenas ferme les autres.
   La touche L de Minecraft les montre aussi.
 - **Récompenses** : choisissez une traînée et un effet de victoire parmi ceux que vous avez débloqués.
 
@@ -802,7 +809,7 @@ Un clic les met, un autre les enlève. Les autres joueurs ne voient pas ces troi
 | **Lancer** | la partie commence tout de suite, pendant son compte à rebours |
 | **Arrêter** | une seule partie, choisie dans la liste ; elle ne rapporte aucun point |
 | **Annonce** | votre texte en grand chez tous les joueurs, et dans le chat |
-| **Joueurs** | clic gauche pour aller voir un joueur, clic droit pour l'expulser |
+| **Joueurs** | un clic sur un joueur ouvre sa fenêtre : aller le voir, ou l'expulser après une confirmation |
 
 - **Lancer** demande d'être opérateur (onglet **Joueurs**). Depuis le hub, il choisit la salle
   la plus remplie et vous y emmène comme spectateur.

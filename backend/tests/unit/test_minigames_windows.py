@@ -345,6 +345,35 @@ def test_the_numbers_of_others_keep_the_items_of_the_game(name: str) -> None:
         assert _model(model, 7001) == {"type": "minecraft:empty"}
 
 
+def test_no_description_is_cut() -> None:
+    """« Une histoire d'horreur, tous ensemble. Le dernier train... »: the end was nowhere."""
+    told = {name: text for name, text in _lang().items() if name.startswith("h.")}
+    assert told
+    dots = {char for name, char in _dots()}
+    for window in WINDOWS:
+        drawn = "".join(told.get(key, "") for key, *_ in TITLE.findall(_title(window)))
+        assert not any(dot * 3 in drawn for dot in dots), window
+
+
+def _dots() -> set[tuple[str, str]]:
+    """The full stop of each alphabet of our font: a letter of one point and nothing above."""
+    found = set()
+    for char, (name, _, _, _, _) in _letters().items():
+        if name.startswith("texte"):
+            found.add((name, char))
+    return found
+
+
+@pytest.mark.parametrize("game", ["bedwars", "rush", "tours", "hikabrain", "peinture"])
+def test_each_team_says_how_many_chose_it(game: str) -> None:
+    """Only the tooltip told it."""
+    window, teams = f"mj_equipe_{game}", 4 if game == "bedwars" else 2
+    for team in range(1, teams + 1):
+        (key,) = [key for key, *_ in TITLE.findall(_title(window)) if f"argument_c{team}%" in key]
+        shown = [_lang()[key.replace(f"%zmenu_argument_c{team}%", str(n))] for n in range(21)]
+        assert all(shown) and len(set(shown)) == 21, team
+
+
 def test_no_thread_runs_through_a_text() -> None:
     """« En ce moment » has a thread of gold, then its page: neither may cover the other."""
     values = _values("mj_jeux")

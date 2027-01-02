@@ -37,7 +37,7 @@ SIGNS = {
     **{f"{head}{family}": item for head in ("", "onglet_") for family, item in
        {"duel": "crossbow", "last": "tnt", "course": "feather", "secret": "soul_lantern", "craft": "brush"}.items()},
     **{"rouge": "red_dye", "bleu": "blue_dye", "vert": "lime_dye", "jaune": "yellow_dye", "succes": "gold_ingot", "recompenses": "cake"},
-    **{"envoyer": "ender_pearl", "rappeler": "lead", "lancer": "blaze_powder", "arreter": "barrier", "annonce": "bell"},
+    **{"envoyer": "ender_pearl", "rappeler": "lead", "lancer": "blaze_powder", "arreter": "barrier", "annonce": "bell", "aller": "ender_eye", "expulser": "barrier"},
 }
 WEARS = ("gray_dye", "lime_dye", "nether_star")  # what is locked, unlocked, worn
 
@@ -308,6 +308,23 @@ def segment(w, lit):
     box(im, 0, 0, 2 * w, 14, mix(GRID, LINE, 0.6))
     for y in range(2, 12):
         box(im, 0, y, 2 * w, 1, mix(GOLD, (206, 110, 120), (y - 2) / 9) if lit else mix(EDGE, CELL, y / 14))
+    return im
+
+
+def thread(lit):
+    """A pixel of the thin bar at the foot of a pink button."""
+    im = blank(2, 6)
+    for y in range(6):
+        box(im, 0, y, 2, 1, mix((255, 226, 150), GOLD, y / 5) if lit else mix(ROSE_LOW, EDGE, 0.55))
+    return im
+
+
+def door(art):
+    """A small button with only a picture, no larger than it."""
+    im = board(16, 16, CARD_UP, CARD_LOW)
+    if max(art.size) > 28:
+        art = art.resize([round(28 * side / max(art.size)) for side in art.size], 0)
+    im.alpha_composite(art, ((im.width - art.width) // 2, (im.height - art.height) // 2))
     return im
 
 

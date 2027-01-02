@@ -122,8 +122,10 @@ def test_a_click_on_a_character_is_told_by_the_game() -> None:
     for way, who in (("interaction", "target"), ("attack", "attacker")):
         lines = _commands(f"accueil/clic_{way}")
         for game in GAMES:
-            (line,) = [k for k in lines if f"if entity @s[tag=mj_{game}] " in k]
-            assert f" on {who} at @s run function minijeux:" in line or f" on {who} run " in line
+            opens, *wakes = [k for k in lines if f"if entity @s[tag=mj_{game}] " in k]
+            assert f" on {who} at @s run function minijeux:" in opens
+            assert len(wakes) <= 1  # the map, unless one has to choose it first
+            assert all(f" on {who} run function minijeux:" in line for line in wakes)
         assert lines[-1] == f"data remove entity @s {way}"
 
 

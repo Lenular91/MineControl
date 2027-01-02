@@ -7,8 +7,9 @@ The pictures of a game are in its own folder, jeux/<id>/images/, and all of them
     banniere.png     344 x 46    over its windows; nothing important in its left half, where the title stands
     icone.png        ~44 x 44    before the title; else the picture of its pill, in relief
     carte.png        168 x 78    its only map, at its gate
-    carte_<n>.png    100 x 44    its map n, on the card of the map; else its vignette (vignettes.py)
-A game that brings none has the banner of the home: nothing else has to be written for it.
+    carte_<n>.png    96 x 40     its map n, on the card of the map (larger: its middle); else its vignette (vignettes.py)
+A game that brings none has the banner of the home: nothing else has to be written for it. tools/dev/illustrations.py makes them
+from an illustration.
 """
 
 import re
@@ -47,6 +48,11 @@ def of_game(game, name):
     """A picture of its folder, or None."""
     file = GAMES_AT / game / "images" / f"{name}.png"
     return file if file.exists() else None
+
+
+def banner_of(name, instead):
+    """The banner of a family or of a window, once it is drawn: images/bannieres/<name>.png."""
+    return name if (pieces.IMAGES / f"bannieres/{name}.png").exists() else instead
 
 
 def icon_of(g):
@@ -127,7 +133,7 @@ class Window(Title):
         return long
 
     def lines(self, text, wide, most):
-        """A text on so many lines at most, cut at its spaces; the tooltip has it whole."""
+        """A text on so many lines at most, cut at its spaces. One that does not fit stops the build: nobody reads the end of « ... »."""
         out, words = [""], text.split(" ")
         for word in words:
             longer = f"{out[-1]} {word}".strip()
@@ -136,9 +142,7 @@ class Window(Title):
             elif len(out) < most:
                 out.append(word)
             else:
-                while self.font.wide(out[-1] + "...") > wide:
-                    out[-1] = out[-1].rsplit(" ", 1)[0]
-                out[-1] = out[-1].rstrip(" ,:;") + "..."
+                self.font.faults.append(f"{self.name}: « {text} » does not fit on {most} lines of {wide} pixels")
                 break
         return [line for line in out if line]
 
@@ -178,12 +182,16 @@ class Window(Title):
         for row, column in squares:
             self.put(f"case_{look}", lambda: pieces.cell(look), 7 + SLOT * column, 17 + SLOT * row)
 
-    def label(self, at, art, text, colour=WHITE, alphabet="texte", gap=4):
-        """A picture and a word in the middle of a place; the picture goes if there is no room for both."""
+    def label(self, at, art, text, colour=WHITE, alphabet="texte", gap=4, lift=0):
+        """A picture and a word in the middle of a place; the picture goes if there is no room for both. lift: pixels kept under them."""
         x, y, w, h = self.rect(at)
+        h -= lift
         name, draw = shared(art) if isinstance(art, str) else art or (None, None)
         im = (self.font.pictures.get(name) or draw()) if name else None
-        long, side = self.font.wide(text, alphabet), im.width // 2 + gap if im else 0
+        long = self.font.wide(text, alphabet)
+        if im and w - long - im.width // 2 - gap < 8:  # the word would touch the edge of its board
+            gap = min(gap, 2)
+        side = im.width // 2 + gap if im else 0
         if long + side > w - 4:
             self.fits(text, w - 4, alphabet)
             im, side = None, 0
@@ -222,11 +230,11 @@ class Window(Title):
             assert name not in self.items, f"{self.name}: {name} twice"
             self.items[name] = button
 
-    def pink(self, key, at, art, text, tip, act, **more):
-        """The large button of a window: what most people come for."""
+    def pink(self, key, at, art, text, tip, act, lift=0, **more):
+        """The large button of a window: what most people come for. lift: pixels kept under its word, for a second line."""
         x, y, w, h = self.rect(at)
         self.put(f"rose_{w}x{h}", lambda: pieces.rose(w, h), x, y)
-        self.label(at, art, text, alphabet="titre", gap=5)
+        self.label(at, art, text, alphabet="titre", gap=5, lift=lift)
         self.place(key, at, tip, act, **more)
 
     def arrow(self, key, at, right, tip, act, **more):
@@ -251,8 +259,10 @@ class Window(Title):
         large = not set(up) - set(pieces.CAPITALS) - {" "} and self.font.wide(up, "grand") <= 88
         two = bool(sub or typed)
         long = self.fits(up, 168 - x, "grand" if large else "titre")
-        if max(long, self.font.wide(sub) if sub else 0) > 66:  # the picture starts there
-            self.put(f"voile_{long // 20}", lambda: pieces.veil(20 * (long // 20) + 30, 22), x - 4, 2 - OVER + 1)
+        under = max(long, self.font.wide(sub) if sub else 96 if typed else 0)  # the longest name of a player takes 96
+        if under > 66:  # the picture starts there
+            wide = min(20 * (under // 20) + 30, 178 - x)  # never past the banner
+            self.put(f"voile_{wide}", lambda: pieces.veil(wide, 22), x - 4, 2 - OVER + 1)
         self.text(up, x, (-6 if large else -5) if two else (-2 if large else 0), alphabet="grand" if large else "titre")
         if sub:
             self.fits(sub, 110)

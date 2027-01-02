@@ -66,3 +66,8 @@ nettoyage complet.
   fichiers de `minigames-previous`, il faut en plus redessiner les cartes : `scoreboard players set #carte mj_n 0` dans la console, puis un redémarrage.
 - Les numéros des arènes vont jusqu'à 99, car 100 et plus désignent leurs balcons. Il y en a 59.
   L'[ADR 0101](0101-des-arenes-par-centaines.md) lève cette limite.
+
+## Mise à jour du 2 janvier 2027
+
+Le réveil en avance ne se fait plus qu'à la porte d'un jeu, au hub : celui qui s'y tient va jouer. La boussole ouvre maintenant la fenêtre de chaque jeu
+([ADR 0107](0107-des-menus-sans-limite.md)), et feuilleter les 25 aurait réveillé une vingtaine de cartes pour rien. Depuis la boussole, la carte se réveille au moment de jouer.

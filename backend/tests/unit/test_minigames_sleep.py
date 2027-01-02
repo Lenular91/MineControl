@@ -201,9 +201,10 @@ def test_the_signs_are_renewed_once_after_an_update() -> None:
 
 
 def test_a_map_is_made_ready_before_the_click_when_one_can_guess() -> None:
-    """The window of a game that has a single map wakes it; that of a duel, its first free room."""
-    assert "veille/reveille" in _function("menu/porte")
-    assert "function minijeux:salon/rush/prepare" in _function("salon/rush/fenetre")
+    """The gate of a game that has a single map wakes it; that of a duel, its first free room."""
+    gate = _function("accueil/clic_interaction")
+    assert 'veille/reveille {i:"imposteur"}' in gate
+    assert gate.index("salon/rush/fenetre") < gate.index("salon/rush/prepare")  # it counts first
     free = _function("salon/rush/prepare").splitlines()
     assert len(free) == 3
     assert all("_p mj_n matches 0" in line and "return run" in line for line in free)
