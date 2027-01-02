@@ -31,7 +31,8 @@ The same sources give the same bytes, with the cache or without it. `tools/dev/a
 | `jeux/cles.py` | every word a sheet may say, and what it means | |
 | `moteur/` | the engine: what happens to any game | arenas that sleep, rooms, ticks, structures, skies, the cache |
 | `lobby/` | the lobby and who walks there | the square, characters, guides, the compass (`catalogue.py`), profile, groups, founder's menu |
-| `rendu/` | what is shown over the world | bars, icons, windows, menus |
+| `rendu/` | what is shown over the world | bars, icons, windows, menus; the new windows: `pieces.py` (what they are made of), `tableaux.py` (where it stands) |
+| `images/` | what a person drew for the windows | banners (344 by 52), icons, all at two points for a pixel of the window |
 | `outils/dessin/` | drawing tools that several maps share | trees, houses, tracks, flight, sculptures |
 | `outils/regles/` | rules that several games share | fights, races, shops, the canvas, creatures |
 
