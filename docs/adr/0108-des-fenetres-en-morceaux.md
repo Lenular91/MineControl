@@ -1,7 +1,7 @@
 # 0108 - Des fenêtres faites de morceaux dessinés
 
 - **Modifie** : [ADR 0107](0107-des-menus-sans-limite.md) (l'accueil), [ADR 0079](0079-profil-et-succes.md) (les fenêtres du profil)
-- **État** : implémentée pour toutes les fenêtres sur la branche `feat/refonte-menus`. La liste, la vérification en jeu et les illustrations à demander
+- **État** : implémentée pour toutes les fenêtres (branche `feat/refonte-menus`). La liste, la vérification en jeu et les illustrations à demander
   sont dans [MENUS-HANAMI](../MENUS-HANAMI.md).
 
 ## Contexte
@@ -31,14 +31,15 @@
   disent rien** et un titre simple est lu.
 - Ce qui change d'un joueur à l'autre est un morceau de la clé : `h.nom1.%zmenu_argument_d1%` devient `h.nom1.bedwars`. Toutes les valeurs possibles sont écrites par
   la construction. Un nombre ou un pseudo est écrit tel quel, et compte ses chiffres pour rester aligné.
-- Les objets restent ceux du jeu. Le numéro 7001 rend une icône un peu plus petite ; 7002 la rend invisible, car le bouton est déjà dessiné dessous. Sans le
+- Les objets restent ceux du jeu. Le numéro 7001 rend une icône un peu plus petite ; 7002 la rend invisible, car le bouton est déjà dessiné dessous. Tout autre
+  numéro laisse l'objet du jeu tel quel : il peut venir d'un autre plugin. Sans le
   pack, on voit donc un objet ordinaire qui dit ce que fait le bouton : une flèche, une émeraude, un œil (`SIGNS`, `rendu/pieces.py`).
 - `tools/dev/planche.py` dessine toutes les fenêtres sur une planche, depuis les sources, à l'échelle voulue, avec ou sans le pack.
 - `tools/dev/objets.py` relit les modèles des icônes dans le jeu, à refaire quand la version du jeu change ou qu'un jeu a une nouvelle icône.
 
 ## Conséquences
 
-- Les ordres des anciennes fenêtres gardent leur numéro. Ceux des nouvelles pages du profil (401, 511 à 551, 902 à 907) s'ajoutent à la suite. Scores, records, succès et
+- Les ordres des anciennes fenêtres gardent leur numéro. Ceux des nouvelles pages du profil (401, 902 à 907, et 10001 à 14999 : mille numéros par catégorie) s'ajoutent à la suite. Scores, records, succès et
   récompenses portées ne changent pas de place.
 - À l'échelle 3, une image à deux points par pixel est un peu moins régulière. Rien ne déborde.
 - Chaque fenêtre a neuf pixels de plus que celles du jeu, au-dessus : le jeu laisse toujours cette place.
@@ -61,14 +62,14 @@ Le même serveur d'essai, 20 robots, l'archive d'avant (révision 54) puis celle
 Les écarts de moins d'une demi-milliseconde ne veulent rien dire : la même archive varie d'autant d'un passage à l'autre. À 50 jeux, un seul tick de
 141 ms a relevé la moyenne des fenêtres ouvertes ; il n'est pas revenu au premier passage (3,5 ms).
 
-## La taille du pack : une décision à prendre
+## La taille du pack : moins de 5 Mo
 
-- Le pack est à 98 % de la limite de 3,5 Mo que MineControl annonce aux joueurs. Cette limite est la nôtre ; Minecraft accepte 250 Mo.
+- **Décidé le 2 janvier 2027 : « moins de 5 Mo »**, au lieu de 3,5 Mo, avec un avertissement à 4,5 Mo. À 10 Mbit/s, c'est quatre secondes au lieu de trois, une
+  seule fois par version. La construction affiche le poids, avertit dès 4,5 Mo et s'arrête à 5 Mo sans rien écrire ; un test relit aussi le pack livré.
+- Cette limite est la nôtre : Minecraft accepte 250 Mo. Le pack est aujourd'hui à 3,44 Mo.
 - Les sons des jeux d'horreur pèsent 1,6 Mo, les fenêtres environ 0,55 Mo.
 - Les images d'un jeu pèsent environ 11 Ko avec une carte, 30 Ko avec six. Un catalogue de 50 jeux irait donc vers 3,9 Mo, et 100 jeux vers 4,8 Mo, sans compter
   de nouveaux sons.
-- **Proposition : annoncer « moins de 5 Mo »**. À 10 Mbit/s, c'est quatre secondes au lieu de trois, une seule fois par version. La limite reste à 3,5 Mo tant que ce
-  n'est pas décidé : un test arrête la construction au-delà.
 
 ## Écarté
 

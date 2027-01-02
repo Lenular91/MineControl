@@ -19,7 +19,7 @@ After a change: `/hanami-verif`.
 - In `build.py`, raise `REVISION` with every change, and `MAP` too when a drawn map changes.
 - Commit the archive once per branch, at the end: each version adds about 33 MB to the repository for ever.
 - Players download the texture pack from `main` on GitHub: a new pack works only once pushed. Keep the old packs.
-- Limits: 100,000 function lines (`tools/dev/archive.py size`; a real game takes 1,000 to 6,000), 999 arenas, 3.5 MB for the texture pack.
+- Limits: 100,000 function lines (`tools/dev/archive.py size`; a real game takes 1,000 to 6,000), 999 arenas, 5 MB for the texture pack (the build warns from 4.5).
   The lobby has 28 places; the next games have no gate, and that works. The other windows have pages.
 - To see what gives way with more games or maps: `tools/dev/catalogue.py <folder> --games 50`, never by hand in the sources.
 - zMenu remembers the arguments of the window before: always give those that say whether a square is there. None may hold a space or a colon

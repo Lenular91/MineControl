@@ -94,7 +94,7 @@ At the end, the build says which maps it drew, and why.
 - **What a player types never runs**: `outils/regles/toile.py` reads it letter by letter.
 - **Sounds and faces of Kamikakushi**: `sons.py` and `visages.py` write them in the folders of the same names; the build only reads them.
 - **Try one module alone**: from this folder, `python -X utf8 -m jeux.dropper.chute`, and so on.
-- **Texture pack**: under 3.5 MB. A new icon, item or window gives a new pack: push it to `main` before players need it, and keep the old
+- **Texture pack**: under 5 MB. The build warns from 4.5 MB and stops at 5 (`moteur/archive.py`). A new icon, item or window gives a new pack: push it to `main` before players need it, and keep the old
   ones, existing servers still point to them.
 - **Numbers of `build.py`**: raise `REVISION` with every change, MineControl then offers the update to existing servers
   ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)). Raise `MAP` when a drawn map changes, and set `COURSE` (Jump) or `WELLS_MAP` (Dropper) to the same number when the

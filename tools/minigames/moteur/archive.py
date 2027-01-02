@@ -24,6 +24,7 @@ REPO = Path(__file__).resolve().parents[3]
 BUNDLE = REPO / "backend/src/minecontrol/assets/minigames.zip"
 PACKS = REPO / "resource-packs"
 PACK_URL = "https://raw.githubusercontent.com/Lenular91/MineControl/main/resource-packs/"
+PACK_MOST, PACK_WARNS = 5_000_000, 4_500_000  # bytes: what the players are promised, and when the build starts to worry
 # Tested together, so pinned: Modrinth project, version
 PLUGINS = {
     "BattleArena": ("ZivS3RMR", "aVIe2TqG"),
@@ -67,6 +68,14 @@ def put(made, file):
         part.unlink(missing_ok=True)
 
 
+def weighed(size):
+    """Says what the pack of the players weighs, warns when it comes near to what they are promised, and stops the build beyond."""
+    told = f"texture pack: {size / 1e6:.2f} MB, the limit is {PACK_MOST / 1e6:g} MB"
+    if size >= PACK_MOST:
+        raise SystemExit(f"{told}: too heavy, nothing was written")
+    return f"WARNING, {told}: it is time to lighten it" if size >= PACK_WARNS else told
+
+
 def textures(site):
     """The pack of the players, named after its checksum: (name, checksum)."""
     raw_pack = site.folder / "textures.zip"
@@ -86,6 +95,7 @@ def textures(site):
         | glace.files()
         | of_games,
     )
+    print(weighed(raw_pack.stat().st_size))
     name = f"minijeux-{h[:8]}.zip"
     put(raw_pack, PACKS / name)
     return name, h
@@ -144,7 +154,7 @@ def manifest(patches, name, h, revision):
             "resource-pack-id": str(uuid.uuid5(uuid.NAMESPACE_URL, h)),
             "require-resource-pack": "true",
             "resource-pack-prompt": json.dumps(
-                {"text": "Affichage des mini-jeux : petit pack de textures, moins de 3,5 Mo."}
+                {"text": f"Affichage des mini-jeux : petit pack de textures, moins de {PACK_MOST // 1_000_000} Mo."}
             ),
         },
     }

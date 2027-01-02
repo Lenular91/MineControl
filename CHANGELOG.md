@@ -20,7 +20,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   worked frames, icons of their own, names that stand on one line. What answers to a click is exactly what is drawn. The home shows six games,
   those that wait for players first; your favourites (18 now) and your last games (12 now) have a page each. Your profile opens on a summary, with
   a page for each category. Achievements say what is locked, unlocked or worn and how far you are; rewards too. Without the texture
-  pack every button shows an ordinary item that says what it does. See [ADR 0108](docs/adr/0108-des-fenetres-en-morceaux.md).
+  pack every button shows an ordinary item that says what it does. The texture pack may now weigh up to 5 MB, and the game says so when
+  it offers it. See [ADR 0108](docs/adr/0108-des-fenetres-en-morceaux.md).
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds

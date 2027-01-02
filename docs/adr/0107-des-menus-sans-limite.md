@@ -66,7 +66,7 @@ Temps moyen d'un tick, en millisecondes, sur 50 possibles :
 - **100 000 lignes de fonctions.** Les jeux d'essai n'ont presque pas de règles, donc ne pèsent presque rien. Un vrai jeu en demande 2 400 en moyenne, 1 700 pour celui du milieu. La limite
   arriverait vers 35 à 39 vrais jeux, avant les 50. Elle est la nôtre, pas celle de Minecraft : un serveur d'essai a tenu 157 000 lignes
   ([ADR 0101](0101-des-arenes-par-centaines.md)). La relever est une décision à prendre quand on en approchera, après une mesure de la mémoire.
-- **3,5 Mo de pack.** Les menus prennent peu. Les sons d'un jeu d'horreur pèsent à eux seuls 1,6 Mo.
+- **3,5 Mo de pack** (5 Mo depuis l'[ADR 0108](0108-des-fenetres-en-morceaux.md)). Les menus prennent peu. Les sons d'un jeu d'horreur pèsent à eux seuls 1,6 Mo.
 - Le moteur regarde encore chaque arène à chaque tick quand une au moins est éveillée. C'est plus ancien que ces menus et mesuré avec le reste.
 - Sur un serveur en mode hors ligne, la tête de chaque joueur est demandée à Mojang à l'ouverture de l'accueil, sans ralentir le jeu. Un compte vérifié a déjà la sienne.
 

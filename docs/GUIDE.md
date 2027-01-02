@@ -658,7 +658,7 @@ acceptez vous-même l'EULA.
 
 Au premier démarrage, le hub et les arènes se dessinent en deux à trois minutes.
 Attendez ce moment avant d'inviter vos amis. À la connexion, Minecraft propose un
-petit pack de textures (moins de 3,5 Mo, sons compris) pour l'affichage et les menus.
+petit pack de textures (moins de 5 Mo, sons compris) pour l'affichage et les menus.
 Il est nécessaire pour jouer.
 
 Le hub et les jeux font partie du monde du serveur : MineControl refuse de le

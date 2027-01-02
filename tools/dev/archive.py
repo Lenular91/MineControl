@@ -3,7 +3,7 @@
     python tools/dev/archive.py diff              those of the last commit against those on the disk
     python tools/dev/archive.py diff main         the one of another commit, or a path to a .zip
     python tools/dev/archive.py diff --show duels/mort     and the lines that changed in what holds these words
-    python tools/dev/archive.py size              function lines by folder, biggest functions, limit of the tests
+    python tools/dev/archive.py size              function lines by folder, biggest functions, texture pack, limits of the tests
 """
 
 import argparse
@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE = "backend/src/minecontrol/assets/minigames.zip"
 LIMIT = 100_000  # function lines, checked by the tests
+PACK_MOST, PACK_WARNS = 5_000_000, 4_500_000  # bytes of the texture pack, checked by the build (moteur/archive.py)
 
 
 def read(source: str, path: str = ARCHIVE) -> bytes:
@@ -93,6 +94,10 @@ def size(most: int) -> int:
     print(f"{sum(lines.values())} lines in {len(lines)} functions, the limit is {LIMIT}")
     print(", ".join(f"{folder} {count}" for folder, count in folders.most_common(most)))
     print("\n".join(f"{count:6d} {short(name)}" for name, count in collections.Counter(lines).most_common(most // 3)))
+    with zipfile.ZipFile(ROOT / ARCHIVE) as archive:
+        name = json.loads(archive.read("manifest.json"))["properties"]["resource-pack"].rsplit("/", 1)[1]
+    weight = (ROOT / "resource-packs" / name).stat().st_size
+    print(f"texture pack {name}: {weight / 1e6:.2f} MB, the limit is {PACK_MOST / 1e6:g} MB" + (" WARNING: close to it" if weight >= PACK_WARNS else ""))
     return 0
 
 
