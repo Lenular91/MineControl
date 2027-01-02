@@ -22,7 +22,7 @@ from jeux.liste import FAMILIES
 from lobby import pages as catalogue_pages
 from lobby import parures
 from rendu import pieces
-from rendu.cadre import CLOSE, GREEN, MAUVE, SNOW, Window, arg, command, lore, says, shared
+from rendu.cadre import CLOSE, GREEN, MAUVE, SNOW, Window, arg, banner_of, command, lore, says, shared
 from rendu.fenetres import soft
 from rendu.pieces import SLOT
 
@@ -989,7 +989,7 @@ def windows(make, games):
         name = named("profil_succes", page)
         w = make(name, "Tes succès")
         font = w.font
-        w.banner("profil", "Tes succès", "titre_coupe", "Un titre pour chacun")
+        w.banner(banner_of("succes", "profil"), "Tes succès", "titre_coupe", "Un titre pour chacun")
         x, y, wide, high = w.panel((0, 0, 9, 1))
         done = {n: w.part(x, lambda s: s.text(f"{n} / {count}", x + wide - 6 - font.wide(f"{n} / {count}"), y + 4)) for n in range(count + 1)}
         w.choice(f"h.sur{count}.@su", x, done, GOLD)

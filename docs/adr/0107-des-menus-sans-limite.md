@@ -76,3 +76,12 @@ Temps moyen d'un tick, en millisecondes, sur 50 possibles :
 - **Une nouvelle île au hub, ou des portails déplacés** : les habitués perdraient leurs repères.
 - **Rafraîchir les fenêtres ouvertes chaque seconde** : cela coûterait sans cesse, pour une information que le clic vérifie de toute façon.
 - **Maj + clic pour les favoris** : ce geste joue déjà.
+
+## Mise à jour du 2 janvier 2027 : voir le jeu avant d'y jouer
+
+La fenêtre d'un jeu à une seule carte, avec son illustration et ses règles, ne se voyait qu'à sa porte. Depuis la boussole, on entrait dans la partie sans la voir.
+
+- **Le clic gauche ouvre la fenêtre du jeu, Maj + clic gauche joue.** Les parties qui attendent (« En ce moment »), les amis et le hasard gardent leur accès direct.
+- **Le raccourci ne choisit jamais à la place du joueur.** Pour un jeu à plusieurs cartes ou plusieurs tailles d'équipes, il mène au seul endroit où des joueurs attendent,
+  s'il reste de la place pour tout le groupe. Personne, ou plusieurs endroits : la fenêtre s'ouvre.
+- **Ouvrir une fenêtre ne réveille aucune carte** ([ADR 0099](0099-cartes-endormies.md)). Un robot ouvre les 25 à la suite : aucune arène éveillée, aucun morceau chargé.

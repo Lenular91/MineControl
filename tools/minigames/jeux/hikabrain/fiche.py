@@ -26,6 +26,7 @@ JEU = dict(
     sky="passerelle",
     shovel=False,
     rock=[("deepslate", 1.0)],
+    pitch="Touche le lit d'en face pour marquer !",  # on the small board of its window
     rules=[
         "Deux équipes, un pont de grès : touche le lit adverse pour marquer.",
         "Bloque, casse, pousse les autres dans le vide. Première équipe à 5 points !",

@@ -105,7 +105,7 @@ def salons(site):
             w.place(f"mode_{size}", at, shown, ask(size))
         if len(names) == 3:  # in the place of the fourth one, what the game is
             x, y, wide, _ = w.panel((2, 5, 4, 2))
-            for j, line in enumerate(w.lines(g["rules"][0], wide - 8, 3)):
+            for j, line in enumerate(w.lines(g.get("pitch", g["rules"][0]), wide - 8, 3)):
                 w.text(line, x + 4, y + 4 + 9 * j, colour=cadre.MAUVE)
             w.place("infos", (2, 5, 4, 2), about(g))
         else:
@@ -193,7 +193,6 @@ def jeux(site):
     for g in GAMES:
         if g in DUELS or g in MAPPED:
             continue
-        a = g["arena"].lower()
         w = maker(site)(g["id"], g["name"])
         w.banner(g, g["name"], sub=f"{SHOWN(g)} à {MOST(g)} joueurs")
         # its map: a picture, and its name under it
@@ -206,9 +205,16 @@ def jeux(site):
         w.centred(name, x, wide, y + 43, cadre.GOLD)
         w.place("infos", at, about(g))
         start = [f"<gray>Départ {GATHER(g)} secondes après", "<gray>le premier joueur" if LEAST(g) == 1 else "<gray>le deuxième joueur"]
-        w.pink("jouer", (0, 5, 4, 2), "jouer", "Jouer", tip("green", "jouer", start), run(f"trigger mj_carte set {NUMBER[g['id']]}"))
+        w.pink("jouer", (0, 5, 4, 2), "jouer", "Jouer", tip("green", "jouer", start), run(f"trigger mj_carte set {NUMBER[g['id']]}"), lift=11)
+        # who is there already: s, whether they wait or play, and w, how many
+        x, y, wide, high = w.rect((0, 5, 4, 2))
+        line = lambda text: w.part(x, lambda s: s.centred(text, x, wide, y + high - 13))
+        some = range(1, cadre.MOST_TOLD + 1)
+        there = {(0, 0): line("Sois le premier")} | {(1, n): line(f"{n} attend{'ent' * (n > 1)}") for n in some} | {(2, n): line(f"{n} en jeu") for n in some}
+        w.choice("h.presse.@s.@w", x, there, "#ffe3f1")
         watch = [f"<gray>Suis la partie {'en volant' if g.get('flies') else 'depuis le balcon'}"]
-        w.button("voir", (2, 5, 4, 1), "oeil", "Regarder", tip("yellow", "regarder", watch), run(f"{a} spectate"), "calme")
+        see = catalogue.click(catalogue.WATCH, catalogue.GAME, NUMBER[g["id"]])  # its map may sleep: the plugin would answer in English
+        w.button("voir", (2, 5, 4, 1), "oeil", "Regarder", tip("yellow", "regarder", watch), [CLOSE, catalogue.ask(see)], "calme")
         # what one does there
         x, y, wide, high = w.panel((3, 0, 9, 2))
         lines = w.lines(g["rules"][0], wide - 12, 3)
@@ -246,6 +252,8 @@ def equipes(site):
             title = t.name[0].upper() + t.name[1:]
             w.fits(title, wide - 4)
             w.centred(title, x, wide, y + 24, t.hexa)
+            badge = lambda n: w.part(x + wide - 14, lambda s: (s.put("pastille", lambda: pieces.panel(12, 11), x + wide - 14, y + 2), s.centred(str(n), x + wide - 14, 12, y + 4)))
+            w.choice(f"h.choisie.@c{t.n}", x + wide - 14, {n: badge(n) for n in range(cadre.MOST_TOLD + 1)})
             lines = [f"<gray>Déjà choisie par <white>%zmenu_argument_c{t.n}%", "", "<green>Clique pour choisir"]
             w.place(t.key, at, tip(t.hexa, f"équipe {t.name}", lines), wish(t.n))
         x, y, wide, high = w.rect((0, 4, 1, 2))

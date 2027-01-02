@@ -39,7 +39,8 @@ from rendu.fenetres import soft
 HOME, BACK, CHANCE, PLAYERS, BEFORE = range(1, 6)
 PAGE, CARDS = numeros.FAMILY_PAGES, numeros.MAP_PAGES
 GESTURE, KIND = 10_000_000, numeros.CLICKED
-PLAY, WATCH, LOVE, LOVE_GATE = 1, 2, 3, 4  # gestures; the last one comes from the window of a game, and goes back to it
+# Gestures. LOVE_GATE comes from the window of a game, and goes back to it; PRESENT opens that window, and wakes no map
+PLAY, WATCH, LOVE, LOVE_GATE, PRESENT = range(1, 6)
 GAME, ARENA, PLAYER, SHOW, IDLE = 1, 2, 3, 4, 5  # kinds; an arena that one only watches, a player who is in no game
 # What the window of the home may show, page after page: the orders of « mj_menu » that ask for it
 PLACES = [(row, column) for row in (1, 2, 3) for column in (1, 5)]  # the cards of the home
@@ -57,7 +58,8 @@ BUSY = 21  # the list of the games under way, after those where 0 to 20 players 
 EMPTY = "\u00a0"  # a line of a square that says nothing
 FAMILY = {family: k for k, family in enumerate(FAMILIES, 1)}
 # The looks of a square of the home: « e », what a window asks of its arguments
-CALM, WAITS, PLAYS, LIVE, IN_GAME, IN_LOBBY = range(1, 7)
+# WAITS and PLAYS are arenas, LIVE and GATHERS games: an arena is joined at once, a game shows its window first
+CALM, WAITS, PLAYS, LIVE, GATHERS, IN_GAME, IN_LOBBY = range(1, 8)
 
 click = lambda gesture, kind, number: gesture * GESTURE + kind * KIND + number
 ask = lambda value: {"type": "player_command", "commands": [f"trigger mj_menu set {value}"]}
@@ -97,7 +99,8 @@ people = lambda g: soft(f"{SHOWN(g)} à {capacity(g)} joueurs")
 
 def told(g):
     """The first rule of a game, on two lines at most: who never played wants to know what it is."""
-    found = textwrap.wrap(g["rules"][0], 44, max_lines=2, placeholder=" …")
+    found = textwrap.wrap(g["rules"][0], 52)
+    assert len(found) <= 2, f"{g['id']}: its first rule is too long for the cards: « {g['rules'][0]} »"
     return [soft(line.replace(" :", ",").replace(":", ",")) for line in (*found, *[EMPTY] * (2 - len(found)))]
 
 
@@ -185,10 +188,8 @@ def write(kit, follow):
         return {
             "i": i,
             "n": NUMBER[i],
-            "j": f"salon/{i}/fenetre"
-            if g in DUELS
-            else f"carte/{i}/fenetre"
-            if g in MAPPED
+            "j": "menu/presse"
+            if g in DUELS + MAPPED
             else f"places/{i}/va"
             if g in FEW
             else "veille/entre",
@@ -260,6 +261,7 @@ def write(kit, follow):
         f"execute unless data storage {ST} e.i run return 0",  # nothing has that number
         f"execute if score #mn_geste mj_n matches {LOVE} run return run {call('aime_ici')}",
         f"execute if score #mn_geste mj_n matches {LOVE_GATE} run return run {call('aime_porte')}",
+        f"execute if score #mn_genre mj_n matches {GAME} if score #mn_geste mj_n matches {PRESENT} run return run {with_('rouvre', 'e')}",
         f"execute if score #mn_genre mj_n matches {GAME} if score #mn_geste mj_n matches {PLAY} run return run {with_('joue', 'e')}",
         f"execute if score #mn_genre mj_n matches {GAME} if score #mn_geste mj_n matches {WATCH} run return run {with_('regarde', 'e')}",
         f"execute if score #mn_genre mj_n matches {ARENA} if score #mn_geste mj_n matches {PLAY} run return run {with_('entre', 'e')}",
@@ -269,6 +271,18 @@ def write(kit, follow):
     F("prend_arene", f"$function {NS}:menu/prend_nom with storage {veille.STORE} noms[$(n)]")
     F("prend_nom", f"$data modify storage {ST} e set from storage {ST} ar.$(i)")
     F("joue", f'$function {NS}:$(j) {{i:"$(i)"}}')
+    F(
+        "presse",  # at once, a game « e » with several maps or sizes: where the only people who wait are, else one chooses
+        copy("g", f"{ST} e"),
+        f"execute store result score #mn_jeu mj_n run data get storage {ST} e.n",
+        put("h", []),
+        "scoreboard players set #mn_but mj_n 3",
+        call("etats"),
+        f"execute if data storage {ST} h[0] unless data storage {ST} h[1] run return run {with_('presse_va', 'h[0]')}",
+        copy("e", f"{ST} g"),
+        with_("rouvre", "e"),
+    )
+    F("presse_va", f"$function {NS}:menu/prend_arene {{n:$(n)}}", with_("entre", "e"))
     F("regarde", f'$function {NS}:$(v) {{i:"$(i)"}}')
 
     # ------------------------------------------------------------------ the pages, and the one before
@@ -327,7 +341,7 @@ def write(kit, follow):
 
     # ------------------------------------------------------------------ what goes on, from the arenas that are awake
     F(
-        "etats",  # #mn_but: 0 only « et », 1 the squares of the home too, 2 where chance may lead
+        "etats",  # #mn_but: 0 only « et », 1 the squares of the home too, 2 where chance may lead, 3 who waits for the game #mn_jeu
         put("et", {}),
         f"execute if score #mn_but mj_n matches 1 run {put('l', {f'b{k}': [] for k in range(BUSY + 1)})}",
         "scoreboard players set #besoin mj_n 1",
@@ -389,7 +403,9 @@ def write(kit, follow):
         "execute if score #mn_but mj_n matches 2 if score #mn_joue mj_n matches 1 run return 0",
         "$execute if score #mn_but mj_n matches 2 if score #mn_total mj_n >= #mn_b mj_n if score #mn_total mj_n <= #mn_x mj_n"
         f" run data modify storage {ST} h append value {{n:$(g)}}",
-        "execute if score #mn_but mj_n matches 2 run return 0",
+        "$execute if score #mn_but mj_n matches 3 if score #mn_jeu mj_n matches $(g) if score #mn_joue mj_n matches 0"
+        f" if score #mn_total mj_n <= #mn_x mj_n run data modify storage {ST} h append value {{n:$(n)}}",
+        "execute if score #mn_but mj_n matches 2..3 run return 0",
         # the home: who lacks few players comes first, what one can only watch comes last
         get("e.k.n", "#mn_ici mj_n"),
         get("m.n", "#mn_ici mj_n"),
@@ -557,7 +573,7 @@ def write(kit, follow):
         f"$execute if data storage {ST} et{{g$(n):1}} run {with_('case_attend', 'm')}",
     )
     F("case_joue", *count("e.k.y", "En jeu,"))
-    F("case_attend", *count("e.k.y", "En attente,"), f"data modify storage {ST} e.k.e set value {WAITS}")
+    F("case_attend", *count("e.k.y", "En attente,"), f"data modify storage {ST} e.k.e set value {GATHERS}")
     F(
         "case",  # the square #mn_k
         get("s[0].k", "#mn_k mj_n"),
@@ -780,16 +796,21 @@ def write(kit, follow):
         f"$execute if data storage {KEPT} p$(id).fav[{{n:$(n)}}] run data modify storage $(ou) a.f set value 1",
     )
     F(
-        "porte",  # the window of a game without rooms nor maps; its arena wakes up while they read
-        f'${veille_call(NS)}reveille {{i:"$(i)"}}',
-        put("a", {"f": 0}),
+        "porte",  # the window of a game without rooms nor maps; it wakes nothing, one may only be looking around
+        put("a", {"f": 0, "s": 0, "w": 0}),
+        "scoreboard players set #mn_but mj_n 0",
+        call("etats"),
+        # s: 1 if they wait, 2 if they play; w: how many
+        f"$execute if score #$(i)_tout mj_n matches 1.. if data storage {ST} et.g$(n) store result storage {ST} a.w int 1"
+        " run scoreboard players get #$(i)_tout mj_n",
+        f"$execute if score #$(i)_tout mj_n matches 1.. if data storage {ST} et.g$(n) run {copy('a.s', f'{ST} et.g$(n)')}",
         f'$data modify storage {ST} a.i set value "$(i)"',
         f'${call("aimes")} {{n:$(n),ou:"{ST}"}}',
         with_("porte_ouvre", "a"),
     )
     # a new number starts with nothing, even if a crash gave back one that had been used
     F("neuf", f"$data remove storage {KEPT} p$(neuf)")
-    F("porte_ouvre", "$zmenu open mj_$(i) @s false f:$(f)")
+    F("porte_ouvre", "$zmenu open mj_$(i) @s false f:$(f) s:$(s) w:$(w)")
     F(
         "recent",  # {n}: as who leaves a game
         f"$data modify storage {ST} v set value {{n:$(n)}}",
@@ -879,9 +900,6 @@ def write(kit, follow):
             call("donnees"),
         ],
     )
-
-
-veille_call = lambda NS: f"function {NS}:veille/"
 
 
 def _sides(g):

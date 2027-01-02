@@ -22,6 +22,10 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   a page for each category. Achievements say what is locked, unlocked or worn and how far you are; rewards too. Without the texture
   pack every button shows an ordinary item that says what it does. The texture pack may now weigh up to 5 MB, and the game says so when
   it offers it. See [ADR 0108](docs/adr/0108-des-fenetres-en-morceaux.md).
+- Minigames: in the compass, a left click now opens the window of the game, with its picture, its rules and who is waiting; Shift and a left click
+  play at once. With several maps or team sizes, Shift joins the players who wait if there is only one place to go, else the window
+  lets you choose. Leafing through the games wakes no map. The choice of a team shows how many chose each one. In the founder's menu, a click on a
+  player opens their own window, and each confirmation names what will happen and to whom.
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds

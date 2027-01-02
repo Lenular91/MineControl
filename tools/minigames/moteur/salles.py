@@ -217,7 +217,7 @@ def rooms(base, halls, kit, *, number, teams):
 
     # ------------------------------------------------------------------ the window of the sizes
     F(
-        "prepare",  # the first free room wakes up while the player chooses
+        "prepare",  # the first free room wakes up while the player chooses, at the gate only: « compte » has just run
         *[
             f"execute if score #{g['id']}_p mj_n matches 0 if score #{g['id']}_ici mj_n matches 0"
             f" run return run {veille.wake(NS, g['id'])}"
@@ -227,7 +227,6 @@ def rooms(base, halls, kit, *, number, teams):
     F(
         "fenetre",  # for each size, how many wait (w) and how many games are under way (g)
         call("compte"),
-        call("prepare"),
         *[
             line
             for size in sizes

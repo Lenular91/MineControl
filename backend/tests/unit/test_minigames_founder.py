@@ -194,10 +194,11 @@ def test_the_players_are_shown_by_their_heads() -> None:
     answers = _answers()
     for key, orders in _orders("fondateur_joueurs").items():
         if key in heads:
-            go, out = orders
-            assert "fondateur/vise" in answers[go]
-            assert "fondateur/vise" in answers[out]
-            assert go != out
+            (order,) = orders  # one click, whichever: nobody is thrown out by a right click
+            assert "fondateur/vise" in answers[order] and 'fait:"montre"' in answers[order]
+    card = _orders("fondateur_joueur")
+    assert 'fait:"va"' in answers[card["aller"][0]]
+    assert 'fait:"expulse"' in answers[card["expulser"][0]]
     assert "tag=!mj_fd_moi" in _founder("joueurs")  # never themselves
 
 
@@ -211,12 +212,35 @@ def test_nobody_is_thrown_out_with_one_click() -> None:
             for command in action["commands"]
             if command.startswith("kick ")
         ]
-        for name in ("fondateur", "fondateur_joueurs", "fondateur_expulse")
+        for name in ("fondateur", "fondateur_joueurs", "fondateur_joueur", "fondateur_expulse")
     }
+    assert not kicks["fondateur_joueur"]
     assert not kicks["fondateur"]
     assert not kicks["fondateur_joueurs"]
     assert len(kicks["fondateur_expulse"]) == 1
     assert kicks["fondateur_expulse"][0].startswith("kick %zmenu_argument_j% ")
+
+
+@pytest.mark.parametrize(
+    ("name", "asks", "who", "back"),
+    [
+        ("rappel", "Rappeler", None, "ouvre"),
+        ("arret", "Arrêter", "%zmenu_argument_t%", "arenes"),
+        ("expulse", "Expulser", "%zmenu_argument_j%", "joueurs"),
+    ],
+)
+def test_a_confirmation_says_what_happens_and_to_whom(
+    name: str, asks: str, who: str | None, back: str
+) -> None:
+    window = _window(f"fondateur_{name}")
+    text = str(window)
+    for vague in ("Tu es sûr", "Vraiment", "Réfléchis"):
+        assert vague not in text
+    assert asks in window["name"]  # for who has no pack too
+    assert who is None or who in window["name"]
+    # changing one's mind leads to the page before, not out of the menu
+    (no,) = _orders(f"fondateur_{name}")["non"]
+    assert _answers()[no].endswith(f"fondateur/{back}")
 
 
 def test_a_founder_who_plays_cannot_jump_to_a_player() -> None:

@@ -49,6 +49,7 @@ PLAYED = {
 SEEN = {
     "short": "its name on its card in the compass, when the whole one does not hold there: « Élytres »",
     "cards": "the names of its maps on their cards, when the whole ones do not hold there: whole name -> short one",
+    "pitch": "what one does there in a few words, when the first of its rules does not hold on the small board of a duel",
     "first": "its rank among the games shown to who never played",
     "sky": "the biome over the map: a name of BIOMES (moteur/ciel.py)",
     "skies": "a module with more BIOMES, when the game has skies of its own",

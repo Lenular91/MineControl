@@ -4,7 +4,7 @@ The player whose title is « FONDATEUR » (titres.py) gets an item in the lobby 
 commands, /fondateur and /annonce. Everything goes through one trigger, ``mj_fond``, that only they can use; the
 functions check the title again. Its value: one of the orders below, or a range as wide as the numbers of the arenas
 (numeros.py): the number of a game to send everybody to, the place of a game in the list to stop it, the place of a
-player to go to them or to throw them out, a page of the list of the games.
+player in the list to choose what to do with them, a page of the list of the games.
 
 Two orders belong to plugins or to the console: starting a game early is a command of the arenas, which asks for
 an operator, and throwing a player out is one of the console, behind a second window.
@@ -18,11 +18,11 @@ from lobby import couronne
 from lobby import pages as compass
 from moteur import numeros
 from outils.regles.duels import GREY, PINK_LINK, ROSE
-from rendu.cadre import SOUND, Window, says
+from rendu.cadre import SOUND, Window, banner_of, says
 from rendu.fenetres import soft
 
-SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
-SEND_TO, STOP_AT, GO_TO, KICK, PAGE = (k * numeros.BALCONY for k in range(1, 6))
+SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE, GO_TO, KICK = range(1, 12)
+SEND_TO, STOP_AT, SHOW_AT, PAGE = (k * numeros.BALCONY for k in range(1, 5))
 PLACES = [9 * r + c for r in (1, 2, 3) for c in range(9)]  # of a list, in its window
 SEATS = 20  # players the server takes
 assert SEATS <= len(PLACES)  # so as many games at once as the list can show
@@ -101,8 +101,8 @@ def write(kit, arenas):
                 *((PAGE + k, menu(f"fondateur_envoi_{k}")) for k in range(2, len(pages(games)) + 1)),
                 *((SEND_TO + a.number, call(f"envoie_{a.id}")) for a in games),
                 *((STOP_AT + k, call("choisit") + f" {{k:{k}}}") for k in range(1, len(PLACES) + 1)),
-                *((GO_TO + k, call("vise") + f' {{k:{k},fait:"va"}}') for k in seats),
-                *((KICK + k, call("vise") + f' {{k:{k},fait:"expulse"}}') for k in seats),
+                *((SHOW_AT + k, call("vise") + f' {{k:{k},fait:"montre"}}') for k in seats),
+                *((order, call("vise_lui") + f' {{fait:"{what}"}}') for order, what in ((GO_TO, "va"), (KICK, "expulse"))),
             )
         ],
     )
@@ -335,9 +335,17 @@ def write(kit, arenas):
         "tag @a remove mj_fd_vise",
         "$tag @a[scores={mj_fd_no=$(k)}] add mj_fd_vise",
         f"execute unless entity {target} run return run " + say(grey("Ce joueur n'est plus en ligne.")),
-        f"$data modify storage {ST} c.j set from storage {ST} a.j$(k)",
+        *[f"$data modify storage {ST} c.{c} set from storage {ST} a.{c}$(k)" for c in "jo"],
+        f"$data modify storage {ST} c.k set value $(k)",
         f"$function {NS}:fondateur/$(fait)",
     )
+    F(
+        "vise_lui",  # who the window shows
+        f'$data modify storage {ST} c.fait set value "$(fait)"',
+        f"{call('vise')} with storage {ST} c",
+    )
+    F("montre", f"{call('montre_ouvre')} with storage {ST} c")
+    F("montre_ouvre", "$zmenu open mj_fondateur_joueur @s false j:$(j) o:$(o)")
     F("expulse", f"{call('expulse_ouvre')} with storage {ST} c")
     F("expulse_ouvre", "$zmenu open mj_fondateur_expulse @s false j:$(j)")
     F(
@@ -508,11 +516,12 @@ def windows(NS, make, games):
     shown = lambda key: {"requirements": [says(key, "-", "DIFFERENT_STRING")]}
     bold = lambda col, text: tip(col, text)["name"]
     hexa = lambda col: "#{:02x}{:02x}{:02x}".format(*col)
-    banner = lambda w, sub: w.banner("recompenses", "Fondateur", "titre_couronne", sub)
+    THEIRS = banner_of("fondateur", "recompenses")
+    banner = lambda w, sub: w.banner(THEIRS, "Fondateur", "titre_couronne", sub)
 
     # ------------------------------------------------------------------ the menu itself
     w = make("fondateur", "Fondateur", 4)
-    banner(w, "Toute la soirée en main")
+    banner(w, "Mène la soirée")
     for k, (value, key, name, art, col, what) in enumerate(BUTTONS):
         at = (2 * (k // 3), 3 * (k % 3), 3, 2)
         w.large(key, at, art, name, tip(hexa(col), name, [f"<gray>{what}"]), order(value), "danger" if value == STOP else "calme")
@@ -602,7 +611,7 @@ def windows(NS, make, games):
     listed(
         "joueurs",
         "Les joueurs",
-        "Aller les voir, ou expulser",
+        "Clique sur l'un d'eux",
         {
             f"joueur_{k}": {
                 "slot": at,
@@ -613,53 +622,77 @@ def windows(NS, make, games):
                     "lore": [
                         f"<gray>%zmenu_argument_o{k}%",
                         "",
-                        "<green>Clic gauche : aller le voir",
-                        "<#ff7a7a>Clic droit : l'expulser",
+                        "<green>Clique : aller le voir, ou l'expulser",
                     ],
                 },
                 **click,
-                "click-requirement": {
-                    "aller": {"clicks": ["LEFT", "SHIFT_LEFT"], "success": order(GO_TO + k)},
-                    "expulser": {"clicks": ["RIGHT", "SHIFT_RIGHT"], "success": order(KICK + k)},
-                },
+                "actions": order(SHOW_AT + k),
             }
             for k, at in enumerate(PLACES[:SEATS], 1)
         },
     )
 
-    # ------------------------------------------------------------------ are you sure: one drawing
-    def sure(name, about, lines, act):
-        w = make(f"fondateur_{name}", "Tu es sûr ?", 3)
-        banner(w, "Tu es sûr ?")
-        w.cells([(0, 4)], "porte")
-        x, y, *_ = w.rect((0, 0))
-        for column, word in ((0, "Vraiment ?"), (5, "Réfléchis bien")):
-            w.centred(word, x + 18 * column, 70, y + 4, "#c9b0dc")
-        w.place("quoi", (0, 4), {**about, "lore": lines})
-        w.large("oui", (1, 0, 4, 2), "coche", "Oui", tip("#ff7a7a", "oui", lines), act, "danger")
-        w.large("non", (1, 5, 4, 2), "retour", "Non", tip("#d6dbe4", "non", ["<gray>Rien ne change"]), [{"type": "close"}])
+    # ------------------------------------------------------------------ one player, one confirmation: one drawing
+    def about(w, item, lines, sentence):
+        """The first row: who or what it is about, and one sentence."""
+        w.cells([(0, 0)], "porte")
+        w.place("quoi", (0, 0), {**item, "lore": lines})
+        x, y, wide, _ = w.rect((0, 1, 8, 1))
+        w.fits(sentence, wide - 6)
+        w.text(sentence, x + 4, y + 4, "#c9b0dc")
+
+    where = "<gray>%zmenu_argument_o%"
+    w = make("fondateur_joueur", "Que faire ?", 4)
+    w.banner(THEIRS, "Ce joueur", "titre_tete", typed="%zmenu_argument_j%")
+    about(w, {"playerHead": "%zmenu_argument_j%", "name": f"<{PINK}><b>%zmenu_argument_j%</b>"}, [where], "Que veux-tu faire ?")
+    w.large("aller", (1, 0, 4, 2), "boussole", "Aller le voir", tip("#8ff0a0", "aller le voir", [where, "", "<green>Clique pour y aller"]), order(GO_TO))
+    w.large("expulser", (1, 5, 4, 2), "cadenas", "Expulser", tip("#ff7a7a", "expulser", ["<gray>Une fenêtre demande confirmation"]), order(KICK), "danger")
+    w.foot(compass.back("La liste des joueurs", order(PLAYERS)), compass.home())
+    out["fondateur_joueur"] = w.content()
+
+    def sure(name, title, who, item, lines, sentence, does, act, back):
+        """title asks the very question, who: the player or the game it is about; back: where changing one's mind leads."""
+        w = make(f"fondateur_{name}", title, 3)
+        w.banner(THEIRS, title, "titre_couronne", typed=who) if who else w.banner(THEIRS, title, "titre_couronne", "Tous reviennent au hub")
+        about(w, item, lines, sentence)
+        w.large("oui", (1, 0, 4, 2), "coche", does, tip("#ff7a7a", does, lines), act, "danger")
+        w.large("non", (1, 5, 4, 2), "retour", "Annuler", tip("#d6dbe4", "annuler", ["<gray>Rien ne change"]), order(back))
         out[f"fondateur_{name}"] = w.content()
 
     sure(
         "rappel",
+        "Rappeler les joueurs ?",
+        None,
         {"material": "ENDER_PEARL", "name": f"<{PINK}><b>Rappeler tout le monde</b>"},
         ["<gray>Une partie est en cours : elle s'arrête,", "<gray>et personne ne marque de point"],
+        "Une partie est en cours !",
+        "Rappeler",
         order(RECALL_SURE),
+        MENU,
     )
     sure(
         "arret",
+        "Arrêter cette partie ?",
+        "%zmenu_argument_t%",
         {
             "material": "%zmenu_argument_m%",
             "name": f"<{PINK}><b>Arrêter %zmenu_argument_t%</b>",
             "flags": ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"],
         },
         ["<gray>%zmenu_argument_d%", "<gray>Ses joueurs reviennent au hub,", "<gray>sans marquer de point"],
+        "Ses joueurs reviennent au hub",
+        "Arrêter",
         order(STOP_SURE),
+        STOP,
     )
     sure(
         "expulse",
+        "Expulser ce joueur ?",
+        "%zmenu_argument_j%",
         {"playerHead": "%zmenu_argument_j%", "name": f"<{PINK}><b>Expulser %zmenu_argument_j%</b>"},
         ["<gray>Déconnecté tout de suite,", "<gray>mais libre de revenir"],
+        "Il pourra se reconnecter",
+        "Expulser",
         [
             {"type": "close"},
             {
@@ -670,5 +703,6 @@ def windows(NS, make, games):
                 ],
             },
         ],
+        PLAYERS,
     )
     return out
