@@ -6,29 +6,34 @@ Each scenario only knows what a player sees: the words of a window, the place of
 """
 
 import argparse
+import json
 import re
 import sys
 import time
 import traceback
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
 
 from lab import Arena, Lab  # first: it says where the other modules are
 
 from campaign import arguments, open_lab
 from jeux.liste import FAMILIES, GAMES
-from lobby import catalogue, guides
+from lobby import catalogue, guides, profil
 from moteur import salles
 from moteur.arenes import HALLS, MOST, NUMBER, SHOWN
 from outils.dessin.bruit import G
 from player import Robot
-from rendu import feuilles, tableaux
 
+ROOT = Path(__file__).resolve().parents[2]
+BUNDLE, PACKS = ROOT / "backend/src/minecontrol/assets/minigames.zip", ROOT / "resource-packs"
 DROP_F = (40, 2)  # a click with the key F: button, mode
 SMALL = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnopqrstuvwyz")
 TABS = {family: 9 * k for k, family in enumerate(catalogue.tabbed(), 1)}
-CARDS = [9 * row + column for row, column in tableaux.CARDS]  # of the home
+CARDS = [9 * row + column for row, column in catalogue.PLACES]  # of the home
 LIKED, LAST, PEOPLE = 9 * 4 + 1, 9 * 4 + 5, 9 * 5 + 7  # its buttons: favourite games, recent ones, the players
-BACK, CHANCE = (9 * at[0] + at[1] for at in (feuilles.BACK[0], feuilles.CHANCE[0]))
-# The home says what it shows with the names of pictures (tableaux.home)
+BACK, CHANCE = 9 * 5 + 1, 9 * 5 + 4  # of the page of a family
+# The home says what it shows with the names of pictures (lobby/pages.py)
 NEW, NOW, LIKES, RECENT = (f"h.tete.{name}" for name in ("decouvre", "moment", "favoris", "recents"))
 
 
@@ -74,8 +79,8 @@ class Menu:
 def page(lab: Lab, family: str, game: str) -> int:
     """The square of a game on the first page of its family."""
     games = [g["id"] for g in GAMES if g["family"] == family]
-    row, column = feuilles.card(games.index(game))
-    return 9 * row + column
+    k = games.index(game)
+    return 9 * (1 + k // 2) + (1, 5)[k % 2]
 
 
 def newcomer(lab: Lab) -> None:
@@ -179,7 +184,7 @@ def waiting(lab: Lab) -> None:
     arena.enter([first.robot])
     time.sleep(1.2)
     seen = second.open()
-    assert NOW in seen and "h.carte1.2" in seen and "Il manque 1 joueur" in seen, seen[:300]
+    assert NOW in seen and re.search(r"h\.plaque\.4x1\.1\.[a-z0-9-]+\.2h", seen) and "Il manque 1 joueur" in seen, seen[:300]
     second.press(CARDS[0])
     lab.until(lambda: arena.here(second.robot), 10, "the click does not lead to the arena")
     arena.begin([first.robot, second.robot])
@@ -354,13 +359,103 @@ def gate(lab: Lab) -> None:
     time.sleep(1)
     window = lambda: me._after(lambda: me.robot.command(f"trigger mj_mode set {10 * NUMBER['bedwars'] + salles.OPEN}"))
     seen = window()
-    assert "h.attente0.1" in seen and "h.mode0.0" in seen and "h.etoile.0" in seen, seen[:600]
-    assert "h.etoile.1" in me.click(9 * 5 + 4), "the star"
+    assert "h.attente0.8.1" in seen and re.search(r"h\.plaque\.4x2\.0\.[a-z0-9-]+\.1h", seen) and "h.etoile5.0" in seen, seen[:600]
+    assert "h.etoile5.1" in me.click(9 * 5 + 4), "the star"
     me.press(6)  # the board of the duos
     lab.until(lambda: me.at() == here.at(), 12, "not in the room where somebody waits")
     for one in (here, me):
         one.robot.command("hub")
     lab.until(lambda: here.at() == me.at() == 0, 15, "back in the lobby")
+
+
+def keys(lab: Lab, seen: str) -> set[str]:
+    """The pictures that a window asks for: all of them must be in the pack, else the player sees a hole."""
+    pack = json.loads(zipfile.ZipFile(BUNDLE).read("manifest.json"))["properties"]["resource-pack"].rsplit("/", 1)[1]
+    with zipfile.ZipFile(PACKS / pack) as files:
+        known = json.loads(files.read("assets/minijeux/lang/en_us.json"))
+    found, text = set(), re.split(r"(?=h\.[a-z_]+[0-9]*\.)", seen.replace("h.titre", " "))  # they follow each other, and « rush. » has one of these h too
+    while text:
+        key = text.pop(0)
+        while text and key not in known and key.startswith("h.") and key + text[0] in known:
+            key += text.pop(0)
+        if key := re.match(r"h\.[a-z_]+[0-9]*\.[a-z0-9_.-]*", key):
+            found.add(key[0])
+    # a value without a picture draws nothing, as « locked » on what one has; a board, a name, a reward always have one
+    always = ("h.plaque.", "h.nom", "h.recompense.", "h.etoile")
+    parts = {key for one in known for key in (one.rsplit(".", 1)[0], one.rsplit(".", 2)[0])}
+    meant = lambda key: not key.startswith(always) and key.count(".") > 1 and not parts.isdisjoint({key.rsplit(".", 1)[0], key.rsplit(".", 2)[0]})
+    return {key for key in found if key not in known and not meant(key) and not key.endswith((".0", ".-1", ".rien"))}
+
+
+def own(lab: Lab) -> None:
+    """The profile, each of its pages, what one has and what one wears: by clicks, then back."""
+    me = Menu(lab)
+    name = me.robot.name
+    lab(f"advancement grant {name} only minijeux:succes/premiere")
+    lab(f"advancement grant {name} only minijeux:succes/habitue")
+    lab(f"scoreboard players set {name} mj_pa_jump 57")  # the total is counted again at each opening
+    seen = me._after(lambda: me.robot.command("profil"))
+    assert "h.recul.2" in seen and "57" in seen and name.lower() in seen.lower(), seen[:400]
+    doors = [family for _, family, page, _, _ in profil.stats([SimpleNamespace(id=g["id"], family=g["family"]) for g in GAMES]) if page == 1]
+    for k, family in enumerate([*doors, "tous"]):
+        seen = me.click(9 * (1 + k // 2) + 5 * (k % 2))
+        for g in GAMES:
+            if g["family"] == family and [o["id"] for o in GAMES if o["family"] == family].index(g["id"]) < 5:
+                assert g["name"].translate(SMALL).lower() in seen.lower(), (family, g["name"])
+        assert not keys(lab, seen), (family, keys(lab, seen))
+        assert "h.profil.0" in me.click(9 * (4 if family == "tous" else 5)), "back to the profile"
+    seen = me.click(9 * 4)  # the achievements
+    assert "h.succes_oui.1.1" in seen and "h.avance3.0.57" in seen, seen[:500]
+    me.press(9 * 1)  # its title
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 2"))
+    assert "h.succes_oui.1.2" in seen, "the title is not worn"
+    assert not keys(lab, seen), keys(lab, seen)
+    for _ in range(len(profil.success_pages()) - 1):
+        seen = me.click(9 * 5 + 5)
+        assert not keys(lab, seen), keys(lab, seen)
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 3"))
+    assert "h.recompense.petales.1" in seen and "h.recompense.lucioles.1" in seen and "h.recompense.erable.0" in seen, seen[:500]
+    me.press(9 + 1)
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 3"))
+    assert "h.recompense.petales.2" in seen and "h.porte_t0.1" in seen, "the trail is not worn"
+    assert not keys(lab, seen), keys(lab, seen)
+
+
+def every(lab: Lab) -> None:
+    """Each window of the menus opens, and the pack has all that it asks for."""
+    me = Menu(lab)
+    orders = {f"mj_menu set {order}": "" for order, *_ in catalogue.sheets()}
+    orders |= {f"mj_mode set {10 * NUMBER[g['id']] + salles.OPEN}": "" for g in GAMES if "modes" in g}
+    orders |= {f"mj_menu set {catalogue.click(catalogue.PLAY, catalogue.GAME, NUMBER[g['id']])}": "" for g in GAMES if "maps" in g}
+    for order in orders:
+        seen = me._after(lambda: lab(f"execute as {me.robot.name} at {me.robot.name} run trigger {order}"))  # so many typed: kicked
+        assert not keys(lab, seen), (order, keys(lab, seen))
+        assert "accueil" in seen.lower(), (order, seen[:200])
+    for g in GAMES:
+        if "modes" not in g and "maps" not in g:
+            lab(f"execute as {me.robot.name} at {me.robot.name} run function minijeux:menu/porte {{i:\"{g['id']}\",n:{NUMBER[g['id']]}}}")
+            me.robot.wait(lambda: f"h.{g['id']}." in me.text(), 2)
+            assert f"h.{g['id']}." in me.text(), (g["id"], me.text()[:300], lab("list"))
+            assert not keys(lab, me.text()), (g["id"], keys(lab, me.text()))
+
+
+def files(lab: Lab) -> None:
+    """All the windows of the archive, those of a game under way too: the plugin knows each one, with likely values."""
+    me, said = Menu(lab), re.compile(r"%zmenu_argument_(\w+)%")
+    with zipfile.ZipFile(BUNDLE) as bundle:
+        windows = {name.rsplit("/", 1)[1][:-4]: bundle.read(name).decode() for name in bundle.namelist() if "/zMenu/inventories/mj_" in name}
+    opened = 0
+    for name, text in windows.items():
+        if re.search(r"^items: \{\}", text, re.M) or name.startswith(("mj_entrer_", "mj_voir_", "mj_lancer_")) or name in ("mj_quitter", "mj_jeux", "mj_hasard"):
+            continue  # they only pass an order on; the home and the chance name games: other scenarios
+        rules = dict(re.findall(r"placeholder: ['\"]?%zmenu_argument_(\w+)%['\"]?\s+value: ['\"]?(\w+)", text))
+        given = " ".join(f"{key}:{rules.get(key, 1)}" for key in sorted(set(said.findall(text))))
+        me.robot.window = None
+        seen = me._after(lambda: lab(f"zmenu open {name} {me.robot.name} false {given}".strip()))
+        assert f"h.{name.removeprefix('mj_')}." in seen, (name, given[:200], seen[:200])
+        assert not keys(lab, seen), (name, keys(lab, seen))
+        opened += 1
+    print(f"{opened} windows opened")
 
 
 def guided(lab: Lab) -> None:
@@ -405,7 +500,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, gate, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, gate, own, every, files, guided, forged)}
 
 
 def main() -> int:
