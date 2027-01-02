@@ -3,7 +3,10 @@
 import io
 import json
 import re
+import subprocess
+import sys
 from functools import cache
+from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
@@ -15,6 +18,7 @@ from minecontrol.services.minigames import minigames_bundle
 from support.minigames_pack import _data_pack, _players_pack, _settings, shipped
 
 ROOT = "assets/minijeux"
+ROOT_OF_ALL = Path(__file__).resolve().parents[3]
 # a key, what is read without the pack, and a text that the key receives (a name, a number)
 TITLE = re.compile(r"<lang_or:([^:<>]+):'([^']*)'(?::'<font:[^>]+>(.*?)</font>')?/>")
 ARGUMENT = re.compile(r"%zmenu_argument_(\w+)%")
@@ -328,3 +332,36 @@ def test_the_room_of_bedwars_counts_who_waits_as_far_as_its_picture_goes() -> No
             assert any(re.fullmatch(board, key) for key in lang)
         assert count == 0 or f"h.attente0.4.{count}" in lang
     assert f"h.bas.{most}" in lang  # the players who are connected, in the home
+
+
+def test_the_build_refuses_a_window_that_does_not_hold() -> None:
+    """Two buttons on a square, one outside, a name too long: the build stops."""
+    code = """
+from rendu.cadre import Window
+from rendu.pieces import Font
+
+def refused(act):
+    try:
+        act()
+    except AssertionError:
+        return True
+    return False
+
+def window():
+    return Window(Font(), "essai", "Essai")
+
+one, tip = window(), Window.tip("white", "essai")
+one.button("a", (0, 0, 3, 1), None, "Jouer", tip, None)
+assert not one.font.faults
+assert refused(lambda: one.button("b", (0, 2, 3, 1), None, "Voir", tip, None)), "two on a square"
+assert refused(lambda: window().button("c", (5, 7, 3, 1), None, "Voir", tip, None)), "outside"
+two = window()
+two.button("d", (1, 0, 2, 1), None, "Un nom beaucoup trop long", tip, None)
+assert two.font.faults, "a text over its board"
+three = window()
+three.button("retour", (5, 0, 3, 1), None, "Retour", tip, None)
+assert three.items["retour"]["item"]["material"] == "ARROW", "what is seen without the pack"
+"""
+    subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], cwd=ROOT_OF_ALL / "tools/minigames", check=True
+    )
