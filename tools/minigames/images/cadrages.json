@@ -1,7 +1,7 @@
 {
   "carte_bateaux_2": {"miniature": [0, 295, 1200]},
   "categorie_duel": {"banniere": [0, 296, 1536]},
-  "jeu_hanako": {"banniere": [0, 306, 1536], "carte": [136, 262, 1400]},
+  "jeu_hanako": {"banniere": [0, 306, 1536], "carte": [136, 262, 1400], "clarte": {"banniere": 1.35}},
   "jeu_hikabrain": {"banniere": [255, 335, 1200]},
   "jeu_spleef": {"banniere": [190, 320, 1340], "carte": [100, 250, 1292]}
 }

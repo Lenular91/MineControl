@@ -5,10 +5,12 @@
 Without a name: all that is in the folder. Each picture is cut, reduced, limited in colours and written, then a sheet « avant / nouveau » shows
 where each crop was taken. --dry only writes that sheet. A name nobody knows or a picture of a wrong shape is refused, and the others go on.
 
-Names: jeu_<game>, categorie_<family>, fenetre_<window>, carte_<game>_<n>, or planche_<...> for a sheet of six (SHEETS).
+Names: jeu_<game>, categorie_<family>, fenetre_<window>, carte_<game>_<n>, icone_<game> (a square, one object over plain green or nothing),
+or planche_<...> for a sheet of six (SHEETS).
 One source gives both the banner and the large picture of a game. Where each one is taken is in tools/minigames/images/cadrages.json, kept by git:
 
     "jeu_hanako": {"banniere": [x, y, width], "carte": [x, y, width]}        in points of a source of 1536 by 1024
+    "jeu_hanako": {"clarte": {"banniere": 1.3}}                              its shadows lighter (above 1) or darker, its lights as they are
     "planche_cartes_1": {"cases": [[x, y, width, height], ...]}              when the bands between the pictures are not found
 
 The height follows from the width. What is not said there is taken as in FRAMES. The sources are heavy and stay out of git; what is made of them does not.
@@ -38,6 +40,7 @@ BANNER, ART, FADE = (344, 46), 152, 56  # the picture takes the right of a banne
 SIZES = {"banniere": (ART, 46), "carte": (168, 78), "miniature": (96, 40)}
 COLOURS = {"banniere": 200, "carte": 160, "miniature": 128}
 FRAMES = {"banniere": (230, 330, 1190), "carte": (256, 222, 1240), "miniature": (170, 260, 1200)}  # x, y, width in the source
+ICON = (48, 44)  # the most it takes before the title
 OTHERS = ["profil", "succes", "recompenses", "fondateur", "hasard", "joueurs"]  # windows that are about no game
 CARDS = ["jump_1 jump_2 jump_3 hide_seek_1 hide_seek_2 hide_seek_3", " ".join(f"dropper_{n}" for n in range(1, 7)), " ".join(f"bateaux_{n}" for n in range(1, 7))]
 SHEETS = {f"planche_cartes_{k}": [f"carte_{one}" for one in names.split()] for k, names in enumerate(CARDS, 1)}
@@ -60,6 +63,8 @@ def targets(name):
     game, _, number = rest.rpartition("_")
     if kind == "carte" and game in games and games[game] in CHOICES and number.isdigit() and 1 <= int(number) <= len(HALLS(games[game])):
         return {"miniature": OF_GAMES / game / "images" / f"carte_{number}.png"}
+    if kind == "icone" and rest in games:
+        return {"icone": OF_GAMES / rest / "images/icone.png"}
     raise Refused("personne ne connaît ce nom")
 
 
@@ -129,13 +134,42 @@ def frame(use, settings, size, whole):
     return box
 
 
+def lighter(im, by):
+    """What is dark comes forward, what shines stays: one sees better, and it is still night."""
+    return im.point([round(255 * (v / 255) ** (1 / by)) for v in range(256)] * 3)
+
+
+def icon(file):
+    """An object without what is behind it, at the size of the titles."""
+    with Image.open(file) as im:
+        im = im.convert("RGBA")
+    if im.width != im.height or im.width < 512:
+        raise Refused(f"elle fait {im.width} x {im.height}, il faut un carré de 1024 x 1024")
+    im = im.resize((512, 512), Image.LANCZOS)
+    if im.getchannel("A").getextrema()[0] > 0:  # nothing is transparent: the green goes
+        im.putdata([(r, g, b, 0) if g > 90 and g > 1.35 * max(r, b) else (r, g, b, a) for r, g, b, a in im.get_flattened_data()])
+    solid = im.getchannel("A").point(lambda a: 255 * (a > 127))
+    box = solid.getbbox()
+    if not box or box == (0, 0, *im.size):
+        raise Refused("le fond doit être vert uni (#00ff00) ou transparent, tout autour de l'objet")
+    im.putalpha(solid)
+    small = im.crop(box).convert("RGBa")  # colours weighted by what shows: no green rim
+    by = min(ICON[0] / small.width, ICON[1] / small.height)
+    small = small.resize((round(small.width * by), round(small.height * by)), Image.LANCZOS).convert("RGBA")
+    shape = small.getchannel("A").point(lambda a: 255 * (a > 127))
+    out = small.convert("RGB").filter(ImageFilter.UnsharpMask(0.8, 60, 2)).quantize(48, kmeans=2, dither=0).convert("RGBA")
+    out.putalpha(shape)
+    return out
+
+
 def limited(im, use):
     return im.quantize(COLOURS[use], kmeans=2, dither=0).convert("RGB")
 
 
-def made(source, box, use):
+def made(source, box, use, light=1):
     """The picture of the game: small, sharp, with few colours."""
     small = source.crop(box).resize(SIZES[use], Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.8, 60, 2))
+    small = lighter(small, light) if light != 1 else small
     if use != "banniere":
         return limited(small, use)
     with Image.open(PICTURES / "atelier/fond.png") as ground, Image.open(PICTURES / "atelier/coins.png") as corners:
@@ -150,6 +184,18 @@ def made(source, box, use):
 
 
 # ---------------------------------------------------------------------- what the person looks at
+def icons_shown(name, results):
+    """An icon at its size and larger, over the ground of the windows."""
+    ((_, _, before, after),) = results
+    out = Image.new("RGB", (900, 330), (24, 17, 38))
+    for k, im in enumerate((before, after)):
+        ImageDraw.Draw(out).text((10 + 450 * k, 8), f"{name}, {('avant', 'nouveau')[k]}", (255, 158, 207))
+        for x, by in ((10, 1), (80, 6)) if im else ():
+            big = im.resize((by * im.width, by * im.height), Image.NEAREST)
+            out.paste(big, (x + 450 * k, 40), big)
+    return out
+
+
 def shown(name, source, results, safe):
     """The source with its crops, then each picture before and after, three times as large as its points."""
     left = source.copy()
@@ -174,6 +220,16 @@ def shown(name, source, results, safe):
                     ImageDraw.Draw(out).rectangle((650 + 3 * (im.width - 24), y, 650 + 3 * im.width, y + 3 * 22), outline=(255, 90, 90), width=2)
             y += 3 * after.height + 20
     return out
+
+
+def kept(target, after, dry):
+    """Writes a picture, unless one only looks. How much heavier the files are."""
+    was = target.stat().st_size if target.exists() else 0
+    if dry:
+        return 0
+    target.parent.mkdir(parents=True, exist_ok=True)
+    after.save(target, optimize=True)
+    return target.stat().st_size - was
 
 
 def sources(name, file, settings, alone):
@@ -201,17 +257,21 @@ def main() -> int:
         try:
             if name not in files:
                 raise Refused("aucun fichier de ce nom")
+            if name.startswith("icone_"):
+                target = targets(name)["icone"]
+                before, after = Image.open(target).convert("RGBA") if target.exists() else None, icon(files[name])
+                grown += kept(target, after, args.dry)
+                icons_shown(name, [("icone", None, before, after)]).save(args.to / f"{name}.png")
+                print(f"ok  {name}: {after.width} x {after.height}")
+                continue
             for one, source, mine, whole in sources(name, files[name], settings, files):
                 results = []
                 for use, target in targets(one).items():
                     box = frame(use, mine, source.size, whole)
                     before = Image.open(target).convert("RGB") if target.exists() else None
-                    was, after = target.stat().st_size if target.exists() else 0, made(source, box, use)
+                    after = made(source, box, use, mine.get("clarte", {}).get(use, 1))
                     results.append((use, box, before, after))
-                    if not args.dry:
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        after.save(target, optimize=True)
-                        grown += target.stat().st_size - was
+                    grown += kept(target, after, args.dry)
                 safe = None if whole else SAFE_CARD if "miniature" in targets(one) else SAFE
                 shown(one, source, results, safe).save(args.to / f"{one}.png")
                 print(f"ok  {one}: {', '.join(targets(one))}")

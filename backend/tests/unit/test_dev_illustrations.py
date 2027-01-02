@@ -141,6 +141,44 @@ def test_names_lead_to_the_folder_of_their_game() -> None:
         assert asked[wrong] is None, wrong
 
 
+def test_an_icon_loses_its_green_and_keeps_its_colours(tmp_path: Path) -> None:
+    """Turquoise is no green; nothing of the ground stays around the object."""
+    im = Image.new("RGB", (1024, 1024), (0, 255, 0))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((300, 200, 700, 800), fill=(30, 20, 40))
+    draw.rectangle((340, 240, 660, 760), fill=(20, 190, 180))
+    im.save(tmp_path / "icone_hanako.png")
+    Image.new("RGB", (1024, 1024), (90, 20, 40)).save(tmp_path / "plein.png")
+    asked = json.loads(
+        _ask(
+            "one = i.icon(sys.argv[1])\n"
+            "try: i.icon(sys.argv[2])\n"
+            "except i.Refused as e: why = str(e)\n"
+            "print(json.dumps([one.size, one.getpixel((one.width // 2, 20)),"
+            " [p for p in one.get_flattened_data()"
+            " if p[3] and p[1] > 1.3 * max(p[0], p[2])], why]))",
+            str(tmp_path / "icone_hanako.png"),
+            str(tmp_path / "plein.png"),
+        )
+    )
+    size, middle, green, why = asked
+    assert size == [29, 44]
+    assert middle[3] == 255 and abs(middle[1] - 190) < 12 and abs(middle[2] - 180) < 12
+    assert green == []
+    assert "#00ff00" in why
+
+
+def test_a_dark_picture_is_made_lighter_without_losing_its_lights() -> None:
+    dark, mid, light = json.loads(
+        _ask(
+            "from PIL import Image\n"
+            "one = lambda v: i.lighter(Image.new('RGB', (1, 1), (v,) * 3), 1.35)\n"
+            "print(json.dumps([one(v).getpixel((0, 0))[0] for v in (40, 120, 255)]))"
+        )
+    )
+    assert dark > 50 and mid > 130 and light == 255
+
+
 def test_a_picture_made_alone_is_not_replaced_by_its_sheet(tmp_path: Path) -> None:
     _sheet(tmp_path / "planche_cartes_3.png")
     found = json.loads(

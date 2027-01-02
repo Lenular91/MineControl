@@ -85,11 +85,13 @@ illustrations se remplacent une par une, sans toucher au code. Chaque source est
 | `categorie_<famille>.png` | le bandeau d'une page de la boussole | 152 x 46 | la même |
 | `fenetre_<fenêtre>.png` | le bandeau du profil, des succès, des récompenses, du fondateur, du hasard ou des joueurs | 152 x 46 | la même |
 | `carte_<jeu>_<n>.png` | la miniature de la carte numéro n | 96 x 40 | x de 330 à 1000 : le nombre de joueurs est en haut à droite |
+| `icone_<jeu>.png`, un carré de 1024 x 1024 sur fond vert uni ou transparent | l'icône avant le titre | 48 x 44 au plus | tout l'objet |
 | `planche_cartes_<n>.png` | six miniatures, en deux colonnes et trois lignes séparées par des bandes noires | 96 x 40 | un peu à gauche du milieu de chaque case |
 
 1. Poser les sources dans un dossier hors de Git, `dist/outils-session/illustrations/a-integrer/`.
 2. Lancer `backend/.venv/Scripts/python -X utf8 tools/dev/illustrations.py --dry` : il n'écrit que des aperçus, avec les cadrages et chaque image avant et après.
-3. Un cadrage ne va pas : le régler dans `tools/minigames/images/cadrages.json`, séparément pour le bandeau et la grande image. Les bandes d'une planche sont
+3. Un cadrage ne va pas : le régler dans `tools/minigames/images/cadrages.json`, séparément pour le bandeau et la grande image,
+   avec `clarte` si une scène est trop sombre. Les bandes d'une planche sont
    cherchées là où elles sont vraiment ; sinon, ses six cases s'y donnent à la main.
 4. Lancer la même commande sans `--dry`, puis construire.
 
