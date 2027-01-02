@@ -670,7 +670,7 @@ La **boussole** ouvre l'accueil, tout comme la commande `/jeux`. Il montre ce qu
 
 - les parties qui attendent des joueurs, d'abord celles où il en manque le moins, puis celles en cours ;
 - les **joueurs connectés** et leur jeu : un clic gauche vous emmène dans leur partie, un clic droit la regarde ;
-- vos jeux favoris et les derniers joués ;
+- vos jeux **favoris** et les derniers joués (**Récents**), chacun avec sa page ;
 - des jeux à découvrir, tant que vous n'avez ni favori ni partie.
 
 À gauche, des onglets restent toujours au même endroit : l'accueil, puis une page par catégorie, avec huit jeux à la fois. Les
@@ -683,10 +683,10 @@ flèches du bas changent de page quand une catégorie en a plusieurs.
 | Touche **F** (échanger les mains) | ajouter aux favoris, ou retirer |
 
 **Retour** revient à la dernière page vue, **Accueil** à l'accueil. **Hasard** propose un jeu où votre groupe entier peut entrer.
-Favoris et derniers jeux sont à vous seul : ils restent après une déconnexion, un redémarrage ou une mise à jour. Dix favoris au plus.
+Favoris et derniers jeux sont à vous seul : ils restent après une déconnexion, un redémarrage ou une mise à jour. Dix-huit favoris au plus.
 
 Au hub, vous arrivez au milieu d'une **grande place** : tous les jeux sont autour de vous, tournés vers le centre. Chaque catégorie a son
-côté, avec son nom au-dessus et sa couleur au sol. Un clic sur le titre d'une page de la boussole vous y emmène directement.
+côté, avec son nom au-dessus et sa couleur au sol. Le bouton **Y aller** d'une page de la boussole vous y emmène directement.
 
 Devant chaque côté, un **guide** dit combien de joueurs sont dans sa catégorie et ouvre sa page : Takeshi le samouraï (PvP), Kage le
 ninja (Élimination), Saigyô le moine voyageur (Parcours), Byakko le kitsune (Mystère), Takumi l'artisan (Création). Près de lui, une **vitrine**
@@ -756,11 +756,12 @@ Si le chef est absent plus de 30 secondes, un autre membre le remplace.
 ### Le profil et les succès
 
 Dans le hub, l'objet **Ton profil** ou la commande `/profil` montre vos parties, vos victoires et vos
-records, jeu par jeu. Deux autres pages s'ouvrent depuis le profil :
+records. Le résumé mène à une page par catégorie, et à **Tous** pour voir chaque jeu d'un coup. Deux autres pages s'en ouvrent :
 
 - **Succès** : 28 défis, comme « gagner un Murder en étant le tueur » ou « finir un Jump sans tomber ».
-  Chacun donne un titre. La touche L de Minecraft les montre aussi.
-- **Récompenses** : choisissez un titre, une traînée et un effet de victoire parmi ceux que vous avez débloqués.
+  Chacun donne un titre : cliquez sur un succès débloqué pour le porter. Un cadenas ferme les autres, avec votre progression quand elle se compte.
+  La touche L de Minecraft les montre aussi.
+- **Récompenses** : choisissez une traînée et un effet de victoire parmi ceux que vous avez débloqués.
 
 Le titre s'affiche sous le pseudo et la traînée suit vos pas, au hub seulement. Pendant que des joueurs se battent, les
 titres disparaissent partout pour ne pas gêner la vue. L'effet de victoire salue les gagnants à la

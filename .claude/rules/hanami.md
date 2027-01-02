@@ -29,6 +29,8 @@ After a change: `/hanami-verif`.
 - Worlds keep the numbers of achievements, arenas and records: add at the end, never reorder.
 - Nothing that always runs may name an arena: what an arena does goes to its own `arene/<id>_tic` or `_sec` (ADR 0100).
 - A new score per arena needs a name of its own: BedWars and Rush already use `#<id>_ev`.
+- Windows are made with `Window` (`rendu/cadre.py`), never by hand: one place gives the drawing and the click. Without the pack, `SIGNS` (`rendu/pieces.py`)
+  says which ordinary item stands on a button.
 - zMenu makes an item once when only its `item-model` holds a changing value: `fenetres.alive()` puts the value in the name.
 - Minecraft shows `sidebar.team.<colour>` to every team of that colour on the whole server: show such a list only during the game.
 - What a player types never runs as a command (`outils/regles/toile.py` reads it letter by letter).

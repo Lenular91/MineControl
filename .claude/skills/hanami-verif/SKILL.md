@@ -25,6 +25,7 @@ ones in the background.
   reuse one of a temporary folder, or make one as `tools/robots/README.md` says. Never the user's servers.
 - Several trials: keep the server open with `PY tools/dev/server.py keep` in the background, then `say`, `window`, `lists`, and `--attach`
   for the robots. End with `server.py stop`.
-- The impostor: `PY tools/dev/furniture.py` (overlaps), `PY tools/dev/sheets.py <file.png>` (its windows).
+- Windows: `PY tools/dev/planche.py <plugins> <file.png> --only jeux profil --scale 3 [--no-pack]` draws them from the sources in 30 s; then
+  `tools/robots/menus.py --what own,every,files` opens them all. The impostor: `PY tools/dev/furniture.py` (overlaps).
 - Measures: before and after in the same session, on the same server. This kind of PC varies by 30 % from one hour to the next.
 - Delete the folders you made. Report numbers that you saw, and what was not tried.

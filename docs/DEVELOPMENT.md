@@ -128,7 +128,8 @@ Chaque script explique ses options en tête de fichier.
 | `server.py` | garde un serveur d'essai ouvert, lui parle, montre une fenêtre ou les listes affichées |
 | `package.py` | vérifie que le paquet Linux contient bien les fichiers du dossier |
 | `shape.py` | taille du code, fonctions les plus longues, imports en cercle |
-| `furniture.py`, `sheets.py` | le mobilier et les fenêtres de l'imposteur |
+| `planche.py` | dessine les fenêtres des mini-jeux sur une planche, depuis les sources, en une demi-minute |
+| `furniture.py` | le mobilier de l'imposteur |
 | `context.py` | ce que pèse une session neuve de Claude Code |
 
 ### Tester sous Linux (ADR 0065)
