@@ -905,8 +905,8 @@ def windows(make, games):
     w.banner("profil", "Ton profil", "titre_lanterne", typed=arg("nom"))
     for key, art, words, at in (("pt", "medaille", "Parties", (0, 0, 4, 1)), ("vt", "coupe", "Victoires", (0, 5, 4, 1))):
         x, y, wide, high = w.panel(at)
-        w.drawn(shared(art), x + 3, y, 14, high)
-        w.text(words, x + 18, y + 4)
+        w.drawn(shared(art), x + 1, y, 14, high)
+        w.text(words, x + 15, y + 4)
         w.number(arg(key), f"l{key}", x + wide - 3, y + 4, GOLD)
     facts = [
         f"<{GOLD}>{arg('ti')}",

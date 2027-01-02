@@ -79,6 +79,12 @@ class Screen:
                     im.alpha_composite(shown, (round((x0 + x) * self.scale), round((y0 + 13 - ascent) * self.scale)))
                 x += far
 
+    def hidden(self, name, number):
+        """Does the pack make an item vanish when it has this number? Read as the game does: the last threshold it reaches."""
+        model = json.loads(self.files(f"assets/minecraft/items/{name}.json") or '{"model": {}}')["model"]
+        reached = [one["model"] for one in model.get("entries", []) if number >= one["threshold"]]
+        return bool(reached) and reached[-1]["type"] == "minecraft:empty"
+
     def item(self, im, name, x, y, ours):
         for kind in ("item", "block"):
             for end in ("", "_side", "_front", "_00", "_top"):
@@ -110,7 +116,7 @@ def draw(window, args, files, jar, scale, ours=True):
     for it in window["items"].values():
         item = it["item"]
         name = filled(item.get("material", "PLAYER_HEAD"), args).lower()
-        if not seen(it) or (ours and name == "gray_stained_glass_pane"):
+        if not seen(it) or (ours and screen.hidden(name, item.get("model-id", 0))):
             continue
         for slot in it.get("slots", [it.get("slot")]):
             at = int(slot)

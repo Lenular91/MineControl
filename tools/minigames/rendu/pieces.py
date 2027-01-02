@@ -37,10 +37,9 @@ SIGNS = {
     **{f"{head}{family}": item for head in ("", "onglet_") for family, item in
        {"duel": "crossbow", "last": "tnt", "course": "feather", "secret": "soul_lantern", "craft": "brush"}.items()},
     **{"rouge": "red_dye", "bleu": "blue_dye", "vert": "lime_dye", "jaune": "yellow_dye", "succes": "gold_ingot", "recompenses": "cake"},
-    **{"envoyer": "ender_pearl", "rappeler": "lead", "lancer": "firework_rocket", "arreter": "barrier", "annonce": "bell"},
+    **{"envoyer": "ender_pearl", "rappeler": "lead", "lancer": "blaze_powder", "arreter": "barrier", "annonce": "bell"},
 }
 WEARS = ("gray_dye", "lime_dye", "nether_star")  # what is locked, unlocked, worn
-LIGHTEST = 30_000  # bytes, the most that one picture may weigh
 
 NIGHT, DEEP, EDGE, LINE = (38, 27, 58), (30, 21, 47), (14, 9, 24), (150, 92, 176)
 CARD_UP, CARD_LOW = (62, 44, 88), (48, 34, 70)

@@ -278,12 +278,12 @@ def _family(make, sheet, lore):
     if count == 1:
         w.pink("hasard", (5, 4, 5, 1), "de", "Au hasard", *chance)
         return w.content()
-    for column, right, there, to, title in (
-        (4, False, number > 1, order - 1, "page précédente"),
-        (5, True, number < count, order + 1, "page suivante"),
+    for key, column, there, to, title in (
+        ("precedent", 4, number > 1, order - 1, "page précédente"),
+        ("suivant", 5, number < count, order + 1, "page suivante"),
     ):
         if there:
-            w.arrow(title.replace(" ", "_").replace("é", "e"), (5, column), right, tip("#ffd9ea", title, [f"<gray>{number} sur {count}"]), [ask(to)])
+            w.arrow(key, (5, column), key == "suivant", tip("#ffd9ea", title, [f"<gray>{number} sur {count}"]), [ask(to)])
     w.button("hasard", (5, 6, 3, 1), "de", "Hasard", *chance)
     return w.content()
 
