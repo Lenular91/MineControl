@@ -55,7 +55,7 @@ Le même serveur d'essai, 20 robots, l'archive d'avant (révision 54) puis celle
 | Les mêmes, 40 fenêtres ouvertes par seconde | 3,0 ms | 2,8 ms | 4,5 ms |
 | Commandes pour ouvrir l'accueil | 780 | 241 | 241 |
 | Mémoire du processus | 1 595 Mio | 1 549 Mio | 1 570 Mio |
-| Lignes de fonctions | 74 439 | 75 107 | 80 763 |
+| Lignes de fonctions | 74 439 | 75 108 | 80 763 |
 | Pack de textures | 2,96 Mo | 3,44 Mo | 3,45 Mo, sans images propres |
 
 Les écarts de moins d'une demi-milliseconde ne veulent rien dire : la même archive varie d'autant d'un passage à l'autre. À 50 jeux, un seul tick de

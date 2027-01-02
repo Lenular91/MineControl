@@ -357,6 +357,8 @@ def write(kit, follow):
         f"execute if score #mn_joue mj_n matches 1 if data storage {ST} e{{late:1}} unless data storage {ST} e.s"
         " if score #mn_ici mj_n < #mn_b mj_n run scoreboard players set #mn_joue mj_n 0",
         f"execute if data storage {ST} e.s run {with_('duel', 'e')}",
+        # everybody has just left: a card for 0 player would stop the window from opening
+        "execute unless score #mn_ici mj_n matches 1.. run return 0",
         with_("arene_etat", "e"),
     )
     F(

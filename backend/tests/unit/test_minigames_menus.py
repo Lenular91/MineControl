@@ -174,6 +174,15 @@ def test_the_arguments_of_the_home_are_always_all_given() -> None:
     assert asked and asked | in_title <= given
 
 
+def test_a_room_that_has_just_emptied_has_no_card() -> None:
+    """Its count is made again there: a card for 0 player would stop the window from opening."""
+    lines = _function("menu/arene").splitlines()
+    guard = lines.index("execute unless score #mn_ici mj_n matches 1.. run return 0")
+    counted = [k for k, line in enumerate(lines) if "menu/reserve" in line or "menu/duel" in line]
+    assert len(counted) == 2 and max(counted) < guard
+    assert "menu/arene_etat" in lines[guard + 1]
+
+
 def test_the_marks_of_a_moment_never_stay_on_the_players() -> None:
     """A tag is saved with its player: these only serve while a function runs."""
     for mark, last in (

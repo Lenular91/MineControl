@@ -249,7 +249,8 @@ def test_without_the_pack_each_button_shows_an_item() -> None:
     """Glass says nothing. The name next to the icon of a card may stay so: the icon answers too."""
     signs = {name.rsplit("/", 1)[1][:-5] for name in _pack() if "minecraft/items/" in name}
     for window in WINDOWS:
-        items, seen = _windows()[window]["items"], {}
+        items = _windows()[window]["items"]
+        seen: dict[str, bool] = {}
         for item in items.values():
             if "actions" in item or "click-requirement" in item:
                 what = item["item"]
