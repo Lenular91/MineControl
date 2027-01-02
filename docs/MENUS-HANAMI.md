@@ -1,7 +1,7 @@
 # Les fenêtres de Hanami : liste, vérification en jeu, illustrations
 
 Ce document accompagne l'[ADR 0108](adr/0108-des-fenetres-en-morceaux.md). Il dit quelles fenêtres sont faites de morceaux dessinés, comment les vérifier
-en jeu, et quelles illustrations demander pour remplacer celles qui sont partagées.
+en jeu, et comment remplacer une illustration.
 
 ## 1. Les fenêtres refaites
 
@@ -26,7 +26,7 @@ Les 100 fenêtres dessinées de l'archive passent toutes par le même constructe
 
 Restent sans dessin, exprès : les fenêtres qui transmettent seulement un ordre (`mj_entrer_*`, `mj_voir_*`, `mj_lancer_*`, `mj_quitter`, `mj_lg_ferme`). Personne ne les voit.
 
-**Il ne reste aucune fenêtre à convertir.** Restent à améliorer : les illustrations partagées (partie 3), et les objets des boutiques, qui sont ceux du jeu.
+**Il ne reste aucune fenêtre à convertir.** Restent à améliorer : les objets des boutiques, qui sont ceux du jeu.
 
 ## 2. Vérifier en jeu
 
@@ -76,8 +76,8 @@ Avant de commencer : mettre à jour un serveur d'essai, accepter le pack de text
 
 ## 3. Illustrations
 
-Chaque jeu a déjà son bandeau. Mais il n'y avait que quelques dessins d'origine : plusieurs jeux partagent la même scène dans d'autres couleurs. Ces
-illustrations se remplacent une par une, sans toucher au code. Chaque source est une image de **1536 x 1024**, d'un seul grand sujet, sans texte.
+Chaque jeu, chaque catégorie, chaque fenêtre commune et chaque carte a maintenant son illustration à lui, et chaque jeu son icône. Elles
+se remplacent une par une, sans toucher au code. Chaque source est une image de **1536 x 1024**, d'un seul grand sujet, sans texte.
 
 | Source | Ce qu'elle donne | Taille finale | Zone du sujet |
 |---|---|---|---|

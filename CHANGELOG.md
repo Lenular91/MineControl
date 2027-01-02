@@ -26,6 +26,9 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
   play at once. With several maps or team sizes, Shift joins the players who wait if there is only one place to go, else the window
   lets you choose. Leafing through the games wakes no map. The choice of a team shows how many chose each one. In the founder's menu, a click on a
   player opens their own window, and each confirmation names what will happen and to whom.
+- Minigames: every game has an illustration that shows how it is played, in place of a few scenes shared in other colours: its banner, its
+  picture, and an icon of its own. So do each map of Jump, Hide and Seek, Dropper and the boat race, each category, the profile, the
+  achievements and the rewards.
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds
