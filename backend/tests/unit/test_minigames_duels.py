@@ -1125,28 +1125,10 @@ def _windows() -> dict[str, Any]:
 
 
 def test_every_window_has_its_drawing_in_the_players_pack() -> None:
+    """What they are made of has its own tests: test_minigames_windows.py."""
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
-        font = json.loads(archive.read("assets/minijeux/font/fenetre.json"))["providers"]
-        drawn: dict[str, str] = {}
-        for provider in font:
-            if provider["type"] == "bitmap":
-                file = provider["file"].removeprefix("minijeux:")
-                head = archive.read(f"assets/minijeux/textures/{file}")[:24]
-                width, height = struct.unpack(">II", head[16:24])
-                assert max(width, height) <= 256, file  # the most a letter can measure
-                assert provider["height"] == height, file  # as many dots as on the drawing
-                drawn |= dict.fromkeys("".join(provider["chars"]), file)
         held = set(archive.namelist())
-    shown: dict[str, str] = {}
-    for name, window in _windows().items():
-        if letters := re.search(r"<font:minijeux:fenetre>(.+?)</font>", window["name"]):
-            picture = [letter for letter in letters[1] if "\ue000" <= letter <= "\uf7ff"]
-            assert len(picture) == 1, name
-            shown[name] = drawn[picture[0]]
-    # those made of many pieces have their own tests (test_minigames_windows.py)
-    pieces = {name for name, it in _windows().items() if "<font:minijeux:hanami>" in it["name"]}
-    assert pieces == {"mj_jeux.yml", "mj_bedwars.yml"}
-    plain = {name for name in _windows() if name not in shown and name not in pieces}
+    plain = {name for name, it in _windows().items() if "<font:minijeux:hanami>" not in it["name"]}
     bundle = minigames_bundle()
     arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {

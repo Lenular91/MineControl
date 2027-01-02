@@ -129,8 +129,11 @@ def test_a_whole_card_says_whether_its_game_is_a_favourite() -> None:
         items = _pages()[page]["items"]
         for state in range(3):
             for star, hint in enumerate(("ajouter aux favoris", "retirer des favoris")):
-                parts = [items[f"{game}_{state}{part}_{star}"] for part in ("", "_nom", "_bout")]
+                parts = [items[f"{game}_{state}{part}_{star}"] for part in ("", "_nom")]
                 assert len({str(part["item"]["lore"]) for part in parts}) == 1, (game, state)
+                assert {slot for part in parts for slot in _slots(part)} == set(
+                    range(parts[0]["slot"], parts[0]["slot"] + 4)
+                )
                 assert hint in str(parts[0]["item"]["lore"])
                 for part in parts:
                     told = {
