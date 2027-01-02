@@ -977,8 +977,8 @@ def test_the_compass_leads_to_each_quarter() -> None:
         if "/mj_page_" in name:
             items = _settings(name)["items"]
             (label,) = [item for key, item in items.items() if key.startswith("quartier_")]
-            games = [item["slot"] for key, item in items.items() if key.endswith("_0")]
-            assert not set(label["slots"]) & set(games)
+            games = [item["slot"] for key, item in items.items() if key.endswith("_0_0")]
+            assert games and not set(label["slots"]) & set(games)
             (order,) = label["actions"][1]["commands"]
             orders[name] = order
     assert set(orders.values()) == {f"trigger mj_quartier set {k}" for k in range(1, 6)}

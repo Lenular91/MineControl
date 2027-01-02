@@ -480,7 +480,10 @@ def test_each_size_of_the_window_leads_to_a_room(duel: str) -> None:
     halls = [hall for hall in HALLS if hall.split("_s")[0] == duel]
     for size in sizes:
         looked = _function(f"salon/{duel}/joue_{size}")
-        assert all(f"function minijeux:salon/{duel}/va_{hall}" in looked for hall in halls)
+        for hall in halls:  # with the group of the one who leads it
+            assert f"function minijeux:salon/{duel}/mene_{hall}" in looked
+            taken = _function(f"salon/{duel}/mene_{hall}")
+            assert f"function minijeux:salon/{duel}/va_{hall}\n" in taken
         for hall in halls:
             assert f"scoreboard players set #{hall}_cap mj_n {size * DUELS[duel]}" in _function(
                 f"{hall}/mode_{size}"
