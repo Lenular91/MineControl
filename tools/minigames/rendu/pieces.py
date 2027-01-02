@@ -311,6 +311,23 @@ def segment(w, lit):
     return im
 
 
+def thread(lit):
+    """A pixel of the thin bar at the foot of a pink button."""
+    im = blank(2, 6)
+    for y in range(6):
+        box(im, 0, y, 2, 1, mix((255, 226, 150), GOLD, y / 5) if lit else mix(ROSE_LOW, EDGE, 0.55))
+    return im
+
+
+def door(art):
+    """A small button with only a picture, no larger than it."""
+    im = board(16, 16, CARD_UP, CARD_LOW)
+    if max(art.size) > 28:
+        art = art.resize([round(28 * side / max(art.size)) for side in art.size], 0)
+    im.alpha_composite(art, ((im.width - art.width) // 2, (im.height - art.height) // 2))
+    return im
+
+
 def highlight():
     """Around the slot under the mouse, 24 pixels wide: thin corners of light, where the game puts a white square that
     hides the words."""

@@ -29,6 +29,8 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 - Minigames: every game has an illustration that shows how it is played, in place of a few scenes shared in other colours: its banner, its
   picture, and an icon of its own. So do each map of Jump, Hide and Seek, Dropper and the boat race, each category, the profile, the
   achievements and the rewards.
+- Minigames: all the achievements are seen at once, each with its picture, and three buttons keep all of them, those you have or those you
+  lack. A click opens the page with their names. The profile tells the title you wear, the game you play most and how far your achievements are.
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds

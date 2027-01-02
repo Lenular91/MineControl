@@ -760,10 +760,13 @@ Si le chef est absent plus de 30 secondes, un autre membre le remplace.
 ### Le profil et les succès
 
 Dans le hub, l'objet **Ton profil** ou la commande `/profil` montre vos parties, vos victoires et vos
-records. Le résumé mène à une page par catégorie, et à **Tous** pour voir chaque jeu d'un coup. Deux autres pages s'en ouvrent :
+records. Le résumé montre aussi le titre que vous portez et le jeu auquel vous jouez le plus. Il mène à une page par catégorie, et à **Tous**
+pour voir chaque jeu d'un coup. Deux autres pages s'en ouvrent :
 
 - **Succès** : 28 défis, comme « gagner un Murder en étant le tueur » ou « finir un Jump sans tomber ».
-  Chacun donne un titre : cliquez sur un succès débloqué pour le porter. Un cadenas ferme les autres, avec votre progression quand elle se compte.
+  Ils se voient tous d'un coup ; à gauche, trois boutons gardent tous les succès, les débloqués ou ceux qui manquent. Un clic ouvre
+  la page qui les nomme, avec votre progression quand elle se compte. Chacun donne un titre : sur cette page, cliquez sur un succès
+  débloqué pour le porter. Dans la vue d'ensemble, c'est Maj + clic gauche. Un cadenas ferme les autres.
   La touche L de Minecraft les montre aussi.
 - **Récompenses** : choisissez une traînée et un effet de victoire parmi ceux que vous avez débloqués.
 

@@ -551,17 +551,18 @@ def own(lab: Lab) -> None:
     seen = me._after(lambda: me.robot.command("profil"))
     assert "h.recul.2" in seen and "57" in seen and name.lower() in seen.lower(), seen[:400]
     doors = [family for _, family, page, _, _ in profil.stats([SimpleNamespace(id=g["id"], family=g["family"]) for g in GAMES]) if page == 1]
-    for k, family in enumerate([*doors, "tous"]):
-        seen = me.click(9 * (1 + k // 2) + 5 * (k % 2))
+    for k, family in enumerate([*doors, "tous"], 9 - len(doors) - 1):
+        seen = me.click(9 * 3 + k)
         for g in GAMES:
             if g["family"] == family and [o["id"] for o in GAMES if o["family"] == family].index(g["id"]) < 5:
                 assert g["name"].translate(SMALL).lower() in seen.lower(), (family, g["name"])
         assert not keys(lab, seen), (family, keys(lab, seen))
         assert "h.profil.0" in me.click(9 * (4 if family == "tous" else 5)), "back to the profile"
-    seen = me.click(9 * 4)  # the achievements
+    me.click(9 * 4)  # the achievements
+    seen = me.click(9 + 2)  # the page of the first one
     assert "h.succes_oui.1.1" in seen and "h.avance3.0.57" in seen, seen[:500]
     me.press(9 * 1)  # its title
-    seen = me._after(lambda: me.robot.command("trigger mj_prof set 2"))
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 901"))
     assert "h.succes_oui.1.2" in seen, "the title is not worn"
     assert not keys(lab, seen), keys(lab, seen)
     for _ in range(len(profil.success_pages()) - 1):
@@ -585,6 +586,39 @@ def every(lab: Lab) -> None:
         seen = me._after(lambda: lab(f"execute as {me.robot.name} at {me.robot.name} run trigger {order}"))  # so many typed: kicked
         assert not keys(lab, seen), (order, keys(lab, seen))
         assert "accueil" in seen.lower(), (order, seen[:200])
+
+
+def profile(lab: Lab) -> None:
+    """The summary, all the achievements at once, their filters, a page with their names, a title worn."""
+    me = Menu(lab)
+    name = me.robot.name
+    own = lambda objective, value: lab(f"scoreboard players set {name} {objective} {value}")
+    own("mj_pa_spleef", 7)
+    own("mj_pa_jump", 30)
+    lab(f"advancement revoke {name} only minijeux:succes/habitue")
+    lab(f"execute as {name} at {name} run function minijeux:profil/verifie")
+    me.robot.window = None
+    summary = me._after(lambda: me.robot.command("profil"))
+    jump = 1 + [g["id"] for g in GAMES].index("jump")
+    assert f"h.profil.jf.{jump}" in summary, summary[:600]
+    assert not keys(lab, summary), keys(lab, summary)
+    every = me.click(4 * 9)
+    assert "h.garde0.0" in every and "h.vue.2.1" in every and "h.vue.5.0" in every, every[:900]
+    assert not keys(lab, every), keys(lab, every)
+    mine = me.click(2 * 9)  # only those one has
+    assert "h.garde1.1" in mine and "h.vue.2.1" in mine and "h.vue.5.3" in mine
+    missing = me.click(3 * 9)
+    assert "h.garde2.2" in missing and "h.vue.2.3" in missing and "h.vue.5.0" in missing
+    me.click(1 * 9)
+    me.leaves(9 + 3, 0, 1)  # Shift on the second one: its title
+    assert me.heard("Âme du jardin"), me.robot.events[-5:]
+    me.robot.window = None
+    summary = me._after(lambda: me.robot.command("profil"))
+    assert "h.profil.tt.2" in summary, summary[:600]
+    me.click(9)  # the line of the title leads there too
+    page = me.click(9 + 2 + 5)  # the sixth one: on the second page
+    assert "h.succes_non.6" in page or "h.succes_oui.6" in page, page[:600]
+    assert "h.garde0.0" in me.back()
 
 
 def files(lab: Lab) -> None:
@@ -648,7 +682,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, browse, shortcut, waiting, watchers, founder, joins, full, group_places, random, recent, gate, own, every, files, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, browse, shortcut, waiting, watchers, founder, joins, full, group_places, random, recent, gate, own, profile, every, files, guided, forged)}
 
 
 def main() -> int:

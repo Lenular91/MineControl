@@ -621,8 +621,8 @@
   - [x] Textes jamais coupés, titres sans pétale, confirmations claires pour le fondateur, joueurs comptés par équipe
   - [x] Un outil range les illustrations et règle le cadrage de chacune
   - [x] Cinq illustrations pilotes, puis toutes les autres : bandeaux, grandes images, miniatures des cartes et icônes
-  - [ ] Succès : une vue d'ensemble et une vue détaillée, après une maquette
-  - [ ] Profil : titre porté, jeu le plus joué, progression des succès
+  - [x] Succès : une vue d'ensemble avec trois filtres, et les pages détaillées
+  - [x] Profil : titre porté, jeu le plus joué, progression des succès
   - [ ] Boutiques et L'imposteur, d'après de vraies captures en jeu
 - [ ] **Phase 101 - L'habillage de Minecraft aux couleurs de Hanami** (indépendante, pas commencée)
   - [ ] Cœurs, nourriture, armure, barre d'inventaire et inventaire du joueur redessinés, d'après la maquette fournie

@@ -39,7 +39,7 @@
 
 ## Conséquences
 
-- Les ordres des anciennes fenêtres gardent leur numéro. Ceux des nouvelles pages du profil (401, 902 à 907, et 10001 à 14999 : mille numéros par catégorie) s'ajoutent à la suite. Scores, records, succès et
+- Les ordres des anciennes fenêtres gardent leur numéro. Ceux des nouvelles pages du profil (401, 700 à 702, 901 à 907, et 10001 à 14999 : mille numéros par catégorie) s'ajoutent à la suite. Scores, records, succès et
   récompenses portées ne changent pas de place.
 - À l'échelle 3, une image à deux points par pixel est un peu moins régulière. Rien ne déborde.
 - Chaque fenêtre a neuf pixels de plus que celles du jeu, au-dessus : le jeu laisse toujours cette place.

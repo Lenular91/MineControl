@@ -5,7 +5,7 @@ en jeu, et comment remplacer une illustration.
 
 ## 1. Les fenêtres refaites
 
-Les 100 fenêtres dessinées de l'archive passent toutes par le même constructeur (`tools/minigames/rendu/cadre.py`).
+Les 101 fenêtres dessinées de l'archive passent toutes par le même constructeur (`tools/minigames/rendu/cadre.py`).
 
 | Groupe | Fenêtres | Nombre |
 |---|---|---|
@@ -16,7 +16,7 @@ Les 100 fenêtres dessinées de l'archive passent toutes par le même constructe
 | Entrée d'un jeu, taille des équipes | BedWars, Rush, Shiro, Hikabrain, The Towers, Bataille de peinture, Vol de bannière | 7 |
 | Choix de l'équipe | les sept mêmes jeux | 7 |
 | Profil | résumé, tous les jeux, cinq catégories sur sept pages | 9 |
-| Succès | sept pages | 7 |
+| Succès | vue d'ensemble, sept pages avec les noms | 8 |
 | Récompenses | celle de tout le monde, celle du fondateur | 2 |
 | Fondateur | menu, envoyer vers un jeu, parties en cours, joueurs, trois confirmations | 7 |
 | Boutiques | BedWars (boutique, améliorations), Rush (armurier, artificier, bâtisseur, tavernier), Shiro | 7 |
@@ -53,7 +53,8 @@ Avant de commencer : mettre à jour un serveur d'essai, accepter le pack de text
 | Joueurs | un ami en partie | clic gauche le rejoint, clic droit le regarde |
 | BedWars (et les six autres) | un joueur attend en duo | le cadre « Duo » brille avec le nombre ; choisir une équipe change son cadre |
 | Élytres, bateaux, dropper, jump | passer sur une carte | nom entier, record, ton temps ; l'état change quand une partie est en cours |
-| `/profil` | regarder le résumé, chaque catégorie, « Tous » | les nombres sont les mêmes dans le résumé et dans les pages |
+| `/profil` | regarder le résumé, chaque catégorie, « Tous » | les nombres sont les mêmes dans le résumé et dans les pages ; le titre porté et le jeu le plus joué sont les bons |
+| Succès, vue d'ensemble | les trois boutons de gauche, un clic, Maj + clic gauche sur un succès débloqué | chaque bouton garde les siens ; le clic ouvre la page où il est nommé ; Maj porte le titre |
 | Succès | un succès verrouillé, un débloqué, un porté | cadenas et progression ; coche verte ; cadre rose et « Porté ». Cliquer porte ou retire le titre |
 | Récompenses | les mêmes trois états | image éteinte et cadenas ; image claire ; coche. Cliquer met ou enlève |
 | Fondateur | arrêter une partie, expulser un joueur | la fenêtre dit quoi et qui ; « Annuler » revient à la liste |

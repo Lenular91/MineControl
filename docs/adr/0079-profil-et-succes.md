@@ -25,6 +25,8 @@
 
 ## Conséquences
 
+- (Janvier 2027) Les succès s'ouvrent sur une vue d'ensemble, 28 par page, avec trois filtres ; le résumé dit le titre porté et le jeu le plus
+  joué. Pas de taux de victoire : on perd souvent à vingt. Pas de meilleure série non plus : le monde ne garde que la série en cours.
 - Les numéros des succès, des traînées et des effets sont gardés par les mondes : on en ajoute à la fin, sans jamais
   changer l'ordre.
 - Un nouveau jeu doit dire ce qui est une faute (`mj_pr_faute`) et quel est son record.
