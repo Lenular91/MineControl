@@ -3,6 +3,7 @@
 JEU = dict(
     id="bedwars",
     family="duel",
+    first=1,
     arena="BedWars",
     name="BedWars",
     color="light_purple",

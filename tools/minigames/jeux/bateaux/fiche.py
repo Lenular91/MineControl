@@ -3,9 +3,10 @@
 JEU = dict(
     id="bateaux",
     family="course",
-    first=7,
+    first=11,
     arena="Bateaux",
     name="Course de bateaux",
+    short="Bateaux",
     color="aqua",
     hexa="#8fe0ff",
     game="course",  # the race of the Jump, in a boat, on six tracks
@@ -44,6 +45,7 @@ JEU = dict(
     ),
     best="mj_record_bateaux",
     about="Un jardin japonais sous la lune : un lac, un pont sans bordure et un tunnel de torii.",
+    cards={"Jardin de glace": "Glace", "Nuit des lanternes": "Lanternes", "Cratère de l'oni": "Cratère", "Palais sous la mer": "Sous la mer"},
     maps=[
         dict(
             map="Mont Fuji",

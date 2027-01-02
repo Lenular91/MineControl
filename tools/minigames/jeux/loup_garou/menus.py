@@ -4,12 +4,12 @@ The data pack gives the names when it opens a window (« j1:Bob j2:- »), so eac
 nobody at this place.
 """
 
-from rendu import fenetres
+from rendu.cadre import MAUVE, shared
 
 SAVE, POISON, NOTHING = 21, 22, 23  # orders that are not a player
 
 
-def windows(g, titled, choices):
+def windows(g, make, choices):
     """name -> window (rendu/menus.py). choices: (name, title, what a click does, the words to choose nobody)."""
     out = {}
     seats = [r * 9 + c for r in (1, 2, 3) for c in range(1, 8)][:20]
@@ -28,10 +28,19 @@ def windows(g, titled, choices):
         {"type": "player_command", "commands": [f"trigger mj_lg_choix set {value}"]},
     ]
 
-    def night(name, title, it):
-        places = sorted({divmod(button["slot"], 9) for button in it.values()})
-        draw = lambda text: fenetres.grid(text, 5, places, fenetres.rgb(g["hexa"]), g["pill"][0])
-        out[f"mj_lg_{name}"] = {"size": 45, "name": titled(f"lg_{name}", draw, title, g["hexa"]), "items": it}
+    def night(name, title, it, places, told, labels=()):
+        w = make(f"lg_{name}", title, 5)
+        w.banner(g, g["name"], sub=title[0].upper() + title[1:])
+        w.heading(0, told)
+        w.cells(places)
+        w.adopt(it)
+        for (row, column), text in zip(places, labels):
+            x, y, *_ = w.rect((row + 1, column - 1))
+            w.centred(text, x, 52, y + 3, MAUVE)
+        if not any(row == 4 for row, _ in places):
+            x, y, wide, high = w.rect((4, 0, 9, 1))
+            w.drawn(shared("fleurs"), x, y, wide, high)
+        out[f"mj_lg_{name}"] = w.content()
 
     for name, title, lore, blank in choices:
         it = {}
@@ -54,7 +63,7 @@ def windows(g, titled, choices):
                 "sound": "UI_BUTTON_CLICK",
                 "actions": order(NOTHING),
             }
-        night(name, title, it)
+        night(name, title, it, [divmod(at, 9) for at in seats] + [(4, 4)] * bool(blank), "Choisis un joueur")
     it = {}
     it["sauver"] = {
         "slot": 20,
@@ -88,7 +97,7 @@ def windows(g, titled, choices):
         "sound": "UI_BUTTON_CLICK",
         "actions": order(NOTHING),
     }
-    night("sorciere", "tes potions", it)
+    night("sorciere", "tes potions", it, [(2, 2), (2, 4), (2, 6)], "Une fois par partie", ("Sauver", "Tuer", "Rien faire"))
     return out
 
 

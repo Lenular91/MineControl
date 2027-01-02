@@ -9,13 +9,19 @@ and MineControl uses [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Minigames: the compass opens on a home that shows what matters now: the games that wait for players, first those that lack few, the
-  players connected and where they are, your favourites and the last games you played. A left click joins a friend, a right click
+- Minigames: the compass opens on a home that shows what matters now: the games that wait for players, first those that lack few. The
+  players connected and where they are, your favourites and the last games you played are one click away. A left click joins a friend, a right click
   watches them. Each category has its page behind a tab that never moves, with the names of the games. The key F keeps a game among your
   favourites, which outlive a restart or an update. « Hasard » draws a game that the whole group can enter. « Retour » comes back to the
   last page in every window, and five Japanese guides with their showcases lead to the games on the square of the lobby. There is no
   limit left at 28 games or 6 maps. Existing servers get it with « Mettre à jour » once stopped; players download a new texture pack.
   See [ADR 0107](docs/adr/0107-des-menus-sans-limite.md).
+- Minigames: new drawings for every window, in detailed Japanese pixel art: an illustrated banner for each game,
+  worked frames, icons of their own, names that stand on one line. What answers to a click is exactly what is drawn. The home shows six games,
+  those that wait for players first; your favourites (18 now) and your last games (12 now) have a page each. Your profile opens on a summary, with
+  a page for each category. Achievements say what is locked, unlocked or worn and how far you are; rewards too. Without the texture
+  pack every button shows an ordinary item that says what it does. The texture pack may now weigh up to 5 MB, and the game says so when
+  it offers it. See [ADR 0108](docs/adr/0108-des-fenetres-en-morceaux.md).
 - Servers: a « Diagnostic » tab takes the place of « Graphiques » and keeps its charts. It says first whether the game keeps its pace,
   then shows the live TPS, how long ticks take (average, P95, P99), the memory of Java, the slowdowns of the last 30 days
   with what was going on, what is wrong with what to do about it, and every version installed. An advanced part, on demand, adds

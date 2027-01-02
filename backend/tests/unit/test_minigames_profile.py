@@ -85,26 +85,56 @@ def test_a_win_needs_somebody_else_except_together(arena: str) -> None:
     assert all((f"#{arena}_prof mj_n matches 2.." in line) != alone for line in wins)
 
 
+def _openings() -> dict[str, str]:
+    """Each window of the profile -> the function that opens it."""
+    found = {}
+    for name in _names():
+        opened = re.search(r"^\$zmenu open mj_(\w+) ", _function(name), re.M)
+        if opened and name.startswith("profil/"):
+            assert opened[1] not in found, name
+            found[opened[1]] = name.removeprefix("profil/")
+    return found
+
+
 def test_every_game_has_its_square_with_its_numbers() -> None:
-    items = _window("profil")["items"]
-    opened = _profile("ouvre")
-    for k, game in enumerate(GAMES, 1):
-        lore = "\n".join(items[game]["item"]["lore"])
-        for key, score in (("p", "mj_pa_"), ("v", "mj_vi_")):
-            assert f"%zmenu_argument_{key}{k}%" in lore
-            assert f"a.{key}{k} int 1 run scoreboard players get @s {score}{game}" in opened
-        assert re.search(r"%zmenu_argument_r\d+%", lore), game
+    """Once with its family, and once more with all the others."""
+    shown = {game: 0 for game in GAMES}
+    for window, function in _openings().items():
+        items, given = _window(window)["items"], _profile(function.removesuffix("_profil"))
+        for k, game in enumerate(GAMES, 1):
+            if game not in items:
+                continue
+            shown[game] += 1
+            lore = "\n".join(items[game]["item"]["lore"])
+            for key, score in (("p", "mj_pa_"), ("v", "mj_vi_")):
+                assert f"%zmenu_argument_{key}{k}%" in lore
+                assert f"a.{key}{k} int 1 run scoreboard players get @s {score}{game}" in given
+            assert re.search(r"%zmenu_argument_r\d+%", lore), game
+    assert set(shown.values()) == {2}
 
 
 def test_no_window_gets_a_value_it_does_not_show_or_misses_one() -> None:
-    for window, function in (
-        ("profil", "ouvre_profil"),
-        ("profil_succes", "ouvre_succes"),
-        ("profil_recompenses", "ouvre_recompenses"),
-        ("profil_parures", "ouvre_parures"),
-    ):
+    windows = {path for path in _openings() if path.startswith("profil")}
+    assert {"profil", "profil_tous", "profil_succes", "profil_recompenses"} < windows
+    for window, function in _openings().items():
         given = set(re.findall(r"(\w+):\$\(\1\)", _profile(function)))
-        assert given == set(re.findall(r"%zmenu_argument_(\w+)%", str(_window(window))))
+        assert given == set(re.findall(r"%zmenu_argument_(\w+)%", str(_window(window)))), window
+
+
+def test_who_never_won_is_not_told_that_it_is_done() -> None:
+    """A score that nobody gave yet passes no « matches »: what is shown must start from nothing."""
+    seen = 0
+    for name in _names():
+        if re.fullmatch(r"profil/succes_\d+", name):
+            lines = _function(name).splitlines()
+            for k, line in enumerate(lines):
+                if "run scoreboard players get #pr_s mj_n" in line:
+                    first = max(
+                        j for j in range(k) if lines[j].startswith("scoreboard players set")
+                    )
+                    assert lines[first] == "scoreboard players set #pr_s mj_n 0", name
+                    seen += 1
+    assert seen == 6
 
 
 def test_an_achievement_is_given_once_by_our_functions_only() -> None:
@@ -127,12 +157,12 @@ def test_only_what_is_unlocked_can_be_worn() -> None:
     """The orders come from the players: each checks the achievement behind it."""
     asked = _profile("demande")
     runs = dict(re.findall(r"#q mj_n matches (\d+) run return run function (\S+)", asked))
-    for window in ("profil", "profil_succes", "profil_recompenses", "profil_parures"):
-        assert _orders(window)
+    for window in _openings():
         for order in _orders(window):
             assert str(order) in runs, order
     for order, run in runs.items():
-        if int(order) > 100 and int(order) not in FOUNDERS:
+        # titles, trails and effects; the others only open a page
+        if 100 < int(order) < 400 and int(order) not in FOUNDERS:
             text = _function(run.removeprefix("minijeux:"))
             assert "execute unless entity @s[advancements={minijeux:succes/" in text.splitlines()[0]
 

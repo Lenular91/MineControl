@@ -1299,7 +1299,7 @@ def rules(g, kit):
             call("cache_listes"),
             *c.load,
         ],
-        windows=lambda frame: epreuves.windows(frame, g["hexa"], "masque"),
+        windows=lambda make: epreuves.windows(g, make),
     )
 
 

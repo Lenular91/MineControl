@@ -1,15 +1,16 @@
 """The windows of Hide and Seek: the objects one can turn into, and the sounds one can make."""
 
-from rendu import fenetres
+from rendu.pieces import image
 
 
-def windows(g, titled, suffix, sounds):
+
+def windows(g, make, suffix, sounds):
     """name -> window (rendu/menus.py). suffix: of what each map has for itself; sounds: the same everywhere."""
     out = {}
     for file, title, lore, order, found, extra in (
         (
             "deguise" + suffix,
-            "choisis ton objet",
+            "Choisis ton objet",
             "Clique pour te déguiser",
             "mj_choix",
             [(block.split("[")[0], name.split(" ", 1)[1].capitalize()) for block, name in g["props"]],
@@ -18,14 +19,14 @@ def windows(g, titled, suffix, sounds):
         # no click on top of the sound itself; the same sounds everywhere
         (
             "bruit",
-            "fais du bruit",
+            "Fais du bruit",
             "Clique pour te faire entendre",
             "mj_son",
             [s[:2] for s in sounds],
             {},
         ),
     ):
-        rows = 2 + -(-len(found) // 9)  # whole rows of nine under the moon, petals below
+        rows = 2 + -(-len(found) // 9)  # whole rows of nine between a heading and some flowers
         it = {}
         for k, (icon, name) in enumerate(found, 1):
             it[f"objet_{k}"] = {
@@ -42,8 +43,12 @@ def windows(g, titled, suffix, sounds):
                     {"type": "player_command", "commands": [f"trigger {order} set {k}"]},
                 ],
             }
-        places = [divmod(9 + k, 9) for k in range(len(found))]
-        draw = lambda text: fenetres.grid(text, rows, places, fenetres.rgb(g["hexa"]), g["pill"][0])
-        same = f"objets_{len(found)}" if file != "bruit" else file  # one drawing for all the maps
-        out[f"mj_{file}"] = {"size": 9 * rows, "name": titled(same, draw, title, g["hexa"]), "items": it}
+        w = make(file, title, rows)
+        w.banner({**g, "id": g.get("of", g["id"])}, g["name"], sub=title)
+        w.heading(0, "Ton déguisement" if extra else "Attire le chercheur", f"{len(found)} choix")
+        w.cells([divmod(9 + k, 9) for k in range(len(found))])
+        w.adopt(it)
+        x, y, wide, high = w.rect((rows - 1, 0, 9, 1))
+        w.drawn(("i_fleurs", lambda: image("icones/fleurs")), x, y, wide, high)
+        out[f"mj_{file}"] = w.content()
     return out

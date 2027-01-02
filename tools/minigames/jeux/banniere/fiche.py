@@ -5,6 +5,7 @@ JEU = dict(
     family="duel",
     arena="Banniere",
     name="Vol de bannière",
+    short="Bannière",
     color="red",
     hexa="#ff8a5c",
     game="banniere",  # our own rules in a valley of two seasons

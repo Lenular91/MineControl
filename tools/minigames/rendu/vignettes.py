@@ -1,4 +1,4 @@
-"""A small picture of each map, for the cards of the windows (fenetres.py): 50 pixels by 22."""
+"""A small picture of each map, for the cards of the windows (rendu/menus.py): 50 pixels by 22, until an illustration replaces it."""
 
 from random import Random
 
@@ -99,3 +99,18 @@ class View:
 def scene(draw, number, dot, x, y):
     """Draws the picture of a map with its corner at (x, y); number: of this map in its game, from 1."""
     draw(View(dot, x, y, 10 * number))
+
+
+def picture(draw, number):
+    """The same, twice as large and its slopes kept smooth, as the windows need it."""
+    from rendu.pieces import blank, doubled
+
+    grid = [[None] * W for _ in range(H)]
+
+    def dot(x, y, col):
+        grid[y][x] = tuple(col)
+
+    scene(draw, number, dot, 0, 0)
+    im = blank(2 * W, 2 * H)
+    im.putdata([(*(col or BLACK), 255) for line in doubled(grid) for col in line])
+    return im

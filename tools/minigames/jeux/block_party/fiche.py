@@ -3,7 +3,7 @@
 JEU = dict(
     id="block_party",
     family="last",
-    first=3,
+    first=8,
     arena="BlockParty",
     name="Block Party",
     color="light_purple",

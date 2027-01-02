@@ -129,8 +129,11 @@ def test_a_whole_card_says_whether_its_game_is_a_favourite() -> None:
         items = _pages()[page]["items"]
         for state in range(3):
             for star, hint in enumerate(("ajouter aux favoris", "retirer des favoris")):
-                parts = [items[f"{game}_{state}{part}_{star}"] for part in ("", "_nom", "_bout")]
+                parts = [items[f"{game}_{state}{part}_{star}"] for part in ("", "_nom")]
                 assert len({str(part["item"]["lore"]) for part in parts}) == 1, (game, state)
+                assert {slot for part in parts for slot in _slots(part)} == set(
+                    range(parts[0]["slot"], parts[0]["slot"] + 4)
+                )
                 assert hint in str(parts[0]["item"]["lore"])
                 for part in parts:
                     told = {
@@ -166,9 +169,18 @@ def test_the_arguments_of_the_home_are_always_all_given() -> None:
         for rule in item.get("view-requirement", {}).get("requirements", [])
     }
     in_title = set(re.findall(r"%zmenu_argument_(\w+)%", home["name"]))
-    start = _function("menu/accueil").split("minijeux:menu a set value ", 1)[1].splitlines()[0]
+    start = _function("menu/liste").split("minijeux:menu a set value ", 1)[1].splitlines()[0]
     given = set(re.findall(r'"(\w+)":', start))
     assert asked and asked | in_title <= given
+
+
+def test_a_room_that_has_just_emptied_has_no_card() -> None:
+    """Its count is made again there: a card for 0 player would stop the window from opening."""
+    lines = _function("menu/arene").splitlines()
+    guard = lines.index("execute unless score #mn_ici mj_n matches 1.. run return 0")
+    counted = [k for k, line in enumerate(lines) if "menu/reserve" in line or "menu/duel" in line]
+    assert len(counted) == 2 and max(counted) < guard
+    assert "menu/arene_etat" in lines[guard + 1]
 
 
 def test_the_marks_of_a_moment_never_stay_on_the_players() -> None:
@@ -180,7 +192,7 @@ def test_the_marks_of_a_moment_never_stay_on_the_players() -> None:
         for name in last:
             assert f" remove {mark}\n" in _function(name), name
         adds = {name for name, text in _data_pack().items() if f" add {mark}\n" in text}
-        own = {"menu/accueil", *last} | {f"{name}_va" for name in last}
+        own = set(last) | {f"{name}_va" for name in last}
         assert {name[9:-11] for name in adds} <= own
 
 
@@ -200,7 +212,11 @@ def test_every_order_of_a_window_leads_somewhere() -> None:
                 assert "zmenu_argument" in order, (name, order)
                 continue
             number = int(order)
-            if number < 1000:
+            if 6 <= number <= 12:  # a page of the home, of the favourites, of the recent games
+                assert "matches 6..12 run return run function minijeux:menu/liste" in dispatch
+                listed = _function("menu/liste")
+                assert f"#mn_v mj_n matches {number} run" in listed, (name, order)
+            elif number < 1000:
                 assert f"matches {number} run return run" in dispatch, (name, order)
             elif number < 20_000:
                 assert order in pages, (name, order)
@@ -262,7 +278,7 @@ def test_the_number_of_a_player_is_written_once_and_by_nobody_else() -> None:
     }
     assert list(writers) == ["function/groupe/numero.mcfunction"]
     assert "minijeux:menu/neuf" in _function("groupe/numero")
-    for name in ("menu/accueil", "menu/recent", "menu/aimes"):
+    for name in ("menu/liste", "menu/recent", "menu/aimes"):
         assert "mj_id" not in _function(name) and "mj_num" in _function(name), name
 
 
@@ -300,12 +316,16 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
     assert made.returncode == 0, made.stderr[-800:]
     code = (
         "import build, json\n"
+        "from types import SimpleNamespace\n"
         "from jeux.liste import GAMES\n"
         "from lobby import catalogue, hub, profil\n"
         "from moteur.arenes import HALLS\n"
+        "ALL = [SimpleNamespace(**g) for g in GAMES]\n"
         "print(json.dumps(dict(pages=[[a, b, c, d, [g['id'] for g in e]] for a, b, c, d, e in"
         " catalogue.sheets()], tabs=catalogue.tabbed(), gates=len(hub.settle(GAMES)),"
         " games=[g['id'] for g in GAMES], profile=len(profil.pages(GAMES)),"
+        " mine=[[a, b, c, d, [g.id for g in e]] for a, b, c, d, e in profil.stats(ALL)],"
+        " orders=[order for order, _ in profil.answers(ALL)],"
         " maps=[len(p) for p in catalogue.card_pages(HALLS(next(g for g in GAMES if g['id'] =="
         " 'dropper')))])))"
     )
@@ -327,6 +347,9 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
         (("--games", "50"), 50, 5, [6]),
         (("--games", "100"), 100, 5, [6]),
         (("--games", "60", "--only", "craft"), 60, 5, [6]),
+        (("--games", "63", "--only", "duel"), 63, 5, [6]),  # 46 duels: ten pages in the profile
+        (("--games", "400", "--only", "secret"), 400, 5, [6]),
+        (("--games", "80", "--only", "last", "--without", "last"), 80, 4, [6]),
         (("--without", "craft"), 25, 4, [6]),
         (("--maps", "9"), 25, 5, [6, 6, 3]),
     ],
@@ -334,7 +357,7 @@ def _ask(folder: Path, *more: str) -> dict[str, Any]:
 def test_there_is_room_for_more(
     tmp_path: Path, more: tuple[str, ...], games: int, tabs: int, maps: list[int]
 ) -> None:
-    """Fifty games, a hundred, a large family, an empty one, a game with fifteen maps."""
+    """Fifty games, a hundred, a family with nearly all, an empty one, a game of fifteen maps."""
     told = _ask(tmp_path / "copy", *more)
     assert len(told["games"]) == games and len(told["tabs"]) == tabs
     shown = [game for *_, page in told["pages"] for game in page]
@@ -348,3 +371,14 @@ def test_there_is_room_for_more(
     assert told["gates"] <= 28  # the places of the lobby: the other games have a guide and a case
     assert told["profile"] == -(-games // 27)
     assert told["maps"] == maps
+    # the profile: the games of each family, five a page, and no number asked for two things
+    assert sorted(game for *_, page in told["mine"] for game in page) == sorted(told["games"])
+    for family in told["tabs"]:
+        sheets = [
+            (n, count, len(page)) for _, name, n, count, page in told["mine"] if name == family
+        ]
+        assert [n for n, *_ in sheets] == list(range(1, len(sheets) + 1))
+        assert all(count == len(sheets) for _, count, _ in sheets)
+        assert all(held == 5 for *_, held in sheets[:-1]) and 1 <= sheets[-1][2] <= 5
+    assert len(set(told["orders"])) == len(told["orders"])
+    assert {order for order, *_ in told["mine"]} <= set(told["orders"])

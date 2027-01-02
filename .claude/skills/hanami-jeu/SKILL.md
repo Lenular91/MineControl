@@ -20,18 +20,20 @@ names before the ADR 0106, whose table says where they went.
    places that the rules need.
 2. `jeux/<id>/fiche.py`: an entry **at the end** of `maps`, with what differs from the first one: name, `draw`, `about`, `sky`, `best` for a race, `at`
    (or its name at the end of `ROW`, in `jeux/liste.py`). Six maps a page, the pages make themselves.
-3. `jeux/<id>/vignettes.py`: its picture. `jeux/<id>/ciel.py`: its sky, if it is a new one.
+3. `jeux/<id>/images/carte_<n>.png`: its picture (else a scene in `jeux/<id>/vignettes.py`). `jeux/<id>/ciel.py`: its sky, if it is a new one.
 4. Checks that stop the build when the map cannot be played: reachable, lit, no way out, possible for a player.
 
 ## A new game
 
 1. `jeux/<id>/`: `fiche.py` (the words are in `jeux/cles.py`), `regles.py` (what it may offer is at the top of `moteur/regles.py`), its map.
 2. `jeux/liste.py`: its name **at the end** of `GAMES_IN_ORDER`.
-3. Only if it needs them: an icon (`rendu/hud.py`), an achievement (at the end of `lobby/profil.py`), a `short` name for its card.
+3. `jeux/<id>/images/`, all optional: `banniere.png` (344 x 46), `icone.png` (~44), `carte.png` (168 x 78) or `carte_<n>.png` (100 x 44). The
+   windows make themselves from the sheet; the build says which text is too long. Prompts for the drawings: `docs/MENUS-HANAMI.md`.
+4. Only if it needs them: an icon (`rendu/hud.py`), an achievement (at the end of `lobby/profil.py`), a `short` name for its card.
    Without a free place for its family (`QUARTERS`, `lobby/hub.py`), it has no gate: its guide and the compass lead to it.
-4. What two games need goes to `outils/`: a game never imports another one.
-5. `tools/robots`: its sheet, `win` at least, `both` and `late` when they can happen. A test fails without it.
-6. Must work: leaving, a lost connection, a visitor, replay, groups, odd numbers of players, 2 players.
+5. What two games need goes to `outils/`: a game never imports another one.
+6. `tools/robots`: its sheet, `win` at least, `both` and `late` when they can happen. A test fails without it.
+7. Must work: leaving, a lost connection, a visitor, replay, groups, odd numbers of players, 2 players.
 
 ## Then, for both
 

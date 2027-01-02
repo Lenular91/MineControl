@@ -480,7 +480,10 @@ def test_each_size_of_the_window_leads_to_a_room(duel: str) -> None:
     halls = [hall for hall in HALLS if hall.split("_s")[0] == duel]
     for size in sizes:
         looked = _function(f"salon/{duel}/joue_{size}")
-        assert all(f"function minijeux:salon/{duel}/va_{hall}" in looked for hall in halls)
+        for hall in halls:  # with the group of the one who leads it
+            assert f"function minijeux:salon/{duel}/mene_{hall}" in looked
+            taken = _function(f"salon/{duel}/mene_{hall}")
+            assert f"function minijeux:salon/{duel}/va_{hall}\n" in taken
         for hall in halls:
             assert f"scoreboard players set #{hall}_cap mj_n {size * DUELS[duel]}" in _function(
                 f"{hall}/mode_{size}"
@@ -1122,25 +1125,10 @@ def _windows() -> dict[str, Any]:
 
 
 def test_every_window_has_its_drawing_in_the_players_pack() -> None:
+    """What they are made of has its own tests: test_minigames_windows.py."""
     with zipfile.ZipFile(io.BytesIO(_players_pack())) as archive:
-        font = json.loads(archive.read("assets/minijeux/font/fenetre.json"))["providers"]
-        drawn: dict[str, str] = {}
-        for provider in font:
-            if provider["type"] == "bitmap":
-                file = provider["file"].removeprefix("minijeux:")
-                head = archive.read(f"assets/minijeux/textures/{file}")[:24]
-                width, height = struct.unpack(">II", head[16:24])
-                assert max(width, height) <= 256, file  # the most a letter can measure
-                assert provider["height"] == height, file  # as many dots as on the drawing
-                drawn |= dict.fromkeys("".join(provider["chars"]), file)
         held = set(archive.namelist())
-    shown: dict[str, str] = {}
-    for name, window in _windows().items():
-        if letters := re.search(r"<font:minijeux:fenetre>(.+?)</font>", window["name"]):
-            picture = [letter for letter in letters[1] if "\ue000" <= letter <= "\uf7ff"]
-            assert len(picture) == 1, name
-            shown[name] = drawn[picture[0]]
-    plain = {name for name in _windows() if name not in shown}
+    plain = {name for name, it in _windows().items() if "<font:minijeux:hanami>" not in it["name"]}
     bundle = minigames_bundle()
     arenas = [*(game.id for game in bundle.games), *(room for room, _ in bundle.rooms)]
     assert plain == {"mj_quitter.yml", "mj_lg_ferme.yml"} | {
@@ -1184,7 +1172,7 @@ def _characters() -> list[str]:
 def test_each_character_wears_what_the_players_pack_holds() -> None:
     """A missing picture would show a pink and black character."""
     pack = _players_pack()
-    assert len(pack) < 3_500_000  # what the guide and the creation page promise
+    assert len(pack) < 5_000_000  # what the guide and the game promise
     with zipfile.ZipFile(io.BytesIO(pack)) as archive:
         held = set(archive.namelist())
         characters = _characters()

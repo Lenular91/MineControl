@@ -18,17 +18,24 @@ import math
 import re
 from types import SimpleNamespace
 
-from lobby import catalogue, couronne, parures
-from rendu import fenetres
+from jeux.liste import FAMILIES
+from lobby import pages as catalogue_pages
+from lobby import parures
+from rendu import pieces
+from rendu.cadre import CLOSE, GREEN, MAUVE, SNOW, Window, arg, command, lore, says, shared
 from rendu.fenetres import soft
+from rendu.pieces import SLOT
 
 OPEN, SUCCESS, REWARDS = (
     1,
     2,
     3,
 )  # the orders of the trigger mj_prof, then 100 + a title, 200 + a trail, 300 + an effect
-TITLE, TRAIL, EFFECT, PAGE = 100, 200, 300, 400  # the last one: a page of the games, from the second
+TITLE, TRAIL, EFFECT, PAGE = 100, 200, 300, 400  # the last one: a page of all the games
+SUCCESS_PAGE = 900  # + a page of the achievements, from the second
+FAMILY, A_FAMILY = 10_000, 1000  # + so many numbers for each family, + a page: more than the 999 arenas can fill
 PINK, GOLD, GREY = "#ff9ecf", "#ffd166", "gray"
+FLAGS = ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"]
 FIRST = "En balade"  # the title of who has none yet
 PVP = (
     "bedwars",
@@ -121,12 +128,50 @@ EFFECTS = (
     ("eclipse", "Éclipse", "black_candle", "lame"),
     ("lanternes", "Envol de lanternes", "lantern", "pilier"),
 )
-SQUARES = [(r, c) for r in (1, 2, 3, 4) for c in range(1, 8)]  # of the achievements
+# those that count something: the score, and how many it takes
+FAR = {"habitue": ("mj_pa", MANY), "pilier": ("mj_pa", MORE), "chance": ("mj_vi", LUCKY)}
+FAR |= {"legende": ("mj_vi", LEGEND), "glace": ("mj_vi_spleef", 5), "serie": ("mj_suite", 3)}
 GAMES_AT = [(r, c) for r in (1, 2, 3) for c in range(9)]
 pages = lambda games: [games[k : k + len(GAMES_AT)] for k in range(0, max(1, len(games)), len(GAMES_AT))]
-TRAILS_AT = [(2, c) for c in range(1, 8)]
-EFFECTS_AT = [(4, c) for c in range(1, 7)]
-assert len(ACHIEVEMENTS) == len(SQUARES)
+TRAILS_AT = [(1, c) for c in range(1, 8)]
+EFFECTS_AT = [(3, c) for c in (1, 2, 3, 5, 6, 7)]
+named = lambda name, page: name if page == 1 else f"{name}_{page}"
+
+
+def stats(games):
+    """The pages of the games of a family: (order, family, page, how many of them, its games), five on each."""
+    out = []
+    for f, family in enumerate(FAMILIES):
+        mine = [g for g in games if g.family == family]
+        cut = [mine[k : k + 5] for k in range(0, len(mine), 5)]
+        out += [(FAMILY + A_FAMILY * f + n, family, n, len(cut), some) for n, some in enumerate(cut, 1)]
+    return out
+
+
+def answers(games):
+    """What the trigger mj_prof asks for: (its value, the function that answers)."""
+    out = [
+        (OPEN, "ouvre"),
+        *((PAGE + k, f"tous_{k}") for k in range(1, len(pages(games)) + 1)),
+        *((value, f"famille_{value}") for value, *_ in stats(games)),
+        *((SUCCESS if k == 1 else SUCCESS_PAGE + k, f"succes_{k}") for k in range(1, len(success_pages()) + 1)),
+        (REWARDS, "recompenses"),
+        *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
+        *((TRAIL + k, f"choisit_trainee_{k}") for k in range(1, len(TRAILS) + 1)),
+        *((EFFECT + k, f"choisit_fete_{k}") for k in range(1, len(EFFECTS) + 1)),
+        (TITLE + parures.OWN, f"titre_{parures.OWN}"),
+        (TRAIL + parures.OWN, f"choisit_trainee_{parures.OWN}"),
+        (EFFECT + parures.OWN, f"choisit_fete_{parures.OWN}"),
+    ]
+    taken = [value for value, _ in out]
+    assert len(set(taken)) == len(taken), "two orders of mj_prof have the same number"
+    return out
+
+
+def success_pages():
+    """Four achievements on each, with their numbers."""
+    all_of = list(enumerate(ACHIEVEMENTS, 1))
+    return [all_of[k : k + 4] for k in range(0, len(all_of), 4)]
 
 has = lambda NS, name: f"advancements={{{NS}:succes/{name}=true}}"
 
@@ -463,30 +508,35 @@ def write(kit, arenas, games):
     F("ecrit_t", f'$data modify storage {ST} a.r$(k) set value "$(m){s}min{s}$(z)$(s),$(y)$(c){s}s"')
     rank = {g.id: k for k, g in enumerate(games, 1)}
     argument = lambda keys: " ".join(f"{k}:$({k})" for k in keys)
-    for page, some in enumerate(pages(games), 1):  # each one only reads the scores of its own games
+    flying = "execute if entity @s[gamemode=spectator] run return run " + say(
+        grey("On ne clique pas en volant : "),
+        white("/hub"),
+        grey(" d'abord, puis rouvre ton profil."),
+    )
+
+    def digits(key, score):
+        """A number for a window, and how many digits it has: what is drawn after it must know where it ends."""
+        return [
+            f"execute store result storage {ST} a.{key} int 1 run scoreboard players get @s {score}",
+            *[
+                f"execute if score @s {score} matches {10 ** (n - 1)}.. run data modify storage {ST} a.l{key} set value {n}"
+                for n in range(2, 6)
+            ],
+        ]
+
+    def told(name, file, some, more=(), drawn=True):
+        """The games « some » in a window: each one only reads the scores of its own games. more: (arguments, lines);
+        drawn: the numbers are in the picture, not only under the mouse."""
         mine = [(k, *line) for k, line in enumerate(lines_of, 1) if line[0] in {g.id for g in some}]
-        name = "ouvre" if page == 1 else f"ouvre_{page}"
+        counts = [(f"{key}{rank[g.id]}", f"{score}{g.id}") for g in some for key, score in (("p", "mj_pa_"), ("v", "mj_vi_"))]
+        numbers, lines = more or ([], [])
+        known = [*(f"l{key}:1" for key, _ in counts if drawn), *(f'r{k}:"{soft("à faire")}"' for k, *_ in mine)]
         F(
             name,
-            "execute if entity @s[gamemode=spectator] run return run "
-            + say(
-                grey("On ne clique pas en volant : "),
-                white("/hub"),
-                grey(" d'abord, puis rouvre ton profil."),
-            ),
+            flying,
             call("verifie"),
-            f"data modify storage {ST} a set value {{"
-            + ",".join(f'r{k}:"{soft("à faire")}"' for k, *_ in mine)
-            + "}",
-            *[
-                f"execute store result storage {ST} a.{key}{rank[g.id]} int 1 run scoreboard players get @s {score}{g.id}"
-                for g in some
-                for key, score in (("p", "mj_pa_"), ("v", "mj_vi_"))
-            ],
-            *[
-                f"execute store result storage {ST} a.{key} int 1 run scoreboard players get @s {score}"
-                for key, score in (("pt", "mj_pa"), ("vt", "mj_vi"), ("su", "mj_su"), ("se", "mj_suite"))
-            ],
+            f"data modify storage {ST} a set value {{{','.join(known)}}}",
+            *[line for key, score in counts for line in digits(key, score)[: None if drawn else 1]],
             *[
                 line
                 for k, _, _, score, how in mine
@@ -503,110 +553,114 @@ def write(kit, arenas, games):
                     ]
                 )
             ],
-            f'data modify storage {ST} a.ti set value "{soft(FIRST)}"',
-            *[
-                f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.ti set value "{soft(title)}"'
-                for k, title in (
-                    *((k, a[2]) for k, a in enumerate(ACHIEVEMENTS, 1)),
-                    (parures.OWN, parures.TITLE),
-                )
-            ],
+            *lines,
             f"{call(f'{name}_profil')} with storage {ST} a",
         )
         F(
             f"{name}_profil",
-            f"$zmenu open mj_profil{'' if page == 1 else f'_{page}'} @s false "
-            + argument(
-                [f"{c}{rank[g.id]}" for g in some for c in "pv"]
-                + [f"r{k}" for k, *_ in mine]
-                + ["pt", "vt", "su", "se", "ti"]
-            ),
+            f"$zmenu open mj_{file} @s false "
+            + argument([key for key, _ in counts] + [f"l{key}" for key, _ in counts if drawn] + [f"r{k}" for k, *_ in mine] + numbers),
         )
-    lit = lambda key, k, name, icon: [
-        f"execute if entity @s[{has(NS, name)}] run data modify storage {ST} a merge value"
-        f' {{m{key}{k}:"{icon.upper()}",e{key}{k}:"{soft("débloqué")}"}}'
-    ]
-    empty = lambda key, count: ",".join(
-        f'm{key}{k}:"GRAY_DYE",e{key}{k}:"{soft("à débloquer")}"' for k in range(1, count + 1)
+
+    totals = (("pt", "mj_pa"), ("vt", "mj_vi"), ("su", "mj_su"), ("se", "mj_suite"))
+    told(
+        "ouvre",
+        "profil",
+        [],
+        (
+            [*(key for key, _ in totals), "lpt", "lvt", "ti", "nom"],
+            [
+                f'data modify storage {ST} a merge value {{lpt:1,lvt:1,nom:"{soft("Tes parties")}"}}',
+                *[line for key, score in totals[:2] for line in digits(key, score)],
+                *[f"execute store result storage {ST} a.{key} int 1 run scoreboard players get @s {score}" for key, score in totals[2:]],
+                f'data modify storage {ST} a.ti set value "{soft(FIRST)}"',
+                *[
+                    f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.ti set value "{soft(title)}"'
+                    for k, title in (
+                        *((k, a[2]) for k, a in enumerate(ACHIEVEMENTS, 1)),
+                        (parures.OWN, parures.TITLE),
+                    )
+                ],
+                f"execute unless score @s mj_num matches 1.. run function {NS}:groupe/numero",
+                f"execute store result storage {ST} b.id int 1 run scoreboard players get @s mj_num",
+                f"{call('nom')} with storage {ST} b",
+            ],
+        ),
     )
-    far = {"habitue": ("mj_pa", MANY), "pilier": ("mj_pa", MORE), "chance": ("mj_vi", LUCKY)}
-    far |= {"legende": ("mj_vi", LEGEND), "glace": ("mj_vi_spleef", 5), "serie": ("mj_suite", 3)}
     F(
-        "succes",
-        call("verifie"),
-        f"data modify storage {ST} a set value {{" + empty("s", len(ACHIEVEMENTS)) + "}",
-        *[
+        "nom",
+        f"$execute unless data storage {NS}:joueurs p$(id).nom run function {NS}:menu/nomme {{id:$(id)}}",
+        f"$data modify storage {ST} a.nom set from storage {NS}:joueurs p$(id).nom",
+    )
+    for page, some in enumerate(pages(games), 1):
+        told(f"tous_{page}", named("profil_tous", page), some, drawn=False)
+    for order, family, page, _, some in stats(games):
+        told(f"famille_{order}", named(f"profil_{family}", page), some)
+
+    # what one has and what one wears: 0 locked, 1 unlocked, 2 worn
+    def states(key, score, all_of):
+        """all_of: number -> the achievement that unlocks it."""
+        return [
             line
-            for k, (name, _, _, _, icon) in enumerate(ACHIEVEMENTS, 1)
+            for k, name in all_of.items()
             for line in (
-                *(
-                    [
-                        f"execute store result storage {ST} b.a int 1 run scoreboard players get @s {far[name][0]}",
-                        f"data modify storage {ST} b.k set value {k}",
-                        f"data modify storage {ST} b.n set value {far[name][1]}",
-                        f"{call('avance')} with storage {ST} b",
-                    ]
-                    if name in far
-                    else []
-                ),
-                *lit("s", k, name, icon),
+                f"execute if entity @s[{has(NS, name)}] run data modify storage {ST} a.{key}{k} set value 1",
+                f"execute if score @s {score} matches {k} run data modify storage {ST} a.{key}{k} set value 2",
             )
-        ],
-        *[
-            f'execute if score @s mj_honneur matches {k} run data modify storage {ST} a.es{k} set value "{soft("titre porté")}"'
-            for k in range(1, len(ACHIEVEMENTS) + 1)
-        ],
-        f"{call('ouvre_succes')} with storage {ST} a",
-    )
-    F("avance", f'$data modify storage {ST} a.es$(k) set value "$(a){s}sur{s}$(n)"')
-    F(
-        "ouvre_succes",
-        "$zmenu open mj_profil_succes @s false "
-        + argument(f"{c}s{k}" for k in range(1, len(ACHIEVEMENTS) + 1) for c in "me"),
-    )
+        ]
+
+    nothing = lambda key, numbers: ",".join(f"{key}{k}:0" for k in numbers)
+    for page, some in enumerate(success_pages(), 1):
+        mine = dict(some)
+        F(
+            f"succes_{page}",
+            call("verifie"),
+            f"data modify storage {ST} a set value {{{nothing('s', mine)},su:0}}",
+            f"execute store result storage {ST} a.su int 1 run scoreboard players get @s mj_su",
+            *[
+                line
+                for k, a in some
+                if a[0] in FAR
+                for line in (
+                    "scoreboard players set #pr_s mj_n 0",  # who never won has no score yet
+                    f"execute if score @s {FAR[a[0]][0]} matches 1.. run scoreboard players operation #pr_s mj_n = @s {FAR[a[0]][0]}",
+                    f"execute if score #pr_s mj_n matches {FAR[a[0]][1]}.. run scoreboard players set #pr_s mj_n {FAR[a[0]][1]}",
+                    f"execute store result storage {ST} a.a{k} int 1 run scoreboard players get #pr_s mj_n",
+                )
+            ],
+            *states("s", "mj_honneur", {k: a[0] for k, a in some}),
+            f"{call(f'succes_{page}_ouvre')} with storage {ST} a",
+        )
+        F(
+            f"succes_{page}_ouvre",
+            f"$zmenu open mj_{named('profil_succes', page)} @s false "
+            + argument(["su", *(f"s{k}" for k in mine), *(f"a{k}" for k, a in some if a[0] in FAR)]),
+        )
+    worn = (("t", "mj_trainee", TRAILS), ("v", "mj_effet", EFFECTS))
+    theirs = [f"{key}{k}" for key, _, all_of in worn for k in range(1, len(all_of) + 1)] + ["tn", "vn"]
     F(
         "recompenses",
-        f"data modify storage {ST} a set value {{"
-        + empty("t", len(TRAILS))
-        + ","
-        + empty("v", len(EFFECTS))
-        + "}",
+        call("verifie"),
+        f"data modify storage {ST} a set value {{{','.join(nothing(key, range(1, len(all_of) + 1)) for key, _, all_of in worn)},tn:0,vn:0}}",
+        *[line for key, score, all_of in worn for line in states(key, score, {k: one[3] for k, one in enumerate(all_of, 1)})],
         *[
-            line
-            for key, score, all_of in (("t", "mj_trainee", TRAILS), ("v", "mj_effet", EFFECTS))
-            for k, (_, _, icon, by) in enumerate(all_of, 1)
-            for line in (
-                *lit(key, k, by, icon),
-                f'execute if score @s {score} matches {k} run data modify storage {ST} a.e{key}{k} set value "{soft("en service")}"',
-            )
+            f"execute if score @s {score} matches 1.. store result storage {ST} a.{key}n int 1 run scoreboard players get @s {score}"
+            for key, score, _ in worn
         ],
         f"execute if score @s mj_titre matches 1 run return run {call('parures')}",
         f"{call('ouvre_recompenses')} with storage {ST} a",
     )
-    theirs = [
-        f"{c}{key}{k}"
-        for key, all_of in (("t", TRAILS), ("v", EFFECTS))
-        for k in range(1, len(all_of) + 1)
-        for c in "me"
-    ]
     F("ouvre_recompenses", "$zmenu open mj_profil_recompenses @s false " + argument(theirs))
     F(
         "parures",  # the same window, with three more things
+        f"data modify storage {ST} a merge value {{f1:1,f2:1,f3:1}}",
         *[
-            line
+            f"execute if score @s {score} matches {parures.OWN} run data modify storage {ST} a.f{k} set value 2"
             for k, score in enumerate(("mj_honneur", "mj_trainee", "mj_effet"), 1)
-            for line in (
-                f'data modify storage {ST} a.ef{k} set value "{soft("clique pour le mettre")}"',
-                f"execute if score @s {score} matches {parures.OWN} run data modify storage {ST} a.ef{k}"
-                f' set value "{soft("en service, clique pour l'enlever")}"',
-            )
         ],
         f"{call('ouvre_parures')} with storage {ST} a",
     )
-    F(
-        "ouvre_parures",
-        "$zmenu open mj_profil_parures @s false " + argument([*theirs, "ef1", "ef2", "ef3"]),
-    )
+    F("ouvre_parures", "$zmenu open mj_profil_parures @s false " + argument([*theirs, "f1", "f2", "f3"]))
     F(
         "demande",
         "scoreboard players operation #q mj_n = @s mj_prof",
@@ -614,18 +668,7 @@ def write(kit, arenas, games):
         "scoreboard players enable @s mj_prof",
         *[
             f"execute if score #q mj_n matches {order} run return run {call(run)}"
-            for order, run in (
-                (OPEN, "ouvre"),
-                *((PAGE + k, f"ouvre_{k}") for k in range(2, len(pages(games)) + 1)),
-                (SUCCESS, "succes"),
-                (REWARDS, "recompenses"),
-                *((TITLE + k, f"titre_{k}") for k in range(1, len(ACHIEVEMENTS) + 1)),
-                *((TRAIL + k, f"choisit_trainee_{k}") for k in range(1, len(TRAILS) + 1)),
-                *((EFFECT + k, f"choisit_fete_{k}") for k in range(1, len(EFFECTS) + 1)),
-                (TITLE + parures.OWN, f"titre_{parures.OWN}"),
-                (TRAIL + parures.OWN, f"choisit_trainee_{parures.OWN}"),
-                (EFFECT + parures.OWN, f"choisit_fete_{parures.OWN}"),
-            )
+            for order, run in answers(games)
         ],
     )
     F(
@@ -844,179 +887,223 @@ ITEM = {
 }
 
 
-def windows(frame, small, games):
-    """games: id, name, icon, hexa, races, in the order of « write »."""
-    arg = lambda key: f"%zmenu_argument_{key}%"
-    click = {"sound": "UI_BUTTON_CLICK"}
-    order = lambda value: [
-        {"type": "close"},
-        {"type": "player_command", "commands": [f"trigger mj_prof set {value}"]},
-    ]
-    flags = ["HIDE_ATTRIBUTES", "HIDE_ADDITIONAL_TOOLTIP"]
-    slot = lambda at: 9 * at[0] + at[1]
-    kept, number = records(games), 0
-    it = {
-        "joueur": {
-            "slot": 4,
-            "item": {
-                "playerHead": "%player%",
-                "name": f"<{PINK}><b>%player%</b>",
-                "lore": [
-                    f"<{GOLD}>{arg('ti')}",
-                    "",
-                    f"<gray>Parties : <white>{arg('pt')}",
-                    f"<gray>Victoires : <white>{arg('vt')}",
-                    f"<gray>Victoires de suite : <white>{arg('se')}",
-                    f"<gray>Succès : <white>{arg('su')} sur {len(ACHIEVEMENTS)}",
-                ],
-            },
-        }
-    }
-    for at, columns, name, col, lines, value in (
-        ((4, 0), 4, "succès", GOLD, ["Ceux que tu as, et les titres", "qu'ils donnent"], SUCCESS),
-        ((4, 4), 5, "récompenses", PINK, ["Traînées et effets de victoire"], REWARDS),
-    ):
-        it[name] = {
-            "slots": fenetres.spread(at, columns, 1),
-            "item": fenetres.unseen(f"<{col}><b>{small(name)}</b>", [f"<gray>{line}" for line in lines]),
-            **click,
-            "actions": order(value),
-        }
-    it |= catalogue.foot(small, 5)
-    out, cut, k = {}, pages(games), 0
-    for page, some in enumerate(cut, 1):
-        own = {}
-        for g, at in zip(some, GAMES_AT):
-            k += 1
-            lore = ["", f"<gray>Parties : <white>{arg(f'p{k}')}", f"<gray>Victoires : <white>{arg(f'v{k}')}"]
-            for words, _, _ in kept[g.id]:
-                number += 1
-                lore.append(f"<gray>{words} : <{GOLD}>{arg(f'r{number}')}")
-            own[g.id] = {
-                "slot": slot(at),
-                "item": {
-                    "material": g.icon.upper(),
-                    "name": f"<{g.hexa}><b>{small(g.name)}</b>",
-                    "flags": flags,
-                    "lore": lore,
-                },
-            }
-        arrows = (page > 1, page < len(cut))
-        for column, there, to in zip(fenetres.TURNS, arrows, (page - 1, page + 1)):
-            if there:
-                own[f"page_{to}"] = {
-                    "slot": 9 * 5 + column,
-                    "item": fenetres.unseen(f"<{PINK}><b>{small(f'page {to}')}</b>", ["<gray>Tes autres jeux"]),
-                    **click,
-                    "actions": order(OPEN if to == 1 else PAGE + to),
-                }
-        draw = lambda text: fenetres.profile(text, GAMES_AT[: len(some)], arrows)
-        name = "profil" if page == 1 else f"profil_{page}"
-        out[name] = {"size": 54, "name": frame(name, draw, "ton profil", "#ffd9ea"), "items": it | own}
+def windows(make, games):
+    """make(name, title without the pack, rows): a new window; games: id, name, icon, hexa, family, pill, races, in the order of
+    « write »."""
+    order = lambda value: [CLOSE, command(f"trigger mj_prof set {value}")]
+    tip = Window.tip
+    kept, rank = records(games), {g.id: k for k, g in enumerate(games, 1)}
+    first = {}  # game -> the number of its first record
+    for g in games:
+        first[g.id] = 1 + sum(len(kept[o.id]) for o in games[: rank[g.id] - 1])
+    to_profile = lambda: catalogue_pages.back("Ton profil", order(OPEN))
+    out = {}
 
-    feet = lambda: catalogue.foot(small, 5)
-    back = {
-        "slots": fenetres.spread((5, 0), 3, 1),
-        "item": fenetres.unseen(f"<#c77dff><b>{small('retour')}</b>", ["<gray>Ton profil"]),
-        **click,
-        "actions": order(OPEN),
-    }
-    it = {
-        name: {
-            "slot": slot(at),
-            "item": {
-                "material": arg(f"ms{k}"),
-                "name": f"<{GOLD}><b>{words}</b>",
-                "flags": flags,
-                "lore": [
-                    *("<gray>" + line for line in fenetres.lore(what)),
-                    "",
-                    f"<gray>Titre : <white>{title}",
-                    *(f"<gray>Traînée : <white>{w}" for _, w, _, by in TRAILS if by == name),
-                    *(f"<gray>Effet de victoire : <white>{w}" for _, w, _, by in EFFECTS if by == name),
-                    "",
-                    f"<{PINK}>{arg(f'es{k}')}",
-                ],
-            },
-            **click,
-            "actions": order(TITLE + k),
-        }
-        for k, ((name, words, title, what, _), at) in enumerate(zip(ACHIEVEMENTS, SQUARES, strict=True), 1)
-    }
-    draw = lambda text: fenetres.achievements(text, SQUARES)
-    out["profil_succes"] = {
-        "size": 54,
-        "name": frame("profil_succes", draw, "tes succès", "#ffd9ea"),
-        "items": it | feet() | {"retour": back},
-    }
-    it = {}
-    for key, kind, all_of, places, base in (
-        ("t", "Traînée, dans le hub", TRAILS, TRAILS_AT, TRAIL),
-        ("v", "Quand tu gagnes une partie", EFFECTS, EFFECTS_AT, EFFECT),
-    ):
-        for k, ((name, words, _, by), at) in enumerate(zip(all_of, places, strict=True), 1):
-            it[f"{key}_{name}"] = {
-                "slot": slot(at),
-                "item": {
-                    "material": arg(f"m{key}{k}"),
-                    "name": f"<{GOLD}><b>{words}</b>",
-                    "flags": flags,
-                    "lore": [
-                        f"<gray>{kind}",
-                        f"<gray>Succès : <white>{ACHIEVEMENTS[NUMBER[by] - 1][1]}",
-                        "",
-                        f"<{PINK}>{arg(f'e{key}{k}')}",
-                    ],
-                },
-                **click,
-                "actions": order(base + k),
-            }
-    draw = lambda text: fenetres.rewards(text, TRAILS_AT, EFFECTS_AT)
-    out["profil_recompenses"] = {
-        "size": 54,
-        "name": frame("profil_recompenses", draw, "récompenses", "#ffd9ea"),
-        "items": it | feet() | {"retour": back},
-    }
-    own = {
-        f"fondateur_{k}": {
-            "slot": slot(at),
-            "item": {
-                "material": icon.upper(),
-                "name": f"<{GOLD}><b>{words}</b>",
-                "flags": flags,
-                "glow": True,
-                "lore": [
-                    f"<gray>{kind}",
-                    *("<gray>" + line for line in fenetres.lore(what)),
-                    "<gray>Réservé au fondateur",
-                    "",
-                    f"<{PINK}>{arg(f'ef{k}')}",
-                ],
-            },
-            **click,
-            "actions": order(base + parures.OWN),
-        }
-        for k, (at, icon, words, kind, what, base) in enumerate(
-            zip(
-                parures.PLACES,
-                parures.ICONS,
-                (parures.TITLE, parures.TRAIL, parures.EFFECT),
-                ("Titre, sous ton nom", "Traînée, dans le hub", "Quand tu gagnes une partie"),
-                (
-                    "Des lettres d'or où passe une lumière",
-                    "De grandes ailes de feu, qui battent quand tu cours et quand tu voles",
-                    "Une couronne d'or descend du ciel entre deux dragons",
+    def about(g):
+        k = rank[g.id]
+        return [
+            "",
+            f"<gray>Parties : <white>{arg(f'p{k}')}",
+            f"<gray>Victoires : <white>{arg(f'v{k}')}",
+            *(f"<gray>{words} : <{GOLD}>{arg(f'r{first[g.id] + j}')}" for j, (words, _, _) in enumerate(kept[g.id])),
+        ]
+
+    # ------------------------------------------------------------------ the profile itself
+    w = make("profil", "Ton profil")
+    w.banner("profil", "Ton profil", "titre_lanterne", typed=arg("nom"))
+    for key, art, words, at in (("pt", "medaille", "Parties", (0, 0, 4, 1)), ("vt", "coupe", "Victoires", (0, 5, 4, 1))):
+        x, y, wide, high = w.panel(at)
+        w.drawn(shared(art), x + 1, y, 14, high)
+        w.text(words, x + 15, y + 4)
+        w.number(arg(key), f"l{key}", x + wide - 3, y + 4, GOLD)
+    facts = [
+        f"<{GOLD}>{arg('ti')}",
+        "",
+        f"<gray>Parties : <white>{arg('pt')}",
+        f"<gray>Victoires : <white>{arg('vt')}",
+        f"<gray>Victoires de suite : <white>{arg('se')}",
+        f"<gray>Succès : <white>{arg('su')} sur {len(ACHIEVEMENTS)}",
+    ]
+    w.cells([(0, 4)], "porte")
+    w.place("joueur", (0, 4), {"playerHead": "%player%", "name": f"<{PINK}><b>%player%</b>", "lore": facts})
+    for name, at in (("parties", (0, 0, 4, 1)), ("victoires", (0, 5, 4, 1))):
+        w.place(name, at, tip(PINK, "ton profil", facts))
+    firsts = {family: value for value, family, page, _, _ in stats(games) if page == 1}
+    doors = [(family, f"onglet_{family}", *FAMILIES[family][::2], value) for family, value in firsts.items()]
+    doors.append(("tous", "pagode", "Tous", PINK, PAGE + 1))
+    assert len(doors) <= 6, "the window of the profile has room for six families"
+    for k, (key, art, name, colour, value) in enumerate(doors):
+        at = (1 + k // 2, 5 * (k % 2), 4, 1)
+        lines = ["<gray>Tes parties, tes victoires, tes records", "", "<green>Clique pour ouvrir"]
+        w.button(key, at, art, name, tip(colour, name, lines), order(value), "calme")
+    x, y, *_ = w.rect((1, 4))
+    w.put("rail_profil", lambda: pieces.rail(3 * SLOT - 4), x + 6, y + 1)
+    lines = [f"<gray>Tu en as <white>{arg('su')} <gray>sur {len(ACHIEVEMENTS)}", "<gray>Chacun donne un titre", "", "<green>Clique pour ouvrir"]
+    w.pink("succes", (4, 0, 4, 1), "coupe", "Succès", tip(GOLD, "succès", lines), order(SUCCESS))
+    lines = ["<gray>Traînées et effets de victoire", "", "<green>Clique pour ouvrir"]
+    w.pink("recompenses", (4, 4, 5, 1), "cadeau", "Récompenses", tip(PINK, "récompenses", lines), order(REWARDS))
+    w.foot(catalogue_pages.back(), catalogue_pages.home())
+    out["profil"] = w.content()
+
+    # ------------------------------------------------------------------ the games of a family, with their numbers
+    def turns(page, count, value):
+        """The arrows; value(page): what asks for it."""
+        turn = lambda to: (tip("#ffd9ea", f"page {to}", [f"<gray>{page} sur {count}"]), order(value(to))) if 1 <= to <= count else None
+        return (turn(page - 1), turn(page + 1)) if count > 1 else None
+
+    for value, family, page, count, some in stats(games):
+        name = FAMILIES[family][0]
+        w = make(named(f"profil_{family}", page), f"Ton profil : {name}")
+        w.banner("profil", "Ton profil", "titre_lanterne", name)
+        for row, g in enumerate(some):
+            k, at = rank[g.id], (row, 0, 9, 1)
+            x, y, wide, high = w.panel(at)
+            w.text(catalogue_pages.name_on_card(w.font, g.sheet), x + 20, y + 4, SNOW)
+            for key, art, start in (("p", "medaille", 86), ("v", "coupe", 124)):
+                w.drawn(shared(art), x + start, y, 12, high)
+                w.number(arg(f"{key}{k}"), f"l{key}{k}", x + start + 33, y + 4, GOLD)
+            w.place(g.id, (row, 0), {"material": g.icon.upper(), "name": tip(g.hexa, g.name)["name"], "flags": FLAGS, "lore": about(g), "model-id": pieces.MARK})
+            w.place(g.id, (row, 1, 8, 1), tip(g.hexa, g.name, about(g)), state="nom")
+        if len(some) < 5:  # a garden in what is left
+            x, y, wide, high = w.rect((len(some), 0, 9, 5 - len(some)))
+            w.drawn(shared("fleurs"), x, y, wide, high)
+        w.foot(to_profile(), catalogue_pages.home(), turns=turns(page, count, lambda to: value - page + to), page=f"{page}/{count}")
+        out[named(f"profil_{family}", page)] = w.content()
+
+    # ------------------------------------------------------------------ all of them at once
+    cut = pages(games)
+    for page, some in enumerate(cut, 1):
+        name = named("profil_tous", page)
+        w = make(name, "Ton profil : tous les jeux", 5)
+        w.banner("profil", "Ton profil", "titre_lanterne", "Tous les jeux")
+        w.heading(0, "Survole un jeu", f"{len(games)} jeux")
+        w.cells(GAMES_AT)
+        for g, at in zip(some, GAMES_AT):
+            w.place(g.id, at, {"material": g.icon.upper(), "name": tip(g.hexa, g.name)["name"], "flags": FLAGS, "lore": about(g)})
+        w.foot(to_profile(), catalogue_pages.home(), turns=turns(page, len(cut), lambda to: PAGE + to), page=f"{page}/{len(cut)}")
+        out[name] = w.content()
+
+    # ------------------------------------------------------------------ the achievements: locked, unlocked, worn
+    count, sheets = len(ACHIEVEMENTS), success_pages()
+    for page, some in enumerate(sheets, 1):
+        name = named("profil_succes", page)
+        w = make(name, "Tes succès")
+        font = w.font
+        w.banner("profil", "Tes succès", "titre_coupe", "Un titre pour chacun")
+        x, y, wide, high = w.panel((0, 0, 9, 1))
+        done = {n: w.part(x, lambda s: s.text(f"{n} / {count}", x + wide - 6 - font.wide(f"{n} / {count}"), y + 4)) for n in range(count + 1)}
+        w.choice(f"h.sur{count}.@su", x, done, GOLD)
+        step = (wide - 50) // count
+        piece = lambda lit: font.picture(f"jauge_{step}_{int(lit)}", lambda: pieces.segment(step, lit), y + 5)[0]  # « step » wide
+        w.choice(f"h.jauge{count}.@su", x + 6, {n: (font.move(-1).join([piece(True)] * n + [piece(False)] * (count - n)), count * step + 1) for n in range(count + 1)})
+        for row, (k, (key, words, title, what, icon)) in enumerate(some, 1):
+            at = (row, 0, 9, 1)
+            x, y, wide, high = w.rect(at)
+            w.looks(at, f"s{k}", {0: "bas", 1: "calme", 2: "attend"})
+            right = x + wide - 6
+            lock, mark = font.picture("i_cadenas", lambda: pieces.image("icones/cadenas"), y + 5), font.picture("i_coche", lambda: pieces.image("icones/coche"), y + 5)
+            w.choice(f"h.marque{row}.@s{k}", x + 5, {0: lock})
+            w.choice(f"h.fait{row}.@s{k}", right - 6, {1: mark, 2: mark})
+            put = lambda text: w.part(x, lambda s: s.text(text, x + 20, y + 4))
+            w.choice(f"h.succes_non.{k}.@s{k}", x, {0: put(words)}, MAUVE)
+            w.choice(f"h.succes_oui.{k}.@s{k}", x, {1: put(words), 2: put(words)}, SNOW)
+            ends = lambda text, at: w.part(x, lambda s: s.text(text, at - font.wide(text), y + 4))
+            room = wide - 20 - 6 - font.wide(words)
+            if key in FAR:  # how far one is, until it is unlocked
+                most = FAR[key][1]
+                w.choice(f"h.avance{k}.@s{k}.@a{k}", x, {(0, n): ends(f"{n}/{most}", right) for n in range(most + 1)}, GOLD)
+            else:
+                w.choice(f"h.loin.{k}.@s{k}", x, {0: ends("À débloquer", right)} if room >= 52 else {0: ends("...", right)}, MAUVE)
+            if room >= 46:
+                w.choice(f"h.gagne.{k}.@s{k}", x, {1: ends("Débloqué", right - 9)}, GREEN)
+            if room >= 36:
+                w.choice(f"h.porte.{k}.@s{k}", x, {2: ends("Porté", right - 9)}, GOLD)
+            lines = [
+                *("<gray>" + line for line in lore(what)),
+                "",
+                f"<gray>Titre : <white>{title}",
+                *(f"<gray>Traînée : <white>{w_}" for _, w_, _, by in TRAILS if by == key),
+                *(f"<gray>Effet de victoire : <white>{w_}" for _, w_, _, by in EFFECTS if by == key),
+                "",
+            ]
+            far = [f"<gray>Tu en es à <white>{arg(f'a{k}')} <gray>sur {FAR[key][1]}"] if key in FAR else []
+            for state, last in enumerate(([*far, f"<{PINK}>À débloquer"], ["<#8fe08f>Débloqué", "<green>Clique pour porter son titre"], ["<#ffd65c>Tu portes ce titre", "<green>Clique pour l'enlever"])):
+                shown, when = f"<{GOLD if state else 'gray'}><b>{words}</b>", [says(f"s{k}", state)]
+                item = {"material": icon.upper(), "name": shown, "flags": FLAGS, "lore": [*lines, *last], "model-id": pieces.MARK}
+                w.place(key, (row, 0), item if state else pieces.unseen(shown, [*lines, *last]), order(TITLE + k), when=when, state=state, sign=pieces.WEARS[state])
+                w.place(key, (row, 1, 8, 1), pieces.unseen(shown, [*lines, *last]), order(TITLE + k), when=when, state=f"{state}_nom")
+        w.foot(to_profile(), catalogue_pages.home(), turns=turns(page, len(sheets), lambda to: SUCCESS if to == 1 else SUCCESS_PAGE + to), page=f"{page}/{len(sheets)}")
+        out[name] = w.content()
+
+    # ------------------------------------------------------------------ the rewards: locked, ready, worn
+    def reward(w, key, k, name, words, lines, act, at, art=None):
+        """art: how it is drawn, for what is never locked: what the owner of the server has."""
+        x, y = 7 + SLOT * at[1], 17 + SLOT * at[0]
+        file = pieces.IMAGES / f"recompenses/{name}.png"
+        free, art = bool(art), art() if art else pieces.image(file) if file.exists() else pieces.relief("fleur")
+        marks = {0: "cadenas", 1: "libre", 2: "coche"}
+
+        def state(n):
+            def draw():
+                im = pieces.cell(("ferme", "libre", "porte")[n])
+                inside = pieces.pale(art) if n == 0 else art
+                im.alpha_composite(inside, ((36 - inside.width) // 2, (36 - inside.height) // 2))
+                mark = pieces.relief("fleur", 1).resize((11, 11), 0) if n == 1 else pieces.image(f"icones/{marks[n]}")
+                im.alpha_composite(mark, (35 - mark.width, 35 - mark.height))
+                return im
+
+            return w.font.picture(f"recompense_{name}_{n}", draw, y)
+
+        shown = range(1, 3) if free else range(3)
+        w.choice(f"h.recompense.{name}.@{key}{k}", x, {n: state(n) for n in shown})
+        told = (f"<{PINK}>À débloquer", "<green>Clique pour le mettre", "<#ffd65c>En service, clique pour l'enlever")
+        for n in shown:
+            w.place(f"{key}{k}", at, pieces.unseen(f"<{GOLD if n else 'gray'}><b>{words}</b>", [*lines, "", told[n]]), act, when=[says(f"{key}{k}", n)], state=n, sign=pieces.WEARS[n])
+
+    for file, own in (("profil_recompenses", False), ("profil_parures", True)):
+        w = make(file, "Récompenses")
+        font = w.font
+        w.banner("recompenses", "Récompenses", "titre_cadeau", "Gagnées par tes succès")
+        for row, key, kind, title, all_of, places, base, extra in (
+            (0, "t", "Traînée, dans le hub", "Traînées", TRAILS, TRAILS_AT, TRAIL, parures.TRAIL),
+            (2, "v", "Quand tu gagnes une partie", "Effets", EFFECTS, EFFECTS_AT, EFFECT, parures.EFFECT),
+        ):
+            x, y, wide, _ = w.rect((row, 0, 9, 1))
+            after = w.text(title, x + 2, y + 5, alphabet="titre")
+            names = {0: "Aucune" if key == "t" else "Aucun"} | {k: one[1] for k, one in enumerate(all_of, 1)} | ({parures.OWN: extra} if own else {})
+            # the thread stops where the name of what is worn starts
+            part = lambda text: w.part(x, lambda s: s.text(text, x + wide - 2 - w.fits(text, wide - (after - x) - 8), y + 5))
+            w.choice(f"h.porte_{key}{int(own)}.@{key}n", x, {n: part(text) for n, text in names.items()}, GOLD)
+            for k, ((name, words, _, by), at) in enumerate(zip(all_of, places, strict=True), 1):
+                lines = [f"<gray>{kind}", f"<gray>Succès : <white>{ACHIEVEMENTS[NUMBER[by] - 1][1]}"]
+                reward(w, key, k, name, words, lines, order(base + k), at)
+        x, y, wide, high = w.rect((4, 0, 9, 1))
+        if own:
+            w.text("Fondateur", x + 2, y + 5, alphabet="titre")
+            for k, (at, words, kind, what, base) in enumerate(
+                zip(
+                    parures.PLACES,
+                    (parures.TITLE, parures.TRAIL, parures.EFFECT),
+                    ("Titre, sous ton nom", "Traînée, dans le hub", "Quand tu gagnes une partie"),
+                    (
+                        "Des lettres d'or où passe une lumière",
+                        "De grandes ailes de feu, qui battent quand tu cours et quand tu voles",
+                        "Une couronne d'or descend du ciel entre deux dragons",
+                    ),
+                    (TITLE, TRAIL, EFFECT),
+                    strict=True,
                 ),
-                (TITLE, TRAIL, EFFECT),
-                strict=True,
-            ),
-            1,
-        )
-    }
-    draw = lambda text: fenetres.rewards(text, TRAILS_AT, EFFECTS_AT, parures.PLACES, couronne.draw())
-    out["profil_parures"] = {
-        "size": 54,
-        "name": frame("profil_parures", draw, "récompenses", "#ffd9ea"),
-        "items": it | own | {"retour": back},
-    }
+                1,
+            ):
+                lines = [f"<gray>{kind}", *("<gray>" + line for line in lore(what)), "<gray>Réservé au fondateur"]
+                reward(w, "f", k, f"fondateur_{k}", words, lines, order(base + parures.OWN), at, parures.ART[k - 1])
+        else:  # what the marks mean
+            w.panel((4, 0, 9, 1))
+            marks = (("i_cadenas", lambda: pieces.image("icones/cadenas"), "À gagner"), ("marque_libre", lambda: pieces.relief("fleur", 1).resize((11, 11), 0), "Disponible"), ("i_coche", lambda: pieces.image("icones/coche"), "Porté"))
+            left = x + (wide - sum(9 + font.wide(words) for *_, words in marks) - 2 * 9) // 2
+            for name, draw, words in marks:
+                w.drawn((name, draw), left, y, 6, high)
+                left = w.text(words, left + 9, y + 4, MAUVE) + 8
+        w.foot(to_profile(), catalogue_pages.home())
+        out[file] = w.content()
     return out

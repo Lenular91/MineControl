@@ -14,10 +14,11 @@ Scores: ``mj_fd_no`` the place of a player in the list; ``mj_fd_t`` ticks before
 There is one founder: names that start with #fd are only used for them.
 """
 
-from lobby import catalogue, couronne
+from lobby import couronne
+from lobby import pages as compass
 from moteur import numeros
 from outils.regles.duels import GREY, PINK_LINK, ROSE
-from rendu import fenetres
+from rendu.cadre import SOUND, Window, says
 from rendu.fenetres import soft
 
 SEND, RECALL, LAUNCH, STOP, SPEAK, PLAYERS, MENU, RECALL_SURE, STOP_SURE = range(1, 10)
@@ -496,38 +497,27 @@ BUTTONS = (  # order, name, picture, colour, what it says
 )
 
 
-def windows(NS, frame, small, games):
-    """The windows, for the menu plugin. games: number, id, name, icon, hexa."""
+def windows(NS, make, games):
+    """The windows, for the menu plugin. make(name, title without the pack, rows): a new one; games: number, id, name, icon, hexa."""
     PINK = "#ffd9ea"
     order = lambda value: [
         {"type": "close"},
         {"type": "player_command", "commands": [f"trigger mj_fond set {value}"]},
     ]
-    click = {"sound": "UI_BUTTON_CLICK"}
-    shown = lambda key: {
-        "requirements": [
-            {
-                "type": "placeholder",
-                "placeholder": f"%zmenu_argument_{key}%",
-                "value": "-",
-                "action": "DIFFERENT_STRING",
-            }
-        ]
-    }
-    bold = lambda col, text: f"<{col}><b>{small(text)}</b>"
+    click, tip = SOUND, Window.tip
+    shown = lambda key: {"requirements": [says(key, "-", "DIFFERENT_STRING")]}
+    bold = lambda col, text: tip(col, text)["name"]
     hexa = lambda col: "#{:02x}{:02x}{:02x}".format(*col)
+    banner = lambda w, sub: w.banner("recompenses", "Fondateur", "titre_couronne", sub)
 
     # ------------------------------------------------------------------ the menu itself
-    it = {}
-    for (value, key, name, _, col, what), at in zip(BUTTONS, fenetres.SIX):
-        it[key] = {
-            "slots": fenetres.spread(at, 3, 2),
-            "item": fenetres.unseen(bold(hexa(col), name), [f"<gray>{what}"]),
-            **click,
-            "actions": order(value),
-        }
+    w = make("fondateur", "Fondateur", 4)
+    banner(w, "Toute la soirée en main")
+    for k, (value, key, name, art, col, what) in enumerate(BUTTONS):
+        at = (2 * (k // 3), 3 * (k % 3), 3, 2)
+        w.large(key, at, art, name, tip(hexa(col), name, [f"<gray>{what}"]), order(value), "danger" if value == STOP else "calme")
     # the arenas would answer in English to who has no right to it, once the window is closed
-    launch = it["lancer"]
+    launch = w.items["lancer"]
     launch["click-requirement"] = {
         "droit": {
             "clicks": ["LEFT", "SHIFT_LEFT", "RIGHT", "SHIFT_RIGHT"],
@@ -545,39 +535,27 @@ def windows(NS, frame, small, games):
             ],
         }
     }
-    draw = lambda text: fenetres.founder(text, [(at, *b[2:5]) for b, at in zip(BUTTONS, fenetres.SIX)])
-    out = {"fondateur": {"size": 45, "name": frame("fondateur", draw, "fondateur", PINK), "items": it}}
+    out = {"fondateur": w.content()}
 
     # ------------------------------------------------------------------ the three lists: one drawing
-    def listed(name, title, it, turns=()):
+    def listed(name, title, told, it, turns=(), page=None):
         """turns: where its arrows lead, as (order of the page before, of the page after), or None for none."""
-        for column, value, text in zip(fenetres.TURNS, turns, ("page précédente", "page suivante")):
-            if value:
-                it[text.replace(" ", "_").replace("é", "e")] = {
-                    "slot": 9 * 4 + column,
-                    "item": fenetres.unseen(bold("#ffd9ea", text), []),
-                    **click,
-                    "actions": order(value),
-                }
-        it |= catalogue.foot(small, 4)
-        it["retour"] |= {
-            "item": fenetres.unseen(bold("#c77dff", "retour"), ["<gray>Le menu du fondateur"]),
-            "actions": order(MENU),
-        }
-        arrows = tuple(bool(value) for value in turns)
-        draw = lambda _: fenetres.founder_list("quelle partie ?", [divmod(p, 9) for p in PLACES], arrows)
-        out[f"fondateur_{name}"] = {
-            "size": 45,
-            "name": frame("fondateur_liste" + "".join("_g" if s == 0 else "_d" for s, a in enumerate(arrows) if a), draw, title, PINK),
-            "items": it,
-        }
+        w = make(f"fondateur_{name}", title, 5)
+        banner(w, title)
+        w.heading(0, told)
+        w.cells([divmod(at, 9) for at in PLACES])
+        w.adopt(it)
+        arrows = tuple(value and (tip("#ffd9ea", text), order(value)) for value, text in zip(turns, ("page précédente", "page suivante")))
+        w.foot(compass.back("Le menu du fondateur", order(MENU)), compass.home(), turns=arrows or None, page=page)
+        out[f"fondateur_{name}"] = w.content()
 
     sheets = pages(games)
     for n, shown_games in enumerate(sheets, 1):
         before = (SEND if n == 2 else PAGE + n - 1) if n > 1 else None
         listed(
             "envoi" if n == 1 else f"envoi_{n}",
-            "quel jeu ?",
+            "Quel jeu ?",
+            "Tout le monde y va",
             {
                 g.id: {
                     "slot": at,
@@ -593,10 +571,12 @@ def windows(NS, frame, small, games):
                 for g, at in zip(shown_games, PLACES)
             },
             (before, PAGE + n + 1 if n < len(sheets) else None) if len(sheets) > 1 else (),
+            f"{n}/{len(sheets)}",
         )
     listed(
         "arenes",
-        "quelle partie ?",
+        "Quelle partie ?",
+        "Elle s'arrête tout de suite",
         {
             f"partie_{k}": {
                 "slot": at,
@@ -621,7 +601,8 @@ def windows(NS, frame, small, games):
     )
     listed(
         "joueurs",
-        "les joueurs",
+        "Les joueurs",
+        "Aller les voir, ou expulser",
         {
             f"joueur_{k}": {
                 "slot": at,
@@ -648,26 +629,16 @@ def windows(NS, frame, small, games):
 
     # ------------------------------------------------------------------ are you sure: one drawing
     def sure(name, about, lines, act):
-        yes, no = fenetres.YES_NO
-        out[f"fondateur_{name}"] = {
-            "size": 27,
-            "name": frame("fondateur_sur", fenetres.sure, "tu es sûr ?", PINK),
-            "items": {
-                "quoi": {"slot": 4, "item": {**about, "lore": lines}},
-                "oui": {
-                    "slots": fenetres.spread(yes, 4, 2),
-                    "item": fenetres.unseen(bold("#ff7a7a", "oui"), lines),
-                    **click,
-                    "actions": act,
-                },
-                "non": {
-                    "slots": fenetres.spread(no, 4, 2),
-                    "item": fenetres.unseen(bold("#d6dbe4", "non"), ["<gray>Rien ne change"]),
-                    **click,
-                    "actions": [{"type": "close"}],
-                },
-            },
-        }
+        w = make(f"fondateur_{name}", "Tu es sûr ?", 3)
+        banner(w, "Tu es sûr ?")
+        w.cells([(0, 4)], "porte")
+        x, y, *_ = w.rect((0, 0))
+        for column, word in ((0, "Vraiment ?"), (5, "Réfléchis bien")):
+            w.centred(word, x + 18 * column, 70, y + 4, "#c9b0dc")
+        w.place("quoi", (0, 4), {**about, "lore": lines})
+        w.large("oui", (1, 0, 4, 2), "coche", "Oui", tip("#ff7a7a", "oui", lines), act, "danger")
+        w.large("non", (1, 5, 4, 2), "retour", "Non", tip("#d6dbe4", "non", ["<gray>Rien ne change"]), [{"type": "close"}])
+        out[f"fondateur_{name}"] = w.content()
 
     sure(
         "rappel",

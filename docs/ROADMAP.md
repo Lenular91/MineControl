@@ -610,4 +610,10 @@
   - [x] Cinq guides et cinq vitrines au hub
   - [x] Des robots cliquent dans tous les menus
   - [ ] Valider avec de vrais joueurs
+- [ ] **Phase 99 - La refonte graphique des fenêtres de Hanami** (branche `feat/refonte-menus`) ([ADR 0108](adr/0108-des-fenetres-en-morceaux.md))
+  - [x] Les 100 fenêtres redessinées, avec le dessin et le clic posés ensemble
+  - [x] Un catalogue très déséquilibré se construit : 46 jeux, puis plus de 75, dans une même catégorie
+  - [x] Pack de textures annoncé à moins de 5 Mo, avertissement à 4,5 Mo
+  - [ ] Valider le rendu en jeu ([liste à suivre](MENUS-HANAMI.md))
+  - [ ] Une vraie illustration pour chaque jeu, dans l'univers japonais de Hanami
 - [ ] Plus tard : Forge avant 1.13

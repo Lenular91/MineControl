@@ -2,13 +2,16 @@
 
 import json
 import re
+import subprocess
+import sys
 import zipfile
 from functools import cache
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 
-from support.minigames_pack import _data_pack, _players_pack
+from support.minigames_pack import _data_pack, _players_pack, shipped
 
 GAMES = ("hanako", "kamikakushi")
 CREATURES = {
@@ -139,4 +142,31 @@ def test_nothing_of_a_creature_stays_behind() -> None:
 
 
 def test_the_pack_stays_light() -> None:
-    assert len(_players_pack()) < 3_500_000  # what the window that offers it promises
+    told = json.loads(shipped().read("manifest.json"))["properties"]["resource-pack-prompt"]
+    assert "moins de 5 Mo" in told  # what the window that offers it promises
+    assert len(_players_pack()) < 5_000_000
+
+
+@pytest.mark.parametrize(
+    ("size", "says"),
+    [
+        (4_499_999, "texture pack: "),
+        (4_500_000, "WARNING"),
+        (4_999_999, "WARNING"),
+        (5_000_000, None),
+    ],
+)
+def test_the_build_warns_then_stops_when_the_pack_gets_heavy(size: int, says: str | None) -> None:
+    code = f"import build; from moteur.archive import weighed; print(weighed({size}))"
+    asked = subprocess.run(  # noqa: S603
+        [sys.executable, "-X", "utf8", "-c", code],
+        cwd=Path(__file__).resolve().parents[3] / "tools/minigames",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if says is None:
+        assert asked.returncode == 1 and "too heavy" in asked.stderr
+    else:
+        assert asked.returncode == 0 and asked.stdout.startswith(says), asked.stderr[-400:]

@@ -5,6 +5,7 @@ JEU = dict(
     family="craft",
     arena="Telephone",
     name="Téléphone dessiné",
+    short="Téléphone",
     color="yellow",
     hexa="#ffb38a",
     game="telephone",  # our own rules in the house of the painters

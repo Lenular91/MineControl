@@ -1,21 +1,17 @@
-"""The windows players click in: our own backgrounds, drawn here and sent with the pack as letters of a font.
-
-The title of a window starts with one of these letters, as large as the window: it covers the grey of the game,
-then comes the text. What stands on it (goods, games) are ordinary items, so nothing else changes for the menu
-plugin. A drawn button is a few squares holding an item nobody sees: it still has its text and its click.
+"""What the windows need besides their drawing (pieces.py, cadre.py): the paper behind their texts, and the brush of two modules
+that draw a picture dot by dot: the tasks of the impostor and the banner of the server.
 """
 
 import re
-import textwrap
 from random import Random
 
-from rendu import vignettes
-from rendu.hud import GL, ICONS, PAL
+from rendu.hud import GL as HUD
+from rendu.hud import ICONS, PAL
 
+GL = HUD | {"&": ["01000", "10100", "10100", "01000", "10101", "10010", "01101"]}  # « Hide & Seek »
 W = 176  # of every window of the game, and where its squares are
 SLOT, LEFT, TOP = 18, 7, 17
-FONT, TOOLTIP, UNSEEN = "minijeux:fenetre", "minijeux:hanami", "minijeux:vide"
-START, END = "\uf811", "\uf812"  # from the title to the corner of the window, and back
+TOOLTIP = "minijeux:hanami"
 INK, NIGHT, DUSK, PLUM = (10, 6, 18), (24, 16, 44), (34, 23, 60), (58, 36, 84)
 LINE, PINK, PALE, PETAL = (112, 76, 140), (255, 158, 207), (255, 217, 234), (236, 128, 180)
 BARK, BARK2, SNOW = (92, 58, 62), (62, 38, 48), (255, 246, 250)
@@ -23,35 +19,22 @@ WELL, WELL_IN, WELL_UP, WELL_DOWN = (18, 11, 33), (30, 20, 52), (8, 4, 16), (96,
 soft = lambda text: text.replace(" ", "\u00a0")  # a plain space would end the argument of a window
 
 
-def tall(rows):
-    """The height of a window with that many rows above the inventory of the player."""
-    return 114 + SLOT * rows
-
-
 def mix(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
-
-
-rgb = lambda text: tuple(int(text[k : k + 2], 16) for k in (1, 3, 5))
 
 
 class Sheet:
     """One background. Places are pixels from the corner of the window; squares are (row, column)."""
 
-    def __init__(self, rows, title="", seed=1):
+    def __init__(self, rows, seed=1):
         from PIL import Image, ImageDraw
 
-        self.rows, self.h, self.random = rows, tall(rows), Random(seed)
+        self.rows, self.h, self.random = rows, TOP + SLOT * rows + 1, Random(seed)
         self.im = Image.new("RGBA", (W, self.h))
         self.d = ImageDraw.Draw(self.im)
-        self.frame()
-        # a branch over the title, as long as the text leaves room for: small capitals, in bold
-        free = W - 3 - (8 + sum(5 if c == " " else 7 for c in title) + 6)
-        if free >= 26:
-            self.branch(W - 3, 4, min(74, free), seed=seed + 4)
 
     def dot(self, x, y, col):
-        if 0 <= x < W and 0 <= y < self.h and self.im.getpixel((x, y))[3]:  # never past the corners
+        if 0 <= x < self.im.width and 0 <= y < self.im.height:
             self.im.putpixel((x, y), (*col, 255))
 
     def box(self, x, y, w, h, col):
@@ -60,56 +43,27 @@ class Sheet:
     def square(self, row, column):
         return LEFT + SLOT * column, TOP + SLOT * row
 
-    # ------------------------------------------------------------------ what every window has
-    def frame(self):
-        h, floor = self.h, TOP + SLOT * self.rows  # where the part of the player starts
-        self.box(0, 0, W, h, INK)
-        for y in range(2, h - 2):  # the night, in flat bands
-            t = (y // 6) * 6 / floor
-            self.box(2, y, W - 4, 1, mix(NIGHT, PLUM, min(1, t) * 0.75) if y < floor else NIGHT)
-        self.d.rectangle((1, 1, W - 2, h - 2), outline=(*LINE, 255))
-        for a, b in ((0, 0), (1, 0), (0, 1)):  # round corners
-            for x in (a, W - 1 - a):
-                for y in (b, h - 1 - b):
-                    self.im.putpixel((x, y), (0, 0, 0, 0))
-        for x in (2, W - 3):
-            for y in (2, h - 3):
-                self.dot(x, y, LINE)
-        for x in (1, W - 2):
-            for y in (1, h - 2):
-                self.im.putpixel((x, y), (*INK, 255))
-        self.box(2, 2, W - 4, 13, DUSK)  # behind the title
-        self.box(2, 15, W - 4, 1, INK)
-        self.box(3, 14, W - 6, 1, PETAL)
-        # the name the game writes over the inventory is dark: a strip of paper under it
-        y = floor + 2
-        self.box(4, y, W - 8, 10, (226, 200, 218))
-        self.box(4, y, W - 8, 1, (248, 232, 242))
-        self.box(4, y + 9, W - 8, 1, (176, 138, 168))
-        self.bloom(W - 13, y + 5)
-        self.bloom(W - 22, y + 4, small=True)
-        for row in range(4):
-            for column in range(9):
-                self.well(LEFT + SLOT * column, h - 83 + SLOT * row + (4 if row == 3 else 0), quiet=True)
+    def plate(self, x, y, w, h, col, night=0.72):
+        """A board of dyed wood, with its colour on the left."""
+        self.box(x, y, w, h, mix(col, INK, night))
+        self.box(x, y, w, 1, mix(col, INK, 0.42))
+        self.box(x, y + h - 1, w, 1, mix(col, INK, 0.86))
+        self.box(x, y, 2, h, col)
+        self.box(x + 2, y, 1, h, mix(col, INK, 0.55))
 
-    def well(self, x, y, col=None, quiet=False):
-        """The place of an item; col: the colour of its edge."""
-        inside, up, down = WELL_IN if quiet else WELL, WELL_UP, WELL_DOWN
-        if quiet:
-            down = mix(WELL_DOWN, NIGHT, 0.45)
-        if col:
-            up, down = mix(col, INK, 0.62), mix(col, INK, 0.12)
-        self.box(x, y, SLOT, SLOT, inside)
-        self.box(x, y, SLOT, 1, up)
-        self.box(x, y, 1, SLOT, up)
-        self.box(x + 1, y + SLOT - 1, SLOT - 1, 1, down)
-        self.box(x + SLOT - 1, y + 1, 1, SLOT - 1, down)
-        self.dot(x + SLOT - 1, y, mix(up, down, 0.5))
-        self.dot(x, y + SLOT - 1, mix(up, down, 0.5))
+    def well(self, x, y):
+        """The place of an item, as in the other windows."""
+        from rendu.pieces import CELLS
 
-    def wells(self, squares, col=None):
+        edge, inside = CELLS["calme"]
+        self.box(x + 1, y, SLOT - 2, SLOT, edge)
+        self.box(x, y + 1, SLOT, SLOT - 2, edge)
+        self.box(x + 1, y + 1, SLOT - 2, SLOT - 2, inside)
+        self.box(x + 1, y + 1, SLOT - 2, 1, mix(inside, INK, 0.5))
+
+    def wells(self, squares):
         for row, column in squares:
-            self.well(*self.square(row, column), col)
+            self.well(*self.square(row, column))
 
     # ------------------------------------------------------------------ letters and pictures
     def wide(self, text):
@@ -233,68 +187,6 @@ class Sheet:
             self.box(x + a, y - h + 3 - up, 1, 2, red)
             self.box(x + a, y - h + 5 - up, 1, 1, dark)
 
-    # ------------------------------------------------------------------ boards
-    def plate(self, x, y, w, h, col, night=0.72):
-        """A board of dyed wood, with its colour on the left."""
-        self.box(x, y, w, h, mix(col, INK, night))
-        self.box(x, y, w, 1, mix(col, INK, 0.42))
-        self.box(x, y + h - 1, w, 1, mix(col, INK, 0.86))
-        self.box(x, y, 2, h, col)
-        self.box(x + 2, y, 1, h, mix(col, INK, 0.55))
-        for a, b in ((0, 0), (0, h - 1), (w - 1, 0), (w - 1, h - 1)):
-            self.dot(x + a, y + b, NIGHT)
-
-    def button(self, at, columns, rows, col, icon, text, size=2, ink=None):
-        """A place to click, over several squares: a picture and its name, one above the other if there is room."""
-        (x, y), w, h = self.square(*at), SLOT * columns - 2, SLOT * rows - 2
-        x, y = x + 1, y + 1
-        self.box(x, y, w, h, mix(col, INK, 0.6))
-        self.box(x, y, w, h // 2, mix(col, INK, 0.52))
-        self.d.rectangle((x, y, x + w - 1, y + h - 1), outline=(*mix(col, INK, 0.12), 255))
-        self.box(x + 1, y + h - 2, w - 2, 1, mix(col, INK, 0.78))
-        self.box(x + 1, y + 1, w - 2, 1, mix(col, INK, 0.36))
-        for a, b in ((0, 0), (0, h - 1), (w - 1, 0), (w - 1, h - 1)):
-            self.dot(x + a, y + b, NIGHT)
-        long, big = self.wide(text), 9 * size
-        if rows > 1:
-            self.picture(x + (w - big) // 2, y + (h - big - 10) // 2, icon, size, ink)
-            self.write(x + (w - long) // 2, y + (h + big - 10) // 2 + 3, text)
-        else:
-            left = x + (w - long - 12) // 2
-            self.picture(left, y + (h - 9) // 2, icon, 1, ink)
-            self.write(left + 12, y + (h - 7) // 2, text)
-
-    def arrow(self, at, columns, right, col=(190, 134, 255)):
-        """A button that turns the page."""
-        self.button(at, columns, 1, col, "fleur", "")
-        (x, y), w = self.square(*at), SLOT * columns
-        self.box(x + 2, y + 3, w - 4, 11, mix(col, INK, 0.56))  # over the picture it put in the middle
-        middle = x + w // 2
-        for k in range(5):
-            side = middle + (2 - k if right else k - 2)
-            self.box(side, y + 8 - k, 2, 1, SNOW)
-            self.box(side, y + 8 + k, 2, 1, SNOW)
-
-    def choice(self, at, columns, col, icon, text):
-        """A button with a square at its end, for an item that tells something."""
-        self.button(at, columns, 1, col, icon, "")
-        (x, y), w = self.square(*at), SLOT * columns
-        self.box(x + 2, y + 3, w - 4, 11, mix(col, INK, 0.56))  # over the picture it put in the middle
-        self.well(x + w - SLOT, y, col)
-        room = w - SLOT - 4
-        beside = 12 if self.wide(text) + 16 <= room else 0  # the picture, if there is room for it
-        left = x + 2 + (room - self.wide(text) - beside) // 2
-        if beside:
-            self.picture(left, y + 5, icon)
-        self.write(left + beside, y + 6, text)
-
-    def signs(self, y, *parts):
-        """A line of small pictures with their words, in the middle: (picture, words)."""
-        x = (W - sum(12 + self.wide(text) for _, text in parts) - 12 * (len(parts) - 1)) // 2
-        for icon, text in parts:
-            self.picture(x, y - 1, icon)
-            x = self.write(x + 12, y, text) + 11
-
 
 def blossom(small=False):
     """(x, y, colour) around its heart."""
@@ -318,272 +210,7 @@ def blossom(small=False):
 
 
 # ---------------------------------------------------------------------- the windows
-RETURN, STAR, ENTRANCE = 0, 4, 6  # the last row of every window of a game: back, its star, the home of the compass
-FOOT = {"retour": (RETURN, 3), "accueil": (ENTRANCE, 3)}  # first column, how many
-TURNS = (3, 5)  # the columns of the arrows, for what has several pages
-
-
-def foot(s, row, star=True, arrows=()):
-    """The last row, the same everywhere; star: with the place of a favourite game between the two; arrows: is there
-    a page before, and after?"""
-    for side, there in enumerate(arrows):
-        if there:
-            s.arrow((row, TURNS[side]), 1, right=side == 1)
-    s.button((row, RETURN), FOOT["retour"][1], 1, (190, 134, 255), "torii", "Retour")
-    s.button((row, ENTRANCE), FOOT["accueil"][1], 1, (255, 158, 207), "pagode", "Accueil")
-    if star:
-        s.well(*s.square(row, STAR), (255, 214, 92))
-
-
-GATE = {"jouer": (2, 0), "voir": (2, 5)}  # each button: four columns, two rows
-
-
-def gate(title, icon, col, players, place):
-    """One game, at its gate: a torii, two buttons under it, then who and where."""
-    s = Sheet(6, title, seed=2)
-    middle, y = W // 2, TOP + 2 * SLOT - 2
-    s.village(y, middle, 36, seed=5)
-    s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
-    s.torii(middle, y + 1, 66, 33)
-    s.picture(middle - 9, y - 19, icon, 2)
-    for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
-        s.lantern(x, TOP - 1, rope=rope)
-    s.button(GATE["jouer"], 4, 2, (110, 206, 122), "jouer", "Jouer")
-    s.button(GATE["voir"], 4, 2, (255, 214, 92), "oeil", "Regarder")
-    foot(s, 5)
-    s.signs(TOP + 4 * SLOT + 6, ("gens", players), ("carte", place))
-    return s.im
-
-
-def modes_at(count):
-    """Where the sizes of team stand: (its first square, how many). Two by two; the third one alone, in the middle."""
-    places = [((2 + k // 2, 5 * (k % 2)), 4) for k in range(count)]
-    if count % 2:
-        places[-1] = ((2 + count // 2, 2), 5)
-    return places
-
-
-WATCHED = ((4, 2), 5)  # under them
-
-
-def modes(title, icon, col, names):
-    """A duel, at its gate: how many a side. The last square of each button is for the lantern of who waits."""
-    s = Sheet(6, title, seed=2)
-    middle, y = W // 2, TOP + 2 * SLOT - 2
-    s.village(y, middle, 36, seed=5)
-    s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
-    s.torii(middle, y + 1, 66, 33)
-    s.picture(middle - 9, y - 19, icon, 2)
-    for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
-        s.lantern(x, TOP - 1, rope=rope)
-    for name, (at, columns) in zip(names, modes_at(len(names))):
-        s.choice(at, columns, col, "epees", name)
-    at, columns = WATCHED
-    s.button(at, columns, 1, (255, 214, 92), "oeil", "Regarder")
-    foot(s, 5)
-    return s.im
-
-
-CARDS = 6  # maps on a page: more of them take another one
-SIDE = {"voir": 0, "hasard": 6}  # on both sides of the moon: watch the busiest map, draw one; three columns each
-
-
-def cards(count):
-    """Where the cards of the maps of a page stand, three columns by two rows each: under a gate, or the moon only."""
-    assert 1 <= count <= CARDS
-    top = 2 if count < 4 else 1
-    return [(top + 2 * (k // 3), 3 * (k % 3)) for k in range(count)]
-
-
-def maps(title, icon, col, scenes, names, page=1, pages=1):
-    """A page of the maps of a game: a picture for each. Its upper right square is for the lantern of who is there."""
-    places = cards(len(names) if pages == 1 else CARDS)[: len(names)]
-    top, rows = places[0][0], places[-1][0] + 3
-    s = Sheet(rows, title, seed=2)
-    middle, y = W // 2, TOP + top * SLOT - 2
-    if top > 1:
-        s.village(y, middle, 36, seed=5)
-        s.moon(middle, y - 14, 13, mix(col, NIGHT, 0.62), mix(col, NIGHT, 0.7))
-        s.torii(middle, y + 1, 66, 33)
-        s.picture(middle - 9, y - 19, icon, 2)
-        for x, rope in ((20, 4), (38, 2), (W - 39, 2), (W - 21, 4)):
-            s.lantern(x, TOP - 1, rope=rope)
-    else:
-        s.moon(middle, TOP + 8, 8, mix(col, NIGHT, 0.55), mix(col, NIGHT, 0.64))
-        s.village(y - 1, middle, 15, seed=11)
-        s.picture(middle - 4, TOP + 4, icon)
-    s.button((top - 1, SIDE["voir"]), 3, 1, (255, 214, 92), "oeil", "Voir")
-    s.button((top - 1, SIDE["hasard"]), 3, 1, (110, 206, 122), "de", "Hasard")
-    for k, (name, at) in enumerate(zip(names, places), CARDS * (page - 1) + 1):
-        x, y = s.square(*at)
-        w, h = 3 * SLOT - 2, 2 * SLOT - 2
-        s.box(x + 1, y + 1, w, h, mix(col, INK, 0.62))
-        vignettes.scene(scenes[k - 1], k, s.dot, x + 2, y + 2)
-        s.d.rectangle((x + 1, y + 1, x + w, y + h), outline=(*mix(col, INK, 0.12), 255))
-        s.box(x + 2, y + 2 + vignettes.H, w - 2, 1, mix(col, INK, 0.36))
-        for a, b in ((1, 1), (1, h), (w, 1), (w, h)):
-            s.dot(x + a, y + b, NIGHT)
-        s.write(x + 1 + (w - s.wide(name)) // 2, y + h - 8, name)
-    foot(s, rows - 1, arrows=(page > 1, page < pages))
-    return s.im
-
-
-def banners(count):
-    """Where the banner of each team stands: (its columns)."""
-    return ((0, 1, 2, 3), (5, 6, 7, 8)) if count == 2 else ((0, 1), (2, 3), (5, 6), (7, 8))
-
-
-CHANCE = (2, range(2, 7))  # the button under the banners
-
-
-def teams(title, sides):
-    """The choice of a team. sides: (name, colour)."""
-    s = Sheet(3, title, seed=3)
-    for (name, col), columns in zip(sides, banners(len(sides))):
-        flower = {"p": mix(col, SNOW, 0.86), "P": mix(col, SNOW, 0.6), "y": mix(col, INK, 0.35)}
-        s.button((0, columns[0]), len(columns), 2, mix(col, INK, 0.12), "fleur", name, ink=flower)
-    x, y = s.square(0, 4)
-    s.picture(x + 5, y + 14, "epees")
-    s.lantern(x + 9, y - 1, rope=2)
-    s.button((CHANCE[0], CHANCE[1][0]), len(CHANCE[1]), 1, (214, 219, 228), "de", "Au hasard")
-    for a, b in ((LEFT, LEFT + 34), (W - 42, W - 9)):
-        s.petals(5, a, TOP + 2 * SLOT + 2, b, TOP + 3 * SLOT - 2)
-    return s.im
-
-
-def goods(title, squares, rows, tabs=(), high=6):
-    """A shop: a picture at the head of each row, a square for each thing. rows: row -> (icon, colour)."""
-    s = Sheet(high, title, seed=7)
-    s.moon(W // 2, TOP + 9, 6)
-    s.village(TOP + SLOT - 3, W // 2, 13, seed=6)
-    for row, (icon, col) in rows.items():
-        x, y = s.square(row, 0)
-        s.plate(x, y + 1, 17, 16, col)
-        s.picture(x + 5, y + 4, icon)
-        s.wells([q for q in squares if q[0] == row], col)
-    s.wells(tabs, (255, 214, 92))
-    around = [(LEFT, W - 9)] if not tabs else [(LEFT, LEFT + 50), (W - 58, W - 9)]
-    for a, b in around:
-        s.petals(14 // len(around), a, TOP + SLOT * (high - 1) + 2, b, TOP + SLOT * high - 2)
-    return s.im
-
-
-def grid(title, rows, squares, col, icon):
-    """Any other choice: a picture under the moon, then the squares."""
-    s = Sheet(rows, title, seed=9)
-    middle, y = W // 2, TOP + SLOT - 3
-    s.moon(middle, TOP + 8, 8, mix(col, NIGHT, 0.55), mix(col, NIGHT, 0.64))
-    s.village(y, middle, 15, seed=11)
-    s.picture(middle - 4, TOP + 4, icon)
-    s.wells(squares, col)
-    free = TOP + SLOT * (rows - 1)
-    if not any(row == rows - 1 for row, _ in squares):
-        s.petals(12, LEFT, free + 2, W - 9, free + SLOT - 2)
-    return s.im
-
-
-# The founder's menu (fondateur.py): six buttons, then a list and a question that several windows share
-SIX = [(row, column) for row in (1, 3) for column in (0, 3, 6)]  # three columns, two rows each
-YES_NO = (1, 0), (1, 5)  # four columns, two rows each
-
-
-def founder(title, buttons):
-    """buttons: (its first square, name, icon, colour)."""
-    s = Sheet(5, title, seed=4)
-    middle = W // 2
-    s.moon(middle, TOP + 8, 8)
-    s.village(TOP + SLOT - 3, middle, 15, seed=8)
-    s.picture(middle - 4, TOP + 4, "fleur")
-    for at, name, icon, col in buttons:
-        s.button(at, 3, 2, col, icon, name)
-    return s.im
-
-
-def founder_list(title, squares, arrows=()):
-    s = Sheet(5, title, seed=9)
-    middle = W // 2
-    s.moon(middle, TOP + 8, 8, (112, 88, 120), (92, 72, 108))
-    s.village(TOP + SLOT - 3, middle, 15, seed=11)
-    s.picture(middle - 4, TOP + 4, "fleur")
-    s.wells(squares, PINK)
-    foot(s, 4, star=False, arrows=arrows)
-    return s.im
-
-
-def sure(title):
-    s = Sheet(3, title, seed=6)
-    s.village(TOP + SLOT - 3, W // 2, 13, seed=6)
-    s.wells([(0, 4)], (255, 214, 92))
-    s.button(YES_NO[0], 4, 2, (255, 122, 122), "cloche", "Oui")
-    s.button(YES_NO[1], 4, 2, (214, 219, 228), "torii", "Non")
-    return s.im
-
-
-# The profile of a player (profil.py)
-def profile(title, squares, arrows=()):
-    s = Sheet(6, title, seed=12)
-    middle = W // 2
-    s.village(TOP + SLOT - 3, middle, 17, seed=8)
-    s.wells([(0, 4)], (255, 214, 92))
-    for x in (middle - 15, middle + 14):
-        s.lantern(x, TOP - 1, rope=3)
-    s.wells(squares, PINK)
-    free = [q for q in ((r, c) for r in (1, 2, 3) for c in range(9)) if q not in squares]
-    for x, y in (s.square(*q) for q in free):
-        s.petals(4, x + 2, y + 2, x + 15, y + 15)
-    s.button((4, 0), 4, 1, (255, 214, 92), "coupe", "Succès")
-    s.button((4, 4), 5, 1, (255, 158, 207), "fleur", "Récompenses")
-    foot(s, 5, star=False, arrows=arrows)
-    return s.im
-
-
-def achievements(title, squares):
-    s = Sheet(6, title, seed=13)
-    middle = W // 2
-    s.moon(middle, TOP + 8, 8)
-    s.village(TOP + SLOT - 3, middle, 15, seed=6)
-    s.picture(middle - 4, TOP + 4, "coupe")
-    s.wells(squares, (255, 214, 92))
-    foot(s, 5, star=False)
-    return s.im
-
-
-def rewards(title, trails, effects, founder=(), crown=None):
-    """founder: the squares of what only they can wear, next to the picture of their crown."""
-    s = Sheet(6, title, seed=14)
-    middle = W // 2
-    s.moon(middle, TOP + 8, 8)
-    s.village(TOP + SLOT - 3, middle, 15, seed=11)
-    s.picture(middle - 4, TOP + 4, "fleur")
-    for row, icon, text, squares, col in (
-        (1, "fleur", "Traînées", trails, (255, 158, 207)),
-        (3, "etoile", "Effets de victoire", effects, (255, 214, 92)),
-    ):
-        x, y = s.square(row, 1)
-        s.picture(x + 2, y + 5, icon)
-        s.write(x + 15, y + 6, text)
-        s.wells(squares, col)
-    if founder:
-        x, y = s.square(5, 4)
-        s.im.alpha_composite(crown, (x - 9 + (SLOT - crown.width) // 2, y))
-        s.wells(founder, (232, 58, 84))
-        s.button((5, 0), 3, 1, (190, 134, 255), "torii", "Retour")
-    else:
-        foot(s, 5, star=False)
-    return s.im
-
-
 # ---------------------------------------------------------------------- how the menu plugin writes them
-def title(number, text):
-    """The start of a title: the background with that number, then the text over it."""
-    return f"<white><font:{FONT}>{START}{chr(0xE100 + number)}{END}</font></white>{text}"
-
-
-def lore(text, wide=44):
-    """A sentence on several lines: a text as wide as the screen cannot be read."""
-    return textwrap.wrap(text, wide)
-
-
 def dress(window):
     """The look of what shows the texts of a window: every item gets it."""
     for button in window["items"].values():
@@ -601,16 +228,6 @@ def alive(item):
     told = [item.get(key, "") for key in ("name", "lore", "material", "amount")]
     if values and "%" not in str(told):
         item["name"] += f"<insert:{values[0]}></insert>"
-
-
-def unseen(name, lines, **more):
-    """An item over a drawn button: only its text shows."""
-    return {"material": "PAPER", "item-model": UNSEEN, "name": name, "lore": lines, **more}
-
-
-def spread(at, columns, rows):
-    """The slots under a drawn button."""
-    return [9 * (at[0] + r) + at[1] + c for r in range(rows) for c in range(columns)]
 
 
 # ---------------------------------------------------------------------- the files of the pack
@@ -650,24 +267,9 @@ def light(im):
     return out
 
 
-def files(sheets, more=({}, [])):
-    """path -> picture or JSON: a texture for each window, the font that names them, and the paper of the texts.
-    more: other files, and what the font needs for them (feuilles.py)."""
-    out = dict(more[0])
-    providers = [{"type": "space", "advances": {START: -8, END: -(W + 1 - 8)}}]
-    for k, (name, im) in enumerate(sheets.items()):
-        out[f"assets/minijeux/textures/font/fenetre_{name}.png"] = light(im)
-        providers.append(
-            {
-                "type": "bitmap",
-                "file": f"minijeux:font/fenetre_{name}.png",
-                "height": im.height,
-                "ascent": 13,  # the title starts six pixels below the top
-                "chars": [chr(0xE100 + k)],
-            }
-        )
-    out["assets/minijeux/font/fenetre.json"] = {"providers": providers + more[1]}
-    out["assets/minijeux/items/vide.json"] = {"model": {"type": "minecraft:empty"}}
+def files():
+    """path -> picture or JSON: the paper behind the texts, and the star of the favourites of a chest without our windows."""
+    out = {"assets/minijeux/items/vide.json": {"model": {"type": "minecraft:empty"}}}
     back, over, scaling = paper()
     for name, im in (("background", back), ("frame", over)):
         path = f"assets/minijeux/textures/gui/sprites/tooltip/hanami_{name}.png"

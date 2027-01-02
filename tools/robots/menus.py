@@ -6,26 +6,35 @@ Each scenario only knows what a player sees: the words of a window, the place of
 """
 
 import argparse
+import json
 import re
 import sys
 import time
 import traceback
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
 
 from lab import Arena, Lab  # first: it says where the other modules are
 
 from campaign import arguments, open_lab
 from jeux.liste import FAMILIES, GAMES
-from lobby import catalogue, guides
+from lobby import catalogue, guides, profil
+from moteur import salles
 from moteur.arenes import HALLS, MOST, NUMBER, SHOWN
 from outils.dessin.bruit import G
 from player import Robot
-from rendu import feuilles
 
+ROOT = Path(__file__).resolve().parents[2]
+BUNDLE, PACKS = ROOT / "backend/src/minecontrol/assets/minigames.zip", ROOT / "resource-packs"
 DROP_F = (40, 2)  # a click with the key F: button, mode
 SMALL = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnopqrstuvwyz")
 TABS = {family: 9 * k for k, family in enumerate(catalogue.tabbed(), 1)}
-square = lambda row, k: 9 * row + feuilles.cell(row, k)[1]
-BACK, CHANCE, LIST_BACK = (9 * at[0] + at[1] for at in (feuilles.BACK[0], feuilles.CHANCE[0], (4, 0)))
+CARDS = [9 * row + column for row, column in catalogue.PLACES]  # of the home
+LIKED, LAST, PEOPLE = 9 * 4 + 1, 9 * 4 + 5, 9 * 5 + 7  # its buttons: favourite games, recent ones, the players
+BACK, CHANCE = 9 * 5 + 1, 9 * 5 + 4  # of the page of a family
+# The home says what it shows with the names of pictures (lobby/pages.py)
+NEW, NOW, LIKES, RECENT = (f"h.tete.{name}" for name in ("decouvre", "moment", "favoris", "recents"))
 
 
 class Menu:
@@ -70,19 +79,20 @@ class Menu:
 def page(lab: Lab, family: str, game: str) -> int:
     """The square of a game on the first page of its family."""
     games = [g["id"] for g in GAMES if g["family"] == family]
-    row, column = feuilles.card(games.index(game))
-    return 9 * row + column
+    k = games.index(game)
+    return 9 * (1 + k // 2) + (1, 5)[k % 2]
 
 
 def newcomer(lab: Lab) -> None:
-    """Somebody new: games to begin with, and no section that has nothing to say."""
+    """Somebody new: a whole page of games to begin with, those that they can play alone first; empty lists say so."""
     one = Menu(lab)
     seen = one.open()
-    assert "découvrir" in seen and "Jump" in seen, seen[:300]
-    for word in ("favoris</", "récents", "moment"):
-        assert word not in seen, word
+    assert NEW in seen and "Jump" in seen and "h.nom1.jump" in seen, seen[:300]
+    assert "h.nom3.rien" not in seen, "a card is empty"
     assert "Loup-garou" not in seen, "six players are needed"
-    assert "retour" not in seen, "there is nowhere to go back to"
+    assert "retour" not in seen, "the home is where one comes back to"
+    assert "h.vide.favoris" in one.click(LIKED)
+    assert "h.vide.recents" in one.click(LAST)
 
 
 def tabs(lab: Lab) -> None:
@@ -96,28 +106,33 @@ def tabs(lab: Lab) -> None:
                 assert g["name"].lower() in seen.lower(), (family, g["name"])
         for other in TABS.values():
             assert other % 9 == 0
-    last = list(TABS)[-1]
-    assert "découvrir" in one.open(), "the compass opens the home"
-    assert FAMILIES[last][0].lower() in one.click(BACK).lower(), "back to the last page"
-    assert "découvrir" in one.click(BACK), "and back again"
+    *_, before, last = TABS
+    assert NEW in one.open(), "the compass opens the home"
+    one.click(TABS[before])
+    one.click(TABS[last])
+    assert FAMILIES[before][0].lower() in one.click(BACK).lower(), "back to the last page"
+    assert NEW in one.click(0), "the home has its tab"
 
 
 def favourites(lab: Lab) -> None:
-    """The key F and the star; kept after a disconnection; of one player only; ten at most."""
+    """The key F and the star; kept after a disconnection; of one player only; eighteen at most, on three pages."""
     one, other = Menu(lab), Menu(lab)
     one.open()
     one.click(TABS["last"])
     seen = one.click(page(lab, "last", "spleef"), *DROP_F)
     assert "retirer des favoris" in seen
-    seen = one.open()
-    assert "favoris" in seen and "Spleef" in seen and "découvrir" not in seen, seen[:200]
-    assert "TNT" not in seen, "a square of the window before stays"
+    one.open()
+    seen = one.click(LIKED)
+    assert LIKES in seen and "h.nom1.spleef" in seen and NEW not in seen, seen[:200]
+    assert "TNT" not in seen and seen.count(".rien") >= 5, "a square of the window before stays"
     name = one.robot.name
     one.robot.leave()
     time.sleep(1)
     one = Menu(lab, lab.robot(name))
-    assert "Spleef" in one.open(), "forgotten after a disconnection"
-    assert "favoris" not in other.open().split("touche f")[0].lower().replace("tes favoris", ""), "seen by somebody else"
+    one.open()
+    assert "Spleef" in one.click(LIKED), "forgotten after a disconnection"
+    other.open()
+    assert "h.vide.favoris" in other.click(LIKED), "seen by somebody else"
     # its star, in the window at its gate
     lab(f"execute as {name} at {name} run function minijeux:menu/porte {{i:\"spleef\",n:{NUMBER['spleef']}}}")
     one.robot.wait(lambda: "Dans tes favoris" in one.text(), 2)
@@ -127,10 +142,16 @@ def favourites(lab: Lab) -> None:
     for g in GAMES[2 : 2 + catalogue.FAVOURITES]:
         one.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.LOVE, catalogue.GAME, NUMBER[g['id']])}")
         time.sleep(1.1)
-    assert one.heard("retires-en un"), "ten at most"
-    seen = one.open()
-    for g in GAMES[1 : 1 + catalogue.FAVOURITES]:
-        assert g["name"] in seen, g["name"]
+    assert one.heard("retires-en un"), "no more than that"
+    one.open()
+    liked, size = GAMES[1 : 1 + catalogue.FAVOURITES], len(CARDS)
+    seen = one.click(LIKED)
+    for n in range(3):
+        assert f"{n + 1}sur3" in seen, seen[:200]
+        for g in liked[size * n : size * (n + 1)]:
+            assert g["name"] in seen, (n, g["name"])
+        seen = one.click(8) if n < 2 else one.click(7)
+    assert "2sur3" in seen, "the page before"
 
 
 def numbers(lab: Lab) -> None:
@@ -150,8 +171,9 @@ def numbers(lab: Lab) -> None:
     time.sleep(1)
     assert [lab.score(m.robot.name, "mj_num") for m in (one, other)] == was and was[0] != was[1]
     for menu, mine, theirs in ((one, "Spleef", "Jump"), (other, "Jump", "Spleef")):
-        seen = menu.open()
-        assert "favoris" in seen and mine in seen and theirs not in seen, (mine, seen[:200])
+        menu.open()
+        seen = menu.click(LIKED)
+        assert LIKES in seen and mine in seen and theirs not in seen, (mine, seen[:200])
     lab.until(lambda: arena.phase == 0, 60, "the map does not open again", 1)
 
 
@@ -162,14 +184,14 @@ def waiting(lab: Lab) -> None:
     arena.enter([first.robot])
     time.sleep(1.2)
     seen = second.open()
-    assert "moment" in seen and "Il manque 1 joueur" in seen, seen[:300]
-    second.press(square(0, 0))
+    assert NOW in seen and re.search(r"h\.plaque\.4x1\.1\.[a-z0-9-]+\.2h", seen) and "Il manque 1 joueur" in seen, seen[:300]
+    second.press(CARDS[0])
     lab.until(lambda: arena.here(second.robot), 10, "the click does not lead to the arena")
     arena.begin([first.robot, second.robot])
     time.sleep(1.2)
     seen = third.open()
     assert "En jeu" in seen and "Clique pour regarder" in seen, seen[:300]
-    third.press(square(0, 0))
+    third.press(CARDS[0] + 2)  # its name
     lab.until(lambda: arena.watches(third.robot), 10, "the click does not lead to the balcony")
     for one in (first, second, third):
         one.robot.command("hub")
@@ -186,10 +208,9 @@ def joins(lab: Lab) -> None:
     assert here.at() != there.at(), "two sizes, two rooms"
     time.sleep(1.2)
     seen = me.open()
-    assert "joueurs connectés" in seen and here.robot.name in seen and there.robot.name in seen, seen[:300]
-    row = 1 if "moment" in seen else 0
-    seen = me.click(square(row, 0) - 1)  # the name of the section: everybody
-    assert there.robot.name in seen
+    assert "joueurs connectés" in seen and "h.bas.2" in seen, seen[:300]
+    seen = me.click(PEOPLE)
+    assert here.robot.name in seen and there.robot.name in seen
     number = lab.score(there.robot.name, "mj_num")
     me.robot.command(f"trigger mj_menu set {catalogue.click(catalogue.PLAY, catalogue.PLAYER, number)}")
     lab.until(lambda: me.at() == there.at(), 12, "not in the room of the one who was clicked")
@@ -325,8 +346,116 @@ def recent(lab: Lab) -> None:
         menu.robot.command("hub")
     lab.until(lambda: one.at() == two.at() == 0, 15, "back in the lobby")
     time.sleep(1)
-    seen = one.open()
-    assert "récents" in seen and "TNT Run" in seen and "découvrir" not in seen, seen[:300]
+    one.open()
+    seen = one.click(LAST)
+    assert RECENT in seen and seen.count("h.nom1.tnt_run") == 1 and NEW not in seen, seen[:300]
+
+
+def gate(lab: Lab) -> None:
+    """The window of BedWars: who waits is seen on the board of their size, the star is the one that is clicked."""
+    here, me = Menu(lab), Menu(lab)
+    here.robot.command(f"trigger mj_mode set {10 * NUMBER['bedwars'] + 2}")
+    lab.until(lambda: here.at() > 0, 15, "a room of 2v2v2v2")
+    time.sleep(1)
+    window = lambda: me._after(lambda: me.robot.command(f"trigger mj_mode set {10 * NUMBER['bedwars'] + salles.OPEN}"))
+    seen = window()
+    assert "h.attente0.8.1" in seen and re.search(r"h\.plaque\.4x2\.0\.[a-z0-9-]+\.1h", seen) and "h.etoile5.0" in seen, seen[:600]
+    assert "h.etoile5.1" in me.click(9 * 5 + 4), "the star"
+    me.press(6)  # the board of the duos
+    lab.until(lambda: me.at() == here.at(), 12, "not in the room where somebody waits")
+    for one in (here, me):
+        one.robot.command("hub")
+    lab.until(lambda: here.at() == me.at() == 0, 15, "back in the lobby")
+
+
+def keys(lab: Lab, seen: str) -> set[str]:
+    """The pictures that a window asks for: all of them must be in the pack, else the player sees a hole."""
+    pack = json.loads(zipfile.ZipFile(BUNDLE).read("manifest.json"))["properties"]["resource-pack"].rsplit("/", 1)[1]
+    with zipfile.ZipFile(PACKS / pack) as files:
+        known = json.loads(files.read("assets/minijeux/lang/en_us.json"))
+    found, text = set(), re.split(r"(?=h\.[a-z_]+[0-9]*\.)", seen.replace("h.titre", " "))  # they follow each other, and « rush. » has one of these h too
+    while text:
+        key = text.pop(0)
+        while text and key not in known and key.startswith("h.") and key + text[0] in known:
+            key += text.pop(0)
+        if key := re.match(r"h\.[a-z_]+[0-9]*\.[a-z0-9_.-]*", key):
+            found.add(key[0])
+    # a value without a picture draws nothing, as « locked » on what one has; a board, a name, a reward always have one
+    always = ("h.plaque.", "h.nom", "h.recompense.", "h.etoile")
+    parts = {key for one in known for key in (one.rsplit(".", 1)[0], one.rsplit(".", 2)[0])}
+    meant = lambda key: not key.startswith(always) and key.count(".") > 1 and not parts.isdisjoint({key.rsplit(".", 1)[0], key.rsplit(".", 2)[0]})
+    return {key for key in found if key not in known and not meant(key) and not key.endswith((".0", ".-1", ".rien"))}
+
+
+def own(lab: Lab) -> None:
+    """The profile, each of its pages, what one has and what one wears: by clicks, then back."""
+    me = Menu(lab)
+    name = me.robot.name
+    lab(f"advancement grant {name} only minijeux:succes/premiere")
+    lab(f"advancement grant {name} only minijeux:succes/habitue")
+    lab(f"scoreboard players set {name} mj_pa_jump 57")  # the total is counted again at each opening
+    seen = me._after(lambda: me.robot.command("profil"))
+    assert "h.recul.2" in seen and "57" in seen and name.lower() in seen.lower(), seen[:400]
+    doors = [family for _, family, page, _, _ in profil.stats([SimpleNamespace(id=g["id"], family=g["family"]) for g in GAMES]) if page == 1]
+    for k, family in enumerate([*doors, "tous"]):
+        seen = me.click(9 * (1 + k // 2) + 5 * (k % 2))
+        for g in GAMES:
+            if g["family"] == family and [o["id"] for o in GAMES if o["family"] == family].index(g["id"]) < 5:
+                assert g["name"].translate(SMALL).lower() in seen.lower(), (family, g["name"])
+        assert not keys(lab, seen), (family, keys(lab, seen))
+        assert "h.profil.0" in me.click(9 * (4 if family == "tous" else 5)), "back to the profile"
+    seen = me.click(9 * 4)  # the achievements
+    assert "h.succes_oui.1.1" in seen and "h.avance3.0.57" in seen, seen[:500]
+    me.press(9 * 1)  # its title
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 2"))
+    assert "h.succes_oui.1.2" in seen, "the title is not worn"
+    assert not keys(lab, seen), keys(lab, seen)
+    for _ in range(len(profil.success_pages()) - 1):
+        seen = me.click(9 * 5 + 5)
+        assert not keys(lab, seen), keys(lab, seen)
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 3"))
+    assert "h.recompense.petales.1" in seen and "h.recompense.lucioles.1" in seen and "h.recompense.erable.0" in seen, seen[:500]
+    me.press(9 + 1)
+    seen = me._after(lambda: me.robot.command("trigger mj_prof set 3"))
+    assert "h.recompense.petales.2" in seen and "h.porte_t0.1" in seen, "the trail is not worn"
+    assert not keys(lab, seen), keys(lab, seen)
+
+
+def every(lab: Lab) -> None:
+    """Each window of the menus opens, and the pack has all that it asks for."""
+    me = Menu(lab)
+    orders = {f"mj_menu set {order}": "" for order, *_ in catalogue.sheets()}
+    orders |= {f"mj_mode set {10 * NUMBER[g['id']] + salles.OPEN}": "" for g in GAMES if "modes" in g}
+    orders |= {f"mj_menu set {catalogue.click(catalogue.PLAY, catalogue.GAME, NUMBER[g['id']])}": "" for g in GAMES if "maps" in g}
+    for order in orders:
+        seen = me._after(lambda: lab(f"execute as {me.robot.name} at {me.robot.name} run trigger {order}"))  # so many typed: kicked
+        assert not keys(lab, seen), (order, keys(lab, seen))
+        assert "accueil" in seen.lower(), (order, seen[:200])
+    for g in GAMES:
+        if "modes" not in g and "maps" not in g:
+            lab(f"execute as {me.robot.name} at {me.robot.name} run function minijeux:menu/porte {{i:\"{g['id']}\",n:{NUMBER[g['id']]}}}")
+            me.robot.wait(lambda: f"h.{g['id']}." in me.text(), 2)
+            assert f"h.{g['id']}." in me.text(), (g["id"], me.text()[:300], lab("list"))
+            assert not keys(lab, me.text()), (g["id"], keys(lab, me.text()))
+
+
+def files(lab: Lab) -> None:
+    """All the windows of the archive, those of a game under way too: the plugin knows each one, with likely values."""
+    me, said = Menu(lab), re.compile(r"%zmenu_argument_(\w+)%")
+    with zipfile.ZipFile(BUNDLE) as bundle:
+        windows = {name.rsplit("/", 1)[1][:-4]: bundle.read(name).decode() for name in bundle.namelist() if "/zMenu/inventories/mj_" in name}
+    opened = 0
+    for name, text in windows.items():
+        if re.search(r"^items: \{\}", text, re.M) or name.startswith(("mj_entrer_", "mj_voir_", "mj_lancer_")) or name in ("mj_quitter", "mj_jeux", "mj_hasard"):
+            continue  # they only pass an order on; the home and the chance name games: other scenarios
+        rules = dict(re.findall(r"placeholder: ['\"]?%zmenu_argument_(\w+)%['\"]?\s+value: ['\"]?(\w+)", text))
+        given = " ".join(f"{key}:{rules.get(key, 1)}" for key in sorted(set(said.findall(text))))
+        me.robot.window = None
+        seen = me._after(lambda: lab(f"zmenu open {name} {me.robot.name} false {given}".strip()))
+        assert f"h.{name.removeprefix('mj_')}." in seen, (name, given[:200], seen[:200])
+        assert not keys(lab, seen), (name, keys(lab, seen))
+        opened += 1
+    print(f"{opened} windows opened")
 
 
 def guided(lab: Lab) -> None:
@@ -362,7 +491,7 @@ def guided(lab: Lab) -> None:
 def forged(lab: Lab) -> None:
     """Whatever a client sends, nobody leaves the lobby by a door that the menus do not have, and nothing breaks."""
     me = Menu(lab)
-    values = [-1, 6, 999, 1000, 1199, 1601, 19999, 20001, 29999, 5_000_000, 11_000_000, 11_000_999, 12_000_999, 13_000_999]
+    values = [-1, 0, 6, 10, 12, 13, 999, 1000, 1199, 1601, 19999, 20001, 29999, 5_000_000, 11_000_000, 11_000_999, 12_000_999, 13_000_999]
     values += [21_000_999, 31_000_999, 41_000_000, 51_000_001, 14_000_003, 15_000_999, 99_999_999, 2_147_483_647]
     for value in values:
         me.robot.command(f"trigger mj_menu set {value}")
@@ -371,7 +500,7 @@ def forged(lab: Lab) -> None:
     assert me.open()
 
 
-SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, guided, forged)}
+SCENARIOS = {f.__name__: f for f in (newcomer, tabs, favourites, numbers, waiting, joins, full, group_places, random, recent, gate, own, every, files, guided, forged)}
 
 
 def main() -> int:

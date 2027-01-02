@@ -3,7 +3,7 @@
 JEU = dict(
     id="spleef",
     family="last",
-    first=1,
+    first=7,
     arena="Spleef",
     name="Spleef",
     color="aqua",

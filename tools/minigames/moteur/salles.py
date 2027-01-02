@@ -14,6 +14,7 @@ from outils.regles.duels import GREY, PINK_LINK, ROSE
 
 WATCH, OPEN = 9, 8  # what a player asks for, besides the size of a team
 SOON = 60  # seconds after the start during which a room still completes its teams
+TOLD = 40  # the most that the window of a game can count (lobby/catalogue.py)
 NAMES = {1: "Solo", 2: "Duo", 3: "Trio", 4: "Quatuor"}
 
 
@@ -244,6 +245,7 @@ def rooms(base, halls, kit, *, number, teams):
                     f" if score #{g['id']}_t mj_n matches 5.. run scoreboard players add #g mj_n 1"
                     for g in halls
                 ),
+                f"execute if score #w mj_n matches {TOLD + 1}.. run scoreboard players set #w mj_n {TOLD}",
                 f"execute store result storage {NS}:salon a.w{size} int 1 run scoreboard players get #w mj_n",
                 f"execute store result storage {NS}:salon a.g{size} int 1 run scoreboard players get #g mj_n",
             )

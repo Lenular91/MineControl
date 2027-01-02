@@ -8,9 +8,10 @@ import math
 import random
 
 from jeux.imposteur.navire import BOARDS, COLOURS, FREE, ROOMS, width
-from rendu import fenetres
-from rendu.fenetres import LEFT, SLOT, TOP, Sheet, mix
+from rendu.cadre import lore
+from rendu.fenetres import LEFT, PETAL, SLOT, TOP, Sheet, mix
 from rendu.hud import GL
+from rendu.pieces import unseen
 
 FONT, IM = "minijeux:epreuve", "minijeux:im/"
 INK, PAPER, GOLD, RED = (24, 18, 34), (244, 230, 202), (240, 194, 88), (200, 50, 54)
@@ -117,6 +118,11 @@ def lay(name, x, col=None):
     """That picture x dots from the left of the window, then back to where the text starts."""
     text = go(x - 8) + char(name) + go(8 - x - wide(name))
     return f"<{col}>{text}</{col}>" if col else text
+
+
+def doubled(im):
+    """Its dots twice as large: the windows are drawn twice as fine (pieces.py)."""
+    return im.resize((2 * im.width, 2 * im.height), 0)
 
 
 def canvas(w, h):
@@ -450,8 +456,8 @@ def paper(s, x, y, w, h):
         s.dot(x + r.randrange(w), y + r.randrange(h), mix(PAPER, (170, 140, 100), 0.35))
 
 
-def cords(title):
-    s = Sheet(4, title, 21)
+def cords():
+    s = Sheet(4, 21)
     board(s, LEFT - 2, TOP - 1, 166, 74, mix(WOOD, INK, 0.35))
     s.box(LEFT + 30, TOP + 2, 102, 68, (16, 11, 26))
     for k in range(0, 100, 11):
@@ -459,12 +465,12 @@ def cords(title):
     for y in (TOP + 2, TOP + 69):
         s.box(LEFT + 30, y, 102, 1, GOLD)
     nails(s, LEFT - 2, TOP - 1, 166, 74)
-    s.wells([(r, c) for r in range(4) for c in (1, 7)], GOLD)
+    s.wells([(r, c) for r in range(4) for c in (1, 7)])
     return s.im
 
 
-def seals(title):
-    s = Sheet(4, title, 22)
+def seals():
+    s = Sheet(4, 22)
     paper(s, LEFT + 24, TOP + 6, 114, 60)
     for x in (LEFT + 16, LEFT + 136):
         s.box(x, TOP + 2, 9, 68, RED)
@@ -473,23 +479,23 @@ def seals(title):
             s.box(x - 1, y, 11, 3, GOLD)
     s.lantern(LEFT + 7, TOP + 4)
     s.lantern(LEFT + 153, TOP + 4)
-    s.wells(STAMPS, (196, 60, 60))
+    s.wells(STAMPS)
     return s.im
 
 
-def kitchen(title):
-    s = Sheet(5, title, 23)
+def kitchen():
+    s = Sheet(5, 23)
     for x in range(4, 172, 14):  # tiles
         for y in range(TOP + 16, TOP + 88, 8):
             s.box(x + (7 if (y // 8) % 2 else 0), y, 13, 7, (44, 34, 62))
     s.plate(LEFT + 8, TOP - 1, 146, 20, (200, 90, 60))
-    s.wells([(0, c) for c in (1, 3, 5, 7)], GOLD)
+    s.wells([(0, c) for c in (1, 3, 5, 7)])
     for c in (2, 4, 6):  # then
         x, y = s.square(0, c)
         for k in range(4):
             s.box(x + 7 + k, y + 5 + k, 1, 8 - 2 * k, GOLD)
     board(s, LEFT - 2, TOP + 34, 76, 57, mix(WOOD, INK, 0.2))
-    s.wells(SHELF, WOOD)
+    s.wells(SHELF)
     x, y = LEFT + 88, TOP + 36  # the pot, on its fire
     for k in range(9):
         s.box(x + 6 + 7 * k, y + 46 - (k * 5) % 7, 5, 8 + (k * 5) % 7, (240, 120 + 12 * (k % 5), 50))
@@ -503,8 +509,8 @@ def kitchen(title):
     return s.im
 
 
-def writing(title):
-    s = Sheet(5, title, 24)
+def writing():
+    s = Sheet(5, 24)
     for c in (0, 5):
         x, y = s.square(0, c)
         paper(s, x, y, 72, 72)
@@ -514,27 +520,27 @@ def writing(title):
                 s.dot(x + k, y + q, (214, 170, 150))
     x, y = s.square(1, 4)
     for k in range(7):
-        s.box(x + 4 + k, y + 11 + k, 1, 15 - 2 * k, fenetres.PETAL)
-    s.wells(BRUSH, GOLD)
+        s.box(x + 4 + k, y + 11 + k, 1, 15 - 2 * k, PETAL)
+    s.wells(BRUSH)
     return s.im
 
 
-def keypad(title):
-    s = Sheet(5, title, 25)
+def keypad():
+    s = Sheet(5, 25)
     board(s, LEFT + 48, TOP - 1, 66, 92, (40, 70, 78))
     s.box(LEFT + 51, TOP + 1, 60, 16, (12, 26, 28))
     s.box(LEFT + 51, TOP + 1, 60, 1, (70, 150, 140))
     paper(s, LEFT, TOP + 20, 46, 34)  # the code to type
     s.write(LEFT + 11, TOP + 21, "code", RED, PAPER)
-    s.wells(KEYS, (90, 190, 180))
+    s.wells(KEYS)
     for x in (LEFT + 126, LEFT + 150):
         s.lantern(x, TOP + 4, (120, 214, 130), 8)
         s.lantern(x, TOP + 44, (120, 214, 130), 8)
     return s.im
 
 
-def shelf(title):
-    s = Sheet(4, title, 26)
+def shelf():
+    s = Sheet(4, 26)
     for x in range(4, 172, 10):
         s.box(x, TOP, 5, 52, (30, 44, 74))
     s.box(3, TOP + 52, 170, 1, (110, 170, 200))
@@ -542,15 +548,15 @@ def shelf(title):
         board(s, LEFT + 26, y, 110, 5, WOOD)
     for x in (LEFT + 26, LEFT + 132):
         board(s, x, TOP + 6, 5, 48, WOOD)
-    s.wells(VIALS, (150, 200, 230))
-    s.wells([(3, 4)], GOLD)
+    s.wells(VIALS)
+    s.wells([(3, 4)])
     s.picture(LEFT + 8, TOP + 20, "goutte", 2)
     s.picture(LEFT + 138, TOP + 20, "goutte", 2)
     return s.im
 
 
-def pond(title):
-    s = Sheet(5, title, 27)
+def pond():
+    s = Sheet(5, 27)
     x, y, w, h = LEFT - 3, TOP - 1, 168, 90
     s.box(x, y, w, h, (110, 108, 118))
     for k in range(0, w, 12):
@@ -577,19 +583,19 @@ def pond(title):
     return s.im
 
 
-def shrine(title):
-    s = Sheet(5, title, 28)
+def shrine():
+    s = Sheet(5, 28)
     s.moon(LEFT + 81, TOP + 45, 42, (72, 40, 76), (60, 34, 70))
     s.d.ellipse((LEFT + 38, TOP + 2, LEFT + 124, TOP + 88), outline=(*GOLD, 255))
     for x in (LEFT + 8, LEFT + 154):
         s.lantern(x, TOP + 4, rope=6)
         s.lantern(x, TOP + 34, rope=6)
-    s.wells(SEALS, (214, 70, 70))
+    s.wells(SEALS)
     return s.im
 
 
-def sky(title, k):
-    s = Sheet(5, title, 29)
+def sky(k):
+    s = Sheet(5, 29)
     s.box(4, TOP - 1, 168, 92, (14, 14, 44))
     r = random.Random(40 + k)
     for _ in range(120):
@@ -607,11 +613,18 @@ def sky(title, k):
     return s.im
 
 
-def switches(title):
-    s = Sheet(3, title, 30)
+def sky_of(k):
+    def figure():
+        return sky(k)
+
+    return figure
+
+
+def switches():
+    s = Sheet(3, 30)
     board(s, LEFT + 28, TOP + 10, 106, 34, WOOD)
     nails(s, LEFT + 28, TOP + 10, 106, 34)
-    s.wells(SWITCHES, GOLD)
+    s.wells(SWITCHES)
     for x in (LEFT + 8, LEFT + 20, LEFT + 142, LEFT + 154):
         s.lantern(x, TOP + 4, (96, 80, 120), 5)
     return s.im
@@ -620,9 +633,9 @@ def switches(title):
 ON_MAP = lambda x, z: (MAP_X + x, MAP_Y + round(z * FLAT))
 
 
-def chart(title):
+def chart():
     """The ship from above: a dot for each block."""
-    s = Sheet(5, title, 31)
+    s = Sheet(5, 31)
     s.box(3, TOP - 1, 170, 73, (22, 26, 62))
     r = random.Random(3)
     for _ in range(26):  # clouds
@@ -642,14 +655,14 @@ def chart(title):
     return s
 
 
-def council(title):
-    s = Sheet(5, title, 32)
+def council():
+    s = Sheet(5, 32)
     s.d.ellipse(
         (LEFT + 6, TOP + 2, LEFT + 155, TOP + 88), fill=(*mix(RED, INK, 0.55), 255), outline=(*GOLD, 255)
     )
     s.d.ellipse((LEFT + 30, TOP + 18, LEFT + 131, TOP + 72), fill=(*mix(RED, INK, 0.72), 255))
-    s.wells(VOTERS, GOLD)
-    s.wells([(4, 4)], (200, 200, 210))
+    s.wells(VOTERS)
+    s.wells([(4, 4)])
     return s.im
 
 
@@ -657,11 +670,11 @@ VOTERS = [(r, c) for r in (1, 2) for c in (0, 1, 3, 5, 7, 8)]
 RACK = [(r, c) for r in (0, 2) for c in (0, 1, 3, 5, 7, 8)]
 
 
-def rack(title):
-    s = Sheet(3, title, 33)
+def rack():
+    s = Sheet(3, 33)
     for y in (TOP + 18, TOP + 49):
         board(s, LEFT - 2, y, 166, 5, RED)
-    s.wells(RACK, GOLD)
+    s.wells(RACK)
     return s.im
 
 
@@ -739,8 +752,8 @@ CORD = {  # what a cord looks like once laid: variant, spool -> the letters
 
 
 # ---------------------------------------------------------------------- the windows
-def windows(frame, hexa, picture):
-    """name of the window -> its content."""
+def windows(g, make):
+    """name of the window -> its content. make(name, title without the pack, rows): a new window."""
     out = {}
     word = lambda key: f"%zmenu_argument_{key}%"
     model = lambda name, says, lines=(): {
@@ -755,16 +768,15 @@ def windows(frame, hexa, picture):
     }
     leave = [{"type": "close"}]
 
-    def window(name, rows, draw, title, items, sheet=None, overlay=True, tone=hexa, drawn=None):
-        """title: what to do. drawn: another text, as long, for which the picture was drawn: it stays as it is."""
-        head = frame(sheet or f"im_{name}", lambda text: draw(drawn or text), title, tone)
-        back, words = head.split("</font></white>", 1)
-        moving = f"<font:{FONT}>{word('o')}</font>" if overlay else ""
-        out[f"mj_im_{name}"] = {
-            "size": 9 * rows,
-            "name": f"{back}</font>{moving}</white>{words}",
-            "items": items,
-        }
+    def window(name, rows, draw, title, items, overlay=True):
+        """title: what to do. overlay: whether its argument « o » lays our own letters over the drawing."""
+        w = make(f"im_{name}", title, rows)
+        w.banner(g, "L'imposteur", sub=title)
+        w.put(f"im_{draw.__name__}{name[7:] if name.startswith('etoiles') else ''}", lambda: doubled(draw()), 0, 0)
+        w.adopt(items)
+        if overlay:
+            w.raw(word("o"), FONT)
+        out[f"mj_im_{name}"] = w.content()
 
     def squares(places, item, click=True, **more):
         """A button on each place; item(k): what it shows."""
@@ -797,12 +809,12 @@ def windows(frame, hexa, picture):
             ),
             "actions": send(CLICK + 10 + k),
         }
-    window("fils", 4, cords, "relie les couleurs", items, drawn="branche les cordons")
+    window("fils", 4, cords, "Relie les couleurs", items)
     window(
         "sceaux",
         4,
         seals,
-        "presse de 1 à 10",
+        "Presse de 1 à 10",
         squares(
             STAMPS,
             lambda k: model(
@@ -829,12 +841,12 @@ def windows(frame, hexa, picture):
                 "name": f"<white><b>Ingrédient {k + 1}</b>",
             },
         }
-    window("recette", 5, kitchen, "suis la recette", items)
+    window("recette", 5, kitchen, "Suis la recette", items)
     window(
         "message",
         5,
         writing,
-        "copie le modèle",
+        "Copie le modèle",
         squares(
             BRUSH,
             lambda k: model(
@@ -843,19 +855,18 @@ def windows(frame, hexa, picture):
                 ["Clique les traits dans l'ordre", "des numéros du modèle, à gauche"],
             ),
         ),
-        drawn="trace le signe",
     )
-    window("code", 5, keypad, "tape le code", squares(KEYS, lambda k: model(f"touche_{k}", str(k))))
+    window("code", 5, keypad, "Tape le code", squares(KEYS, lambda k: model(f"touche_{k}", str(k))))
     for v, (name, places) in enumerate(STARS.items()):
         window(
-            f"etoiles_{v}", 5, lambda t, v=v: sky(t, v), "relie les étoiles",
+            f"etoiles_{v}", 5, sky_of(v), "Relie les étoiles",
             squares(places, lambda k, name=name: model(f"etoile_{word(f'e{k}')}", "Étoile", ["Clique celle qui brille", f"pour dessiner {name}"])),
         )  # fmt: skip
     window(
         "feuilles",
         5,
         pond,
-        "nettoie le bassin",
+        "Nettoie le bassin",
         squares(
             LEAVES,
             lambda k: model(f"feuille_{k % 3 + 1}", "Feuille morte", ["Clique pour la retirer"]),
@@ -869,7 +880,7 @@ def windows(frame, hexa, picture):
         "talismans",
         5,
         shrine,
-        "allume les talismans",
+        "Allume les talismans",
         squares(
             SEALS,
             lambda k: model(
@@ -879,16 +890,14 @@ def windows(frame, hexa, picture):
             ),
         ),
         overlay=False,
-        drawn="ravive les talismans",
     )
     window(
         "lumieres",
         3,
         switches,
-        "lève tous les leviers",
+        "Lève tous les leviers",
         squares(SWITCHES, lambda k: model(f"inter_{word(f'b{k}')}", "Levier", ["Tous doivent être en haut"])),
         overlay=False,
-        drawn="rallume les lanternes",
     )
     items = squares(
         VIALS, lambda k: model(f"fiole_{word(f'f{k}')}", "Fiole", ["Celle qui devient rouge est la bonne"])
@@ -897,11 +906,11 @@ def windows(frame, hexa, picture):
         "slot": 31, "item": model("louche", "Verser l'eau de la source", ["L'eau réagit en 40 secondes :", "reviens la voir plus tard"]),
         "actions": send(CLICK + 20), "view-requirement": shown("m", "EQUALS_STRING", "0"),
     }  # fmt: skip
-    window("fioles", 4, shelf, "analyse l'eau", items, overlay=False)
+    window("fioles", 4, shelf, "Analyse l'eau", items, overlay=False)
 
     # the map: for everybody what they have to do, for the impostor what they can break
     rooms = list(ROOMS)
-    for kind, tone in (("carte", hexa), ("sabotage", "#ff7a7a")):
+    for kind in ("carte", "sabotage"):
         items = {}
         for n, room in enumerate(rooms, 1):
             r, c = PLACES[room]
@@ -909,7 +918,7 @@ def windows(frame, hexa, picture):
             if kind == "carte":
                 items[f"salle_{n}"] = {
                     "slot": 9 * r + c,
-                    "item": fenetres.unseen(says["name"], ["<gray>Rien à faire ici"]),
+                    "item": unseen(says["name"], ["<gray>Rien à faire ici"]),
                 }
                 items[f"tache_{n}"] = {
                     "slot": 9 * r + c, "priority": 1, "view-requirement": shown(f"s{n}", "EQUALS_STRING", "1"),
@@ -925,21 +934,21 @@ def windows(frame, hexa, picture):
                         ["Ses portes restent closes dix secondes"],
                     )
                     if door
-                    else fenetres.unseen(says["name"], ["<gray>Ce lieu n'a pas de porte"]),
+                    else unseen(says["name"], ["<gray>Ce lieu n'a pas de porte"]),
                     **({"actions": leave + send(DOOR + n)} if door else {}),
                 }
         if kind == "sabotage":
             for k, (value, key, name, does) in enumerate(SABOTAGES):
                 items[f"sabotage_{k}"] = {
                     "slot": 37 + 2 * k,
-                    "item": model(f"sab_{key}_{word('s')}", name, fenetres.lore(does))
+                    "item": model(f"sab_{key}_{word('s')}", name, lore(does))
                     | {"name": f"<#ff7a7a><b>{name}</b>"},
                     "actions": leave + send(value),
                 }
-        title = "carte du navire" if kind == "carte" else "saboter"
+        title = "Carte du navire" if kind == "carte" else "Saboter"
 
-        def draw(text_, kind=kind):
-            s = chart(text_)
+        def draw(kind=kind):
+            s = chart()
             if kind == "carte":
                 x, y = LEFT + 6, TOP + 4 * SLOT + 4
                 s.d.ellipse((x, y, x + 8, y + 8), fill=(255, 255, 255, 255))
@@ -949,10 +958,11 @@ def windows(frame, hexa, picture):
                 s.im.alpha_composite(im, (x + 14, y - 1))
                 s.write(x + 27, y + 1, "tes tâches")
             else:
-                s.wells([(4, c) for c in (1, 3, 5, 7)], (214, 70, 70))
+                s.wells([(4, c) for c in (1, 3, 5, 7)])
             return s.im
 
-        window(kind, 5, draw, title, items, tone=tone)
+        draw.__name__ = f"plan_{kind}"
+        window(kind, 5, draw, title, items)
 
     # the council, and the kimonos
     items = {}
@@ -973,7 +983,7 @@ def windows(frame, hexa, picture):
         "slot": 40, "item": model("blanc", "Voter blanc", ["Personne ne mérite l'exil"]),
         "sound": "UI_BUTTON_CLICK", "actions": leave + send(90),
     }  # fmt: skip
-    window("vote", 5, council, "qui est l'imposteur ?", items, overlay=False)
+    window("vote", 5, council, "Qui est l'imposteur ?", items, overlay=False)
     items = {}
     for k, (r, c) in enumerate(RACK, 1):
         name, _, col = COLOURS[k - 1]
@@ -981,7 +991,7 @@ def windows(frame, hexa, picture):
             "slot": 9 * r + c, "item": model(f"ninja_{k}", "") | {"name": f"<#{col:06x}><b>Kimono {name}</b>", "lore": ["<gray>Clique pour le porter"]},
             "sound": "UI_BUTTON_CLICK", "actions": leave + send(100 + k),
         }  # fmt: skip
-    window("kimonos", 3, rack, "choisis ta couleur", items, overlay=False)
+    window("kimonos", 3, rack, "Choisis ta couleur", items, overlay=False)
     return out
 
 

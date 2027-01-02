@@ -3,9 +3,10 @@
 JEU = dict(
     id="hide_seek",
     family="secret",
-    first=6,
+    first=10,
     arena="HideSeek",
     name="Hide and Seek",
+    short="Hide & Seek",
     color="light_purple",
     hexa="#d59bff",
     game="hide",  # our own rules in a village; alone, a visit

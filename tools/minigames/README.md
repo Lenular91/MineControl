@@ -31,7 +31,8 @@ The same sources give the same bytes, with the cache or without it. `tools/dev/a
 | `jeux/cles.py` | every word a sheet may say, and what it means | |
 | `moteur/` | the engine: what happens to any game | arenas that sleep, rooms, ticks, structures, skies, the cache |
 | `lobby/` | the lobby and who walks there | the square, characters, guides, the compass (`catalogue.py`), profile, groups, founder's menu |
-| `rendu/` | what is shown over the world | bars, icons, windows, menus |
+| `rendu/` | what is shown over the world | bars, icons, windows, menus; the windows: `cadre.py` (a window: its drawings and its clicks), `pieces.py` (what they are made of) |
+| `images/` | what a person drew for the windows | banners (344 by 46), icons, rewards, all at two points for a pixel of the window; those of one game are in `jeux/<id>/images/` |
 | `outils/dessin/` | drawing tools that several maps share | trees, houses, tracks, flight, sculptures |
 | `outils/regles/` | rules that several games share | fights, races, shops, the canvas, creatures |
 
@@ -48,6 +49,9 @@ is at the top of `moteur/regles.py`. The first line of each file says what it ho
 4. `jeux/liste.py`: its name **at the end** of `GAMES_IN_ORDER`. Its rooms and maps at the end of `ROW`, unless they say
    their place with `at`.
 5. `REVISION` and `MAP` in `build.py`.
+
+Its windows make themselves. Its own pictures go to `jeux/<id>/images/` and all are optional (the head of `rendu/cadre.py` lists them,
+[MENUS-HANAMI](../../docs/MENUS-HANAMI.md) has the prompts).
 
 Only if it needs them: a new icon (`rendu/hud.py`), an achievement (at the end of the list in `lobby/profil.py`), a short name for its card
 (`short`, when the build says that the name is too long). The pages of the compass, of the profile and of the founder make themselves. The lobby
@@ -90,7 +94,7 @@ At the end, the build says which maps it drew, and why.
 - **What a player types never runs**: `outils/regles/toile.py` reads it letter by letter.
 - **Sounds and faces of Kamikakushi**: `sons.py` and `visages.py` write them in the folders of the same names; the build only reads them.
 - **Try one module alone**: from this folder, `python -X utf8 -m jeux.dropper.chute`, and so on.
-- **Texture pack**: under 3.5 MB. A new icon, item or window gives a new pack: push it to `main` before players need it, and keep the old
+- **Texture pack**: under 5 MB. The build warns from 4.5 MB and stops at 5 (`moteur/archive.py`). A new icon, item or window gives a new pack: push it to `main` before players need it, and keep the old
   ones, existing servers still point to them.
 - **Numbers of `build.py`**: raise `REVISION` with every change, MineControl then offers the update to existing servers
   ([ADR 0054](../../docs/adr/0054-panneau-soiree.md)). Raise `MAP` when a drawn map changes, and set `COURSE` (Jump) or `WELLS_MAP` (Dropper) to the same number when the

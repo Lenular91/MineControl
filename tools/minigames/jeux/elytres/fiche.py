@@ -3,9 +3,10 @@
 JEU = dict(
     id="elytres",
     family="course",
-    first=9,
+    first=6,
     arena="Elytres",
     name="Course en élytres",
+    short="Élytres",
     color="aqua",
     hexa="#a8d8ff",
     game="course",  # the race of the Jump, with wings, on six maps
@@ -43,6 +44,7 @@ JEU = dict(
     ),
     best="mj_record_elytres",
     about="Un mont enneigé, une gorge, des cerisiers et un village sur l'eau, au soleil couchant.",
+    cards={"Mer du dragon": "Dragon", "Gorge des érables": "Érables", "Jardin du géant": "Géant", "Royaume de Yomi": "Yomi"},
     maps=[
         dict(
             map="Mer du dragon",

@@ -3,9 +3,10 @@
 JEU = dict(
     id="peinture",
     family="duel",
-    first=4,
+    first=9,
     arena="Peinture",
     name="Bataille de peinture",
+    short="Peinture",
     color="light_purple",
     hexa="#ff9ad5",
     game="peinture",  # our own rules on the desk of a giant

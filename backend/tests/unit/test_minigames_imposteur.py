@@ -336,6 +336,7 @@ def test_each_window_says_what_to_do() -> None:
     }
     for name, text in told.items():
         title = str(_settings(f"zMenu/inventories/mj_im_{name}.yml")["name"])
-        assert _small(text) in title, name
+        # drawn on the banner; the same words are the title of who has no pack
+        assert title.endswith(f":'{text[0].upper()}{text[1:]}'/>"), name
     lore = " ".join(_menu("mj_im_talismans")["case_0"]["item"]["lore"])  # type: ignore[index]
     assert "éteint" in lore

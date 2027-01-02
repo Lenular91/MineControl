@@ -75,6 +75,8 @@ def test_the_table_knows_each_arena(arena: str) -> None:
     for key in ("va", "compte", "ouvert", "sort"):
         assert f"function/{row[key]}.mcfunction" in pack, row[key]
     enters = _told("entre", arena) if row["va"] == "rejouer/entre" else _function(row["va"])
+    if f"function minijeux:places/{arena}/un" in enters:  # its places are counted first
+        enters = _function(f"places/{arena}/un")
     assert f'veille/entre {{i:"{arena}"}}' in enters
     own = f"function/{arena}/sortie.mcfunction" in pack
     assert row["sort"] == ("rejouer/sort" if own else "rejouer/oui")
