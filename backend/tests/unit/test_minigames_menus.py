@@ -166,7 +166,7 @@ def test_the_arguments_of_the_home_are_always_all_given() -> None:
         for rule in item.get("view-requirement", {}).get("requirements", [])
     }
     in_title = set(re.findall(r"%zmenu_argument_(\w+)%", home["name"]))
-    start = _function("menu/accueil").split("minijeux:menu a set value ", 1)[1].splitlines()[0]
+    start = _function("menu/liste").split("minijeux:menu a set value ", 1)[1].splitlines()[0]
     given = set(re.findall(r'"(\w+)":', start))
     assert asked and asked | in_title <= given
 
@@ -180,7 +180,7 @@ def test_the_marks_of_a_moment_never_stay_on_the_players() -> None:
         for name in last:
             assert f" remove {mark}\n" in _function(name), name
         adds = {name for name, text in _data_pack().items() if f" add {mark}\n" in text}
-        own = {"menu/accueil", *last} | {f"{name}_va" for name in last}
+        own = set(last) | {f"{name}_va" for name in last}
         assert {name[9:-11] for name in adds} <= own
 
 
@@ -200,7 +200,11 @@ def test_every_order_of_a_window_leads_somewhere() -> None:
                 assert "zmenu_argument" in order, (name, order)
                 continue
             number = int(order)
-            if number < 1000:
+            if 6 <= number <= 12:  # a page of the home, of the favourites, of the recent games
+                assert "matches 6..12 run return run function minijeux:menu/liste" in dispatch
+                listed = _function("menu/liste")
+                assert f"#mn_v mj_n matches {number} run" in listed, (name, order)
+            elif number < 1000:
                 assert f"matches {number} run return run" in dispatch, (name, order)
             elif number < 20_000:
                 assert order in pages, (name, order)
@@ -262,7 +266,7 @@ def test_the_number_of_a_player_is_written_once_and_by_nobody_else() -> None:
     }
     assert list(writers) == ["function/groupe/numero.mcfunction"]
     assert "minijeux:menu/neuf" in _function("groupe/numero")
-    for name in ("menu/accueil", "menu/recent", "menu/aimes"):
+    for name in ("menu/liste", "menu/recent", "menu/aimes"):
         assert "mj_id" not in _function(name) and "mj_num" in _function(name), name
 
 
